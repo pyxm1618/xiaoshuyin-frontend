@@ -18,7 +18,7 @@ import {
   githubGet as rulesetGithubGet,
   githubHeaders as rulesetGithubHeaders,
 } from '../scripts/check-ruleset.mjs';
-import { engineeringApproval, planDigest, planningFiles } from '../scripts/governance-policy.mjs';
+import { engineeringApproval, planDigest, planningFiles, renderLegacyContractStatuses } from '../scripts/governance-policy.mjs';
 import { REPOSITORY, validateGovernance } from '../scripts/governance.mjs';
 import { verifyApplicationTests } from '../scripts/verify-all.mjs';
 
@@ -343,6 +343,205 @@ test('the imported Authority cannot be adopted by changing just its manifest', a
   f.json('.specify/authority-source.json', manifest);
   f.commit();
   await assert.rejects(f.validate(), /controlled sync/);
+});
+
+const indexPath = 'apps/miniprogram/transport/contract-statuses.ts';
+const generatorPath = 'tests/fe-001/generate-transport-contract.mjs';
+
+function contractIndexFixture(t, {
+  owned = true,
+  baseIndex = true,
+  render = renderLegacyContractStatuses,
+  generator,
+  baseSuffix = '',
+} = {}) {
+  const f = fixture(t);
+  const [openapiPath] = PATHS.contract;
+  const contractManifestPath = '.specify/contract-source.json';
+  const impactPath = '.specify/sync-impact.json';
+  const contract = JSON.parse(f.read(openapiPath));
+  contract.paths['/fixture'].get.responses = {'200': {description: 'ok'}};
+  const contractManifest = JSON.parse(f.read(contractManifestPath));
+  const previous = contractManifest.sourceCommit;
+  const refreshManifest = (commit) => {
+    contractManifest.sourceCommit = commit;
+    f.json(openapiPath, contract);
+    const entry = contractManifest.files.find(({sourcePath}) => sourcePath === openapiPath);
+    entry.sha256 = digest(f.read(openapiPath));
+    entry.sourceBlob = gitBlob(f.read(openapiPath));
+    f.json(contractManifestPath, contractManifest);
+  };
+  refreshManifest(previous);
+  mkdirSync(join(f.root, indexPath, '..'), {recursive: true});
+  if (baseIndex) f.write(indexPath, render(contract) + baseSuffix);
+  if (generator) {
+    mkdirSync(join(f.root, generatorPath, '..'), {recursive: true});
+    f.write(generatorPath, generator);
+  }
+  if (owned) {
+    const registry = JSON.parse(f.read(ownership));
+    registry.owners['apps/miniprogram/transport/'] = [feature];
+    f.json(ownership, registry);
+  }
+  const base = f.commit();
+  const writeIndex = () => f.write(indexPath, render(contract));
+  const sync = (...changedSpecArtifacts) => {
+    contract.paths['/fixture'].get.responses['503'] = {description: 'unavailable'};
+    contract.paths['/new-operation'] = {post: {responses: {'201': {description: 'created'}}}};
+    const next = '2'.repeat(40);
+    refreshManifest(next);
+    f.json(impactPath, {repository: REPOSITORY, snapshots: {contract: {
+      previous, next, files: [openapiPath], rationale: 'Synthetic upstream operation and status delta',
+      changedSpecArtifacts,
+    }}});
+  };
+  return {...f, base, writeIndex, sync, contractManifest, validate: (options) => f.validate({base, ...options})};
+}
+
+test('contract-only sync allows an owned byte-exact index refresh with scoped planning and Audit 1 renewal', async (t) => {
+  const f = contractIndexFixture(t);
+  const specPath = `${folder}/spec.md`;
+  const auditPath = `${folder}/audit1.json`;
+  f.sync(specPath, auditPath);
+  f.writeIndex();
+  f.write(specPath, f.spec.replace('[CONTRACT] GET /fixture', '[CONTRACT] GET /fixture\n[CONTRACT] POST /new-operation'));
+  const audit = JSON.parse(f.read(auditPath));
+  audit.evidence = 'Synthetic independent renewal for the new contract operation';
+  f.json(auditPath, audit);
+  f.commit();
+  await assert.rejects(f.validate(), /Audit 1 planning artifact mismatch/);
+  audit.artifacts['spec.md'] = planDigest('spec.md', f.read(specPath).toString());
+  f.json(auditPath, audit);
+  f.commit();
+  assert.equal(await f.validate(), 1);
+
+  const authority = JSON.parse(f.read('.specify/authority-source.json'));
+  const [openapiPath] = PATHS.contract;
+  const laterContract = JSON.parse(f.read(openapiPath));
+  laterContract.paths['/fixture'].get.responses['400'] = {description: 'newly published later'};
+  const laterBytes = Buffer.from(JSON.stringify(laterContract));
+  let publishedCommit = f.contractManifest.sourceCommit;
+  let publishedBlob = f.contractManifest.files[0].sourceBlob;
+  t.mock.method(globalThis, 'fetch', async (url) => {
+    if (url.endsWith('/git/ref/heads/main')) {
+      return Response.json({ref: 'refs/heads/main', object: {type: 'commit', sha: publishedCommit}});
+    }
+    if (url.includes('/git/trees/')) {
+      return Response.json({truncated: false, tree: [...authority.files, ...f.contractManifest.files].map((file) => ({
+        path: file.sourcePath, type: 'blob', mode: '100644',
+        sha: file.sourcePath === openapiPath && url.includes(publishedCommit) ? publishedBlob : file.sourceBlob,
+      }))});
+    }
+    if (url.endsWith(`/${publishedCommit}/${openapiPath}`) && publishedCommit !== f.contractManifest.sourceCommit) {
+      return new Response(laterBytes);
+    }
+    return new Response(f.read(decodeURIComponent(url.split(`/${f.contractManifest.sourceCommit}/`)[1])));
+  });
+  assert.equal(await f.validate({remote: true}), 1);
+  publishedBlob = '0'.repeat(40);
+  await assert.rejects(f.validate({remote: true}), /Upstream blob mismatch/);
+  publishedCommit = '3'.repeat(40);
+  publishedBlob = gitBlob(laterBytes);
+  await assert.rejects(f.validate({remote: true}), /STALE contract/);
+});
+
+test('an index-only edit still requires normal implementation evidence', async (t) => {
+  const f = contractIndexFixture(t);
+  f.write(indexPath, Buffer.concat([f.read(indexPath), Buffer.from('\n')]));
+  f.commit();
+  await assert.rejects(f.validate(), /Implementation requires newly completed tasks/);
+});
+
+test('a contract sync rejects an omitted or modified index despite valid snapshot hashes', async (t) => {
+  const f = contractIndexFixture(t);
+  f.sync();
+  f.commit();
+  await assert.rejects(f.validate(), /Candidate transport index differs/);
+  f.writeIndex();
+  f.write(indexPath, Buffer.concat([f.read(indexPath), Buffer.from('// not a derived byte\n')]));
+  f.commit();
+  await assert.rejects(f.validate(), /Candidate transport index differs/);
+  f.writeIndex();
+  await assert.rejects(f.validate(), /checkout differs from committed candidate/);
+});
+
+test('a contract sync validates the entire prior index against the prior OpenAPI', async (t) => {
+  const f = contractIndexFixture(t, {baseSuffix: '// unexpected prior content\n'});
+  f.sync();
+  f.writeIndex();
+  f.commit();
+  await assert.rejects(f.validate(), /Base transport index differs/);
+});
+
+test('a contract sync cannot admit a new or unowned index', async (t) => {
+  for (const options of [{baseIndex: false}, {owned: false}]) {
+    const f = contractIndexFixture(t, options);
+    f.sync();
+    f.writeIndex();
+    f.commit();
+    await assert.rejects(f.validate(), /existing owned transport index in the base/);
+  }
+});
+
+test('a contract index exception rejects other implementation, CI, governance, and unregistered planning', async (t) => {
+  const f = contractIndexFixture(t);
+  const allowedHead = f.git('rev-parse', 'HEAD');
+  const paths = [applicationPath, generatorPath, 'scripts/governance.mjs', '.github/workflows/ci.yml',
+    ownership, bindingPath, evidencePath, `${folder}/review.md`];
+  for (const path of paths) {
+    f.git('reset', '--hard', allowedHead);
+    const extraArtifacts = path.startsWith('specs/') ? [path] : [];
+    f.sync(...extraArtifacts);
+    f.writeIndex();
+    mkdirSync(join(f.root, path, '..'), {recursive: true});
+    if (path === ownership) {
+      const registry = JSON.parse(f.read(ownership));
+      registry.owners['apps/miniprogram/new-owner.ts'] = [feature];
+      f.json(ownership, registry);
+    } else {
+      f.write(path, '// fixture companion edit\n');
+    }
+    f.commit();
+    await assert.rejects(f.validate(), /separate controlled sync|contract-only sync scope/);
+  }
+});
+
+test('contract index sync preserves Plan path permissions and task completion gates', async (t) => {
+  const f = contractIndexFixture(t);
+  const plan = `${folder}/plan.md`;
+  const taskPath = `${folder}/tasks.md`;
+  const previousPlan = f.read(plan);
+  const previousTasks = f.read(taskPath);
+  f.sync(plan);
+  f.writeIndex();
+  f.write(plan, Buffer.concat([previousPlan, Buffer.from('\n[ALLOW] apps/miniprogram/new-scope.ts\n')]));
+  f.commit();
+  await assert.rejects(f.validate(), /cannot change Plan path permissions/);
+  f.sync(taskPath);
+  f.write(plan, previousPlan);
+  f.write(taskPath, previousTasks.toString().replace('- [ ]', '- [x]'));
+  f.commit();
+  await assert.rejects(f.validate(), /Implementation requires newly completed tasks/);
+});
+
+test('a previously admitted metadata generator is loaded from the immutable base', async (t) => {
+  const render = (document) => `// Synthetic response metadata\n${JSON.stringify(document.paths)}\n`;
+  const generator = `import { pathToFileURL } from 'node:url';
+const contractPath = new URL('../../packages/generated/openapi.json', import.meta.url);
+export const generateTransportContract = (document) => document;
+export const renderTransportContract = ${render};
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  throw new Error('The CLI guard must not run: ' + contractPath);
+}
+`;
+  const f = contractIndexFixture(t, {render, generator});
+  f.sync();
+  f.writeIndex();
+  f.commit();
+  f.write(generatorPath, 'throw new Error("candidate generator executed");');
+  assert.equal(await f.validate(), 1);
+  f.commit();
+  await assert.rejects(f.validate(), /separate controlled sync/);
 });
 
 test('implementation requires a previously owned path', async (t) => {

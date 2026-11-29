@@ -59,7 +59,7 @@ Planning artifacts (`spec.md`, `plan.md`, `checklist.md`, `tasks.md`, `analyze.m
 
 Final bounded correction (2026-11-28, independent replacement executor): F-01/F-02 planning wording is corrected in plan.md/tasks.md only; T005/T006 now explicitly cover FR-002 single settlement and late-callback isolation and distinguish non-blocking PATCH operations/defects from mandatory global unverified. The earlier locked-toolchain result above is historical, not a new run. B-01 remains OPEN: the original scratch workspace was absent in the accessible environment; installed Node 22.16.0 and TypeScript 5.8.3 do not match the lock, Bun is unavailable, and npm registry lookup for the required Node/Bun failed with EAI_AGAIN. No original evidence ZIP or new locked-toolchain results are available from this executor. Independent final recheck and Owner merge remain blocked pending complete transferable evidence; no real-device execution or developer admission is claimed.
 
-## 2026-11-29 独立返修分析
+## 2026-11-29 #25 独立返修分析（同步前历史）
 
 ### 当前依据与状态账
 
@@ -95,3 +95,24 @@ T015–T020 可基于代码、受控测试与实际 Simulator 分别完成。T02
 ### 独立语义判定
 
 返修限制在请求类型完整性、合同运行时校验、平台故障判定、已有工程探针及适用布局。对既有业务 operation 加强通用验证不执行相应真实业务，也不新增页面、业务语义、客户端授权、Session、家庭数据处理或上游合同。ENGINEERING / NONE / NOT APPLICABLE / Step 4 NONE 判断成立。真实资格、身份状态、错误码及数据仍来自服务端。Audit 1 只批准本轮规划；正式规划合入、Developer 具体执行、真实外部验收与独立 Audit 2 仍按现行门禁。
+
+## 2026-11-29 合同同步独立影响复核
+
+前端 main `35869b7883d1f18fd33aa706ec9fcaaf416701f8`，后端实际 GitHub main `cb77a57b5cba035db5706621d10f1ab8da88d766`（#180 合入 `3609b66d1c91e9ad677d098c43f6d14fe715191a`，#181 合入当前后端 main）。Plan AI 1 的候选 `a9f35f4f8dd33917cef65641190bf51b0ee39f07` 镜像两份生成合同、更新溯源、影响记录及 Spec。独立逐路径、operation、状态及本地 schema 引用检查得到以下结果。
+
+| 项目 | #25 历史 | 同步候选 |
+| --- | ---: | ---: |
+| Path / operation | 54 / 55 | 55 / 56 |
+| 响应状态 / JSON / 无正文 | 298 / 297 / 1 | 304 / 303 / 1 |
+| 不同本地响应 schema 引用 | 69 | 71 |
+
+56 条有效 Spec 合同声明与生成 JSON 对应。响应闭包新增引用 `ServiceEntryResponse` 和 `ConsentAdministrationRecovery`，`Notice` 原引用的目标内容发生变化。现有 schema 约束关键字类型及格式集合不变。唯一无正文仍为 `logout` 204，现有 operation 和响应状态保留。以下差异对应 T016 与实际部署前提。
+
+| Operation | 精确变化 | 回归或部署限制 |
+| --- | --- | --- |
+| `getServiceEntry` | 新增 200 JSON 入口披露与两个 UNAVAILABLE 固定原因，以及 500 JSON Error | 受控验证完整响应、错误响应、错常量拒绝；服务开放和必要授权仍需实际批准 |
+| `loginWithWechat` | 401 描述包含 `WECHAT_AUTH_FAILED`，通用 Error schema 保留。新增 500/503 JSON Error，描述分别为 `INTERNAL_ERROR`、`DEPENDENCY_UNAVAILABLE` | 受控验证新增状态与合法错误体，保留既有请求类型。实际合成凭证只在批准隔离部署中取得 |
+| `listConsents` | 200 JSON 新增必填 `consentAdministrationRecovery`，新增 500 JSON Error | 合法恢复对象使用当前合同的固定 scope/completeness，缺字段旧 200 不满足当前 schema |
+| `listComplianceNotices` | 200 仍用 `Notice`，其五个新增必填字段、非空文本与哈希格式改变闭包，新增 500 JSON Error | 旧响应缺新版必填字段，新响应的额外属性也不符合严格旧 schema。部署与合同必须匹配 |
+
+上列为通用生成校验，保持 ENGINEERING / NONE / NOT APPLICABLE / Step 4 NONE。T001–T014 的 14 个已完成任务行及证据原样。T015–T024 共 10 个仍待实施验收，拒绝/删除 0，未知 0。现有冻结状态索引仍基于旧合同，当前等值断言应发现差异。先完成独立治理衔接和官方生成索引，再核验精确新同步基线与正式六项 CI。T021–T023 使用新候选和匹配合同的隔离部署，真实联调仅 GET /me，设备与实际切网留待现场。独立 Audit 1 仅判定规划。

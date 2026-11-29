@@ -13,6 +13,10 @@
 
 Authority 同步的 `.specify/sync-impact.json` 包含 `repository` 和 `snapshots` 对象，每个变化种类记录 `previous`、`next`（源 SHA）、精确变化 `files`、影响说明 `rationale` 和实际下游改动 `changedSpecArtifacts`。
 
+合同独立同步可刷新目标基线已经存在且登记所有权的 `apps/miniprogram/transport/contract-statuses.ts`。门禁分别使用基线与候选提交的 OpenAPI 重建整个文件，并逐字节比较两边的结果。基线包含 `tests/fe-001/generate-transport-contract.mjs` 时，从基线 Git 对象读取该生成器。旧版状态索引由 `scripts/governance-policy.mjs` 的 `renderLegacyContractStatuses(document)` 重建。
+
+索引刷新 PR 范围限于官方合同快照、来源与同步影响记录、该索引及其已登记所有者受到本次同步影响的现有标准规划工件。Plan 的允许与禁止路径以及已完成任务保持原有约束。续期 Audit 1 须绑定候选五份规划工件，`changedSpecArtifacts` 须列出实际改动的规划文件及续期的 `audit1.json`。同步仍执行正式来源核验、freshness 和独立审核。应在其他实现或治理 PR 中交付应用、生成器、门禁或授权记录的变更。
+
 ## Audit 1 实现准入
 
 规划 PR 在 `specs/<feature>/` 合入冻结的 `spec.md`、`plan.md`、`checklist.md`、`tasks.md`、`analyze.md` 和 Plan AI 2 的 `audit1.json`。运行工作流前显式设置 `SPECIFY_FEATURE_DIRECTORY`。工作流检查文件与治理后停在审查门，由 Plan AI 2 提供实际审核记录。通过的记录包含 `feature`、`role: "Plan AI 2"`、`decision: "PASS"`、可追溯 `evidence` 及 `artifacts`，后者将上述五个文件名映射到 UTF-8 SHA-256。另需 `semanticAssessment: {businessSemantics, rationale, evidence}`，由 Plan AI 2 对声明与实际行为进行审查；不得仅凭 Kind 字段批准免除业务 Authority。计算 tasks 摘要时仅将任务完成框规范化为 `[ ]`。实现门禁从目标基线读取准入记录，并比对实际规划内容；CI 核验版本绑定，审核人身份和判断由正式评审确认。
@@ -46,7 +50,7 @@ TypeScript 从仓库根 `tsconfig.json` 执行检查。配置直接声明检查�
 
 ## 上游依赖与开发阻断
 
-以下交接项以审核时的后端 `2c07764a` 和前端 `f2060094` 为依据。2026-11-29 复核后端主分支 `cb77a57b` 时，#159、#161、#164 仍为上游提案。U01/U02 的上游准备规划、受限实现与证据已分别通过 #176、#180、#181 合入。新增和变更的合同仍须在前端完成独立同步与影响评估，再按适用 Slice 复核。U01–U20 的完整登记见 [前后端合同与集成规范](../Docs/frontend/engineering/前后端合同与集成规范.md#u01u20-后端依赖与合同缺口登记)。
+以下交接项以审核时的后端 `2c07764a` 和前端 `f2060094` 为依据。2026-11-29 复核时，上游 #159、#161、#164 仍为提案。U01/U02 的上游准备规划、受限实现与证据已分别通过 #176、#180、#181 合入。前端已同步后端 `cb77a57b` 的正式生成合同，并续期 FE-001 的规划准入。后续依赖按适用 Slice 核验。 [前端同步 #28](https://github.com/pyxm1618/xiaoshuyin-frontend/pull/28) · [U01–U20 完整登记](../Docs/frontend/engineering/前后端合同与集成规范.md#u01u20-后端依赖与合同缺口登记)
 
 | 事项 | 权威依据与变更请求 | 暂缓或阻断范围 |
 | --- | --- | --- |
@@ -54,7 +58,7 @@ TypeScript 从仓库根 `tsconfig.json` 执行检查。配置直接声明检查�
 | U11 孩子本人答复 | V1 产品需求参与原则与 V1 技术设计 §10、§28.8；已注册的 `POST /api/v1/participations/{id}/responses` 缺于前端锁定的生成合同。请上游正式导出答复并明确邀请生命周期事实源。 [R01/R03 · #159](https://github.com/pyxm1618/xiaoshuyin/pull/159) | 孩子本人答复待合同同步及身份、受众与授权联调；家长代述须保留来源。 |
 | 情绪调节 1 | V1 产品需求 A3080/A3081 与 V1 技术设计 §12.3B.3 要求先完成可行性评估。上游提案要求改为直接记录进度并保留历史，待 Owner 裁决。 [R05 · #161](https://github.com/pyxm1618/xiaoshuyin/pull/161) | 依赖新语义的流程待批准与同步。 |
 | 首轮测评及目标内容 | U05/U07、V1 技术设计 §28.3；节点详情 `GET /api/v1/cases/{id}/scene/nodes/{nodeCode}` 需提供题目、合法选项及专业内容版本。 [R07 · #164](https://github.com/pyxm1618/xiaoshuyin/pull/164) | A1001、01002、01003 实际题目待专业批准及合同；目标目录亦须同步及联调。 |
-| U01/U02 微信身份与首次进入 | V1 技术设计 §28.1、§28.2；后端已接入微信 `code2session` 适配器，新增 `GET /api/v1/service-entry`，并更新 `GET /api/v1/compliance/notices` 和 `GET /api/v1/consents`，分别提供告知正文和仅供当前监护人管理同意的恢复信息。 [实施 · #180](https://github.com/pyxm1618/xiaoshuyin/pull/180) · [证据交接 · #181](https://github.com/pyxm1618/xiaoshuyin/pull/181) | 前端待同步合同；真实微信登录和目标设备待验。开放状态和进入资格仍为 `UNAVAILABLE`，完整儿童资料可见性待 Authority 决定，U02 完整用途授权及功能适用性仍有缺口。 |
+| U01/U02 微信身份与首次进入 | V1 技术设计 §28.1、§28.2；后端已接入微信 `code2session` 适配器，新增 `GET /api/v1/service-entry`，并更新 `GET /api/v1/compliance/notices` 和 `GET /api/v1/consents`，分别提供告知正文和仅供当前监护人管理同意的恢复信息。 [实施 · #180](https://github.com/pyxm1618/xiaoshuyin/pull/180) · [证据交接 · #181](https://github.com/pyxm1618/xiaoshuyin/pull/181) | 仍待正式微信登录、目标设备和指定环境验收。开放状态和进入资格仍为 `UNAVAILABLE`，完整儿童资料可见性待 Authority 决定，U02 完整用途授权及功能适用性仍有缺口。 |
 | 品牌勘误 | V1 产品需求 §1.1 / V1-C36 与 V1 技术设计 §1 的原文仍为“小树英助手”。按 EAD-01 记录的 Owner 决策请求主仓勘误为“小树荫助手”。 [EAD-01](../Docs/frontend/engineering/V1前端工程技术设计.md#owner-确认的实施决策与外部-authority-依赖) | 对外文案和上架材料的验收需核对正式名称及批准记录。 |
 | 家庭旅程其余关键依赖 | V1 技术设计 §18.4、§28.4、§28.7、§28.9、§28.11 所需的 AI 流及恢复、计划/反馈/复盘/随访、数据权利及安全转介和解除须由上游提供对应的正式合同和环境。家长首页还依赖当前重点和阻断事实。 | 依赖这些能力的用户流程保持阻断。业务页面另须等待适用的 Step 4 正式冻结、同步及 Slice 准入。 |
 
