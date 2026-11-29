@@ -1,4 +1,4 @@
-import { expect, test } from 'vitest';
+import { describe, expect, test } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { operationResponses, responseSchemas } from '../../apps/miniprogram/transport/contract-statuses';
 import { decodeResponse } from '../../apps/miniprogram/transport/response-contract';
@@ -28,19 +28,25 @@ function expandMetadata(index) {
 }
 
 test('every declared response preserves the full reachable OpenAPI schema and rejects the wrong media', () => {
+  let operationCount = 0;
+  let jsonCount = 0;
+  let contentlessCount = 0;
   for (const [path, operations] of Object.entries(document.paths)) {
     for (const [method, operation] of Object.entries(operations)) {
+      operationCount += 1;
       for (const [statusText, response] of Object.entries(operation.responses)) {
         const status = Number(statusText);
         const label = `${method.toUpperCase()} ${path} ${status}`;
         const metadata = operationResponses[path][method][status];
         if (response.content === undefined) {
+          contentlessCount += 1;
           expect(metadata, label).toBeNull();
           expect(decodeResponse(path, method, status, ''), label).toEqual({
             kind: 'data', status, data: undefined, error: undefined,
           });
           expect(decodeResponse(path, method, status, '{}'), label).toEqual({ kind: 'invalid' });
         } else {
+          jsonCount += 1;
           const original = dereference(response.content['application/json'].schema);
           expect(expandMetadata(metadata), label).toEqual(original);
           expect(decodeResponse(path, method, status, '{}', { 'Content-Type': 'text/plain' }), label)
@@ -49,6 +55,9 @@ test('every declared response preserves the full reachable OpenAPI schema and re
       }
     }
   }
+  expect({ operationCount, jsonCount, contentlessCount }).toEqual({
+    operationCount: 56, jsonCount: 303, contentlessCount: 1,
+  });
 });
 
 test('generation fails on newly unsupported response schema keywords and media', () => {
@@ -108,4 +117,93 @@ test.each([
 
 test.each([' ', '\n', 'null', '{}', null])('a contentless response rejects present body %j', (body) => {
   expect(decodeResponse('/api/v1/auth/logout', 'post', 204, body)).toEqual({ kind: 'invalid' });
+});
+
+describe('synchronized entry and compliance responses', () => {
+  const json = { 'Content-Type': 'application/json; charset=utf-8' };
+
+  test('service entry requires both unavailable statuses and their documented reasons', () => {
+    const entry = {
+      contentVersion: 'synthetic-v1',
+      serviceScope: 'Synthetic service scope',
+      aiDisclosure: 'Synthetic AI disclosure',
+      availability: { status: 'UNAVAILABLE', reason: 'SERVICE_OPENING_NOT_VERIFIED' },
+      necessaryAuthorization: { status: 'UNAVAILABLE', reason: 'ENTRY_AUTHORIZATION_SCOPE_NOT_APPROVED' },
+    };
+    const response = (body) => decodeResponse('/api/v1/service-entry', 'get', 200, JSON.stringify(body), json);
+    expect(response(entry)).toEqual({ kind: 'data', status: 200, data: entry, error: undefined });
+    for (const key of Object.keys(entry)) {
+      const incompleteEntry = { ...entry };
+      delete incompleteEntry[key];
+      expect(response(incompleteEntry), key).toEqual({ kind: 'invalid' });
+    }
+    for (const key of ['availability', 'necessaryAuthorization']) {
+      expect(response({ ...entry, [key]: { ...entry[key], status: 'AVAILABLE' } })).toEqual({ kind: 'invalid' });
+      expect(response({ ...entry, [key]: { ...entry[key], reason: 'WRONG_REASON' } })).toEqual({ kind: 'invalid' });
+    }
+  });
+
+  test('consent list requires the bounded consent administration recovery payload', () => {
+    const recovery = {
+      scope: 'GUARDIAN_CONSENT_ADMINISTRATION',
+      completeness: 'NOT_A_FAMILY_ROSTER',
+      subjects: [],
+    };
+    const body = { items: [], consentAdministrationRecovery: recovery };
+    const response = (payload) => decodeResponse('/api/v1/consents', 'get', 200, JSON.stringify(payload), json);
+    expect(response(body)).toEqual({ kind: 'data', status: 200, data: body, error: undefined });
+    expect(response({ items: [] })).toEqual({ kind: 'invalid' });
+    for (const key of ['scope', 'completeness']) {
+      expect(response({ ...body, consentAdministrationRecovery: { ...recovery, [key]: 'UNKNOWN' } }))
+        .toEqual({ kind: 'invalid' });
+    }
+  });
+
+  test('notice list requires the five added fields and rejects obsolete and unknown fields', () => {
+    const oldNotice = {
+      version: 'synthetic-v1',
+      hash: 'synthetic',
+      title: 'Synthetic notice',
+      purpose: 'UNDER_14_GUARDIAN_CONSENT',
+      effectiveAt: '2026-11-29T01:02:03Z',
+    };
+    const requiredFields = {
+      body: 'Synthetic notice body',
+      acceptanceText: 'Synthetic acceptance text',
+      acceptanceHash: 'a'.repeat(64),
+      revocationText: 'Synthetic revocation text',
+      revocationHash: 'b'.repeat(64),
+    };
+    const notice = { ...oldNotice, ...requiredFields };
+    const response = (value) => decodeResponse('/api/v1/compliance/notices', 'get', 200, JSON.stringify({ notices: [value] }), json);
+    expect(response(notice)).toEqual({ kind: 'data', status: 200, data: { notices: [notice] }, error: undefined });
+    expect(response(oldNotice)).toEqual({ kind: 'invalid' });
+    expect(response({ ...notice, unknownField: true })).toEqual({ kind: 'invalid' });
+    for (const key of Object.keys(requiredFields)) {
+      const incompleteNotice = { ...notice };
+      delete incompleteNotice[key];
+      expect(response(incompleteNotice), key).toEqual({ kind: 'invalid' });
+    }
+    for (const key of ['body', 'acceptanceText', 'revocationText']) {
+      expect(response({ ...notice, [key]: '' }), key).toEqual({ kind: 'invalid' });
+    }
+    for (const key of ['acceptanceHash', 'revocationHash']) {
+      expect(response({ ...notice, [key]: 'z'.repeat(64) }), key).toEqual({ kind: 'invalid' });
+    }
+  });
+
+  test.each([
+    ['/api/v1/service-entry', 'get', 500, 'INTERNAL_ERROR'],
+    ['/api/v1/auth/wechat', 'post', 401, 'UNAUTHENTICATED'],
+    ['/api/v1/auth/wechat', 'post', 401, 'WECHAT_AUTH_FAILED'],
+    ['/api/v1/auth/wechat', 'post', 500, 'INTERNAL_ERROR'],
+    ['/api/v1/auth/wechat', 'post', 503, 'DEPENDENCY_UNAVAILABLE'],
+    ['/api/v1/consents', 'get', 500, 'INTERNAL_ERROR'],
+    ['/api/v1/compliance/notices', 'get', 500, 'INTERNAL_ERROR'],
+  ])('%s %s %s returns the validated Error body (%s)', (path, method, status, code) => {
+    const error = { code, message: 'synthetic' };
+    expect(decodeResponse(path, method, status, JSON.stringify(error), json))
+      .toEqual({ kind: 'http', status, data: undefined, error });
+    expect(decodeResponse(path, method, status, JSON.stringify({ code }), json)).toEqual({ kind: 'invalid' });
+  });
 });
