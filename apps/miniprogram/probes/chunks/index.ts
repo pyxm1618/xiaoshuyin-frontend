@@ -1,5 +1,6 @@
-import { createChunkProbe } from '../chunk';
-import type { ChunkReport } from '../chunk';
+import { chunkFixture } from './fixture';
+import { isBuffered, isIncremental, startStream, validatesNetworkChange } from './stream';
+import type { StreamResult } from './stream';
 
 interface Line {
   label: string;
@@ -11,8 +12,6 @@ interface ProbeData {
   baseUrl: string;
   running: boolean;
   lines: Line[];
-  hideAt: number;
-  showAt: number;
 }
 
 interface CaseResult {
@@ -21,12 +20,13 @@ interface CaseResult {
   detail: string;
 }
 
-interface StreamResult {
-  report: ChunkReport;
-  failed: boolean;
-  errMsg: string;
-  dataLength: number;
-  timedOut: boolean;
+type Stream = ReturnType<typeof startStream>;
+
+interface ProbeRun {
+  active?: Stream;
+  observeBackground: boolean;
+  hideAt: number;
+  showAt: number;
 }
 
 function normalizeBase(input: string): string {
@@ -35,91 +35,30 @@ function normalizeBase(input: string): string {
   return base;
 }
 
-function spanOf(report: ChunkReport): number {
-  return report.firstArrivalMs !== null && report.lastArrivalMs !== null
-    ? report.lastArrivalMs - report.firstArrivalMs
-    : 0;
-}
-
-function maxGapOf(report: ChunkReport): number {
-  let gap = 0;
-  for (let i = 1; i < report.chunks.length; i += 1) {
-    const current = report.chunks[i];
-    const previous = report.chunks[i - 1];
-    if (current && previous) gap = Math.max(gap, current.arrivedAtMs - previous.arrivedAtMs);
-  }
-  return gap;
-}
-
-function stream(url: string, options: { waitMs: number; abortAfterMs?: number }): Promise<StreamResult> {
-  return new Promise((resolve) => {
-    const probe = createChunkProbe(() => Date.now());
-    let settled = false;
-    let dataLength = 0;
-    let failed = false;
-    let errMsg = '';
-    let timedOut = false;
-    let abortTimer: ReturnType<typeof setTimeout> | undefined;
-    let waitTimer: ReturnType<typeof setTimeout> | undefined;
-
-    const finish = (cancelled: boolean): void => {
-      if (settled) return;
-      settled = true;
-      if (abortTimer !== undefined) clearTimeout(abortTimer);
-      if (waitTimer !== undefined) clearTimeout(waitTimer);
-      const report = cancelled ? probe.cancel() : probe.complete();
-      resolve({ report, failed, errMsg, dataLength, timedOut });
-    };
-
-    const task = wx.request({
-      url,
-      method: 'GET',
-      enableChunked: true,
-      responseType: 'text',
-      timeout: options.waitMs + 10000,
-      success(res) {
-        if (settled) return;
-        dataLength = typeof res.data === 'string' ? res.data.length : 0;
-        finish(false);
-      },
-      fail(error) {
-        if (settled) return;
-        failed = true;
-        errMsg = error.errMsg;
-        finish(true);
-      },
-    });
-
-    task.onChunkReceived((res) => {
-      if (!settled) probe.onChunk(res.data);
-    });
-
-    if (options.abortAfterMs !== undefined) {
-      abortTimer = setTimeout(() => {
-        if (settled) return;
-        task.abort();
-        finish(true);
-      }, options.abortAfterMs);
-    }
-
-    waitTimer = setTimeout(() => {
-      if (settled) return;
-      timedOut = true;
-      task.abort();
-      finish(true);
-    }, options.waitMs);
+function diagnostic(result: StreamResult): string {
+  const { report, expectedBytes, payloadMatches, terminal } = result;
+  return JSON.stringify({
+    requestId: result.requestId,
+    chunks: report.chunks.length,
+    bytes: report.totalBytes,
+    expectedBytes,
+    responseBytes: result.responseBytes,
+    payloadMatches,
+    firstMs: report.firstArrivalMs,
+    lastMs: report.lastArrivalMs,
+    terminalMs: result.endedAtMs,
+    terminal,
   });
 }
 
 Page({
   data: {
-    baseUrl: 'http://192.168.2.135:8791',
+    baseUrl: '',
     running: false,
     lines: [],
-    hideAt: 0,
-    showAt: 0,
-    probeVersion: 't012-v2',
+    probeVersion: chunkFixture,
   } as ProbeData,
+  run: undefined as ProbeRun | undefined,
 
   onBaseUrlInput(event: WechatMiniprogram.Input): void {
     this.setData({ baseUrl: event.detail.value });
@@ -129,102 +68,101 @@ Page({
     this.setData({ lines: this.data.lines.concat([{ label, value }]) });
   },
 
-  record(name: string, pass: boolean, detail: string): CaseResult {
+  record(name: string, pass: boolean, result: StreamResult, extra = ''): CaseResult {
+    const detail = diagnostic(result) + extra;
     this.push(name, (pass ? 'PASS ' : 'FAIL ') + detail);
     return { name, pass, detail };
   },
 
   onHide(): void {
-    this.setData({ hideAt: Date.now() });
+    if (this.run?.observeBackground && this.run.hideAt === 0) this.run.hideAt = Date.now();
   },
 
   onShow(): void {
-    if (this.data.hideAt > 0) this.setData({ showAt: Date.now() });
+    if (this.run?.observeBackground && this.run.hideAt > 0 && this.run.showAt === 0) this.run.showAt = Date.now();
+  },
+
+  onUnload(): void {
+    this.run?.active?.close();
+    this.run = undefined;
   },
 
   async onRun(): Promise<void> {
-    if (this.data.running) return;
+    if (this.run) return;
     const base = normalizeBase(this.data.baseUrl);
     if (!base) {
       this.push('FAIL', 'base URL is empty');
       return;
     }
-    this.setData({ running: true, lines: [], hideAt: 0, showAt: 0 });
+    this.setData({ running: true, lines: [] });
+    const run: ProbeRun = { observeBackground: false, hideAt: 0, showAt: 0 };
+    this.run = run;
     const results: CaseResult[] = [];
+    const stream = (options: Parameters<typeof startStream>[1]): Promise<StreamResult> => {
+      run.active = startStream(base, options);
+      return run.active.result;
+    };
+
     try {
-      const chunked = await stream(`${base}/chunks?count=6&interval=400`, { waitMs: 8000 });
-      const chunkSpan = spanOf(chunked.report);
-      results.push(
-        this.record(
-          'chunked stream',
-          chunked.report.completed &&
-            chunked.report.chunks.length >= 2 &&
-            chunkSpan >= 800 &&
-            chunked.report.totalBytes > 0,
-          `chunks=${chunked.report.chunks.length} bytes=${chunked.report.totalBytes} spanMs=${chunkSpan} completed=${chunked.report.completed} failed=${chunked.failed}`,
-        ),
-      );
+      const chunked = await stream({ route: 'chunks', count: 6, interval: 400, waitMs: 8000 });
+      if (this.run !== run) return;
+      results.push(this.record('chunked stream', chunked.payloadMatches && isIncremental(chunked), chunked));
 
-      const buffered = await stream(`${base}/buffered?count=6&interval=400`, { waitMs: 8000 });
-      const bufferedSpan = spanOf(buffered.report);
-      results.push(
-        this.record(
-          'buffered control',
-          buffered.report.completed && (buffered.report.chunks.length <= 1 || bufferedSpan <= 600),
-          `chunks=${buffered.report.chunks.length} bytes=${buffered.report.totalBytes} spanMs=${bufferedSpan} dataLength=${buffered.dataLength} completed=${buffered.report.completed}`,
-        ),
-      );
+      const count = 6;
+      const interval = 400;
+      const buffered = await stream({ route: 'buffered', count, interval, waitMs: 8000 });
+      if (this.run !== run) return;
+      results.push(this.record('buffered control', isBuffered(buffered, count * interval), buffered));
 
-      const cancelled = await stream(`${base}/chunks?count=20&interval=500`, {
-        waitMs: 6000,
-        abortAfterMs: 1200,
+      const cancelled = await stream({ route: 'chunks', count: 20, interval: 500, waitMs: 6000, abortAfterMs: 1200 });
+      if (this.run !== run) return;
+      results.push(this.record('cancel mid-stream',
+        cancelled.terminal.kind === 'cancelled' && cancelled.partialMatches, cancelled));
+
+      const interrupted = await stream({ route: 'chunks', count: 6, interval: 400, waitMs: 8000, disconnectAfter: 2 });
+      if (this.run !== run) return;
+      results.push(this.record('controlled disconnect',
+        interrupted.terminal.kind === 'failure' && interrupted.terminal.reason === 'other' &&
+        interrupted.partialMatches, interrupted));
+
+      const background = await stream({
+        route: 'chunks', count: 40, interval: 500, waitMs: 30000,
+        onDelivery: () => {
+          run.observeBackground = true;
+          this.push('background switch', 'place the app in background for about 3 seconds now, then return');
+        },
       });
-      results.push(
-        this.record(
-          'cancel mid-stream',
-          cancelled.report.cancelled &&
-            !cancelled.report.completed &&
-            cancelled.report.chunks.length >= 1 &&
-            cancelled.report.chunks.length < 20,
-          `chunks=${cancelled.report.chunks.length} cancelled=${cancelled.report.cancelled} completed=${cancelled.report.completed} failed=${cancelled.failed}`,
-        ),
-      );
+      if (this.run !== run) return;
+      run.observeBackground = false;
+      const hideMs = run.hideAt - background.startedAt;
+      const showMs = run.showAt - background.startedAt;
+      const hiddenAndResumed = background.report.firstArrivalMs !== null &&
+        background.report.firstArrivalMs <= hideMs && hideMs < showMs && showMs <= background.endedAtMs;
+      const afterResume = background.report.chunks.some(({ arrivedAtMs }) => arrivedAtMs > showMs);
+      results.push(this.record('background switch',
+        hiddenAndResumed && ((afterResume && background.payloadMatches) ||
+          (background.terminal.kind === 'failure' && background.terminal.reason === 'offline')),
+        background, ` hideMs=${run.hideAt ? hideMs : '-'} showMs=${run.showAt ? showMs : '-'} deliveredAfterResume=${afterResume}`));
 
-      this.push('background switch', 'place the app in background for about 3 seconds now, then return');
-      const background = await stream(`${base}/chunks?count=40&interval=500`, { waitMs: 30000 });
-      const hideAt = this.data.hideAt;
-      const showAt = this.data.showAt;
-      const backgroundSpan = spanOf(background.report);
-      const chunksBeforeHide = background.report.chunks.filter((c) => hideAt > 0 && c.arrivedAtMs < hideAt).length;
-      const chunksAfterResume = background.report.chunks.filter((c) => showAt > 0 && c.arrivedAtMs > showAt).length;
-      results.push(
-        this.record(
-          'background switch',
-          hideAt > 0 &&
-            showAt > 0 &&
-            (background.report.completed || background.report.cancelled),
-          `hidden=${hideAt > 0} resumed=${showAt > 0} hiddenMs=${showAt > 0 ? showAt - hideAt : 0} chunks=${background.report.chunks.length} beforeHide=${chunksBeforeHide} afterResume=${chunksAfterResume} spanMs=${backgroundSpan} completed=${background.report.completed} cancelled=${background.report.cancelled} failed=${background.failed}`,
-        ),
-      );
-
-      this.push('network switch', 'turn Wi-Fi off for about 3 seconds now, then turn it back on');
-      const network = await stream(`${base}/chunks?count=40&interval=500`, { waitMs: 30000 });
-      const networkGap = maxGapOf(network.report);
-      results.push(
-        this.record(
-          'network switch',
-          network.failed || networkGap >= 1500,
-          `chunks=${network.report.chunks.length} maxGapMs=${networkGap} failed=${network.failed} errMsg=${network.errMsg || '-'} completed=${network.report.completed} cancelled=${network.report.cancelled}`,
-        ),
-      );
+      const network = await stream({
+        route: 'chunks', count: 40, interval: 500, waitMs: 30000, observeNetwork: true,
+        onDelivery: () => this.push('network switch', 'turn Wi-Fi off now, then turn it back on after about 3 seconds'),
+      });
+      if (this.run !== run) return;
+      const change = network.networkChange;
+      const deliveredAfterChange = change !== undefined &&
+        network.report.chunks.some(({ arrivedAtMs }) => arrivedAtMs > change.atMs);
+      results.push(this.record('network switch', validatesNetworkChange(network), network,
+        ` initialNetwork=${network.initialNetwork ?? '-'} change=${change ? JSON.stringify(change) : '-'} deliveredAfterChange=${deliveredAfterChange}`));
 
       const info = wx.getAppBaseInfo();
       const summary = {
+        fixture: chunkFixture,
         sdk: info.SDKVersion,
         platform: wx.getDeviceInfo().platform,
         model: wx.getDeviceInfo().model,
         baseUrl: base,
-        passed: results.filter((r) => r.pass).length,
+        passed: results.filter((result) => result.pass).length,
         total: results.length,
         results,
       };
@@ -234,13 +172,25 @@ Page({
         method: 'POST',
         data: JSON.stringify(summary),
         header: { 'content-type': 'application/json' },
-        success: () => this.push('results upload', 'sent'),
-        fail: (error) => this.push('results upload', error.errMsg),
+        timeout: 8000,
+        success: (response) => {
+          if (this.run !== run) return;
+          this.push('results upload', response.statusCode === 200 ? 'sent' : `HTTP ${response.statusCode}`);
+        },
+        fail: () => {
+          if (this.run === run) this.push('results upload', 'request failed');
+        },
+        complete: () => this.finishRun(run),
       });
-    } catch (error) {
-      this.push('FAIL', error instanceof Error ? error.message : String(error));
-    } finally {
-      this.setData({ running: false });
+    } catch {
+      if (this.run === run) this.push('FAIL', 'chunk probe could not complete');
+      this.finishRun(run);
     }
+  },
+
+  finishRun(run: ProbeRun): void {
+    if (this.run !== run) return;
+    this.run = undefined;
+    this.setData({ running: false });
   },
 });

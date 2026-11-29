@@ -1,9 +1,9 @@
 import { createServer } from 'node:http';
 import { networkInterfaces } from 'node:os';
+import { chunkFixture, fixtureLine } from '../../apps/miniprogram/probes/chunks/fixture.ts';
 
 const port = Number(process.env.PROBE_PORT ?? 8791);
 const observed = [];
-const chunksSent = new Map();
 let meMode = 'ok';
 let meDelayMs = 2500;
 
@@ -115,11 +115,14 @@ const server = createServer((req, res) => {
     return;
   }
 
+  const fixture = query.fixture === chunkFixture;
+  const line = (index) => fixture ? fixtureLine(index) : `chunk-${index}@${Date.now()}\n`;
+  const probeId = fixture && /^\d+-\d+$/.test(query.probeId ?? '') ? ` probeId=${query.probeId}` : '';
+
   if (path === '/chunks') {
     const count = Math.min(Number(query.count ?? 6), 50);
     const interval = Math.min(Number(query.interval ?? 400), 5000);
-    const id = `${Date.now()}`;
-    chunksSent.set(id, 0);
+    const disconnectAfter = fixture ? Number(query.disconnectAfter) : NaN;
     res.writeHead(200, {
       'content-type': 'text/plain; charset=utf-8',
       'cache-control': 'no-store',
@@ -133,18 +136,22 @@ const server = createServer((req, res) => {
         clearInterval(timer);
         return;
       }
+      if (index === disconnectAfter) {
+        clearInterval(timer);
+        res.destroy();
+        return;
+      }
       index += 1;
-      chunksSent.set(id, index);
-      res.write(`chunk-${index}@${Date.now()}\n`);
+      res.write(line(index));
       if (index >= count) {
         clearInterval(timer);
         res.end('done\n');
-        record({ ...entry, note: `chunked count=${count} interval=${interval}` });
+        record({ ...entry, note: `chunked count=${count} interval=${interval}${probeId}` });
       }
     }, interval);
     req.on('close', () => {
       clearInterval(timer);
-      record({ ...entry, note: `chunked closed at ${chunksSent.get(id)}/${count}` });
+      record({ ...entry, note: `chunked closed at ${index}/${count}${probeId}` });
     });
     return;
   }
@@ -153,10 +160,11 @@ const server = createServer((req, res) => {
     const count = Math.min(Number(query.count ?? 6), 50);
     const interval = Math.min(Number(query.interval ?? 400), 5000);
     const timer = setTimeout(() => {
-      const body = Array.from({ length: count }, (_, i) => `chunk-${i + 1}@${Date.now()}\n`).join('') + 'done\n';
+      const body = Array.from({ length: count }, (_, i) => line(i + 1)).join('') + 'done\n';
       if (!res.writableEnded) {
         res.writeHead(200, { 'content-type': 'text/plain; charset=utf-8', 'content-length': Buffer.byteLength(body) });
         res.end(body);
+        record({ ...entry, note: `buffered count=${count} bytes=${Buffer.byteLength(body)}${probeId}` });
       }
     }, interval * count);
     req.on('close', () => clearTimeout(timer));
