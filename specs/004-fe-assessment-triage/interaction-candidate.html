@@ -99,6 +99,7 @@
             <button type="button" class="scenario" data-scenario="emotion-demo">逐题演示 · 01002 最多两项</button>
             <button type="button" class="scenario" data-scenario="family-demo">逐题演示 · 01003 单选</button>
             <button type="button" class="scenario" data-scenario="progress">返回进展</button>
+            <button type="button" class="scenario" data-scenario="home">返回首页</button>
             <button type="button" class="scenario" data-scenario="exit">主动离开 · 尚未提交</button>
             <button type="button" class="scenario" data-scenario="submitted">答复已确认记录</button>
             <button type="button" class="scenario" data-scenario="submit-unknown">提交结果暂不能确认</button>
@@ -106,12 +107,15 @@
             <button type="button" class="scenario" data-scenario="incomplete">信息不足 · 可补睡眠</button>
             <button type="button" class="scenario" data-scenario="incomplete-readonly">信息不足 · 只可核对</button>
             <button type="button" class="scenario" data-scenario="conflict">来源冲突</button>
+            <button type="button" class="scenario" data-scenario="stale-priority">优先信息刚变化 · 暂停重查</button>
             <button type="button" class="scenario" data-scenario="priority">优先分流 · 情绪</button>
             <button type="button" class="scenario" data-scenario="priority-conflict">优先分流 · 家庭冲突</button>
+            <button type="button" class="scenario" data-scenario="safety">正式安全暂停</button>
             <button type="button" class="scenario" data-scenario="outcome">A2001 · 仅返回</button>
             <button type="button" class="scenario" data-scenario="outcome-continue">A2001 · 可选择继续</button>
             <button type="button" class="scenario" data-scenario="further">A2002 · 补充评估暂不可用</button>
             <button type="button" class="scenario" data-scenario="further-continue">A2002 · 可选择继续</button>
+            <button type="button" class="scenario" data-scenario="supplement-declined">01004 · 不同意后的返回</button>
             <button type="button" class="scenario" data-scenario="unavailable">正式题面不可用</button>
             <button type="button" class="scenario" data-scenario="permission">权限不可用</button>
             <button type="button" class="scenario" data-scenario="handoff">交接问题理解</button>
@@ -286,6 +290,10 @@
           <p>这些选择没有提交。可从评审场景单独查看记录成功或提交结果暂不明确的画面。</p>
           <div class="actions"><button type="button" class="secondary" data-show="progress">回到进展</button></div>
         </article>
+        <article id="home" class="content" hidden data-caption="返回主页面后的 Home / Now 静态边界。实际首页按当前受众重读可见事实和合法动作。这里无状态写入，也未开放其他场景。">
+          <h2 class="panel-title" tabindex="-1">现在可以先到这里</h2>
+          <p>回到首页了。下次打开时，会先确认现在可以做什么。</p>
+        </article>
         <article id="progress" class="content" hidden data-caption="真实离开目的地的静态预览，按返回前已核实的当前情况显示进展，不附加无关提交结论。">
           <h2 class="panel-title" tabindex="-1">查看进展</h2>
           <p>再次打开评估时，会先核对最新情况及可用步骤。</p>
@@ -388,33 +396,52 @@
           <p>这项情况暂时无法确定。两条记录都保留，你可以先回进展。</p>
           <div class="actions"><button type="button" class="secondary" data-show="progress">回到进展</button></div>
         </article>
-        <article id="priority" class="content neutral" hidden data-caption="假设服务端已给 01005 优先分流和可公开原因。01006 使用对应授权事实。正式安全状态或已连接支持须另有服务端证明。">
+        <article id="stale-priority" class="content neutral" hidden data-caption="已到 01003 才收到服务端 BLOCKED 和 01002_PRIORITY_ROUTE_STALE_AT_01003。这个样本没有公开矛盾双方，也不给 01005 入口。">
+          <p class="screen-label">需要重新核对</p>
+          <h2 class="panel-title" tabindex="-1">这一次还不能确认下一步</h2>
+          <p>当前情况有更新。你可以重新查看现在的状态，也可以先回到进展。</p>
+          <div class="actions">
+            <button type="button" class="primary" data-show="stale-priority-recheck">重新查看</button>
+            <button type="button" class="quiet-link" data-show="progress">回到进展</button>
+          </div>
+        </article>
+        <article id="stale-priority-recheck" class="content neutral" hidden data-caption="只读重查后仍无权威下一步的预置样本。此稿未发请求，实际应用须使用最新授权和同案状态。">
+          <h2 class="panel-title" tabindex="-1">目前仍不能确认下一步</h2>
+          <p>你可以先回到进展，之后再查看。</p>
+          <div class="actions"><button type="button" class="secondary" data-show="progress">回到进展</button></div>
+        </article>
+        <article id="priority" class="content neutral" hidden data-return="home" data-caption="假设服务端已给 01005 优先分流和可公开原因。01006 使用对应授权事实。正式安全状态或已连接支持须另有服务端证明。">
           <p class="screen-label">优先关注的情况</p>
           <h2 class="panel-title" tabindex="-1">先关注刚才提到的情绪困扰</h2>
           <p>当前的设备使用评估在这里先停一下。现有信息需要先关注这方面的困扰。</p>
-          <p class="note">这里暂时没有可确认的支持入口。你可以回到进展。</p>
-          <div class="actions"><button type="button" class="secondary" data-show="progress">回到进展</button></div>
+          <p class="note">这里暂时没有可确认的支持入口。你可以回到首页。</p>
+          <div class="actions"><button type="button" class="secondary" data-show="home">回到首页</button></div>
         </article>
-        <article id="priority-conflict" class="content neutral" hidden data-caption="假设服务器已走 01006，且当前已核验情绪优先条件未成立。页面只消费当前受众可见的分流事实。">
+        <article id="priority-conflict" class="content neutral" hidden data-return="home" data-caption="假设服务器已走 01006，且当前已核验情绪优先条件未成立。页面只消费当前受众可见的分流事实。">
           <p class="screen-label">优先关注的情况</p>
           <h2 class="panel-title" tabindex="-1">先关注家里正在发生的冲突</h2>
           <p>当前的设备使用评估先停一下。从这次了解到的情况看，家里的冲突值得优先关注。</p>
-          <p class="note">这里暂时没有可确认的支持入口。你可以回到进展。</p>
-          <div class="actions"><button type="button" class="secondary" data-show="progress">回到进展</button></div>
+          <p class="note">这里暂时没有可确认的支持入口。你可以回到首页。</p>
+          <div class="actions"><button type="button" class="secondary" data-show="home">回到首页</button></div>
         </article>
-        <article id="outcome" class="content warm" hidden data-caption="现场须有正式 A2001。与「尚不能交接」样本对照：两案用途分项时长相同，生活影响不同；界面按预置样本展示，不推导结果。">
+        <article id="safety" class="content neutral" hidden data-return="home" data-caption="假设当前获准请求返回正式 SAFETY_HOLD_BLOCKED。此处只呈现当前评估停止，不展示内部原因或未获批准的支持。">
+          <h2 class="panel-title" tabindex="-1">这次评估需要先停下</h2>
+          <p>当前评估暂不能继续。这里暂时没有可确认的支持入口，你可以先回到首页。</p>
+          <div class="actions"><button type="button" class="secondary" data-show="home">回到首页</button></div>
+        </article>
+        <article id="outcome" class="content warm" hidden data-return="home" data-caption="现场须有正式 A2001。与「尚不能交接」样本对照：两案用途分项时长相同，生活影响不同；界面按预置样本展示，不推导结果。">
           <p class="screen-label">本次评估小结</p>
           <h2 class="panel-title" tabindex="-1">当前无需启动设备使用干预</h2>
           <p>按本次了解的情况，暂未发现设备使用影响睡眠、学习或必要事务、现实活动。</p>
           <div class="context"><strong>按用途记录的时长</strong>学习约 45 分钟、必要联系约 15 分钟、娱乐约 60 分钟/日。</div>
-          <div class="actions"><button type="button" class="secondary" data-show="progress">回到进展</button></div>
+          <div class="actions"><button type="button" class="secondary" data-show="home">回到首页</button></div>
         </article>
-        <article id="outcome-continue" class="content" hidden data-caption="假设服务端另外开放继续设备使用，须家长主动选择并由服务端接受。此例不改写初始分流。">
+        <article id="outcome-continue" class="content" hidden data-return="home" data-caption="假设服务端另外开放继续设备使用，须家长主动选择并由服务端接受。此例不改写初始分流。">
           <p class="screen-label">本次评估小结</p>
           <h2 class="panel-title" tabindex="-1">当前无需启动设备使用干预</h2>
           <p>按本次了解的情况，暂未发现设备使用影响睡眠、学习或必要事务、现实活动。</p>
           <div class="context"><strong>按用途记录的时长</strong>学习约 45 分钟、必要联系约 15 分钟、娱乐约 60 分钟/日。</div>
-          <div class="actions"><button type="button" class="primary" data-show="continue-a2001">继续了解设备使用</button><button type="button" class="secondary" data-show="progress">回到进展</button></div>
+          <div class="actions"><button type="button" class="primary" data-show="continue-a2001">继续了解设备使用</button><button type="button" class="secondary" data-show="home">回到首页</button></div>
         </article>
         <article id="continue-a2001" class="content" hidden data-caption="预置服务端接受家长后续选择，允许进入 A2003，只演示后续动作。">
           <h2 class="panel-title" tabindex="-1">可以继续了解设备使用</h2>
@@ -422,25 +449,31 @@
           <p>接下来可以了解你对设备使用时间的期待和过去试过的方法。</p>
           <div class="actions"><button type="button" class="secondary" data-show="progress">回到进展</button></div>
         </article>
-        <article id="further" class="content neutral" hidden data-caption="假设服务端已得 A2002。展示当前披露/工具未能同时获准的停止态，不展示 01004 决策或 01000 量表。">
+        <article id="further" class="content neutral" hidden data-return="home" data-caption="假设服务端已得 A2002。展示当前披露/工具未能同时获准的停止态，不展示 01004 决策或 01000 量表。">
           <p class="screen-label">本次评估小结</p>
           <h2 class="panel-title" tabindex="-1">还有其他情况值得再了解</h2>
           <p>当前的设备使用影响已经核对。要进一步了解其他困扰，还需要适用的补充评估。</p>
           <p class="note">所需的补充评估暂不可用。你可以先回到进展。</p>
-          <div class="actions"><button type="button" class="secondary" data-show="progress">回到进展</button></div>
+          <div class="actions"><button type="button" class="secondary" data-show="home">回到首页</button></div>
         </article>
-        <article id="further-continue" class="content" hidden data-caption="假设服务端另外开放继续设备使用，须家长主动选择并由服务端接受。此例不改写初始分流。">
+        <article id="further-continue" class="content" hidden data-return="home" data-caption="假设服务端另外开放继续设备使用，须家长主动选择并由服务端接受。此例不改写初始分流。">
           <p class="screen-label">本次评估小结</p>
           <h2 class="panel-title" tabindex="-1">还有其他情况值得再了解</h2>
           <p>当前的设备使用影响已经核对。要进一步了解其他困扰，还需要适用的补充评估。</p>
           <p class="note">所需的补充评估暂不可用。你可以先回到进展。</p>
-          <div class="actions"><button type="button" class="primary" data-show="continue-a2002">继续了解设备使用</button><button type="button" class="secondary" data-show="progress">回到进展</button></div>
+          <div class="actions"><button type="button" class="primary" data-show="continue-a2002">继续了解设备使用</button><button type="button" class="secondary" data-show="home">回到首页</button></div>
         </article>
         <article id="continue-a2002" class="content" hidden data-caption="预置服务端接受家长后续选择，允许进入 A2003，只演示后续动作。">
           <h2 class="panel-title" tabindex="-1">可以继续了解设备使用</h2>
           <div class="context"><strong>本次评估的小结</strong>还有其他情况值得再了解</div>
           <p>接下来可以了解你对设备使用时间的期待和过去试过的方法。</p>
           <div class="actions"><button type="button" class="secondary" data-show="progress">回到进展</button></div>
+        </article>
+        <article id="supplement-declined" class="content neutral" hidden data-return="home" data-caption="仅预置 01004 已有真实拒绝回执后的返回画面。没有展示披露、采集决定、提交拒绝或进入 01000。">
+          <p class="screen-label">补充测评</p>
+          <h2 class="panel-title" tabindex="-1">这次不做补充测评</h2>
+          <p>这段补充测评到这里。你可以回到首页。</p>
+          <div class="actions"><button type="button" class="secondary" data-show="home">回到首页</button></div>
         </article>
         <article id="unavailable" class="content" hidden data-caption="当前未确认题面、版本或进入资格时的停止态。无正式投影就不显示已保存、旧步骤或继续操作。">
           <p class="screen-label">评估暂不可用</p>
@@ -493,8 +526,9 @@
       else scenario.removeAttribute('aria-current');
     }
     back.dataset.show = selected.dataset.return || 'progress';
-    back.hidden = id === 'progress';
-    appTitle.textContent = id === 'progress' ? '进展' : '了解设备使用';
+    back.textContent = back.dataset.show === 'home' ? '‹ 首页' : '‹ 进展';
+    back.hidden = id === 'home' || id === 'progress';
+    appTitle.textContent = { home: '首页', progress: '进展' }[id] || '了解设备使用';
     caption.textContent = '家长画面 · ' + selected.dataset.caption;
     selected.querySelector('.panel-title').focus();
   }
@@ -514,7 +548,7 @@
 
   for (const button of document.querySelectorAll('button[data-show]')) {
     button.addEventListener('click', () => {
-      if (button.dataset.show === 'exit' || button.dataset.show === 'progress') clearSamples();
+      if (['home', 'progress', 'exit'].includes(button.dataset.show)) clearSamples();
       showScenario(button.dataset.show);
     });
   }
