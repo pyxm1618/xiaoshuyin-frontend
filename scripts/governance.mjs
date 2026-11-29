@@ -1,13 +1,17 @@
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, lstatSync, readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { PATHS, isAdditionalAuthority, manifestPath, verifyRemote, verifySnapshot, verifyFreshness } from './upstream.mjs';
 
-import { engineeringApproval, pathClass, planningFiles, validateAuditAdmission } from './governance-policy.mjs';
+import { engineeringApproval, pathClass, planningFiles, renderLegacyContractStatuses, validateAuditAdmission } from './governance-policy.mjs';
 
 export const REPOSITORY = 'pyxm1618/xiaoshuyin-frontend';
+const contractIndexPath = 'apps/miniprogram/transport/contract-statuses.ts';
+const contractGeneratorPath = 'tests/fe-001/generate-transport-contract.mjs';
+const syncImpactPath = '.specify/sync-impact.json';
 const ownershipPath = '.specify/implementation-ownership.json';
 const provenancePath = '.specify/task-provenance-registry.json';
 const evidenceFiles = ['.specify/change-binding.json', '.specify/task-evidence.json'];
@@ -19,6 +23,7 @@ const verificationTypes = new Set(['test', 'device', 'visual', 'manual']);
 const canonicalBusinessUnits = new Set(['PRODUCT', 'ARCHITECTURE', 'V1-PRODUCT', 'V1-TECHNICAL']);
 const canonicalBusinessSelector = /^(?:U\d{2}|V1-[CDX]\d{2}|A\d{4}|010\d{2}[A-F]?)\b/;
 const isImplementation = (path) => ['implementation', 'shared'].includes(pathClass(path));
+const pathMatches = (path, prefix) => path === prefix || (prefix.endsWith('/') && path.startsWith(prefix));
 const sha256 = (value) => createHash('sha256').update(value).digest('hex');
 const readJson = (root, path) => JSON.parse(readFileSync(join(root, path), 'utf8'));
 
@@ -26,15 +31,37 @@ function check(condition, message) {
   if (!condition) throw new Error(message);
 }
 
-function git(root, ...args) {
-  const result = spawnSync('git', args, { cwd: root, encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 });
+function gitBytes(root, ...args) {
+  const result = spawnSync('git', args, { cwd: root, maxBuffer: 16 * 1024 * 1024 });
   check(result.status === 0, `git ${args.join(' ')}: ${result.stderr || result.error?.message}`);
   return result.stdout;
+}
+
+function git(root, ...args) {
+  return gitBytes(root, ...args).toString('utf8');
+}
+
+function committedMode(root, revision, path) {
+  return git(root, 'ls-tree', '-z', revision, '--', path).split(' ')[0];
+}
+
+function committedFile(root, revision, path) {
+  check(committedMode(root, revision, path) === '100644', `Expected a regular committed file: ${revision}:${path}`);
+  return gitBytes(root, 'show', `${revision}:${path}`);
 }
 
 function sameSet(actual, expected) {
   return Array.isArray(actual) && actual.length === expected.length &&
     new Set(actual).size === actual.length && expected.every((entry) => actual.includes(entry));
+}
+
+function planPaths(plan, rule) {
+  return [...plan.matchAll(new RegExp(`^\\[${rule}\\] (.+)$`, 'gm'))].map((match) => match[1]);
+}
+
+function registeredOwner(ownership, path) {
+  return Object.keys(ownership.owners).filter((prefix) => pathMatches(path, prefix))
+    .sort((a, b) => b.length - a.length)[0];
 }
 
 function sections(text, labels, path) {
@@ -126,8 +153,8 @@ export function validateSpecs(root, units) {
     if (existsSync(plan)) {
       const planText = readFileSync(plan, 'utf8');
       sections(planText, ['Upstream Traceability', 'Constitution Check', 'Scope Contract', 'Verification Plan', 'STOP Conditions'], plan);
-      allowed = [...planText.matchAll(/^\[ALLOW\] (.+)$/gm)].map((match) => match[1]);
-      forbidden = [...planText.matchAll(/^\[FORBID\] (.+)$/gm)].map((match) => match[1]);
+      allowed = planPaths(planText, 'ALLOW');
+      forbidden = planPaths(planText, 'FORBID');
       check(allowed.length && allowed.every(isImplementation), `${plan}: missing valid Allowed Paths`);
     }
     let records = new Map();
@@ -146,11 +173,12 @@ function validateSync(root, base, changed, authorityPaths) {
   const paths = { ...PATHS, authority: authorityPaths };
   const kinds = Object.keys(PATHS).filter((kind) =>
     changed.some((path) => path === manifestPath(kind) || paths[kind].includes(path)));
-  const impactPath = '.specify/sync-impact.json';
-  check(kinds.length || !changed.includes(impactPath), 'Sync impact requires a changed upstream snapshot');
+  check(kinds.length || !changed.includes(syncImpactPath), 'Sync impact requires a changed upstream snapshot');
   if (!kinds.length) return [];
-  check(changed.includes(impactPath) && !changed.some(isImplementation), 'Authority/contract changes require a separate controlled sync and impact');
-  const impact = readJson(root, impactPath);
+  check(changed.includes(syncImpactPath) && changed.every((path) => !isImplementation(path) ||
+    (kinds.includes('contract') && path === contractIndexPath)),
+    'Authority/contract changes require a separate controlled sync and impact');
+  const impact = readJson(root, syncImpactPath);
   check(impact.repository === REPOSITORY && sameSet(Object.keys(impact.snapshots), kinds), 'Invalid sync impact identity');
   for (const kind of kinds) {
     const previous = JSON.parse(git(root, 'show', `${base}:${manifestPath(kind)}`));
@@ -161,11 +189,91 @@ function validateSync(root, base, changed, authorityPaths) {
       scope.previous === previous.sourceCommit && scope.next === current.sourceCommit &&
       scope.previous !== scope.next && sameSet(scope.files, delta), `Invalid ${kind} sync impact`);
     check(typeof scope.rationale === 'string' && scope.rationale.trim().length > 0, `Missing ${kind} downstream analysis`);
-    const dependentSpecs = changed.filter((path) => /^specs\/.*\.md$/.test(path));
+    const dependentSpecs = changed.filter((path) => /^specs\/.*\.md$/.test(path) ||
+      (kind === 'contract' && changed.includes(contractIndexPath) && /^specs\/[^/]+\/audit1\.json$/.test(path)));
     check(sameSet(scope.changedSpecArtifacts, dependentSpecs), `Unreconciled ${kind} downstream artifacts`);
     for (const path of dependentSpecs) check(existsSync(join(root, path)), `Missing downstream artifact: ${path}`);
   }
   return kinds;
+}
+
+function validateContractIndexScope(root, base, changed, kinds, owners) {
+  const syncFiles = [...PATHS.contract, manifestPath('contract'), syncImpactPath, contractIndexPath];
+  const downstream = changed.filter((path) => !syncFiles.includes(path));
+  check(sameSet(kinds, ['contract']) && downstream.every((path) => {
+    const [directory, feature, name, ...extra] = path.split('/');
+    return directory === 'specs' && owners.includes(feature) &&
+      (planningFiles.includes(name) || name === 'audit1.json') &&
+      !extra.length && committedMode(root, base, path) === '100644';
+  }), 'Transport index refresh requires contract-only sync scope');
+
+  for (const feature of owners) {
+    const folder = `specs/${feature}/`;
+    const plan = folder + 'plan.md';
+    if (downstream.includes(plan)) {
+      const before = committedFile(root, base, plan).toString('utf8');
+      const after = committedFile(root, 'HEAD', plan).toString('utf8');
+      check(['ALLOW', 'FORBID'].every((rule) => sameSet(planPaths(after, rule), planPaths(before, rule))),
+        `Contract sync cannot change Plan path permissions: ${feature}`);
+    }
+    if (downstream.includes(folder + 'audit1.json')) {
+      check(planningFiles.some((name) => downstream.includes(folder + name)),
+        `Contract sync Audit 1 renewal requires changed planning artifacts: ${feature}`);
+      validateAuditAdmission(root, feature, (path) => committedFile(root, 'HEAD', path).toString('utf8'));
+    }
+  }
+}
+
+async function validateContractIndexSync(root, base, changed, kinds, ownership) {
+  if (!kinds.includes('contract')) return false;
+  const indexChanged = changed.includes(contractIndexPath);
+  const indexInBase = Boolean(committedMode(root, base, contractIndexPath));
+  if (!indexInBase && !indexChanged) return false;
+  const owner = registeredOwner(ownership, contractIndexPath);
+  check(indexInBase && owner && ownership.owners[owner].length,
+    'Contract sync requires an existing owned transport index in the base');
+  if (indexChanged) validateContractIndexScope(root, base, changed, kinds, ownership.owners[owner]);
+
+  // The ordinary sync checks read the checkout. Bind those bytes to the exact candidate.
+  const candidatePaths = new Set([
+    ...PATHS.contract, manifestPath('contract'), syncImpactPath, contractIndexPath, ...(indexChanged ? changed : []),
+  ]);
+  for (const path of candidatePaths) {
+    const bytes = committedFile(root, 'HEAD', path);
+    const checkout = join(root, path);
+    check(lstatSync(checkout).isFile() && bytes.equals(readFileSync(checkout)),
+      `Contract sync checkout differs from committed candidate: ${path}`);
+  }
+
+  const [openapiPath] = PATHS.contract;
+  const baseDocument = JSON.parse(committedFile(root, base, openapiPath));
+  const candidateDocument = JSON.parse(committedFile(root, 'HEAD', openapiPath));
+  const baseIndex = committedFile(root, base, contractIndexPath);
+  const candidateIndex = committedFile(root, 'HEAD', contractIndexPath);
+  const compare = (render) => {
+    check(baseIndex.equals(Buffer.from(render(baseDocument))), 'Base transport index differs from its OpenAPI derivation');
+    check(candidateIndex.equals(Buffer.from(render(candidateDocument))),
+      'Candidate transport index differs from its OpenAPI derivation');
+  };
+
+  if (!committedMode(root, base, contractGeneratorPath)) {
+    compare(renderLegacyContractStatuses);
+  } else {
+    // Load the admitted, self-contained generator directly from the base Git object.
+    // The temporary module is outside either checkout and preserves the file URL expected by its CLI guard.
+    const generator = committedFile(root, base, contractGeneratorPath);
+    const directory = mkdtempSync(join(tmpdir(), 'xiaoshuyin-contract-generator-'));
+    try {
+      const modulePath = join(directory, contractGeneratorPath);
+      mkdirSync(dirname(modulePath), { recursive: true });
+      writeFileSync(modulePath, generator);
+      const { generateTransportContract, renderTransportContract } = await import(pathToFileURL(modulePath).href);
+      compare((document) => renderTransportContract(generateTransportContract(document)));
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
+  }
+  return indexChanged;
 }
 
 function validateAuthorityDownstream(root, base, changed) {
@@ -248,8 +356,9 @@ function validateAcceptanceEvidence(root, record, {base, paths, binding, id}) {
   // operations and experience against Exact Head; JSON cannot establish reality.
 }
 
-function validateDelivery(root, base, changed, features, ownership) {
-  const implementation = changed.filter(isImplementation);
+function validateDelivery(root, base, changed, features, ownership, refreshedContractIndex) {
+  const implementation = changed.filter((path) => isImplementation(path) &&
+    !(refreshedContractIndex && path === contractIndexPath));
   const [bindingPath, evidencePath] = evidenceFiles;
   for (const path of changed.filter((path) => /^specs\/.*\/(spec|plan|tasks)\.md$/.test(path))) {
     check(existsSync(join(root, path)), `Removed governed Spec artifact: ${path}`);
@@ -284,15 +393,13 @@ function validateDelivery(root, base, changed, features, ownership) {
   });
   const feature = features.get(binding.feature);
   check(!feature.contractGap, `Contract gap blocks implementation: ${binding.feature}`);
-  const pathMatches = (path, prefix) => path === prefix || (prefix.endsWith('/') && path.startsWith(prefix));
   const featurePath = `specs/${binding.feature}/`;
   const protectedPaths = changed.filter((path) => !isImplementation(path) && !evidenceFiles.includes(path));
   check(protectedPaths.every((path) => path === featurePath + 'tasks.md'),
     'Implementation cannot change frozen Spec, plan, governance, CI or unrelated files');
   check(binding.kind === (paths.some((path) => pathClass(path) === 'shared') ? 'shared-engineering' : 'implementation'), 'Invalid Change Binding kind');
   for (const path of paths) {
-    const owner = Object.keys(ownership.owners).filter((prefix) =>
-      pathMatches(path, prefix)).sort((a, b) => b.length - a.length)[0];
+    const owner = registeredOwner(ownership, path);
     check(owner && ownership.owners[owner].includes(binding.feature), `Unauthorized implementation path: ${path}`);
     check(feature.allowed.some((prefix) => pathMatches(path, prefix)) &&
       !feature.forbidden.some((prefix) => pathMatches(path, prefix)), `Path outside the frozen Plan: ${path}`);
@@ -358,8 +465,8 @@ export async function validateGovernance(root, { base, repository, remote = fals
   };
   const verifyPairFreshness = async () => {
     const results = await Promise.all([
-      verifyFreshness(authority, 'authority', { dependencies }),
-      verifyFreshness(contract, 'contract', { dependencies }),
+      verifyFreshness(authority, 'authority', { root, dependencies }),
+      verifyFreshness(contract, 'contract', { root, dependencies }),
     ]);
     for (const result of results) {
       if (result.status === 'CURRENT_WITH_UNRELATED_DRIFT') {
@@ -466,6 +573,8 @@ export async function validateGovernance(root, { base, repository, remote = fals
         }
       }
       const sync = validateSync(root, base, changed, authorityPaths);
+      const baseOwnership = JSON.parse(git(root, 'show', `${base}:${ownershipPath}`));
+      const refreshedContractIndex = await validateContractIndexSync(root, base, changed, sync, baseOwnership);
       validateAuthorityDownstream(root, base, changed);
       if (remote) {
         await Promise.all(sync.map((kind) => verifyRemote(kind === 'authority' ? authority : contract, kind)));
@@ -473,8 +582,7 @@ export async function validateGovernance(root, { base, repository, remote = fals
           await verifyPairFreshness();
         }
       }
-      const baseOwnership = JSON.parse(git(root, 'show', `${base}:${ownershipPath}`));
-      validateDelivery(root, base, changed, features, baseOwnership);
+      validateDelivery(root, base, changed, features, baseOwnership, refreshedContractIndex);
     }
   }
   if (remote && !base) {
