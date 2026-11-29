@@ -10,7 +10,11 @@
       ],
       "rationale": "上游 #180 合入后的 GitHub main 生成合同精确镜像。54→55 路径、55→56 操作、298→304 响应状态：新增 GET /api/v1/service-entry 200/500；POST /api/v1/auth/wechat 已有 401 补列 WECHAT_AUTH_FAILED、新增 500/503；GET /api/v1/consents 新增 500 和 200 必填 ConsentAdministrationRecovery；GET /api/v1/compliance/notices 新增 500 及 Notice 五个必填字段。新增响应均为 application/json，未移除 operation、状态或媒体类型。Notice 新旧响应对于严格 schema 双向不兼容，旧 consents 响应不满足新增必填字段，新增错误状态也须由通用 Transport 接收当前声明。FE-001 保持纯工程，真实隔离联调仅 GET /api/v1/me，保留全部原验收和历史证据。#25 原状态索引的等值回归在纯官方快照替换试验中如实失败，须先完成受控衔接并保持原断言；不在同步 PR 更改应用或治理来规避。无上位设计、业务实现和目标批准变更；确有版本回退需要时按原受审同步流程核对兼容性。",
       "changedSpecArtifacts": [
-        "specs/001-fe-wechat-runtime-transport/spec.md"
+        "specs/001-fe-wechat-runtime-transport/analyze.md",
+        "specs/001-fe-wechat-runtime-transport/checklist.md",
+        "specs/001-fe-wechat-runtime-transport/plan.md",
+        "specs/001-fe-wechat-runtime-transport/spec.md",
+        "specs/001-fe-wechat-runtime-transport/tasks.md"
       ]
     }
   }
