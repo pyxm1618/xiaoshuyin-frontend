@@ -1,6 +1,6 @@
 import { spawnSync } from 'node:child_process';
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { existsSync, globSync, readFileSync, readdirSync } from 'node:fs';
+import { join, relative, resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const readJson = (path) => JSON.parse(readFileSync(path, 'utf8'));
@@ -10,7 +10,33 @@ function runCommand(command, root = process.cwd()) {
   if (result.status !== 0) throw new Error(`${command} failed: ${result.error?.message ?? result.signal ?? result.status}`);
 }
 
-// FE-001's frozen application test scope; future slices need an explicitly reviewed extension.
+function runFe002Tests(root, entry) {
+  const suite = 'tests/fe-002';
+  if (!entry.isDirectory()) throw new Error(`${suite} must be a directory`);
+
+  const directory = join(root, suite);
+  // Use literal paths from ordinary files so discovery cannot include linked or unrelated suites.
+  const include = globSync('**/*.test.mjs', { cwd: directory, withFileTypes: true })
+    .filter((file) => file.isFile())
+    .map((file) => relative(directory, join(file.parentPath, file.name))
+      .split(sep).join('/').replace(/[\\!*?[\]{}()]/g, '\\$&'));
+  if (include.length === 0) {
+    throw new Error(`Applicable application tests missing: ${suite}/**/*.test.mjs`);
+  }
+
+  const result = spawnSync(process.execPath, ['--input-type=module', '--eval', `
+    import { startVitest } from 'vitest/node';
+    const [dir, files] = process.argv.slice(1);
+    await startVitest('test', [], {
+      dir, include: JSON.parse(files), run: true, passWithNoTests: false,
+    });
+  `, suite, JSON.stringify(include)], { cwd: root, stdio: 'inherit' });
+  if (result.status !== 0) {
+    throw new Error(`FE-002 Vitest failed: ${result.error?.message ?? result.signal ?? result.status}`);
+  }
+}
+
+// Application test slices require an explicitly reviewed entry.
 export function verifyApplicationTests(root, run = runCommand) {
   const testRoot = join(root, 'tests');
   const tests = existsSync(testRoot) ? readdirSync(testRoot, { withFileTypes: true }) : [];
@@ -19,8 +45,8 @@ export function verifyApplicationTests(root, run = runCommand) {
     existsSync(join(root, 'project.config.json')) || candidates.length > 0;
   if (!applicable) return false;
 
-  if (candidates.some((entry) => entry.name !== 'fe-001')) {
-    throw new Error('Application test scope outside FE-001 requires reviewed verification integration');
+  if (candidates.some((entry) => !['fe-001', 'fe-002'].includes(entry.name))) {
+    throw new Error('Application test scope outside FE-001 and FE-002 requires reviewed verification integration');
   }
   const suite = join(testRoot, 'fe-001');
   if (!existsSync(suite) || !readdirSync(suite, { recursive: true, withFileTypes: true })
@@ -37,6 +63,8 @@ export function verifyApplicationTests(root, run = runCommand) {
     throw new Error('Required exact installed Vitest 3.2.7');
   }
   run('test:app', root);
+  const fe002 = candidates.find((entry) => entry.name === 'fe-002');
+  if (fe002) runFe002Tests(root, fe002);
   return true;
 }
 
