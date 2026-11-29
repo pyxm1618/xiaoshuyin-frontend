@@ -1,6 +1,6 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { join, relative, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const readJson = (path) => JSON.parse(readFileSync(path, 'utf8'));
@@ -10,7 +10,62 @@ function runCommand(command, root = process.cwd()) {
   if (result.status !== 0) throw new Error(`${command} failed: ${result.error?.message ?? result.signal ?? result.status}`);
 }
 
-// FE-001's frozen application test scope; future slices need an explicitly reviewed extension.
+function listFe002TestFiles(directory) {
+  const files = [];
+  const directories = [directory];
+  for (const current of directories) {
+    for (const entry of readdirSync(current, { withFileTypes: true })) {
+      const path = join(current, entry.name);
+      if (entry.isDirectory()) directories.push(path);
+      if (entry.isFile() && entry.name.endsWith('.test.mjs')) files.push(relative(directory, path));
+    }
+  }
+  return files;
+}
+
+function runFe002Tests(root, entry) {
+  const suite = 'tests/fe-002';
+  if (!entry.isDirectory()) throw new Error(`${suite} must be a directory`);
+
+  const files = listFe002TestFiles(join(root, suite));
+  if (files.length === 0) {
+    throw new Error(`Applicable application tests missing: ${suite}/**/*.test.mjs`);
+  }
+
+  const result = spawnSync(process.execPath, ['--input-type=module', '--eval', `
+    import { readFileSync } from 'node:fs';
+    import { relative, resolve } from 'node:path';
+    import { createVitest } from 'vitest/node';
+    const dir = resolve(process.argv[1]);
+    const files = new Set(JSON.parse(readFileSync(0, 'utf8')));
+    const relativePath = ({ moduleId }) => relative(dir, moduleId);
+    const vitest = await createVitest('test', {
+      dir, include: ['**/*.test.mjs'], watch: false, passWithNoTests: false,
+    });
+    try {
+      await vitest.init();
+      const discovered = await vitest.globTestSpecifications();
+      const specifications = discovered.filter((spec) => files.has(relativePath(spec)));
+      const { testModules } = await vitest.runTestSpecifications(specifications);
+      const missing = files.difference(new Set(testModules.map(relativePath)));
+      if (missing.size > 0) {
+        throw new Error('Vitest did not run FE-002 test files: ' + JSON.stringify([...missing]));
+      }
+    } finally {
+      await vitest.close();
+    }
+  `, suite], {
+    cwd: root,
+    env: { ...process.env, TEST: 'true', VITEST: 'true', NODE_ENV: process.env.NODE_ENV ?? 'test' },
+    input: JSON.stringify(files),
+    stdio: ['pipe', 'inherit', 'inherit'],
+  });
+  if (result.status !== 0) {
+    throw new Error(`FE-002 Vitest failed: ${result.error?.message ?? result.signal ?? result.status}`);
+  }
+}
+
+// Application test slices require an explicitly reviewed entry.
 export function verifyApplicationTests(root, run = runCommand) {
   const testRoot = join(root, 'tests');
   const tests = existsSync(testRoot) ? readdirSync(testRoot, { withFileTypes: true }) : [];
@@ -19,8 +74,8 @@ export function verifyApplicationTests(root, run = runCommand) {
     existsSync(join(root, 'project.config.json')) || candidates.length > 0;
   if (!applicable) return false;
 
-  if (candidates.some((entry) => entry.name !== 'fe-001')) {
-    throw new Error('Application test scope outside FE-001 requires reviewed verification integration');
+  if (candidates.some((entry) => !['fe-001', 'fe-002'].includes(entry.name))) {
+    throw new Error('Application test scope outside FE-001 and FE-002 requires reviewed verification integration');
   }
   const suite = join(testRoot, 'fe-001');
   if (!existsSync(suite) || !readdirSync(suite, { recursive: true, withFileTypes: true })
@@ -37,6 +92,8 @@ export function verifyApplicationTests(root, run = runCommand) {
     throw new Error('Required exact installed Vitest 3.2.7');
   }
   run('test:app', root);
+  const fe002 = candidates.find((entry) => entry.name === 'fe-002');
+  if (fe002) runFe002Tests(root, fe002);
   return true;
 }
 
