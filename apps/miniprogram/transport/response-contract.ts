@@ -35,17 +35,43 @@ type ParsedResponse =
   | { kind: 'invalid' };
 
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
-const DATE_TIME = /^(\d{4})-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])[Tt](?:[01][0-9]|2[0-3]):[0-5][0-9]:(?:[0-5][0-9]|60)(?:\.[0-9]+)?(?:[Zz]|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])$/;
+const DATE_TIME = /^(\d{4})-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])[Tt](?:[01][0-9]|2[0-3]):[0-5][0-9]:([0-5][0-9]|60)(?:\.[0-9]+)?([Zz]|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])$/;
+
+// Positive leap seconds published by NIST. Update from its table when a new one is announced.
+// https://www.nist.gov/pml/time-and-frequency-division/time-realization/leap-seconds
+const UTC_LEAP_SECOND_DATES = new Set([
+  '1972-06-30', '1972-12-31', '1973-12-31', '1974-12-31', '1975-12-31',
+  '1976-12-31', '1977-12-31', '1978-12-31', '1979-12-31', '1981-06-30',
+  '1982-06-30', '1983-06-30', '1985-06-30', '1987-12-31', '1989-12-31',
+  '1990-12-31', '1992-06-30', '1993-06-30', '1994-06-30', '1995-12-31',
+  '1997-06-30', '1998-12-31', '2005-12-31', '2008-12-31', '2012-06-30',
+  '2015-06-30', '2016-12-31',
+]);
+
+// RFC 9110 §5.6.6 and §8.3.1, including token and quoted-string parameter values.
+const HTTP_TOKEN = "[!#$%&'*+.^_`|~0-9a-z-]+";
+const HTTP_QUOTED_STRING = /"(?:[\t !#-\[\]-~\x80-\xff]|\\[\t -~\x80-\xff])*"/.source;
+const JSON_MEDIA_TYPE = new RegExp(
+  '^[ \\t]*application/json(?:[ \\t]*;(?:[ \\t]*'
+    + HTTP_TOKEN + '=(?:' + HTTP_TOKEN + '|' + HTTP_QUOTED_STRING + '))?)*[ \\t]*$',
+  'i',
+);
 
 function isDateTime(value: string): boolean {
   const match = DATE_TIME.exec(value);
   if (!match) return false;
-  const [, yearText, monthText, dayText] = match;
+  const [, yearText, monthText, dayText, second, zone] = match;
   const year = Number(yearText);
   const month = Number(monthText);
   const leapYear = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
   const days = month === 2 ? (leapYear ? 29 : 28) : ([4, 6, 9, 11].includes(month) ? 30 : 31);
-  return Number(dayText) <= days;
+  if (Number(dayText) > days) return false;
+  if (second !== '60') return true;
+
+  // Convert the preceding second to UTC to account for the supplied offset.
+  const previous = new Date((value.slice(0, 17) + '59.000' + zone).toUpperCase());
+  return previous.getUTCHours() === 23 && previous.getUTCMinutes() === 59
+    && UTC_LEAP_SECOND_DATES.has(previous.toISOString().slice(0, 10));
 }
 
 function isObject(value: unknown): value is Record<string, unknown> {
@@ -126,8 +152,7 @@ function matchesSchema(value: unknown, schemaIndex: number | undefined): boolean
 function isJsonMediaType(headers?: Record<string, unknown>): boolean {
   const values = Object.entries(headers ?? {}).filter(([name]) => name.toLowerCase() === 'content-type');
   const media = values[0]?.[1];
-  return values.length === 1 && typeof media === 'string'
-    && media.split(';', 1)[0]?.trim().toLowerCase() === 'application/json';
+  return values.length === 1 && typeof media === 'string' && JSON_MEDIA_TYPE.test(media);
 }
 
 export function decodeResponse(

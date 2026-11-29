@@ -43,6 +43,10 @@ const server = createServer((req, res) => {
 
   if (path === '/api/v1/me' && req.method === 'GET') {
     const mode = meMode;
+    if (mode === 'disconnect') {
+      res.destroy();
+      return;
+    }
     const syntheticMe = {
       account: { id: '00000000-0000-4000-8000-000000000001', createdAt: '2026-01-01T00:00:00Z', status: 'ACTIVE' },
       person: { id: '00000000-0000-4000-8000-000000000002', createdAt: '2026-01-01T00:00:00Z' },
@@ -54,10 +58,15 @@ const server = createServer((req, res) => {
         json(res, 401, { code: 'UNAUTHENTICATED', message: 'probe unauthorized' });
         return;
       }
-      json(res, 200, syntheticMe);
+      json(res, 200, mode === 'invalid' ? {} : syntheticMe);
     };
     if (mode.startsWith('slow')) setTimeout(respond, meDelayMs);
     else respond();
+    return;
+  }
+
+  if (path === '/disconnect' && req.method === 'GET') {
+    res.destroy();
     return;
   }
 

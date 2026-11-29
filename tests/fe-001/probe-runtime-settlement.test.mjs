@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'vitest';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 import { createProbeSettlement } from '../../apps/miniprogram/probes/runtime/settlement';
 
 describe('probe settlement guard', () => {
@@ -50,5 +50,61 @@ describe('probe settlement guard', () => {
     expect(guard.settledCount).toBe(1);
     expect(guard.lateTerminals).toHaveLength(3);
     expect(guard.settled).toEqual({ kind: 'success', status: 200, body: {} });
+  });
+});
+
+
+async function runNativeFailureCases({ failure = 'net::ERR_EMPTY_RESPONSE', duplicateFail = false } = {}) {
+  let page;
+  vi.useFakeTimers();
+  vi.resetModules();
+  vi.stubGlobal('Page', (definition) => {
+    page = { ...definition, setData(changes) { Object.assign(this.data, changes); } };
+  });
+  vi.stubGlobal('wx', {
+    request(options) {
+      const url = new URL(options.url);
+      const fail = (reason) => {
+        options.fail({ errMsg: `request:fail ${reason}` });
+        options.complete();
+      };
+      const timer = setTimeout(() => {
+        if (url.port === '1' || url.pathname === '/disconnect') fail(failure);
+        else if (options.timeout) fail('timeout');
+        else {
+          options.success({ statusCode: 200, data: '{}', header: {} });
+          options.complete();
+          if (duplicateFail) fail('connection closed');
+        }
+      }, url.pathname === '/slow' ? 800 : 10);
+      return { abort() { clearTimeout(timer); fail('abort'); } };
+    },
+  });
+  await import('../../apps/miniprogram/probes/runtime/index');
+  const pending = page.runFailureModes('http://isolated.test');
+  await vi.advanceTimersByTimeAsync(15_000);
+  return new Map((await pending).map(({ name, pass }) => [name, pass]));
+}
+
+describe('native HTTP engineering page', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  test.each(['timeout', 'abort', 'net::ERR_UNSAFE_PORT'])('does not misclassify %s as a network failure', async (failure) => {
+    const cases = await runNativeFailureCases({ failure });
+    expect(cases.get('network error')).toBe(false);
+  });
+
+  test('accepts a genuine connection failure', async () => {
+    const cases = await runNativeFailureCases();
+    expect(cases.get('network error')).toBe(true);
+    expect(cases.get('single settlement')).toBe(true);
+  });
+
+  test('a second raw terminal callback is counted even when it is failure', async () => {
+    const cases = await runNativeFailureCases({ duplicateFail: true });
+    expect(cases.get('single settlement')).toBe(false);
   });
 });

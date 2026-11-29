@@ -155,6 +155,11 @@ function probeRequest(
   });
 }
 
+function isConnectionFailure(message: string | null): boolean {
+  return message !== null &&
+    /ERR_(?:EMPTY_RESPONSE|CONNECTION_(?:CLOSED|RESET|REFUSED|ABORTED|FAILED)|NETWORK_CHANGED|INTERNET_DISCONNECTED|ADDRESS_UNREACHABLE)|connection (?:closed|reset|refused|lost)|could not connect|failed to connect|network is unreachable|NSURLErrorDomain.*-100[459]\b/i.test(message);
+}
+
 function payloadOf(outcome: Outcome): Record<string, unknown> {
   const parsed = asObject(outcome.bodyText);
   return parsed === undefined ? {} : parsed;
@@ -269,8 +274,8 @@ Page({
   async runFailureModes(base: string): Promise<CaseResult[]> {
     const results: CaseResult[] = [];
 
-    const network = await probeRequest('GET refused', { url: 'http://127.0.0.1:1/ok', method: 'GET' }, undefined, 300);
-    results.push(this.record('network error', network.settled === 1 && network.status === null && network.errMsg !== null && !network.lateSuccess,
+    const network = await probeRequest('GET /disconnect', { url: base + '/disconnect', method: 'GET', timeout: 5000 }, undefined, 300);
+    results.push(this.record('network error', network.settled === 1 && network.status === null && isConnectionFailure(network.errMsg) && !network.lateSuccess,
       'settled=' + network.settled + ' fail=' + text(network.errMsg) + ' callbacks=' + network.callbacks.join('|') + ' lateSuccess=' + text(network.lateSuccess)));
 
     const timeout = await probeRequest('GET /slow timeout', { url: base + '/slow?ms=2200', method: 'GET', timeout: 800 }, undefined, 2200);
@@ -285,8 +290,9 @@ Page({
       'settled=' + abort.settled + ' fail=' + text(abort.errMsg) + ' callbacks=' + abort.callbacks.join('|') + ' lateSuccess=' + text(abort.lateSuccess) + ' lateFail=' + text(abort.lateFail)));
 
     const multi = await probeRequest('GET /ok settlement', { url: base + '/ok', method: 'GET' }, undefined, 600);
-    results.push(this.record('single settlement', multi.settled === 1 && multi.callbacks.filter((name) => name === 'success' || name === 'fail').length === 1,
-      'settled=' + multi.settled + ' callbacks=' + multi.callbacks.join('|')));
+    const nativeTerminals = multi.callbacks.filter((name) => name === 'success' || name.startsWith('fail:')).length;
+    results.push(this.record('single settlement', multi.settled === 1 && nativeTerminals === 1,
+      'settled=' + multi.settled + ' nativeTerminals=' + nativeTerminals + ' callbacks=' + multi.callbacks.join('|')));
 
     return results;
   },

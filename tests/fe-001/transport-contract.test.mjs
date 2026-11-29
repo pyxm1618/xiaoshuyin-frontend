@@ -119,6 +119,49 @@ test.each([' ', '\n', 'null', '{}', null])('a contentless response rejects prese
   expect(decodeResponse('/api/v1/auth/logout', 'post', 204, body)).toEqual({ kind: 'invalid' });
 });
 
+test.each([
+  'application/json; charset=utf-8, text/plain',
+  'application/json; =broken',
+  'application/json; charset="utf-8',
+  'application/json; charset=utf-8\n',
+])('rejects a malformed Content-Type for a declared JSON error %j', (contentType) => {
+  const body = JSON.stringify({ code: 'UNAUTHENTICATED', message: 'synthetic' });
+  expect(decodeResponse('/api/v1/me', 'get', 401, body, { 'Content-Type': contentType }))
+    .toEqual({ kind: 'invalid' });
+});
+
+test('accepts mixed case and quoted media parameters containing delimiters and escaped quotes', () => {
+  const error = { code: 'UNAUTHENTICATED', message: 'synthetic' };
+  const headers = { 'CONTENT-TYPE': String.raw`Application/JSON; charset="utf-8"; note="comma, semicolon; and quote \""` };
+  expect(decodeResponse('/api/v1/me', 'get', 401, JSON.stringify(error), headers))
+    .toEqual({ kind: 'http', status: 401, data: undefined, error });
+});
+
+test.each([
+  ['1972-06-30T15:59:60-08:00', 'data'],
+  ['2016-12-31T23:59:60Z', 'data'],
+  ['2017-01-01T07:59:60.2+08:00', 'data'],
+  ['2026-11-29T09:02:59+08:00', 'data'],
+  ['2026-11-29T01:02:60Z', 'invalid'],
+  ['2016-12-30T23:59:60Z', 'invalid'],
+  ['2017-01-01T08:59:60+08:00', 'invalid'],
+  ['2015-12-31T23:59:60Z', 'invalid'],
+  ['2020-11-30T23:59:60Z', 'invalid'],
+])('validates Goal confirmation date-time %s at the UTC leap-second boundary', (confirmedAt, kind) => {
+  const body = JSON.stringify({
+    operation: 'CONFIRM',
+    goalId: '00000000-0000-4000-8000-000000000001',
+    goalVersion: 1,
+    caseVersion: 1,
+    phase: 'PLANNING',
+    confirmationState: 'CONFIRMED',
+    confirmedBy: '00000000-0000-4000-8000-000000000002',
+    confirmedAt,
+  });
+  const headers = { 'Content-Type': 'application/json' };
+  expect(decodeResponse('/api/v1/cases/{id}/goals', 'post', 200, body, headers).kind).toBe(kind);
+});
+
 describe('synchronized entry and compliance responses', () => {
   const json = { 'Content-Type': 'application/json; charset=utf-8' };
 

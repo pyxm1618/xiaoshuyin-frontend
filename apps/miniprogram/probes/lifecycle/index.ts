@@ -1,6 +1,7 @@
 import { createTransport } from '../../transport/index';
-import type { Platform } from '../../transport/index';
+import type { Platform, TransportResult } from '../../transport/index';
 import { createRequestOwner } from '../../transport/lifecycle';
+import type { RequestOwner } from '../../transport/lifecycle';
 
 interface Line {
   label: string;
@@ -10,66 +11,124 @@ interface Line {
 interface ProbeData {
   baseUrl: string;
   running: boolean;
+  canCancel: boolean;
   lines: Line[];
-}
-
-interface SpyStats {
-  success: number;
-  fail: number;
-  aborts: number;
 }
 
 interface CaseResult {
   name: string;
   pass: boolean;
   detail: string;
+  unobserved: string[];
 }
+
+interface ProbeRun {
+  owner?: RequestOwner;
+  cancel?: () => void;
+  upload?: WechatMiniprogram.RequestTask;
+}
+
+type MeResult = TransportResult<'/api/v1/me', 'get'>;
+
+const cases = [
+  { name: 'transport data 200', mode: 'ok', expected: 'data', native: 'native-http-200' },
+  { name: 'transport http 401', mode: 'unauthorized', expected: 'http', native: 'native-http-401' },
+  { name: 'protocol invalid response', mode: 'invalid', expected: 'invalid', native: 'native-http-200' },
+  { name: 'transport network', mode: 'disconnect', expected: 'network', native: 'native-network-error' },
+  { name: 'native timeout first', mode: 'slow', expected: 'timeout', native: 'native-timeout', nativeTimeoutMs: 700 },
+  { name: 'local timeout first', mode: 'slow', expected: 'timeout', localTimeoutMs: 700, nativeTimeoutMs: 5000 },
+  { name: 'explicit cancel', mode: 'slow', expected: 'cancelled', manualCancel: true },
+  { name: 'owner invalidation', mode: 'slow-unauthorized', expected: 'cancelled', endOwner: true },
+] as const satisfies readonly LifecycleCase[];
+
+interface LifecycleCase {
+  name: string;
+  mode?: string;
+  expected: MeResult['kind'];
+  native?: string;
+  nativeTimeoutMs?: number;
+  localTimeoutMs?: number;
+  manualCancel?: boolean;
+  endOwner?: boolean;
+}
+
+const delayedResponseMs = 2600;
 
 function wait(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-function spyingPlatform(stats: SpyStats): Platform {
-  return {
+function failureLabel(message: string): string {
+  const reason = message.replace(/^request:fail\s*/i, '').trim();
+  if (/^timeout(?:$|[\s:])/i.test(reason)) return 'native-timeout';
+  if (/^abort(?:$|[\s:])/i.test(reason)) return 'native-abort';
+  return 'native-network-error';
+}
+
+function observePlatform(nativeTimeoutMs: number | undefined) {
+  const startedAt = Date.now();
+  const events: { atMs: number; kind: string }[] = [];
+  const add = (kind: string): void => { events.push({ atMs: Date.now() - startedAt, kind }); };
+  let settled = false;
+  let aborting = false;
+  let delivered = false;
+  const native = (kind: string): void => {
+    add(settled || aborting || delivered ? `late-${kind}` : kind);
+    delivered = true;
+  };
+  const platform: Platform = {
     request(options) {
       const init: WechatMiniprogram.RequestOption = {
         url: options.url,
         method: options.method as NonNullable<WechatMiniprogram.RequestOption['method']>,
-        responseType: 'text',
         header: options.header,
+        dataType: 'text',
+        responseType: 'text',
         success(result) {
-          stats.success += 1;
-          options.success({
-            statusCode: result.statusCode,
-            data: result.data,
-            header: result.header as Record<string, unknown>,
-          });
+          native(`native-http-${result.statusCode}`);
+          options.success(result);
         },
         fail(error) {
-          stats.fail += 1;
-          options.fail({ errMsg: error.errMsg });
+          native(failureLabel(error.errMsg));
+          options.fail(error);
         },
+        complete() { add('native-complete'); },
       };
+      const timeout = nativeTimeoutMs ?? options.timeout;
+      if (timeout !== undefined) init.timeout = timeout;
       if (options.data !== undefined) init.data = options.data;
-      if (options.timeout !== undefined) init.timeout = options.timeout;
+      add('request-started');
       const task = wx.request(init);
       return {
         abort() {
-          stats.aborts += 1;
+          aborting = true;
+          add('abort-requested');
           task.abort();
+          add('abort-returned');
         },
       };
     },
   };
+  return {
+    platform, events, add,
+    settle(result: MeResult) {
+      settled = true;
+      add(`settled-${result.kind}`);
+    },
+  };
 }
 
-function controlMode(baseUrl: string, mode: string, delayMs: number): Promise<void> {
+function controlMode(base: string, mode: string, delayMs: number): Promise<void> {
   return new Promise((resolve, reject) => {
     wx.request({
-      url: `${baseUrl}/probe-mode?mode=${encodeURIComponent(mode)}&ms=${delayMs}`,
+      url: `${base}/probe-mode?mode=${encodeURIComponent(mode)}&ms=${delayMs}`,
       method: 'GET',
-      success: () => resolve(),
-      fail: (error) => reject(new Error(error.errMsg)),
+      timeout: 5000,
+      success: ({ statusCode }) => {
+        if (statusCode === 200) resolve();
+        else reject(new Error(`fixture setup ${mode} returned HTTP ${statusCode}`));
+      },
+      fail: () => reject(new Error(`fixture setup ${mode} request failed`)),
     });
   });
 }
@@ -84,164 +143,152 @@ Page({
   data: {
     baseUrl: 'http://192.168.2.135:8791',
     running: false,
+    canCancel: false,
     lines: [],
   } as ProbeData,
+  run: undefined as ProbeRun | undefined,
+
+  onUnload(): void {
+    const run = this.run;
+    this.run = undefined;
+    run?.owner?.cancel();
+    run?.upload?.abort();
+  },
 
   onBaseUrlInput(event: WechatMiniprogram.Input): void {
     this.setData({ baseUrl: event.detail.value });
+  },
+
+  onCancel(): void {
+    this.run?.cancel?.();
   },
 
   push(label: string, value: string): void {
     this.setData({ lines: this.data.lines.concat([{ label, value }]) });
   },
 
-  record(name: string, pass: boolean, detail: string): CaseResult {
-    this.push(name, (pass ? 'PASS ' : 'FAIL ') + detail);
-    return { name, pass, detail };
-  },
-
   async onRun(): Promise<void> {
-    if (this.data.running) return;
+    if (this.run) return;
     const base = normalizeBase(this.data.baseUrl);
     if (!base) {
       this.push('FAIL', 'base URL is empty');
       return;
     }
+    const run: ProbeRun = {};
+    this.run = run;
     this.setData({ running: true, lines: [] });
     const results: CaseResult[] = [];
     try {
-      results.push(await this.caseData(base));
-      results.push(await this.caseHttp(base));
-      results.push(await this.caseNetwork());
-      results.push(await this.caseTimeout(base));
-      results.push(await this.caseOwnerEnd(base));
-      results.push(await this.caseLateHttp(base));
-      results.push(await this.caseSingleSettlement(base));
+      for (const scenario of cases) {
+        const result = await this.observeCase(run, base, scenario);
+        if (this.run !== run || !result) return;
+        results.push(result);
+        this.push(result.name, `${result.pass ? 'PASS' : 'FAIL'} ${result.detail}`);
+      }
     } catch (error) {
-      this.push('probe error', String(error));
+      if (this.run !== run) return;
+      this.push('probe error', error instanceof Error ? error.message : 'lifecycle probe could not complete');
     }
+    if (this.run !== run) return;
+    const sdk = wx.getAppBaseInfo();
+    const device = wx.getDeviceInfo();
     const summary = {
-      sdk: wx.getAppBaseInfo().SDKVersion,
-      platform: wx.getDeviceInfo().platform,
-      model: wx.getDeviceInfo().model,
+      sdk: sdk.SDKVersion,
+      platform: device.platform,
+      model: device.model,
       baseUrl: base,
       passed: results.filter((result) => result.pass).length,
-      total: results.length,
+      total: cases.length,
+      unobserved: [
+        ...results.flatMap((result) => result.unobserved),
+        ...cases.slice(results.length).map((scenario) => `${scenario.name}: case not completed`),
+      ],
       results,
     };
     this.push('summary', JSON.stringify(summary));
-    this.setData({ running: false });
-    wx.request({
+    run.upload = wx.request({
       url: `${base}/results`,
       method: 'POST',
       header: { 'content-type': 'application/json' },
       data: JSON.stringify(summary),
-      success: () => this.push('results upload', 'sent'),
-      fail: (error) => this.push('results upload', `failed ${error.errMsg}`),
+      timeout: 5000,
+      success: ({ statusCode }) => {
+        if (this.run === run) this.push('results upload', statusCode === 200 ? 'sent' : `HTTP ${statusCode}`);
+      },
+      fail: () => {
+        if (this.run === run) this.push('results upload', 'request failed');
+      },
+      complete: () => {
+        if (this.run !== run) return;
+        this.run = undefined;
+        this.setData({ running: false, canCancel: false });
+      },
     });
   },
 
-  async caseData(base: string): Promise<CaseResult> {
-    const stats: SpyStats = { success: 0, fail: 0, aborts: 0 };
-    await controlMode(base, 'ok', 2500);
-    const transport = createTransport({ baseUrl: base, platform: spyingPlatform(stats) });
-    const result = await transport.request('/api/v1/me', 'get', {
-      bearerToken: 'probe-synthetic-token',
-      timeoutMs: 5000,
+  async observeCase(run: ProbeRun, base: string, scenario: LifecycleCase): Promise<CaseResult | undefined> {
+    const responseDelay = scenario.manualCancel ? 9000 : delayedResponseMs;
+    if (scenario.mode) await controlMode(base, scenario.mode, responseDelay);
+    if (this.run !== run) return undefined;
+    const observation = observePlatform(scenario.nativeTimeoutMs);
+    const transport = createTransport({
+      baseUrl: base,
+      platform: observation.platform,
     });
-    const pass = result.kind === 'data' && result.status === 200 && result.data.account.status === 'ACTIVE';
-    return this.record(
-      'transport data 200',
-      pass,
-      `kind=${result.kind} status=${result.kind === 'data' ? result.status : '-'} success=${stats.success} fail=${stats.fail} abort=${stats.aborts}`,
-    );
-  },
-
-  async caseHttp(base: string): Promise<CaseResult> {
-    const stats: SpyStats = { success: 0, fail: 0, aborts: 0 };
-    await controlMode(base, 'unauthorized', 2500);
-    const transport = createTransport({ baseUrl: base, platform: spyingPlatform(stats) });
-    const result = await transport.request('/api/v1/me', 'get', { timeoutMs: 5000 });
-    const pass = result.kind === 'http' && result.status === 401 && result.error.code === 'UNAUTHENTICATED' && result.data === undefined;
-    return this.record(
-      'transport http 401',
-      pass,
-      `kind=${result.kind} status=${result.kind === 'http' ? result.status : '-'} code=${result.kind === 'http' ? result.error.code : '-'} abort=${stats.aborts}`,
-    );
-  },
-
-  async caseNetwork(): Promise<CaseResult> {
-    const stats: SpyStats = { success: 0, fail: 0, aborts: 0 };
-    const transport = createTransport({ baseUrl: 'http://127.0.0.1:1', platform: spyingPlatform(stats) });
-    const result = await transport.request('/api/v1/me', 'get', { timeoutMs: 3000 });
-    const pass = result.kind === 'network' && stats.fail >= 1 && stats.success === 0;
-    return this.record('transport network', pass, `kind=${result.kind} success=${stats.success} fail=${stats.fail}`);
-  },
-
-  async caseTimeout(base: string): Promise<CaseResult> {
-    const stats: SpyStats = { success: 0, fail: 0, aborts: 0 };
-    await controlMode(base, 'slow', 2600);
-    const transport = createTransport({ baseUrl: base, platform: spyingPlatform(stats) });
-    const result = await transport.request('/api/v1/me', 'get', { timeoutMs: 700 });
-    const settled = { ...stats };
-    await wait(2900);
-    const late = { ...stats };
-    const lateSuccess = late.success - settled.success;
-    const lateFail = late.fail - settled.fail;
-    const pass = result.kind === 'timeout' && settled.aborts === 1 && lateSuccess === 0 && settled.fail + lateFail >= 1;
-    return this.record(
-      'transport timeout + late success isolation',
-      pass,
-      `kind=${result.kind} abort=${settled.aborts} lateSuccess=${lateSuccess} lateFail=${lateFail}`,
-    );
-  },
-
-  async caseOwnerEnd(base: string): Promise<CaseResult> {
-    const stats: SpyStats = { success: 0, fail: 0, aborts: 0 };
-    await controlMode(base, 'slow', 3200);
-    const transport = createTransport({ baseUrl: base, platform: spyingPlatform(stats) });
     const owner = createRequestOwner();
-    const pending = transport.request('/api/v1/me', 'get', { signal: owner.signal, timeoutMs: 10000 });
-    setTimeout(() => owner.cancel(), 300);
-    const result = await pending;
-    const settled = { ...stats };
-    await wait(3300);
-    const late = { ...stats };
-    const lateSuccess = late.success - settled.success;
-    const lateFail = late.fail - settled.fail;
-    const pass =
-      result.kind === 'cancelled' && owner.active === false && settled.aborts === 1 && lateSuccess === 0 && settled.fail + lateFail >= 1;
-    return this.record(
-      'owner end cancel + late success isolation',
+    run.owner = owner;
+    const pending = transport.request('/api/v1/me', 'get', {
+      signal: owner.signal,
+      ...(scenario.name === 'transport data 200' ? { bearerToken: 'probe-synthetic-token' } : {}),
+      timeoutMs: scenario.localTimeoutMs ?? (scenario.manualCancel ? 10000 : 5000),
+    });
+    const invalidate = (source: string): void => {
+      if (!owner.active) return;
+      observation.add(source);
+      owner.cancel();
+    };
+    if (scenario.manualCancel) {
+      run.cancel = () => invalidate('cancel-pressed');
+      this.push(scenario.name, 'Press Cancel active request while the slow request is pending.');
+      this.setData({ canCancel: true });
+    }
+    const ownerTimer = scenario.endOwner ? setTimeout(() => invalidate('owner-ended'), 300) : undefined;
+    const result = await pending.then((terminal) => {
+      observation.settle(terminal);
+      return terminal;
+    });
+    if (ownerTimer !== undefined) clearTimeout(ownerTimer);
+    delete run.cancel;
+    delete run.owner;
+    owner.cancel();
+    if (this.run !== run) return undefined;
+    if (scenario.manualCancel) this.setData({ canCancel: false });
+    const elapsed = observation.events[observation.events.length - 1]?.atMs ?? 0;
+    await wait(scenario.mode?.startsWith('slow') ? Math.max(300, responseDelay + 300 - elapsed) : 300);
+    const kinds = observation.events.map(({ kind }) => kind);
+    const settledAt = kinds.indexOf(`settled-${result.kind}`);
+    const abortAt = kinds.indexOf('abort-requested');
+    const lateSuccess = kinds.some((kind) => kind.startsWith('late-native-http-'));
+    const lateFail = kinds.some((kind) => /^late-native-(timeout|network-error)$/.test(kind));
+    const abortCallback = kinds.includes('late-native-abort');
+    const observedExpected = scenario.native === undefined
+      ? abortAt >= 0 && abortAt < settledAt && kinds.includes('abort-returned') &&
+        kinds.filter((kind) => kind === 'abort-requested').length === 1
+      : abortAt === -1 && kinds.includes(scenario.native) && kinds.indexOf(scenario.native) < settledAt;
+    const expectedResult = result.kind === scenario.expected &&
+      (result.kind !== 'http' || (result.status === 401 && result.error.code === 'UNAUTHENTICATED'));
+    const pass = expectedResult && observedExpected &&
+      (!scenario.manualCancel || kinds.includes('cancel-pressed')) &&
+      (!scenario.endOwner || kinds.includes('owner-ended'));
+    const events = observation.events.map(({ atMs, kind }) => `${atMs}ms:${kind}`).join(',');
+    return {
+      name: scenario.name,
       pass,
-      `kind=${result.kind} ownerActive=${owner.active} abort=${settled.aborts} lateSuccess=${lateSuccess} lateFail=${lateFail}`,
-    );
-  },
-
-  async caseLateHttp(base: string): Promise<CaseResult> {
-    const stats: SpyStats = { success: 0, fail: 0, aborts: 0 };
-    await controlMode(base, 'slow-unauthorized', 2600);
-    const transport = createTransport({ baseUrl: base, platform: spyingPlatform(stats) });
-    const result = await transport.request('/api/v1/me', 'get', { timeoutMs: 700 });
-    const settled = { ...stats };
-    await wait(2900);
-    const late = { ...stats };
-    const lateSuccess = late.success - settled.success;
-    const lateFail = late.fail - settled.fail;
-    const pass = result.kind === 'timeout' && settled.aborts === 1 && lateSuccess === 0 && settled.fail + lateFail >= 1;
-    return this.record(
-      'timeout + late http error isolation',
-      pass,
-      `kind=${result.kind} abort=${settled.aborts} lateSuccess=${lateSuccess} lateFail=${lateFail}`,
-    );
-  },
-
-  async caseSingleSettlement(base: string): Promise<CaseResult> {
-    const stats: SpyStats = { success: 0, fail: 0, aborts: 0 };
-    await controlMode(base, 'ok', 2500);
-    const transport = createTransport({ baseUrl: base, platform: spyingPlatform(stats) });
-    const result = await transport.request('/api/v1/me', 'get', { timeoutMs: 5000 });
-    const pass = result.kind === 'data' && stats.success === 1 && stats.fail === 0 && stats.aborts === 0;
-    return this.record('single terminal settlement', pass, `kind=${result.kind} success=${stats.success} fail=${stats.fail} abort=${stats.aborts}`);
+      detail: `kind=${result.kind} lateSuccess=${lateSuccess ? 'observed' : 'unobserved'} lateFail=${lateFail ? 'observed' : 'unobserved'} abortCallback=${abortCallback ? 'observed' : 'unobserved'} events=${events}`,
+      unobserved: scenario.mode?.startsWith('slow') ? [
+        ...(!lateSuccess ? [`${scenario.name}: late success`] : []),
+        ...(!lateFail ? [`${scenario.name}: late failure`] : []),
+      ] : [],
+    };
   },
 });
