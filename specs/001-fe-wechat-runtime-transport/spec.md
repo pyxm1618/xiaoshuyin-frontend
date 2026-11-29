@@ -136,6 +136,21 @@ Specify 基线：
 
 返修重点回归为 `loginWithWechat` 必填正文、`createCase` 必填幂等请求头、`listPendingBindings` 必填查询参数、`logout` 的受控 HTTP 204 和 `getMe` 的受控状态、媒体与正文。真实隔离后端的验收 operation 仅 `GET /api/v1/me`。若指定隔离部署已批准使用现有合成微信登录换取短期测试凭证，可按原流程初始化合法最小权限测试身份。该准备动作只服务工程联调，凭证限于隔离环境临时使用，不证明正式微信登录、Session 或业务能力。创建 Case、绑定及登出仍只做静态或受控回归。
 
+### 2026-11-29 上游合同同步候选
+
+前端 #25 的返修规划以原合同 54 条路径、55 个 operation、298 个响应状态条目为历史基线。当前同步取自后端 `cb77a57b5cba035db5706621d10f1ab8da88d766`，包含后端 #180（合入提交 `3609b66d1c91e9ad677d098c43f6d14fe715191a`），以 `.specify/contract-source.json` 记录两份同源生成合同的 Git blob 与 SHA-256。同步后为 55 条路径、56 个 operation、304 个响应状态条目。通用 Transport 的生成与 Freshness 依赖前述 55 条声明和下列新增 operation 及其传递合同依赖。
+
+[CONTRACT] GET /api/v1/service-entry
+
+- `getServiceEntry` 声明 200 `ServiceEntryResponse`、500 `Error`，均为 `application/json`。响应定义服务范围和 AI 声明，服务开放与必要授权分别表达未验证和未获批准，不能由入口存在推导已开放或已授权。
+- `loginWithWechat` 保留既有申请与响应结构。401 `Error` 补列 `WECHAT_AUTH_FAILED`，新增 500 `INTERNAL_ERROR` 与 503 `DEPENDENCY_UNAVAILABLE` 的 JSON 错误响应。
+- `listConsents` 新增 500 JSON 错误。200 JSON 在 `items` 外新增必填 `consentAdministrationRecovery`，范围限监护同意管理，合同明确其不构成家庭成员名册。
+- `listComplianceNotices` 新增 500 JSON 错误。200 JSON 所用的 `Notice` 新增必填 `body`、`acceptanceText`、`acceptanceHash`、`revocationText`、`revocationHash`。新旧 payload 对严格校验存在双向版本不兼容：旧版 `Notice` schema 禁止新版新增字段，旧版 payload 又缺少新版必填字段。旧 `listConsents` 响应不满足新增必填字段。没有移除 operation、旧响应状态或媒体类型。部署版本与消费合同必须一致，回退需沿独立受审同步流程核对兼容性。
+
+返修仍为 FE-001 ENGINEERING。继续保留原 FR、AC、T001–T014 及 #25 增量任务和历史证据。真实隔离后端工程验收仍为 `GET /api/v1/me` 的 200/401，按前述边界可初始化合成凭证。此同步没有新增家庭端调用、正式微信登录、服务开放、同意业务、受众规则、Step 4 或 FE-002 的实现准入。合同列出与当前冻结规划均不证明这些能力已在目标环境通过。
+
+真实合同同步与现有应用状态索引有顺序依赖。把这两份官方合同替入前端 #25 的独立临时副本时，冻结 TypeScript 检查通过，应用测试 42 通过、1 失败。失败用例要求已提交状态索引与生成合同全量一致，准确发现新增路由和错误状态未纳入旧索引。同步候选须经合规的先行衔接和现行门禁，维持原等值断言。
+
 ## Scope
 
 目标：建立足够小的原生微信运行入口和直接消费 generated OpenAPI types 的最小 HTTP Transport，通过真实 Runtime Confirmation 判断冻结方案，令 FE-002 在独立准入后可直接承接身份、Session、授权及家庭业务。本 Slice 不交付正式用户业务或产品视觉。

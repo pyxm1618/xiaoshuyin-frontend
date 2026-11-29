@@ -1,16 +1,21 @@
 {
   "repository": "pyxm1618/xiaoshuyin-frontend",
   "snapshots": {
-    "authority": {
-      "previous": "e8b1d490fc8dab5af6cffaf30a5651fc7f6304f7",
-      "next": "1c5b64012c0b9c5b173d67eabc3acfaae9450f6c",
+    "contract": {
+      "previous": "9a1589a88729be46eadf81279d8a1eb7628cf29b",
+      "next": "cb77a57b5cba035db5706621d10f1ab8da88d766",
       "files": [
-        "Docs/V1技术设计.md",
-        "Docs/总体技术架构.md"
+        "packages/generated/openapi.json",
+        "packages/generated/openapi.d.ts"
       ],
-      "rationale": "对比真实上游 main 与旧 pinned commit：仅 V1 技术设计与总体技术架构修改，移除公共技术栈、依赖锁与合同流中的具体 openapi-fetch 绑定，授权各端工程 Authority 自主决定 HTTP 客户端/Transport，仍要求生成 TypeScript types 唯一来源、强类型无漂移、共同 API、安全和 §18.4 流式合同。其余七份 imported Authority 与两份 OpenAPI 生成合同的上游 blob 均与前端 main 相同。仅 FE-001 引用 ARCHITECTURE/V1-TECHNICAL；本次明确当前上游不再绑定库、前端自有 Authority 尚未修改、原冻结实现与真机验收义务保持、旧 BLOCKED 证据有效。正式替代选型、FR/AC/Plan/Tasks 执行门禁及旧类型兼容例外的定向修订另走前端工程 Authority 独立受控 PR；本次不授权恢复实现。无业务、体验、API、实现或治理代码变更；无需合同同步，无迁移，必要时经受审反向同步处理。",
+      "rationale": "上游 #180 合入后的 GitHub main 生成合同精确镜像。54→55 路径、55→56 操作、298→304 响应状态：新增 GET /api/v1/service-entry 200/500；POST /api/v1/auth/wechat 已有 401 补列 WECHAT_AUTH_FAILED、新增 500/503；GET /api/v1/consents 新增 500 和 200 必填 ConsentAdministrationRecovery；GET /api/v1/compliance/notices 新增 500 及 Notice 五个必填字段。新增响应均为 application/json，未移除 operation、状态或媒体类型。Notice 新旧响应对于严格 schema 双向不兼容，旧 consents 响应不满足新增必填字段，新增错误状态也须由通用 Transport 接收当前声明。FE-001 保持纯工程，真实隔离联调仅 GET /api/v1/me，保留全部原验收和历史证据。#25 原状态索引的等值回归在纯官方快照替换试验中如实失败，须先合入独立治理衔接并保持原断言。后续受控同步只纳入按官方合同确定性生成的既有状态索引，实际应用逻辑与治理规则由各自流程管理。受影响规划的五份 Markdown 与独立续期的 audit1.json 均登记在影响清单内，Audit 1 摘要绑定这五份规划，保留原 FE-001 已完成义务及证据。无上位设计、业务实现和目标批准变更；确有版本回退需要时按原受审同步流程核对兼容性。",
       "changedSpecArtifacts": [
-        "specs/001-fe-wechat-runtime-transport/spec.md"
+        "specs/001-fe-wechat-runtime-transport/analyze.md",
+        "specs/001-fe-wechat-runtime-transport/audit1.json",
+        "specs/001-fe-wechat-runtime-transport/checklist.md",
+        "specs/001-fe-wechat-runtime-transport/plan.md",
+        "specs/001-fe-wechat-runtime-transport/spec.md",
+        "specs/001-fe-wechat-runtime-transport/tasks.md"
       ]
     }
   }
