@@ -1,0 +1,138 @@
+startedAt=2026-11-29T07:11:57Z
+base=c707f952ed8d4a5bfcec562d414c23145ec66bdd
+head=432a948e14ecc3188784c7d208b8d84e93b76a56
+
+$ node --version
+v26.13.0
+exit 0
+
+$ bun --version
+1.4.4
+exit 0
+
+$ bun install --frozen-lockfile
+bun install v1.4.4 (38afee6c8)
+
+Checked 53 installs across 104 packages (no changes) [13.00ms]
+exit 0
+
+$ git diff --check c707f952ed8d4a5bfcec562d414c23145ec66bdd 432a948e14ecc3188784c7d208b8d84e93b76a56
+exit 0
+
+$ bun run authority:check --remote
+$ node scripts/upstream.mjs authority --remote
+{"kind":"authority","sourceCommit":"1c5b64012c0b9c5b173d67eabc3acfaae9450f6c","main":"b3a056c19b8da28f04a4c6d726d4e433ed871929","status":"CURRENT","files":9}
+authority integrity PASS 9 files at 1c5b64012c0b9c5b173d67eabc3acfaae9450f6c
+exit 0
+
+$ bun run contract:check --remote
+$ node scripts/upstream.mjs contract --remote
+{"kind":"contract","sourceCommit":"cb77a57b5cba035db5706621d10f1ab8da88d766","main":"b3a056c19b8da28f04a4c6d726d4e433ed871929","status":"CURRENT","files":2}
+contract integrity PASS 2 files at cb77a57b5cba035db5706621d10f1ab8da88d766
+exit 0
+
+$ bun run governance:check --remote
+$ node scripts/governance.mjs --remote
+Spec Governance PASS (1 registered slices)
+exit 0
+
+$ bun run verify-all
+$ node scripts/verify-all.mjs
+$ node scripts/upstream.mjs authority
+authority integrity PASS 9 files at 1c5b64012c0b9c5b173d67eabc3acfaae9450f6c
+$ node scripts/upstream.mjs contract
+contract integrity PASS 2 files at cb77a57b5cba035db5706621d10f1ab8da88d766
+$ node scripts/governance.mjs
+Spec Governance PASS (1 registered slices)
+$ node ./node_modules/typescript/bin/tsc --project tsconfig.json --noEmit
+$ node --test tests/bootstrap.test.mjs
+✔ local authority and contract match all listed blobs and versions (25.63925ms)
+✔ a valid staged Spec and a fresh authorized implementation both pass (284.727291ms)
+✔ a Spec must cite real Authority (108.6545ms)
+✔ a BUSINESS Slice requires a canonical upstream product or technical selector (77.928667ms)
+✔ a BUSINESS Slice accepts canonical 010xx child selectors with A-F suffixes (103.131167ms)
+✔ a BUSINESS Slice rejects unsupported 010xx letter suffixes even if the text exists upstream (78.912458ms)
+✔ an ENGINEERING Slice may rely on frontend engineering Authority without a business selector (106.833875ms)
+✔ device, visual and manual verification use current structured evidence instead of fake test files (717.637916ms)
+✔ non-test verification evidence must record an accepted result and reference (237.800958ms)
+✔ modified authority or manifest without matching hashes fails (110.011417ms)
+✔ the imported Authority cannot be adopted by changing just its manifest (120.610041ms)
+✔ contract-only sync allows an owned byte-exact index refresh with scoped planning and Audit 1 renewal (1501.588ms)
+✔ an index-only edit still requires normal implementation evidence (184.349459ms)
+✔ a contract sync rejects an omitted or modified index despite valid snapshot hashes (663.051792ms)
+✔ a contract sync validates the entire prior index against the prior OpenAPI (309.897208ms)
+✔ a contract sync cannot admit a new or unowned index (351.568625ms)
+✔ a contract index exception rejects other implementation, CI, governance, and unregistered planning (755.445209ms)
+✔ contract index sync preserves Plan path permissions and task completion gates (482.779459ms)
+✔ a previously admitted metadata generator is loaded from the immutable base (374.369917ms)
+✔ implementation requires a previously owned path (463.603208ms)
+✔ Change Binding requires the exact file set (154.200875ms)
+✔ new task completion requires current evidence (151.520583ms)
+✔ wrong repository is rejected (65.318791ms)
+✔ a fabricated contract version is rejected (109.706417ms)
+✔ an unrelated base or stale task digest cannot be reused as current evidence (451.780625ms)
+✔ F01 engineering Authority edits require an exact-byte Owner approval (416.374708ms)
+✔ F06 Owner approval, engineering Authority, impact, planning and Audit 1 converge in one controlled PR (242.0625ms)
+✔ F06 same-PR approval still rejects mixed implementation, tampered content and unrelated governance (505.044959ms)
+✔ F02 Step 4 requires separate registry admission, source provenance, and intact existing imports (759.89225ms)
+✔ F03 implementation requires Audit 1 in the base and all bound artifacts (718.140667ms)
+✔ F04 unknown paths fail; authorized shared tooling passes with exact binding (675.725667ms)
+✔ F04 shared tooling cannot replace the required verification entry points (173.891917ms)
+✔ F05 unchanged citation title cannot hide a related Spec from the impact assessment (278.070584ms)
+✔ F05 requires assessment of all related baseline Specs even if one removes its citation in the candidate (244.453917ms)
+✔ F05 rejects an impact recorded for a different base or Authority version (352.893208ms)
+✔ F05 unchanged Spec disposition needs a bound rationale and review evidence (330.152792ms)
+✔ F05 convergence rejects stale Audit 1 and accepts renewed evidence while preserving history (728.693791ms)
+✔ F05 applies downstream coverage to an otherwise approved engineering Authority edit (306.589959ms)
+✔ F05 accepts an Authority sync without assessment when no baseline Spec depends on it (174.498834ms)
+✔ FE-B4-F01 synthetic planning, admission, delivery and subsequent slices preserve history (979.976625ms)
+✔ FE-B4-F03 the locked compiler detects type errors and governance protects the root config (2718.260375ms)
+✔ F07 tsconfig.json may ship with related planning, but not implementation or unrelated governance (366.136167ms)
+✔ GitHub API helpers use optional authentication without leaking tokens (1.192ms)
+✔ hardening ENGINEERING relabel cannot remove changed-business traceability (77.206083ms)
+✔ hardening business semantics cannot be omitted or contradicted (155.101625ms)
+✔ hardening changed semantics require product, Phase and real contract capability (342.535583ms)
+✔ hardening Audit 1 must assess the declared business semantics (214.69575ms)
+✔ hardening acceptance rejects empty PASS and stale candidate, design, artifact or observation (1665.937125ms)
+✔ freshness compares relevant blobs at a resolved real main instead of requiring equal commits (0.789875ms)
+✔ freshness blocks cited Authority drift and notices uncited drift (0.408791ms)
+✔ freshness classifies contract drift across referenced schemas, auth, errors and protocol (9.210625ms)
+✔ freshness blocks transitive component drift and unresolved indirect references (3.137791ms)
+✔ freshness resolves named security schemes through the component closure (5.12475ms)
+✔ freshness fails closed on unresolvable and unsupported security schemes (1.8255ms)
+✔ generated declarations drift is never classified as unrelated (5.690333ms)
+✔ freshness fails closed when relevance cannot be established (3.177292ms)
+✔ Step 4 path admission follows upstream design-system and screens without reopening Step 3 (0.048041ms)
+✔ hardening a declared contract gap blocks implementation even with authorized paths (469.052333ms)
+✔ application verification is not applicable only on the empty bootstrap (1.045125ms)
+✔ application or fixture candidate fails closed until a real test command and exact dependency exist (2.33925ms)
+ℹ tests 60
+ℹ suites 0
+ℹ pass 60
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 20972.822917
+$ vitest run tests/fe-001
+
+ RUN  v3.2.7 $HOME/Library/Caches/xiaoshuyin-review-20261129/support/ledger/app-dc313a5-preflight
+
+ ✓ tests/fe-001/probe-runtime-settlement.test.mjs (5 tests) 6ms
+ ✓ tests/fe-001/lifecycle.test.mjs (11 tests) 23ms
+ ✓ tests/fe-001/probe.test.mjs (32 tests) 72ms
+ ✓ tests/fe-001/backend-probe.test.mjs (13 tests) 837ms
+   ✓ backend probe through the typed transport > checks login identity, authenticated response and anonymous error  596ms
+ ✓ tests/fe-001/transport-contract.test.mjs (21 tests) 254ms
+ ✓ tests/fe-001/contract.test.mjs (37 tests) 2648ms
+   ✓ typed transport contract > contract and path parameter fixtures compile under the frozen strict options  1410ms
+   ✓ typed transport contract > every @ts-expect-error directive is meaningful  1186ms
+
+ Test Files  6 passed (6)
+      Tests  119 passed (119)
+   Start at  15:12:30
+   Duration  4.44s (transform 2.38s, setup 0ms, collect 3.65s, tests 3.84s, environment 1ms, prepare 851ms)
+
+exit 0
+
+finishedAt=2026-11-29T07:12:35Z
