@@ -1,0 +1,7 @@
+# FE-001 T003 DevTools native compile re-verification (remediation candidate)
+# WeChat DevTools cask 2.02.2609250 (app build 36.6.0), AppID wx746a39363f67ae95, macOS 26.6.2 arm64.
+# Command: cli preview --project <repo> --qr-format terminal (TypeScript compiler plugin).
+✔ Using AppID: wx746a39363f67ae95
+- Preview
+✔ preview
+│ TOTAL   │ '107.1 KB' │ 109669      │

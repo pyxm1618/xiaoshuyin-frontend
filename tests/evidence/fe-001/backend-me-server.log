@@ -1,0 +1,9 @@
+# FE-001 T010 sanitized backend request log (isolated non-production backend, commit 9c3a3c6d, pid 21555)
+# Pino request-line fields only (method, url, host, requestId, statusCode); Authorization/cookies/user-agent are redacted by the backend logger.
+# Real-device run 2026-11-29T01:06:28Z (local 09:06): POST /api/v1/auth/wechat 200, GET /api/v1/me 200, GET /api/v1/me 401.
+{"level":30,"time":1795914388044,"pid":21555,"hostname":"Mac-Mini-M4.local","reqId":"req-c","req":{"method":"POST","url":"/api/v1/auth/wechat","host":"192.168.2.135:8788","requestId":"req-c"},"msg":"incoming request"}
+{"level":30,"time":1795914388414,"pid":21555,"hostname":"Mac-Mini-M4.local","reqId":"req-c","res":{"statusCode":200},"responseTime":368.1276249960065,"msg":"request completed"}
+{"level":30,"time":1795914388436,"pid":21555,"hostname":"Mac-Mini-M4.local","reqId":"req-d","req":{"method":"GET","url":"/api/v1/me","host":"192.168.2.135:8788","requestId":"req-d"},"msg":"incoming request"}
+{"level":30,"time":1795914388468,"pid":21555,"hostname":"Mac-Mini-M4.local","reqId":"req-d","res":{"statusCode":200},"responseTime":32.015166997909546,"msg":"request completed"}
+{"level":30,"time":1795914388488,"pid":21555,"hostname":"Mac-Mini-M4.local","reqId":"req-e","req":{"method":"GET","url":"/api/v1/me","host":"192.168.2.135:8788","requestId":"req-e"},"msg":"incoming request"}
+{"level":30,"time":1795914388488,"pid":21555,"hostname":"Mac-Mini-M4.local","reqId":"req-e","res":{"statusCode":401},"responseTime":0.372749999165535,"msg":"request completed"}

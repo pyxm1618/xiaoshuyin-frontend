@@ -1,0 +1,18 @@
+# FE-001 T009 transport lifecycle probe - real-device server-side observation
+# Source: tests/fe-001/probe-server.mjs on 0.0.0.0:8791; peer 192.168.2.212 (iPhone), UA MicroMessenger/8.0.80.
+# Accepted run on the remediation candidate: 2026-11-29T01:04:24Z-01:04:36Z, POST /results 7/7 PASS.
+# Late-callback isolation: real late fail observed (lateFail=1) and suppressed (lateSuccess=0), result stayed terminal.
+2026-11-29T01:04:24.016Z GET /probe-mode remote=192.168.2.212 ua=Mozilla/5.0 (iPhone; CPU iPhone OS 27_2_1 like Mac OS X) AppleWebKit/605.1.15 (K
+2026-11-29T01:04:24.041Z GET /api/v1/me remote=192.168.2.212 ua=Mozilla/5.0 (iPhone; CPU iPhone OS 27_2_1 like Mac OS X) AppleWebKit/605.1.15 (K
+2026-11-29T01:04:24.063Z GET /probe-mode remote=192.168.2.212 ua=Mozilla/5.0 (iPhone; CPU iPhone OS 27_2_1 like Mac OS X) AppleWebKit/605.1.15 (K
+2026-11-29T01:04:24.071Z GET /api/v1/me remote=192.168.2.212 ua=Mozilla/5.0 (iPhone; CPU iPhone OS 27_2_1 like Mac OS X) AppleWebKit/605.1.15 (K
+2026-11-29T01:04:24.086Z GET /probe-mode remote=192.168.2.212 ua=Mozilla/5.0 (iPhone; CPU iPhone OS 27_2_1 like Mac OS X) AppleWebKit/605.1.15 (K
+2026-11-29T01:04:24.094Z GET /api/v1/me remote=192.168.2.212 ua=Mozilla/5.0 (iPhone; CPU iPhone OS 27_2_1 like Mac OS X) AppleWebKit/605.1.15 (K
+2026-11-29T01:04:27.720Z GET /probe-mode remote=192.168.2.212 ua=Mozilla/5.0 (iPhone; CPU iPhone OS 27_2_1 like Mac OS X) AppleWebKit/605.1.15 (K
+2026-11-29T01:04:27.732Z GET /api/v1/me remote=192.168.2.212 ua=Mozilla/5.0 (iPhone; CPU iPhone OS 27_2_1 like Mac OS X) AppleWebKit/605.1.15 (K
+2026-11-29T01:04:31.361Z GET /probe-mode remote=192.168.2.212 ua=Mozilla/5.0 (iPhone; CPU iPhone OS 27_2_1 like Mac OS X) AppleWebKit/605.1.15 (K
+2026-11-29T01:04:31.371Z GET /api/v1/me remote=192.168.2.212 ua=Mozilla/5.0 (iPhone; CPU iPhone OS 27_2_1 like Mac OS X) AppleWebKit/605.1.15 (K
+2026-11-29T01:04:35.008Z GET /probe-mode remote=192.168.2.212 ua=Mozilla/5.0 (iPhone; CPU iPhone OS 27_2_1 like Mac OS X) AppleWebKit/605.1.15 (K
+2026-11-29T01:04:35.020Z GET /api/v1/me remote=192.168.2.212 ua=Mozilla/5.0 (iPhone; CPU iPhone OS 27_2_1 like Mac OS X) AppleWebKit/605.1.15 (K
+2026-11-29T01:04:35.036Z POST /results remote=192.168.2.212 ua=Mozilla/5.0 (iPhone; CPU iPhone OS 27_2_1 like Mac OS X) AppleWebKit/605.1.15 (K
+PROBE-RESULTS {"sdk":"3.18.1","platform":"ios","model":"iPhone 16<iPhone17,3>","baseUrl":"http://192.168.2.135:8791","passed":7,"total":7,"results":[{"name":"transport data 200","pass":true,"detail":"kind=data status=200 success=1 fail=0 abort=0"},{"name":"transport http 401","pass":true,"detail":"kind=http status=401 code=UNAUTHENTICATED abort=0"},{"name":"transport network","pass":true,"detail":"kind=network success=0 fail=1"},{"name":"transport timeout + late success isolation","pass":true,"detail":"kind=timeout abort=1 lateSuccess=0 lateFail=1"},{"name":"owner end cancel + late success isolation","pass":true,"detail":"kind=cancelled ownerActive=false abort=1 lateSuccess=0 lateFail=1"},{"name":"timeout + late http error isolation","pass":true,"detail":"kind=timeout abort=1 lateSuccess=0 lateFail=1"},{"name":"single terminal settlement","pass":true,"detail":"kind=data success=1 fail=0 abort=0"}]}

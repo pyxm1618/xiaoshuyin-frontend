@@ -1,0 +1,110 @@
+{
+  "type": "device",
+  "result": "PASS",
+  "reference": "T004/T013 device record of the remediation candidate: the mini program runs on the actual iPhone via 真机调试 (not the Simulator), the bootstrap reads SDK 3.18.1 in-app, and the final candidate (bootstrap plus the four probe pages) was rebuilt and re-run on the device. Final preview package 107.1 KB (109669 B). A fresh four-button Bootstrap screenshot taken on the actual iPhone with the 真机调试 已连接 overlay is retained as the M1 media. Cold-start millisecond timing is not instrumented (non-blocking).",
+  "base": "06f881279bde1bf8085ea1c00b0875d737558ec6",
+  "candidateFiles": {
+    "apps/miniprogram/app.json": "c05bc296db42c1ec69c3531ce14b9368cfdedc62438bf5caea5f6a1426aa0d52",
+    "apps/miniprogram/app.ts": "5e47bf9e71d377293a99f2756125b091616eeae5959cef303c7235e6b9f3c959",
+    "apps/miniprogram/app.wxss": "4ca491160acf0d0aabebe24fe9e66d92b4a2b4e347b0e9a76a0b41c703271631",
+    "apps/miniprogram/pages/bootstrap/index.json": "e9855c008134217b13856fca019c551a06b64f00ced1a60e40de117f67f4ca8c",
+    "apps/miniprogram/pages/bootstrap/index.ts": "0608494252b5cdd2d48f5dc87f6b528afe222f4297d4187a3d1df8b5d3d7ddd2",
+    "apps/miniprogram/pages/bootstrap/index.wxml": "82aad32f57fcc6ba7f7ad3950f8e34a58f8471108bb4fceeb17059cdac85dd22",
+    "apps/miniprogram/pages/bootstrap/index.wxss": "5f5ebf2ae3e9a86d60c98d71a140b277f9b3e7a713a907cb20c8eb4e8d05c810",
+    "apps/miniprogram/platform.d.ts": "9228177e505513857982437484448f9aaf6dce3f1433a71071b9e55eeef4d567",
+    "apps/miniprogram/probes/backend/index.json": "e9855c008134217b13856fca019c551a06b64f00ced1a60e40de117f67f4ca8c",
+    "apps/miniprogram/probes/backend/index.ts": "9c64b6f3da4b680547f433563355b6e029e1f334359dfea3703761ec08fa206a",
+    "apps/miniprogram/probes/backend/index.wxml": "87529166c807b784b87bd65705e780f6ef3d7033df867d53d662d00a9105f8fa",
+    "apps/miniprogram/probes/backend/index.wxss": "bc95fb08cc0f3708932feb266d3f88281ecc8b18ff6483190766bdfa6d860429",
+    "apps/miniprogram/probes/chunk.ts": "376556a6c7d098db3e225c2e9afe7e33d2c55d34618906266af3330ee540c7de",
+    "apps/miniprogram/probes/chunks/index.json": "e9855c008134217b13856fca019c551a06b64f00ced1a60e40de117f67f4ca8c",
+    "apps/miniprogram/probes/chunks/index.ts": "aefef1c72468cbda734392475ef963efd7d296a48533ccbe2b37718582541c8d",
+    "apps/miniprogram/probes/chunks/index.wxml": "0e4b8c6c1768b1d551d343f8ba3f94413085d546fc68be829f38135be4037245",
+    "apps/miniprogram/probes/chunks/index.wxss": "bc95fb08cc0f3708932feb266d3f88281ecc8b18ff6483190766bdfa6d860429",
+    "apps/miniprogram/probes/lifecycle/index.json": "e9855c008134217b13856fca019c551a06b64f00ced1a60e40de117f67f4ca8c",
+    "apps/miniprogram/probes/lifecycle/index.ts": "a5586b30c176ddd65cd51c556434afbe989376b00bc64616387b5eed9778d45a",
+    "apps/miniprogram/probes/lifecycle/index.wxml": "dc87d90d7922a9d314e7d8591a57fe534cdc80b5a7c3df25e8bbc354120080af",
+    "apps/miniprogram/probes/lifecycle/index.wxss": "bc95fb08cc0f3708932feb266d3f88281ecc8b18ff6483190766bdfa6d860429",
+    "apps/miniprogram/probes/runtime/index.json": "e9855c008134217b13856fca019c551a06b64f00ced1a60e40de117f67f4ca8c",
+    "apps/miniprogram/probes/runtime/index.ts": "74e3dda406e1f70624d869f0e925d02e495de1e48ad1bc710636ef013513d0d8",
+    "apps/miniprogram/probes/runtime/index.wxml": "f9e31920b23d30881d9ef73edf5ef0c4fd393b8ac80b7a6dcd4a683ae2e2245c",
+    "apps/miniprogram/probes/runtime/index.wxss": "bc95fb08cc0f3708932feb266d3f88281ecc8b18ff6483190766bdfa6d860429",
+    "apps/miniprogram/probes/runtime/settlement.ts": "60760997614969a6c9967726f9ded512973cc33c2659884bd1c29928f8e4fd77",
+    "apps/miniprogram/transport/contract-statuses.ts": "214159285f7eeb3ea12462d9430fad5d1b709cd2fde56bb066cce333f90ed992",
+    "apps/miniprogram/transport/index.ts": "38acd4304abc94e767427ed6e739f3f9e2d8ab3395cb112e0e050435353c4b2f",
+    "apps/miniprogram/transport/lifecycle.ts": "9a8c249c75cd4752e67f5b543e94a24ccc290f498215de45a6054bbef73bcf7e",
+    "bun.lock": "8e29d23de8e791dd8725d03a1060cb931ffeafac0c8dec36faeead1850ab2dc2",
+    "package.json": "a82c9c1d93159bd3fedd72f7c36c7a18515407246cf80e5177f6dcd5f9fa20d0",
+    "project.config.json": "dda7e2104ef80e20c9ee1cd2aaa37f7ea27dafc13445401d7c704f25d7126504",
+    "tests/fe-001/contract.test.mjs": "55455b69d0297285c2aebf2977189aca95feca24b7a3fb86c70e876308890681",
+    "tests/fe-001/contract.types.ts": "9887aa41d7eef39374bbb0a52d921aeda2b3d7fd11bf4c9aa69aa84629796512",
+    "tests/fe-001/lifecycle.test.mjs": "37743f26234f34aa91b7ae8a07e242efffd69915c2753c10100e92d9e25e12d8",
+    "tests/fe-001/pathparams.types.ts": "7ef3961de21b5c68ab1750a048204e729d46ac2ced0d769313590b0c4c55e867",
+    "tests/fe-001/probe-runtime-settlement.test.mjs": "4b0c263a71dafc21a0a18efd9c341821ca65faab87f5ec28308180ed1784bc60",
+    "tests/fe-001/probe-server.mjs": "663eafc9335f6b3f09408fe35389acef6c1ae7514d5037da4a90bc6aeff0b67f",
+    "tests/fe-001/probe.test.mjs": "d6be051caa95eb4608225db0036170f280e2833aec42c8a35c31ff41fcbd3074"
+  },
+  "design": [
+    {
+      "unit": "FE-DELIVERY",
+      "selector": "Real-device Acceptance 记录设备/系统/微信/基础库/DevTools、构建、后端环境、操作、实际结果以及相关缺陷。",
+      "sha256": "814a070fcef93c110245328a8ae7bf3e394a0f352b86bbeb96783ca357bec8e7"
+    }
+  ],
+  "observedAt": "2026-11-29T01:09:00Z",
+  "environment": "Device: iPhone 16 (iPhone17,3), iOS 27.2.1, WeChat 8.0.80; runtime base library SDK 3.18.1 read in-app via wx.getAppBaseInfo().SDKVersion. Runtime path: WeChat DevTools cask 2.02.2609250 (app build 36.6.0) 真机调试 (real device) over LAN, not the Simulator. Probe server: Node 26.13.0 on macOS 26.6.2 arm64 at http://192.168.2.135:8791 (all interfaces); phone peer 192.168.2.212, UA MicroMessenger/8.0.80 NetType/WIFI. AppID wx746a39363f67ae95. Isolated technical probe only: no production service, real family data or production credentials involved. Bounded-remediation round (2026-11-29) on the Audit 2 remediation candidate.",
+  "operations": [
+    {
+      "action": "Compile and open the final candidate on the actual target iPhone via 真机调试",
+      "expected": "Final candidate compiles and opens on the phone without white screen or error prompt",
+      "actual": "The mini program opened on the iPhone with the 真机调试 已连接 overlay; bootstrap rendered normally"
+    },
+    {
+      "action": "Read the bootstrap lines on the device",
+      "expected": "FE-001 bootstrap marker and actual runtime SDK version displayed",
+      "actual": "Screenshot shows \"FE-001 bootstrap\" and \"SDK 3.18.1\" (read at runtime from wx.getAppBaseInfo().SDKVersion)"
+    },
+    {
+      "action": "Confirm the final four-button page set on the device",
+      "expected": "Bootstrap exposes runtime/lifecycle/backend/chunk probes",
+      "actual": "Screenshot shows the four probe buttons and the 真机调试 已连接 overlay (1179x2556 real iPhone screenshot retained)"
+    },
+    {
+      "action": "T013: rebuild the committed candidate with the frozen DevTools CLI",
+      "expected": "Native TypeScript build succeeds and reports package size",
+      "actual": "cli preview exit 0; AppID wx746a39363f67ae95; package TOTAL 107.1 KB (109669 B)"
+    },
+    {
+      "action": "T013: re-run the final candidate probes on the actual iPhone",
+      "expected": "Bootstrap plus all four probe pages run on the device",
+      "actual": "runtime 10/10, lifecycle 7/7, backend 3/3, chunk 5/5 all opened from this candidate bootstrap on the same device"
+    },
+    {
+      "action": "T013: record request measurements from the device runs",
+      "expected": "Actual request timings recorded rather than estimated",
+      "actual": "Backend responseTime: auth/wechat 368 ms, authenticated me 32 ms, unauthenticated me 0.4 ms; chunk 6 chunks/137 B over 2080 ms; background stream completed with hiddenMs 2787; network stream completed after a 4983 ms interruption gap"
+    },
+    {
+      "action": "T013: observe startup behavior on the device",
+      "expected": "Candidate starts on the device and reaches an interactive page",
+      "actual": "Bootstrap rendered without white screen and the first navigation/probe run completed; cold-start duration in milliseconds is not separately instrumented (non-blocking defect), so no numeric cold-start is claimed"
+    }
+  ],
+  "artifacts": [
+    {
+      "path": "tests/evidence/fe-001/device-bootstrap-final.jpg",
+      "sha256": "d8ce1778e0c7a9f1885dba452a109dbec47eddaf0aa8bff86c64e30c1a74541f"
+    },
+    {
+      "path": "tests/evidence/fe-001/native-build.log",
+      "sha256": "b4e1871d7025404b5ffdaa0b5008ea05b96b8825e61c849330622c3d22c65630"
+    }
+  ],
+  "defects": [
+    {
+      "description": "Cold-start duration is not instrumented in milliseconds for this probe-only slice; startup was observed end-to-end on the device but no numeric cold-start metric is claimed.",
+      "blocking": false
+    }
+  ],
+  "unverified": []
+}
