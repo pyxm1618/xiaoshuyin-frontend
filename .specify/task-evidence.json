@@ -2,7 +2,7 @@
   "repository": "pyxm1618/xiaoshuyin-frontend",
   "feature": "001-fe-wechat-runtime-transport",
   "base": "74c62e217420464d76284f121744236a712fb18c",
-  "binding": "d0879e663d6f90768b80cd4dae8ddc72890313c6390115d6868fc7616c90f260",
+  "binding": "8d4c00ff7ac0352167635958ad03166d5f698bd3ef5ca0a6e5c09dff57393463",
   "tasks": {
     "T015": {
       "taskDigest": "3856c8e778d3daa0c7046a6d942f9863336412bca6269ac59eefe6f8802a4c4a",
@@ -105,9 +105,30 @@
         "tests/evidence/fe-001/correction-2026-11-29/simulator-layout.json"
       ]
     },
+    "T022": {
+      "taskDigest": "5689be1af66169d21b27738deabb60800176b04de2c0aa119d427d244d34a1ac",
+      "files": [
+        "apps/miniprogram/probes/backend/index.ts",
+        "apps/miniprogram/transport/index.ts",
+        "apps/miniprogram/transport/response-contract.ts",
+        "tests/evidence/fe-001/correction-2026-11-29/backend-me-device.json",
+        "tests/evidence/fe-001/correction-2026-11-29/candidate-4ecda529/device/iphone-16-backend-me.png",
+        "tests/evidence/fe-001/correction-2026-11-29/candidate-4ecda529/device/iphone-16-bootstrap.png",
+        "tests/evidence/fe-001/correction-2026-11-29/candidate-4ecda529/device/isolated-backend-http.txt",
+        "tests/evidence/fe-001/correction-2026-11-29/candidate-4ecda529/device/isolated-deployment-receipt.txt",
+        "tests/evidence/fe-001/correction-2026-11-29/candidate-4ecda529/device/native-inputs.txt"
+      ]
+    },
     "T024": {
       "taskDigest": "8dde2ee422ee0c04e5a0625f75167c9b2a2177cfc868247885dcec7e62f54aa3",
       "files": [
+        "tests/evidence/fe-001/correction-2026-11-29/candidate-4ecda529/device/iphone-16-bootstrap.png",
+        "tests/evidence/fe-001/correction-2026-11-29/candidate-4ecda529/device/iphone-16-lifecycle-summary.png",
+        "tests/evidence/fe-001/correction-2026-11-29/candidate-4ecda529/device/iphone-16-runtime-summary.png",
+        "tests/evidence/fe-001/correction-2026-11-29/candidate-4ecda529/device/iphone-16-stream-first-summary.png",
+        "tests/evidence/fe-001/correction-2026-11-29/candidate-4ecda529/device/iphone-16-stream-retry-summary.png",
+        "tests/evidence/fe-001/correction-2026-11-29/candidate-4ecda529/device/t021-partial.txt",
+        "tests/evidence/fe-001/correction-2026-11-29/candidate-4ecda529/device/t023-partial.txt",
         "tests/evidence/fe-001/correction-2026-11-29/candidate-4ecda529/engineering-preflight.log",
         "tests/evidence/fe-001/correction-2026-11-29/candidate-4ecda529/regression.log",
         "tests/evidence/fe-001/correction-2026-11-29/candidate-4ecda529/simulator-probes/backend-simulator.png",
@@ -125,6 +146,7 @@
         "tests/evidence/fe-001/correction-2026-11-29/engineering.json",
         "tests/evidence/fe-001/correction-2026-11-29/prior-0e70697/engineering.json",
         "tests/evidence/fe-001/correction-2026-11-29/prior-499d493/engineering.json",
+        "tests/evidence/fe-001/correction-2026-11-29/prior-9825d733/engineering.json",
         "tests/fe-001/contract.test.mjs",
         "tests/fe-001/generate-transport-contract.mjs"
       ]

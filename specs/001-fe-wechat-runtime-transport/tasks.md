@@ -55,7 +55,7 @@ Each non-test record: `type` matching VERIFY, `result` PASS only if fully observ
 - [x] T019 加强流探针缓冲和网络判定，验证同源预知成功正文的字节与内容或摘要及缓冲特征，拒绝空、截断、错误内容；同请求先收数据、后实际网络变化或测试中对应事件、再观察可解释的终态，拒绝未切网而由服务端关闭连接、零 chunk 与孤立失败回调；保留普通分块、取消、切后台和中断的用例 [REQ:18.4 微信小程序 Chunked Streaming Contract] [VERIFY:test:tests/fe-001/probe.test.mjs]
 - [x] T020 在微信 DevTools Simulator 重现基线 390 CSS px 启动按钮和后端输入/按钮的越界，在候选原生构建对注册五页检查 390 CSS px 和至少一个更窄受支持视口的控件、边框、诊断区及长内容，记录实测尺寸与布局证据 [REQ:工具和运行环境] [VERIFY:manual:tests/evidence/fe-001/correction-2026-11-29/simulator-layout.json]
 - [ ] T021 在实际目标真机运行当前候选，记录实际视口、启动/工程页可用性、原生普通 HTTP、正式 Transport 和生命周期故障分类、平台超时、取消/Owner 失效、单次结算及晚到回调，记录真实环境、运行限制和当轮媒体 [REQ:请求、可靠性与隐私] [VERIFY:device:tests/evidence/fe-001/correction-2026-11-29/ordinary-http-device.json]
-- [ ] T022 在实际目标真机使用同一 Transport 和指定隔离非生产后端复验 GET /api/v1/me 的合法合成短时凭证 200 和匿名 401 UNAUTHENTICATED，实际验证媒体/正文和脱敏账号 ID，记录与当前合同匹配的部署 SHA、合同身份、最新候选运行环境及当轮证据 [REQ:联调边界] [VERIFY:device:tests/evidence/fe-001/correction-2026-11-29/backend-me-device.json]
+- [x] T022 在实际目标真机使用同一 Transport 和指定隔离非生产后端复验 GET /api/v1/me 的合法合成短时凭证 200 和匿名 401 UNAUTHENTICATED，实际验证媒体/正文和脱敏账号 ID，记录与当前合同匹配的部署 SHA、合同身份、最新候选运行环境及当轮证据 [REQ:联调边界] [VERIFY:device:tests/evidence/fe-001/correction-2026-11-29/backend-me-device.json]
 - [ ] T023 在实际目标真机与批准定时流源上复验分块、完整缓冲对照、取消、切后台及中断；以同一请求的首个数据、实际网络变化、之后交付或中断终态和对应媒体证实切网，无实际切网保持未完成 [REQ:18.4 微信小程序 Chunked Streaming Contract] [VERIFY:device:tests/evidence/fe-001/correction-2026-11-29/chunk-device.json]
 - [x] T024 用实际记录收口适用的锁定安装、再生一致性、编译、机器验证、远端真实治理、差异与证据绑定；最终 Exact Head 的正式 CI 和独立 Audit 2 分别由后续门禁判定，强制外部项未验证时不得给出整轮返修 PASS [REQ:正式应用测试与治理自测] [VERIFY:manual:tests/evidence/fe-001/correction-2026-11-29/engineering.json]
 

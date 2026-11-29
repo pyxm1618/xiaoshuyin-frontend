@@ -145,6 +145,47 @@
     {
       "path": "tests/evidence/fe-001/correction-2026-11-29/candidate-4ecda529/simulator-probes/fixture-requests.log",
       "sha256": "3e9a43340b5d79be5cdf2e522367b5a44f1bb1eead00ab39a7446abf2347cc0a"
+    },
+    {
+      "path": "tests/evidence/fe-001/correction-2026-11-29/candidate-4ecda529/device/iphone-16-bootstrap.png",
+      "sha256": "18bee61dabd2aff2a949dcc3374527a4999bbcb9a619a9bbc44d72926ef43483"
+    },
+    {
+      "path": "tests/evidence/fe-001/correction-2026-11-29/candidate-4ecda529/device/iphone-16-runtime-summary.png",
+      "sha256": "d6a8d0142dc38127d2089a77c09194fe43e0075ede83de995b8fb449a72e9d82"
+    },
+    {
+      "path": "tests/evidence/fe-001/correction-2026-11-29/candidate-4ecda529/device/iphone-16-lifecycle-summary.png",
+      "sha256": "838f6edadbc2d37b78b8f532889949cab012c9eb485b9c50ac2cff572d936837"
+    },
+    {
+      "path": "tests/evidence/fe-001/correction-2026-11-29/candidate-4ecda529/device/t021-partial.txt",
+      "sha256": "859e60a09ba24943dae6b0fb48799a974a1c716f0c074b8fad4884ce39b944cf"
+    },
+    {
+      "path": "tests/evidence/fe-001/correction-2026-11-29/candidate-4ecda529/device/iphone-16-stream-first-summary.png",
+      "sha256": "6fdfe6a082ef1a08d9b71ed204b0a919cabac3ed9aab634c511d7814be8e5c85"
+    },
+    {
+      "path": "tests/evidence/fe-001/correction-2026-11-29/candidate-4ecda529/device/iphone-16-stream-retry-summary.png",
+      "sha256": "49df99808d1877ec24b17c461075dfba9067a7680219215dfdf7e0ec991395f4"
+    },
+    {
+      "path": "tests/evidence/fe-001/correction-2026-11-29/candidate-4ecda529/device/t023-partial.txt",
+      "sha256": "9409c1f019eb695fd8f436e7bfd3747268660fa2819b3ad0d5291a9067a11000"
     }
-  ]
+  ],
+  "supplementaryPhysicalObservations": {
+    "observedAt": "2026-11-29T08:14:31.065Z",
+    "sourceHead": "4ecda529bb062fece31c87a1160b4c8fdce5ac0f",
+    "outcomes": [
+      "T021 实物原生普通 HTTP 10/10，正式 Transport 生命周期 8/8。仅到达取消回执，晚到成功和非取消型失败未观测。受测记录如实保留实际视口与启动测量的限制。",
+      "T023 在同一真实设备、同源定时技术流源复验两次，各 5/6。两次切后台、恢复后的交付均有时序。两次独立网络请求已收首块并完整结束，微信都未报告适用的原生网络变化。"
+    ],
+    "pendingTasks": [
+      "T021",
+      "T023"
+    ],
+    "description": "本栏保留实际设备的部分结果。各真机任务由其独立任务证据和勾选状态裁定。"
+  }
 }
