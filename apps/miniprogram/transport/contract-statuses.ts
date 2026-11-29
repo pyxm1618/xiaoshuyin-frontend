@@ -13,7 +13,7 @@ export const operationStatuses: Readonly<Record<string, Readonly<Record<string, 
       post: { success: [204], all: [204, 401] }
   },
   "/api/v1/auth/wechat": {
-      post: { success: [200], all: [200, 401, 422] }
+      post: { success: [200], all: [200, 401, 422, 500, 503] }
   },
   "/api/v1/cases": {
       get: { success: [200], all: [200, 401, 403, 404, 409, 500] },
@@ -104,13 +104,13 @@ export const operationStatuses: Readonly<Record<string, Readonly<Record<string, 
       post: { success: [201], all: [201, 401, 403, 404, 409, 422] }
   },
   "/api/v1/compliance/notices": {
-      get: { success: [200], all: [200] }
+      get: { success: [200], all: [200, 500] }
   },
   "/api/v1/compliance/profile": {
       get: { success: [200], all: [200, 401, 403] }
   },
   "/api/v1/consents": {
-      get: { success: [200], all: [200, 401, 403, 409] }
+      get: { success: [200], all: [200, 401, 403, 409, 500] }
   },
   "/api/v1/consents/{id}/revoke": {
       post: { success: [200], all: [200, 401, 403, 409, 422] }
@@ -162,6 +162,9 @@ export const operationStatuses: Readonly<Record<string, Readonly<Record<string, 
   },
   "/api/v1/participations/{id}/withdraw": {
       post: { success: [200], all: [200, 401, 404, 409, 422, 500] }
+  },
+  "/api/v1/service-entry": {
+      get: { success: [200], all: [200, 500] }
   },
   "/api/v1/staff/capability-grants": {
       post: { success: [200], all: [200, 401, 403, 409, 422, 500] }
