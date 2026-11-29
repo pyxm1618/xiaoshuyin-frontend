@@ -51,10 +51,23 @@ type HasAlternatives<Value, Whole = Value> = Value extends Whole
   ? [Whole] extends [Value] ? false : true
   : never;
 
-// Narrow a dynamic route/method before selecting the corresponding request options.
+type AlternativeOptions<Path, Method> = Path extends keyof paths
+  ? Method extends OperationMethods<Path>
+    ? { accepts: (options: RequestOptions<Path, Method>) => void }
+    : 'unsupported'
+  : never;
+
+// A dynamic call must select a supported method and provide options that
+// satisfy every possible operation.
+type SharedRequestArguments<Alternatives> = 'unsupported' extends Alternatives
+  ? never
+  : [Alternatives] extends [{ accepts: (options: infer Options) => void }]
+    ? {} extends Options ? [options?: Options] : [options: Options]
+    : never;
+
 type RequestCall<Path extends keyof paths, Method extends OperationMethods<Path>> =
   true extends HasAlternatives<Path> | HasAlternatives<Method>
-    ? never
+    ? [path: Path, method: Method, ...args: SharedRequestArguments<AlternativeOptions<NoInfer<Path>, NoInfer<Method>>>]
     : [path: Path, method: Method, ...args: RequestArguments<NoInfer<Path>, NoInfer<Method>>];
 
 type ResponsesOf<Operation> = Operation extends { responses: infer Responses } ? Responses : never;
@@ -64,11 +77,13 @@ type StatusOf<Operation> = Extract<keyof ResponsesOf<Operation>, number>;
 type ResponseBodyOf<Operation, Status extends keyof ResponsesOf<Operation>> =
   ResponsesOf<Operation>[Status] extends { content: { 'application/json': infer Body } } ? Body : undefined;
 
-type HttpResponseOf<Operation> = {
-  [Status in StatusOf<Operation>]: `${Status}` extends `2${string}`
-    ? { kind: 'data'; status: Status; data: ResponseBodyOf<Operation, Status>; error: undefined }
-    : { kind: 'http'; status: Status; data: undefined; error: ResponseBodyOf<Operation, Status> };
-}[StatusOf<Operation>];
+type HttpResponseOf<Operation> = Operation extends unknown
+  ? {
+    [Status in StatusOf<Operation>]: `${Status}` extends `2${string}`
+      ? { kind: 'data'; status: Status; data: ResponseBodyOf<Operation, Status>; error: undefined }
+      : { kind: 'http'; status: Status; data: undefined; error: ResponseBodyOf<Operation, Status> };
+  }[StatusOf<Operation>]
+  : never;
 
 export type TransportSignal = CancellationSignal;
 

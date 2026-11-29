@@ -1,6 +1,7 @@
-import { afterAll, afterEach, describe, expect, test, vi } from 'vitest';
-import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { afterEach, describe, expect, test, vi } from 'vitest';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { dirname, join, resolve, sep } from 'node:path';
+import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
@@ -12,14 +13,9 @@ import { generateTransportContract, renderTransportContract } from './generate-t
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, '..', '..');
 const fixture = join(here, 'contract.types.ts');
-const tempFiles = [];
 const execCompiler = promisify(execFile);
 
 afterEach(() => vi.useRealTimers());
-
-afterAll(() => {
-  for (const file of tempFiles) rmSync(file, { force: true });
-});
 
 function compilerOptions(overrides = {}) {
   const config = ts.readConfigFile(join(root, 'tsconfig.json'), ts.sys.readFile);
@@ -31,16 +27,22 @@ function compilerOptions(overrides = {}) {
   return { ...parsed.options, ...overrides };
 }
 
-async function diagnosticsFor(rootNames) {
-  const project = join(here, 'transport-test.tsconfig.json');
-  tempFiles.push(project);
-  writeFileSync(project, JSON.stringify({
-    extends: join(root, 'tsconfig.json'),
-    compilerOptions: { skipLibCheck: false },
-    include: [],
-    files: rootNames,
-  }));
+async function diagnosticsFor(rootNames, negativeFixtureSource) {
+  const temporaryDirectory = mkdtempSync(join(tmpdir(), 'xsy-fe001-tsc-'));
   try {
+    const files = [...rootNames];
+    if (negativeFixtureSource !== undefined) {
+      const negativeFixture = join(temporaryDirectory, 'contract.negative.types.ts');
+      writeFileSync(negativeFixture, negativeFixtureSource);
+      files.push(negativeFixture);
+    }
+    const project = join(temporaryDirectory, 'tsconfig.json');
+    writeFileSync(project, JSON.stringify({
+      extends: join(root, 'tsconfig.json'),
+      compilerOptions: { skipLibCheck: false },
+      include: [],
+      files,
+    }));
     const { stdout } = await execCompiler(process.execPath, [
       join(root, 'node_modules/typescript/bin/tsc'), '--project', project, '--pretty', 'false',
     ]);
@@ -48,6 +50,8 @@ async function diagnosticsFor(rootNames) {
   } catch (error) {
     if ((error.code === 1 || error.code === 2) && error.stdout) return error.stdout;
     throw error;
+  } finally {
+    rmSync(temporaryDirectory, { recursive: true });
   }
 }
 
@@ -126,10 +130,13 @@ describe('typed transport contract', () => {
       line.trim().startsWith('// @ts-expect-error') ? [index + 2] : [],
     );
     expect(expectedLines.length).toBeGreaterThan(0);
-    const file = join(here, 'contract.negative.types.ts');
-    tempFiles.push(file);
-    writeFileSync(file, lines.map((line) => line.replace(/^\s*\/\/ @ts-expect-error.*$/, '')).join('\n'));
-    const diagnostics = await diagnosticsFor([file]);
+    const negativeSource = lines.map((line) => line
+      .replace(/^\s*\/\/ @ts-expect-error.*$/, '')
+      // Keep line numbers while resolving imports from the original fixture location.
+      .replace(/(from\s+)(['"])(\.[^'"]+)\2/, (_, from, quote, specifier) =>
+        from + JSON.stringify(resolve(here, specifier).split(sep).join('/')),
+      )).join('\n');
+    const diagnostics = await diagnosticsFor([], negativeSource);
     const fileDiagnostics = diagnostics.split('\n').filter((line) => /error TS[0-9]+/.test(line));
     expect(fileDiagnostics.every((line) => line.includes('contract.negative.types.ts('))).toBe(true);
     const actualLines = fileDiagnostics.map((line) => Number(/contract\.negative\.types\.ts\(([0-9]+),/.exec(line)?.[1]));
