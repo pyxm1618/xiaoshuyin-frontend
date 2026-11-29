@@ -1,5 +1,7 @@
 # Plan — FE-001 — WeChat Runtime & Typed Transport Entry
 
+> 2026-11-28 原实施规划与审核记录。2026-11-29 返修执行以本文末尾的返修章节为准。
+
 ## Upstream Traceability
 
 [AUTH:ARCHITECTURE] 18. API 契约与前端提效边界
@@ -160,3 +162,33 @@ Each non-test JSON per `specs/README.md`：`type`、`result`、`reference`、精
 5. 若目标真机无法观察到完整响应结束前多次 chunk 交付或无批准流源，STOP AC-07 并如实记录限制与未验证项，严禁宣称生产流式就绪。
 6. 任何阻断性缺陷、未验证项、缺失测试/真机/CI 证据或环境版本不符时，禁止标记任务完成或 PASS；不得越权引入 Session/缓存/重试/TDesign/FE-002/Step 4；Audit 2 不得由 Developer 或 Plan AI 替代；Owner 掌控合并。
 7. T005 的 PATCH 平台兼容性探针若 FAIL 或无法验证，按事实记录并报告受影响的 `updateMemberProfile` 与 `updatePhoneUseContractDraft`；不得宣称 PATCH 可用、不得自行改后端合同或引入 Method Override 等替代，仅阻断依赖这两个 PATCH 的后续业务能力，不据此阻断 FE-001 原有验收义务。
+
+## 2026-11-29 返修实施计划
+
+返修依据为冻结 Spec 的 2026-11-29 增量、原审计第一节和前端 main `f206009406c634804cdf563709ea55d895ca3c90`。沿用上列 Allowed/Forbidden Paths 及已经登记的 Ownership，实际改动只用 `apps/miniprogram/{transport,probes,pages/bootstrap}/`、必要的 `apps/miniprogram/app.wxss`、`tests/fe-001/` 与候选专属 `tests/evidence/fe-001/correction-2026-11-29/`。规划采用锁定工具链与现行 Spec Kit 1.2.1；Developer 在 Owner 合入已通过门禁的规划后重新核对 main、Audit 1 摘要、已登记路径和上游 freshness。工程说明与证据治理返修另有授权范围；不改变本轮产品、体验、合同、依赖、根配置或后端。历史任务和证据原样保留。
+
+### 通用请求和响应合同
+
+- **T015 请求类型。** 在 `transport/index.ts` 的现有公开入口按同源生成 `paths` / `operations` 推导配对的 `Path`、`Method` 和选项。将含任一必填字段的 path/query/header 分组、合同必填 JSON body 及外层 options 标成必填；保留可选分组与无输入调用，禁止用联合类型推断绕过 path/method 与所需选项的绑定。检查 `contract.types.ts` 并通过 `contract.test.mjs` 使用锁定编译器对正例、负例进行真实编译，逐条拆除 `@ts-expect-error` 或进行等效定向诊断。用已有 pathParams 编译与编码测试保护原行为。三项审计反例分别断言缺失 options、分组及必填字段时失败，合法对照来自生成类型（`loginWithWechat` 的 `{code}`，`createCase` 的 `{body: {}, header: {"Idempotency-Key": ...}}`，`listPendingBindings` 的 `{query: {personId}}`）；保留 getMe 或 logout 无 options，保留错误 method/path 与不正确字段/值的负例。
+- **T016 运行时响应。** 唯一输入是 `packages/generated/openapi.json`，在 `tests/fe-001/` 实现确定性生成/校验入口，在 `transport/` 提交可被原生微信编译的产物，并替换只检查状态的现行 `contract-statuses.ts` 逻辑。按模板 path、method、status 取媒体、正文模式以及确切响应 schema 与传递引用。与 OpenAPI 逐项比较 55 个 operation、298 个 operation/status 槽，覆盖所有 297 个 JSON 槽及唯一无正文 204；不为未声明响应或无法解析的约束放行。生成断言应比较响应语义与完整引用闭包，不止数量、状态列表或五个样例。在应用端跑轻量可验证的数据/校验逻辑，复用现有入口和测试工具，不维护手写 DTO/schema，不将 Node/生成工具或全量上游文档引入微信 bundle。
+- 在 `transport/index.ts` 请求结果按 status 缩窄成功/错误体，校验成功后才返回对应类型；现有 `invalid` 可继续承载明确协议失败。按实际 `Content-Type` 的媒体类型判断 JSON（允许合法参数及大小写变化），正文须可完整解析且符合生成 schema；无正文槽不接受任何正文，包括字面 JSON `null` 与非空空白字节。允许微信实际表示的无正文字段/零长度值；用现有受控技术端点复验，遇到实际平台表示差异按原适用真机门槛如实记录。为 JSON 槽禁用会隐藏原始解析错误的隐式容错，避免把收到的畸形正文转成合法结果。合法 204 缩窄后可识别成功且不携带数据值；其他成功与 HTTP 错误保留合同状态及相应已验证的数据或错误体。覆盖不同媒体、未知 status、数组、嵌套必填、真实格式和组合约束，确保某一 operation 的合法 body 不能借位验证另一 operation/status。
+- 当前响应闭包包含本地 `$ref`、`type`（含类型联合和 null）、`required`、`properties`、`additionalProperties`、`propertyNames`、`items`、`minItems`、`maxItems`、`uniqueItems`、`minLength`、`maxLength`、`pattern`、`minimum`、`maximum`、`enum`、`const`、`allOf`、`anyOf`、`oneOf`、现有 `nullable`（包括包装 `allOf` 的既有形态，与生成 TS 一致）及 `uuid` / `date-time`。明确区分注解与约束；例如 `oneOf` 必须恰好一支，`anyOf` 至少一支，`allOf` 每支均满足。测试未支持关键字、格式、无效引用或意外媒体/正文结构导致生成或检查失败并指出位置。当前闭包将来变动依正式同步；平台 PATCH 历史限制仍按已批准的独立风险判断，通用合同支持不代表真机支持对应 HTTP method。
+- **T017 超时。** 在 `transport/index.ts`、`lifecycle.ts` 的现有单次结算路径区分微信实际报告的超时与断网、取消、Owner 失效、HTTP 合同错误和协议失败。用现有 `contract.test.mjs` 与 `lifecycle.test.mjs` 的受控平台回调/计时，分别证明本地 timer 先、微信超时回调先；分别验证资源清理与相反/晚到回调不改终态。T021 验证微信实际错误表现及普通 HTTP 独立探针，不因一类竞态由确定性测试先覆盖就将对应真实观察写成 PASS。
+
+### 探针、布局与实际平台
+
+- **T018 身份探针。** `probes/backend/index.ts` 的 PASS 来自正式 Transport 验证后的 `getMe` 200 合同账号 ID 和 401 `UNAUTHENTICATED` 合同错误。受控误报回归验证 200 缺账号字段或错误媒体、401 无合法错误体或错误码时对应项与总体均不可通过，也不能显示 `account=undefined`。必要时复用 `tests/fe-001/probe-server.mjs` 做隔离合成响应，正式 API 验收目标只为 T022 的 GET /me，合法短时合成凭证隔离取得。
+- **T019 流探针。** `probes/chunks/`、`probes/chunk.ts` 与受控流源共同用可预知的同源完整消息检查缓冲对照的成功状态、字节和内容或摘要、完成前无增量交付；空、截断或错内容皆失败。继续验证多 chunk 在完成前的有序时间、取消、切后台及中断。同请求先有 chunk、再通过微信原生网络事件观察目标真机网络实际改变、再有后续交付或可解释中断终态，才允许切网用例通过。无实际网络事件、零 chunk、仅失败回调/时间间隔均不能通过；清理网络监听，防止前一请求或无关事件越过请求边界。工程探针只记录脱敏字节、来源约定和相对时序，不实现生产 parser/recovery。
+- **T020 DevTools 布局。** 先在基线 Simulator 390 CSS px 重现出现问题的启动按钮与后端输入框/按钮，随后实编候选并覆盖 `app.json` 注册的 bootstrap、普通 HTTP、生命周期、后端和 chunk 五页。390 CSS px 及至少一种更窄的受支持视口均实测控件、边框、诊断区右缘与可用内容宽度，长诊断行可完整读，无页面横向溢出。最小 WXSS 收敛选在已有 app/probe/页面样式，保留可点击与页面垂直阅读。记录视口、DevTools、编译及布局结果。Simulator 可运行 T018/T019 的合成场景，真实微信网络/切后台/分块由 T021/T023 观察。
+- **T021 物理设备普通 HTTP。** 记录候选构建、实际目标真机的设备/OS/微信/基础库、视口、启动和各诊断页基本可用性，记录适用包体、启动、请求观察。直接原生普通 HTTP 技术探针与正式 Transport 生命周期分别观察成功、请求方法/路径/必要参数/头、状态与正文、网络与 HTTP/协议错误、有界超时、主动取消、Owner 失效和晚到回调隔离。留存真实回调顺序、单次有效结算与对应媒体；绕平台注入或仅观察不到晚到回调不足以当作真实运行时行为证明。未观察到的强制用例保留未验证；历史 PATCH 风险不因此扩大或自动升级。
+- **T022 物理设备真实联调。** 在实际指定隔离非生产后端上复验 200 与 401。记录当前前端构建、后端部署 SHA、合同身份与合成短时凭证来源的脱敏描述，200 的 ID 只保留脱敏可核对证据，401 保留合同错误判定。只有受控替身、探针画面或仅后端日志不足以联合证明端到端通过，不应因匿名 401 已观察就判 200 已完成。
+- **T023 物理设备流与切网。** 在真正目标真机连接批准的受控定时流源，复验证据包括正常 chunk 次数、字节/相对时序、成功缓冲内容、取消、切后台和中断；用同一请求标识关联先收数据、真实网络变化、后续交付/中断终态与实际媒体。无真机、批准流源或实际切网条件时只记录已观察项，任务未完成。
+- **T024 工程验证与绑定。** 记录实际 RED/GREEN、编译诊断、再生一致性和完整性/正式远端门禁/全套机器验证，并检查适用证据是否完整，冻结候选交独立 Audit 2 前确认最新提交六项正式 CI。任务记录不提前绑定自身未来 CI 或自引用 commit。分批交付时每批独立绑定实际变更和当批完成项，整个返修的最终结论等待所有强制任务、exact-head CI 与独立 Audit 2。
+
+### 验证命令
+
+以本轮候选实际规划基线设置 `GOVERNANCE_BASE`，使用现有锁定工具链运行 `bun install --frozen-lockfile`、`bun run typecheck`、`bun run test:app`、`bun run verify-all` 和经认证的 `bun run governance:check --remote`。生成检查由 T016 纳入现有 `contract.test.mjs`；受控流源复用 `tests/fe-001/probe-server.mjs`，真实 DevTools 与设备按各任务现场验证。
+
+### 停止条件与分批证据
+
+T015/T016/T017 可分别交付，T018 依赖 T016，T019、T020 可独立推进。T021 依赖相关 Transport 与布局修复，T022 依赖 T016/T018，T023 依赖 T019。真实设备、隔离部署或切网条件不足可保留 T021–T023 对应项未完成，不能让其他机器验证或 Simulator 代替这些项。用对应新证据 JSON 与当前媒体，历史路径原样保留。可在同一个尚未合入的实现 PR 后补真实设备及外部证据并按固定规划基线更新绑定。分批合入前核对当前治理器实际要求：非自动证据必须绑定至少一个本次相关的非 evidence 候选文件；若下一批只剩外部证据且门禁仍要求候选文件，保持待验证或先走独立治理批准，禁止制造无关代码 diff 或改历史证据凑门禁。适用视觉是工程布局取证，手工非视觉工程命令只需实际适用记录，家庭体验/Step 4 不产生验收证明。需新增未授予路径、上游漂移、生成闭包不可判定或微信方案不兼容时，按归属 STOP 并走独立评估。

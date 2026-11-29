@@ -1,5 +1,7 @@
 # Checklist — FE-001 — WeChat Runtime & Typed Transport Entry
 
+> 2026-11-28 原实施规划与审核记录。2026-11-29 返修执行以本文末尾的返修章节为准。
+
 ## Requirements Quality
 
 This is planning quality review, not implementation evidence. Candidate Spec `29d1ab08e499520e2bec123e8119e5a576558e547160172309aa9235c2838d2f` reconciled to native `wx.request` + thin typed transport adapter; all runtime acceptance remains NOT VERIFIED.
@@ -33,3 +35,17 @@ This is planning quality review, not implementation evidence. Candidate Spec `29
 ## Audit 1 Disposition
 
 Checklist marks only planning quality review by Plan AI 2, not Owner approval or Developer completion. Prior infrastructure prerequisites (PR #13/#14/#15) are confirmed present on Main `c1d6b2e`; PR #22 (`specs/README.md` sync) is merged and this branch is rebased onto it. Owner exact-content approval (`.specify/engineering-authority-approval.json`) is recorded for this PR. Remaining governance prerequisites before Developer admission are exact-head CI six checks and Owner merge. GitHub-native template authoring and isolated locked-toolchain joint compiler verification executed; actual Audit 1 renewal decision and UTF-8 SHA-256 bindings belong in `audit1.json`. No self-merge, formal implementation, or Audit 2.
+
+## 2026-11-29 返修规划质量
+
+下列勾选为 Plan AI 2 在续期 Audit 1 中对冻结要求和规划覆盖的判断。实际开发/设备验收使用 T015–T024 的完成框及真实证据。
+
+- [x] CHK021 六类返修义务与审计第一节稳定反例一一对应，T001–T014 历史定义、完成框与所有历史证据原样保留。
+- [x] CHK022 生成声明与 OpenAPI 的公开操作集一致，5 个具体回归示例可追溯，通用运行时验证覆盖 55 个 operation 与 298 个 operation/status 槽完整传递闭包。5 例为定向测试，正式后端验收目标仍为 GET /me。
+- [x] CHK023 编译回归覆盖必填 options、分组与字段和合法对照，保留无 options 正例与已有 path/method/类型保护；响应回归覆盖成功、HTTP 错误、协议错误、204 无正文和实际 schema/media 约束。
+- [x] CHK024 本地与平台超时按两种先结算时序分开验证，保留断网、HTTP/协议错误、取消、Owner 失效、资源清理及晚到回调。
+- [x] CHK025 身份探针 200/401 判定、错误 schema/media 反例及真实隔离后端复验均有任务，凭证只在指定合成隔离环境合法获得且不进日志或跨会话持久化。
+- [x] CHK026 缓冲对照受完整内容或摘要、成功终态和缓冲特征约束；实际切网须满足同请求的先收数据、确切网络变化及后续可解释终态，零 chunk/未切网闭连接不通过。
+- [x] CHK027 DevTools Simulator 矩阵涵盖基线 390 CSS px 重现、候选五页、390 CSS px 和更窄视口；物理设备在 T021–T023 承担实际故障、后端、流和切网独立门槛。
+- [x] CHK028 实现复用所有权与现有测试入口，返修证据独立；按实际证据类型和当前候选绑定。机器验证不可冲销待验真机、切网或真实联调；正式 exact-head CI、独立 Audit 2 与 Owner 合并仍是门槛。
+- [x] CHK029 产品与工程边界未扩张，合同、上游 Authority、CI、证据治理、交接说明、产品视觉、Session、生产 Streaming/Recovery、FE-002 各走原流程。
