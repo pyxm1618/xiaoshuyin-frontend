@@ -1,6 +1,6 @@
 import { spawnSync } from 'node:child_process';
-import { existsSync, globSync, readFileSync, readdirSync } from 'node:fs';
-import { join, relative, resolve, sep } from 'node:path';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { join, relative, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const readJson = (path) => JSON.parse(readFileSync(path, 'utf8'));
@@ -10,27 +10,56 @@ function runCommand(command, root = process.cwd()) {
   if (result.status !== 0) throw new Error(`${command} failed: ${result.error?.message ?? result.signal ?? result.status}`);
 }
 
+function listFe002TestFiles(directory) {
+  const files = [];
+  const directories = [directory];
+  for (const current of directories) {
+    for (const entry of readdirSync(current, { withFileTypes: true })) {
+      const path = join(current, entry.name);
+      if (entry.isDirectory()) directories.push(path);
+      if (entry.isFile() && entry.name.endsWith('.test.mjs')) files.push(relative(directory, path));
+    }
+  }
+  return files;
+}
+
 function runFe002Tests(root, entry) {
   const suite = 'tests/fe-002';
   if (!entry.isDirectory()) throw new Error(`${suite} must be a directory`);
 
-  const directory = join(root, suite);
-  // Use literal paths from ordinary files so discovery cannot include linked or unrelated suites.
-  const include = globSync('**/*.test.mjs', { cwd: directory, withFileTypes: true })
-    .filter((file) => file.isFile())
-    .map((file) => relative(directory, join(file.parentPath, file.name))
-      .split(sep).join('/').replace(/[\\!*?[\]{}()]/g, '\\$&'));
-  if (include.length === 0) {
+  const files = listFe002TestFiles(join(root, suite));
+  if (files.length === 0) {
     throw new Error(`Applicable application tests missing: ${suite}/**/*.test.mjs`);
   }
 
   const result = spawnSync(process.execPath, ['--input-type=module', '--eval', `
-    import { startVitest } from 'vitest/node';
-    const [dir, files] = process.argv.slice(1);
-    await startVitest('test', [], {
-      dir, include: JSON.parse(files), run: true, passWithNoTests: false,
+    import { readFileSync } from 'node:fs';
+    import { relative, resolve } from 'node:path';
+    import { createVitest } from 'vitest/node';
+    const dir = resolve(process.argv[1]);
+    const files = new Set(JSON.parse(readFileSync(0, 'utf8')));
+    const relativePath = ({ moduleId }) => relative(dir, moduleId);
+    const vitest = await createVitest('test', {
+      dir, include: ['**/*.test.mjs'], watch: false, passWithNoTests: false,
     });
-  `, suite, JSON.stringify(include)], { cwd: root, stdio: 'inherit' });
+    try {
+      await vitest.init();
+      const discovered = await vitest.globTestSpecifications();
+      const specifications = discovered.filter((spec) => files.has(relativePath(spec)));
+      const { testModules } = await vitest.runTestSpecifications(specifications);
+      const missing = files.difference(new Set(testModules.map(relativePath)));
+      if (missing.size > 0) {
+        throw new Error('Vitest did not run FE-002 test files: ' + JSON.stringify([...missing]));
+      }
+    } finally {
+      await vitest.close();
+    }
+  `, suite], {
+    cwd: root,
+    env: { ...process.env, TEST: 'true', VITEST: 'true', NODE_ENV: process.env.NODE_ENV ?? 'test' },
+    input: JSON.stringify(files),
+    stdio: ['pipe', 'inherit', 'inherit'],
+  });
   if (result.status !== 0) {
     throw new Error(`FE-002 Vitest failed: ${result.error?.message ?? result.signal ?? result.status}`);
   }
