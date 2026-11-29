@@ -10,7 +10,7 @@ function runCommand(command, root = process.cwd()) {
   if (result.status !== 0) throw new Error(`${command} failed: ${result.error?.message ?? result.signal ?? result.status}`);
 }
 
-function listFe002TestFiles(directory) {
+function listTestFiles(directory) {
   const files = [];
   const directories = [directory];
   for (const current of directories) {
@@ -23,11 +23,12 @@ function listFe002TestFiles(directory) {
   return files;
 }
 
-function runFe002Tests(root, entry) {
-  const suite = 'tests/fe-002';
+function runSliceTests(root, entry) {
+  const suite = `tests/${entry.name}`;
+  const slice = entry.name.toUpperCase();
   if (!entry.isDirectory()) throw new Error(`${suite} must be a directory`);
 
-  const files = listFe002TestFiles(join(root, suite));
+  const files = listTestFiles(join(root, suite));
   if (files.length === 0) {
     throw new Error(`Applicable application tests missing: ${suite}/**/*.test.mjs`);
   }
@@ -37,6 +38,7 @@ function runFe002Tests(root, entry) {
     import { relative, resolve } from 'node:path';
     import { createVitest } from 'vitest/node';
     const dir = resolve(process.argv[1]);
+    const slice = process.argv[2];
     const files = new Set(JSON.parse(readFileSync(0, 'utf8')));
     const relativePath = ({ moduleId }) => relative(dir, moduleId);
     const vitest = await createVitest('test', {
@@ -49,19 +51,19 @@ function runFe002Tests(root, entry) {
       const { testModules } = await vitest.runTestSpecifications(specifications);
       const missing = files.difference(new Set(testModules.map(relativePath)));
       if (missing.size > 0) {
-        throw new Error('Vitest did not run FE-002 test files: ' + JSON.stringify([...missing]));
+        throw new Error('Vitest did not run ' + slice + ' test files: ' + JSON.stringify([...missing]));
       }
     } finally {
       await vitest.close();
     }
-  `, suite], {
+  `, suite, slice], {
     cwd: root,
     env: { ...process.env, TEST: 'true', VITEST: 'true', NODE_ENV: process.env.NODE_ENV ?? 'test' },
     input: JSON.stringify(files),
     stdio: ['pipe', 'inherit', 'inherit'],
   });
   if (result.status !== 0) {
-    throw new Error(`FE-002 Vitest failed: ${result.error?.message ?? result.signal ?? result.status}`);
+    throw new Error(`${slice} Vitest failed: ${result.error?.message ?? result.signal ?? result.status}`);
   }
 }
 
@@ -74,8 +76,9 @@ export function verifyApplicationTests(root, run = runCommand) {
     existsSync(join(root, 'project.config.json')) || candidates.length > 0;
   if (!applicable) return false;
 
-  if (candidates.some((entry) => !['fe-001', 'fe-002'].includes(entry.name))) {
-    throw new Error('Application test scope outside FE-001 and FE-002 requires reviewed verification integration');
+  const optionalSlices = ['fe-002', 'fe-003'];
+  if (candidates.some((entry) => entry.name !== 'fe-001' && !optionalSlices.includes(entry.name))) {
+    throw new Error('Application test scope outside FE-001, FE-002 and FE-003 requires reviewed verification integration');
   }
   const suite = join(testRoot, 'fe-001');
   if (!existsSync(suite) || !readdirSync(suite, { recursive: true, withFileTypes: true })
@@ -92,8 +95,10 @@ export function verifyApplicationTests(root, run = runCommand) {
     throw new Error('Required exact installed Vitest 3.2.7');
   }
   run('test:app', root);
-  const fe002 = candidates.find((entry) => entry.name === 'fe-002');
-  if (fe002) runFe002Tests(root, fe002);
+  for (const slice of optionalSlices) {
+    const entry = candidates.find((candidate) => candidate.name === slice);
+    if (entry) runSliceTests(root, entry);
+  }
   return true;
 }
 
