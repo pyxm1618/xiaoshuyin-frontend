@@ -53,6 +53,47 @@ const fixtureVideo = Buffer.from([
   'AAAAAAAAAAAAAAhpbHN0',
 ].join(''), 'base64');
 
+// Generated images and QuickTime black frame for format recognition only.
+const fixtureJpeg = Buffer.from([
+  '/9j/4AAQSkZJRgABAgAAAQABAAD//gAPTGF2YzYzLjEuMTAxAP/bAEMACAQEBAQEBQUFBQUFBgYGBgYGBgYGBgYGBgcHBwgICAc',
+  'HBwYGBwcICAgICQkJCAgICAkJCgoKDAwLCw4ODhERFP/EAEsAAQEAAAAAAAAAAAAAAAAAAAAIAQEAAAAAAAAAAAAAAAAAAAAAEA',
+  'EAAAAAAAAAAAAAAAAAAAAAEQEAAAAAAAAAAAAAAAAAAAAA/8AAEQgAEAAQAwEiAAIRAAMRAP/aAAwDAQACEQMRAD8An8AH/9k=',
+].join(''), 'base64');
+const fixtureWebp = Buffer.from([
+  'UklGRhoAAABXRUJQVlA4TA4AAAAvAAAAAAcQEf0PRET/Aw==',
+].join(''), 'base64');
+const fixtureMov = Buffer.from([
+  'AAAAFGZ0eXBxdCAgAAACAHF0ICAAAAAId2lkZQAAABptZGF0AAABswAQBwAAAbYQYFGCPbfvAAADFm1vb3YAAABsbXZoZAAAAAA',
+  'AAAAAAAAAAAAAA+gAAAAoAAEAAAEAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAA',
+  'AAAAAAAAAAAAAAAAAAAAAAAAAAAAIAAAKCdHJhawAAAFx0a2hkAAAAAwAAAAAAAAAAAAAAAQAAAAAAAAAoAAAAAAAAAAAAAAAAA',
+  'AAAAAABAAAAAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAAAAQAAAAAAQAAAAEAAAAAAAJGVkdHMAAAAcZWxzdAAAAAAAAAABAAAA',
+  'KAAAAAAAAQAAAAAB+m1kaWEAAAAgbWRoZAAAAAAAAAAAAAAAAAAAMgAAAAIAf/8AAAAAAC1oZGxyAAAAAG1obHJ2aWRlAAAAAAA',
+  'AAAAAAAAADFZpZGVvSGFuZGxlcgAAAaVtaW5mAAAAFHZtaGQAAAABAAAAAAAAAAAAAAAsaGRscgAAAABkaGxydXJsIAAAAAAAAA',
+  'AAAAAAAAtEYXRhSGFuZGxlcgAAACRkaW5mAAAAHGRyZWYAAAAAAAAAAQAAAAx1cmwgAAAAAQAAATlzdGJsAAAA1XN0c2QAAAAAA',
+  'AAAAQAAAMVtcDR2AAAAAAAAAAEAAAAARkZNUAAAAgAAAAIAABAAEABIAAAASAAAAAAAAAABEkxhdmM2My4xLjEwMSBtcGVnNAAA',
+  'AAAAAAAAAAAAAAAAGP//AAAAX2VzZHMAAAAAA4CAgE4AAQAEgICAQCARAAAAAAMNQAAADhAFgICALgAAAbABAAABtYkTAAABAAA',
+  'AASAAxI2IAM0AhAIUYwAAAbJMYXZjNjMuMS4xMDEGgICAAQIAAAAQcGFzcAAAAAEAAAABAAAAGHN0dHMAAAAAAAAAAQAAAAEAAA',
+  'IAAAAAHHN0c2MAAAAAAAAAAQAAAAEAAAABAAAAAQAAABRzdHN6AAAAAAAAABIAAAABAAAAFHN0Y28AAAAAAAAAAQAAACQAAAAgd',
+  'WR0YQAAABipc3dyAAxVxExhdmY2My4xLjEwMQ==',
+].join(''), 'base64');
+const fixtureFragmentedMp4 = Buffer.from([
+  'AAAAHGZ0eXBpc281AAACAGlzbzVpc282bXA0MQAAAyttb292AAAAbG12aGQAAAAAAAAAAAAAAAAAAAPoAAAAAAABAAABAAAA',
+  'AAAAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAC',
+  'AAACLnRyYWsAAABcdGtoZAAAAAMAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAAAA',
+  'AAEAAAAAAAAAAAAAAAAAAEAAAAAAEAAAABAAAAAAAcptZGlhAAAAIG1kaGQAAAAAAAAAAAAAAAAAADIAAAAAAFXEAAAAAAAt',
+  'aGRscgAAAAAAAAAAdmlkZQAAAAAAAAAAAAAAAFZpZGVvSGFuZGxlcgAAAAF1bWluZgAAABR2bWhkAAAAAQAAAAAAAAAAAAAA',
+  'JGRpbmYAAAAcZHJlZgAAAAAAAAABAAAADHVybCAAAAABAAABNXN0YmwAAADpc3RzZAAAAAAAAAABAAAA2W1wNHYAAAAAAAAA',
+  'AQAAAAAAAAAAAAAAAAAAAAAAEAAQAEgAAABIAAAAAAAAAAESTGF2YzYzLjEuMTAxIG1wZWc0AAAAAAAAAAAAAAAAAAAY//8A',
+  'AABfZXNkcwAAAAADgICATgABAASAgIBAIBEAAAAAAw1AAAMNQAWAgIAuAAABsAEAAAG1iRMAAAEAAAABIADEjYgAzQCEAhRj',
+  'AAABskxhdmM2My4xLjEwMQaAgIABAgAAABBwYXNwAAAAAQAAAAEAAAAUYnRydAAAAAAAAw1AAAMNQAAAABBzdHRzAAAAAAAA',
+  'AAAAAAAQc3RzYwAAAAAAAAAAAAAAFHN0c3oAAAAAAAAAAAAAAAAAAAAQc3RjbwAAAAAAAAAAAAAAKG12ZXgAAAAgdHJleAAA',
+  'AAAAAAABAAAAAQAAAAAAAAAAAAAAAAAAAGF1ZHRhAAAAWW1ldGEAAAAAAAAAIWhkbHIAAAAAAAAAAG1kaXJhcHBsAAAAAAAA',
+  'AAAAAAAALGlsc3QAAAAkqXRvbwAAABxkYXRhAAAAAQAAAABMYXZmNjMuMS4xMDEAAABobW9vZgAAABBtZmhkAAAAAAAAAAEA',
+  'AABQdHJhZgAAABx0ZmhkAAIAOAAAAAEAAAIAAAAAEgEBAAAAAAAUdGZkdAEAAAAAAAAAAAAAAAAAABh0cnVuAAAABQAAAAEA',
+  'AABwAgAAAAAAABptZGF0AAABswAQBwAAAbYQYFGCPbfvAAAAQ21mcmEAAAArdGZyYQEAAAAAAAABAAAAAAAAAAEAAAAAAAAA',
+  'AAAAAAAAAANHAQEBAAAAEG1mcm8AAAAAAAAAQw==',
+].join(''), 'base64');
+
 function fixture(t, {
   audit = true,
   shared = false,
@@ -274,9 +315,18 @@ test('device and visual verification require bound visual media while manual per
   const syntheticLog = 'Synthetic governance fixture log; no device or visual observation.\n';
   const logs = {'tests/evidence/observation.log': syntheticLog, 'tests/evidence/observation.txt': syntheticLog};
   const image = {'tests/evidence/capture.png': fixtureImage};
+  // Replacing the optional file type atom with free space preserves video offsets.
+  const withoutFileType = (clip) => Buffer.concat([clip.subarray(0, 4), Buffer.from('free'), clip.subarray(8)]);
   const accepted = [
     ['device', image],
     ['device', {'tests/evidence/capture.mp4': fixtureVideo}],
+    ['device', {'tests/evidence/fragmented.mp4': fixtureFragmentedMp4}],
+    ['device', {'tests/evidence/legacy.mp4': withoutFileType(fixtureVideo)}],
+    ['device', {'tests/evidence/capture.jpg': fixtureJpeg}],
+    ['device', {'tests/evidence/capture.jpeg': fixtureJpeg}],
+    ['device', {'tests/evidence/capture.webp': fixtureWebp}],
+    ['device', {'tests/evidence/capture.mov': fixtureMov}],
+    ['device', {'tests/evidence/legacy.mov': withoutFileType(fixtureMov)}],
     ['visual', {...image, ...logs}],
     ['manual', logs],
     ['manual', {}],
@@ -299,6 +349,37 @@ test('device and visual verification require bound visual media while manual per
       });
     }
   }
+  for (const extension of ['png', 'jpg', 'jpeg', 'webp', 'mp4', 'mov']) {
+    await t.test(`device rejects a log with a .${extension} suffix even with valid digests`, async (t) => {
+      const f = fixture(t, {
+        verificationType: 'device',
+        acceptanceArtifacts: {[`tests/evidence/observation.${extension}`]: syntheticLog},
+      });
+      f.delivery();
+      f.commit();
+      await assert.rejects(f.validate(), /does not match the declared media format/);
+    });
+  }
+  for (const [path, content] of [
+    ['tests/evidence/truncated.png', fixtureImage.subarray(0, 8)],
+    ['tests/evidence/truncated.mp4', fixtureVideo.subarray(0, 28)],
+  ]) {
+    await t.test(`visual rejects incomplete or mismatched media at ${path}`, async (t) => {
+      const f = fixture(t, {verificationType: 'visual', acceptanceArtifacts: {[path]: content}});
+      f.delivery();
+      f.commit();
+      await assert.rejects(f.validate(), /does not match the declared media format/);
+    });
+  }
+  await t.test('manual rejects a mismatched image format even alongside a valid log', async (t) => {
+    const f = fixture(t, {
+      verificationType: 'manual',
+      acceptanceArtifacts: {...logs, 'tests/evidence/mismatch.jpg': fixtureImage},
+    });
+    f.delivery();
+    f.commit();
+    await assert.rejects(f.validate(), /does not match the declared media format/);
+  });
   await t.test('visual rejects an unsupported attachment alongside valid media', async (t) => {
     const f = fixture(t, {
       verificationType: 'visual',

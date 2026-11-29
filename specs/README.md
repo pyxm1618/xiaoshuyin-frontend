@@ -46,7 +46,7 @@ TypeScript 从仓库根 `tsconfig.json` 执行检查。配置直接声明检查�
 
 `artifacts` 为 `{path, sha256}` 数组，引用本次候选实际提交、已纳入 Ownership / Allowed Paths / Change Binding / Task Evidence 的 `tests/evidence/` 附件。新完成的 `visual` 和 `device` 任务至少绑定一份与当次候选和操作相符的图片或录屏（`.png`、`.jpg`、`.jpeg`、`.webp`、`.mp4`、`.mov`）。`.txt` 和 `.log` 可补充媒体，也可作为 `manual` 的唯一附件类型。`manual` 可按适用情况记录空附件数组。`defects` 显式列 `{description, blocking}`；存在 blocking defect 不能完成该验收任务。`unverified` 必须显式记录，非空时不能以 PASS 完成任务，保持 BLOCKED / DEFERRED。
 
-门禁核对附件路径、扩展名与摘要。Audit 2 必须对最终 Exact Head 检查媒体是否可读取、是否记录当轮真实操作，并逐项复核适用交互和冻结设计、五个质量维度、关键体验时刻、独立一票否决、Signature Experience、Reality First 与 Growth World 删除测试。历史记录按原候选保留；验收新候选时重新取得适用证据。
+门禁核对附件路径、扩展名与摘要，并检查图片文件头或视频容器结构是否与媒体后缀一致。MP4 和 QuickTime 共用容器结构，门禁按偏移读取容器头并跳过媒体负载，兼容分片 MP4 及早期没有文件类型原子的文件。Audit 2 必须对最终 Exact Head 检查媒体是否可读取、是否记录当轮真实操作，并逐项复核适用交互和冻结设计、五个质量维度、关键体验时刻、独立一票否决、Signature Experience、Reality First 与 Growth World 删除测试。历史记录按原候选保留；验收新候选时重新取得适用证据。
 
 ## 上游依赖与开发阻断
 

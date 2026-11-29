@@ -6,7 +6,7 @@ import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { PATHS, isAdditionalAuthority, manifestPath, verifyRemote, verifySnapshot, verifyFreshness } from './upstream.mjs';
 
-import { engineeringApproval, pathClass, planningFiles, renderLegacyContractStatuses, validateAuditAdmission } from './governance-policy.mjs';
+import { engineeringApproval, matchesEvidenceMediaFormat, pathClass, planningFiles, renderLegacyContractStatuses, validateAuditAdmission } from './governance-policy.mjs';
 
 export const REPOSITORY = 'pyxm1618/xiaoshuyin-frontend';
 const contractIndexPath = 'apps/miniprogram/transport/contract-statuses.ts';
@@ -351,8 +351,13 @@ function validateAcceptanceEvidence(root, record, {base, paths, binding, id}) {
       (imageOrVideo.test(artifact.path) || /\.(txt|log)$/.test(artifact.path)) &&
       !artifact.path.split('/').includes('..') && paths.includes(artifact.path) &&
       artifact.sha256 === binding.files[artifact.path]));
-  check(record.type === 'manual' || record.artifacts.some(({path}) => imageOrVideo.test(path)),
+  const media = record.artifacts.filter(({path}) => imageOrVideo.test(path));
+  check(record.type === 'manual' || media.length > 0,
     `Invalid or stale acceptance evidence: ${id} ${record.type} verification requires an image or video artifact`);
+  for (const {path} of media) {
+    check(matchesEvidenceMediaFormat(join(root, path)),
+      `Invalid or stale acceptance evidence: ${id} ${path} does not match the declared media format`);
+  }
   fail(Array.isArray(record.defects) && record.defects.every((defect) => text(defect.description) &&
     typeof defect.blocking === 'boolean' && !defect.blocking));
   fail(Array.isArray(record.unverified) && record.unverified.length === 0);
