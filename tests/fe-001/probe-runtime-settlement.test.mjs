@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { createProbeSettlement } from '../../apps/miniprogram/probes/runtime/settlement';
 
 describe('probe settlement guard', () => {
@@ -106,5 +106,45 @@ describe('native HTTP engineering page', () => {
   test('a second raw terminal callback is counted even when it is failure', async () => {
     const cases = await runNativeFailureCases({ duplicateFail: true });
     expect(cases.get('single settlement')).toBe(false);
+  });
+});
+
+
+describe('native PATCH diagnostic', () => {
+  beforeEach(() => { vi.useFakeTimers(); vi.resetModules(); });
+  afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
+
+  test.each([false, true])('attributes server evidence to the current probe (matching=%s)', async (matchesCurrentProbe) => {
+    let page;
+    let sentProbeId;
+    let queriedProbeId;
+    const privateValue = 'synthetic-device-token-for-privacy-test';
+    vi.stubGlobal('Page', (definition) => {
+      page = { ...definition, setData(changes) { Object.assign(this.data, changes); } };
+    });
+    vi.stubGlobal('wx', {
+      request(options) {
+        const url = new URL(options.url);
+        if (url.pathname === '/method') sentProbeId = url.searchParams.get('probeId');
+        if (url.pathname === '/observed') queriedProbeId = url.searchParams.get('probeId');
+        const probeId = matchesCurrentProbe ? sentProbeId : '9999999999999-9-zzzzzzzz';
+        const body = url.pathname === '/method'
+          ? { probeId: sentProbeId, path: '/method', observedMethod: 'PATCH', body: privateValue }
+          : {
+            observation: { probeId, method: 'PATCH', path: '/method', at: '2026-11-29T07:50:00.000Z', userAgent: privateValue },
+            observed: [{ method: 'SERVER-OBSERVED PATCH', path: '/method', userAgent: privateValue }],
+          };
+        options.success({ statusCode: 200, data: JSON.stringify(body), header: {} });
+        return { abort() {} };
+      },
+    });
+    await import('../../apps/miniprogram/probes/runtime/index');
+    const running = page.runPatch('http://isolated.test');
+    await vi.advanceTimersByTimeAsync(2000);
+    const results = await running;
+    expect(results.find(({ name }) => name === 'PATCH server observation').pass).toBe(matchesCurrentProbe);
+    expect(JSON.stringify(page.data.lines)).not.toContain(privateValue);
+    expect(sentProbeId).toMatch(/^\d+-\d+-[a-z0-9]{8}$/);
+    expect(queriedProbeId).toBe(sentProbeId);
   });
 });

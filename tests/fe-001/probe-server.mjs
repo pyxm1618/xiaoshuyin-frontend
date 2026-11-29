@@ -3,14 +3,16 @@ import { networkInterfaces } from 'node:os';
 import { chunkFixture, fixtureLine } from '../../apps/miniprogram/probes/chunks/fixture.ts';
 
 const port = Number(process.env.PROBE_PORT ?? 8791);
-const observed = [];
+const patchObservations = new Map();
+const paths = new Set(['/probe-mode', '/api/v1/me', '/disconnect', '/ok', '/echo', '/unauthorized',
+  '/missing', '/slow', '/method', '/observed', '/chunks', '/buffered', '/results']);
+const modes = new Set(['ok', 'unauthorized', 'slow', 'slow-unauthorized', 'invalid', 'disconnect']);
+const patchProbeId = /^\d{1,16}-\d{1,8}-[a-z0-9]{8}$/;
 let meMode = 'ok';
 let meDelayMs = 2500;
 
 function record(entry) {
-  observed.unshift(entry);
-  if (observed.length > 32) observed.pop();
-  console.log(`${new Date().toISOString()} ${entry.method} ${entry.path}${entry.note ? ` ${entry.note}` : ''} remote=${entry.remote ?? '?'} ua=${(entry.userAgent ?? '?').slice(0, 80)}`);
+  console.log(`${new Date().toISOString()} ${entry.method} ${entry.path}${entry.note ? ` ${entry.note}` : ''}`);
 }
 
 function json(res, status, body, headers = {}) {
@@ -24,18 +26,18 @@ const server = createServer((req, res) => {
   const query = Object.fromEntries(url.searchParams.entries());
   const entry = {
     method: req.method ?? 'UNKNOWN',
-    path,
-    query,
+    path: paths.has(path) ? path : '<unrecognized>',
     at: new Date().toISOString(),
-    probeHeader: req.headers['x-probe-header'] ?? null,
-    authorization: req.headers.authorization ? req.headers.authorization.replace(/^Bearer .+$/i, 'Bearer <redacted>') : null,
-    remote: req.socket.remoteAddress ?? null,
-    userAgent: req.headers['user-agent'] ?? null,
   };
   record(entry);
 
   if (path === '/probe-mode') {
-    meMode = query.mode ?? 'ok';
+    const mode = query.mode ?? 'ok';
+    if (!modes.has(mode)) {
+      json(res, 400, { code: 'INVALID_PROBE_MODE' });
+      return;
+    }
+    meMode = mode;
     meDelayMs = Math.min(Number(query.ms ?? 2500), 30000);
     json(res, 200, { mode: meMode, delayMs: meDelayMs });
     return;
@@ -43,6 +45,7 @@ const server = createServer((req, res) => {
 
   if (path === '/api/v1/me' && req.method === 'GET') {
     const mode = meMode;
+    record({ ...entry, note: `me-mode=${mode}` });
     if (mode === 'disconnect') {
       res.destroy();
       return;
@@ -51,7 +54,6 @@ const server = createServer((req, res) => {
       account: { id: '00000000-0000-4000-8000-000000000001', createdAt: '2026-01-01T00:00:00Z', status: 'ACTIVE' },
       person: { id: '00000000-0000-4000-8000-000000000002', createdAt: '2026-01-01T00:00:00Z' },
     };
-    entry.note = `me-mode=${mode}`;
     const respond = () => {
       if (res.writableEnded || res.destroyed) return;
       if (mode === 'unauthorized' || mode === 'slow-unauthorized') {
@@ -71,21 +73,18 @@ const server = createServer((req, res) => {
   }
 
   if (path === '/ok' && req.method === 'GET') {
-    json(res, 200, { probe: true, path, query }, { 'x-probe': 'ok', 'cache-control': 'no-store' });
+    json(res, 200, { probe: true, path }, { 'x-probe': 'ok', 'cache-control': 'no-store' });
     return;
   }
 
   if (path === '/echo') {
-    const chunks = [];
-    req.on('data', (chunk) => chunks.push(chunk));
+    req.resume();
     req.on('end', () => {
       json(res, 200, {
         method: req.method,
         path,
-        query,
-        probeHeader: entry.probeHeader,
-        contentType: req.headers['content-type'] ?? null,
-        body: Buffer.concat(chunks).toString('utf8'),
+        query: { a: query.a === '1' ? '1' : null, b: query.b === 'two' ? 'two' : null },
+        probeHeader: req.headers['x-probe-header'] === 'fe-001' ? 'fe-001' : null,
       });
     });
     return;
@@ -103,24 +102,33 @@ const server = createServer((req, res) => {
     }, delay);
     req.on('close', () => {
       clearTimeout(timer);
-      entry.note = `client-closed-after-${Date.now() - Date.parse(entry.at)}ms`;
+      record({ ...entry, note: `client-closed-after-${Date.now() - Date.parse(entry.at)}ms` });
     });
     return;
   }
 
-  if (path === '/method') {
-    const chunks = [];
-    req.on('data', (chunk) => chunks.push(chunk));
+  if (path === '/method' || path === '/observed') {
+    const probeId = query.probeId;
+    if (!patchProbeId.test(probeId ?? '')) {
+      req.resume();
+      json(res, 400, { code: 'INVALID_PROBE_ID' });
+      return;
+    }
+    if (path === '/observed') {
+      const observation = patchObservations.get(probeId);
+      record({ ...entry, note: `probeId=${probeId} match=${observation !== undefined}` });
+      if (observation) json(res, 200, { observation });
+      else json(res, 404, { code: 'PROBE_NOT_OBSERVED' });
+      return;
+    }
+    req.resume();
     req.on('end', () => {
-      const body = Buffer.concat(chunks).toString('utf8');
-      record({ ...entry, method: `SERVER-OBSERVED ${req.method}`, note: body.slice(0, 200) });
-      json(res, 200, { observedMethod: req.method, body });
+      const observation = { ...entry, probeId };
+      patchObservations.set(probeId, observation);
+      if (patchObservations.size > 32) patchObservations.delete(patchObservations.keys().next().value);
+      record({ ...entry, note: `probeId=${probeId}` });
+      json(res, 200, { observedMethod: req.method, probeId, path });
     });
-    return;
-  }
-
-  if (path === '/observed') {
-    json(res, 200, { observed: observed.slice(0, 12) });
     return;
   }
 
@@ -181,17 +189,12 @@ const server = createServer((req, res) => {
   }
 
   if (path === '/results' && req.method === 'POST') {
-    const chunks = [];
-    req.on('data', (chunk) => chunks.push(chunk));
-    req.on('end', () => {
-      const body = Buffer.concat(chunks).toString('utf8');
-      console.log(`PROBE-RESULTS ${body}`);
-      json(res, 200, { stored: true });
-    });
+    req.resume();
+    req.on('end', () => json(res, 200, { received: true }));
     return;
   }
 
-  json(res, 404, { code: 'NOT_FOUND', method: req.method, path });
+  json(res, 404, { code: 'NOT_FOUND' });
 });
 
 server.listen(port, '0.0.0.0', () => {

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { createChunkProbe } from '../../apps/miniprogram/probes/chunk';
+import { fixtureBody } from '../../apps/miniprogram/probes/chunks/fixture';
 import { isBuffered, isIncremental, startStream, validatesNetworkChange } from '../../apps/miniprogram/probes/chunks/stream';
 
 function clock() {
@@ -303,5 +304,54 @@ describe('controlled chunk delivery', () => {
     expect(platform.task.onChunkReceived).not.toHaveBeenCalled();
     expect(platform.wx.offNetworkStatusChange).toHaveBeenCalledOnce();
     expect(vi.getTimerCount()).toBe(0);
+  });
+});
+
+
+describe('chunk page background observation', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.resetModules();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  test.each([
+    ['without a hide or show event', false, false],
+    ['while still hidden', true, false],
+    ['after an observed hide and show', true, true],
+  ])('attributes streamed bytes to resume only %s', async (_label, hide, show) => {
+    let page;
+    const platform = controlledPlatform();
+    vi.stubGlobal('Page', (definition) => {
+      page = { ...definition, setData(changes) { Object.assign(this.data, changes); } };
+    });
+    await import('../../apps/miniprogram/probes/chunks/index');
+    page.data.baseUrl = 'http://isolated.test';
+    const running = page.onRun();
+    // Complete the four earlier engineering cases to reach the background stream.
+    for (let index = 0; index < 4; index += 1) {
+      platform.fail();
+      await vi.advanceTimersByTimeAsync(0);
+    }
+    expect(platform.wx.request.mock.lastCall[0].url).toContain('/chunks?count=40');
+    const body = fixtureBody(40);
+    await vi.advanceTimersByTimeAsync(100);
+    platform.chunk(body.slice(0, 21));
+    await vi.advanceTimersByTimeAsync(100);
+    if (hide) page.onHide();
+    await vi.advanceTimersByTimeAsync(200);
+    if (show) page.onShow();
+    await vi.advanceTimersByTimeAsync(100);
+    platform.chunk(body.slice(21));
+    platform.succeed();
+    await vi.advanceTimersByTimeAsync(0);
+    page.onUnload();
+    await running;
+    const observation = page.data.lines.findLast(({ label }) => label === 'background switch').value;
+    expect(observation).toContain(`deliveredAfterResume=${show}`);
+    expect(observation).toMatch(show ? /^PASS / : /^FAIL /);
   });
 });

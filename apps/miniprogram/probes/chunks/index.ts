@@ -136,9 +136,9 @@ Page({
       run.observeBackground = false;
       const hideMs = run.hideAt - background.startedAt;
       const showMs = run.showAt - background.startedAt;
-      const hiddenAndResumed = background.report.firstArrivalMs !== null &&
+      const hiddenAndResumed = run.hideAt > 0 && run.showAt > 0 && background.report.firstArrivalMs !== null &&
         background.report.firstArrivalMs <= hideMs && hideMs < showMs && showMs <= background.endedAtMs;
-      const afterResume = background.report.chunks.some(({ arrivedAtMs }) => arrivedAtMs > showMs);
+      const afterResume = hiddenAndResumed && background.report.chunks.some(({ arrivedAtMs }) => arrivedAtMs > showMs);
       results.push(this.record('background switch',
         hiddenAndResumed && ((afterResume && background.payloadMatches) ||
           (background.terminal.kind === 'failure' && background.terminal.reason === 'offline')),
