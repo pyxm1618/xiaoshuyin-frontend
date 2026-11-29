@@ -1,5 +1,7 @@
 # Analyze — FE-001 — WeChat Runtime & Typed Transport Entry
 
+> 2026-11-28 原实施规划与审核记录。2026-11-29 返修执行以本文末尾的返修章节为准。
+
 ## Review basis and method
 
 Plan AI 2 independent final planning closeout & Audit 1 review on `plan/001-fe-transport-authority-reconciliation` against live remote truth:
@@ -56,3 +58,40 @@ Plan AI 2 independent final planning closeout & Audit 1 review on `plan/001-fe-t
 Planning artifacts (`spec.md`, `plan.md`, `checklist.md`, `tasks.md`, `analyze.md`), target `tsconfig.json`, `.specify/engineering-authority-approval.json` and `.specify/authority-downstream-impact.json` are reconciled for the `wx.request` + thin typed transport adapter direction on Frontend Main `c1d6b2e`, with locked-toolchain TypeScript joint-compilation evidence removing the two temporary compiler exceptions, the PR #15 reference corrected, and a non-blocking PATCH compatibility risk probe planned in T005. Planning Review (`Audit 1`) satisfies all technical and traceability criteria. Owner Approval is recorded; Governance Admission still requires exact-head CI six checks and Owner merge. Developer Runtime Gate remains CLOSED. Stop at `READY_FOR_FINAL_BOUNDED_INDEPENDENT_REVIEW`.
 
 Final bounded correction (2026-11-28, independent replacement executor): F-01/F-02 planning wording is corrected in plan.md/tasks.md only; T005/T006 now explicitly cover FR-002 single settlement and late-callback isolation and distinguish non-blocking PATCH operations/defects from mandatory global unverified. The earlier locked-toolchain result above is historical, not a new run. B-01 remains OPEN: the original scratch workspace was absent in the accessible environment; installed Node 22.16.0 and TypeScript 5.8.3 do not match the lock, Bun is unavailable, and npm registry lookup for the required Node/Bun failed with EAI_AGAIN. No original evidence ZIP or new locked-toolchain results are available from this executor. Independent final recheck and Owner merge remain blocked pending complete transferable evidence; no real-device execution or developer admission is claimed.
+
+## 2026-11-29 独立返修分析
+
+### 当前依据与状态账
+
+在独立 Plan AI 2 上下文读取 `AGENTS.md`、四份上位 Authority、冻结 Step 1–3 的适用边界、三份前端工程规范、合并基线 FE-001 与《小树荫前端审核》第一节。GitHub 前端 main 基线为 `f206009406c634804cdf563709ea55d895ca3c90`，审查时实际后端 main 为 `2c07764a30e0ed428ee8fd3d8c88a1c825c95cd9`。原 T001–T014 共 14 项在基线已完成，任务行及原证据维持；新增 T015–T024 共 10 项均待实施验收，拒绝/删除 0 项、未知编号 0 项，合计 24 项。规划技术判断、候选验收、正式 CI 与独立 Audit 2 各有证据，规划门通过不产生候选真机/联调/切网结果。
+
+### 补充验收覆盖
+
+| 审计第一节稳定问题 | 本轮合同 | 完成任务及关键证据 |
+| --- | --- | --- |
+| 漏传登录 body、Case 幂等 header、待绑定 query | FR-003 / AC-03 | T015 锁定编译器，缺选项、分组、字段负例及合法对照 |
+| getMe 错判合法及 logout 空正文错判无效 | FR-003/005 / AC-03/04/05 | T016 运行时状态/媒体/schema、空正文 204 与坏 200/401；T018 身份输出受控回归；T022 指定真机和实际隔离后端 |
+| 微信平台超时误判为网络 | FR-002/004 / AC-04/06 | T017 双时序、断网/取消/Owner 失效/HTTP/协议失败与双向晚到，T021 拿到实际平台故障观察 |
+| 缓冲空内容与未切网关闭连接误判 | FR-006 / AC-07 | T019 正反例及单请求时序，T023 在同一请求中记录真实切网前后和物理设备流表现 |
+| 390 CSS px 工程页面横向溢出 | FR-001 / AC-01/02 | T020 检查候选五页 390 与窄视口并重现原两页，T021 复核实际目标设备 |
+| 真机媒体脱节和交接说明滞后 | AC-09 | 证据治理与交接修订单独处理；本任务 T020–T024 只使用当前实际适用证据，独立媒体对应当轮操作，不以历史结果或旧截图替代 |
+
+### 合同闭包与行为边界
+
+`openapi.json` (3.1.0，`0.1.0-plan`) 由 54 条路径组成，公开通用签名与当前运行时索引覆盖 55 个 operation，共 298 个 operation/status 槽；297 个响应声明 `application/json`，唯一无正文槽为 `POST /api/v1/auth/logout` 204。响应闭包有 69 个不同本地 schema 引用。实际检查了闭包关键字、组合、`nullable` 及 `uuid`/`date-time` 格式，参见计划的支持和遇到新结构失败规则。返修生成逻辑和一致性断言应逐个比较 operation、状态、媒体、正文与引用内容，不能只核总数。Freshness 依 Spec 显式声明和传递组件闭包，不从通用 TypeScript 签名自动推断依赖。已独立比较最终 Spec 的 55 条唯一声明与 OpenAPI method/path 集合，并用 TypeScript AST 比较同源声明中 55 个 method/path/operationId 及每个 operation 的 298 个 status，结果逐项一致。五个重点例由具体任务区分编译、受控运行时和真实后端验收。
+
+| Operation | 同源合同事实与验收用途 |
+| --- | --- |
+| `GET /api/v1/me` (`getMe`) | 无必需的 options 参数；200 JSON `MeResponse`、401 JSON `Error`。定向媒体/错误体回归。真实隔离验收包括匿名与合法合成短时凭证两种请求。 |
+| `POST /api/v1/auth/wechat` (`loginWithWechat`) | JSON body 必填，body 内 `code` 必填；用于编译负例与合法对照。既有测试专用的隔离短时凭证流程仅服务 GET /me 验收。 |
+| `POST /api/v1/cases` (`createCase`) | JSON `CreateCaseRequest` 与引用的请求头 `Idempotency-Key` 均必填；仅编译回归，不触发真实业务写入。 |
+| `GET /api/v1/identity-bindings/pending` (`listPendingBindings`) | 引用的 query `personId` 必填；仅受控编译回归，不执行绑定流程。 |
+| `POST /api/v1/auth/logout` (`logout`) | 204 无正文成功与 401 JSON 错误；在受控平台保留空 204 成功及带正文失败，禁用真实登出写入。 |
+
+T015–T020 可基于代码、受控测试与实际 Simulator 分别完成。T021–T023 的真实验收可在同一未合入的实现候选后补并更新绑定；外部条件缺失时保留相应项未完成。T024 负责实际工程证据的当轮版本绑定，最终仍检查最新候选的正式 CI 与独立 Audit 2。未观测真机、网络切换或真实联调不能提前通过。原 T005/T006 决策与独立 PATCH 风险处置保留；返修新候选以适用的 T021 真机验证补充实际行为，若现有 Authority 无法承接则 STOP。
+
+使用锁定 TypeScript 5.9.3 在临时目录对合入基线复编三条审计缺参调用、合法对照和错误 method 对照。基线接受三条缺参调用，合法对照均编译成功，只有错误 method 对照产生预期 TS2345；临时夹具未写入仓库。原运行时和布局问题以原审计反例、记录及基线实现作为独立规划依据，不用旧实测冒充候选验证。
+
+### 独立语义判定
+
+返修限制在请求类型完整性、合同运行时校验、平台故障判定、已有工程探针及适用布局。对既有业务 operation 加强通用验证不执行相应真实业务，也不新增页面、业务语义、客户端授权、Session、家庭数据处理或上游合同。ENGINEERING / NONE / NOT APPLICABLE / Step 4 NONE 判断成立。真实资格、身份状态、错误码及数据仍来自服务端。Audit 1 只批准本轮规划；正式规划合入、Developer 具体执行、真实外部验收与独立 Audit 2 仍按现行门禁。
