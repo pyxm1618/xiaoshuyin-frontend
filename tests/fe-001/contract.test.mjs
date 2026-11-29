@@ -1,15 +1,21 @@
-import { afterAll, describe, expect, test } from 'vitest';
+import { afterAll, afterEach, describe, expect, test, vi } from 'vitest';
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
 import ts from 'typescript';
 import { createTransport } from '../../apps/miniprogram/transport/index';
-import { operationStatuses } from '../../apps/miniprogram/transport/contract-statuses';
+import { operationResponses, responseSchemas } from '../../apps/miniprogram/transport/contract-statuses';
+import { generateTransportContract, renderTransportContract } from './generate-transport-contract.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, '..', '..');
 const fixture = join(here, 'contract.types.ts');
 const tempFiles = [];
+const execCompiler = promisify(execFile);
+
+afterEach(() => vi.useRealTimers());
 
 afterAll(() => {
   for (const file of tempFiles) rmSync(file, { force: true });
@@ -25,15 +31,24 @@ function compilerOptions(overrides = {}) {
   return { ...parsed.options, ...overrides };
 }
 
-function diagnosticsFor(rootNames, overrides = {}) {
-  const program = ts.createProgram({ rootNames, options: compilerOptions(overrides) });
-  return ts.getPreEmitDiagnostics(program);
-}
-
-function formatDiagnostics(diagnostics) {
-  return diagnostics
-    .map((d) => `${d.file?.fileName ?? '<global>'}:${d.start ?? 0} TS${d.code} ${ts.flattenDiagnosticMessageText(d.messageText, '\n')}`)
-    .join('\n');
+async function diagnosticsFor(rootNames) {
+  const project = join(here, 'transport-test.tsconfig.json');
+  tempFiles.push(project);
+  writeFileSync(project, JSON.stringify({
+    extends: join(root, 'tsconfig.json'),
+    compilerOptions: { skipLibCheck: false },
+    include: [],
+    files: rootNames,
+  }));
+  try {
+    const { stdout } = await execCompiler(process.execPath, [
+      join(root, 'node_modules/typescript/bin/tsc'), '--project', project, '--pretty', 'false',
+    ]);
+    return stdout;
+  } catch (error) {
+    if ((error.code === 1 || error.code === 2) && error.stdout) return error.stdout;
+    throw error;
+  }
 }
 
 function readJson(path) {
@@ -52,7 +67,7 @@ function platform(outcomes) {
         if (!outcome) throw new Error('unexpected request');
         if (call.aborted) return;
         if (outcome.kind === 'success') {
-          options.success({ statusCode: outcome.status, data: JSON.stringify(outcome.body), header: outcome.header ?? {} });
+          options.success({ statusCode: outcome.status, data: JSON.stringify(outcome.body), header: outcome.header ?? { 'Content-Type': 'application/json; charset=utf-8' } });
         } else {
           options.fail({ errMsg: outcome.errMsg });
         }
@@ -87,19 +102,12 @@ describe('frozen dependencies', () => {
 });
 
 describe('typed transport contract', () => {
-  test('fixture compiles under the frozen strict tsconfig with full declaration checking', () => {
-    expect(existsSync(fixture)).toBe(true);
-    const diagnostics = diagnosticsFor([fixture], { skipLibCheck: false });
-    expect(formatDiagnostics(diagnostics)).toBe('');
-  });
-
-  test('parameterized path typing requires, names, and bounds pathParams from the contract', () => {
+  test('contract and path parameter fixtures compile under the frozen strict options', async () => {
     const pathFixture = join(here, 'pathparams.types.ts');
+    expect(existsSync(fixture)).toBe(true);
     expect(existsSync(pathFixture)).toBe(true);
-    // Each @ts-expect-error must suppress a real diagnostic, so a clean compile
-    // proves missing, misnamed and misapplied pathParams are all rejected.
-    expect(formatDiagnostics(diagnosticsFor([pathFixture], { skipLibCheck: false }))).toBe('');
-  });
+    expect(await diagnosticsFor([fixture, pathFixture])).toBe('');
+  }, 60_000);
 
   test('the root tsconfig keeps ES2020-only and the frozen strict flags', () => {
     const options = compilerOptions();
@@ -112,24 +120,20 @@ describe('typed transport contract', () => {
     expect(options.lib).toEqual(['lib.es2020.d.ts']);
   });
 
-  test('every @ts-expect-error directive is meaningful', () => {
-    const source = readFileSync(fixture, 'utf8');
-    const lines = source.split('\n');
-    const directiveLines = lines
-      .map((line, index) => ({ line, index }))
-      .filter(({ line }) => line.trim().startsWith('// @ts-expect-error'));
-    expect(directiveLines.length).toBe(5);
-    const variants = directiveLines.map(({ index }) => {
-      const file = join(here, `contract.negative-${index}.types.ts`);
-      tempFiles.push(file);
-      writeFileSync(file, lines.filter((_, i) => i !== index).join('\n'));
-      return { file, line: index + 1 };
-    });
-    const diagnostics = diagnosticsFor(variants.map(({ file }) => file), { skipLibCheck: false });
-    for (const { file, line } of variants) {
-      const own = diagnostics.filter((diagnostic) => diagnostic.file?.fileName === file);
-      expect(own.length, `directive at line ${line} must suppress a real error`).toBeGreaterThan(0);
-    }
+  test('every @ts-expect-error directive is meaningful', async () => {
+    const lines = readFileSync(fixture, 'utf8').split('\n');
+    const expectedLines = lines.flatMap((line, index) =>
+      line.trim().startsWith('// @ts-expect-error') ? [index + 2] : [],
+    );
+    expect(expectedLines.length).toBeGreaterThan(0);
+    const file = join(here, 'contract.negative.types.ts');
+    tempFiles.push(file);
+    writeFileSync(file, lines.map((line) => line.replace(/^\s*\/\/ @ts-expect-error.*$/, '')).join('\n'));
+    const diagnostics = await diagnosticsFor([file]);
+    const fileDiagnostics = diagnostics.split('\n').filter((line) => /error TS[0-9]+/.test(line));
+    expect(fileDiagnostics.every((line) => line.includes('contract.negative.types.ts('))).toBe(true);
+    const actualLines = fileDiagnostics.map((line) => Number(/contract\.negative\.types\.ts\(([0-9]+),/.exec(line)?.[1]));
+    expect([...new Set(actualLines)].sort((a, b) => a - b)).toEqual(expectedLines);
   }, 60_000);
 
   test('getMe is the only operation on /api/v1/me and maps 200/401 to MeResponse/Error', () => {
@@ -170,17 +174,136 @@ describe('transport HTTP semantics', () => {
     expect(result).toEqual({ kind: 'http', status: 401, error: unauthenticated, data: undefined });
   });
 
-  test('platform fail resolves as a network error, never as success', async () => {
-    const fake = platform([{ kind: 'fail', errMsg: 'request:fail timeout' }]);
+  test('native timeout wins before the local deadline and ignores late HTTP responses', async () => {
+    vi.useFakeTimers();
+    let request;
+    const abort = vi.fn();
+    const transport = createTransport({
+      baseUrl: 'https://api.test.invalid',
+      platform: { request(options) { request = options; return { abort }; } },
+    });
+    const pending = transport.request('/api/v1/me', 'get', { timeoutMs: 250 });
+    await vi.advanceTimersByTimeAsync(100);
+    request.fail({ errMsg: 'request:fail timeout' });
+    request.success({ statusCode: 200, data: me, header: { 'content-type': 'application/json' } });
+    await expect(pending).resolves.toEqual({ kind: 'timeout' });
+    expect(vi.getTimerCount()).toBe(0);
+    expect(abort).not.toHaveBeenCalled();
+  });
+
+  test.each([
+    [200, {}],
+    [200, { ...me, account: { ...me.account, id: 'not-a-uuid' } }],
+    [200, { ...me, account: { ...me.account, status: 'UNKNOWN' } }],
+    [200, { ...me, extra: 'unexpected' }],
+    [200, null],
+    [401, {}],
+    [401, { code: 'UNAUTHENTICATED', message: 4 }],
+  ])('declared status %s rejects invalid OpenAPI body %j', async (status, body) => {
+    const fake = platform([{ kind: 'success', status, body }]);
     const transport = createTransport({ baseUrl: 'https://api.test.invalid', platform: fake });
-    const result = await transport.request('/api/v1/me', 'get');
-    expect(result).toEqual({ kind: 'network' });
+    await expect(transport.request('/api/v1/me', 'get')).resolves.toEqual({ kind: 'invalid' });
+  });
+
+  test.each([{}, { 'content-type': 'text/plain' }])('requires declared media type for a JSON body', async (header) => {
+    const fake = platform([{ kind: 'success', status: 200, body: me, header }]);
+    const transport = createTransport({ baseUrl: 'https://api.test.invalid', platform: fake });
+    await expect(transport.request('/api/v1/me', 'get')).resolves.toEqual({ kind: 'invalid' });
+  });
+
+  test('declared 204 is successful with no response body', async () => {
+    const transport = createTransport({
+      baseUrl: 'https://api.test.invalid',
+      platform: {
+        request(options) {
+          options.success({ statusCode: 204, data: '', header: {} });
+          return { abort() {} };
+        },
+      },
+    });
+    await expect(transport.request('/api/v1/auth/logout', 'post')).resolves.toEqual({
+      kind: 'data', status: 204, data: undefined, error: undefined,
+    });
+  });
+
+  test.each([
+    ['request:fail abort', 'cancelled'],
+    ['request:fail -102 network offline', 'network'],
+    ['request:fail DNS lookup timeout', 'network'],
+  ])('classifies native failure %s as %s', async (errMsg, kind) => {
+    const fake = platform([{ kind: 'fail', errMsg }]);
+    const transport = createTransport({ baseUrl: 'https://api.test.invalid', platform: fake });
+    await expect(transport.request('/api/v1/me', 'get')).resolves.toEqual({ kind });
+  });
+
+  test('the local deadline settles timeout, aborts once and ignores abort callbacks', async () => {
+    vi.useFakeTimers();
+    let request;
+    const abort = vi.fn(() => request.fail({ errMsg: 'request:fail abort' }));
+    const transport = createTransport({
+      baseUrl: 'https://api.test.invalid',
+      platform: { request(options) { request = options; return { abort }; } },
+    });
+    const pending = transport.request('/api/v1/me', 'get', { timeoutMs: 250 });
+    expect(request.timeout).toBe(250);
+    await vi.advanceTimersByTimeAsync(250);
+    request.success({ statusCode: 200, data: me, header: { 'content-type': 'application/json' } });
+    await expect(pending).resolves.toEqual({ kind: 'timeout' });
+    expect(abort).toHaveBeenCalledTimes(1);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  test('cancellation during synchronous adapter request aborts the returned task once', async () => {
+    let cancel;
+    const signal = {
+      cancelled: false,
+      subscribe(listener) { cancel = listener; return () => {}; },
+    };
+    const abort = vi.fn();
+    const transport = createTransport({
+      baseUrl: 'https://api.test.invalid',
+      platform: {
+        request(options) {
+          cancel(true);
+          options.success({ statusCode: 200, data: me, header: { 'CONTENT-TYPE': 'Application/JSON; Charset=UTF-8' } });
+          return { abort };
+        },
+      },
+    });
+    await expect(transport.request('/api/v1/me', 'get', { signal })).resolves.toEqual({ kind: 'cancelled' });
+    expect(abort).toHaveBeenCalledTimes(1);
+  });
+
+  test('synchronous success wins over a later failure or throw in the adapter', async () => {
+    const transport = createTransport({
+      baseUrl: 'https://api.test.invalid',
+      platform: {
+        request(options) {
+          options.success({ statusCode: 200, data: me, header: { 'content-type': 'application/json' } });
+          options.fail({ errMsg: 'request:fail timeout' });
+          throw new Error('adapter raised after settlement');
+        },
+      },
+    });
+    await expect(transport.request('/api/v1/me', 'get')).resolves.toEqual({
+      kind: 'data', status: 200, data: me, error: undefined,
+    });
+  });
+
+  test('synchronous adapter throw before callbacks settles network and removes the timer', async () => {
+    vi.useFakeTimers();
+    const transport = createTransport({
+      baseUrl: 'https://api.test.invalid',
+      platform: { request() { throw new Error('synchronous adapter failure'); } },
+    });
+    await expect(transport.request('/api/v1/me', 'get')).resolves.toEqual({ kind: 'network' });
+    expect(vi.getTimerCount()).toBe(0);
   });
 
   test('2xx with an unparsable body is invalid, never success', async () => {
     const fake = platform([{ kind: 'success', status: 200, body: undefined }]);
     fake.request = (options) => {
-      queueMicrotask(() => options.success({ statusCode: 200, data: 'not json', header: {} }));
+      queueMicrotask(() => options.success({ statusCode: 200, data: 'not json', header: { 'content-type': 'application/json' } }));
       return { abort() {} };
     };
     const transport = createTransport({ baseUrl: 'https://api.test.invalid', platform: fake });
@@ -238,7 +361,7 @@ describe('transport HTTP semantics', () => {
       request(options) {
         calls.push(options);
         queueMicrotask(() => {
-          options.success({ statusCode: 200, data: JSON.stringify(me), header: {} });
+          options.success({ statusCode: 200, data: JSON.stringify(me), header: { 'content-type': 'application/json' } });
           options.fail({ errMsg: 'late failure' });
         });
         return { abort() {} };
@@ -251,28 +374,38 @@ describe('transport HTTP semantics', () => {
   });
 });
 
-describe('contract status index', () => {
-  test('the committed status index matches the generated openapi.json exactly', () => {
+describe('generated response metadata', () => {
+  test('the committed runtime metadata rebuilds exactly from OpenAPI', () => {
     const document = readJson(join(root, 'packages/generated/openapi.json'));
-    const expected = {};
-    for (const [path, item] of Object.entries(document.paths)) {
-      for (const method of ['get', 'post', 'put', 'patch', 'delete']) {
-        if (!item[method]) continue;
-        const codes = Object.keys(item[method].responses ?? {})
-          .map(Number)
-          .filter(Number.isFinite)
-          .sort((a, b) => a - b);
-        expected[path] = expected[path] ?? {};
-        expected[path][method] = { success: codes.filter((code) => code >= 200 && code < 300), all: codes };
+    const rebuilt = renderTransportContract(generateTransportContract(document));
+    expect(readFileSync(join(root, 'apps/miniprogram/transport/contract-statuses.ts'), 'utf8')).toBe(rebuilt);
+  });
+
+  test('every declared operation, status and media has an exact runtime entry', () => {
+    const document = readJson(join(root, 'packages/generated/openapi.json'));
+    expect(Object.keys(operationResponses)).toEqual(Object.keys(document.paths));
+    for (const [path, operations] of Object.entries(document.paths)) {
+      expect(Object.keys(operationResponses[path])).toEqual(Object.keys(operations));
+      for (const [method, operation] of Object.entries(operations)) {
+        const statuses = operationResponses[path][method];
+        expect(Object.keys(statuses)).toEqual(Object.keys(operation.responses));
+        for (const [status, response] of Object.entries(operation.responses)) {
+          if (response.content === undefined) {
+            expect(statuses[status]).toBeNull();
+          } else {
+            expect(Object.keys(response.content)).toEqual(['application/json']);
+            expect(responseSchemas[statuses[status]]).toBeDefined();
+          }
+        }
       }
     }
-    expect(operationStatuses).toEqual(expected);
   });
 });
 
 describe('path parameters', () => {
   test('a legal parameterized path is interpolated and percent-encoded', async () => {
-    const fake = platform([{ kind: 'success', status: 200, body: {} }]);
+    const error = { code: 'CASE_NOT_FOUND', message: 'synthetic' };
+    const fake = platform([{ kind: 'success', status: 404, body: error }]);
     const transport = createTransport({ baseUrl: 'https://api.test.invalid', platform: fake });
     const result = await transport.request('/api/v1/cases/{id}', 'get', {
       pathParams: { id: 'a/b c' },
@@ -280,7 +413,7 @@ describe('path parameters', () => {
     expect(fake.calls).toHaveLength(1);
     expect(fake.calls[0].options.url).toBe('https://api.test.invalid/api/v1/cases/a%2Fb%20c');
     expect(fake.calls[0].options.url.includes('{')).toBe(false);
-    expect(result.kind).toBe('data');
+    expect(result).toEqual({ kind: 'http', status: 404, data: undefined, error });
   });
 
   test('an unresolved path template is never dispatched', async () => {
@@ -308,7 +441,7 @@ describe('response status contract', () => {
   test('an empty 200 response body is invalid', async () => {
     const fake = {
       request(options) {
-        queueMicrotask(() => options.success({ statusCode: 200, data: '', header: {} }));
+        queueMicrotask(() => options.success({ statusCode: 200, data: '', header: { 'content-type': 'application/json' } }));
         return { abort() {} };
       },
     };

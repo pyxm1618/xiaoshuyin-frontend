@@ -1,0 +1,158 @@
+import { operationResponses, responseSchemas } from './contract-statuses';
+
+type SchemaType = 'object' | 'array' | 'string' | 'integer' | 'boolean' | 'null';
+type Scalar = string | number | boolean | null;
+
+// Child schemas are indices into the deduplicated metadata generated from OpenAPI.
+export interface ResponseSchema {
+  readonly type?: SchemaType | readonly SchemaType[];
+  readonly nullable?: boolean;
+  readonly const?: Scalar;
+  readonly enum?: readonly Scalar[];
+  readonly anyOf?: readonly number[];
+  readonly allOf?: readonly number[];
+  readonly oneOf?: readonly number[];
+  readonly format?: 'uuid' | 'date-time';
+  readonly pattern?: string;
+  readonly minLength?: number;
+  readonly maxLength?: number;
+  readonly minimum?: number;
+  readonly maximum?: number;
+  readonly items?: number;
+  readonly minItems?: number;
+  readonly maxItems?: number;
+  readonly uniqueItems?: boolean;
+  readonly properties?: Readonly<Record<string, number>>;
+  readonly required?: readonly string[];
+  readonly additionalProperties?: boolean | number;
+  readonly propertyNames?: number;
+  readonly minProperties?: number;
+}
+
+type ParsedResponse =
+  | { kind: 'data'; status: number; data: unknown; error: undefined }
+  | { kind: 'http'; status: number; data: undefined; error: unknown }
+  | { kind: 'invalid' };
+
+const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+const DATE_TIME = /^(\d{4})-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])[Tt](?:[01][0-9]|2[0-3]):[0-5][0-9]:(?:[0-5][0-9]|60)(?:\.[0-9]+)?(?:[Zz]|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])$/;
+
+function isDateTime(value: string): boolean {
+  const match = DATE_TIME.exec(value);
+  if (!match) return false;
+  const [, yearText, monthText, dayText] = match;
+  const year = Number(yearText);
+  const month = Number(monthText);
+  const leapYear = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+  const days = month === 2 ? (leapYear ? 29 : 28) : ([4, 6, 9, 11].includes(month) ? 30 : 31);
+  return Number(dayText) <= days;
+}
+
+function isObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+    && (Object.getPrototypeOf(value) === Object.prototype || Object.getPrototypeOf(value) === null);
+}
+
+function hasOwn(value: object, key: PropertyKey): boolean {
+  return Object.prototype.hasOwnProperty.call(value, key);
+}
+
+function matchesType(value: unknown, type: SchemaType): boolean {
+  if (type === 'object') return isObject(value);
+  if (type === 'array') return Array.isArray(value);
+  if (type === 'integer') return Number.isInteger(value);
+  if (type === 'null') return value === null;
+  return typeof value === type;
+}
+
+function matchesString(value: string, schema: ResponseSchema): boolean {
+  if (schema.pattern !== undefined && !new RegExp(schema.pattern, 'u').test(value)) return false;
+  if (schema.format === 'uuid' && !UUID.test(value)) return false;
+  if (schema.format === 'date-time' && !isDateTime(value)) return false;
+  if (schema.minLength === undefined && schema.maxLength === undefined) return true;
+  const length = [...value].length;
+  return length >= (schema.minLength ?? 0) && length <= (schema.maxLength ?? Infinity);
+}
+
+function equalJson(first: unknown, second: unknown): boolean {
+  if (first === second) return true;
+  if (Array.isArray(first) && Array.isArray(second)) {
+    return first.length === second.length && first.every((item, index) => equalJson(item, second[index]));
+  }
+  if (!isObject(first) || !isObject(second)) return false;
+  const keys = Object.keys(first);
+  return keys.length === Object.keys(second).length
+    && keys.every((key) => hasOwn(second, key) && equalJson(first[key], second[key]));
+}
+
+function matchesArray(value: readonly unknown[], schema: ResponseSchema): boolean {
+  if (value.length < (schema.minItems ?? 0) || value.length > (schema.maxItems ?? Infinity)) return false;
+  const { items, uniqueItems } = schema;
+  return value.every((item, index) => (items === undefined || matchesSchema(item, items))
+    && (!uniqueItems || value.slice(0, index).every((previous) => !equalJson(previous, item))));
+}
+
+function matchesObject(value: Record<string, unknown>, schema: ResponseSchema): boolean {
+  const keys = Object.keys(value);
+  if (keys.length < (schema.minProperties ?? 0) || schema.required?.some((key) => !hasOwn(value, key))) return false;
+  return keys.every((key) => {
+    if (schema.propertyNames !== undefined && !matchesSchema(key, schema.propertyNames)) return false;
+    if (schema.properties && hasOwn(schema.properties, key)) return matchesSchema(value[key], schema.properties[key]);
+    const extra = schema.additionalProperties;
+    return extra !== false && (typeof extra !== 'number' || matchesSchema(value[key], extra));
+  });
+}
+
+function matchesSchema(value: unknown, schemaIndex: number | undefined): boolean {
+  const schema = schemaIndex === undefined ? undefined : responseSchemas[schemaIndex];
+  if (schema === undefined) return false;
+  // Legacy nullable from the generated schema also appears on allOf wrappers.
+  if (value === null && schema.nullable === true) return true;
+  const type = schema.type;
+  if (typeof type === 'string' && !matchesType(value, type)) return false;
+  if (type !== undefined && typeof type !== 'string' && !type.some((choice) => matchesType(value, choice))) return false;
+  if (schema.const !== undefined && value !== schema.const) return false;
+  if (schema.enum && !schema.enum.some((choice) => value === choice)) return false;
+  if (schema.anyOf && !schema.anyOf.some((branch) => matchesSchema(value, branch))) return false;
+  if (schema.allOf && !schema.allOf.every((branch) => matchesSchema(value, branch))) return false;
+  if (schema.oneOf && schema.oneOf.filter((branch) => matchesSchema(value, branch)).length !== 1) return false;
+  if (typeof value === 'string') return matchesString(value, schema);
+  if (typeof value === 'number') return value >= (schema.minimum ?? -Infinity) && value <= (schema.maximum ?? Infinity);
+  if (Array.isArray(value)) return matchesArray(value, schema);
+  if (isObject(value)) return matchesObject(value, schema);
+  return true;
+}
+
+function isJsonMediaType(headers?: Record<string, unknown>): boolean {
+  const values = Object.entries(headers ?? {}).filter(([name]) => name.toLowerCase() === 'content-type');
+  const media = values[0]?.[1];
+  return values.length === 1 && typeof media === 'string'
+    && media.split(';', 1)[0]?.trim().toLowerCase() === 'application/json';
+}
+
+export function decodeResponse(
+  path: string,
+  method: string,
+  status: number,
+  body: unknown,
+  headers?: Record<string, unknown>,
+): ParsedResponse {
+  const schema = operationResponses[path]?.[method]?.[status];
+  if (schema === undefined) return { kind: 'invalid' };
+
+  let payload: unknown;
+  if (schema === null) {
+    if (body !== '' && body !== undefined) return { kind: 'invalid' };
+  } else {
+    try {
+      if (!isJsonMediaType(headers)) return { kind: 'invalid' };
+      payload = typeof body === 'string' ? JSON.parse(body) : body;
+      if (!matchesSchema(payload, schema)) return { kind: 'invalid' };
+    } catch {
+      return { kind: 'invalid' };
+    }
+  }
+  return status >= 200 && status < 300
+    ? { kind: 'data', status, data: payload, error: undefined }
+    : { kind: 'http', status, data: undefined, error: payload };
+}

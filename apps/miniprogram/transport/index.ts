@@ -1,7 +1,8 @@
 import type { operations, paths } from '../../../packages/generated/openapi';
 import { createRequestOwner, runOwnedRequest } from './lifecycle';
-import type { CancellationSignal, OwnedResult, RequestOwner } from './lifecycle';
-import { operationStatuses } from './contract-statuses';
+import type { CancellationSignal } from './lifecycle';
+import { decodeResponse } from './response-contract';
+import { operationResponses } from './contract-statuses';
 
 type OperationMethods<Path extends keyof paths> = {
   [Method in keyof paths[Path]]: [NonNullable<paths[Path][Method]>] extends [never]
@@ -16,93 +17,69 @@ type OperationFor<Path extends keyof paths, Method extends OperationMethods<Path
   operations[keyof operations]
 >;
 
-type QueryOf<Operation> = Operation extends { parameters: { query?: infer Query } }
-  ? NonNullable<Query> extends never
-    ? never
-    : NonNullable<Query>
-  : never;
+type RequiredKeys<Fields> = {
+  [Key in keyof Fields]-?: {} extends Pick<Fields, Key> ? never : Key;
+}[keyof Fields];
 
-type HeaderOf<Operation> = Operation extends { parameters: { header?: infer Header } }
-  ? NonNullable<Header> extends never
-    ? never
-    : NonNullable<Header>
-  : never;
+type ParametersOf<Operation> = Operation extends { parameters: infer Parameters } ? Parameters : never;
 
-type BodyOf<Operation> = Operation extends { requestBody: { content: { 'application/json': infer Body } } }
-  ? Body
-  : never;
+type ParameterOption<Parameters, Location extends keyof Parameters, Option extends string = Extract<Location, string>> =
+  [RequiredKeys<NonNullable<Parameters[Location]>>] extends [never]
+    ? { [Key in Option]?: NonNullable<Parameters[Location]> }
+    : { [Key in Option]: NonNullable<Parameters[Location]> };
 
-// Path parameters come from the generated contract: operations with no path
-// parameters expose `path?: never`, so only genuinely parameterized operations
-// carry a required `pathParams` object.
-type PathParamsOf<Operation> = Operation extends { parameters: { path?: infer PathParams } }
-  ? [NonNullable<PathParams>] extends [never]
-    ? never
-    : NonNullable<PathParams>
-  : never;
+type BodyOption<Operation> = Operation extends { requestBody?: infer RequestBody }
+  ? [NonNullable<RequestBody>] extends [never]
+    ? { body?: never }
+    : NonNullable<RequestBody> extends { content: { 'application/json': infer Body } }
+      ? Operation extends { requestBody: RequestBody } ? { body: Body } : { body?: Body }
+      : { body?: never }
+  : { body?: never };
 
-type PathParamsOption<Operation> = [PathParamsOf<Operation>] extends [never]
-  ? { pathParams?: undefined }
-  : { pathParams: PathParamsOf<Operation> };
+type ContractOptions<Operation, Parameters = ParametersOf<Operation>> =
+  ParameterOption<Parameters, 'query' & keyof Parameters>
+  & ParameterOption<Parameters, 'header' & keyof Parameters>
+  & ParameterOption<Parameters, 'path' & keyof Parameters, 'pathParams'>
+  & BodyOption<Operation>;
 
-// A parameterized operation must pass an options object (carrying pathParams);
-// an operation with no path parameters may omit it. An invalid path falls back
-// to the optional form so the path argument itself reports the contract error.
-type RequestArguments<Path extends keyof paths, Method extends OperationMethods<Path>> = Path extends keyof paths
-  ? [PathParamsOf<OperationFor<Path, Method>>] extends [never]
+type RequestArguments<Path extends keyof paths, Method extends OperationMethods<Path>> =
+  [RequiredKeys<RequestOptions<Path, Method>>] extends [never]
     ? [options?: RequestOptions<Path, Method>]
-    : [options: RequestOptions<Path, Method>]
-  : [options?: RequestOptions<Path, Method>];
+    : [options: RequestOptions<Path, Method>];
+
+type HasAlternatives<Value, Whole = Value> = Value extends Whole
+  ? [Whole] extends [Value] ? false : true
+  : never;
+
+// Narrow a dynamic route/method before selecting the corresponding request options.
+type RequestCall<Path extends keyof paths, Method extends OperationMethods<Path>> =
+  true extends HasAlternatives<Path> | HasAlternatives<Method>
+    ? never
+    : [path: Path, method: Method, ...args: RequestArguments<NoInfer<Path>, NoInfer<Method>>];
 
 type ResponsesOf<Operation> = Operation extends { responses: infer Responses } ? Responses : never;
 
 type StatusOf<Operation> = Extract<keyof ResponsesOf<Operation>, number>;
 
-type SuccessStatusOf<Operation> = {
-  [Status in StatusOf<Operation>]: `${Status}` extends `2${string}` ? Status : never;
+type ResponseBodyOf<Operation, Status extends keyof ResponsesOf<Operation>> =
+  ResponsesOf<Operation>[Status] extends { content: { 'application/json': infer Body } } ? Body : undefined;
+
+type HttpResponseOf<Operation> = {
+  [Status in StatusOf<Operation>]: `${Status}` extends `2${string}`
+    ? { kind: 'data'; status: Status; data: ResponseBodyOf<Operation, Status>; error: undefined }
+    : { kind: 'http'; status: Status; data: undefined; error: ResponseBodyOf<Operation, Status> };
 }[StatusOf<Operation>];
 
-type ErrorStatusOf<Operation> = {
-  [Status in StatusOf<Operation>]: `${Status}` extends `2${string}` ? never : Status;
-}[StatusOf<Operation>];
-
-type ResponseBodyOf<Operation, Status extends number> = Status extends keyof ResponsesOf<Operation>
-  ? ResponsesOf<Operation>[Status] extends { content: { 'application/json': infer Body } }
-    ? Body
-    : never
-  : never;
-
-type SuccessDataOf<Operation> = ResponseBodyOf<Operation, SuccessStatusOf<Operation>>;
-
-type ErrorDataOf<Operation> = ResponseBodyOf<Operation, ErrorStatusOf<Operation>>;
-
-export interface TransportSignal {
-  readonly cancelled: boolean;
-  subscribe(listener: (cancelled: boolean) => void): () => void;
-}
+export type TransportSignal = CancellationSignal;
 
 export type RequestOptions<Path extends keyof paths, Method extends OperationMethods<Path>> = {
-  query?: QueryOf<OperationFor<Path, Method>>;
-  header?: HeaderOf<OperationFor<Path, Method>>;
-  body?: BodyOf<OperationFor<Path, Method>>;
   bearerToken?: string;
   signal?: TransportSignal;
   timeoutMs?: number;
-} & PathParamsOption<OperationFor<Path, Method>>;
+} & ContractOptions<OperationFor<Path, Method>>;
 
 export type TransportResult<Path extends keyof paths, Method extends OperationMethods<Path>> =
-  | {
-      kind: 'data';
-      status: SuccessStatusOf<OperationFor<Path, Method>>;
-      data: SuccessDataOf<OperationFor<Path, Method>>;
-      error: undefined;
-    }
-  | {
-      kind: 'http';
-      status: ErrorStatusOf<OperationFor<Path, Method>>;
-      error: ErrorDataOf<OperationFor<Path, Method>>;
-      data: undefined;
-    }
+  | HttpResponseOf<OperationFor<Path, Method>>
   | { kind: 'network' }
   | { kind: 'timeout' }
   | { kind: 'cancelled' }
@@ -110,9 +87,7 @@ export type TransportResult<Path extends keyof paths, Method extends OperationMe
 
 export interface Transport {
   request<Path extends keyof paths, Method extends OperationMethods<Path>>(
-    path: Path,
-    method: Method,
-    ...args: RequestArguments<Path, Method>
+    ...call: RequestCall<Path, Method>
   ): Promise<TransportResult<Path, Method>>;
 }
 
@@ -164,6 +139,7 @@ const wechatPlatform: Platform = {
       url: options.url,
       method: options.method as NonNullable<WechatMiniprogram.RequestOption['method']>,
       responseType: 'text',
+      dataType: 'text',
       header: options.header,
       success: options.success,
       fail: options.fail,
@@ -173,18 +149,6 @@ const wechatPlatform: Platform = {
     return wx.request(init);
   },
 };
-
-function parseJson(body: unknown): { ok: true; value: unknown } | { ok: false } {
-  if (typeof body === 'string') {
-    try {
-      return { ok: true, value: JSON.parse(body) as unknown };
-    } catch {
-      return { ok: false };
-    }
-  }
-  if (typeof body === 'object' && body !== null) return { ok: true, value: body };
-  return { ok: false };
-}
 
 // Replaces `{name}` path templates from the generated contract. Returns undefined
 // if any template parameter is missing or any template token remains, so an
@@ -216,112 +180,89 @@ function buildUrl(baseUrl: string, path: string, query?: Record<string, unknown>
   return `${baseUrl}${path}${pairs.length > 0 ? `?${pairs.join('&')}` : ''}`;
 }
 
-function buildInit(baseUrl: string, resolvedPath: string, method: string, runtime?: RuntimeOptions): PlatformRequestOptions {
+function buildInit(
+  baseUrl: string,
+  resolvedPath: string,
+  method: string,
+  timeout: number,
+  runtime?: RuntimeOptions,
+): Omit<PlatformRequestOptions, 'success' | 'fail'> {
   const header: Record<string, string> = {};
   if (runtime?.body !== undefined) header['content-type'] = 'application/json';
   if (runtime?.bearerToken !== undefined) header.Authorization = `Bearer ${runtime.bearerToken}`;
   if (runtime?.header !== undefined) Object.assign(header, runtime.header);
 
-  const init: PlatformRequestOptions = {
+  const init: Omit<PlatformRequestOptions, 'success' | 'fail'> = {
     url: buildUrl(baseUrl, resolvedPath, runtime?.query),
     method: method.toUpperCase(),
     responseType: 'text',
     header,
-    success() {},
-    fail() {},
+    timeout,
   };
   if (runtime?.body !== undefined) init.data = JSON.stringify(runtime.body);
-  if (runtime?.timeoutMs !== undefined) init.timeout = runtime.timeoutMs;
   return init;
+}
+
+type DispatchResult = ReturnType<typeof decodeResponse> | { kind: 'timeout' } | { kind: 'cancelled' } | { kind: 'network' };
+
+function classifyFailure(errMsg: string): DispatchResult {
+  const reason = errMsg.replace(/^request:fail\s*/i, '').trim().toLowerCase();
+  if (/^timeout(?:$|[\s:])/.test(reason)) return { kind: 'timeout' };
+  if (/^abort(?:$|[\s:])/.test(reason)) return { kind: 'cancelled' };
+  return { kind: 'network' };
 }
 
 function dispatch(
   platform: Platform,
-  init: PlatformRequestOptions,
+  init: Omit<PlatformRequestOptions, 'success' | 'fail'>,
   signal: CancellationSignal,
-): Promise<{ status: number; data: unknown; error: unknown }> {
-  return new Promise((resolve, reject) => {
+  path: string,
+  method: string,
+): Promise<DispatchResult> {
+  return new Promise((resolve) => {
     let settled = false;
+    let abortRequested = false;
     let task: PlatformTask | undefined;
-    let unsubscribe: () => void = () => {};
 
-    const settle = (action: () => void): void => {
+    const settle = (result: () => DispatchResult): void => {
       if (settled) return;
       settled = true;
       unsubscribe();
-      action();
+      resolve(result());
     };
 
-    unsubscribe = signal.subscribe((cancelled) => {
-      if (cancelled && task !== undefined) task.abort();
+    const abortTask = (): void => {
+      try {
+        task?.abort();
+      } catch {
+        // Ownership has already ended. A platform abort failure cannot change the terminal result.
+      }
+    };
+
+    const unsubscribe = signal.subscribe((cancelled) => {
+      if (!cancelled || settled) return;
+      abortRequested = true;
+      settle(() => ({ kind: 'cancelled' }));
+      abortTask();
     });
 
-    task = platform.request({
-      ...init,
-      success(result) {
-        settle(() => {
-          const parsed = parseJson(result.data);
-          if (result.statusCode >= 200 && result.statusCode < 300) {
-            resolve({
-              status: result.statusCode,
-              data: parsed.ok ? parsed.value : undefined,
-              error: undefined,
-            });
-            return;
-          }
-          resolve({
-            status: result.statusCode,
-            data: undefined,
-            error: parsed.ok ? parsed.value : undefined,
-          });
-        });
-      },
-      fail(error) {
-        settle(() => {
-          reject(new Error(error.errMsg));
-        });
-      },
-    });
+    try {
+      task = platform.request({
+        ...init,
+        success: ({ statusCode, data, header }) => {
+          settle(() => decodeResponse(path, method, statusCode, data, header));
+        },
+        fail: ({ errMsg }) => {
+          settle(() => classifyFailure(errMsg));
+        },
+      });
+    } catch {
+      settle(() => ({ kind: 'network' }));
+    }
+
+    // A synchronous adapter may cancel the owner before returning its task.
+    if (abortRequested) abortTask();
   });
-}
-
-// Rejects statuses the generated contract does not declare for the operation.
-// This runs before any cast to the declared 2xx/non-2xx status type so an
-// undeclared status can never be presented as a declared success/error.
-function declaredStatus(
-  path: string,
-  method: string,
-  status: number,
-  branch: 'success' | 'error',
-): boolean {
-  const entry = operationStatuses[path]?.[method];
-  if (entry === undefined) return false;
-  return entry.all.includes(status) && entry.success.includes(status) === (branch === 'success');
-}
-
-// The platform returns a numeric status and unparsed JSON at runtime; these two
-// narrowing points assert the generated contract's success/error shape once,
-// after the status has been validated as declared for the operation.
-function toTransportResult<Path extends keyof paths, Method extends OperationMethods<Path>>(
-  result: OwnedResult<unknown, unknown>,
-): TransportResult<Path, Method> {
-  if (result.kind === 'data') {
-    return {
-      kind: 'data',
-      status: result.status as SuccessStatusOf<OperationFor<Path, Method>>,
-      data: result.data as SuccessDataOf<OperationFor<Path, Method>>,
-      error: undefined,
-    };
-  }
-  if (result.kind === 'http') {
-    return {
-      kind: 'http',
-      status: result.status as ErrorStatusOf<OperationFor<Path, Method>>,
-      error: result.error as ErrorDataOf<OperationFor<Path, Method>>,
-      data: undefined,
-    };
-  }
-  return { kind: result.kind };
 }
 
 export function createTransport(config: TransportConfig): Transport {
@@ -330,43 +271,44 @@ export function createTransport(config: TransportConfig): Transport {
 
   return {
     async request<Path extends keyof paths, Method extends OperationMethods<Path>>(
-      path: Path,
-      method: Method,
-      ...args: RequestArguments<Path, Method>
+      ...call: RequestCall<Path, Method>
     ): Promise<TransportResult<Path, Method>> {
-      const runtime = args[0] as RuntimeOptions | undefined;
+      const [path, method, options] = call;
+      const runtime = options as RuntimeOptions | undefined;
       const external = runtime?.signal;
-
-      // An already-cancelled or invalidated request must not reach the platform.
       if (external?.cancelled) return { kind: 'cancelled' };
+      if (operationResponses[path]?.[String(method)] === undefined) return { kind: 'invalid' };
 
-      const resolvedPath = resolvePath(String(path), runtime?.pathParams);
-      if (resolvedPath === undefined) return { kind: 'invalid' };
+      const timeoutMs = runtime?.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+      if (!Number.isInteger(timeoutMs) || timeoutMs <= 0 || timeoutMs > 2_147_483_647) return { kind: 'invalid' };
 
-      const init = buildInit(baseUrl, resolvedPath, String(method), runtime);
-      const owner: RequestOwner = createRequestOwner();
-
-      let unsubscribeExternal: () => void = () => {};
-      if (external !== undefined) {
-        unsubscribeExternal = external.subscribe((cancelled) => {
-          if (cancelled) owner.cancel();
-        });
+      let init: ReturnType<typeof buildInit>;
+      try {
+        const resolvedPath = resolvePath(path, runtime?.pathParams);
+        if (resolvedPath === undefined) return { kind: 'invalid' };
+        init = buildInit(baseUrl, resolvedPath, String(method), timeoutMs, runtime);
+      } catch {
+        return { kind: 'invalid' };
       }
 
-      const result = await runOwnedRequest<unknown, unknown>({
-        owner,
-        timeoutMs: runtime?.timeoutMs ?? DEFAULT_TIMEOUT_MS,
-        execute: (signal) => dispatch(platform, init, signal),
+      const owner = createRequestOwner();
+      const unsubscribeExternal = external?.subscribe((cancelled) => {
+        if (cancelled) owner.cancel();
       });
-      unsubscribeExternal();
+      if (external?.cancelled) owner.cancel();
 
-      if (result.kind === 'data' && !declaredStatus(String(path), String(method), result.status, 'success')) {
-        return { kind: 'invalid' };
+      try {
+        const result = await runOwnedRequest({
+          owner,
+          timeoutMs,
+          execute: (signal) => dispatch(platform, init, signal, path, String(method)),
+        });
+        // The decoder checks the selected operation, status, media type and generated schema
+        // before letting a body reach this type boundary.
+        return result as TransportResult<Path, Method>;
+      } finally {
+        unsubscribeExternal?.();
       }
-      if (result.kind === 'http' && !declaredStatus(String(path), String(method), result.status, 'error')) {
-        return { kind: 'invalid' };
-      }
-      return toTransportResult<Path, Method>(result);
     },
   };
 }

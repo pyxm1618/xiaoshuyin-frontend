@@ -42,6 +42,19 @@ async function positiveContract(): Promise<void> {
     void status;
   }
 
+  await transport.request('/api/v1/auth/wechat', 'post', { body: { code: 'synthetic' } });
+  await transport.request('/api/v1/identity-bindings/pending', 'get', { query: { personId: 'synthetic' } });
+  await transport.request('/api/v1/consents/{id}/revoke', 'post', {
+    pathParams: { id: 'synthetic' }, header: { 'Idempotency-Key': idempotencyKey },
+  });
+  const logout = await transport.request('/api/v1/auth/logout', 'post');
+  if (logout.kind === 'data') {
+    const status: 204 = logout.status;
+    const empty: undefined = logout.data;
+    void status;
+    void empty;
+  }
+
   const created = await transport.request('/api/v1/cases', 'post', {
     header: { 'Idempotency-Key': idempotencyKey },
     body: createCaseBody,
@@ -51,7 +64,30 @@ async function positiveContract(): Promise<void> {
   }
 }
 
+declare const readOrWriteCase: 'get' | 'post';
+declare const pendingOrMe: '/api/v1/identity-bindings/pending' | '/api/v1/me';
+
 async function negativeContract(): Promise<void> {
+  // @ts-expect-error narrow the method before making a call with method-specific required fields
+  await transport.request('/api/v1/cases', readOrWriteCase);
+  // @ts-expect-error narrow the route before omitting options required by one of its possibilities
+  await transport.request(pendingOrMe, 'get');
+  // @ts-expect-error wechat login requires a body and therefore an options argument
+  await transport.request('/api/v1/auth/wechat', 'post');
+  // @ts-expect-error creating a case requires the generated idempotency header
+  await transport.request('/api/v1/cases', 'post', { body: createCaseBody });
+  // @ts-expect-error pending bindings requires a query containing personId
+  await transport.request('/api/v1/identity-bindings/pending', 'get');
+  // @ts-expect-error pending bindings requires personId inside the query object
+  await transport.request('/api/v1/identity-bindings/pending', 'get', { query: {} });
+  // @ts-expect-error idempotency header must carry the contract field
+  await transport.request('/api/v1/cases', 'post', { body: createCaseBody, header: {} });
+  // @ts-expect-error a required body cannot be replaced with an empty options object
+  await transport.request('/api/v1/auth/wechat', 'post', {});
+  // @ts-expect-error a body remains required even if the idempotency header is supplied
+  await transport.request('/api/v1/cases', 'post', { header: { 'Idempotency-Key': idempotencyKey } });
+  // @ts-expect-error path params alone are insufficient for a write that also requires a header
+  await transport.request('/api/v1/consents/{id}/revoke', 'post', { pathParams: { id: 'synthetic' } });
   // @ts-expect-error the path is absent from the frozen contract
   await transport.request('/api/v1/unknown', 'get');
   // @ts-expect-error /api/v1/me declares no post operation
