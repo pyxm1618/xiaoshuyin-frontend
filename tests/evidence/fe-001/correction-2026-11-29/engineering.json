@@ -1,11 +1,11 @@
 {
-  "sourceHead": "5dafc82096033070c36a47fb4a692f6da32ab41b",
-  "verificationCandidate": "96eadc5ed77995acaeb09d3e0aefb7600555a973",
+  "sourceHead": "4ecda529bb062fece31c87a1160b4c8fdce5ac0f",
+  "verificationCandidate": "7f3dc89140fa990e838042d8be876d6e092e1018",
   "verificationCandidateType": "Local preflight commit with identical application and test source, six completed task bindings. The final PR head has its own separate CI and governance results.",
   "type": "manual",
   "result": "PASS",
   "reference": "T024 锁定工程、合同再生和绑定验证。真机任务使用各自的现场记录与完成状态。",
-  "observedAt": "2026-11-29T07:43:04Z",
+  "observedAt": "2026-11-29T08:00:12Z",
   "environment": "独立前端 Git 检出，Node 26.13.0、Bun 1.4.4、TypeScript 5.9.3、Vitest 3.2.7、官方微信类型 5.3.1。25 个本批代码和测试文件与源码提交逐字节一致。使用已认证 GitHub API 核对目标基线和上游。",
   "design": [
     {
@@ -31,7 +31,7 @@
       "actual": "退出码 0，锁文件无改动。"
     },
     {
-      "action": "git diff --check c707f952ed8d4a5bfcec562d414c23145ec66bdd 96eadc5ed77995acaeb09d3e0aefb7600555a973",
+      "action": "git diff --check 74c62e217420464d76284f121744236a712fb18c 7f3dc89140fa990e838042d8be876d6e092e1018",
       "expected": "候选差异符合 Git 格式",
       "actual": "退出码 0。"
     },
@@ -53,29 +53,39 @@
     {
       "action": "bun run verify-all",
       "expected": "完整工程编译与测试",
-      "actual": "治理测试 60/60、应用测试 145/145（7 个文件）。严格编译与按同源合同重建索引通过。"
+      "actual": "治理测试 60/60、应用测试 150/150（7 个文件）。严格编译与按同源合同重建索引通过。"
     },
     {
       "action": "在同一套脚本上对比 main 与源码候选；另用锁定编译器和独立 JSON Schema 实现逐槽验证。",
       "expected": "原缺陷重现，候选拒绝全部指定非法调用和响应，合法对照保留。",
       "actual": "main 放行 74 个非法调用、26 个运行时样本仅 10 个符合预期；候选 226/226 个非法调用均被拒绝、65 个合法调用保持通过、26/26 运行时样本符合预期。独立编译另核对 230 个逐行诊断和 304 个状态分支，独立响应验证遍历 71 个引用、339 个生成节点，9,583 个合法及 49,438 个非法样本均符合预期。"
+    },
+    {
+      "action": "使用失败先行的定向回归复验后台诊断与 PATCH 证据隔离。",
+      "expected": "未发生切后台恢复时不报告恢复后送达，PATCH 旧请求不通过，诊断不显示原始请求头或上传内容。",
+      "actual": "后台判定先出现两个失败，PATCH 页面先出现两个失败，独立夹具先检出了合成标记泄露。修复后，后台套件 35/35，全应用套件 150/150；夹具核实同一请求取证、无关请求返回 404，输出不含合成标记。"
+    },
+    {
+      "action": "在编译同一应用内容的微信 DevTools Simulator 读取真实普通请求、隔离身份和流探针结果。",
+      "expected": "区分实际平台观测、未发生的转换和单纯注入的自动化回调。",
+      "actual": "模拟器普通请求 9/10，受控断连仅返回未分类 fail；PATCH 同请求两侧相符。隔离身份 3/3，带凭证 200、匿名 401。流探针 4/6，正常及缓冲均为 137 字节，未执行切后台或切网的两项正确失败。上述均为模拟器补充观察。"
     }
   ],
   "defects": [],
   "unverified": [],
-  "base": "c707f952ed8d4a5bfcec562d414c23145ec66bdd",
+  "base": "74c62e217420464d76284f121744236a712fb18c",
   "candidateFiles": {
     "apps/miniprogram/app.wxss": "f7f40e29fce7c8cfe1e506d0f15bfb9eaf24ca4d40c55471d924575c7a05b051",
     "apps/miniprogram/pages/bootstrap/index.wxml": "b5e2de0968a229f5befc117eb39fb7462099e5e64860e783d427fc0d2f95dda2",
     "apps/miniprogram/pages/bootstrap/index.wxss": "7b538a5696b3f77c7c09ca658949b944e5cd8af4214af6b5bde67a88e9c1a7cd",
     "apps/miniprogram/probes/backend/index.ts": "9254b58f13776d1914d6b41f672c9fb51a6b8926d7630616cfea461ff0b44124",
     "apps/miniprogram/probes/chunks/fixture.ts": "c9fda9b02138576d88e6c46ed5a10dd70c0c37f7a45105951cfaa58f1e3955a4",
-    "apps/miniprogram/probes/chunks/index.ts": "1fd3cbf106719eb31f70841d860009fd821ac8147f2ba7b1a5d107744373de83",
+    "apps/miniprogram/probes/chunks/index.ts": "0aa90e0015a39a60869577d5540d7396881441a7ce6ff92fa753c9085e43486c",
     "apps/miniprogram/probes/chunks/index.wxml": "18b73fda2b46d8ae1c5a06bcafaa2a09cbe4879a7c0bdeab85e05dbc3740b2b3",
     "apps/miniprogram/probes/chunks/stream.ts": "36da78fb4977b7195522f4ea37a165857b6b484d700189c6adbc2e170853b060",
     "apps/miniprogram/probes/lifecycle/index.ts": "09741ac276ffb515e43d4f7e84a048a0ed63ca1a95804689fa829d2c69045990",
     "apps/miniprogram/probes/lifecycle/index.wxml": "60d57d22227f7b2f99b3defcc5d2d21aa62a8efa419b1d48a895f064b709b9d7",
-    "apps/miniprogram/probes/runtime/index.ts": "a7dbdb71f4b7c6a2b87e4fd406fd44e507aca166632a5d6c7f4ef12106dadc39",
+    "apps/miniprogram/probes/runtime/index.ts": "ca4dfba9b619f8bac22019d48039305a933e7bc55b9438534e2f495773c8703d",
     "apps/miniprogram/transport/contract-statuses.ts": "8de63b4c8cae453e99e41cd08b313c355bae06b18b17a6bca12140ad0a6c9beb",
     "apps/miniprogram/transport/index.ts": "da731debbc3ca0b2517cb8e57ca914368665816ea6dd255ff2cd93fb3327dbaa",
     "apps/miniprogram/transport/lifecycle.ts": "a926b1e21f33ba1d8318898648d70d3817c688a7382a76cd19fb39bc21903678",
@@ -86,19 +96,55 @@
     "tests/fe-001/generate-transport-contract.mjs": "d195a2f6940f8f820cfa3649c9e89eecef794d566c7db332b62af890561bef79",
     "tests/fe-001/lifecycle-probe.test.mjs": "a19a146e4235f59416ff5ee16b7e2926343d53137961a72d133e9aa31845d991",
     "tests/fe-001/lifecycle.test.mjs": "0f312c9937fb6be2820b5efe21563386b89588e6627d1e176e5231272842bc78",
-    "tests/fe-001/probe-runtime-settlement.test.mjs": "4a0ed5db54f537944f12a5f9169d84773b35899303db4141cf4be2a130af642e",
-    "tests/fe-001/probe-server.mjs": "d216a75c2fde7784016335eee98ccd8763f353e85e6ab8f8913dce7c601a378f",
-    "tests/fe-001/probe.test.mjs": "f5d93c6d9f4560699a26a7380589fb1114ad12acd19d16d221a1ccfe88b098ce",
+    "tests/fe-001/probe-runtime-settlement.test.mjs": "4f46804c3bea0823e67d1c3769e0fa6ae3c265a6c76df38cbba3b560260573d2",
+    "tests/fe-001/probe-server.mjs": "797f1c1d9bd3635f183eb4ba4c98e93644e45b39e27a919dfd5e9fc3f7e420a7",
+    "tests/fe-001/probe.test.mjs": "5910e54e35e3195d46f666b2dde29de17ac1409cb7b278f0ae6a18e8a94e34d8",
     "tests/fe-001/transport-contract.test.mjs": "24394fa278f26a9c36dc2aea6b3c7649168797a659c6ec10a67cbcde340c87b0"
   },
   "artifacts": [
     {
-      "path": "tests/evidence/fe-001/correction-2026-11-29/candidate-5dafc820/engineering-preflight.log",
-      "sha256": "3413a5ff0042de0d62bbfe250c4190d3ce5f122bdd3c9918532d76337cacd614"
+      "path": "tests/evidence/fe-001/correction-2026-11-29/candidate-4ecda529/engineering-preflight.log",
+      "sha256": "a809f90fe62bc90573abbbfd0e53dc0983df3a3c191db4c66a73c1e9ded67521"
     },
     {
-      "path": "tests/evidence/fe-001/correction-2026-11-29/candidate-5dafc820/regression.log",
-      "sha256": "ac02ad470672696f57eb05f3495a552dc94e0d8dc8e12368eda1fa950dde0b66"
+      "path": "tests/evidence/fe-001/correction-2026-11-29/candidate-4ecda529/regression.log",
+      "sha256": "36f59af29cccc328957dc063eae7ebe5f1adc6cccc8be52bc4d1629e8e1aee66"
+    },
+    {
+      "path": "tests/evidence/fe-001/correction-2026-11-29/candidate-4ecda529/simulator-probes/backend-simulator.txt",
+      "sha256": "3bf459d81edb263dc53b431a09013c55f414e2c44465998cc4cacba9ee520a99"
+    },
+    {
+      "path": "tests/evidence/fe-001/correction-2026-11-29/candidate-4ecda529/simulator-probes/backend-simulator.png",
+      "sha256": "9b5ae86d5bbae3205c7289bccc52bf9d09bb2a12c5926ba3486c2ddb7f91d3a4"
+    },
+    {
+      "path": "tests/evidence/fe-001/correction-2026-11-29/candidate-4ecda529/simulator-probes/runtime-simulator.txt",
+      "sha256": "cd6505baad79149ed2dc3427bacee778da8191a486a66cefd80d68bd2eed0992"
+    },
+    {
+      "path": "tests/evidence/fe-001/correction-2026-11-29/candidate-4ecda529/simulator-probes/runtime-simulator.png",
+      "sha256": "b32cd6a1615fedcb3937beda93730177764609f18c66c5581eea24c4234c756c"
+    },
+    {
+      "path": "tests/evidence/fe-001/correction-2026-11-29/candidate-4ecda529/simulator-probes/chunks-simulator.txt",
+      "sha256": "109042260b68918e715d7f758f3665c5e44c6a76a786a287cfbb1a2527ed6a42"
+    },
+    {
+      "path": "tests/evidence/fe-001/correction-2026-11-29/candidate-4ecda529/simulator-probes/chunks-simulator.png",
+      "sha256": "939b964d62ea3507a5443ef95f6330a1058c61be50400bb2a42825574cd7f936"
+    },
+    {
+      "path": "tests/evidence/fe-001/correction-2026-11-29/candidate-4ecda529/simulator-probes/candidate-4ecda52-source-sha256.txt",
+      "sha256": "6358d77e830a9ee96b8a6b70aa93f3b13bcf03f51db49ed3fe0a47db3d68b0a7"
+    },
+    {
+      "path": "tests/evidence/fe-001/correction-2026-11-29/candidate-4ecda529/simulator-probes/probe-verification.log",
+      "sha256": "628b14310dede31c245ad95a07cae113dde3bfc2d3406f47642d2d51eccbbfb8"
+    },
+    {
+      "path": "tests/evidence/fe-001/correction-2026-11-29/candidate-4ecda529/simulator-probes/fixture-requests.log",
+      "sha256": "3e9a43340b5d79be5cdf2e522367b5a44f1bb1eead00ab39a7446abf2347cc0a"
     }
   ]
 }
