@@ -2,7 +2,7 @@
   "repository": "pyxm1618/xiaoshuyin-frontend",
   "feature": "001-fe-wechat-runtime-transport",
   "base": "c707f952ed8d4a5bfcec562d414c23145ec66bdd",
-  "binding": "f1568f2ccdf7fb780b79329bb0fbd1e427bba7f2523fe9e3a13d2df9e99fb27b",
+  "binding": "f03284978a6119cac11b77a861f6e8f9af51da1f23b9813d5cb604a95ff1b03b",
   "tasks": {
     "T015": {
       "taskDigest": "3856c8e778d3daa0c7046a6d942f9863336412bca6269ac59eefe6f8802a4c4a",
@@ -26,10 +26,16 @@
     "T017": {
       "taskDigest": "ffb37ee5635d86fe4d2670182132b3b4347c24dfe0b701bbb149068f5371543b",
       "files": [
+        "apps/miniprogram/probes/lifecycle/index.ts",
+        "apps/miniprogram/probes/lifecycle/index.wxml",
+        "apps/miniprogram/probes/runtime/index.ts",
         "apps/miniprogram/transport/index.ts",
         "apps/miniprogram/transport/lifecycle.ts",
         "tests/fe-001/contract.test.mjs",
-        "tests/fe-001/lifecycle.test.mjs"
+        "tests/fe-001/lifecycle-probe.test.mjs",
+        "tests/fe-001/lifecycle.test.mjs",
+        "tests/fe-001/probe-runtime-settlement.test.mjs",
+        "tests/fe-001/probe-server.mjs"
       ]
     },
     "T018": {
@@ -56,6 +62,26 @@
         "apps/miniprogram/app.wxss",
         "apps/miniprogram/pages/bootstrap/index.wxml",
         "apps/miniprogram/pages/bootstrap/index.wxss",
+        "apps/miniprogram/probes/lifecycle/index.wxml",
+        "tests/evidence/fe-001/correction-2026-11-29/candidate-5dafc820/baseline-390/backend-390.png",
+        "tests/evidence/fe-001/correction-2026-11-29/candidate-5dafc820/baseline-390/bootstrap-390.png",
+        "tests/evidence/fe-001/correction-2026-11-29/candidate-5dafc820/baseline-390/chunks-390.png",
+        "tests/evidence/fe-001/correction-2026-11-29/candidate-5dafc820/baseline-390/lifecycle-390.png",
+        "tests/evidence/fe-001/correction-2026-11-29/candidate-5dafc820/baseline-390/measurements.txt",
+        "tests/evidence/fe-001/correction-2026-11-29/candidate-5dafc820/baseline-390/runtime-390.png",
+        "tests/evidence/fe-001/correction-2026-11-29/candidate-5dafc820/simulator-375/backend-375.png",
+        "tests/evidence/fe-001/correction-2026-11-29/candidate-5dafc820/simulator-375/bootstrap-375.png",
+        "tests/evidence/fe-001/correction-2026-11-29/candidate-5dafc820/simulator-375/chunks-375.png",
+        "tests/evidence/fe-001/correction-2026-11-29/candidate-5dafc820/simulator-375/lifecycle-375.png",
+        "tests/evidence/fe-001/correction-2026-11-29/candidate-5dafc820/simulator-375/measurements.txt",
+        "tests/evidence/fe-001/correction-2026-11-29/candidate-5dafc820/simulator-375/runtime-375.png",
+        "tests/evidence/fe-001/correction-2026-11-29/candidate-5dafc820/simulator-390/backend-390.png",
+        "tests/evidence/fe-001/correction-2026-11-29/candidate-5dafc820/simulator-390/bootstrap-390.png",
+        "tests/evidence/fe-001/correction-2026-11-29/candidate-5dafc820/simulator-390/chunks-390.png",
+        "tests/evidence/fe-001/correction-2026-11-29/candidate-5dafc820/simulator-390/lifecycle-390.png",
+        "tests/evidence/fe-001/correction-2026-11-29/candidate-5dafc820/simulator-390/measurements.txt",
+        "tests/evidence/fe-001/correction-2026-11-29/candidate-5dafc820/simulator-390/runtime-390.png",
+        "tests/evidence/fe-001/correction-2026-11-29/prior-0e70697/simulator-layout.json",
         "tests/evidence/fe-001/correction-2026-11-29/simulator-baseline-backend-390.png",
         "tests/evidence/fe-001/correction-2026-11-29/simulator-baseline-bootstrap-390.png",
         "tests/evidence/fe-001/correction-2026-11-29/simulator-candidate-backend-390.png",
@@ -69,8 +95,11 @@
     "T024": {
       "taskDigest": "8dde2ee422ee0c04e5a0625f75167c9b2a2177cfc868247885dcec7e62f54aa3",
       "files": [
+        "tests/evidence/fe-001/correction-2026-11-29/candidate-5dafc820/engineering-preflight.log",
+        "tests/evidence/fe-001/correction-2026-11-29/candidate-5dafc820/regression.log",
         "tests/evidence/fe-001/correction-2026-11-29/engineering-preflight.log",
         "tests/evidence/fe-001/correction-2026-11-29/engineering.json",
+        "tests/evidence/fe-001/correction-2026-11-29/prior-0e70697/engineering.json",
         "tests/fe-001/contract.test.mjs",
         "tests/fe-001/generate-transport-contract.mjs"
       ]

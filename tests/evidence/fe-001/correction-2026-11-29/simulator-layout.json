@@ -1,10 +1,10 @@
 {
-  "sourceHead": "dc313a56e6325a7d044db2c5f608517a63f564ce",
+  "sourceHead": "5dafc82096033070c36a47fb4a692f6da32ab41b",
   "type": "manual",
   "result": "PASS",
-  "reference": "T020 基线 390 CSS px 复现和当前候选五页的 390/375 CSS px 实测。",
-  "observedAt": "2026-11-29T07:10:58.262Z",
-  "environment": "微信开发者工具 2.02.2609250 Stable，Automator 0.12.1，基础库 3.18.0，Simulator iPhone 12/13 (Pro)（390 CSS px）和 iPhone 12/13 mini（375 CSS px）。在各自保留的 Git 字节归档中使用开发者工具原生编译。用自动化数据注入一条合成 348 字符诊断文本测试版面；范围为模拟器工程布局。",
+  "reference": "T020 本次 Simulator 五页原生布局验收及同源基线重现。",
+  "observedAt": "2026-11-29T07:41:44.187Z",
+  "environment": "微信开发者工具 2.02.2609250 Stable、Automator 0.12.1、基础库 3.18.0。使用真实 Simulator 机型菜单分别选择 390 和 375 CSS px。布局测试向工程页面设置合成长文本及取消按钮显示状态。",
   "design": [
     {
       "unit": "FE-ENGINEERING",
@@ -14,19 +14,19 @@
   ],
   "operations": [
     {
-      "action": "在冻结基线 390 CSS px Simulator 复测启动页和后端探针的控件。",
-      "expected": "按审计观察复现启动按钮、后端输入框和按钮超出右缘。",
-      "actual": "启动页 4 个按钮右缘 406px；后端输入框与按钮右缘 394px / 394px。均超过 390px。"
+      "action": "微信 DevTools iPhone 12/13 (Pro) 原生编译并逐页测量 c707f952，实测 390 CSS px。",
+      "expected": "复现 390 CSS px 下启动按钮、后端输入和按钮的右侧越界。",
+      "actual": "五页原始截图与坐标已保存。启动页四个按钮右缘 406 CSS px，后端输入与按钮右缘 394 / 394 CSS px。"
     },
     {
-      "action": "在候选原生小程序的 390 CSS px Simulator 视口依次打开五页并测量边框和内容。",
-      "expected": "全部工程页测量框处于视口内。四个诊断页的长文本完整显示并换行。",
-      "actual": "pages/bootstrap/index：控件最大右缘 374px，全部 7 个测量框位于视口内；probes/runtime/index：控件最大右缘 362px，全部 7 个测量框位于视口内，长诊断 348/348 字符且换行；probes/lifecycle/index：控件最大右缘 362px，全部 7 个测量框位于视口内，长诊断 348/348 字符且换行；probes/backend/index：控件最大右缘 362px，全部 7 个测量框位于视口内，长诊断 348/348 字符且换行；probes/chunks/index：控件最大右缘 362px，全部 7 个测量框位于视口内，长诊断 348/348 字符且换行。"
+      "action": "微信 DevTools iPhone 12/13 mini 原生编译并逐页测量 5dafc820，实测 375 CSS px。",
+      "expected": "五个注册工程页的控件、按钮和诊断区域均在可用视口内，长文本完整可读。",
+      "actual": "五页 36 个边框均在视口内。四个诊断页均完整显示 348 字符且换行，生命周期页的取消按钮已展开测量。"
     },
     {
-      "action": "在候选原生小程序的 375 CSS px Simulator 视口依次打开五页并测量边框和内容。",
-      "expected": "全部工程页测量框处于视口内。四个诊断页的长文本完整显示并换行。",
-      "actual": "pages/bootstrap/index：控件最大右缘 359px，全部 7 个测量框位于视口内；probes/runtime/index：控件最大右缘 347px，全部 7 个测量框位于视口内，长诊断 348/348 字符且换行；probes/lifecycle/index：控件最大右缘 347px，全部 7 个测量框位于视口内，长诊断 348/348 字符且换行；probes/backend/index：控件最大右缘 347px，全部 7 个测量框位于视口内，长诊断 348/348 字符且换行；probes/chunks/index：控件最大右缘 347px，全部 7 个测量框位于视口内，长诊断 348/348 字符且换行。"
+      "action": "微信 DevTools iPhone 12/13 (Pro) 原生编译并逐页测量 5dafc820，实测 390 CSS px。",
+      "expected": "五个注册工程页的控件、按钮和诊断区域均在可用视口内，长文本完整可读。",
+      "actual": "五页 36 个边框均在视口内。四个诊断页均完整显示 348 字符且换行，生命周期页的取消按钮已展开测量。"
     }
   ],
   "defects": [],
@@ -41,47 +41,96 @@
     "apps/miniprogram/probes/chunks/index.ts": "1fd3cbf106719eb31f70841d860009fd821ac8147f2ba7b1a5d107744373de83",
     "apps/miniprogram/probes/chunks/index.wxml": "18b73fda2b46d8ae1c5a06bcafaa2a09cbe4879a7c0bdeab85e05dbc3740b2b3",
     "apps/miniprogram/probes/chunks/stream.ts": "36da78fb4977b7195522f4ea37a165857b6b484d700189c6adbc2e170853b060",
+    "apps/miniprogram/probes/lifecycle/index.ts": "09741ac276ffb515e43d4f7e84a048a0ed63ca1a95804689fa829d2c69045990",
+    "apps/miniprogram/probes/lifecycle/index.wxml": "60d57d22227f7b2f99b3defcc5d2d21aa62a8efa419b1d48a895f064b709b9d7",
+    "apps/miniprogram/probes/runtime/index.ts": "a7dbdb71f4b7c6a2b87e4fd406fd44e507aca166632a5d6c7f4ef12106dadc39",
     "apps/miniprogram/transport/contract-statuses.ts": "8de63b4c8cae453e99e41cd08b313c355bae06b18b17a6bca12140ad0a6c9beb",
     "apps/miniprogram/transport/index.ts": "da731debbc3ca0b2517cb8e57ca914368665816ea6dd255ff2cd93fb3327dbaa",
     "apps/miniprogram/transport/lifecycle.ts": "a926b1e21f33ba1d8318898648d70d3817c688a7382a76cd19fb39bc21903678",
-    "apps/miniprogram/transport/response-contract.ts": "498dd605688658c471a67d05ad457916112429f05a33cab879206a46e5cc272c",
+    "apps/miniprogram/transport/response-contract.ts": "d6548af772c88666fdc7991f23a9faa6be230146e91608d197ee134ceccd1fa3",
     "tests/fe-001/backend-probe.test.mjs": "926c8b54def5ca7aa0595273b78c6b8d71723c07c7f54222a12a03fcabb5ed91",
     "tests/fe-001/contract.test.mjs": "f574386dba80edabc9f863353a5e3b3ba619c413d24e90e281bb76dfdb7d796e",
     "tests/fe-001/contract.types.ts": "800d8af7d73b401af99b89bcfac18be00d69881b466c4b7b234fab45070702fa",
     "tests/fe-001/generate-transport-contract.mjs": "d195a2f6940f8f820cfa3649c9e89eecef794d566c7db332b62af890561bef79",
+    "tests/fe-001/lifecycle-probe.test.mjs": "a19a146e4235f59416ff5ee16b7e2926343d53137961a72d133e9aa31845d991",
     "tests/fe-001/lifecycle.test.mjs": "0f312c9937fb6be2820b5efe21563386b89588e6627d1e176e5231272842bc78",
-    "tests/fe-001/probe-server.mjs": "3bbcca76d65d78f4ddb43724d20fe63547bbc99ec2a9cfe922cbe82919581dbf",
+    "tests/fe-001/probe-runtime-settlement.test.mjs": "4a0ed5db54f537944f12a5f9169d84773b35899303db4141cf4be2a130af642e",
+    "tests/fe-001/probe-server.mjs": "d216a75c2fde7784016335eee98ccd8763f353e85e6ab8f8913dce7c601a378f",
     "tests/fe-001/probe.test.mjs": "f5d93c6d9f4560699a26a7380589fb1114ad12acd19d16d221a1ccfe88b098ce",
-    "tests/fe-001/transport-contract.test.mjs": "6c7f2fb6ec2218bcbdc3c6a9a49e0027214cbfcd47d86a19140c18cf67c3c247"
+    "tests/fe-001/transport-contract.test.mjs": "24394fa278f26a9c36dc2aea6b3c7649168797a659c6ec10a67cbcde340c87b0"
   },
   "artifacts": [
     {
-      "path": "tests/evidence/fe-001/correction-2026-11-29/simulator-layout-measurements.txt",
-      "sha256": "942a1d9260b6777ddbddf9da26289032b6451777de37c3a1a4f50cb13883bc58"
+      "path": "tests/evidence/fe-001/correction-2026-11-29/candidate-5dafc820/baseline-390/measurements.txt",
+      "sha256": "c0116120685fe028672c4fec461348cce75b6606e5fc0ac839775200fa1e1678"
     },
     {
-      "path": "tests/evidence/fe-001/correction-2026-11-29/simulator-baseline-bootstrap-390.png",
-      "sha256": "4fae6a48b7f12d9aa555b2608dd62002a71e3ecbe8dc704c54d23dc61954367d"
+      "path": "tests/evidence/fe-001/correction-2026-11-29/candidate-5dafc820/baseline-390/bootstrap-390.png",
+      "sha256": "5279800d5232efa0e2679a3dd623f151c64219bac2ef5d5c42f8de3c4233c712"
     },
     {
-      "path": "tests/evidence/fe-001/correction-2026-11-29/simulator-baseline-backend-390.png",
-      "sha256": "979cde6a93e2d68cb7414160f5c770289269dc2dde98b2e4f0b1abc6c0a7c95e"
+      "path": "tests/evidence/fe-001/correction-2026-11-29/candidate-5dafc820/baseline-390/runtime-390.png",
+      "sha256": "c8919c58269246a4d1d3a4ce06f9b362f8f6881458a95ff476e5a521e51667b2"
     },
     {
-      "path": "tests/evidence/fe-001/correction-2026-11-29/simulator-candidate-bootstrap-390.png",
-      "sha256": "6b35eca4eaa4146a4f329a2ad2853ef6fcf5a696a1f21ad91a15cca7adbed18a"
+      "path": "tests/evidence/fe-001/correction-2026-11-29/candidate-5dafc820/baseline-390/lifecycle-390.png",
+      "sha256": "754adc83a9c8eab123099c78366c0d1985226f92edd2945e5c1cd29be9212cbd"
     },
     {
-      "path": "tests/evidence/fe-001/correction-2026-11-29/simulator-candidate-backend-390.png",
-      "sha256": "19604ca77e78d6ed510946b059c151d255400cbe3fe72c3ae129939d7fb61fd9"
+      "path": "tests/evidence/fe-001/correction-2026-11-29/candidate-5dafc820/baseline-390/backend-390.png",
+      "sha256": "f565212d0f778e97f8f5bae0423b380f8ed6b8dd5d6b7500f4d2486af98b5e00"
     },
     {
-      "path": "tests/evidence/fe-001/correction-2026-11-29/simulator-candidate-runtime-375.png",
-      "sha256": "db47f85a93da21cc9859ff7ffa047022aa0f761bfa3408d56ad265f190ffd6ef"
+      "path": "tests/evidence/fe-001/correction-2026-11-29/candidate-5dafc820/baseline-390/chunks-390.png",
+      "sha256": "b30d43fa0343059ae62b5fb279281eff2f37d8ac22912bca2be58afe6ea339d1"
     },
     {
-      "path": "tests/evidence/fe-001/correction-2026-11-29/simulator-candidate-chunks-375.png",
-      "sha256": "27254570e0e53b97a22edfd4d465d4b4b33e1219cc0d1e00f3b7b6f7dd641718"
+      "path": "tests/evidence/fe-001/correction-2026-11-29/candidate-5dafc820/simulator-375/measurements.txt",
+      "sha256": "f2a3c109696022c24111ffb89679e2cb1ce0b6e21b88a0f0a9b65a7a03966c9f"
+    },
+    {
+      "path": "tests/evidence/fe-001/correction-2026-11-29/candidate-5dafc820/simulator-375/bootstrap-375.png",
+      "sha256": "1641d1a1aa3b371780168bd5d1291bc1b98eec02102f8d7223b4f0ac617fe851"
+    },
+    {
+      "path": "tests/evidence/fe-001/correction-2026-11-29/candidate-5dafc820/simulator-375/runtime-375.png",
+      "sha256": "134cb1ff1d0d52955a384fb6383c69a8172028a7415439403d4d904288a526fa"
+    },
+    {
+      "path": "tests/evidence/fe-001/correction-2026-11-29/candidate-5dafc820/simulator-375/lifecycle-375.png",
+      "sha256": "c8101d290d2f0597c2aef3575f36d70bb570c0e351c0fb9c31e1a4572b7c0034"
+    },
+    {
+      "path": "tests/evidence/fe-001/correction-2026-11-29/candidate-5dafc820/simulator-375/backend-375.png",
+      "sha256": "b8ffb794c581998d07756e67a3bf9b2d75c7e5d834572140ba48438a303a73af"
+    },
+    {
+      "path": "tests/evidence/fe-001/correction-2026-11-29/candidate-5dafc820/simulator-375/chunks-375.png",
+      "sha256": "dbeda3d53c35b59cc7618a93c27d5f65c4debdb151a517d9465e98d30a3c412f"
+    },
+    {
+      "path": "tests/evidence/fe-001/correction-2026-11-29/candidate-5dafc820/simulator-390/measurements.txt",
+      "sha256": "419d26d1783a4bb8601ca555c7afc7fea9691e12c56ceb987f490b551258acc5"
+    },
+    {
+      "path": "tests/evidence/fe-001/correction-2026-11-29/candidate-5dafc820/simulator-390/bootstrap-390.png",
+      "sha256": "8cc6741a622b87264a38af9b96c60f2ea8da36479e82373858a3d54138428711"
+    },
+    {
+      "path": "tests/evidence/fe-001/correction-2026-11-29/candidate-5dafc820/simulator-390/runtime-390.png",
+      "sha256": "42ea8b53976ee13fa9fdcd6cd13851630d907040d098146d89059bcd33e41081"
+    },
+    {
+      "path": "tests/evidence/fe-001/correction-2026-11-29/candidate-5dafc820/simulator-390/lifecycle-390.png",
+      "sha256": "92d98a8f67c0d4ee506fab4dca9d5fcd075ea67c8e6d89d3cfe3c371e382909e"
+    },
+    {
+      "path": "tests/evidence/fe-001/correction-2026-11-29/candidate-5dafc820/simulator-390/backend-390.png",
+      "sha256": "53aa889a15774ce1a052c27e4d7829ea9fec8deac5c8bf3fb7618f7325d9cdae"
+    },
+    {
+      "path": "tests/evidence/fe-001/correction-2026-11-29/candidate-5dafc820/simulator-390/chunks-390.png",
+      "sha256": "5caffedb82643386638c82be78e1b2104b3ccf248f07a7517c8f47e074332495"
     }
   ]
 }
