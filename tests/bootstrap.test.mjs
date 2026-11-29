@@ -35,6 +35,23 @@ const technicalAuthority = 'Docs/V1技术设计.md';
 const engineeringAuthority = 'Docs/frontend/engineering/V1前端工程技术设计.md';
 const gitBlob = (bytes) => createHash('sha1').update(`blob ${bytes.length}\0`).update(bytes).digest('hex');
 const taskLine = `T001 Exercised declaration [REQ:V1-C36] [VERIFY:test:${testPath}]`;
+// Generated 1×1 PNG for file-binding validation only.
+const fixtureImage = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNgYGAAAAAEAAH2FzhVAAAAAElFTkSuQmCC', 'base64');
+// Generated single black frame for MP4 binding validation only.
+const fixtureVideo = Buffer.from([
+  'AAAAHGZ0eXBpc29tAAACAGlzb21pc28ybXA0MQAAAAhmcmVlAAAAGW1kYXQAAAGzABAHAAABthYFGCPbfgAAAwttb292AAAAbG12',
+  'aGQAAAAAAAAAAAAAAAAAAAPoAAAD6AABAAABAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAEAAAAAA',
+  'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAAACWnRyYWsAAABcdGtoZAAAAAMAAAAAAAAAAAAAAAEAAAAAAAAD6AAAAAAAAAAA',
+  'AAAAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAEAAAAAAEAAAABAAAAAAACRlZHRzAAAAHGVsc3QAAAAAAAAA',
+  'AQAAA+gAAAAAAAEAAAAAAdJtZGlhAAAAIG1kaGQAAAAAAAAAAAAAAAAAAEAAAABAAFXEAAAAAAAtaGRscgAAAAAAAAAAdmlkZQAA',
+  'AAAAAAAAAAAAAFZpZGVvSGFuZGxlcgAAAAF9bWluZgAAABR2bWhkAAAAAQAAAAAAAAAAAAAAJGRpbmYAAAAcZHJlZgAAAAAAAAAB',
+  'AAAADHVybCAAAAABAAABPXN0YmwAAADZc3RzZAAAAAAAAAABAAAAyW1wNHYAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAAAEAAQAEgA',
+  'AABIAAAAAAAAAAEKTGF2YyBtcGVnNAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAY//8AAABPZXNkcwAAAAADgICAPgABAASAgIAwIBEA',
+  'AAAAAw1AAAAAiAWAgIAeAAABsAEAAAG1iRMAAAEAAAABIADEjYgADQCEAhRjBoCAgAECAAAAEHBhc3AAAAABAAAAAQAAABRidHJ0',
+  'AAAAAAADDUAAAACIAAAAGHN0dHMAAAAAAAAAAQAAAAEAAEAAAAAAHHN0c2MAAAAAAAAAAQAAAAEAAAABAAAAAQAAABRzdHN6AAAA',
+  'AAAAABEAAAABAAAAFHN0Y28AAAAAAAAAAQAAACwAAAA9dWR0YQAAADVtZXRhAAAAAAAAACFoZGxyAAAAAAAAAABtZGlyYXBwbAAA',
+  'AAAAAAAAAAAAAAhpbHN0',
+].join(''), 'base64');
 
 function fixture(t, {
   audit = true,
@@ -49,7 +66,9 @@ function fixture(t, {
   semantics = sliceKind === 'BUSINESS' ? 'CHANGED' : 'NONE',
   verificationType = 'test',
   verificationPath = verificationType === 'test' ? testPath : `tests/evidence/${verificationType}.json`,
+  acceptanceArtifacts = verificationType === 'test' ? {} : {'tests/evidence/capture.png': fixtureImage},
 } = {}) {
+  const artifactPaths = Object.keys(acceptanceArtifacts);
   const root = mkdtempSync(join(tmpdir(), 'xiaoshuyin-fe-governance-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const write = (path, text) => writeFileSync(join(root, path), text);
@@ -146,8 +165,7 @@ Test
 ## Scope Contract
 [ALLOW] apps/miniprogram/
 [ALLOW] ${verificationPath}
-[ALLOW] tests/evidence/capture.png
-[ALLOW] package.json
+${artifactPaths.map((path) => `[ALLOW] ${path}\n`).join('')}[ALLOW] package.json
 
 ## Verification Plan
 
@@ -163,7 +181,8 @@ Test
   if (missingPlanArtifact) rmSync(join(root, folder, missingPlanArtifact));
   const audited = lifecycle ? commit() : undefined;
   json(ownership, { schemaVersion: 1, repository: REPOSITORY, owners: {
-    [applicationPath]: [feature], [verificationPath]: [feature], ...(verificationType !== 'test' ? {'tests/evidence/capture.png': [feature]} : {}), ...(shared && {'package.json': [feature]}) } });
+    [applicationPath]: [feature], [verificationPath]: [feature],
+    ...Object.fromEntries(artifactPaths.map((path) => [path, [feature]])), ...(shared && {'package.json': [feature]}) } });
   const base = commit();
   const validate = (options = {}) => validateGovernance(root, { base, repository: REPOSITORY, ...options });
   const delivery = (lawful = true, deliveryBase = base) => {
@@ -173,6 +192,7 @@ Test
     if (verificationType === 'test') {
       write(verificationPath, 'import { test } from "node:test"; import assert from "node:assert/strict"; test("fixture", () => assert.equal(typeof 1, "number"));\n');
     } else {
+      for (const path of artifactPaths) write(path, acceptanceArtifacts[path]);
       json(verificationPath, {
         type: verificationType,
         result: 'PASS',
@@ -183,15 +203,14 @@ Test
         observedAt: '2026-11-26T00:00:00Z',
         environment: 'Synthetic fixture only; never real acceptance',
         operations: [{action: 'Synthetic operation', expected: 'Synthetic expectation', actual: 'Synthetic observation'}],
-        artifacts: [{path: 'tests/evidence/capture.png', sha256: digest(Buffer.from('Synthetic capture fixture; not real media'))}],
+        artifacts: artifactPaths.map((path) => ({path, sha256: digest(read(path))})),
         defects: [],
         unverified: [],
       });
     }
-    if (verificationType !== 'test') write('tests/evidence/capture.png', 'Synthetic capture fixture; not real media');
     write(`${folder}/tasks.md`, read(`${folder}/tasks.md`).toString().replace(/^- \[ \] T001 /m, '- [x] T001 '));
     if (shared) json('package.json', {...JSON.parse(read('package.json')), description: 'Synthetic shared tooling edit'});
-    const paths = [code, verificationPath, ...(verificationType !== 'test' ? ['tests/evidence/capture.png'] : []), ...(shared ? ['package.json'] : [])];
+    const paths = [code, verificationPath, ...artifactPaths, ...(shared ? ['package.json'] : [])];
     json(bindingPath, { repository: REPOSITORY, feature, kind: shared ? 'shared-engineering' : 'implementation',
       files: Object.fromEntries(paths.map((path) => [path, digest(read(path))])) });
     json(evidencePath, { repository: REPOSITORY, feature, base: deliveryBase, binding: digest(read(bindingPath)),
@@ -251,13 +270,44 @@ test('an ENGINEERING Slice may rely on frontend engineering Authority without a 
   assert.equal(await f.validate(), 1);
 });
 
-test('device, visual and manual verification use current structured evidence instead of fake test files', async (t) => {
-  for (const verificationType of ['device', 'visual', 'manual']) {
-    const f = fixture(t, {verificationType});
+test('device and visual verification require bound visual media while manual permits logs or no attachments', async (t) => {
+  const syntheticLog = 'Synthetic governance fixture log; no device or visual observation.\n';
+  const logs = {'tests/evidence/observation.log': syntheticLog, 'tests/evidence/observation.txt': syntheticLog};
+  const image = {'tests/evidence/capture.png': fixtureImage};
+  const accepted = [
+    ['device', image],
+    ['device', {'tests/evidence/capture.mp4': fixtureVideo}],
+    ['visual', {...image, ...logs}],
+    ['manual', logs],
+    ['manual', {}],
+  ];
+  for (const [verificationType, acceptanceArtifacts] of accepted) {
+    await t.test(`${verificationType} accepts ${Object.keys(acceptanceArtifacts).join(', ') || 'no attachments'}`, async (t) => {
+      const f = fixture(t, {verificationType, acceptanceArtifacts});
+      f.delivery();
+      f.commit();
+      assert.equal(await f.validate(), 1);
+    });
+  }
+  for (const verificationType of ['device', 'visual']) {
+    for (const [path, content] of Object.entries(logs)) {
+      await t.test(`${verificationType} rejects ${path} alone`, async (t) => {
+        const f = fixture(t, {verificationType, acceptanceArtifacts: {[path]: content}});
+        f.delivery();
+        f.commit();
+        await assert.rejects(f.validate(), /requires an image or video artifact/);
+      });
+    }
+  }
+  await t.test('visual rejects an unsupported attachment alongside valid media', async (t) => {
+    const f = fixture(t, {
+      verificationType: 'visual',
+      acceptanceArtifacts: {...image, 'tests/evidence/observation.md': '# Synthetic note\n'},
+    });
     f.delivery();
     f.commit();
-    assert.equal(await f.validate(), 1);
-  }
+    await assert.rejects(f.validate(), /Invalid or stale acceptance evidence: T001$/);
+  });
 });
 
 test('non-test verification evidence must record an accepted result and reference', async (t) => {

@@ -236,11 +236,15 @@ function validateAcceptanceEvidence(root, record, {base, paths, binding, id}) {
   fail(text(record.observedAt) && Number.isFinite(Date.parse(record.observedAt)) && text(record.environment));
   fail(Array.isArray(record.operations) && record.operations.length > 0 && record.operations.every((operation) =>
     text(operation.action) && text(operation.expected) && text(operation.actual)));
-  fail(Array.isArray(record.artifacts) && (record.type === 'manual' || record.artifacts.length > 0) &&
-    record.artifacts.every((artifact) => typeof artifact.path === 'string' &&
-      /^tests\/evidence\/[a-zA-Z0-9._/-]+\.(png|jpg|jpeg|webp|mp4|mov|txt|log)$/.test(artifact.path) &&
+  const imageOrVideo = /\.(png|jpg|jpeg|webp|mp4|mov)$/;
+  fail(Array.isArray(record.artifacts) &&
+    record.artifacts.every((artifact) => typeof artifact?.path === 'string' &&
+      /^tests\/evidence\/[a-zA-Z0-9._/-]+\.[a-z0-9]+$/.test(artifact.path) &&
+      (imageOrVideo.test(artifact.path) || /\.(txt|log)$/.test(artifact.path)) &&
       !artifact.path.split('/').includes('..') && paths.includes(artifact.path) &&
       artifact.sha256 === binding.files[artifact.path]));
+  check(record.type === 'manual' || record.artifacts.some(({path}) => imageOrVideo.test(path)),
+    `Invalid or stale acceptance evidence: ${id} ${record.type} verification requires an image or video artifact`);
   fail(Array.isArray(record.defects) && record.defects.every((defect) => text(defect.description) &&
     typeof defect.blocking === 'boolean' && !defect.blocking));
   fail(Array.isArray(record.unverified) && record.unverified.length === 0);
