@@ -186,11 +186,13 @@ Page({
     const settled = { ...stats };
     await wait(2900);
     const late = { ...stats };
-    const pass = result.kind === 'timeout' && settled.aborts === 1;
+    const lateSuccess = late.success - settled.success;
+    const lateFail = late.fail - settled.fail;
+    const pass = result.kind === 'timeout' && settled.aborts === 1 && lateSuccess === 0 && settled.fail + lateFail >= 1;
     return this.record(
       'transport timeout + late success isolation',
       pass,
-      `kind=${result.kind} abort=${settled.aborts} lateSuccess=${late.success - settled.success} lateFail=${late.fail - settled.fail}`,
+      `kind=${result.kind} abort=${settled.aborts} lateSuccess=${lateSuccess} lateFail=${lateFail}`,
     );
   },
 
@@ -205,11 +207,14 @@ Page({
     const settled = { ...stats };
     await wait(3300);
     const late = { ...stats };
-    const pass = result.kind === 'cancelled' && owner.active === false && settled.aborts === 1;
+    const lateSuccess = late.success - settled.success;
+    const lateFail = late.fail - settled.fail;
+    const pass =
+      result.kind === 'cancelled' && owner.active === false && settled.aborts === 1 && lateSuccess === 0 && settled.fail + lateFail >= 1;
     return this.record(
       'owner end cancel + late success isolation',
       pass,
-      `kind=${result.kind} ownerActive=${owner.active} abort=${settled.aborts} lateSuccess=${late.success - settled.success} lateFail=${late.fail - settled.fail}`,
+      `kind=${result.kind} ownerActive=${owner.active} abort=${settled.aborts} lateSuccess=${lateSuccess} lateFail=${lateFail}`,
     );
   },
 
@@ -221,11 +226,13 @@ Page({
     const settled = { ...stats };
     await wait(2900);
     const late = { ...stats };
-    const pass = result.kind === 'timeout' && settled.aborts === 1;
+    const lateSuccess = late.success - settled.success;
+    const lateFail = late.fail - settled.fail;
+    const pass = result.kind === 'timeout' && settled.aborts === 1 && lateSuccess === 0 && settled.fail + lateFail >= 1;
     return this.record(
       'timeout + late http error isolation',
       pass,
-      `kind=${result.kind} abort=${settled.aborts} lateSuccess=${late.success - settled.success} lateFail=${late.fail - settled.fail}`,
+      `kind=${result.kind} abort=${settled.aborts} lateSuccess=${lateSuccess} lateFail=${lateFail}`,
     );
   },
 

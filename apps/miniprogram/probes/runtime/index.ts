@@ -1,5 +1,7 @@
 // T005 isolated native wx.request probe. It deliberately does not import the
 // transport adapter under test so the platform gate stays independent of T007.
+import { createProbeSettlement } from './settlement';
+
 interface Line {
   label: string;
   value: string;
@@ -75,7 +77,7 @@ function probeRequest(
     const started = Date.now();
     const callbacks: string[] = [];
     const observation = observeMs === undefined ? 1200 : observeMs;
-    let settled = 0;
+    const settlement = createProbeSettlement();
     let status: number | null = null;
     let body: unknown = undefined;
     let responseProbe: string | null = null;
@@ -90,7 +92,7 @@ function probeRequest(
       setTimeout(() => {
         resolve({
           name,
-          settled,
+          settled: settlement.settledCount,
           callbacks,
           status,
           bodyText: bodyText(body),
@@ -108,12 +110,12 @@ function probeRequest(
       responseType: 'text',
       success(result: WechatMiniprogram.RequestSuccessCallbackResult) {
         callbacks.push('success');
-        if (settled > 0) {
+        const decision = settlement.settle({ kind: 'success', status: result.statusCode, body: result.data });
+        if (!decision.accepted) {
           lateSuccess = true;
           callbacks.push('late-success');
           return;
         }
-        settled += 1;
         status = result.statusCode;
         body = result.data;
         const headers = result.header as Record<string, unknown>;
@@ -123,18 +125,18 @@ function probeRequest(
       },
       fail(error: WechatMiniprogram.GeneralCallbackResult) {
         callbacks.push('fail:' + error.errMsg);
-        if (settled > 0) {
+        const decision = settlement.settle({ kind: 'fail', errMsg: error.errMsg });
+        if (!decision.accepted) {
           lateFail = true;
           callbacks.push('late-fail');
           return;
         }
-        settled += 1;
         errMsg = error.errMsg;
         finish();
       },
       complete() {
         callbacks.push('complete');
-        if (settled === 0) callbacks.push('complete-before-terminal');
+        if (settlement.settledCount === 0) callbacks.push('complete-before-terminal');
       },
     };
     if (options.method !== undefined) requestInit.method = options.method;

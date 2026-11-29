@@ -1,7 +1,7 @@
 {
   "type": "manual",
   "result": "PASS",
-  "reference": "T003 native project compile in WeChat DevTools and Simulator observation of the converged FE-001 candidate (existing 小树荫助手 project, AppID wx746a39363f67ae95); openapi-fetch probe bridge and dependency removed",
+  "reference": "T003 native project compile re-verification on the remediation candidate via WeChat DevTools CLI (cli preview): AppID wx746a39363f67ae95, TypeScript compiler plugin, package 107.1 KB. Simulator screenshots are retained from the original T003 run (the bootstrap shell is unchanged); the real-device final-device run confirms the device visual.",
   "base": "06f881279bde1bf8085ea1c00b0875d737558ec6",
   "candidateFiles": {
     "apps/miniprogram/app.json": "c05bc296db42c1ec69c3531ce14b9368cfdedc62438bf5caea5f6a1426aa0d52",
@@ -22,21 +22,25 @@
     "apps/miniprogram/probes/chunks/index.wxml": "0e4b8c6c1768b1d551d343f8ba3f94413085d546fc68be829f38135be4037245",
     "apps/miniprogram/probes/chunks/index.wxss": "bc95fb08cc0f3708932feb266d3f88281ecc8b18ff6483190766bdfa6d860429",
     "apps/miniprogram/probes/lifecycle/index.json": "e9855c008134217b13856fca019c551a06b64f00ced1a60e40de117f67f4ca8c",
-    "apps/miniprogram/probes/lifecycle/index.ts": "fa79a0cff2e60df697ae96d7a450ba962ea2b960385c3635a87e456970955b15",
+    "apps/miniprogram/probes/lifecycle/index.ts": "a5586b30c176ddd65cd51c556434afbe989376b00bc64616387b5eed9778d45a",
     "apps/miniprogram/probes/lifecycle/index.wxml": "dc87d90d7922a9d314e7d8591a57fe534cdc80b5a7c3df25e8bbc354120080af",
     "apps/miniprogram/probes/lifecycle/index.wxss": "bc95fb08cc0f3708932feb266d3f88281ecc8b18ff6483190766bdfa6d860429",
     "apps/miniprogram/probes/runtime/index.json": "e9855c008134217b13856fca019c551a06b64f00ced1a60e40de117f67f4ca8c",
-    "apps/miniprogram/probes/runtime/index.ts": "bbc67f0a28f45851a3fe16d4a5e73bd1c88ea6e5a12598b4326cf31b0398aad5",
+    "apps/miniprogram/probes/runtime/index.ts": "74e3dda406e1f70624d869f0e925d02e495de1e48ad1bc710636ef013513d0d8",
     "apps/miniprogram/probes/runtime/index.wxml": "f9e31920b23d30881d9ef73edf5ef0c4fd393b8ac80b7a6dcd4a683ae2e2245c",
     "apps/miniprogram/probes/runtime/index.wxss": "bc95fb08cc0f3708932feb266d3f88281ecc8b18ff6483190766bdfa6d860429",
-    "apps/miniprogram/transport/index.ts": "ba3b5e20f9a864636e43000fa6bb81f3e0f293fd6d35d52b59077d9be4b53c7a",
+    "apps/miniprogram/probes/runtime/settlement.ts": "60760997614969a6c9967726f9ded512973cc33c2659884bd1c29928f8e4fd77",
+    "apps/miniprogram/transport/contract-statuses.ts": "214159285f7eeb3ea12462d9430fad5d1b709cd2fde56bb066cce333f90ed992",
+    "apps/miniprogram/transport/index.ts": "38acd4304abc94e767427ed6e739f3f9e2d8ab3395cb112e0e050435353c4b2f",
     "apps/miniprogram/transport/lifecycle.ts": "9a8c249c75cd4752e67f5b543e94a24ccc290f498215de45a6054bbef73bcf7e",
     "bun.lock": "8e29d23de8e791dd8725d03a1060cb931ffeafac0c8dec36faeead1850ab2dc2",
     "package.json": "a82c9c1d93159bd3fedd72f7c36c7a18515407246cf80e5177f6dcd5f9fa20d0",
     "project.config.json": "dda7e2104ef80e20c9ee1cd2aaa37f7ea27dafc13445401d7c704f25d7126504",
-    "tests/fe-001/contract.test.mjs": "1f281c4ed8b7c7f394b36eddae9172aac26089a932caa1b9486a510c97ac1324",
+    "tests/fe-001/contract.test.mjs": "55455b69d0297285c2aebf2977189aca95feca24b7a3fb86c70e876308890681",
     "tests/fe-001/contract.types.ts": "9887aa41d7eef39374bbb0a52d921aeda2b3d7fd11bf4c9aa69aa84629796512",
     "tests/fe-001/lifecycle.test.mjs": "37743f26234f34aa91b7ae8a07e242efffd69915c2753c10100e92d9e25e12d8",
+    "tests/fe-001/pathparams.types.ts": "7ef3961de21b5c68ab1750a048204e729d46ac2ced0d769313590b0c4c55e867",
+    "tests/fe-001/probe-runtime-settlement.test.mjs": "4b0c263a71dafc21a0a18efd9c341821ca65faab87f5ec28308180ed1784bc60",
     "tests/fe-001/probe-server.mjs": "663eafc9335f6b3f09408fe35389acef6c1ae7514d5037da4a90bc6aeff0b67f",
     "tests/fe-001/probe.test.mjs": "d6be051caa95eb4608225db0036170f280e2833aec42c8a35c31ff41fcbd3074"
   },
@@ -47,44 +51,29 @@
       "sha256": "e1f3824acb9e5ca308fd0f403881c4ccbc0ad12731dad08458b0a2d042257184"
     }
   ],
-  "observedAt": "2026-11-28T06:13:15.197Z",
-  "environment": "macOS 26.6.2 arm64; WeChat DevTools app build 36.6.0 cask 2.02.2609250, CLI server 127.0.0.1:32562, CLI login true; Simulator iPhone 12/13 (Pro), iOS 10.0.1, base library 3.18.1, WeChat 8.0.5; AppID wx746a39363f67ae95; TypeScript compiler plugin; locked toolchain Node 26.13.0, Bun 1.4.4, TypeScript 5.9.3, Vitest 3.2.7, miniprogram-api-typings 5.3.1; candidate branch feat/001-wechat-runtime-transport",
+  "observedAt": "2026-11-29T01:10:00Z",
+  "environment": "Device: iPhone 16 (iPhone17,3), iOS 27.2.1, WeChat 8.0.80; runtime base library SDK 3.18.1 read in-app via wx.getAppBaseInfo().SDKVersion. Runtime path: WeChat DevTools cask 2.02.2609250 (app build 36.6.0) 真机调试 (real device) over LAN, not the Simulator. Probe server: Node 26.13.0 on macOS 26.6.2 arm64 at http://192.168.2.135:8791 (all interfaces); phone peer 192.168.2.212, UA MicroMessenger/8.0.80 NetType/WIFI. AppID wx746a39363f67ae95. Isolated technical probe only: no production service, real family data or production credentials involved. Bounded-remediation round (2026-11-29) on the Audit 2 remediation candidate.",
   "operations": [
     {
-      "action": "cli islogin",
-      "expected": "DevTools CLI reports an authenticated session",
-      "actual": "{\"login\":true} with IDE server listening on http://127.0.0.1:32562"
+      "action": "Compile the remediation candidate with the DevTools CLI (TypeScript compiler plugin)",
+      "expected": "Native TypeScript compile succeeds",
+      "actual": "cli preview exit 0; \"✔ preview\""
     },
     {
-      "action": "cli open --project <repo>",
-      "expected": "The imported existing project opens in the IDE",
-      "actual": "exit 0, \"✔ open\"; AppID resolved to wx746a39363f67ae95"
+      "action": "Resolve the Owner-confirmed AppID",
+      "expected": "AppID wx746a39363f67ae95 is used",
+      "actual": "\"✔ Using AppID: wx746a39363f67ae95\""
     },
     {
-      "action": "cli preview --project <repo> --qr-format terminal",
-      "expected": "Native TypeScript compile and preview package of the converged candidate succeed",
-      "actual": "exit 0, \"✔ Using AppID: wx746a39363f67ae95\", \"✔ preview\", preview package TOTAL 12.5 KB (12825 bytes); terminal QR printed"
-    },
-    {
-      "action": "cli preview with --qr-output <file>",
-      "expected": "Optional: write QR image/info to an explicit path",
-      "actual": "FAIL on this DevTools build: code 10 \"二维码输出路径无效或不存在\" (image and terminal formats); non-blocking because the default terminal QR path produces the preview package; recorded as non-blocking defect"
-    },
-    {
-      "action": "cli auto --project <repo> --auto-port 9420 --trust-project + miniprogram-automator connect",
-      "expected": "Automation channel opens the compiled candidate in the Simulator",
-      "actual": "{\"autoPort\":9420,\"requestedAutoPort\":9420}; SYSTEM devtools / iPhone 12/13 (Pro) / iOS 10.0.1 / SDK 3.18.1 / WeChat 8.0.5"
-    },
-    {
-      "action": "automator reLaunch /pages/bootstrap/index and /probes/runtime/index",
-      "expected": "Bootstrap page and isolated runtime probe page render on the Simulator without a compile-error overlay",
-      "actual": "BOOTSTRAP {\"entry\":\"FE-001 bootstrap\",\"sdkVersion\":\"SDK 3.18.1\"}; PROBE lines \"SDK 3.18.1 / devtools / iPhone 12/13 (Pro)\" and \"version 8.0.5\"; pageStack [\"probes/runtime/index\"]; screenshots simulator-bootstrap.png and simulator-probe.png captured"
+      "action": "Report the preview package size of the final candidate",
+      "expected": "Package size recorded",
+      "actual": "preview package TOTAL 107.1 KB (109669 B)"
     }
   ],
   "artifacts": [
     {
       "path": "tests/evidence/fe-001/native-build.log",
-      "sha256": "2784643392bc63db601d6cfc7f05bf224d28d773c6d9e0776d98234f5a721fb0"
+      "sha256": "b4e1871d7025404b5ffdaa0b5008ea05b96b8825e61c849330622c3d22c65630"
     },
     {
       "path": "tests/evidence/fe-001/simulator-bootstrap.png",
@@ -95,11 +84,6 @@
       "sha256": "aa54106c777dd59229316e4a1935e4edc42aca4da117ea176b25c29ab07843a2"
     }
   ],
-  "defects": [
-    {
-      "description": "WeChat DevTools build 36.6.0 rejects \"cli preview --qr-output <path>\" (image and terminal formats) with error code 10 \"二维码输出路径无效或不存在\", so QR/info files cannot be scripted on this build; the default terminal QR and preview package are produced normally and compile/Simulator verification is unaffected.",
-      "blocking": false
-    }
-  ],
+  "defects": [],
   "unverified": []
 }

@@ -1,6 +1,7 @@
 import type { operations, paths } from '../../../packages/generated/openapi';
 import { createRequestOwner, runOwnedRequest } from './lifecycle';
 import type { CancellationSignal, OwnedResult, RequestOwner } from './lifecycle';
+import { operationStatuses } from './contract-statuses';
 
 type OperationMethods<Path extends keyof paths> = {
   [Method in keyof paths[Path]]: [NonNullable<paths[Path][Method]>] extends [never]
@@ -31,6 +32,28 @@ type BodyOf<Operation> = Operation extends { requestBody: { content: { 'applicat
   ? Body
   : never;
 
+// Path parameters come from the generated contract: operations with no path
+// parameters expose `path?: never`, so only genuinely parameterized operations
+// carry a required `pathParams` object.
+type PathParamsOf<Operation> = Operation extends { parameters: { path?: infer PathParams } }
+  ? [NonNullable<PathParams>] extends [never]
+    ? never
+    : NonNullable<PathParams>
+  : never;
+
+type PathParamsOption<Operation> = [PathParamsOf<Operation>] extends [never]
+  ? { pathParams?: undefined }
+  : { pathParams: PathParamsOf<Operation> };
+
+// A parameterized operation must pass an options object (carrying pathParams);
+// an operation with no path parameters may omit it. An invalid path falls back
+// to the optional form so the path argument itself reports the contract error.
+type RequestArguments<Path extends keyof paths, Method extends OperationMethods<Path>> = Path extends keyof paths
+  ? [PathParamsOf<OperationFor<Path, Method>>] extends [never]
+    ? [options?: RequestOptions<Path, Method>]
+    : [options: RequestOptions<Path, Method>]
+  : [options?: RequestOptions<Path, Method>];
+
 type ResponsesOf<Operation> = Operation extends { responses: infer Responses } ? Responses : never;
 
 type StatusOf<Operation> = Extract<keyof ResponsesOf<Operation>, number>;
@@ -58,14 +81,14 @@ export interface TransportSignal {
   subscribe(listener: (cancelled: boolean) => void): () => void;
 }
 
-export interface RequestOptions<Path extends keyof paths, Method extends OperationMethods<Path>> {
+export type RequestOptions<Path extends keyof paths, Method extends OperationMethods<Path>> = {
   query?: QueryOf<OperationFor<Path, Method>>;
   header?: HeaderOf<OperationFor<Path, Method>>;
   body?: BodyOf<OperationFor<Path, Method>>;
   bearerToken?: string;
   signal?: TransportSignal;
   timeoutMs?: number;
-}
+} & PathParamsOption<OperationFor<Path, Method>>;
 
 export type TransportResult<Path extends keyof paths, Method extends OperationMethods<Path>> =
   | {
@@ -89,7 +112,7 @@ export interface Transport {
   request<Path extends keyof paths, Method extends OperationMethods<Path>>(
     path: Path,
     method: Method,
-    options?: RequestOptions<Path, Method>,
+    ...args: RequestArguments<Path, Method>
   ): Promise<TransportResult<Path, Method>>;
 }
 
@@ -130,6 +153,7 @@ interface RuntimeOptions {
   bearerToken?: string;
   signal?: TransportSignal;
   timeoutMs?: number;
+  pathParams?: Record<string, unknown>;
 }
 
 const DEFAULT_TIMEOUT_MS = 15000;
@@ -162,6 +186,24 @@ function parseJson(body: unknown): { ok: true; value: unknown } | { ok: false } 
   return { ok: false };
 }
 
+// Replaces `{name}` path templates from the generated contract. Returns undefined
+// if any template parameter is missing or any template token remains, so an
+// unresolved path is never dispatched.
+function resolvePath(template: string, params?: Record<string, unknown>): string | undefined {
+  if (!template.includes('{')) return template;
+  let unresolved = false;
+  const filled = template.replace(/\{([^}]+)\}/g, (_match, key: string) => {
+    const value = params?.[key];
+    if (value === undefined || value === null) {
+      unresolved = true;
+      return '';
+    }
+    return encodeURIComponent(String(value));
+  });
+  if (unresolved || /[{}]/.test(filled)) return undefined;
+  return filled;
+}
+
 function buildUrl(baseUrl: string, path: string, query?: Record<string, unknown>): string {
   const pairs: string[] = [];
   if (query !== undefined) {
@@ -174,14 +216,14 @@ function buildUrl(baseUrl: string, path: string, query?: Record<string, unknown>
   return `${baseUrl}${path}${pairs.length > 0 ? `?${pairs.join('&')}` : ''}`;
 }
 
-function buildInit(baseUrl: string, path: string, method: string, runtime?: RuntimeOptions): PlatformRequestOptions {
+function buildInit(baseUrl: string, resolvedPath: string, method: string, runtime?: RuntimeOptions): PlatformRequestOptions {
   const header: Record<string, string> = {};
   if (runtime?.body !== undefined) header['content-type'] = 'application/json';
   if (runtime?.bearerToken !== undefined) header.Authorization = `Bearer ${runtime.bearerToken}`;
   if (runtime?.header !== undefined) Object.assign(header, runtime.header);
 
   const init: PlatformRequestOptions = {
-    url: buildUrl(baseUrl, path, runtime?.query),
+    url: buildUrl(baseUrl, resolvedPath, runtime?.query),
     method: method.toUpperCase(),
     responseType: 'text',
     header,
@@ -243,8 +285,23 @@ function dispatch(
   });
 }
 
+// Rejects statuses the generated contract does not declare for the operation.
+// This runs before any cast to the declared 2xx/non-2xx status type so an
+// undeclared status can never be presented as a declared success/error.
+function declaredStatus(
+  path: string,
+  method: string,
+  status: number,
+  branch: 'success' | 'error',
+): boolean {
+  const entry = operationStatuses[path]?.[method];
+  if (entry === undefined) return false;
+  return entry.all.includes(status) && entry.success.includes(status) === (branch === 'success');
+}
+
 // The platform returns a numeric status and unparsed JSON at runtime; these two
-// narrowing points assert the generated contract's success/error shape once.
+// narrowing points assert the generated contract's success/error shape once,
+// after the status has been validated as declared for the operation.
 function toTransportResult<Path extends keyof paths, Method extends OperationMethods<Path>>(
   result: OwnedResult<unknown, unknown>,
 ): TransportResult<Path, Method> {
@@ -275,18 +332,19 @@ export function createTransport(config: TransportConfig): Transport {
     async request<Path extends keyof paths, Method extends OperationMethods<Path>>(
       path: Path,
       method: Method,
-      options?: RequestOptions<Path, Method>,
+      ...args: RequestArguments<Path, Method>
     ): Promise<TransportResult<Path, Method>> {
-      const runtime: RuntimeOptions | undefined = options;
-      const init = buildInit(baseUrl, String(path), String(method), runtime);
-      const owner: RequestOwner = createRequestOwner();
+      const runtime = args[0] as RuntimeOptions | undefined;
       const external = runtime?.signal;
 
-      if (external?.cancelled) {
-        const task = platform.request({ ...init, success() {}, fail() {} });
-        task.abort();
-        return { kind: 'cancelled' };
-      }
+      // An already-cancelled or invalidated request must not reach the platform.
+      if (external?.cancelled) return { kind: 'cancelled' };
+
+      const resolvedPath = resolvePath(String(path), runtime?.pathParams);
+      if (resolvedPath === undefined) return { kind: 'invalid' };
+
+      const init = buildInit(baseUrl, resolvedPath, String(method), runtime);
+      const owner: RequestOwner = createRequestOwner();
 
       let unsubscribeExternal: () => void = () => {};
       if (external !== undefined) {
@@ -301,6 +359,13 @@ export function createTransport(config: TransportConfig): Transport {
         execute: (signal) => dispatch(platform, init, signal),
       });
       unsubscribeExternal();
+
+      if (result.kind === 'data' && !declaredStatus(String(path), String(method), result.status, 'success')) {
+        return { kind: 'invalid' };
+      }
+      if (result.kind === 'http' && !declaredStatus(String(path), String(method), result.status, 'error')) {
+        return { kind: 'invalid' };
+      }
       return toTransportResult<Path, Method>(result);
     },
   };

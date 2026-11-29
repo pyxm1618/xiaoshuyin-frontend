@@ -4,6 +4,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
 import { createTransport } from '../../apps/miniprogram/transport/index';
+import { operationStatuses } from '../../apps/miniprogram/transport/contract-statuses';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, '..', '..');
@@ -90,6 +91,14 @@ describe('typed transport contract', () => {
     expect(existsSync(fixture)).toBe(true);
     const diagnostics = diagnosticsFor([fixture], { skipLibCheck: false });
     expect(formatDiagnostics(diagnostics)).toBe('');
+  });
+
+  test('parameterized path typing requires, names, and bounds pathParams from the contract', () => {
+    const pathFixture = join(here, 'pathparams.types.ts');
+    expect(existsSync(pathFixture)).toBe(true);
+    // Each @ts-expect-error must suppress a real diagnostic, so a clean compile
+    // proves missing, misnamed and misapplied pathParams are all rejected.
+    expect(formatDiagnostics(diagnosticsFor([pathFixture], { skipLibCheck: false }))).toBe('');
   });
 
   test('the root tsconfig keeps ES2020-only and the frozen strict flags', () => {
@@ -179,24 +188,48 @@ describe('transport HTTP semantics', () => {
     expect(result).toEqual({ kind: 'invalid' });
   });
 
-  test('a signal that aborts before dispatch settles cancelled and still aborts the task', async () => {
+  test('a signal that is already cancelled settles cancelled without dispatching a platform request', async () => {
     const fake = platform([{ kind: 'success', status: 200, body: me }]);
     const transport = createTransport({ baseUrl: 'https://api.test.invalid', platform: fake });
-    let listener;
-    const signal = {
-      cancelled: false,
-      subscribe(fn) {
-        listener = fn;
-        return () => {
-          listener = undefined;
-        };
-      },
-    };
-    signal.cancelled = true;
+    const signal = { cancelled: true, subscribe() { return () => {}; } };
     const pending = transport.request('/api/v1/me', 'get', { signal });
     await expect(pending).resolves.toEqual({ kind: 'cancelled' });
-    expect(fake.calls[0].aborted).toBe(true);
-    if (listener) listener(true);
+    expect(fake.calls).toHaveLength(0);
+  });
+
+  test('a pre-cancelled write request never reaches the platform', async () => {
+    const fake = platform([{ kind: 'success', status: 201, body: {} }]);
+    const transport = createTransport({ baseUrl: 'https://api.test.invalid', platform: fake });
+    const signal = { cancelled: true, subscribe() { return () => {}; } };
+    const pending = transport.request('/api/v1/cases', 'post', {
+      signal,
+      header: { 'Idempotency-Key': 'synthetic' },
+      body: { title: 'synthetic' },
+    });
+    await expect(pending).resolves.toEqual({ kind: 'cancelled' });
+    expect(fake.calls).toHaveLength(0);
+  });
+
+  test('an in-flight request that is cancelled after dispatch aborts the task exactly once', async () => {
+    const calls = [];
+    let listener;
+    const fake = {
+      request(options) {
+        const call = { options, aborted: 0 };
+        calls.push(call);
+        return { abort() { call.aborted += 1; } };
+      },
+    };
+    const transport = createTransport({ baseUrl: 'https://api.test.invalid', platform: fake });
+    const signal = {
+      cancelled: false,
+      subscribe(fn) { listener = fn; return () => { listener = undefined; }; },
+    };
+    const pending = transport.request('/api/v1/me', 'get', { signal, timeoutMs: 10000 });
+    listener(true);
+    await expect(pending).resolves.toEqual({ kind: 'cancelled' });
+    expect(calls).toHaveLength(1);
+    expect(calls[0].aborted).toBe(1);
   });
 
   test('only one terminal result is delivered even if the platform calls success then fail', async () => {
@@ -215,5 +248,71 @@ describe('transport HTTP semantics', () => {
     const result = await transport.request('/api/v1/me', 'get');
     expect(result.kind).toBe('data');
     expect(calls).toHaveLength(1);
+  });
+});
+
+describe('contract status index', () => {
+  test('the committed status index matches the generated openapi.json exactly', () => {
+    const document = readJson(join(root, 'packages/generated/openapi.json'));
+    const expected = {};
+    for (const [path, item] of Object.entries(document.paths)) {
+      for (const method of ['get', 'post', 'put', 'patch', 'delete']) {
+        if (!item[method]) continue;
+        const codes = Object.keys(item[method].responses ?? {})
+          .map(Number)
+          .filter(Number.isFinite)
+          .sort((a, b) => a - b);
+        expected[path] = expected[path] ?? {};
+        expected[path][method] = { success: codes.filter((code) => code >= 200 && code < 300), all: codes };
+      }
+    }
+    expect(operationStatuses).toEqual(expected);
+  });
+});
+
+describe('path parameters', () => {
+  test('a legal parameterized path is interpolated and percent-encoded', async () => {
+    const fake = platform([{ kind: 'success', status: 200, body: {} }]);
+    const transport = createTransport({ baseUrl: 'https://api.test.invalid', platform: fake });
+    const result = await transport.request('/api/v1/cases/{id}', 'get', {
+      pathParams: { id: 'a/b c' },
+    });
+    expect(fake.calls).toHaveLength(1);
+    expect(fake.calls[0].options.url).toBe('https://api.test.invalid/api/v1/cases/a%2Fb%20c');
+    expect(fake.calls[0].options.url.includes('{')).toBe(false);
+    expect(result.kind).toBe('data');
+  });
+
+  test('an unresolved path template is never dispatched', async () => {
+    const fake = platform([{ kind: 'success', status: 200, body: {} }]);
+    const transport = createTransport({ baseUrl: 'https://api.test.invalid', platform: fake });
+    const result = await transport.request('/api/v1/cases/{id}', 'get', {});
+    expect(result).toEqual({ kind: 'invalid' });
+    expect(fake.calls).toHaveLength(0);
+  });
+});
+
+describe('response status contract', () => {
+  test('a contract-undeclared 2xx status is invalid, never a declared success', async () => {
+    const fake = platform([{ kind: 'success', status: 201, body: me }]);
+    const transport = createTransport({ baseUrl: 'https://api.test.invalid', platform: fake });
+    await expect(transport.request('/api/v1/me', 'get')).resolves.toEqual({ kind: 'invalid' });
+  });
+
+  test('a contract-undeclared error status is invalid, never a declared error', async () => {
+    const fake = platform([{ kind: 'success', status: 500, body: { code: 'INTERNAL', message: 'x' } }]);
+    const transport = createTransport({ baseUrl: 'https://api.test.invalid', platform: fake });
+    await expect(transport.request('/api/v1/me', 'get')).resolves.toEqual({ kind: 'invalid' });
+  });
+
+  test('an empty 200 response body is invalid', async () => {
+    const fake = {
+      request(options) {
+        queueMicrotask(() => options.success({ statusCode: 200, data: '', header: {} }));
+        return { abort() {} };
+      },
+    };
+    const transport = createTransport({ baseUrl: 'https://api.test.invalid', platform: fake });
+    await expect(transport.request('/api/v1/me', 'get')).resolves.toEqual({ kind: 'invalid' });
   });
 });

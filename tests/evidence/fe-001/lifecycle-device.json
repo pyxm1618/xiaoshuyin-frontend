@@ -1,7 +1,7 @@
 {
   "type": "device",
   "result": "PASS",
-  "reference": "T009 real-device lifecycle matrix of the final FE-001 candidate transport executed through the isolated lifecycle probe page on an actual iPhone under WeChat DevTools 真机调试 (LAN) against the existing isolated local probe server, with server-side peer/UA observation: 7/7 probe cases PASS covering transport data 200, HTTP 401 error typing, network failure, bounded timeout with late success isolation, owner-end cancellation with late success isolation, timeout with late HTTP error isolation, and single terminal settlement.",
+  "reference": "T009 real-device lifecycle matrix of the remediation-candidate transport via the isolated lifecycle probe on the actual iPhone under 真机调试 (LAN): 7/7 PASS. Late-callback isolation strengthened this round: for the timeout, owner-end and timeout+late-HTTP cases the real platform delivered a late FAIL (lateFail=1) that was suppressed — lateSuccess=0, the settled result stayed timeout/cancelled, and for owner-end the owner was inactive. This is not merely \"no late success observed\".",
   "base": "06f881279bde1bf8085ea1c00b0875d737558ec6",
   "candidateFiles": {
     "apps/miniprogram/app.json": "c05bc296db42c1ec69c3531ce14b9368cfdedc62438bf5caea5f6a1426aa0d52",
@@ -22,21 +22,25 @@
     "apps/miniprogram/probes/chunks/index.wxml": "0e4b8c6c1768b1d551d343f8ba3f94413085d546fc68be829f38135be4037245",
     "apps/miniprogram/probes/chunks/index.wxss": "bc95fb08cc0f3708932feb266d3f88281ecc8b18ff6483190766bdfa6d860429",
     "apps/miniprogram/probes/lifecycle/index.json": "e9855c008134217b13856fca019c551a06b64f00ced1a60e40de117f67f4ca8c",
-    "apps/miniprogram/probes/lifecycle/index.ts": "fa79a0cff2e60df697ae96d7a450ba962ea2b960385c3635a87e456970955b15",
+    "apps/miniprogram/probes/lifecycle/index.ts": "a5586b30c176ddd65cd51c556434afbe989376b00bc64616387b5eed9778d45a",
     "apps/miniprogram/probes/lifecycle/index.wxml": "dc87d90d7922a9d314e7d8591a57fe534cdc80b5a7c3df25e8bbc354120080af",
     "apps/miniprogram/probes/lifecycle/index.wxss": "bc95fb08cc0f3708932feb266d3f88281ecc8b18ff6483190766bdfa6d860429",
     "apps/miniprogram/probes/runtime/index.json": "e9855c008134217b13856fca019c551a06b64f00ced1a60e40de117f67f4ca8c",
-    "apps/miniprogram/probes/runtime/index.ts": "bbc67f0a28f45851a3fe16d4a5e73bd1c88ea6e5a12598b4326cf31b0398aad5",
+    "apps/miniprogram/probes/runtime/index.ts": "74e3dda406e1f70624d869f0e925d02e495de1e48ad1bc710636ef013513d0d8",
     "apps/miniprogram/probes/runtime/index.wxml": "f9e31920b23d30881d9ef73edf5ef0c4fd393b8ac80b7a6dcd4a683ae2e2245c",
     "apps/miniprogram/probes/runtime/index.wxss": "bc95fb08cc0f3708932feb266d3f88281ecc8b18ff6483190766bdfa6d860429",
-    "apps/miniprogram/transport/index.ts": "ba3b5e20f9a864636e43000fa6bb81f3e0f293fd6d35d52b59077d9be4b53c7a",
+    "apps/miniprogram/probes/runtime/settlement.ts": "60760997614969a6c9967726f9ded512973cc33c2659884bd1c29928f8e4fd77",
+    "apps/miniprogram/transport/contract-statuses.ts": "214159285f7eeb3ea12462d9430fad5d1b709cd2fde56bb066cce333f90ed992",
+    "apps/miniprogram/transport/index.ts": "38acd4304abc94e767427ed6e739f3f9e2d8ab3395cb112e0e050435353c4b2f",
     "apps/miniprogram/transport/lifecycle.ts": "9a8c249c75cd4752e67f5b543e94a24ccc290f498215de45a6054bbef73bcf7e",
     "bun.lock": "8e29d23de8e791dd8725d03a1060cb931ffeafac0c8dec36faeead1850ab2dc2",
     "package.json": "a82c9c1d93159bd3fedd72f7c36c7a18515407246cf80e5177f6dcd5f9fa20d0",
     "project.config.json": "dda7e2104ef80e20c9ee1cd2aaa37f7ea27dafc13445401d7c704f25d7126504",
-    "tests/fe-001/contract.test.mjs": "1f281c4ed8b7c7f394b36eddae9172aac26089a932caa1b9486a510c97ac1324",
+    "tests/fe-001/contract.test.mjs": "55455b69d0297285c2aebf2977189aca95feca24b7a3fb86c70e876308890681",
     "tests/fe-001/contract.types.ts": "9887aa41d7eef39374bbb0a52d921aeda2b3d7fd11bf4c9aa69aa84629796512",
     "tests/fe-001/lifecycle.test.mjs": "37743f26234f34aa91b7ae8a07e242efffd69915c2753c10100e92d9e25e12d8",
+    "tests/fe-001/pathparams.types.ts": "7ef3961de21b5c68ab1750a048204e729d46ac2ced0d769313590b0c4c55e867",
+    "tests/fe-001/probe-runtime-settlement.test.mjs": "4b0c263a71dafc21a0a18efd9c341821ca65faab87f5ec28308180ed1784bc60",
     "tests/fe-001/probe-server.mjs": "663eafc9335f6b3f09408fe35389acef6c1ae7514d5037da4a90bc6aeff0b67f",
     "tests/fe-001/probe.test.mjs": "d6be051caa95eb4608225db0036170f280e2833aec42c8a35c31ff41fcbd3074"
   },
@@ -47,58 +51,54 @@
       "sha256": "e1f3824acb9e5ca308fd0f403881c4ccbc0ad12731dad08458b0a2d042257184"
     }
   ],
-  "observedAt": "2026-11-28T08:17:23Z",
-  "environment": "Device: iPhone 16 (iPhone17,3), iOS 26.6.2, WeChat 8.0.80; runtime base library SDK 3.18.1 read in-app via wx.getAppBaseInfo().SDKVersion. Runtime path: WeChat DevTools cask 2.02.2609250 (app build 36.6.0) 真机调试 over LAN, not the Simulator. Probe server: Node 26.13.0 on macOS 26.6.2 arm64 listening on http://192.168.2.135:8791 (all interfaces), logging the peer address and User-Agent; phone peer 192.168.2.212, UA MicroMessenger/8.0.80 NetType/WIFI. AppID wx746a39363f67ae95. Isolated technical probe only: no backend, production service, real family data, or production credentials involved. The lifecycle probe called the existing isolated probe endpoints only (/probe-mode, synthetic /api/v1/me with synthetic UUID account/person identities, /ok-style responses); the probe bearer token was a synthetic placeholder sent only to this local probe server and is redacted as \"Bearer <redacted>\" in the server log. The retained server log also contains an earlier IDE Simulator pre-run at 08:13 (platform=devtools, model iPhone 12/13 (Pro), passed 4/7) kept for traceability; it is NOT used as device evidence. Device acceptance below is the 08:17 run from peer 192.168.2.212.",
+  "observedAt": "2026-11-29T01:04:36Z",
+  "environment": "Device: iPhone 16 (iPhone17,3), iOS 27.2.1, WeChat 8.0.80; runtime base library SDK 3.18.1 read in-app via wx.getAppBaseInfo().SDKVersion. Runtime path: WeChat DevTools cask 2.02.2609250 (app build 36.6.0) 真机调试 (real device) over LAN, not the Simulator. Probe server: Node 26.13.0 on macOS 26.6.2 arm64 at http://192.168.2.135:8791 (all interfaces); phone peer 192.168.2.212, UA MicroMessenger/8.0.80 NetType/WIFI. AppID wx746a39363f67ae95. Isolated technical probe only: no production service, real family data or production credentials involved. Bounded-remediation round (2026-11-29) on the Audit 2 remediation candidate.",
   "operations": [
     {
-      "action": "Open the lifecycle probe page on the phone and run the transport data 200 case",
-      "expected": "The typed transport returns kind=data with status 200 through the generated MeResponse contract, one success and no fail/abort",
-      "actual": "PASS kind=data status=200 success=1 fail=0 abort=0; the phone session (peer 192.168.2.212) requested /probe-mode then /api/v1/me"
+      "action": "Run the transport data 200 case",
+      "expected": "kind=data status 200 through the generated MeResponse contract; one success, no fail/abort",
+      "actual": "PASS kind=data status=200 success=1 fail=0 abort=0"
     },
     {
       "action": "Run the transport HTTP 401 case",
-      "expected": "A 401 is surfaced as kind=http with the generated UNAUTHENTICATED error code, not as data or a network failure",
+      "expected": "kind=http with UNAUTHENTICATED, not data/network",
       "actual": "PASS kind=http status=401 code=UNAUTHENTICATED abort=0"
     },
     {
-      "action": "Run the transport network failure case",
-      "expected": "A connection-layer failure is classified as kind=network with no success settlement",
+      "action": "Run the network failure case",
+      "expected": "kind=network with no success settlement",
       "actual": "PASS kind=network success=0 fail=1"
     },
     {
-      "action": "Run timeout with a delayed successful server response (probe-mode slow 2600 ms, timeout 700 ms, observation 2900 ms)",
-      "expected": "The bounded timeout settles first, the task aborts, and the late success after the timeout is suppressed",
-      "actual": "PASS kind=timeout abort=1 lateSuccess=0 lateFail=1; observation continued past the server delay"
-    },
-    {
-      "action": "Run owner-end cancellation with a delayed successful response (probe-mode slow 3200 ms, cancel at 300 ms, observation 3300 ms)",
-      "expected": "Owner cancellation ends the owner, aborts the task, and the late success writes no stale state",
-      "actual": "PASS kind=cancelled ownerActive=false abort=1 lateSuccess=0 lateFail=1"
-    },
-    {
-      "action": "Run timeout with a delayed HTTP error response (probe-mode slow-unauthorized 2600 ms, timeout 700 ms)",
-      "expected": "The timeout wins and the late HTTP 401 failure does not alter the settled result",
+      "action": "Timeout with a delayed successful response (slow 2600 ms, timeout 700 ms, observation 2900 ms)",
+      "expected": "Timeout settles first, aborts once, real late callback suppressed, no late success flips the result",
       "actual": "PASS kind=timeout abort=1 lateSuccess=0 lateFail=1"
     },
     {
-      "action": "Run the single terminal settlement case",
-      "expected": "Exactly one terminal settlement is delivered; success and fail are not both applied",
+      "action": "Owner-end cancellation with a delayed successful response (slow 3200 ms, cancel at 300 ms, observation 3300 ms)",
+      "expected": "Owner invalidated, aborts once, real late callback suppressed, owner inactive, no stale state",
+      "actual": "PASS kind=cancelled ownerActive=false abort=1 lateSuccess=0 lateFail=1"
+    },
+    {
+      "action": "Timeout with a delayed HTTP error response (slow-unauthorized 2600 ms, timeout 700 ms)",
+      "expected": "Timeout wins; the late 401 success does not alter the settled result",
+      "actual": "PASS kind=timeout abort=1 lateSuccess=0 lateFail=1"
+    },
+    {
+      "action": "Single terminal settlement case",
+      "expected": "Exactly one terminal settlement; success and fail not both applied",
       "actual": "PASS kind=data success=1 fail=0 abort=0"
     },
     {
-      "action": "Read the on-screen summary and upload it to the probe server",
-      "expected": "The phone shows 7/7 PASS with platform/model/runtime details and the server observes the upload",
-      "actual": "Phone displayed passed=7 total=7 with sdk 3.18.1, platform ios, model iPhone 16<iPhone17,3>, baseUrl http://192.168.2.135:8791 and \"results upload sent\"; the server logged POST /results from peer 192.168.2.212 with UA MicroMessenger/8.0.80 and the same PROBE-RESULTS payload"
+      "action": "Upload and display the lifecycle summary",
+      "expected": "Phone shows 7/7 and the server observes the upload",
+      "actual": "Phone displayed passed=7 total=7; server logged POST /results 7/7 from peer 192.168.2.212"
     }
   ],
   "artifacts": [
     {
-      "path": "tests/evidence/fe-001/lifecycle-device-results.jpg",
-      "sha256": "1242c1dbef647a8daefe9db6ecf646a1bbb15989ac64ec0267ea429081f3533f"
-    },
-    {
       "path": "tests/evidence/fe-001/lifecycle-device-server.log",
-      "sha256": "315b04663e4573c7d6ac19aa172a69e785a000317d187f06dd35adf70eafda36"
+      "sha256": "65270b1160db00a9c715fb8145b23b194c8fde34d4a1c1e473682950403feb88"
     }
   ],
   "defects": [],
