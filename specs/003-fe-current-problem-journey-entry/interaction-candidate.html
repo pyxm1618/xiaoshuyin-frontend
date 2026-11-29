@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>FE-003 当前问题入口 · 交互评审稿</title>
+<style>
+  :root {
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+    color: #213630;
+    background: #f3f0e8;
+    font-size: 100%;
+    line-height: 1.65;
+    --muted: #52625b;
+    --accent: #28594b;
+    --line: #d5ddd3;
+    --paper: #fffdf8;
+  }
+  *, *::before, *::after { box-sizing: border-box; }
+  body { margin: 0; }
+  main { max-inline-size: 72rem; margin-inline: auto; padding: clamp(1rem, 5vw, 4rem); }
+  h1, h2, h3, h4, p { margin: 0; }
+  h1 { font-size: clamp(2rem, 5vw, 3.35rem); line-height: 1.24; letter-spacing: -.035em; }
+  h2 { font-size: 1.55rem; line-height: 1.35; }
+  h3 { font-size: 1.15rem; line-height: 1.45; }
+  h1, h2, h3, p, dd { overflow-wrap: anywhere; }
+  .review { max-inline-size: 43rem; margin-block-end: 2.25rem; }
+  .eyebrow { color: var(--accent); margin-block-end: .6rem; font-weight: 650; font-size: .875rem; }
+  .description { margin-block-start: .85rem; color: var(--muted); }
+  .primary, .states { display: grid; gap: 1.25rem; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .sample { display: flex; flex-direction: column; min-inline-size: 0; }
+  .sample-head { margin-block-end: .7rem; }
+  .sample-head p { margin-block-start: .2rem; color: var(--muted); font-size: .9rem; }
+  .screen {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    color: #213630;
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: 1.4rem;
+    overflow: clip;
+  }
+  .appbar {
+    display: flex;
+    gap: .6rem;
+    align-items: center;
+    padding: .95rem clamp(1rem, 4vw, 1.65rem);
+    font-weight: 650;
+    border-bottom: 1px solid var(--line);
+  }
+  .screen-body { padding: clamp(1.15rem, 4vw, 1.7rem); flex: 1; }
+  .first .screen-body { background: linear-gradient(145deg, #f1f5e7 0%, #fffdf8 70%); }
+  .hero {
+    font-size: clamp(1.55rem, 4vw, 2rem);
+    line-height: 1.35;
+    letter-spacing: -.025em;
+    max-inline-size: 14em;
+    text-wrap: balance;
+  }
+  .hero + p { margin-block-start: .8rem; }
+  .context {
+    padding-inline-start: .9rem;
+    border-inline-start: .15rem solid #91aa9b;
+    margin-block: 1.25rem;
+    color: var(--muted);
+  }
+  .context strong { color: #213630; display: block; font-weight: 650; }
+  .context + .actions { margin-block-start: 1.25rem; }
+  .history { margin: 1rem 0 0; display: grid; gap: .65rem; }
+  .history > div { display: grid; gap: .4rem .65rem; grid-template-columns: max-content minmax(0, 1fr); }
+  dt { color: var(--muted); font-weight: 620; }
+  dd { margin: 0; }
+  .actions { display: flex; gap: .8rem 1rem; flex-wrap: wrap; align-items: center; margin-block-start: 1.15rem; }
+  .action, .secondary {
+    min-block-size: 2.75rem;
+    display: inline-flex;
+    align-items: center;
+    padding: .55rem .9rem;
+    border-radius: .6rem;
+    font-weight: 650;
+    line-height: 1.45;
+  }
+  .action { background: var(--accent); color: #fffdf8; }
+  .secondary { padding-inline: .15rem; color: #28594b; text-decoration: underline; text-underline-offset: .19em; }
+  .tabbar {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    border-top: 1px solid var(--line);
+    font-size: .94rem;
+    text-align: center;
+    color: var(--muted);
+  }
+  .tabbar > span { padding: .65rem .1rem; }
+  .tabbar .current { color: var(--accent); font-weight: 680; }
+  .observing { margin-block-start: .65rem; color: var(--muted); font-size: .9rem; }
+  @media (min-width: 45.01rem) { .observing { min-block-size: 3.3em; } }
+  .more { margin-block-start: clamp(2.5rem, 6vw, 3.5rem); }
+  .more h2 { margin-block-end: .75rem; }
+  .state {
+    border: 1px solid var(--line);
+    border-radius: .9rem;
+    padding: 1.1rem;
+    background: var(--paper);
+  }
+  .state p { margin-block-start: .35rem; }
+  .state .state-name { color: var(--muted); font-size: .83rem; margin: 0 0 .45rem; }
+  .state .actions { margin-block-start: .3rem; }
+  @media (max-width: 45rem) {
+    .primary, .states { grid-template-columns: minmax(0, 1fr); }
+    .primary { row-gap: 1.8rem; }
+    .review { margin-block-end: 1.65rem; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <header class="review">
+    <p class="eyebrow">FE-003 · 上游设计评审</p>
+    <h1>当前问题入口与旅程重返</h1>
+    <p class="description">静态交互候选。场景与资料为合成示例，按钮仅展示文案。设计待审批，尚未进行家长实测。界面均为评审示意。</p>
+  </header>
+
+  <div class="primary">
+    <section class="sample" aria-labelledby="first">
+      <header class="sample-head">
+        <h2 id="first">首次进入</h2>
+        <p>已确认无当前主案，且问题入口可用</p>
+      </header>
+      <article class="screen first" aria-label="首次进入界面示例">
+        <div class="appbar">小树荫</div>
+        <div class="screen-body">
+          <h3 class="hero">这次最想解决什么？</h3>
+          <p>我们可以先一起理清孩子使用手机、平板等数字设备时遇到的困扰。</p>
+          <p class="context"><strong>还说不准也可以</strong>从一件最近发生的事说起。我们先弄清当时发生了什么。</p>
+          <div class="actions">
+            <span class="action">说说最近的情况</span>
+            <span class="secondary">稍后再来</span>
+          </div>
+        </div>
+      </article>
+      <p class="observing">观察家长能否说清服务范围、下一步会聊什么，以及现在能不能先离开。</p>
+    </section>
+
+    <section class="sample" aria-labelledby="return">
+      <header class="sample-head">
+        <h2 id="return">回来继续</h2>
+        <p>当前主案、回访事实和继续入口均已获准</p>
+      </header>
+      <article class="screen" aria-label="回来继续界面示例">
+        <div class="appbar">小树荫</div>
+        <div class="screen-body">
+          <p class="eyebrow">正在了解情况</p>
+          <h3 class="hero">睡前用手机会影响入睡吗？</h3>
+          <dl class="history">
+            <div><dt>上次</dt><dd>你提到，孩子有时睡前还在用手机。</dd></div>
+            <div><dt>后来</dt><dd>你补充了昨晚关手机和上床的时间。</dd></div>
+            <div><dt>现在</dt><dd>两者的关系还没弄清。可以先补充孩子平时几点入睡。</dd></div>
+          </dl>
+          <div class="actions">
+            <span class="action">继续补充情况</span>
+            <span class="secondary">查看进展</span>
+          </div>
+        </div>
+        <div class="tabbar" aria-label="一级入口示意">
+          <span class="current">首页</span><span>进展</span><span>我的</span>
+        </div>
+      </article>
+      <p class="observing">观察家长能否说出上次到哪儿了、出现了什么变化，以及为什么现在可以继续。</p>
+    </section>
+  </div>
+
+  <section class="more" aria-labelledby="other">
+    <h2 id="other">等待、未确认与受限</h2>
+    <div class="states">
+      <article class="state">
+        <p class="state-name">已确认等待</p>
+        <h3>现在不用做新的事情</h3>
+        <p>可以先按平时的安排生活。如果后来发现入睡时间有变化，可以回来补充。</p>
+      </article>
+      <article class="state">
+        <p class="state-name">当前主案已知，下一步无法确认</p>
+        <h3>暂时无法确认下一步</h3>
+        <p>关于晚上用手机和入睡的情况，仍在了解中。你可以重新查看，或稍后回来。</p>
+        <div class="actions"><span class="secondary">重新查看</span></div>
+      </article>
+      <article class="state">
+        <p class="state-name">当前问题读取失败</p>
+        <h3>这次没能加载当前问题</h3>
+        <p>你可以重试，也可以稍后回来。</p>
+        <div class="actions"><span class="action">重试</span></div>
+      </article>
+      <article class="state">
+        <p class="state-name">当前权限明确不足</p>
+        <h3>当前账号没有查看权限</h3>
+        <p>你可以返回入口，确认登录账号和家庭。</p>
+        <div class="actions"><span class="secondary">返回入口</span></div>
+      </article>
+      <article class="state">
+        <p class="state-name">无法确认记录是否可访问</p>
+        <h3>目前无法查看这项内容</h3>
+        <p>你可以回到首页重新查看当前情况。</p>
+        <div class="actions"><span class="secondary">返回首页</span></div>
+      </article>
+    </div>
+  </section>
+</main>
+</body>
+</html>
