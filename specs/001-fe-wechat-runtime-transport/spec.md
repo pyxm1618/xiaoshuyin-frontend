@@ -77,12 +77,64 @@ Specify 基线：
 
 ### 2026-11-29 返修合同依赖
 
-[CONTRACT] POST /api/v1/auth/wechat
-[CONTRACT] POST /api/v1/cases
-[CONTRACT] GET /api/v1/identity-bindings/pending
-[CONTRACT] POST /api/v1/auth/logout
+通用 Transport 的请求、响应派生物依赖当前生成 OpenAPI 的全部 55 个 operation（298 个响应状态条目），因此 Freshness 审查覆盖上文已登记的 `GET /api/v1/me`、以下其余 54 个 operation 及其传递合同依赖。规划与实现准入核对清单与实际生成合同的覆盖一致性，相关漂移按既有流程处理。清单只记录合同生成依赖，不构成业务接入、联调、目标平台支持（含 PATCH）或发布批准。
 
-新增声明分别对应 `loginWithWechat`、`createCase`、`listPendingBindings` 的静态调用回归和 `logout` 的受控 HTTP 204 回归。以当前同源生成合同核验这些 operation、参数与传递 schema。实际隔离后端联调仍只调用 `GET /api/v1/me`。测试不发出任何真实登录、建案、绑定或登出业务操作。
+[CONTRACT] POST /api/v1/auth/wechat
+[CONTRACT] POST /api/v1/auth/logout
+[CONTRACT] GET /api/v1/staff/me
+[CONTRACT] POST /api/v1/staff/capability-grants
+[CONTRACT] POST /api/v1/staff/capability-grants/{grantId}/revoke
+[CONTRACT] POST /api/v1/families
+[CONTRACT] GET /api/v1/families/current
+[CONTRACT] POST /api/v1/families/{id}/members
+[CONTRACT] PATCH /api/v1/families/{id}/members/{personId}
+[CONTRACT] GET /api/v1/consents
+[CONTRACT] POST /api/v1/consents/{id}/revoke
+[CONTRACT] GET /api/v1/compliance/profile
+[CONTRACT] GET /api/v1/compliance/notices
+[CONTRACT] POST /api/v1/compliance/guardian-consents/requests
+[CONTRACT] POST /api/v1/compliance/guardian-consents
+[CONTRACT] POST /api/v1/cases
+[CONTRACT] GET /api/v1/cases
+[CONTRACT] POST /api/v1/cases/{id}/switch-primary
+[CONTRACT] POST /api/v1/cases/{id}/messages
+[CONTRACT] GET /api/v1/cases/{id}
+[CONTRACT] POST /api/v1/cases/{id}/participation-invites
+[CONTRACT] GET /api/v1/participation-invites/{token}
+[CONTRACT] POST /api/v1/participation-invites/{token}/accept
+[CONTRACT] POST /api/v1/participations/{id}/decline
+[CONTRACT] POST /api/v1/participations/{id}/withdraw
+[CONTRACT] GET /api/v1/participations/{id}
+[CONTRACT] POST /api/v1/identity-bindings/bootstrap
+[CONTRACT] POST /api/v1/identity-bindings/candidate-decision
+[CONTRACT] GET /api/v1/identity-bindings/status
+[CONTRACT] POST /api/v1/identity-bindings/session
+[CONTRACT] GET /api/v1/identity-bindings/pending
+[CONTRACT] POST /api/v1/identity-bindings/pairing-decision
+[CONTRACT] POST /api/v1/cases/{id}/assessments
+[CONTRACT] GET /api/v1/cases/{id}/scene
+[CONTRACT] GET /api/v1/cases/{id}/scene/nodes/{nodeCode}
+[CONTRACT] POST /api/v1/cases/{id}/scene/nodes/{nodeCode}/responses
+[CONTRACT] GET /api/v1/cases/{id}/digital-use/contract/template
+[CONTRACT] GET /api/v1/cases/{id}/digital-use/contract/examples
+[CONTRACT] GET /api/v1/cases/{id}/digital-use/contract/current
+[CONTRACT] POST /api/v1/cases/{id}/digital-use/contract/drafts
+[CONTRACT] PATCH /api/v1/cases/{id}/digital-use/contract/drafts/{version}
+[CONTRACT] POST /api/v1/cases/{id}/digital-use/contract/{version}/confirm
+[CONTRACT] POST /api/v1/cases/{id}/digital-use/contract/{version}/revise
+[CONTRACT] POST /api/v1/cases/{id}/digital-use/contract/{version}/review
+[CONTRACT] GET /api/v1/cases/{id}/digital-use/contract/faq
+[CONTRACT] POST /api/v1/cases/{id}/digital-use/roleplays
+[CONTRACT] POST /api/v1/cases/{id}/digital-use/roleplays/{sessionId}/turns
+[CONTRACT] POST /api/v1/cases/{id}/digital-use/roleplays/{sessionId}/rate
+[CONTRACT] POST /api/v1/cases/{id}/digital-use/roleplays/{sessionId}/select
+[CONTRACT] POST /api/v1/cases/{id}/goals
+[CONTRACT] GET /api/v1/cases/{id}/problem-formulations/current
+[CONTRACT] POST /api/v1/cases/{id}/problem-formulations/{version}/confirm
+[CONTRACT] POST /api/v1/cases/{id}/problem-formulations/{version}/dispute
+[CONTRACT] POST /api/v1/cases/{id}/problem-formulations/{version}/corrections
+
+返修重点回归为 `loginWithWechat` 必填正文、`createCase` 必填幂等请求头、`listPendingBindings` 必填查询参数、`logout` 的受控 HTTP 204 和 `getMe` 的受控状态、媒体与正文。真实隔离后端的验收 operation 仅 `GET /api/v1/me`。若指定隔离部署已批准使用现有合成微信登录换取短期测试凭证，可按原流程初始化合法最小权限测试身份。该准备动作只服务工程联调，凭证限于隔离环境临时使用，不证明正式微信登录、Session 或业务能力。创建 Case、绑定及登出仍只做静态或受控回归。
 
 ## Scope
 
@@ -132,7 +184,7 @@ Owner 已确定的新候选为 wx.request + thin typed transport adapter（非�
 - **合同必填请求（FR-003，AC-03）。** 在现有 Transport 入口按 method/path 从生成合同派生 path、query、header 和 JSON body 的类型与必填性。存在任一必填输入时，省略整个 options 或省略必填分组、字段均应编译失败。以锁定编译器覆盖三个审计反例：微信登录无 body、创建 Case 有合法 body 但无幂等请求头、读取待绑定列表无 `personId`。各自保留合法对照，并保留可省略 options 的合法调用与现有错误 method/path 负例。
 - **运行时协议（FR-003，AC-03、AC-04）。** 对正式 Transport 接受的每个 operation 和 status，依据同源生成 OpenAPI 判定响应媒体类型、是否有正文以及成功和错误正文的 schema，完成运行时验证后才返回有类型的结果。未声明状态、媒体类型不符、无效 JSON、缺失必填字段或字段类型不符进入明确的协议失败，既不返回成功数据，也不冒充合法 HTTP 错误。合法 HTTP 错误应保留合同状态和错误体。受控回归至少覆盖 `getMe` 的合法 200/401、200 空对象、缺账号 ID 和时间的身份 JSON、结构正确但声明 `text/plain` 的身份响应、合法媒体类型下缺字段或畸形 JSON 的 401，以及需要 JSON 的 200 空正文。覆盖 `logout` 合同允许的 204 无正文成功，调用端可识别成功且结果不携带数据；不接受带正文的 204。保留生成合同单一来源，无单独手写 DTO/schema。
 - **平台超时（FR-002、FR-004，AC-04、AC-06）。** 本地超时先结算和微信报告平台超时先结算都归为 timeout。分别回归断网、显式取消、所有者失效、HTTP 或协议失败与晚到回调；同一请求仅结算一次，终态不受之后回调影响。确定性测试覆盖两种超时时序，适用真实微信运行时复验平台故障行为。
-- **身份工程探针（FR-005，AC-05）。** 沿用指定隔离后端 `GET /api/v1/me` 与合成身份。合法凭证的 200 必须经过 Transport 合同验证并读出合同账号 ID；无凭证的 401 必须具备合同错误体且错误码为 `UNAUTHENTICATED`。受控反例复验缺字段或媒体类型错误时，探针不得显示对应 PASS、`account=undefined` 或总体通过。受控反例用于回归判定，实际隔离后端上的 200/401 仍需独立验收。
+- **身份工程探针（FR-005，AC-05）。** 沿用指定隔离后端 `GET /api/v1/me` 与合成身份，凭证来源遵循上文的隔离初始化边界。合法凭证的 200 必须经过 Transport 合同验证并读出合同账号 ID；无凭证的 401 必须具备合同错误体且错误码为 `UNAUTHENTICATED`。受控反例复验缺字段或媒体类型错误时，探针不得显示对应 PASS、`account=undefined` 或总体通过。受控反例用于回归判定，实际隔离后端上的 200/401 仍需独立验收。
 - **流式工程探针（FR-006，AC-07）。** 缓冲对照必须核验成功响应终态、实际最终有效载荷与同一受控流源预先可知的完整有效载荷相符（字节数及内容或摘要），并验证其缓冲交付特征。零字节、截断或错误内容均不得通过。切网用例须在同一请求已有数据交付后观察到目标真机实际网络变化，记录请求、变化时序及变化后继续交付或中断的可解释终态。缺实际切网证据、零 chunk 的连接关闭、单独出现失败回调或时间间隔均不足以通过。复验空缓冲和未切网的服务端关闭连接两个反例，并保留原分块、取消、切后台和中断覆盖。
 - **工程页面布局（FR-001，AC-01、AC-02）。** 启动及既有全部技术探针页面在 390 CSS px 和至少一个更窄的受支持视口中保持控件、边框及诊断区域在可用宽度内。长诊断内容可完整读取，页面无横向溢出。以 DevTools Simulator 重现 390 px 的启动按钮与后端探针输入框、按钮问题，检查修复候选及其余探针；在适用目标真机复核正常启动和实际工程页可用性，记录实际视口。此项是工程布局验收。保留普通 HTTP、真实联调、请求故障和流探针各自的目标真机验证义务；Simulator 可以验布局及受控反例，不能代替真机网络、切后台或分块观察。
 
