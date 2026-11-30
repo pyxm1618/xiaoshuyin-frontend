@@ -15,8 +15,8 @@
   header strong { color:var(--green); font-size:1.125rem; letter-spacing:.08em; }
   header span { font-size:.8125rem; color:var(--muted); }
   .intro { padding-block:1.75rem 1.5rem; background:var(--tint); }
-  .intro.entry { padding-block:1.25rem 1.1rem; }
-  .intro.entry + .content { padding-block-start:1rem; }
+  .intro.entry { padding-block:1rem .85rem; }
+  .intro.entry + .content { padding-block-start:.75rem; }
   .context { margin:0 0 .4rem; color:var(--green); font-size:.875rem; font-weight:650; }
   h1 { font:700 clamp(1.875rem,7vw,2.65rem)/1.23 "Songti SC","Noto Serif CJK SC",Georgia,serif; margin:.25rem 0 .65rem; }
   h2 { font-size:1.125rem; margin:0 0 .35rem; }
@@ -116,8 +116,8 @@
   function goalSummary(container) {
     const title = element('h2', '当前理解与观察');
     const list = goalRows([
-      ['孩子的想法', '目前还没有收到孩子的意见。'],
-      ['现在的情况', '家长说，最近在准备睡觉时一开口催促，双方就容易越说越重。'],
+      ['孩子对这次目标的看法', '孩子还未对这次目标表态。'],
+      ['现在的情况', '家长观察到，睡前提醒收手机时，双方容易越说越重。'],
       ['想看到的变化', '睡前的提醒说得下去，遇到分歧时能先停一停。'],
       ['怎样观察', '接下来三个晚上，家长留意双方是否越说越重，分歧后能不能停下来。'],
       ['要守住的条件', '孩子需要和老师或同学沟通作业时，可以照常用手机。若争执越来越激烈，就先停下来，等双方平静后再谈。']
@@ -125,13 +125,13 @@
     container.append(title, list);
   }
 
-  const defaultGoal = { title:'睡前少吵一架', intro:'摩擦常从睡前催促开始。先从家长的开口方式试起，其他关心的事情留在原来的理解里。' };
+  const defaultGoal = { title:'睡前少吵一架', intro:'争执出现在睡前提醒收手机时。先从家长的开口方式试起，其他关心的事仍留在当前理解里。' };
   const scenarios = {
     understanding: {
       context:'当前理解 · 交接演示', entry:true,
       title:'睡前为什么容易吵起来',
-      intro:'家长说，睡前一催，双方就容易越说越重。先试家长能改变的开口方式，其他关心的事仍留在这里。',
-      message:['当前理解已确认', '孩子还没表态。你可以继续设定目标。'],
+      intro:'睡前提醒收手机时有过争执，先试家长的开口方式。',
+      message:['家长已确认当前理解', '孩子分享的睡眠观察也纳入了当前理解。晚睡几次、是否与收手机有关，仍待核对。'],
       positive:true, actions:() => [
         ['看看先改变什么', () => show(goalReturn)],
         [goalReturn === 'edited' ? '不保存，返回进展' : '返回进展', () => leaveToProgress('understanding')]
