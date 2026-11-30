@@ -48,6 +48,17 @@ TypeScript 从仓库根 `tsconfig.json` 执行检查。配置直接声明检查�
 
 门禁核对附件路径、扩展名与摘要，并检查图片文件头或视频容器结构是否与媒体后缀一致。MP4 和 QuickTime 共用容器结构，门禁按偏移读取容器头并跳过媒体负载，兼容分片 MP4 及早期没有文件类型原子的文件。Audit 2 必须对最终 Exact Head 检查媒体是否可读取、是否记录当轮真实操作，并逐项复核适用交互和冻结设计、五个质量维度、关键体验时刻、独立一票否决、Signature Experience、Reality First 与 Growth World 删除测试。历史记录按原候选保留；验收新候选时重新取得适用证据。
 
+## FE-001 T023 单独提交真机验收
+
+当 T019 已在主分支完成，而且只剩 FE-001 T023 的真实切网验收时，可使用 `kind: evidence-only-t023`。候选仅提交冻结 T023 的勾选、新的 `tests/evidence/fe-001/correction-2026-11-29/chunk-device.json` 与同目录当轮附件，以及新的 Change Binding 和 Task Evidence。Task Evidence 使用现有的冻结行摘要和完整路径绑定。仅提交结构和正文空白的占位证据不能通过。
+
+- `base` 使用当前仓库 `main` 的完整 SHA。`candidateFiles` 为 `{}`。`buildInputs` 精确列出该主分支的整个 Git `apps/miniprogram/` 文件树、`project.config.json`、`package.json`、`bun.lock`、`.node-version`、`tsconfig.json`、锁定的两份 `packages/generated/` 合同和 `.specify/contract-source.json`，以及隔离流源 `tests/fe-001/probe-server.mjs`，按路径记录文件 SHA-256。门禁从 Git 树和项目入口核对完整覆盖、所有权及字节。其他 Slice 的受管文件进入该应用树后也须纳入。工程版本或输入变化后按实际观察重新核对适用性。
+- `deviceRun` 记录 `platform`、`model`、`os`、`wechat`、`sdk`、`devTools` 和 `build: clean-preview`。从固定 Git 树和锁定依赖编译，排除本地私有配置、诊断插桩和额外输入。在 `fixture` 写批准的隔离流源 `source`、实际部署与 fixture 版本的脱敏 `identity`、批准记录 `approval`。`media` 列当轮媒体路径并与 `artifacts` 一致。既有媒体不可重命名充作本轮媒体。沿用正式验收对来源、Authority、操作、缺陷和未验证项的要求，`design` 包含 V1 技术设计 §18.4。
+- 同请求记录 `requestId`、`initialNetwork`、`chunkCount`、`firstMs`、`lastMs`、`bytes`、`expectedBytes`、`change`、`terminalMs`、`terminal`、`payloadMatches` 和 `partialMatches`。时序使用探针的请求内毫秒值。`change` 含相同 `requestId`、真实来源 `wx.onNetworkStatusChange` 或 `wx.getNetworkType`、`from`、`to` 和实际 `atMs`。采样还含 `sampledFromMs`，核对首块之后的调用和既有回执时限。初始网络若与变化前状态不同，记录同请求在首块或之前实际观察到的原生 `priorChange`（同样的事件字段）。必须真出现变化后的正确交付及 HTTP 200 完整负载，或有正确部分负载并观察到独立 `offline` 失败终态。
+- `deviceRun.cases` 覆盖 `chunked`、`buffered`、`cancelled`、`background`、`disconnected`。每项记录 `result: PASS`、实际 `requestId` 与 `source: current` 或 `source: baseline`。沿用先前五项时，在 `caseArchive` 提供主分支已提交的 `candidate-<sourceHead 前八位>/device/t023-partial.txt` 的 `path`、`sha256`、原实际构建的 `sourceHead` 和 `applicability`。门禁核对归档中的实际任务、请求结果、原媒体摘要与构建输入。历史构建须保留在主分支祖先链。门禁仅对 `4ecda529` 的 `apps/miniprogram/probes/chunks/stream.ts` 接受已知的一对采样变更前后摘要，独立 Audit 2 复核该差异及其余五项的适用性。源提交或构建输入不再适用时，用当前构建重新实测。
+
+机器门禁核对摘要、媒体格式和时序字段的一致性。取得当轮真机证据后才能勾选并提交 T023。独立 Audit 2 在当前 Exact Head 阅读实际媒体和原始观察，核实目标真机、构建、批准的隔离流源、预期字节与负载、请求关联、时间关系及归档适用性。正式 CI 与独立审计均通过后，由 Owner 决定合并。
+
 ## 上游依赖与开发阻断
 
 以下交接项以审核时的后端 `2c07764a` 和前端 `f2060094` 为依据。2026-11-29 复核时，上游 #159、#161、#164 仍为提案。U01/U02 的上游准备规划、受限实现与证据已分别通过 #176、#180、#181 合入。前端已同步后端 `cb77a57b` 的正式生成合同，并续期 FE-001 的规划准入。后续依赖按适用 Slice 核验。 [前端同步 #28](https://github.com/pyxm1618/xiaoshuyin-frontend/pull/28) · [U01–U20 完整登记](../Docs/frontend/engineering/前后端合同与集成规范.md#u01u20-后端依赖与合同缺口登记)
