@@ -67,7 +67,7 @@
 [CONTRACT] GAP: U06 真实生成和 AI run 的流式/current 恢复职责未在生成合同列出。Phase 2 确定性交接和 Phase 3 AI 生成须分别取得目标环境证据，流或回访恢复前不得显示假草案、假流或假恢复。
 [CONTRACT] GAP: U06 一句口语更正或补充无法直接表达为现有 `changes`；尚需真实的证据更正/补充入口及其对重新判断和完整新版本的权威承接，或显式缩小为服务已承载的结构化编辑。
 [CONTRACT] GAP: evidence 引用和 formulation 层 `reviewState` 可列证；四个直接 operation 没有提供逐条可展示来源正文/确认出处及全部关联对象受影响清单。仅展示当前主体获准读取且传递依赖可验证的投影。环境若无法安全证明分歧双方可见、依据的版本/来源、或相关对象复核范围，完整场景保持阻断。
-[CONTRACT] GAP: GET 的 current 可空。正式合同将 null 表述为无当前版本，后端 [#179](https://github.com/pyxm1618/xiaoshuyin/pull/179) 仍开放，所查 head `9e5fe7e2f30dcbe7f4a0e213dda11567a5cf1fef` 属候选；受众过滤的候选设计使用相同形状折叠不可披露。两者均使用中性不可显示反馈，不对调用方确认对象存在或原因；细分状态需先获批准并具备安全的 viewer-scoped 信号。
+[CONTRACT] GAP: GET 的 current 可空。正式合同将 null 表述为无当前版本。后端 [#179](https://github.com/pyxm1618/xiaoshuyin/pull/179) 已核的历史候选 `9e5fe7e2f30dcbe7f4a0e213dda11567a5cf1fef` 使用相同形状处理不可披露。两者均使用中性不可显示反馈，不对调用方确认对象存在或原因。细分状态需先获批准并具备安全的 viewer-scoped 信号。当前上游状态见 [上游请求](upstream-request.md)。
 [CONTRACT] GAP: 四项 U06 直接 operation 未提供逐段文本来源、生成或实质改写标识及其与获准当前版本的绑定。不能从当前 Scene、AI 服务身份、文本内容或状态推断来源和标识。
 [CONTRACT] GAP: 用户侧主动重判、特定 case 的历史版本阅读及已确认后更正所需职责超出四个直接 operation。这里可表达服务已提供的重判条件、复核状态和允许入口，不能因本候选新增产品路径。
 

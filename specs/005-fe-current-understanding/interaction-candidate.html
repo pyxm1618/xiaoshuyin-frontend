@@ -69,6 +69,7 @@ let draftText = "";
 let exampleBack = null;
 let note = "";
 let reReadReason = "";
+let progressMessage = "";
 let readGeneration = 0;
 let unresolved = false;
 const nav = '<div class="trail"><button class="link" data-action="exit">返回进展</button><span aria-hidden="true">/</span><span>先弄清楚发生了什么</span></div>';
@@ -156,13 +157,19 @@ function renderVisibleReviewItems() {
   });
   container.append(section);
 }
+function renderProgress() {
+  const checking = screen === "progress-loading";
+  const message = checking ? '<p>正在查看进展。</p>' : progressMessage || '<p>你可以按自己的节奏回来看看。</p>';
+  const action = checking ? button("exit","取消查看","minor") : button("progress-recheck","重新查看进展","strong");
+  return '<section class="panel screen" tabindex="-1"><h1>进展</h1>' + message + '<div class="actions">' + action + '</div></section>';
+}
 function render() {
   if (screen === "read") {
     staleFault.disabled = view.formulation.corrected === true;
     main.innerHTML = renderRead();
     renderVisibleReviewItems();
   }
-  if (screen === "exit") main.innerHTML = '<section class="panel screen" tabindex="-1"><h1>进展</h1><p>你可以按自己的节奏回来看看。</p><div class="actions">' + button("return","重读当前问题理解","strong") + '</div></section>';
+  if (screen === "progress" || screen === "progress-loading") main.innerHTML = renderProgress();
   if (screen === "edit") {
     main.innerHTML = renderEdit();
     document.querySelector("#response-text").value = draftText;
@@ -184,20 +191,32 @@ function endEditingContext() {
   exampleBack = null;
   note = "";
   reReadReason = "";
+  progressMessage = "";
   status("");
 }
 function showBlock(reason) { reReadReason = reason; screen = "blocked"; render(); }
-function reload() {
+function reload(fromProgress = false) {
   const read = ++readGeneration;
   const reply = fixture;
   reReadReason = "";
   status("");
-  screen = "loading";
+  const loadingScreen = fromProgress ? "progress-loading" : "loading";
+  screen = loadingScreen;
   render();
   const fail = fault.value === "offline";
   if (fail) fault.value = "normal";
   setTimeout(() => {
-    if (read !== readGeneration || screen !== "loading") return;
+    if (read !== readGeneration || screen !== loadingScreen) return;
+    if (fromProgress && (fail || !reply.formulation.version)) {
+      progressMessage = fail
+        ? '<p>这次没有收到结果，当前进展还不能核实。你可以重试。</p>'
+        : reply.formulation.lifecycle === "paused"
+          ? '<h2>普通处理已暂停</h2><p>此合成样例没有可展示的安全指引。</p>'
+          : '<p>目前无法显示进展详情。你可以稍后再查看。</p>';
+      screen = "progress";
+      render();
+      return;
+    }
     if (fail) { showBlock("这次重读没有收到结果。当前版本和处理结果还不能确认。"); return; }
     view = reply;
     screen = "read";
@@ -258,9 +277,20 @@ document.addEventListener("click", event => {
   const trigger = event.target.closest("[data-action]");
   if (!trigger) return;
   const action = trigger.dataset.action;
-  if (action === "fixture") { readGeneration++; endEditingContext(); fixture = scenes[trigger.dataset.value]; view = fixture; fault.value = "normal"; unresolved = false; screen = "read"; render(); return; }
-  if (action === "reload" || action === "return") { note = screen === "blocked" ? note : ""; reload(); return; }
-  if (action === "exit" || action === "later") { readGeneration++; endEditingContext(); screen = "exit"; render(); return; }
+  if (action === "fixture") {
+    readGeneration++;
+    endEditingContext();
+    fixture = scenes[trigger.dataset.value];
+    view = fixture;
+    fault.value = "normal";
+    unresolved = false;
+    screen = screen === "progress" || screen === "progress-loading" ? "progress" : "read";
+    render();
+    return;
+  }
+  if (action === "reload") { note = screen === "blocked" ? note : ""; reload(); return; }
+  if (action === "progress-recheck") { reload(true); return; }
+  if (action === "exit" || action === "later") { readGeneration++; endEditingContext(); screen = "progress"; render(); return; }
   if (action === "cancel") { endEditingContext(); screen = "read"; render(); return; }
   if (action === "correct" || action === "supplement" || action === "disagree") { endEditingContext(); edit = action; screen = "edit"; render(); return; }
   if (action === "edit-draft") { screen = "edit"; render(); document.querySelector("#response-text").focus(); return; }
