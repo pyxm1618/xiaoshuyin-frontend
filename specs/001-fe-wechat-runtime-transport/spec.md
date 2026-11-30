@@ -98,6 +98,7 @@ Specify 基线：
 [CONTRACT] GET /api/v1/cases
 [CONTRACT] POST /api/v1/cases/{id}/switch-primary
 [CONTRACT] POST /api/v1/cases/{id}/messages
+[CONTRACT] GET /api/v1/cases/{id}/messages/initial-statement-receipt
 [CONTRACT] GET /api/v1/cases/{id}
 [CONTRACT] POST /api/v1/cases/{id}/participation-invites
 [CONTRACT] GET /api/v1/participation-invites/{token}
@@ -261,3 +262,7 @@ Specify / Clarify：FR-001–FR-007、AC-01–AC-09 的原验收义务保持，�
 
 - **T021。** 组合证据须同时包含当前适用构建的真机原生回调、实际超时、显式取消、Owner 失效及单次结算，以及经正式 Transport 回调路径的确定性竞争证据。分别验证显式取消、本地超时、Owner 失效后的晚到成功和非取消型失败，覆盖平台先超时分类及适用资源清理。终态不可改写，失效请求不得产生过期状态写入。确定性证据与真机观察分别标注。实际视口、工程页可用性和适用性能测量须记录构建、启动和缓存条件，不设新增性能阈值。
 - **T023。** 必须在同一实际真机请求中确认初始网络、首个有效 Chunk、首块后且终态前真实观测的状态改变、变化后正确数据交付或具有正确部分数据的可解释离线失败，以及实际终态与同轮媒体。微信原生网络事件与微信运行时有界状态采样均可作为变化来源。未知、过期、跨请求、终态后或模拟状态无效；仅服务端断流、手机操作或网络图标不足以通过。真实变化未观察到时保持 NOT VERIFIED。
+
+## 2026-11-30 生成合同同步
+
+后端 #240、#246 对应当前锁定的同源生成合同。通用 Transport 覆盖 56 条路径、57 个操作和 311 个响应槽，其中 310 个为 JSON，唯一无正文响应仍为 logout 204。新增的首份陈述回执读取也纳入完整合同闭包。已完成 T016 的历史数量和证据按当时快照保留。
