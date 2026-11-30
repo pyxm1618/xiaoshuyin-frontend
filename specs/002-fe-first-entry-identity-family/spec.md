@@ -175,6 +175,12 @@ getOwnComplianceProfile 仅读本人。listComplianceNotices 提供正式版本�
 | FR-11 | 已知邀请入口隔离；未绑定时对外结果不可用于枚举孩子、账号或绑定状态，不回退普通登录、不建立第二个 Person 或普通会话。 |
 | FR-12 | 仅在服务端证实当前有效主体属于正式批准受众、已具备最小家庭与适用 Person 事实、当前部署开放且适用授权与交接资格成立时提示可继续。任一前提未知、失败或无权时说明可公开的限制和下一步。 |
 
+### FE-003 交接候选接口
+
+[#33 当前候选](https://github.com/pyxm1618/xiaoshuyin-frontend/blob/4e772a8d5fb5d9d0756f633aecb025e8bbd97334/specs/003-fe-current-problem-journey-entry/spec.md) 的 J01、FR-01 和 AC-01 与 FR-12/AC-17 对齐。交接所需的是经服务端确认的当前主体、当前家庭、适用且获准的 Person 关联及当前交接资格，后者须覆盖环境开放、受众和适用用途授权。优先使用稳定标识和服务端判定结果。当前候选未确立另行读取姓名、生日、花名册或其他孩子档案字段的需要；具体最小字段和合同仍须随 G02/G04 确认。
+
+重新打开、恢复会话、切换主体或当前家庭变化时，应重新核实当前资格，并使旧交接上下文失效。若不能确认，保留已核实且可公开的状态，提供受支持的复查或返回路径，不进入 FE-003 的正向旅程。本人资料、当前家庭摘要及同意管理投影均须按各自用途消费，不拼装为交接资格；FE-002 交接不写入 Case。
+
 ## Non-goals
 
 后续工作线承接 FE-003 的问题入口与 Case、Assessment、Triage，FE-010 的邀请确认、配对与孩子参与，FE-015 或相应权利 Slice 的完整家庭管理、历史及数据权利。具体归属以其正式 Spec 为准。最小建档使用获准创建合同；已列出的 `PATCH /api/v1/families/{id}/members/{personId}` 本轮不作依赖。若设计要求更正已持久化资料，需复核 PATCH 的权限和真实业务表现。客户端只投影服务端事实；通用注册或会话框架、客户端领域状态机和场景资格判定均在范围外。
@@ -221,6 +227,6 @@ getOwnComplianceProfile 仅读本人。listComplianceNotices 提供正式版本�
 
 1. **Phase A 规划草稿。** 以 Step 1–3 与现行合同审阅 FR-01～12 和 AC-01～17。可澄清现有事实、设计不可用分支并准备隔离验证。两仓当前没有适用的正式 Step 4。
 2. **完整范围冻结。** G02/G04 先取得足以确定本期正向或阻断结果的上游决定及适用合同，相关变更经独立同步与影响评估。局部 Step 4 只覆盖本 Slice，须包含首次进入、登录、隐私与同意、家庭和年龄、返回与异常、邀请边界和交接，明确关键状态与尺寸。设计经后端主仓批准冻结后，前端先独立登记 Authority Unit 与冻结决定，再同步并引用原文。T007 和目标真机是实测条件，需求澄清与设计可以并行。
-3. **实现和交付。** 正式 Spec 报告合同 GAP 时，治理门禁阻断整个 Slice 的实现。Spec 冻结后由 Plan AI 2 做独立的规划与 Audit 1。规划与 Ownership 合入并完成准入后，才可由 Owner 授权实现。现行自动验证仅接入 FE-001 测试；FE-002 测试接入须经独立治理审查并保留 FE-001 覆盖。适用验收、当前 Head 的 CI 和独立 Audit 2 满足后由 Owner 决定合并。真实家庭开放另需目标环境及合规批准。 [当前测试验证入口](https://github.com/pyxm1618/xiaoshuyin-frontend/blob/c707f952ed8d4a5bfcec562d414c23145ec66bdd/scripts/verify-all.mjs#L13-L55)
+3. **实现和交付。** 正式 Spec 报告合同 GAP 时，治理门禁阻断整个 Slice 的实现。Spec 冻结后由 Plan AI 2 做独立的规划与 Audit 1。规划与 Ownership 合入并完成准入后，才可由 Owner 授权实现。已合入的 [#31](https://github.com/pyxm1618/xiaoshuyin-frontend/pull/31) 提供 FE-002 Vitest 入口并保留 FE-001 覆盖。正式开发阶段在该入口添加当前候选的实际场景测试，按适用范围记录执行结果。适用验收、当前 Head 的 CI 和独立 Audit 2 满足后由 Owner 决定合并。真实家庭开放另需目标环境及合规批准。 [当前测试验证入口](https://github.com/pyxm1618/xiaoshuyin-frontend/blob/71d6cbf12976640b9276d9d11dc87e639bd2472c/scripts/verify-all.mjs#L67-L105)
 
 [Step 3 屏幕架构](https://github.com/pyxm1618/xiaoshuyin/blob/b3a056c19b8da28f04a4c6d726d4e433ed871929/Docs/frontend/screens/V1页面与屏幕架构.md#L552-L578) · [Authority Registry](https://github.com/pyxm1618/xiaoshuyin-frontend/blob/c707f952ed8d4a5bfcec562d414c23145ec66bdd/.specify/authority-unit-registry.json) · [四 AI 流程](https://github.com/pyxm1618/xiaoshuyin-frontend/blob/c707f952ed8d4a5bfcec562d414c23145ec66bdd/Docs/frontend/engineering/V1前端开发与验收规范.md#L9-L24) · [当前实现门禁](https://github.com/pyxm1618/xiaoshuyin-frontend/blob/c707f952ed8d4a5bfcec562d414c23145ec66bdd/scripts/governance.mjs#L388-L400)
