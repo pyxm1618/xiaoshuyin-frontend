@@ -1,0 +1,95 @@
+{
+  "type": "device",
+  "result": "PASS",
+  "base": "a6badd8b837c7f5500201afe363dee1f88d5638e",
+  "reference": "Revised T021 combined evidence under merged plan #36 and traceable device readbacks in #29 handoff",
+  "sourceHead": "4ecda529bb062fece31c87a1160b4c8fdce5ac0f",
+  "diagnosticBase": "5b19c928d3d5ec2cc478f39709df403a9e7a1d3f",
+  "candidateFiles": {
+    "apps/miniprogram/app.wxss": "f7f40e29fce7c8cfe1e506d0f15bfb9eaf24ca4d40c55471d924575c7a05b051",
+    "apps/miniprogram/pages/bootstrap/index.wxml": "b5e2de0968a229f5befc117eb39fb7462099e5e64860e783d427fc0d2f95dda2",
+    "apps/miniprogram/pages/bootstrap/index.wxss": "7b538a5696b3f77c7c09ca658949b944e5cd8af4214af6b5bde67a88e9c1a7cd",
+    "apps/miniprogram/probes/backend/index.ts": "9254b58f13776d1914d6b41f672c9fb51a6b8926d7630616cfea461ff0b44124",
+    "apps/miniprogram/probes/chunks/fixture.ts": "c9fda9b02138576d88e6c46ed5a10dd70c0c37f7a45105951cfaa58f1e3955a4",
+    "apps/miniprogram/probes/chunks/index.ts": "0aa90e0015a39a60869577d5540d7396881441a7ce6ff92fa753c9085e43486c",
+    "apps/miniprogram/probes/chunks/index.wxml": "18b73fda2b46d8ae1c5a06bcafaa2a09cbe4879a7c0bdeab85e05dbc3740b2b3",
+    "apps/miniprogram/probes/chunks/stream.ts": "68c554ab6ac4dd7a74cd62c24cc89bd006e8081cc12c0b50d2ed48d9796a265f",
+    "apps/miniprogram/probes/lifecycle/index.ts": "09741ac276ffb515e43d4f7e84a048a0ed63ca1a95804689fa829d2c69045990",
+    "apps/miniprogram/probes/lifecycle/index.wxml": "60d57d22227f7b2f99b3defcc5d2d21aa62a8efa419b1d48a895f064b709b9d7",
+    "apps/miniprogram/probes/runtime/index.ts": "ca4dfba9b619f8bac22019d48039305a933e7bc55b9438534e2f495773c8703d",
+    "apps/miniprogram/transport/contract-statuses.ts": "8de63b4c8cae453e99e41cd08b313c355bae06b18b17a6bca12140ad0a6c9beb",
+    "apps/miniprogram/transport/index.ts": "da731debbc3ca0b2517cb8e57ca914368665816ea6dd255ff2cd93fb3327dbaa",
+    "apps/miniprogram/transport/lifecycle.ts": "a926b1e21f33ba1d8318898648d70d3817c688a7382a76cd19fb39bc21903678",
+    "apps/miniprogram/transport/response-contract.ts": "d6548af772c88666fdc7991f23a9faa6be230146e91608d197ee134ceccd1fa3",
+    "tests/fe-001/backend-probe.test.mjs": "926c8b54def5ca7aa0595273b78c6b8d71723c07c7f54222a12a03fcabb5ed91",
+    "tests/fe-001/contract.test.mjs": "f574386dba80edabc9f863353a5e3b3ba619c413d24e90e281bb76dfdb7d796e",
+    "tests/fe-001/contract.types.ts": "800d8af7d73b401af99b89bcfac18be00d69881b466c4b7b234fab45070702fa",
+    "tests/fe-001/generate-transport-contract.mjs": "d195a2f6940f8f820cfa3649c9e89eecef794d566c7db332b62af890561bef79",
+    "tests/fe-001/lifecycle-probe.test.mjs": "24324de9515061e639096492891cef47c6a8ddabf8cc5e9bb04df4e958423372",
+    "tests/fe-001/lifecycle.test.mjs": "0f312c9937fb6be2820b5efe21563386b89588e6627d1e176e5231272842bc78",
+    "tests/fe-001/probe-runtime-settlement.test.mjs": "4f46804c3bea0823e67d1c3769e0fa6ae3c265a6c76df38cbba3b560260573d2",
+    "tests/fe-001/probe-server.mjs": "797f1c1d9bd3635f183eb4ba4c98e93644e45b39e27a919dfd5e9fc3f7e420a7",
+    "tests/fe-001/probe.test.mjs": "e2ca359b5a0a88b79a472147effc33e57056adca2191aa324f1aea703830c633",
+    "tests/fe-001/transport-contract.test.mjs": "24394fa278f26a9c36dc2aea6b3c7649168797a659c6ec10a67cbcde340c87b0"
+  },
+  "design": [
+    {
+      "unit": "FE-ENGINEERING",
+      "selector": "工具和运行环境",
+      "sha256": "e1f3824acb9e5ca308fd0f403881c4ccbc0ad12731dad08458b0a2d042257184"
+    },
+    {
+      "unit": "FE-ENGINEERING",
+      "selector": "请求、可靠性与隐私",
+      "sha256": "e1f3824acb9e5ca308fd0f403881c4ccbc0ad12731dad08458b0a2d042257184"
+    },
+    {
+      "unit": "FE-ENGINEERING",
+      "selector": "验证与性能",
+      "sha256": "e1f3824acb9e5ca308fd0f403881c4ccbc0ad12731dad08458b0a2d042257184"
+    }
+  ],
+  "observedAt": "2026-11-30T10:51:00+08:00",
+  "environment": "iPhone 16, iOS 27.2.1, WeChat SDK 3.18.1, USB DVT. Original HTTP/lifecycle source 4ecda529 and diagnostic previews based on 5b19c928. Scope of candidate native changes is the chunk probe; ordinary HTTP, native bootstrap and formal Transport remain byte-identical.",
+  "operations": [
+    {
+      "action": "Read archived device original HTTP and lifecycle observations",
+      "expected": "Real requests, bounded timeout, explicit cancellation and owner invalidation with ordered native callbacks and single settlement",
+      "actual": "HTTP 10/10; lifecycle 8/8; two timeouts, native abort acknowledgement and single settlement. Original platform late success and non-cancellation failure were unobserved."
+    },
+    {
+      "action": "Capture native viewport and startup metrics",
+      "expected": "Actual values and launch/cache conditions",
+      "actual": "393 × 754 CSS px; diagnostic appLaunch/firstRender 5015/39 and 5092/34 ms. Second preview followed a WeChat process restart with existing cache retained; cache hit not measured."
+    },
+    {
+      "action": "Run deterministic race matrix through actual Transport callback adapter",
+      "expected": "Explicit cancellation, local timeout and owner invalidation each retain original terminal on late success and non-abort failure",
+      "actual": "Both controlled callback scenarios exercised all three paths and recorded one settlement before the corresponding late callback. Abort invocation/return and cleared case timers remain part of probe behavior. This is deterministic evidence, not a platform event."
+    }
+  ],
+  "artifacts": [
+    {
+      "path": "tests/evidence/fe-001/correction-2026-11-29/iphone-16-startup-diagnostic.png",
+      "sha256": "98d178915c40a1130d9d49a031b12e4832f3fcbe7a367dbbb694685cf2f4b6d5"
+    },
+    {
+      "path": "tests/evidence/fe-001/correction-2026-11-29/iphone-16-restarted-diagnostic.png",
+      "sha256": "297d7fe072f1aac86583627cea6b438cf073015c304e79fccb21de7b49e510e0"
+    },
+    {
+      "path": "tests/evidence/fe-001/correction-2026-11-29/candidate-4ecda529/device/iphone-16-runtime-summary.png",
+      "sha256": "d6a8d0142dc38127d2089a77c09194fe43e0075ede83de995b8fb449a72e9d82"
+    },
+    {
+      "path": "tests/evidence/fe-001/correction-2026-11-29/candidate-4ecda529/device/iphone-16-lifecycle-summary.png",
+      "sha256": "838f6edadbc2d37b78b8f532889949cab012c9eb485b9c50ac2cff572d936837"
+    },
+    {
+      "path": "tests/evidence/fe-001/correction-2026-11-29/candidate-4ecda529/device/t021-partial.txt",
+      "sha256": "859e60a09ba24943dae6b0fb48799a974a1c716f0c074b8fad4884ce39b944cf"
+    }
+  ],
+  "defects": [],
+  "unverified": []
+}

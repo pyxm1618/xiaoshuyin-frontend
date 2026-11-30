@@ -1,8 +1,8 @@
 {
   "repository": "pyxm1618/xiaoshuyin-frontend",
   "feature": "001-fe-wechat-runtime-transport",
-  "base": "71d6cbf12976640b9276d9d11dc87e639bd2472c",
-  "binding": "58864c3b3450ba09047cc80fb24f8e1f726ce26103fc2ad74b6944ad8af4483c",
+  "base": "a6badd8b837c7f5500201afe363dee1f88d5638e",
+  "binding": "2648b66af4b9ce461c008cdd3b07439749f23b47a94c487f78653fb2a0146da3",
   "tasks": {
     "T015": {
       "taskDigest": "3856c8e778d3daa0c7046a6d942f9863336412bca6269ac59eefe6f8802a4c4a",
@@ -53,7 +53,8 @@
         "apps/miniprogram/probes/chunks/index.wxml",
         "apps/miniprogram/probes/chunks/stream.ts",
         "tests/fe-001/probe-server.mjs",
-        "tests/fe-001/probe.test.mjs"
+        "tests/fe-001/probe.test.mjs",
+        "tests/evidence/fe-001/correction-2026-11-29/t023-2026-11-30-sampled-offline.txt"
       ]
     },
     "T020": {
@@ -149,6 +150,20 @@
         "tests/evidence/fe-001/correction-2026-11-29/prior-9825d733/engineering.json",
         "tests/fe-001/contract.test.mjs",
         "tests/fe-001/generate-transport-contract.mjs"
+      ]
+    },
+    "T021": {
+      "taskDigest": "3a2dbee891ec6d53a1fd7dfa79f7b8e7fb451002cafd2f2b613ef618ccfbc93b",
+      "files": [
+        "tests/evidence/fe-001/correction-2026-11-29/ordinary-http-device.json",
+        "tests/evidence/fe-001/correction-2026-11-29/iphone-16-startup-diagnostic.png",
+        "tests/evidence/fe-001/correction-2026-11-29/iphone-16-restarted-diagnostic.png",
+        "tests/evidence/fe-001/correction-2026-11-29/candidate-4ecda529/device/iphone-16-runtime-summary.png",
+        "tests/evidence/fe-001/correction-2026-11-29/candidate-4ecda529/device/iphone-16-lifecycle-summary.png",
+        "tests/evidence/fe-001/correction-2026-11-29/candidate-4ecda529/device/t021-partial.txt",
+        "tests/fe-001/lifecycle-probe.test.mjs",
+        "apps/miniprogram/probes/lifecycle/index.ts",
+        "apps/miniprogram/transport/index.ts"
       ]
     }
   }

@@ -3,7 +3,7 @@ import type { ChunkReport } from '../chunk';
 import { chunkFixture, fixtureBody } from './fixture';
 
 type NetworkType = WechatMiniprogram.GetNetworkTypeSuccessCallbackResult['networkType'];
-type NetworkChange = { atMs: number; from: NetworkType; to: NetworkType };
+type NetworkChange = { atMs: number; from: NetworkType; to: NetworkType; sampledFromMs?: number };
 type Terminal =
   | { kind: 'response'; status: number }
   | { kind: 'failure'; reason: 'offline' | 'timeout' | 'abort' | 'other' }
@@ -77,23 +77,48 @@ export function startStream(base: string, options: StreamOptions): {
   let currentNetwork: NetworkType | undefined;
   let networkEventObserved = false;
   let networkChange: NetworkChange | undefined;
+  let sampleTimer: ReturnType<typeof setTimeout> | undefined;
+  let nativeNetworkRevision = 0;
   let firstDeliveryMs: number | undefined;
   const elapsed = () => Date.now() - startedAt;
   const probe = createChunkProbe(elapsed);
+
+  const observeNetworkType = (next: NetworkType, atMs: number, sampledFromMs?: number): void => {
+    const previous = currentNetwork;
+    currentNetwork = next === 'unknown' ? undefined : next;
+    if (!networkChange && initialNetwork && initialNetwork !== 'unknown' &&
+        firstDeliveryMs !== undefined && firstDeliveryMs < atMs &&
+        previous && currentNetwork && previous !== currentNetwork) {
+      networkChange = { atMs, from: previous, to: currentNetwork, ...(sampledFromMs === undefined ? {} : { sampledFromMs }) };
+    }
+  };
+
+  // Only one native query can be in flight. The existing request deadline bounds polling.
+  const scheduleNetworkSample = (): void => {
+    if (settled || networkChange) return;
+    sampleTimer = setTimeout(() => {
+      if (settled || networkChange) return;
+      const queriedAtMs = elapsed();
+      const revision = nativeNetworkRevision;
+      wx.getNetworkType({
+        success: ({ networkType }) => {
+          if (settled || networkChange || revision !== nativeNetworkRevision ||
+              elapsed() - queriedAtMs > 500 || networkType === 'unknown') return;
+          observeNetworkType(networkType, elapsed(), queriedAtMs);
+        },
+        complete: scheduleNetworkSample,
+      });
+    }, 250);
+  };
 
   // The official off-listener type also accepts a general callback result.
   const onNetwork = (event: WechatMiniprogram.GeneralCallbackResult |
     WechatMiniprogram.OnNetworkStatusChangeListenerResult): void => {
     if (settled || !('isConnected' in event) || !('networkType' in event)) return;
     networkEventObserved = true;
-    const next = event.isConnected ? event.networkType : 'none';
-    const previous = currentNetwork;
-    currentNetwork = next === 'unknown' || (event.isConnected && next === 'none') ? undefined : next;
-    const atMs = elapsed();
-    if (!networkChange && firstDeliveryMs !== undefined && firstDeliveryMs < atMs &&
-        previous && currentNetwork && previous !== currentNetwork) {
-      networkChange = { atMs, from: previous, to: currentNetwork };
-    }
+    nativeNetworkRevision += 1;
+    const next = event.isConnected && event.networkType === 'none' ? 'unknown' : event.networkType;
+    observeNetworkType(event.isConnected ? next : 'none', elapsed());
   };
 
   const onChunk = ({ data }: { data: ArrayBuffer }): void => {
@@ -107,6 +132,7 @@ export function startStream(base: string, options: StreamOptions): {
     }
     if (firstDeliveryMs === undefined) {
       firstDeliveryMs = elapsed();
+      if (options.observeNetwork) scheduleNetworkSample();
       options.onDelivery?.();
     }
   };
@@ -120,6 +146,7 @@ export function startStream(base: string, options: StreamOptions): {
     const endedAtMs = elapsed();
     if (timeout !== undefined) clearTimeout(timeout);
     if (cancelTimer !== undefined) clearTimeout(cancelTimer);
+    if (sampleTimer !== undefined) clearTimeout(sampleTimer);
     if (listening) wx.offNetworkStatusChange(onNetwork);
     task?.offChunkReceived?.(onChunk);
 

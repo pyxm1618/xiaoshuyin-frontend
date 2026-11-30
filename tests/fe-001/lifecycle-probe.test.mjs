@@ -127,3 +127,21 @@ test('explicit cancellation cannot pass if the cancel action was never invoked',
   expect(lines.get('explicit cancel')).toMatch(/^FAIL /);
   expect(lines.get('explicit cancel')).not.toContain('cancel-pressed');
 });
+
+test.each([
+  ['lateSuccess', 'lateSuccess=observed'],
+  ['lateFailure', 'lateFail=observed'],
+])('preserves all three formal Transport outcomes after %s', async (scenario, observation) => {
+  const lines = await run(await loadPage({ [scenario]: true }));
+  for (const [label, kind] of [
+    ['explicit cancel', 'cancelled'],
+    ['owner invalidation', 'cancelled'],
+    ['local timeout first', 'timeout'],
+  ]) {
+    const result = lines.get(label);
+    expect(result).toContain(`PASS kind=${kind}`);
+    expect(result).toContain(observation);
+    expect(result).toMatch(/settled-(?:cancelled|timeout).*late-native-(?:http-200|http-401|network-error)/);
+    expect(result.match(/settled-(?:cancelled|timeout|data|network)/g)).toEqual([`settled-${kind}`]);
+  }
+});

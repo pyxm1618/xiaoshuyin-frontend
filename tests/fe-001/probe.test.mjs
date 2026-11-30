@@ -91,6 +91,7 @@ function controlledPlatform(config = {}) {
   let chunkListener;
   let networkListener;
   let onNetworkType;
+  let currentNetworkType = 'wifi';
   const task = {
     onChunkReceived: vi.fn((listener) => { chunkListener = listener; }),
     offChunkReceived: vi.fn((listener) => {
@@ -107,7 +108,7 @@ function controlledPlatform(config = {}) {
     }),
     getNetworkType: vi.fn(({ success }) => {
       onNetworkType = success;
-      if (!config.deferNetworkType) success({ networkType: 'wifi' });
+      if (!config.deferNetworkType) success({ networkType: currentNetworkType });
     }),
     onNetworkStatusChange: vi.fn((listener) => { networkListener = listener; }),
     offNetworkStatusChange: vi.fn((listener) => {
@@ -121,7 +122,10 @@ function controlledPlatform(config = {}) {
     queuedNetworkEvent: () => networkListener,
     queuedChunk: () => chunkListener,
     networkType: (networkType) => onNetworkType({ networkType }),
-    network: (networkType, isConnected = networkType !== 'none') => networkListener?.({ networkType, isConnected }),
+    network: (networkType, isConnected = networkType !== 'none') => {
+      currentNetworkType = isConnected ? networkType : 'none';
+      networkListener?.({ networkType, isConnected });
+    },
     chunk: (text) => chunkListener?.({ data: new TextEncoder().encode(text).buffer }),
     succeed: (data = '', statusCode = 200) => request.success({ statusCode, data }),
     fail: (errMsg = 'request:fail connection reset by peer') => request.fail({ errMsg }),
@@ -231,6 +235,35 @@ describe('controlled chunk delivery', () => {
     platform.fail(terminal);
     expect(validatesNetworkChange(await stream.result)).toBe(pass);
     expect(platform.wx.offNetworkStatusChange).toHaveBeenCalledOnce();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  test.each([
+    ['observed offline', 'none', 10, false, true],
+    ['unknown sample', 'unknown', 10, false, false],
+    ['expired sample', 'none', 510, false, false],
+    ['superseded sample', 'none', 10, true, false],
+  ])('bounds same-request native sampling: %s', async (_label, networkType, delay, superseded, pass) => {
+    const platform = controlledPlatform();
+    let sample;
+    platform.wx.getNetworkType.mockImplementationOnce(({ success }) => success({ networkType: 'wifi' }));
+    platform.wx.getNetworkType.mockImplementation((options) => { sample = options; });
+    const stream = startStream('http://isolated.test', { ...streamOptions, observeNetwork: true });
+    vi.advanceTimersByTime(100);
+    expect(platform.wx.getNetworkType).toHaveBeenCalledTimes(1);
+    platform.chunk(fixture.slice(0, 21));
+    vi.advanceTimersByTime(250);
+    if (superseded) platform.network('wifi');
+    vi.advanceTimersByTime(delay);
+    sample.success({ networkType });
+    sample.complete();
+    vi.advanceTimersByTime(1);
+    platform.fail('request:fail network disconnected');
+    const result = await stream.result;
+    expect(validatesNetworkChange(result)).toBe(pass);
+    if (pass) expect(result.networkChange).toEqual({ from: 'wifi', to: 'none', sampledFromMs: 350, atMs: 360 });
+    sample.success({ networkType: 'none' });
+    sample.complete();
     expect(vi.getTimerCount()).toBe(0);
   });
 

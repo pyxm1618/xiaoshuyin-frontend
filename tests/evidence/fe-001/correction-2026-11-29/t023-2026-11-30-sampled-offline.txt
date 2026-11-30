@@ -1,0 +1,3 @@
+NOT VERIFIED. 2026-11-30, iPhone 16, iOS 27.2.1, controlled LAN, isolated preview based on ff63c67 with the candidate stream.ts and a single-case engineering launcher. Original full DVT frame held locally, SHA-256 ef225fbeafdaf123a8fafc7bafcc9ce1c43fe14b31d163d79c02d852f82b205d.
+Request 1796008982593-1, initial wifi, first chunk 621 ms, last chunk 6733 ms. 13 chunks, 290 B, correct partial prefix. Expected 916 B. No accepted native event or sampled state change. Local timeout at 29997 ms, no native offline failure received.
+Server UTC: accepted GET /chunks 03:23:02.502; fixture completed 40/40 for the same request ID at 03:23:22.540–541. Server completion does not establish handset delivery.
