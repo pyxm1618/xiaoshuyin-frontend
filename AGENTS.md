@@ -14,7 +14,7 @@
 
 需要修改后端拥有的产品需求、总体/技术架构、冻结体验或 API 合同时，Developer AI 必须停在最小安全点，向 Owner 提交“上游变更请求”，至少说明：所需变更、原因与证据、受影响 Authority 选择器或合同 operation、当前暂缓或阻断范围、建议方案与待决决策。只有 Owner 促成上游权威文档或合同变更，并完成独立同步与影响收敛后，前端才可继续。禁止直接修改上游 Authority、静默同步、用旧合同准入或绕过同步影响评估。
 
-Freshness 依赖判断仅覆盖仓库 Spec 已声明的 imported Authority 文件与合同 operation 及其传递组件闭包，不构成 Slice 级或条款级影响隔离；无法解析或无法证明相关性时按阻断处理。《前后端合同与集成规范》仍保留的“前置独立批准 PR”表述，须在本治理变更合入后通过最小工程 Authority 审批 PR 收敛，不得以代码或本文件单方面覆盖。
+Freshness 依赖判断仅覆盖仓库 Spec 已声明的 imported Authority 文件与合同 operation 及其传递组件闭包，不构成 Slice 级或条款级影响隔离；无法解析或无法证明相关性时按阻断处理。工程 Authority 变更按 [集成规范的审批流程](Docs/frontend/engineering/前后端合同与集成规范.md#authority-变更准入) 执行。上游待办与受阻范围见 [规格索引](specs/README.md#上游依赖与开发阻断)。
 
 ## 交付与 STOP
 
@@ -22,4 +22,4 @@ Freshness 依赖判断仅覆盖仓库 Spec 已声明的 imported Authority 文�
 
 按 FE-Slice 的范围、非目标、明确依赖、Allowed / Forbidden Paths 和真实验收执行。不扩大任务、绕过保护、降低断言、套用历史 PASS 或生成虚假结果。不要复制真实家庭数据或凭证；避免敏感日志，测试用合成数据和隔离环境。按实际范围执行工程、合同、体验、视觉、真机验收。证据随 head 变化需要重新复核。遇到未知仓库、上游冲突、缺失真实依赖、越权或无法验证时停止并报告。
 
-Frontend Engineering Bootstrap 已关闭，Engineering Foundation 已冻结；正式前端开发尚未授权。未来开发仍遵循上述四 AI 流程，Developer AI 不得完成自己的 Audit 2。
+Frontend Engineering Bootstrap 已关闭，Engineering Foundation 已冻结。已合入的 FE-001 覆盖微信小程序工程探针和请求层。后续 Slice 依各自的冻结范围、上游依赖和 Owner 授权准入，继续遵循上述四 AI 流程。Developer AI 不得完成自己的 Audit 2。
