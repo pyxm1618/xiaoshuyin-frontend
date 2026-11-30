@@ -5,12 +5,12 @@ const personId = '00000000-0000-4000-8000-000000000002';
 const createdAt = '2026-01-01T00:00:00Z';
 const me = { account: { id: accountId, createdAt, status: 'ACTIVE' }, person: { id: personId, createdAt } };
 
-async function loadPage({ lateSuccess = false, lateFailure = false, badControl = false } = {}) {
+async function loadPage({ lateSuccess = false, lateFailure = false, badControl = false, onLateCallback } = {}) {
   let page;
   let mode;
   vi.resetModules();
   vi.stubGlobal('Page', (definition) => {
-    page = { ...definition, setData(changes) { Object.assign(this.data, changes); } };
+    page = { ...definition, setData: vi.fn((changes) => Object.assign(page.data, changes)) };
   });
   vi.stubGlobal('wx', {
     request(options) {
@@ -43,8 +43,12 @@ async function loadPage({ lateSuccess = false, lateFailure = false, badControl =
         abort() {
           clearTimeout(timer);
           fail('abort');
-          if (lateSuccess) setTimeout(() => success(mode === 'slow-unauthorized' ? 401 : 200, me), 50);
-          if (lateFailure) setTimeout(() => fail('connection lost'), 50);
+          if (lateSuccess) setTimeout(() => onLateCallback
+            ? onLateCallback(page, () => success(mode === 'slow-unauthorized' ? 401 : 200, me))
+            : success(mode === 'slow-unauthorized' ? 401 : 200, me), 50);
+          if (lateFailure) setTimeout(() => onLateCallback
+            ? onLateCallback(page, () => fail('connection lost'))
+            : fail('connection lost'), 50);
         },
       };
     },
@@ -132,7 +136,23 @@ test.each([
   ['lateSuccess', 'lateSuccess=observed'],
   ['lateFailure', 'lateFail=observed'],
 ])('preserves all three formal Transport outcomes after %s', async (scenario, observation) => {
-  const lines = await run(await loadPage({ [scenario]: true }));
+  let observedCallbacks = 0;
+  const page = await loadPage({
+    [scenario]: true,
+    async onLateCallback(page, deliver) {
+      const writesBefore = page.setData.mock.calls.length;
+      const pageBefore = structuredClone(page.data);
+      deliver();
+      await Promise.resolve();
+      expect(page.setData).toHaveBeenCalledTimes(writesBefore);
+      expect(page.data).toEqual(pageBefore);
+      observedCallbacks += 1;
+    },
+  });
+  const lines = await run(page);
+  expect(observedCallbacks).toBe(3);
+  expect(vi.getTimerCount()).toBe(0);
+  expect(page.run).toBeUndefined();
   for (const [label, kind] of [
     ['explicit cancel', 'cancelled'],
     ['owner invalidation', 'cancelled'],

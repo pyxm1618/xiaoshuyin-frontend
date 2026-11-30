@@ -25,7 +25,7 @@
     "tests/fe-001/contract.test.mjs": "f574386dba80edabc9f863353a5e3b3ba619c413d24e90e281bb76dfdb7d796e",
     "tests/fe-001/contract.types.ts": "800d8af7d73b401af99b89bcfac18be00d69881b466c4b7b234fab45070702fa",
     "tests/fe-001/generate-transport-contract.mjs": "d195a2f6940f8f820cfa3649c9e89eecef794d566c7db332b62af890561bef79",
-    "tests/fe-001/lifecycle-probe.test.mjs": "24324de9515061e639096492891cef47c6a8ddabf8cc5e9bb04df4e958423372",
+    "tests/fe-001/lifecycle-probe.test.mjs": "709ffc686f17991574962704fa90d1f0e7a4b7d27218cecb77ae319be7435706",
     "tests/fe-001/lifecycle.test.mjs": "0f312c9937fb6be2820b5efe21563386b89588e6627d1e176e5231272842bc78",
     "tests/fe-001/probe-runtime-settlement.test.mjs": "4f46804c3bea0823e67d1c3769e0fa6ae3c265a6c76df38cbba3b560260573d2",
     "tests/fe-001/probe-server.mjs": "797f1c1d9bd3635f183eb4ba4c98e93644e45b39e27a919dfd5e9fc3f7e420a7",
@@ -65,7 +65,7 @@
     {
       "action": "Run deterministic race matrix through actual Transport callback adapter",
       "expected": "Explicit cancellation, local timeout and owner invalidation each retain original terminal on late success and non-abort failure",
-      "actual": "Both controlled callback scenarios exercised all three paths and recorded one settlement before the corresponding late callback. Abort invocation/return and cleared case timers remain part of probe behavior. This is deterministic evidence, not a platform event."
+      "actual": "Both controlled callback scenarios exercised all three paths and recorded one settlement before the corresponding late callback. Abort invocation/return and cleared case timers remain part of probe behavior. This is deterministic evidence, not a platform event. All six combinations assert no page state writes at late delivery, zero leftover timers, and release of the page run after completion."
     }
   ],
   "artifacts": [
