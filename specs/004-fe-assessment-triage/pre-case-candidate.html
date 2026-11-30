@@ -1,0 +1,563 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; form-action 'none'; base-uri 'none'">
+<title>小树荫 · 第一次说起困扰 · FE-004 交互评审稿</title>
+<style>
+  :root {
+    color-scheme: light;
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+    color: #213630;
+    background: #f3f0e8;
+    line-height: 1.6;
+    --accent: #28594b;
+    --muted: #4e6257;
+    --line: #d5ddd3;
+    --paper: #fffdf8;
+    --field: #edf2e6;
+  }
+  *, *::before, *::after { box-sizing: border-box; }
+  body { margin: 0; }
+  main { max-width: 67rem; margin: auto; padding: clamp(.75rem, 4vw, 3rem); }
+  h1, h2, p, figure, blockquote, dl, dd { margin: 0; overflow-wrap: anywhere; }
+  h1, h2 { line-height: 1.23; letter-spacing: -.04em; }
+  h1 { font-size: clamp(1.7rem, 5vw, 3.3rem); }
+  .review-label, .eyebrow { font-weight: 700; color: var(--accent); }
+  .review-label, .eyebrow, .caption, .review-note, .review-info { font-size: .88rem; }
+  .review-label { margin-bottom: .25rem; }
+  .review-info { color: var(--muted); margin-top: .4rem; max-width: 53rem; }
+  .review-note + .review-note { margin-top: .3rem; }
+  .layout { display: grid; grid-template-columns: minmax(12rem, 17rem) minmax(0, 1fr); align-items: start; gap: clamp(1.25rem, 5vw, 3.5rem); margin-top: 1.4rem; }
+  .chooser summary { padding: .47rem .72rem; border: 1px solid #98afa1; border-radius: .65rem; background: var(--paper); font-weight: 650; }
+  .chooser nav { display: grid; gap: .32rem; margin-top: .36rem; }
+  button, summary { font: inherit; color: inherit; min-height: 2.75rem; cursor: pointer; }
+  button:focus-visible, summary:focus-visible, h2:focus-visible { outline: 3px solid #477d68; outline-offset: 3px; }
+  .scenario { background: var(--paper); border: 1px solid var(--line); padding: .38rem .65rem; border-radius: .63rem; text-align: start; }
+  .scenario[aria-current="true"] { background: #e1ebe1; border-color: #739889; color: #1e4d3f; font-weight: 650; }
+  .stage { max-width: 29rem; min-width: 0; }
+  .caption { color: var(--muted); margin-bottom: .5rem; }
+  .screen { overflow: clip; background: var(--paper); border: 1px solid var(--line); border-radius: 1.5rem; }
+  .appbar { display: flex; justify-content: space-between; align-items: center; gap: .6rem; min-height: 3.25rem; padding: .2rem clamp(.88rem, 4vw, 1.45rem); border-bottom: 1px solid var(--line); }
+  .app-title { font-size: .94rem; font-weight: 700; }
+  .content { min-height: 25rem; padding: clamp(1.15rem, 6vw, 2.15rem); background: linear-gradient(150deg, #edf2e5, var(--paper) 53%); }
+  .content[data-tone="quiet"] { background: var(--paper); }
+  .eyebrow { margin-bottom: .35rem; }
+  .eyebrow:empty { display: none; }
+  h2 { font-size: clamp(1.55rem, 5vw, 2.12rem); }
+  h2 + p { margin-top: .72rem; }
+  .echo { padding: .82rem 1rem; margin-top: 1rem; background: var(--field); border-inline-start: 3px solid #74917d; border-radius: 0 .6rem .6rem 0; }
+  .echo-label { font-size: .82rem; font-weight: 700; color: var(--muted); margin-bottom: .2rem; }
+  .echo-text { color: #213630; font-weight: 620; }
+  .note { color: var(--muted); font-size: .9rem; margin-top: .85rem; }
+  .timeline { margin-top: .95rem; border-top: 1px solid var(--line); }
+  .timeline div { display: grid; grid-template-columns: 3.2rem minmax(0, 1fr); gap: .55rem; border-bottom: 1px solid var(--line); padding: .55rem 0; }
+  .timeline dt { font-weight: 700; color: var(--accent); }
+  .actions { display: flex; flex-direction: column; align-items: stretch; gap: .38rem; margin-top: 1rem; }
+  .actions button { border-radius: .65rem; padding: .46rem .8rem; font-weight: 650; }
+  .primary { color: var(--paper); background: var(--accent); border: 1px solid var(--accent); }
+  .secondary { color: var(--accent); background: var(--paper); border: 1px solid #98afa1; }
+  .quiet { color: var(--accent); background: transparent; border: 0; padding: 0 .2rem; text-decoration: underline; text-underline-offset: .22em; }
+  .actions .quiet { align-self: start; padding: .3rem .1rem; }
+  .content[data-tone="quiet"] .primary { color: var(--accent); background: transparent; border-color: #9caea3; }
+  @media (max-width: 40rem) {
+    main { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .5rem .65rem; align-items: start; }
+    main > header, main > .layout { display: contents; }
+    .review-label, .review-tag, main > header h1, .stage { grid-column: 1 / -1; }
+    .review-info { grid-column: 1; }
+    .chooser { grid-column: 2; }
+    .review-info[open], .chooser:has(details[open]) { grid-column: 1 / -1; }
+    .stage { justify-self: center; width: 100%; }
+    .caption { margin-bottom: .4rem; }
+    .review-label { font-size: .75rem; margin-bottom: .1rem; }
+    h1 { font-size: 1.42rem; }
+    .review-info { margin-top: .1rem; }
+    .layout { grid-template-columns: minmax(0, 1fr); gap: .65rem; margin-top: .6rem; }
+    .chooser summary, .caption, button { font-size: .875rem; }
+    .chooser, .review-info { min-width: 0; }
+    .appbar { min-height: 3rem; }
+    .content { min-height: 0; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <p class="review-label">小树荫 · FE-004 · Phase A 交互评审</p>
+    <h1>第一次说起困扰</h1>
+    <details id="review-info" class="review-info">
+      <summary>评审说明</summary>
+      <p class="review-note">这是离线候选。按钮只展示固定样本和预置读取结果，不输入真实内容、不联网、不保存、不执行建案、提交、评估或授权。载入、刷新及重新进入均从只读情景开始。</p>
+      <p class="review-note">家长画面只呈现当前所选样本中的已知事实。授权和结果前提见画面上方。未来 W3 正向状态只能从评审器进入，当前仍缺正式合同与批准。</p>
+    </details>
+  </header>
+  <div class="layout">
+    <aside class="chooser">
+      <details id="review-scenario">
+        <summary>切换评审场景</summary>
+        <nav aria-label="评审场景"></nav>
+      </details>
+    </aside>
+    <section class="stage" aria-label="家长界面样稿">
+      <p class="caption" id="review-caption" role="status"></p>
+      <div class="screen">
+        <div class="appbar">
+          <span class="app-title" id="app-title">把事情说清楚</span>
+          <button type="button" class="quiet" id="nav-exit"></button>
+        </div>
+        <article class="content" aria-labelledby="panel-title">
+          <p class="eyebrow" id="eyebrow"></p>
+          <h2 id="panel-title" tabindex="-1"></h2>
+          <p id="body-copy"></p>
+          <figure class="echo" id="echo" hidden>
+            <figcaption class="echo-label" id="echo-label"></figcaption>
+            <blockquote class="echo-text" id="echo-text"></blockquote>
+          </figure>
+          <dl class="timeline" id="timeline" hidden></dl>
+          <p class="note" id="note" hidden></p>
+          <div class="actions" id="actions"></div>
+        </article>
+      </div>
+    </section>
+  </div>
+</main>
+<script>
+  // The reviewer selects a fixed scenario. No business rules, API calls or persisted state.
+  const expressions = {
+    known: {
+      title: '你担心晚上用设备牵动作息',
+      body: '我们先从晚上发生的事说起，理清你看到的设备使用和睡觉时间。',
+      echo: '最近一到睡觉时间，孩子还在用平板。我担心睡得越来越晚。',
+      source: '家长亲自观察',
+    },
+    unsure: {
+      title: '分不清原因，可以先放在这里',
+      body: '你留意到了作息变化，还拿不准是否和设备使用有关。我们可以从这个线索说起，原因先留着。',
+      echo: '最近孩子睡得比平时晚，我还拿不准和设备使用有没有关系。',
+      source: '家长亲自观察 · 原因保留未知',
+    },
+  };
+  const access = '预置 G02/G04、用途与家庭权限有效，完整获准列表已确认无主案。';
+  const existing = '预置已重新读取当前授权主案、目标和适用版本。';
+  const created = '预置 W1 201 确认本次意图创建同一主案，当前家庭、目标、版本及陈述用途已核对。';
+  const sent = '预置 W2 返回该案首份陈述的匹配 201 回执，仅确认陈述。W3/R2 当前缺口仍在。';
+  const found = '预置用原 W2 键只读重查，匹配回执及当前会话、授权与主案。';
+  const unknown = '固定未知结果。重查使用当前案和原 W2 幂等键，只读取回执。';
+  const future = '仅作独立未来方案：W3/R2 正式合同、批准内容、W2 同源、目标/授权与安全均已核验。当前各前提待正式交付。';
+  const caseEcho = ['当前这件事 · 已获准查看', '晚饭后收起设备时发生争执'];
+  const newStatement = ['提交来源 · 家长转述', '孩子告诉我，晚饭后收起平板时很生气。'];
+  const reopenedStatement = ['提交来源 · 家长转述', '孩子告诉我，最近常拿着平板到很晚。'];
+  const rights = '提交后，这段话会记录在当前这件事里。谁可以查看，由这件事的授权决定。';
+  const progress = ['回到进展', 'progress', 'quiet'];
+  const exit = ['先到这里', 'exit-unsent', 'quiet'];
+  const home = ['回到首页', 'home', 'quiet'];
+  const recheck = (view) => ['重新核对', view];
+  const presentation = document.querySelector('.content');
+  const reviewer = document.querySelector('#review-scenario');
+  const scenarioNav = reviewer.querySelector('nav');
+  const fields = Object.fromEntries([
+    'review-caption', 'app-title', 'nav-exit', 'eyebrow', 'panel-title', 'body-copy', 'echo', 'echo-label',
+    'echo-text', 'timeline', 'note', 'actions',
+  ].map((id) => [id, document.getElementById(id)]));
+
+  const examples = [
+    ['normal', '无主案 · 首次表达', 'entry'],
+    ['closed', '当前范围未开放', 'not-open'],
+    ['permission-unknown', '许可尚不能确认', 'permission-unknown'],
+    ['unauthorized', '用途或查看权限不足', 'unauthorized'],
+    ['case-unknown', '当前主案无法核实', 'case-unknown'],
+    ['existing', '已有获准主案 · 最小定位', 'current-case'],
+    ['w1-existing', 'W1 200 · 核对当前案', 'entry'],
+    ['w1-race', 'W1 并发 · 另一会话先建立', 'entry'],
+    ['w1-unknown', 'W1 超时 · 可重读到当前案', 'entry'],
+    ['w1-still-unknown', 'W1 超时 · 仍无法确认当前案', 'entry'],
+    ['w2-found', 'W2 超时 · 原键查到回执', 'entry'],
+    ['w2-null', 'W2 超时 · 原键查回 null', 'entry'],
+    ['w2-error', 'W2 超时 · 回执读取失败', 'entry'],
+    ['w2-duplicate', 'W2 已有首份 · 停止写入', 'entry'],
+    ['w2-version', 'W2 案版本变化 · 重新核对', 'entry'],
+    ['main-changed', '当前主案变化 · 收起旧内容', 'context-changed'],
+    ['viewer-changed', '会话或受众切换 · 收起旧内容', 'context-changed'],
+    ['revoked', '用途授权撤回 · 收起旧内容', 'context-changed'],
+    ['late', '旧会话响应迟到 · 保持收起', 'context-changed'],
+    ['safety', '正式安全限制 · 不采集', 'safety'],
+    ['start-unknown', '当前启动资格未明 · W3/R2', 'assessment-unavailable'],
+    ['future-start', '未来 W3 · 主动开始', 'assessment-ready'],
+    ['future-resume', '未来 W3 · 已启动后重读', 'started-progress'],
+  ];
+  let example = 'normal';
+  let expression;
+  let returnView = 'entry';
+  let currentView;
+  let currentCaseRoute = false;
+  let isCreatedCase = false;
+  const approvedExcerpt = () => ['你刚才提到', expressions[expression].echo];
+  const caseScoped = () => currentCaseRoute;
+  const scopedStatement = () => isCreatedCase ? reopenedStatement : newStatement;
+  const resolution = {
+    'w1-existing': 'current-case', 'w1-race': 'current-case',
+    'w1-unknown': 'start-unknown', 'w1-still-unknown': 'start-unknown',
+  };
+  const submission = {
+    'w2-found': 'submission-unknown', 'w2-null': 'submission-unknown', 'w2-error': 'submission-unknown',
+    'w2-duplicate': 'statement-present', 'w2-version': 'version-changed',
+  };
+  const receiptCheck = {
+    'w2-found': 'receipt-confirmed', 'w2-null': 'receipt-null', 'w2-error': 'receipt-error',
+  };
+  const readStart = () => example === 'w1-unknown' ? 'current-case' : 'case-unknown';
+  const readReceipt = () => receiptCheck[example];
+  const record = () => caseScoped() ? scopedStatement() : [expressions[expression].source, expressions[expression].echo];
+  const views = {
+    entry: () => ({
+      title: '最近有什么困扰？',
+      body: '这里先聊设备使用和日常生活。只说看到的事，拿不准也可以。',
+      label: '第一次聊这件事',
+      note: '说到你愿意说的地方就好。你确认提交之前，这些话不会保存。',
+      actions: [['我担心设备使用', 'known'], ['我还说不准', 'unsure', 'secondary'], exit],
+      close: 'exit-unsent', caption: access,
+    }),
+    echo: () => ({
+      ...expressions[expression], label: '从你看到的事说起', echo: approvedExcerpt(),
+      note: '如果愿意，可以先建立一条处理记录。你会再核对刚才的话，自己决定要不要提交。',
+      actions: [['核对怎么开始', 'start-review'], exit], close: 'exit-unsent', caption: access,
+    }),
+    'start-review': () => ({
+      title: '准备好为这件事开始了吗？',
+      body: '如果已有你能查看的记录，会先请你核对。你另外确认提交后，这段话才会保存。',
+      echo: approvedExcerpt(), note: rights,
+      actions: [['为这件事开始', () => resolution[example] || 'statement-review'], exit],
+      close: 'exit-unsent', caption: access + ' 此按钮只走所选 W1 结果样本。',
+    }),
+    'current-case': () => ({
+      title: '先核对正在处理的这件事',
+      body: '当前已有一件可以查看的事。请先确认是不是你想处理的，再决定要不要为它说一遍。',
+      echo: isCreatedCase ? ['当前这件事 · 已获准查看', '最近晚上的作息和设备使用'] : caseEcho,
+      note: '你可以只核对，先回到进展。',
+      actions: [['就是这件事，我想说一遍', 'case-expression'], progress], close: 'progress',
+      caption: existing + ({
+        'w1-existing': ' W1 200 承接既有主案，旧表达已清除。',
+        'w1-race': ' 另一会话先建立，当前 W1 返回 200。旧表达已清除，未新增候选或消息。',
+        'w1-unknown': ' W1 超时后，只读核对到当前案，未确认属于本次创建。旧表达已清除。',
+      }[example] || ' 最小合法定位作为只读入口。'),
+    }),
+    'case-expression': () => ({
+      title: '你想为这件事说些什么？',
+      body: '先说你留意到的情况，也可以转述孩子说过的话。系统会保留是谁说的。',
+      note: rights,
+      actions: [[scopedStatement()[1], 'statement-review', 'secondary'], exit], close: 'exit-unsent',
+      caption: existing + ' 固定新表达，未使用建案前输入。之后仍需家长再次明确提交。',
+    }),
+    'statement-review': () => ({
+      title: '提交前，再看看这句话',
+      label: '你的首次陈述',
+      body: caseScoped() ? '这句话会提交给你刚核对过的那件事。' : '处理记录已经建立。接下来由你决定是否保存陈述。',
+      echo: record(), note: rights,
+      actions: [['提交这份陈述', () => submission[example] || 'recorded'], exit],
+      close: 'exit-unsent',
+      caption: caseScoped()
+        ? existing + ' 预置 CASE_SCOPED 的主动提交，服务端仍须核对来源、用途与版本。'
+        : created + ' 预置 W1_CREATED 的主动提交，分别核对 W1 与 W2 的意图和键。',
+    }),
+    'start-unknown': () => ({
+      title: '还不能确认这件事是否已开始',
+      body: '刚才没有收到确认。你可以先核对当前情况，或回到进展。',
+      note: '这次没有提交陈述。',
+      actions: [recheck(readStart), progress], close: 'progress', quiet: true,
+      caption: 'W1 响应未知。先查当前授权事实，回访或重查均不自动发 W1 或 W2。',
+    }),
+    'case-unknown': () => ({
+      title: '现在无法核实当前处理的事',
+      body: '你可以重新核对，或先回到进展。',
+      actions: [recheck('case-unknown'), progress], close: 'progress', quiet: true,
+      caption: '读取失败、列表不完整或结果歧义。保留未知，无案、采集和建案均不可推定。',
+    }),
+    'submission-unknown': () => ({
+      title: '暂时不能确认这份陈述的记录结果',
+      body: '你可以先核对这次提交，也可以回到进展。',
+      actions: [['核对这次提交', readReceipt], progress], close: 'progress', quiet: true,
+      caption: unknown,
+    }),
+    'receipt-null': () => ({
+      title: '还没有查到可确认的回执',
+      body: '这次陈述是否已记录仍不清楚。你可以再核对一次，也可以回到进展。',
+      actions: [recheck(readReceipt), progress], close: 'progress', quiet: true,
+      caption: unknown + ' 预置 200/null。不推断未写入，不换键重送，也不进入评估。',
+    }),
+    'receipt-error': () => ({
+      title: '这次没能查到回执结果',
+      body: '核对时遇到问题，陈述是否已记录仍不清楚。',
+      actions: [recheck(readReceipt), progress], close: 'progress', quiet: true,
+      caption: unknown + ' 预置读取错误，与正常返回空回执不同。不自动重送或跳转。',
+    }),
+    recorded: () => ({
+      title: '这份陈述已记录',
+      label: '这次说到这里',
+      body: '你刚确认的话已经记录。现在可以先回到进展。',
+      echo: record(),
+      note: '暂时不能确认评估可以从哪一步开始。',
+      actions: [['回到进展', 'progress']], close: 'progress', caption: sent,
+    }),
+    'receipt-confirmed': () => ({
+      title: '查到了这份陈述的记录',
+      label: '这次说到这里',
+      body: '刚才没有收到确认。现在已经核对到这次提交的记录，你可以先回到进展。',
+      note: '暂时不能确认评估可以从哪一步开始。',
+      actions: [['回到进展', 'progress']], close: 'progress', caption: found + ' 仅确认陈述，不提供评估入口。',
+    }),
+    'return-present': () => ({
+      title: '当前记录里已有一份首次陈述',
+      body: '已重新核对这件事当前可以查看的情况。你可以先到这里。',
+      actions: [progress], close: 'progress', quiet: true,
+      caption: '独立回访预置只显示获准的陈述存在性，不归因于上次操作，不显示正文。',
+    }),
+    'statement-present': () => ({
+      title: '这件事已有一份首次陈述',
+      body: '你刚才这次没有再增加一份。你可以回到进展核对当前情况。',
+      actions: [progress], close: 'progress', quiet: true,
+      caption: '预置 INITIAL_STATEMENT_ALREADY_RECORDED。不声称当前请求成功，不显示未公开的历史正文。',
+    }),
+    'version-changed': () => ({
+      title: '需要先核对这件事的最新情况',
+      body: '刚才查看的情况已变化。你可以重新核对当前记录，或回到进展。',
+      actions: [recheck('context-changed'), progress], close: 'progress', quiet: true,
+      caption: '预置写入后发现主案版本变化。当前样本待重新读取，只显示中性边界。',
+    }),
+    'exit-unsent': () => ({
+      title: '这次可以先到这里',
+      body: '还没有提交这次的话，离开后这段话不会保留。',
+      note: '如果想过后再谈，也可以只留意具体发生了什么，暂时把原因放一放。',
+      actions: [['回到进展', 'progress']], close: 'progress',
+      caption: '已知这次从未提交。离开只导航，清掉临时固定文字，不改主案或历次记录。',
+    }),
+    progress: () => ({
+      title: '你已回到进展', body: '此刻可以先放下。需要再看时，先核对现在可以查看的情况。',
+      actions: [['查看当前情况', () => returnView]],
+      caption: '进展是 FE-003 的离线边界。回访只呈现所选样例的只读结果，不自动恢复写入。',
+    }),
+    'return-created': () => ({
+      title: '上次已开始处理这件事',
+      label: '再次查看',
+      body: '这次打开后，已重新核对当前可以查看的记录。',
+      rows: [['上次', '处理记录已建立。'], ['现在', '当前没有可确认的首次陈述。你可以核对这件事，也可以先到这里。']],
+      actions: [['核对这件事', 'current-case'], progress], close: 'progress',
+      caption: existing + ' 独立回访预置只确认同一主案已建立，本次未提交过首陈述，无旧草稿复用。',
+    }),
+    'return-recorded': () => ({
+      title: '从上次说过的地方接上',
+      label: '再次查看',
+      body: '这次打开后，已重新核对当前可以查看的记录。',
+      rows: [['上次', '你提交了一份关于设备使用的陈述。'], ['变化', '已确认这份陈述在当前记录中。'], ['现在', '暂时不能确认评估可以从哪一步开始。你可以先到这里。']],
+      actions: [['回到进展', 'progress']], close: 'progress',
+      caption: '固定复查显示当前受众能看到上次陈述的存在和记录结果。没有公开等待原因或时间。',
+    }),
+    'return-unknown': () => ({
+      title: '先核对上次提交的结果',
+      label: '再次查看',
+      body: '当前能确认这件事仍可查看。上次的陈述暂时还没有确认结果。',
+      rows: [['上次', '你提交了陈述，当时没有收到确认。'], ['现在', '你可以核对上次的回执，也可以先到这里。']],
+      actions: [['核对上次提交', readReceipt], progress], close: 'progress', quiet: true,
+      caption: '预置保留同一合法会话和操作上下文的只读回访样本。此稿无持久化，正式恢复时须验证原键来源。',
+    }),
+    'not-open': () => ({
+      title: '现在还不能在这里描述这件事',
+      body: '这项服务暂未开放。你可以先回到首页。',
+      actions: [home], close: 'home', quiet: true,
+      caption: '预置 G02/G04 未满足，隐藏采集及写操作，不引导绕过。',
+    }),
+    'permission-unknown': () => ({
+      title: '还无法确认你现在可以做什么',
+      body: '当前访问条件尚未核实。你可以重新核对，或先回到首页。',
+      actions: [recheck('permission-unknown'), home], close: 'home', quiet: true,
+      caption: 'G02/G04、用途许可或主体未确认。当前不采集，不把未知视为明确拒绝、已同意或无案。',
+    }),
+    unauthorized: () => ({
+      title: '现在无法查看或填写这部分内容',
+      body: '你可以回到首页查看当前可用的内容。',
+      actions: [home], close: 'home', quiet: true,
+      caption: '当前用途或受众权限不足，无主案存在性、正文、采集或写入动作。',
+    }),
+    'context-changed': () => ({
+      title: '当前内容需要重新核对',
+      body: '之前看到的内容已收起。你可以重新核对，或先回到进展。',
+      actions: [recheck('rechecked-unavailable'), progress], close: 'progress', quiet: true,
+      caption: '预置上下文失效。丢弃旧主案、受众、权限、临时表达及晚到结果；回看需要当前授权事实。',
+    }),
+    'rechecked-unavailable': () => ({
+      title: '当前还没有可以显示的内容',
+      body: '这次核对没有得到可以展示的当前情况。你可以先回到进展。',
+      actions: [recheck('rechecked-unavailable'), progress], close: 'progress', quiet: true,
+      caption: '当前合法投影未获证实。防枚举，不沿用上次正文、读写资格或迟到响应。',
+    }),
+    safety: () => ({
+      title: '现在不能继续评估',
+      body: '当前这部分流程已暂停。你可以回到首页。',
+      actions: [home], close: 'home', quiet: true,
+      caption: '预置当前同案正式 Safety Authority。无采集、继续、虚构支持、未授权详情或解除动作。',
+    }),
+    'assessment-unavailable': () => ({
+      title: '暂时不能确认评估可以从哪一步开始',
+      body: '你可以先回到进展。下次查看时，会重新核对当前开放的步骤。',
+      actions: [progress], close: 'progress', quiet: true,
+      caption: 'W3/R2 正向资格或可公开等待原因尚未证实。阶段、回执、代表节点或空态均不给开始或继续权限。',
+    }),
+    'assessment-ready': () => ({
+      title: '可以开始了解设备使用',
+      body: '接下来会了解设备平时用在哪里，以及它是否影响了日常生活。你可以稍后再决定。',
+      actions: [['开始了解设备使用', 'assessment-started'], progress], close: 'progress',
+      caption: future + ' 主动开始一次后，显示固定的服务端首节点样例。',
+    }),
+    'assessment-started': () => ({
+      title: '先看看平时用哪些设备',
+      body: '这次从设备开始。可以先了解大致范围，再谈日常怎么用。',
+      actions: [progress], close: 'progress',
+      caption: future + ' 预置服务端返回获准 A1001 作为首节点。本页没有题面、第二次启动或内容采集。',
+    }),
+    'started-progress': () => ({
+      title: '上次已经开始了解设备使用',
+      label: '再次查看',
+      body: '已重新核对当前记录。你可以从现在开放的一项继续，也可以先回到进展。',
+      actions: [['看看当前可做的一项', 'assessment-started'], progress], close: 'progress',
+      caption: future + ' 预置已启动，通过当前同案及实际可达节点的只读回访。这里不再次启动。',
+    }),
+    home: () => ({
+      title: '你已回到首页', body: '需要再看时，可以重新核对当前可用的内容。',
+      actions: [['查看当前情况', () => returnView]],
+      caption: '首页是 FE-003 的离线边界。返回不写入建案、退出、等待、同意或 Safety。',
+    }),
+  };
+
+  let lastActivatedPointer;
+
+  function activateAction(event, activate) {
+    // A rapid tap at the previous control can land on a new control after rendering.
+    // Keyboard and assistive-technology activations have no pointer click count.
+    if (event.detail > 0) {
+      const { clientX: x, clientY: y, timeStamp: time } = event;
+      if (lastActivatedPointer) {
+        const samePoint = Math.hypot(x - lastActivatedPointer.x, y - lastActivatedPointer.y) < 18;
+        const repeated = event.detail > 1 || time - lastActivatedPointer.time < 400;
+        if (samePoint && repeated) return;
+      }
+      lastActivatedPointer = { x, y, time };
+    }
+    activate();
+  }
+
+  function addAction(container, label, style, onActivate) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = style;
+    button.textContent = label;
+    button.addEventListener('click', (event) => activateAction(event, () => onActivate(button)));
+    container.append(button);
+    return button;
+  }
+
+  function renderView(requestedView, moveFocus = true) {
+    if (requestedView === 'known' || requestedView === 'unsure') {
+      expression = requestedView;
+      requestedView = 'echo';
+    }
+    if (requestedView !== currentView && ['progress', 'home'].includes(requestedView)) {
+      const returnAfter = {
+        recorded: 'return-recorded', 'receipt-confirmed': 'return-recorded',
+        'return-recorded': 'return-recorded', 'submission-unknown': 'return-unknown',
+        'receipt-null': 'return-unknown', 'receipt-error': 'return-unknown',
+        'return-unknown': 'return-unknown', 'start-unknown': readStart(),
+        'current-case': 'current-case', 'return-created': 'return-created', 'case-unknown': 'case-unknown', 'context-changed': 'rechecked-unavailable',
+        'rechecked-unavailable': 'rechecked-unavailable', 'version-changed': 'rechecked-unavailable',
+        'not-open': 'not-open', 'permission-unknown': 'permission-unknown', unauthorized: 'unauthorized',
+        'assessment-unavailable': 'assessment-unavailable', 'assessment-started': 'started-progress',
+        'started-progress': 'started-progress', 'assessment-ready': 'assessment-ready', safety: 'safety',
+        'statement-present': 'return-present', 'return-present': 'return-present',
+      };
+      if (currentView === 'exit-unsent') {
+        returnView = exitRead;
+      } else {
+        returnView = returnAfter[currentView] || 'entry';
+      }
+    }
+    if (requestedView === 'exit-unsent') {
+      exitRead = currentView === 'statement-review' && !caseScoped()
+        ? 'return-created'
+        : caseScoped() ? 'current-case' : 'entry';
+    }
+    if (requestedView === 'current-case') currentCaseRoute = true;
+    if (requestedView === 'statement-review' && !caseScoped()) isCreatedCase = true;
+    if (requestedView === 'entry' || requestedView === 'context-changed') {
+      currentCaseRoute = false;
+      isCreatedCase = false;
+    }
+    if (['current-case', 'start-unknown', 'exit-unsent', 'progress', 'home', 'context-changed'].includes(requestedView)) expression = undefined;
+
+    currentView = requestedView;
+    const view = views[currentView]();
+    presentation.id = currentView;
+    presentation.dataset.tone = view.quiet ? 'quiet' : 'warm';
+    fields['review-caption'].textContent = '合成家长画面 · ' + view.caption;
+    fields['app-title'].textContent = { home: '首页', progress: '进展' }[currentView] || '把事情说清楚';
+    const top = fields['nav-exit'];
+    top.hidden = !view.close;
+    top.textContent = { home: '‹ 首页', progress: '‹ 进展', 'exit-unsent': '‹ 先离开' }[view.close] || '';
+    top.onclick = view.close ? (event) => activateAction(event, () => renderView(view.close)) : null;
+    fields.eyebrow.textContent = view.label || '';
+    fields['panel-title'].textContent = view.title;
+    fields['body-copy'].textContent = view.body;
+    fields.note.textContent = view.note || '';
+    fields.note.hidden = !view.note;
+    fields.echo.hidden = !view.echo;
+    fields['echo-label'].textContent = view.echo?.[0] || '';
+    fields['echo-text'].textContent = view.echo?.[1] || '';
+    fields.timeline.hidden = !view.rows;
+    fields.timeline.replaceChildren();
+    for (const [label, copy] of view.rows || []) {
+      const row = document.createElement('div');
+      const term = document.createElement('dt');
+      const detail = document.createElement('dd');
+      term.textContent = label;
+      detail.textContent = copy;
+      row.append(term, detail);
+      fields.timeline.append(row);
+    }
+    fields.actions.replaceChildren();
+    for (const [label, next, style = 'primary'] of view.actions) {
+      addAction(fields.actions, label, style, (button) => {
+        button.disabled = true;
+        renderView(typeof next === 'function' ? next() : next);
+      });
+    }
+    if (moveFocus) fields['panel-title'].focus();
+  }
+
+  let exitRead = 'entry';
+  const scenarioButtons = [];
+  for (const [preset, label, firstView] of examples) {
+    const button = addAction(scenarioNav, label, 'scenario', () => {
+      reviewer.open = false;
+      example = preset;
+      expression = undefined;
+      currentCaseRoute = false;
+      isCreatedCase = false;
+      returnView = firstView;
+      exitRead = firstView;
+      for (const item of scenarioButtons) item.removeAttribute('aria-current');
+      button.setAttribute('aria-current', 'true');
+      renderView(firstView);
+    });
+    button.dataset.preset = preset;
+    scenarioButtons.push(button);
+  }
+  scenarioButtons[0].setAttribute('aria-current', 'true');
+  const wideLayout = matchMedia('(min-width: 641px)');
+  function setReviewInfoVisibility() {
+    document.querySelector('#review-info').open = wideLayout.matches;
+  }
+  setReviewInfoVisibility();
+  wideLayout.addEventListener('change', setReviewInfoVisibility);
+  renderView('entry', false);
+</script>
+</body>
+</html>

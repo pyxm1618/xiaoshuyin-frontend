@@ -8,7 +8,7 @@
 
 从 FE-003 的合法只读入口接住家长首次困扰（已知数字使用问题或尚不清楚），承接或原子建立当前主案、正式提交首份陈述，并在服务端许可后进入评估。让家长逐步说清设备使用及其现实影响，能停下来，回来时知道哪些情况已记录、现在可以做什么。评估向家长说明本次已能得出的分流和仍不确定的事项。团队须先确认正式入口、内容来源、恢复方式和体验稿，才能验收相应分支。
 
-前端核对 Main `58673994553734e291df5c054510aa30ce2fd6c4`（#38 已合入），后端 Main `d9c8e083c0bd4443af1297a48911551756b359f6`。九份 imported Authority 与两份生成合同逐路径 Git blob 一致（11/11）；Authority 固定源 `1c5b64012c0b9c5b173d67eabc3acfaae9450f6c`；合同固定源 `41865a496bd2d1106392ca33d13c51880b9ff191`，OpenAPI 3.1.0 / 0.1.0-plan，JSON blob `aa0ace337f09691c3c1a473b283497011f420de7`，TS blob `a9a6dce1747f53260fecd9039c030b332b151bcc`。 [Authority 来源](https://github.com/pyxm1618/xiaoshuyin-frontend/blob/58673994553734e291df5c054510aa30ce2fd6c4/.specify/authority-source.json) · [合同来源及登记 SHA-256](https://github.com/pyxm1618/xiaoshuyin-frontend/blob/58673994553734e291df5c054510aa30ce2fd6c4/.specify/contract-source.json) · [#38](https://github.com/pyxm1618/xiaoshuyin-frontend/pull/38)。本轮 GitHub 静态核对，未本地重算 SHA-256、未实跑业务、DB 或设备测试；旧候选 CI 不作为本轮结果。
+前端核对 Main `58673994553734e291df5c054510aa30ce2fd6c4`（#38 已合入），后端 Main `d9c8e083c0bd4443af1297a48911551756b359f6`。九份 imported Authority 与两份生成合同逐路径 Git blob 一致（11/11）；Authority 固定源 `1c5b64012c0b9c5b173d67eabc3acfaae9450f6c`；合同固定源 `41865a496bd2d1106392ca33d13c51880b9ff191`，OpenAPI 3.1.0 / 0.1.0-plan，JSON blob `aa0ace337f09691c3c1a473b283497011f420de7`，TS blob `a9a6dce1747f53260fecd9039c030b332b151bcc`。 [Authority 来源](https://github.com/pyxm1618/xiaoshuyin-frontend/blob/58673994553734e291df5c054510aa30ce2fd6c4/.specify/authority-source.json) · [合同来源及登记 SHA-256](https://github.com/pyxm1618/xiaoshuyin-frontend/blob/58673994553734e291df5c054510aa30ce2fd6c4/.specify/contract-source.json) · [#38](https://github.com/pyxm1618/xiaoshuyin-frontend/pull/38)。本轮通过 GitHub 核对 Git blob，并本地重算两份生成文件的 SHA-256，均与登记摘要一致。实际业务、数据库与目标设备待正式验收。
 
 延续原《V1前端交互与屏幕状态设计.draft.md》§5.2、§5.10、§6 的渐进提问和真实连续性。[Owner 两项决定](https://github.com/pyxm1618/xiaoshuyin-frontend/pull/33#issuecomment-7267608570) 已明确 FE-003 只读、FE-004 负责 Pre-Case、正式建案/陈述/启动；普通开始有主案即承接，不隐式新增候选。[FE-003 最新交接](https://github.com/pyxm1618/xiaoshuyin-frontend/blob/8c2897d84bb83ce34448ac24ee051e46fd00d8bd/specs/003-fe-current-problem-journey-entry/upstream-request.md)；[W1/W2 正式交接](https://github.com/pyxm1618/xiaoshuyin-frontend/pull/34#issuecomment-7272498311)。FE-002 J01 仍受 G02/G04/AC-17 约束。旧源码链接与设计证据仅说明各自历史/限定范围。
 
@@ -56,7 +56,7 @@ FE-004 交付 U05 的获准首次困扰表达、主案承接或创建、首份�
 
 ## Backend and Contract Dependencies
 
-前端核对 Main `58673994553734e291df5c054510aa30ce2fd6c4`（#38 已合入），后端 Main `d9c8e083c0bd4443af1297a48911551756b359f6`。九份 imported Authority 与两份生成合同逐路径 Git blob 一致（11/11）；Authority 固定源 `1c5b64012c0b9c5b173d67eabc3acfaae9450f6c`；合同固定源 `41865a496bd2d1106392ca33d13c51880b9ff191`，OpenAPI 3.1.0 / 0.1.0-plan，JSON blob `aa0ace337f09691c3c1a473b283497011f420de7`，TS blob `a9a6dce1747f53260fecd9039c030b332b151bcc`。 [Authority 来源](https://github.com/pyxm1618/xiaoshuyin-frontend/blob/58673994553734e291df5c054510aa30ce2fd6c4/.specify/authority-source.json) · [合同来源及登记 SHA-256](https://github.com/pyxm1618/xiaoshuyin-frontend/blob/58673994553734e291df5c054510aa30ce2fd6c4/.specify/contract-source.json) · [#38](https://github.com/pyxm1618/xiaoshuyin-frontend/pull/38)。本轮 GitHub 静态核对，未本地重算 SHA-256、未实跑业务、DB 或设备测试；旧候选 CI 不作为本轮结果。
+前端核对 Main `58673994553734e291df5c054510aa30ce2fd6c4`（#38 已合入），后端 Main `d9c8e083c0bd4443af1297a48911551756b359f6`。九份 imported Authority 与两份生成合同逐路径 Git blob 一致（11/11）；Authority 固定源 `1c5b64012c0b9c5b173d67eabc3acfaae9450f6c`；合同固定源 `41865a496bd2d1106392ca33d13c51880b9ff191`，OpenAPI 3.1.0 / 0.1.0-plan，JSON blob `aa0ace337f09691c3c1a473b283497011f420de7`，TS blob `a9a6dce1747f53260fecd9039c030b332b151bcc`。 [Authority 来源](https://github.com/pyxm1618/xiaoshuyin-frontend/blob/58673994553734e291df5c054510aa30ce2fd6c4/.specify/authority-source.json) · [合同来源及登记 SHA-256](https://github.com/pyxm1618/xiaoshuyin-frontend/blob/58673994553734e291df5c054510aa30ce2fd6c4/.specify/contract-source.json) · [#38](https://github.com/pyxm1618/xiaoshuyin-frontend/pull/38)。本轮通过 GitHub 核对 Git blob，并本地重算两份生成文件的 SHA-256，均与登记摘要一致。实际业务、数据库与目标设备待正式验收。
 
 W1 #240、W2 #246、证据登记 #248、前端 #38 已合入；R1 已有主案授权读取验证。新增写入与恢复合同见 [W1/W2 正式交接](https://github.com/pyxm1618/xiaoshuyin-frontend/pull/34#issuecomment-7272498311)。此处为 CONTRACT-LISTED；上游测试不等同 FE-004 联调或目标批准。
 
@@ -71,7 +71,7 @@ W1 #240、W2 #246、证据登记 #248、前端 #38 已合入；R1 已有主案�
 [CONTRACT] POST /api/v1/cases/{id}/scene/nodes/{nodeCode}/responses
 [CONTRACT] GET /api/v1/cases/{id}/problem-formulations/current
 
-- `startDigitalUseAssessment` 要目标 Person、当前 Case 版本与幂等键。A1001 启动需正式可追溯的问题陈述。采集和写入已归 FE-004；W3 仍须验证合法 W2 绑定与当前权限，现行旧 carrier 解析不证明 W2 合法前置。GET 复核现有 Scene 或节点，不探测写资格。`currentNode` 是代表节点，须结合当前受众、权限、Case、目标、Scene、服务端可达事实及当次操作条件。`completeDigitalUseSceneNode` 还需节点 revision，生成合同的 `response` 为开放对象，确认可提交的结构须追到实际节点校验。 [生成合同](https://github.com/pyxm1618/xiaoshuyin/blob/cb77a57b5cba035db5706621d10f1ab8da88d766/packages/generated/openapi.json) · [Zod](https://github.com/pyxm1618/xiaoshuyin/blob/e6c24f6776b41f201a83e03c047bf88e8c5da8c5/packages/contracts/src/digital-use-assessment-schemas.ts#L102-L169) · [启动前置](https://github.com/pyxm1618/xiaoshuyin/blob/e6c24f6776b41f201a83e03c047bf88e8c5da8c5/apps/server/api/src/services/digital-use-assessment.ts#L479-L494)
+- `startDigitalUseAssessment` 要目标 Person、当前 Case 版本与幂等键。A1001 启动需正式可追溯的问题陈述。采集和写入已归 FE-004；W3 仍须验证合法 W2 绑定与当前权限，现行旧 carrier 解析不证明 W2 合法前置。GET 复核现有 Scene 或节点，不探测写资格。`currentNode` 是代表节点，须结合当前受众、权限、Case、目标、Scene、服务端可达事实及当次操作条件。`completeDigitalUseSceneNode` 还需节点 revision，生成合同的 `response` 为开放对象，确认可提交的结构须追到实际节点校验。 [生成合同](https://github.com/pyxm1618/xiaoshuyin/blob/41865a496bd2d1106392ca33d13c51880b9ff191/packages/generated/openapi.json) · [Zod](https://github.com/pyxm1618/xiaoshuyin/blob/e6c24f6776b41f201a83e03c047bf88e8c5da8c5/packages/contracts/src/digital-use-assessment-schemas.ts#L102-L169) · [启动前置](https://github.com/pyxm1618/xiaoshuyin/blob/e6c24f6776b41f201a83e03c047bf88e8c5da8c5/apps/server/api/src/services/digital-use-assessment.ts#L479-L494)
 - `recovery` 可承载 `missingRequirements` 与 `correctionTargetNodeCode`。已列出的恢复字段须与同案、当前版本和现场可达节点联验。后端 #97 已支持授权详情读取：当同案当前 `recovery.correctionTargetNodeCode` 指向已完成的 A1001，可尝试读取 A1001 详情，即使它没有出现在常规 `reachableNodes` 中。读到 200 只说明详情可读，仍须单独核实当前挂起恢复条件、获准内容及写入许可。当前合同未给通用的受众级冲突来源正文、草稿保存和通用纠正入口。节点状态、refs 或命令 200 均不足以证明已保存草稿、已完成评估或已有可读理解。 [恢复合同](https://github.com/pyxm1618/xiaoshuyin/blob/dd1e3b8203903f485f7c6362e59d9736026d1f91/packages/contracts/src/digital-use-assessment-schemas.ts#L60-L142) · [后端 #97](https://github.com/pyxm1618/xiaoshuyin/pull/97) · [授权详情读取](https://github.com/pyxm1618/xiaoshuyin/blob/dd1e3b8203903f485f7c6362e59d9736026d1f91/apps/server/api/src/services/digital-use-assessment.ts#L767-L810) · [补答写入守卫](https://github.com/pyxm1618/xiaoshuyin/blob/dd1e3b8203903f485f7c6362e59d9736026d1f91/apps/server/api/src/services/digital-use-node-response.ts#L145-L219)
 
 - 已同步评估启动操作的错误结构包含 `SAFETY_HOLD_BLOCKED`。后端在同案现状为正式 SAFETY_HOLD 时触发该错误，映射 HTTP 409。此处凭当前有效且与本案绑定的正式错误或状态表达抢占，不能用任意 409 推定 Safety。迟到的优先事实通过 01003 的 BLOCKED 节点状态和 `01002_PRIORITY_ROUTE_STALE_AT_01003` 原因返回，是独立的分流恢复状态。 [启动判定](https://github.com/pyxm1618/xiaoshuyin/blob/dd1e3b8203903f485f7c6362e59d9736026d1f91/apps/server/api/src/services/digital-use-assessment.ts#L119-L133) · [错误结构](https://github.com/pyxm1618/xiaoshuyin/blob/dd1e3b8203903f485f7c6362e59d9736026d1f91/packages/contracts/src/digital-use-assessment-schemas.ts#L179-L190) · [状态映射](https://github.com/pyxm1618/xiaoshuyin/blob/dd1e3b8203903f485f7c6362e59d9736026d1f91/apps/server/api/src/plugins/error-handler.ts#L35-L47) · [迟到 F 的实际分流](https://github.com/pyxm1618/xiaoshuyin/blob/dd1e3b8203903f485f7c6362e59d9736026d1f91/apps/server/api/src/services/digital-use-node-semantics.ts#L522-L534)
@@ -119,9 +119,19 @@ W1 #240、W2 #246、证据登记 #248、前端 #38 已合入；R1 已有主案�
 
 ## Bounded Step 4 Candidate
 
-[交互评审稿](interaction-candidate.html) 可离线查看。本轮只标明外层评审边界，保留已获准进入评估之后的原合成样本；不覆盖 Pre-Case、W1/W2/W3 新入口状态，不是完整新设计或正式 Step 4。构图、文案、切换和合成显示供上游审批讨论。采用与 FE-003 候选相接的暖白和低刺激绿色，保留「进展」的来源感，使用一段一个当前主题的整页辅助流程。评审切换器独立于家长画面。移动端评审切换器为默认收起的原生展开控件，初始家长主操作在首屏可见。逐项演示只接收固定合成控件选择，选择在当前页面临时显示；没有真实答复输入、持久化或发送。所有分流均是独立预设状态，逐题演示没有业务提交。有关完成、补充、纠正和交接的正向画面以外层评审条件明确标记。
+[首次困扰与主案候选](pre-case-candidate.html) 和 [评估后段候选](interaction-candidate.html) 均为 Phase A 离线评审稿。沿用暖白和低刺激绿色，以一次只处理一个当前主题的整页交互承接 FE-003 候选。评审切换器、预置条件和评审说明在家长画面之外。手机默认收起评审说明，家长可直接开始或离开。两稿只接受固定合成选项，任何展示都不保存、联网或写入。评估、分流、补答可写、确认回执与交接均由独立预置事实约束，未批准的专业题面保留抽象样例或不可用出口。
+
+前置候选一开始让家长表达已知困扰或拿不准的线索。回应复述具体观察，并说明眼下要澄清什么。获准无案时，家长分别决定核对如何开始、开始处理和提交首份陈述；并发或承接时，先给实际获准案的最小定位，移除旧表达，再由家长核对、重新表达和主动提交。W1 未知先核对当前案，W2 未知可核对原回执或离开，回执为空或读取失败都保留未知。已确认陈述只给当前可用的出口。回访使用合成的获准只读结果区分上次、已知变化和此刻选择，撤权或切换后收起旧内容；未再次取得权限时不展示。未提交离开可提醒家长先留意具体发生的事，暂时放下原因。该提示属于情境观察，未把它设成任务、治疗建议或评估资格。
+
+W3/R2 未确认时给进展和日后重查出口。未来 W3 主动开始与已启动后回读只可从独立评审场景进入，外层写明依赖正式合同、内容和许可，固定样例表现由服务端返回的获准首节点。W2 回执、Case 阶段、代表节点和读取结果无资格跳转链接。正向样例不证明 W3/R2、正式 A1001 题面或已启动的环境可用性。未模拟实时授权/专业判断、并发事务或同键合同的实际写入结果。
+
+前置候选把 M1「你刚才提到」的回声卡和 M7「上次 / 变化 / 现在」的回访记录用暖绿色及来源标签联系起来，帮家长认出自己的话和回访时的变化。只有确知已记录才回应记录事实，撤权和 Safety 收起这条线索。候选用这组承接与回声表达 Signature Experience 的时间感，正式设计仍须观察家长是否能凭它认出连续性，并做适用的 Growth World 删除对照。此稿未展示独立成长世界、动效、声音或触觉方案，正式呈现由 Step 4 决定。
+
+[前置关键画面](pre-case-screens.png) 来自当前前置 HTML（SHA-256 `50068c9ff222be7d987a4790e575125dee2c01ff8d17381310b5789d2e2ee05d`）。使用 Chrome 158.0.8127.37 实际操作离线页面，在 390 × 844 CSS px、2× 像素密度截取家长画面，合成 3 × 2 预览（2328 × 2440 px）。六屏为两类表达入口、拿不准后的回应、并发承接时核对当前案、首份陈述提交前核对、回执未证实及回访。疑问回应保留键盘焦点样式。PNG SHA-256 `dc962f3ef706aa3060f09a4b940a583349980af822d76f12fa51af66eebef9e7`。
 
 [关键画面预览](key-screens.png) 取自本轮修改前的历史 HTML（提交 `70bb1e42d54a03dad03d6cd255d0f37e7d5e0e94`，SHA-256 `8ca5a04c4599bc0f04d7131fcc49f5b5cbc53d72c8f39f902d7e06ca484d6334`）。用桌面 Chrome 离线打开，在 390 × 844 CSS px、2× 像素密度下实际操作并截图家长界面，合成 3 × 2 预览（2332 × 2049 px）。六个画面为分用途时长选择、获准补答的缺项、来源冲突、情绪优先分流及同样时长的 A2001 / A2003 对照。PNG 原字节保留，只代表历史合成画面，不代表新入口、最新 HTML 的浏览器证据或正式视觉。正式视觉、体验和微信真机证据另按批准冻结稿取得。
+
+评估后段候选的对应路径如下。
 
 1. 进入和采集（FR-01/02）。页面先回应家长关于作息与数字使用的困扰，告诉家长现在准备了解哪个方面。设备、用途、时长和现实影响在画面中有各自位置；分用途时长各演示固定估计与未知，生活影响逐个主题呈现；情绪与家庭关系仅用抽象演示标记验证多选或单选方式。没有正式题面的停留画面独立可达。
 2. 完成及收束（FR-06/07）。可核实的一段确认为已记录，正式分流才有下一步。A2001/A2002/A2003 的小结依各自合法结果出现，允许结束本次使用。A2001/A2002 各有仅能按实际出口返回与可主动继续同一问题的评审样本。
@@ -137,15 +147,15 @@ W1 #240、W2 #246、证据登记 #248、前端 #38 已合入；R1 已有主案�
 
 | 设计任务 | 必须覆盖的状态、结果与追溯 |
 | --- | --- |
-| D01 首次困扰与 Pre-Case | 已知数字使用/未知两类表达，家长自然说出困扰，感知真实回应、理解正在澄清什么；V1 边界、权限未明/不可采集、未知/暂离，无假 Case/节点。M1；FR-01/08，AC-01/09。旧稿未覆盖。 |
-| D02 主案与首次陈述 | 既有/无案获准、W1 201/200、败方、W1 未知、主案变化；再次明确提交、W2 来源/版本、确认/未知/重复/撤权；W3 未就绪/合法开始/已启动重读。不自动搬运旧表达。FR-01/03，AC-09/10/11。旧稿未覆盖。 |
+| D01 首次困扰与 Pre-Case | 已知数字使用/未知两类表达，家长自然说出困扰，感知真实回应、理解正在澄清什么；V1 边界、权限未明/不可采集、未知/暂离，无假 Case/节点。M1；FR-01/08，AC-01/09。前置候选合成覆盖两类表达、核对边界和离开。正式开放、授权、范围判断和家长观察待验。 |
+| D02 主案与首次陈述 | 既有/无案获准、W1 201/200、败方、W1 未知、主案变化；再次明确提交、W2 来源/版本、确认/未知/重复/撤权；W3 未就绪/合法开始/已启动重读。不自动搬运旧表达。FR-01/03，AC-09/10/11。前置候选合成覆盖 W1 200/201、并发与未知、W2 主动提交及原键回执分支、权限/版本变化和 W3 不可用。W3 两种正向画面为独立未来预置。实际并发、写入、同键原样恢复、资格及同源待真实环境取证。 |
 | D03 渐进评估 | A1001 设备/用途/时长/影响，01002/01003 合法选择；单一当前主题，复用获准已有事实、估计/不确定/暂不答，家长理解为何提问，不做问卷堆叠。FR-02/08，AC-02/08。旧稿仅合成样本。 |
 | D04 信息不足 | 真实缺项、定向可写补充/只可核对/目标失效，回读新服务端结果、不重答已知项。FR-04，AC-05。 |
 | D05 事实冲突 | 获准多来源与中性不可公开状态，合法纠正、版本冲突、迟到优先事实分开，不选边、不伪造可写。FR-05/06，AC-05/06。 |
 | D06 正常/优先分流 | A2001/2/3 真实小结和合法出口、01005/01006、同时间不同现实影响；只消费服务端事实，无支持如实表达，回首页/进展区分。01004、A2003 后续采集为待范围裁决变体。FR-06，AC-03/06。 |
-| D07 中断/恢复 | 从未提交、已确认、未知、网络失败、等待原因未公开、旧上下文/撤权；M7 上次/变化/当前/下一步或无需继续，无自动写、任务债。FR-03/08，AC-04/08/10。旧稿未覆盖 W1/W2。 |
-| D08 内容/权限/Safety | 无权、防枚举、真实未知、内容未批准、正式 Safety 抢占与普通 409 区分；低刺激、隐私与权利中立，禁止庆祝、虚构支持/解除。FR-01/04/06，AC-01/05/06/11。 |
-| D09 结束与 FE-005 | 已记录不等于分流、理解可看不等于已确认或改善；真实 PRESENT 且当前许可才给同案入口，FE-005 重读；未形成/空/不可读/失效/撤权及合法返回。FR-07/08，AC-07/08。[FE-005 同案接收合同](https://github.com/pyxm1618/xiaoshuyin-frontend/blob/4ae6394f41f7ed8129a61f688502490b54dbc514/specs/005-fe-current-understanding/handoff.md)。 |
+| D07 中断/恢复 | 从未提交、已确认、未知、网络失败、等待原因未公开、旧上下文/撤权；M7 上次/变化/当前/下一步或无需继续，无自动写、任务债。FR-03/08，AC-04/08/10。前置与后段候选合成覆盖三种离开、回访先读、真实状态未知及失效中性出口。未模拟真实离线、旧响应竞态或等待安排。 |
+| D08 内容/权限/Safety | 无权、防枚举、真实未知、内容未批准、正式 Safety 抢占与普通 409 区分；低刺激、隐私与权利中立，禁止庆祝、虚构支持/解除。FR-01/04/06，AC-01/05/06/11。前置候选覆盖未开、授权未知、无权与正式安全限制的合成界面。实际防枚举、当前权限与正式 Safety 信号待联验。 |
+| D09 结束与 FE-005 | 已记录不等于分流、理解可看不等于已确认或改善；真实 PRESENT 且当前许可才给同案入口，FE-005 重读；未形成/空/不可读/失效/撤权及合法返回。FR-07/08，AC-07/08。[FE-005 同案接收合同](https://github.com/pyxm1618/xiaoshuyin-frontend/blob/6221149489e49d1da5123d9b0027a14f3acd0c61/specs/005-fe-current-understanding/handoff.md#L13)。 |
 
 **独立验收**：M1/M7 直接适用，FE-004 不代替 FE-005 的 M2 正式理解确认。观察家长能否用自己的话复述困扰、为什么问、已知/未知、合法下一步或可以放下 App、回访连续性。五维 Clarity / Continuity / Emotional Response / Distinctiveness / Reality Orientation 成组成立；堆题或积分/闯关催答一票返修。核心旅程保留 Signature Experience、真实正反馈、节奏/闭合/连续感；Growth World 在适用核心体验有实际贡献，删除测试只测时间、连续、闭合或情绪价值，不靠它承载业务或导航。Motion/Sound/Haptics 由设计决定，严重/隐私/Safety 低刺激。Correctness Gate 与 Experience Quality Gate 独立，任一失败不得 Overall PASS，不以文字正确或装饰替代体验。覆盖窄屏、触控、返回、真实限制及可访问性。
 
@@ -168,6 +178,16 @@ W1 #240、W2 #246、证据登记 #248、前端 #38 已合入；R1 已有主案�
 | AC-11 → FR-01/03/06 | 空案、非法/未知首陈述、目标未知/不适用、无权、合规/Safety、非主案、旧版本拒绝启动；W3 交付后验合法 W2 carrier 与 A1001 inputRefs 同源，主动启动一次，服务端返回首节点。开页/刷新/重查/已启动恢复零写；R2 只消费已授权等待事实。W1/W2 回执、phase、currentNode、可读节点不代替资格。 |
 
 ## Acceptance Evidence
+
+本轮用桌面 Chrome 158.0.8127.37 离线走查当前两份 HTML，493 项断言全部通过。前置源 SHA-256 `50068c9ff222be7d987a4790e575125dee2c01ff8d17381310b5789d2e2ee05d`，后段源 SHA-256 `30177857687243e4d3b26650c2f06f0d56cd4f10f971ceb44debfb3a705658c7`。在 320 × 568、375 × 667、375 × 812、390 × 844、1250 × 900 CSS px 实测初始主要操作完整在首屏、触区 ≥44 CSS px、无横向页面溢出，前置两个表达选项均完整可点。用键盘及触屏操作关键家长路径，查到零外部请求、页面异常和前置浏览器存储。对同一版本前置稿另执行 832 项相邻动作与页面异常断言，全部通过。以实际坐标在上述五种尺寸及 430 × 932 验证鼠标同点双击，在五个手机尺寸验证连续同点触碰，在最窄和桌面尺寸验证连续按键。逐步验证两类表达、既有／并发承接、W1 未知、W2 回执成功／空／读取失败，以及未来 W3 开始和已启动回访。重复动作只完成第一次页面操作，新位置的独立点击或明确的新键盘操作才进入下一步。未来 W3 回访须先到准备页，由家长另行主动操作才显示首节点样例。W1/W2 失败样本只给重查或离开。评估后段另核对 A2002 两种样例回首页、11 个活跃采集与补答顶栏离开评估、演示结束回进展、01002 保留第三项并由家长决定取消一项、01003 单选、补答读写区分、Safety、迟到 F 重查及 FE-005 可用/不可用去向。
+
+设计走查记录（合成浏览器画面及实际动作）
+
+- **Clarity**。320 × 568 的首次页上，两种表达及离开入口都可触及。在拿不准样本看到「原因先留着」，此刻只需要从已观察到的情况说起。确认提交从 W1 开始动作分开。
+- **Continuity**。实际操作「先到这里 → 进展 → 查看当前情况」，分别看到无未提交内容、已建立主案可重新核对、陈述结果未知可重查以及已记录的「上次 / 变化 / 现在」。并发及受众变化预置均撤下前一份表达。
+- **Emotional Response**。已知与拿不准各自得到具体复述。退出不附失败、补做或计分，Safety／无权画面收起暖绿色回声卡。
+- **Distinctiveness**。回声卡让家长先见到自己的原话，回访记录将已确认的变化放在同一线索中。实际走查确认两种画面可区分，正式的情绪感受和 Growth World 贡献仍需家长观察与删除对照。
+- **Reality Orientation**。初次可以先留意具体发生了什么，不强求解释原因。回执不明可只读核对或放下，确认后也没有自动下一题、虚构等待时间或承诺改善。
 
 合同、授权及真实读写以同版本隔离后端、合成家庭、批准内容和当前候选取证。附当次输入类别、请求结果、当前版本、实际节点、重复/并发/恢复及相关事件，禁止收集不必要的敏感答复。体验与视觉以正式冻结稿、家长的观察任务、目标真机录屏、截图和可达出口分别取证；必要时评估 Growth World 去除后真实体验价值，无需以装饰替代体验。Correctness Gate 与 Experience Quality Gate 独立判断。本 Phase A 未执行实际业务联调、家长观察、正式视觉或微信真机验收。
 

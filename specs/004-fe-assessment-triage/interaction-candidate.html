@@ -25,6 +25,8 @@
   h1 { font-size: clamp(2rem, 5vw, 3.35rem); }
   .review-tag, .screen-label { color: var(--accent); font-size: .9rem; font-weight: 700; }
   .review-tag { margin-bottom: .45rem; }
+  .review-info { margin-top: .6rem; }
+  .review-info summary { color: var(--accent); font-size: .9rem; width: fit-content; }
   .intro { color: var(--muted); max-width: 50rem; margin-top: .8rem; }
   .layout { display: grid; grid-template-columns: minmax(12rem, 18rem) minmax(0, 1fr); gap: clamp(1.25rem, 5vw, 4rem); margin-top: 2rem; align-items: start; }
   .chooser { min-width: 0; }
@@ -72,8 +74,21 @@
   .neutral .secondary { border-color: #a5aca4; }
   .note { color: var(--muted); font-size: .9rem; margin-top: .85rem; }
   @media (max-width: 40rem) {
+    main { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .5rem .65rem; align-items: start; }
+    main > header, main > .layout { display: contents; }
+    .review-label, .review-tag, main > header h1, .stage { grid-column: 1 / -1; }
+    .review-info { grid-column: 1; }
+    .chooser { grid-column: 2; }
+    .review-info[open], .chooser:has(details[open]) { grid-column: 1 / -1; }
+    .stage { justify-self: center; width: 100%; }
+    .caption { margin-bottom: .4rem; }
     .layout { grid-template-columns: minmax(0, 1fr); gap: .7rem; margin-top: .85rem; }
-    .intro { font-size: .9rem; }
+    main { padding: .65rem .75rem 1rem; }
+    h1 { font-size: 1.45rem; }
+    .review-info { margin-top: .15rem; }
+    .review-tag { font-size: .74rem; margin-bottom: .1rem; }
+    .intro, .caption { font-size: .8rem; }
+    .appbar { min-height: 3.15rem; }
     .chooser summary, .scenario { font-size: .9rem; }
     .content { min-height: 0; }
     .stage { width: 100%; }
@@ -85,8 +100,11 @@
   <header>
     <p class="review-tag">小树荫 · FE-004 · Phase A 交互评审</p>
     <h1>评估与分流</h1>
-    <p class="intro">历史 post-entry 合成交互样稿；仅演示已获准进入评估之后的状态。可切换预置场景或试选固定样例，选择只在当前页面临时显示，分流结果由评审场景预置。不是正式 Step 4 设计或业务验收证据。</p>
-    <p class="intro"><strong>本轮未覆盖：</strong>首次困扰（已知/未知）、Pre-Case、主案承接/新建、W1 201/200/并发/未知、W2 首陈述与回执恢复、W3 启动及 R2 等待资格。以上交正式设计负责人依 spec.md 的 D01–D09 补齐。key-screens.png 为本轮修改前的历史截图，不是当前 HTML 或新需求的验收证据。</p>
+    <details class="review-info" id="review-info">
+      <summary>评审说明</summary>
+      <p class="intro">评估入口后的合成交互样稿；仅演示已获准进入评估之后的状态。可切换预置场景或试选固定样例，选择只在当前页面临时显示，分流结果由评审场景预置。不是正式 Step 4 设计或业务验收证据。</p>
+      <p class="intro">首次困扰、主案和首份陈述见配套 Pre-Case 评审稿。key-screens.png 为历史评估截图，仅供对照。</p>
+    </details>
   </header>
   <div class="layout">
     <aside class="chooser">
@@ -135,11 +153,11 @@
           <p class="screen-label">当前问题</p>
           <h2 class="panel-title" tabindex="-1">先一起理清最近的情况</h2>
           <p>你提到想弄清晚上使用设备和睡觉之间的关系。我们会逐步了解设备用在什么地方，以及日常生活发生了什么。</p>
-          <p class="note">拿不准的地方可以先留着。你随时可以回到进展。</p>
           <div class="actions">
             <button type="button" class="primary" data-show="collection">看看从哪里开始</button>
             <button type="button" class="quiet-link" data-show="progress">先到这里</button>
           </div>
+          <p class="note">拿不准的地方可以先留着。你随时可以回到进展。</p>
         </article>
         <article id="collection" class="content warm" hidden data-caption="固定合成交互样例。只演示输入动作，题面、选项正文及提交语义等待上游批准。" data-return="exit">
           <p class="screen-label">这次先看设备使用</p>
@@ -286,7 +304,7 @@
 
           <div class="actions"><button type="button" class="primary" data-show="demo-done" disabled>下一项</button><button type="button" class="quiet-link" data-show="exit">先到这里</button></div>
         </article>
-        <article id="demo-done" class="content" hidden data-return="exit" data-caption="仅走到离线操作的收束页。真实提交与分流样本须从评审器独立选择。">
+        <article id="demo-done" class="content" hidden data-caption="仅走到离线操作的收束页。真实提交与分流样本须从评审器独立选择。">
           <h2 class="panel-title" tabindex="-1">这次演示到这里</h2>
           <p>这些选择没有提交。可从评审场景单独查看记录成功或提交结果暂不明确的画面。</p>
           <div class="actions"><button type="button" class="secondary" data-show="progress">回到进展</button></div>
@@ -454,14 +472,14 @@
           <p class="screen-label">本次评估小结</p>
           <h2 class="panel-title" tabindex="-1">还有其他情况值得再了解</h2>
           <p>当前的设备使用影响已经核对。要进一步了解其他困扰，还需要适用的补充评估。</p>
-          <p class="note">所需的补充评估暂不可用。你可以先回到进展。</p>
+          <p class="note">所需的补充评估暂不可用。你可以先回到首页。</p>
           <div class="actions"><button type="button" class="secondary" data-show="home">回到首页</button></div>
         </article>
         <article id="further-continue" class="content" hidden data-return="home" data-caption="假设服务端另外开放继续设备使用，须家长主动选择并由服务端接受。此例不改写初始分流。">
           <p class="screen-label">本次评估小结</p>
           <h2 class="panel-title" tabindex="-1">还有其他情况值得再了解</h2>
           <p>当前的设备使用影响已经核对。要进一步了解其他困扰，还需要适用的补充评估。</p>
-          <p class="note">所需的补充评估暂不可用。你可以先回到进展。</p>
+          <p class="note">所需的补充评估暂不可用。你可以先回到首页。</p>
           <div class="actions"><button type="button" class="primary" data-show="continue-a2002">继续了解设备使用</button><button type="button" class="secondary" data-show="home">回到首页</button></div>
         </article>
         <article id="continue-a2002" class="content" hidden data-caption="预置服务端接受家长后续选择，允许进入 A2003，只演示后续动作。">
@@ -527,7 +545,7 @@
       else scenario.removeAttribute('aria-current');
     }
     back.dataset.show = selected.dataset.return || 'progress';
-    back.textContent = back.dataset.show === 'home' ? '‹ 首页' : '‹ 进展';
+    back.textContent = { home: '‹ 首页', exit: '‹ 离开评估', progress: '‹ 进展' }[back.dataset.show];
     back.hidden = id === 'home' || id === 'progress';
     appTitle.textContent = { home: '首页', progress: '进展' }[id] || '了解设备使用';
     caption.textContent = '家长画面 · ' + selected.dataset.caption;
@@ -565,6 +583,12 @@
   for (const answer of document.querySelectorAll('.answer')) {
     answer.addEventListener('change', () => updateNext(answer));
   }
+  const wideLayout = matchMedia('(min-width: 641px)');
+  function setReviewInfoVisibility() {
+    document.getElementById('review-info').open = wideLayout.matches;
+  }
+  setReviewInfoVisibility();
+  wideLayout.addEventListener('change', setReviewInfoVisibility);
   window.addEventListener('pageshow', clearSamples);
 </script>
 </body>
