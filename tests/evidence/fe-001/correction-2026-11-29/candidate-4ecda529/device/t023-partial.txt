@@ -1,0 +1,307 @@
+{
+  "sourceHead": "4ecda529bb062fece31c87a1160b4c8fdce5ac0f",
+  "type": "device",
+  "task": "T023",
+  "result": "PARTIAL",
+  "observedAt": "2026-11-29T08:14:31.065Z",
+  "environment": {
+    "buildMode": "微信 DevTools 2.02.2609250 Stable 原生 CLI Preview",
+    "packageBytes": 158339,
+    "device": "iPhone 16（iPhone17,3）",
+    "iOS": "27.2.1",
+    "WeChat": "8.0.80",
+    "SDK": "3.18.1",
+    "platform": "ios"
+  },
+  "description": "同一 4ecda52 原生小程序在已信任的真实目标 iPhone 上，从隔离定时流源进行两轮实际试验，每轮 5/6。Wi-Fi 操作人按提示执行，微信原生网络事件在两次请求中均未被观察。",
+  "fixture": {
+    "name": "fe001-v3",
+    "sourceCommit": "4ecda529bb062fece31c87a1160b4c8fdce5ac0f",
+    "sourceSha256": "797f1c1d9bd3635f183eb4ba4c98e93644e45b39e27a919dfd5e9fc3f7e420a7",
+    "observerSha256": "96d38c23de1e4938acef05807f75176b3d497f3d9db989c2d6a57b25b5ea0b85",
+    "scope": "只接收保存实际手机 POST /results 中获准的字段。未保存任意正文、header、凭证或网络标识。"
+  },
+  "attempts": [
+    {
+      "receivedAt": "2026-11-29T08:11:06.478Z",
+      "platform": "ios",
+      "model": "iPhone 16",
+      "sdk": "3.18.1",
+      "passed": 5,
+      "total": 6,
+      "results": [
+        {
+          "name": "chunked stream",
+          "pass": true,
+          "requestId": "1795939818986-1",
+          "chunks": 6,
+          "bytes": 137,
+          "expectedBytes": 137,
+          "responseBytes": 0,
+          "firstMs": 499,
+          "lastMs": 2437,
+          "terminalMs": 2440,
+          "payloadMatches": true,
+          "terminal": {
+            "kind": "response",
+            "status": 200
+          }
+        },
+        {
+          "name": "buffered control",
+          "pass": true,
+          "requestId": "1795939821430-2",
+          "chunks": 0,
+          "bytes": 0,
+          "expectedBytes": 137,
+          "responseBytes": 137,
+          "terminalMs": 2455,
+          "payloadMatches": true,
+          "terminal": {
+            "kind": "response",
+            "status": 200
+          }
+        },
+        {
+          "name": "cancel mid-stream",
+          "pass": true,
+          "requestId": "1795939823889-3",
+          "chunks": 2,
+          "bytes": 44,
+          "expectedBytes": 456,
+          "firstMs": 601,
+          "lastMs": 1118,
+          "terminalMs": 1204,
+          "payloadMatches": false,
+          "terminal": {
+            "kind": "cancelled"
+          }
+        },
+        {
+          "name": "controlled disconnect",
+          "pass": true,
+          "requestId": "1795939825099-4",
+          "chunks": 2,
+          "bytes": 44,
+          "expectedBytes": 137,
+          "firstMs": 421,
+          "lastMs": 831,
+          "terminalMs": 1224,
+          "payloadMatches": false,
+          "terminal": {
+            "kind": "failure",
+            "reason": "other"
+          }
+        },
+        {
+          "name": "background switch",
+          "pass": true,
+          "details": {
+            "deliveredAfterResume": "true",
+            "hideMs": "2731",
+            "showMs": "5625"
+          },
+          "requestId": "1795939826327-5",
+          "chunks": 40,
+          "bytes": 916,
+          "expectedBytes": 916,
+          "responseBytes": 0,
+          "firstMs": 629,
+          "lastMs": 20190,
+          "terminalMs": 20194,
+          "payloadMatches": true,
+          "terminal": {
+            "kind": "response",
+            "status": 200
+          }
+        },
+        {
+          "name": "network switch",
+          "pass": false,
+          "details": {
+            "initialNetwork": "wifi",
+            "deliveredAfterChange": "false"
+          },
+          "requestId": "1795939846527-6",
+          "chunks": 31,
+          "bytes": 916,
+          "expectedBytes": 916,
+          "responseBytes": 0,
+          "firstMs": 599,
+          "lastMs": 20052,
+          "terminalMs": 20054,
+          "payloadMatches": true,
+          "terminal": {
+            "kind": "response",
+            "status": 200
+          }
+        }
+      ]
+    },
+    {
+      "receivedAt": "2026-11-29T08:14:31.065Z",
+      "platform": "ios",
+      "model": "iPhone 16",
+      "sdk": "3.18.1",
+      "passed": 5,
+      "total": 6,
+      "results": [
+        {
+          "name": "chunked stream",
+          "pass": true,
+          "requestId": "1795940022243-7",
+          "chunks": 5,
+          "bytes": 137,
+          "expectedBytes": 137,
+          "responseBytes": 0,
+          "firstMs": 496,
+          "lastMs": 3675,
+          "terminalMs": 3679,
+          "payloadMatches": true,
+          "terminal": {
+            "kind": "response",
+            "status": 200
+          }
+        },
+        {
+          "name": "buffered control",
+          "pass": true,
+          "requestId": "1795940025928-8",
+          "chunks": 0,
+          "bytes": 0,
+          "expectedBytes": 137,
+          "responseBytes": 137,
+          "terminalMs": 2616,
+          "payloadMatches": true,
+          "terminal": {
+            "kind": "response",
+            "status": 200
+          }
+        },
+        {
+          "name": "cancel mid-stream",
+          "pass": true,
+          "requestId": "1795940028548-9",
+          "chunks": 2,
+          "bytes": 44,
+          "expectedBytes": 456,
+          "firstMs": 963,
+          "lastMs": 1011,
+          "terminalMs": 1204,
+          "payloadMatches": false,
+          "terminal": {
+            "kind": "cancelled"
+          }
+        },
+        {
+          "name": "controlled disconnect",
+          "pass": true,
+          "requestId": "1795940029757-10",
+          "chunks": 2,
+          "bytes": 44,
+          "expectedBytes": 137,
+          "firstMs": 419,
+          "lastMs": 819,
+          "terminalMs": 1223,
+          "payloadMatches": false,
+          "terminal": {
+            "kind": "failure",
+            "reason": "other"
+          }
+        },
+        {
+          "name": "background switch",
+          "pass": true,
+          "details": {
+            "deliveredAfterResume": "true",
+            "hideMs": "3009",
+            "showMs": "5773"
+          },
+          "requestId": "1795940030983-11",
+          "chunks": 33,
+          "bytes": 916,
+          "expectedBytes": 916,
+          "responseBytes": 0,
+          "firstMs": 526,
+          "lastMs": 20122,
+          "terminalMs": 20125,
+          "payloadMatches": true,
+          "terminal": {
+            "kind": "response",
+            "status": 200
+          }
+        },
+        {
+          "name": "network switch",
+          "pass": false,
+          "details": {
+            "initialNetwork": "wifi",
+            "deliveredAfterChange": "false"
+          },
+          "requestId": "1795940051113-12",
+          "chunks": 27,
+          "bytes": 916,
+          "expectedBytes": 916,
+          "responseBytes": 0,
+          "firstMs": 710,
+          "lastMs": 20047,
+          "terminalMs": 20050,
+          "payloadMatches": true,
+          "terminal": {
+            "kind": "response",
+            "status": 200
+          }
+        }
+      ]
+    }
+  ],
+  "sourceLog": [
+    "2026-11-29T08:10:18.878Z GET /chunks",
+    "2026-11-29T08:10:21.285Z GET /chunks chunked count=6 interval=400 probeId=1795939818986-1",
+    "2026-11-29T08:10:21.288Z GET /chunks chunked closed at 6/6 probeId=1795939818986-1",
+    "2026-11-29T08:10:21.305Z GET /buffered",
+    "2026-11-29T08:10:23.708Z GET /buffered buffered count=6 bytes=137 probeId=1795939821430-2",
+    "2026-11-29T08:10:23.764Z GET /chunks",
+    "2026-11-29T08:10:24.967Z GET /chunks chunked closed at 2/20 probeId=1795939823889-3",
+    "2026-11-29T08:10:24.982Z GET /chunks",
+    "2026-11-29T08:10:26.186Z GET /chunks chunked closed at 2/6 probeId=1795939825099-4",
+    "2026-11-29T08:10:26.212Z GET /chunks",
+    "2026-11-29T08:10:46.263Z GET /chunks chunked count=40 interval=500 probeId=1795939826327-5",
+    "2026-11-29T08:10:46.263Z GET /chunks chunked closed at 40/40 probeId=1795939826327-5",
+    "2026-11-29T08:10:46.406Z GET /chunks",
+    "2026-11-29T08:11:06.445Z GET /chunks chunked count=40 interval=500 probeId=1795939846527-6",
+    "2026-11-29T08:11:06.446Z GET /chunks chunked closed at 40/40 probeId=1795939846527-6",
+    "2026-11-29T08:11:06.477Z POST /results",
+    "2026-11-29T08:13:42.141Z GET /chunks",
+    "2026-11-29T08:13:44.546Z GET /chunks chunked count=6 interval=400 probeId=1795940022243-7",
+    "2026-11-29T08:13:44.547Z GET /chunks chunked closed at 6/6 probeId=1795940022243-7",
+    "2026-11-29T08:13:45.813Z GET /buffered",
+    "2026-11-29T08:13:48.215Z GET /buffered buffered count=6 bytes=137 probeId=1795940025928-8",
+    "2026-11-29T08:13:48.430Z GET /chunks",
+    "2026-11-29T08:13:49.634Z GET /chunks chunked closed at 2/20 probeId=1795940028548-9",
+    "2026-11-29T08:13:49.644Z GET /chunks",
+    "2026-11-29T08:13:50.849Z GET /chunks chunked closed at 2/6 probeId=1795940029757-10",
+    "2026-11-29T08:13:50.868Z GET /chunks",
+    "2026-11-29T08:14:10.920Z GET /chunks chunked count=40 interval=500 probeId=1795940030983-11",
+    "2026-11-29T08:14:10.922Z GET /chunks chunked closed at 40/40 probeId=1795940030983-11",
+    "2026-11-29T08:14:10.997Z GET /chunks",
+    "2026-11-29T08:14:31.032Z GET /chunks chunked count=40 interval=500 probeId=1795940051113-12",
+    "2026-11-29T08:14:31.032Z GET /chunks chunked closed at 40/40 probeId=1795940051113-12",
+    "2026-11-29T08:14:31.062Z POST /results"
+  ],
+  "artifacts": [
+    {
+      "file": "iphone-16-stream-first-summary.png",
+      "originalSha256": "e59a87beaa592948d181469214aeb0a51cf8eaed93dcf3fd6a1924e3fd03056e",
+      "sha256": "6fdfe6a082ef1a08d9b71ed204b0a919cabac3ed9aab634c511d7814be8e5c85"
+    },
+    {
+      "file": "iphone-16-stream-retry-summary.png",
+      "originalSha256": "b3523bf9a6f5b5dfd8cc7ec58411f478d4985cb10753d4fecd2e2e9b95213c58",
+      "sha256": "49df99808d1877ec24b17c461075dfba9067a7680219215dfdf7e0ec991395f4"
+    }
+  ],
+  "unverified": [
+    "两轮均缺同一请求首包之后的微信原生网络变化，及变化后交付或可解释中断。切网验收尚未通过。"
+  ]
+}

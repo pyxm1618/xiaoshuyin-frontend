@@ -119,7 +119,7 @@
   <header class="review">
     <p class="eyebrow">上游设计评审</p>
     <h1>FE-003 当前问题与旅程入口</h1>
-    <p class="description">静态交互候选。场景与资料为合成示例，按钮仅展示文案。设计待审批，尚未进行家长实测。界面均为评审示意。</p>
+    <p class="description">静态交互候选。场景与资料为合成示例，按钮仅展示文案。正向首次、完整回访及具体等待原因仍须真实授权与合同支持。W1/W2/R1 已同步；J01、W3、R2 未解除。设计待审批，未进行家长实测。</p>
   </header>
 
   <div class="primary">
@@ -129,7 +129,7 @@
         <p>已确认无当前主案，且问题入口可用</p>
       </header>
       <article class="screen first" aria-label="首次进入界面示例">
-        <div class="appbar">小树荫</div>
+        <div class="appbar">小树荫助手</div>
         <div class="screen-body">
           <h3 class="hero">这次最想解决什么？</h3>
           <p>我们可以先一起理清孩子使用手机、平板等数字设备时遇到的困扰。</p>
@@ -146,10 +146,10 @@
     <section class="sample" aria-labelledby="return">
       <header class="sample-head">
         <h2 id="return">回来继续</h2>
-        <p>当前主案、回访事实和继续入口均已获准</p>
+        <p>合成正向示例：仅当主案、回访事实和继续入口均获准</p>
       </header>
       <article class="screen" aria-label="回来继续界面示例">
-        <div class="appbar">小树荫</div>
+        <div class="appbar">小树荫助手</div>
         <div class="screen-body">
           <p class="eyebrow">正在了解情况</p>
           <h3 class="hero">睡前用手机会影响入睡吗？</h3>
@@ -175,14 +175,37 @@
     <h2 id="other">等待、未确认与受限</h2>
     <div class="states">
       <article class="state">
-        <p class="state-name">已确认等待</p>
+        <p class="state-name">已确认无主案，入口尚不可用</p>
+        <h3>目前还不能开始</h3>
+        <p>现在没有正在处理的主要问题。服务入口暂未确认可用，你可以返回入口重新核实。</p>
+        <div class="actions"><span class="secondary">返回入口</span></div>
+      </article>
+      <article class="state">
+        <p class="state-name">正在核实当前上下文</p>
+        <h3>正在查看当前情况</h3>
+        <p>核实完成前不显示之前的问题或操作，也不显示新问题入口。</p>
+      </article>
+      <article class="state">
+        <p class="state-name">已确认等待，具体原因未获准或未提供</p>
+        <h3>目前处于等待状态</h3>
+        <p>暂时无法确认具体安排。你可以稍后重新查看。</p>
+        <div class="actions"><span class="secondary">重新查看</span></div>
+      </article>
+      <article class="state">
+        <p class="state-name">正式安全暂停，公开原因与后续许可未确认</p>
+        <h3>当前流程需要暂停</h3>
+        <p>暂时不能继续原来的操作。具体可用安排以重新核实后的结果为准。</p>
+        <div class="actions"><span class="secondary">重新查看</span></div>
+      </article>
+      <article class="state">
+        <p class="state-name">已确认等待且可公开具体安排（合成示例）</p>
         <h3>现在不用做新的事情</h3>
         <p>上次我们约好，先按平常的作息看看入睡情况。这段时间不用记录或打卡。如果发现入睡时间有变化，可以回来补充。</p>
       </article>
       <article class="state">
         <p class="state-name">当前主案已知，下一步无法确认</p>
         <h3>暂时无法确认下一步</h3>
-        <p>关于晚上用手机和入睡的情况，仍在了解中。你可以重新查看，或稍后回来。</p>
+        <p>当前问题还在。这次暂时无法确认接下来可以做什么。你可以重新查看，或稍后回来。</p>
         <div class="actions"><span class="secondary">重新查看</span></div>
       </article>
       <article class="state">

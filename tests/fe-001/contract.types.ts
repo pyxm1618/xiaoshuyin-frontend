@@ -30,6 +30,8 @@ type MeOperationIsGetMe = Expect<Equal<paths['/api/v1/me']['get'], operations['g
 declare const createCaseBody: components['schemas']['CreateCaseRequest'];
 declare const idempotencyKey: string;
 
+declare const meOrCases: '/api/v1/me' | '/api/v1/cases';
+
 async function positiveContract(): Promise<void> {
   const result = await transport.request('/api/v1/me', 'get');
   if (result.kind === 'data') {
@@ -42,6 +44,26 @@ async function positiveContract(): Promise<void> {
     void status;
   }
 
+  const read = await transport.request(meOrCases, 'get');
+  await transport.request(meOrCases, 'get', { timeoutMs: 500 });
+  if (read.kind === 'data') {
+    const response: MeData | paths['/api/v1/cases']['get']['responses'][200]['content']['application/json'] = read.data;
+    void response;
+  }
+
+  await transport.request('/api/v1/auth/wechat', 'post', { body: { code: 'synthetic' } });
+  await transport.request('/api/v1/identity-bindings/pending', 'get', { query: { personId: 'synthetic' } });
+  await transport.request('/api/v1/consents/{id}/revoke', 'post', {
+    pathParams: { id: 'synthetic' }, header: { 'Idempotency-Key': idempotencyKey },
+  });
+  const logout = await transport.request('/api/v1/auth/logout', 'post');
+  if (logout.kind === 'data') {
+    const status: 204 = logout.status;
+    const empty: undefined = logout.data;
+    void status;
+    void empty;
+  }
+
   const created = await transport.request('/api/v1/cases', 'post', {
     header: { 'Idempotency-Key': idempotencyKey },
     body: createCaseBody,
@@ -51,7 +73,36 @@ async function positiveContract(): Promise<void> {
   }
 }
 
+declare const readOrWriteCase: 'get' | 'post';
+declare const pendingOrMe: '/api/v1/identity-bindings/pending' | '/api/v1/me';
+
 async function negativeContract(): Promise<void> {
+  // @ts-expect-error narrow the method before making a call with method-specific required fields
+  await transport.request('/api/v1/cases', readOrWriteCase);
+  // @ts-expect-error narrow the route before omitting options required by one of its possibilities
+  await transport.request(pendingOrMe, 'get');
+  // @ts-expect-error adding pending-only query does not make it legal for an unresolved route
+  await transport.request(pendingOrMe, 'get', { query: { personId: 'synthetic' } });
+  // @ts-expect-error POST must exist for every possible path
+  await transport.request(meOrCases, 'post', { body: createCaseBody, header: { 'Idempotency-Key': idempotencyKey } });
+  // @ts-expect-error POST-only fields do not make them legal for an unresolved GET or POST
+  await transport.request('/api/v1/cases', readOrWriteCase, { body: createCaseBody, header: { 'Idempotency-Key': idempotencyKey } });
+  // @ts-expect-error wechat login requires a body and therefore an options argument
+  await transport.request('/api/v1/auth/wechat', 'post');
+  // @ts-expect-error creating a case requires the generated idempotency header
+  await transport.request('/api/v1/cases', 'post', { body: createCaseBody });
+  // @ts-expect-error pending bindings requires a query containing personId
+  await transport.request('/api/v1/identity-bindings/pending', 'get');
+  // @ts-expect-error pending bindings requires personId inside the query object
+  await transport.request('/api/v1/identity-bindings/pending', 'get', { query: {} });
+  // @ts-expect-error idempotency header must carry the contract field
+  await transport.request('/api/v1/cases', 'post', { body: createCaseBody, header: {} });
+  // @ts-expect-error a required body cannot be replaced with an empty options object
+  await transport.request('/api/v1/auth/wechat', 'post', {});
+  // @ts-expect-error a body remains required even if the idempotency header is supplied
+  await transport.request('/api/v1/cases', 'post', { header: { 'Idempotency-Key': idempotencyKey } });
+  // @ts-expect-error path params alone are insufficient for a write that also requires a header
+  await transport.request('/api/v1/consents/{id}/revoke', 'post', { pathParams: { id: 'synthetic' } });
   // @ts-expect-error the path is absent from the frozen contract
   await transport.request('/api/v1/unknown', 'get');
   // @ts-expect-error /api/v1/me declares no post operation

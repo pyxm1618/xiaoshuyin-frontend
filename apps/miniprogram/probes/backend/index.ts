@@ -1,4 +1,6 @@
 import { createTransport } from '../../transport/index';
+import { createRequestOwner } from '../../transport/lifecycle';
+import type { RequestOwner } from '../../transport/lifecycle';
 
 interface Line {
   label: string;
@@ -24,7 +26,7 @@ function normalizeBase(input: string): string {
 }
 
 function statusOf(result: object): string {
-  const status = (result as { status?: unknown }).status;
+  const status = 'status' in result ? result.status : undefined;
   return typeof status === 'number' ? String(status) : '-';
 }
 
@@ -34,6 +36,11 @@ Page({
     running: false,
     lines: [],
   } as ProbeData,
+  owner: undefined as RequestOwner | undefined,
+
+  onUnload(): void {
+    this.owner?.cancel();
+  },
 
   onBaseUrlInput(event: WechatMiniprogram.Input): void {
     this.setData({ baseUrl: event.detail.value });
@@ -57,38 +64,40 @@ Page({
     }
     this.setData({ running: true, lines: [] });
     const results: CaseResult[] = [];
+    const owner = createRequestOwner();
+    this.owner = owner;
+    const { signal } = owner;
     try {
       const transport = createTransport({ baseUrl: base });
 
       const login = await transport.request('/api/v1/auth/wechat', 'post', {
         body: { code: 'fe001-t010-synthetic' },
+        signal,
       });
-      let token: string | undefined;
-      if (login.kind === 'data' && login.status === 200) {
-        const candidate = login.data.sessionToken;
-        if (typeof candidate === 'string' && candidate.length > 0) token = candidate;
-        results.push(
-          this.record(
-            'login with synthetic account',
-            token !== undefined,
-            `kind=data status=200 account=${login.data.accountId} token=${token ? 'issued' : 'missing'}`,
-          ),
-        );
-      } else {
-        results.push(
-          this.record('login with synthetic account', false, `kind=${login.kind} status=${statusOf(login)}`),
-        );
-      }
+      if (!owner.active) return;
+      const identity = login.kind === 'data' && login.status === 200 && login.data.sessionToken.trim().length > 0
+        ? login.data
+        : undefined;
+      results.push(
+        this.record(
+          'login with synthetic account',
+          identity !== undefined,
+          `kind=${login.kind} status=${statusOf(login)} credential=${identity ? 'issued' : 'unavailable'}`,
+        ),
+      );
 
-      if (token) {
-        const me = await transport.request('/api/v1/me', 'get', { bearerToken: token });
+      if (identity) {
+        const me = await transport.request('/api/v1/me', 'get', { bearerToken: identity.sessionToken, signal });
+        if (!owner.active) return;
         if (me.kind === 'data' && me.status === 200) {
-          const ok = me.data.account.status === 'ACTIVE' && typeof me.data.person.id === 'string';
+          const accountMatches = me.data.account.id === identity.accountId;
+          const personMatches = me.data.person.id === identity.person.id;
+          const ok = accountMatches && personMatches && me.data.account.status === 'ACTIVE';
           results.push(
             this.record(
               'GET /api/v1/me with credential',
               ok,
-              `kind=data status=200 accountStatus=${me.data.account.status} account=${me.data.account.id} person=${me.data.person.id}`,
+              `kind=data status=200 account=…${me.data.account.id.slice(-8)} accountStatus=${me.data.account.status} accountMatches=${accountMatches} personMatches=${personMatches}`,
             ),
           );
         } else {
@@ -97,10 +106,11 @@ Page({
           );
         }
       } else {
-        results.push(this.record('GET /api/v1/me with credential', false, 'no session token issued'));
+        results.push(this.record('GET /api/v1/me with credential', false, 'no contract-validated credential issued'));
       }
 
-      const anonymous = await transport.request('/api/v1/me', 'get');
+      const anonymous = await transport.request('/api/v1/me', 'get', { signal });
+      if (!owner.active) return;
       const anonymousOk =
         anonymous.kind === 'http' &&
         anonymous.status === 401 &&
@@ -110,7 +120,7 @@ Page({
           'GET /api/v1/me without credential',
           anonymousOk,
           `kind=${anonymous.kind} status=${statusOf(anonymous)}${
-            anonymous.kind === 'http' ? ` code=${anonymous.error.code}` : ''
+            anonymous.kind === 'http' ? ` unauthenticated=${anonymous.error.code === 'UNAUTHENTICATED'}` : ''
           }`,
         ),
       );
@@ -126,10 +136,12 @@ Page({
         results,
       };
       this.push('summary', JSON.stringify(summary));
-    } catch (error) {
-      this.push('FAIL', error instanceof Error ? error.message : String(error));
+    } catch {
+      if (owner.active) this.push('FAIL', 'identity probe could not complete');
     } finally {
-      this.setData({ running: false });
+      if (owner.active) this.setData({ running: false });
+      this.owner = undefined;
+      owner.cancel();
     }
   },
 });

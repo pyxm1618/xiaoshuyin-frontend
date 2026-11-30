@@ -115,3 +115,11 @@
 
 J01 仍从 #30 AC-17 接收，不接管。J02 的主案识别规划已收敛，最小可见回访/资格事实、授权与上下文一致性待上游。J03 的责任和命令策略已有确定推荐，待 Owner 确认并由 FE-004 负责人接收；服务端普通开始、首份陈述及正向资格/恢复证据待回交。Step 4 负责人使用原候选，补覆盖无案可开始/不可开始、两类表达、已知主案未知下一步、回访变化、等待、安全/隐私、并发后重查，不自行冻结；M1/M7、Reality First/Growth World、Correctness 与 Experience Quality 两 Gate 继续独立。上游相关 Authority/合同如变更，走独立同步与影响评估，正式设计批准/登记后才可收敛 Spec；随后 Plan/Checklist/Tasks/Analyze/Audit 1、ownership 和开发授权按治理执行。不在本轮新增规划 PR、修改后端、业务代码、CI、治理、测试入口，不合并 #33。
 
+
+## 2026-11-30 前端合同同步后有效状态（覆盖上文历史待决项）
+
+- 前端 #38 已合并，当前基线 `58673994553734e291df5c054510aa30ce2fd6c4`，Main 六项通过：[CI](https://github.com/pyxm1618/xiaoshuyin-frontend/actions/runs/46385187311)。固定合同来源 `41865a496bd2d1106392ca33d13c51880b9ff191`；后端 Main `35a411bebaface122768e2ff86ccf9ebe6aae963` 的两份合同和九份 Authority blob 匹配。
+- Owner 已确认 FE-003 只读、FE-004 首次表达/建案/评估启动以及普通开始有主案即承接的两项决定（[批准记录](https://github.com/pyxm1618/xiaoshuyin-frontend/pull/33#issuecomment-7267608570)），不再征询。
+- W1 #240 与 W2 #246 已合入，#248 证据登记已合入；R1 已验证复用。同步后的实际相邻流程操作、来源与恢复语义见 [正式交接](https://github.com/pyxm1618/xiaoshuyin-frontend/pull/33#issuecomment-7272497286)。前端不重复写 DTO、创建接口或恢复机制，FE-003 不调用业务写命令。W1 200 或未知不能自动承接旧表达；W2 receipt 为 null 不证明未写入，也不能证明评估资格。FE-004 必须自己核验。
+- 仍阻断：J01 沿 #30 的 G02/G04、AC-17；R2 尚缺获准语境、回访与可公开操作/等待事实；W3 尚缺 W2 合法陈述绑定与 A1001 同源证据。专业内容和目标环境按原工作线承担。未确认的前端联调/业务验收保持待验证（0/12）。不再因剩余后端依赖暂停设计，不新增协调 PR。
+- 本轮 FE-003 负责人在原 Spec 收敛 D01–D08 局部 Step 4 评审范围，保留原 8 FR/12 AC，不扩展业务范围。首先交出完整首页正向/回访/等待设计及同套真实限制变体；设计必须有可见交付和批准记录。局部正式设计在上游审批冻结后，按现有 Registry 与独立同步导入。完整 Spec、Plan/Checklist/Tasks/Analyze、独立 Audit 1、ownership、开发授权尚未达成。原 HTML 仅为交互候选，保留合成示例标注，不是批准视觉或真机证据。
