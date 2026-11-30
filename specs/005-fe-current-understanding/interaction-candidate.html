@@ -18,75 +18,111 @@
 <label for="fault">下一次提交或重读的情境</label>
 <select id="fault">
 <option value="normal">按示例正常返回</option>
-<option value="stale">提交时已有新版</option>
+<option value="stale">提交时另一设备已更正晚睡频次</option>
 <option value="unknown">提交回复中断 · 重读仍无法判断</option>
 <option value="applied">提交回复中断 · 由可追溯的记录核实</option>
 <option value="other">提交回复中断 · 同账号可能从另一设备确认</option>
 <option value="offline">下一次重读失败</option>
 </select>
-<div class="actions"><button type="button" class="btn minor" data-action="fixture" data-value="review">依据变化待复核</button><button type="button" class="btn minor" data-action="fixture" data-value="limited">授权范围变化</button><button type="button" class="btn minor" data-action="fixture" data-value="unavailable">暂无当前理解</button><button type="button" class="btn minor" data-action="fixture" data-value="safety">普通处理已暂停</button><button type="button" class="btn minor" data-action="fixture" data-value="base">重置为初始示例</button></div>
+<div class="actions"><button type="button" class="btn minor" data-action="fixture" data-value="review-plan">待复核 · 可见关联计划</button><button type="button" class="btn minor" data-action="fixture" data-value="review-empty">待复核 · 无可见关联条目</button><button type="button" class="btn minor" data-action="fixture" data-value="limited">授权范围变化</button><button type="button" class="btn minor" data-action="fixture" data-value="unavailable">暂无当前理解</button><button type="button" class="btn minor" data-action="fixture" data-value="safety">普通处理已暂停</button><button type="button" class="btn minor" data-action="fixture" data-value="ai-labelled">AI 整理 · 有标识</button><button type="button" class="btn minor" data-action="fixture" data-value="ai-unlabelled">AI 整理 · 缺必要标识</button><button type="button" class="btn minor" data-action="fixture" data-value="base">重置为初始示例</button></div>
 </div></details></aside>
 <script>
 "use strict";
 const main = document.querySelector("#main");
 const fault = document.querySelector("#fault");
+const staleFault = fault.querySelector('option[value="stale"]');
 const original = "最近三晚，提醒放下手机时发生过争执，孩子三晚都比平时晚睡。";
 const fixtureCorrection = "只有周三晚睡。另两晚有争执，但孩子按平时的时间睡了。";
 const fixtureSupplement = "周三那天学校刚调整了作业截止时间。";
+function recordedSummary(version, corrected = false) {
+  return {
+    version,
+    origin:"recorded",
+    title:corrected ? "先弄清楚收手机时的争执" : "先弄清楚晚间收手机时发生了什么",
+    body:corrected ? "提醒收手机时仍有争执。你补正的观察只提到一晚晚睡，眼下还无法判断手机和睡眠的关系。" : "你观察到提醒后有争执。孩子分享的情况让我们对晚睡的频次还拿不准，所以先了解提醒收手机时发生了什么。"
+  };
+}
+const baseFormulation = {version:1, lifecycle:"presented", reviewState:"CURRENT", result:"base", summary:recordedSummary(1)};
+const reviewFormulation = {...baseFormulation, lifecycle:"confirmed", reviewState:"NEEDS_REVIEW"};
+const aiSummary = {
+  version:1,
+  origin:"ai",
+  title:"先了解提醒收手机时的对话",
+  body:"家长观察到争执，孩子对晚睡次数的说法不同。整理后的理解暂时不能说明两者是否有关。"
+};
+const unavailableFormulation = {version:null, lifecycle:"unavailable"};
 const scenes = {
-  base: {version:1, lifecycle:"presented", review:"current", scope:"full", result:"base"},
-  review: {version:1, lifecycle:"confirmed", review:"pending", scope:"full", result:"base"},
-  limited: {version:null, lifecycle:"unavailable", review:"current", scope:"limited"},
-  unavailable: {version:null, lifecycle:"unavailable", review:"current", scope:"full"},
-  safety: {version:null, lifecycle:"paused", review:"current", scope:"full"}
+  base: {formulation:baseFormulation, visibleReviewItems:[]},
+  "ai-labelled": {formulation:{...baseFormulation,summary:{...aiSummary,label:"AI 整理 · 合成示例"}}, visibleReviewItems:[]},
+  "ai-unlabelled": {formulation:{...baseFormulation,summary:aiSummary}, visibleReviewItems:[]},
+  "review-plan": {formulation:reviewFormulation, visibleReviewItems:[{kind:"计划", title:"晚间收手机约定", reviewState:"NEEDS_REVIEW"}]},
+  "review-empty": {formulation:reviewFormulation, visibleReviewItems:[]},
+  limited: {formulation:unavailableFormulation, visibleReviewItems:[]},
+  unavailable: {formulation:unavailableFormulation, visibleReviewItems:[]},
+  safety: {formulation:{version:null, lifecycle:"paused"}, visibleReviewItems:[]}
 };
 let fixture = scenes.base;
 let view = fixture;
 let screen = "read";
 let edit = null;
 let draftText = "";
-let exampleBack = "edit";
+let exampleBack = null;
 let note = "";
 let reReadReason = "";
 let readGeneration = 0;
 let unresolved = false;
 const nav = '<div class="trail"><button class="link" data-action="exit">返回进展</button><span aria-hidden="true">/</span><span>先弄清楚发生了什么</span></div>';
 const button = (action, label, extra = "") => '<button type="button" class="btn ' + extra + '" data-action="' + action + '">' + label + '</button>';
+function disclosedSummary(formulation) {
+  const summary = formulation.summary;
+  if (!summary || summary.version !== formulation.version) return null;
+  if (summary.origin === "recorded") return summary;
+  if (summary.origin === "ai" && summary.label?.trim()) return summary;
+  return null;
+}
 function renderRead() {
-  if (!view.version) {
-    if (view.lifecycle === "paused") return nav + '<section class="screen panel" tabindex="-1"><h1>普通处理已暂停</h1><p>这里会优先呈现服务提供的安全支持和当前可做的事。</p><p class="quiet">此合成样例没有可展示的安全指引。</p></section>';
+  const {formulation} = view;
+  if (!formulation.version) {
+    if (formulation.lifecycle === "paused") return nav + '<section class="screen panel" tabindex="-1"><h1>普通处理已暂停</h1><p>这里会优先呈现服务提供的安全支持和当前可做的事。</p><p class="quiet">此合成样例没有可展示的安全指引。</p></section>';
     return nav + '<section class="screen panel" tabindex="-1"><h1>当前无法显示问题理解</h1><p>你可以回到进展，稍后再回来看看。</p></section>';
   }
-  const pending = view.review === "pending";
-  const confirmed = view.lifecycle === "confirmed";
-  const disputed = view.lifecycle === "disputed";
-  const corrected = view.corrected === true;
-  const supplemented = view.supplemented === true;
-  const changed = view.extraObservation === true;
-  const changedText = view.result === "corrected" ? "这一版区分了提醒后发生争执与实际晚睡的晚上。" : view.result === "supplemented" ? "这一版补入了周三的作业时间变化。学校压力是否有关，仍待了解。" : changed ? "这一版补入了另一次晚间观察。周末是否也发生，仍待了解。" : "";
-  const focus = pending ? "原来的理解需要再核对" : corrected ? "先弄清楚收手机时的争执" : "先弄清楚晚间收手机时发生了什么";
-  const context = pending ? "一条原来引用的观察发生了变化。以下保留上次阅读背景，供你理解为什么需要再看。" : corrected ? "提醒收手机时仍有争执。你补正的观察只提到一晚晚睡，眼下还无法判断手机和睡眠的关系。" : "你观察到提醒后有争执。孩子分享的情况让我们对晚睡的频次还拿不准，所以先了解提醒收手机时发生了什么。";
-  const version = "第 " + view.version + " 版";
-  const tag = pending ? "曾确认 · 待复核" : confirmed ? "已确认" : disputed ? "已表达不同意" : "待你确认";
+  const pending = formulation.reviewState === "NEEDS_REVIEW";
+  const confirmed = formulation.lifecycle === "confirmed";
+  const disputed = formulation.lifecycle === "disputed";
+  const corrected = formulation.corrected === true;
+  const supplemented = formulation.supplemented === true;
+  const changedText = formulation.result === "corrected"
+    ? "家长观察里的晚睡频次从三晚更正为一晚，另两晚仍有争执。"
+    : formulation.result === "supplemented"
+      ? "这一版补入了周三的作业时间变化。学校压力是否有关，仍待了解。"
+      : "";
+  const sourceContext = corrected
+    ? "更正后的观察和孩子的说法都提到有两晚按平常时间睡。收手机时的争执仍值得了解。"
+    : "你的观察提到了收手机时的争执，孩子的说法补充了晚睡的频次。先了解这段互动，有助于判断数字使用和晚间安排各自带来的影响。";
+  const summary = disclosedSummary(formulation);
+  const focus = pending ? "原来的理解需要再核对" : summary?.title ?? "先看看已记录的情况";
+  const context = pending ? "一条原来引用的观察发生了变化。以下保留上次阅读背景，供你理解为什么需要再看。" : summary?.body ?? "你可以查看下方的观察和说法。";
+  const label = pending ? "" : summary?.origin === "recorded" ? "根据已记录的情况整理" : summary?.label ?? "";
+  const version = "第 " + formulation.version + " 版";
+  const tag = pending ? (confirmed ? "曾确认 · 待复核" : "待复核") : confirmed ? "已确认" : disputed ? "已表达不同意" : summary ? "待你确认" : "暂无法核对";
   return nav + '<section class="hero screen" tabindex="-1"><h1><span class="title-phrase">我们目前</span><wbr><span class="title-phrase">对这件事的理解</span></h1><p>先看看这份理解和你看到的情况合不合。</p></section>' +
     (note ? '<div class="attention" role="status"><strong>' + note + '</strong></div>' : "") +
-    '<section class="focus"><p class="eyebrow">' + version + ' · ' + tag + '</p><h2>' + focus + '</h2><p>' + context + '</p>' + (changedText ? '<p class="quiet">' + changedText + '</p>' : "") + '<p class="quiet">AI 辅助整理 · 标识示例</p></section>' +
+    '<section class="focus"><p class="eyebrow">' + version + ' · ' + tag + '</p><h2>' + focus + '</h2><p>' + context + '</p>' + (changedText ? '<p class="quiet">' + changedText + '</p>' : "") + (label ? '<p class="quiet">' + label + '</p>' : '') + '</section>' +
     '<section class="choices" aria-label="你可以怎么选">' +
-    (pending ? '<p>这份理解目前不能作为依据。已获准显示的关联计划《晚间收手机约定》也标记为待复核，暂时不能沿用。</p><div class="actions">' + button("reload","重新读取") + button("exit","返回进展","minor") + '</div>' :
+    (pending ? '<p>这份理解目前不能作为依据。</p><div class="actions">' + button("reload","重新读取") + button("exit","返回进展","minor") + '</div>' :
     unresolved && !confirmed ? '<p>上次提交的结果还不明确。你可以再读取或先离开。</p><div class="actions">' + button("reload","重新读取") + button("exit","先离开","minor") + '</div>' :
-    confirmed ? '<p>' + (view.confirmationOrigin === 'unknown' ? '当前账号已确认这一版。' : '你已确认这一版理解。') + '你可以先离开，回来时从进展继续。</p>' + (unresolved && !note ? '<p class="quiet">你上次提交的结果仍无法核实。</p>' : '') + '<div class="actions">' + button("exit","返回进展","strong") + '</div>' :
-    '<h3>这份理解合不合你的情况？</h3><p class="hint">' + (disputed ? "你已表达不同意。可以纠正、补充，或先离开。" : "看过依据以后，再决定要不要确认这一版。") + '</p><div class="actions">' +
-    button("correct","纠正一句话") + button("supplement","补充情况") + (disputed ? "" : button("disagree","我不同意")) + button("later","暂不确认") + (disputed ? '' : button("review-confirm","查看并确认这一版")) + '</div></section>') +
+    confirmed ? '<p>' + (formulation.confirmationOrigin === 'unknown' ? '当前账号已确认这一版。' : '你已确认这一版理解。') + '你可以先离开，回来时从进展继续。</p>' + (unresolved && !note ? '<p class="quiet">你上次提交的结果仍无法核实。</p>' : '') + '<div class="actions">' + button("exit","返回进展","strong") + '</div>' :
+    '<h3>' + (summary ? "这份理解合不合你的情况？" : "先核对你看到的情况") + '</h3><p class="hint">' + (disputed ? "你已表达不同意。可以纠正、补充，或先离开。" : summary ? "看过依据以后，再决定要不要确认这一版。" : "可以更正你提供的观察、补充情况，或先离开。") + '</p><div class="actions">' +
+    button("correct","纠正一句话") + button("supplement","补充情况") + (disputed || !summary ? "" : button("disagree","我不同意")) + button("later","暂不确认") + (disputed || !summary ? '' : button("review-confirm","查看并确认这一版")) + '</div></section>') +
     (pending || confirmed || unresolved ? '</section>' : '') +
-    '<section class="reader"><h2>为什么先看这里</h2><p>你的观察提到了收手机时的争执，孩子的说法补充了晚睡的频次。先了解这段互动，有助于判断数字使用和晚间安排各自带来的影响。</p><div class="source-list"><div class="source"><div><p class="hint">' + (pending ? "家长观察 · 已变更，待复核" : "你提供的观察 · 周一至周三") + '</p><p class="claim">' + (corrected ? fixtureCorrection : original) + '</p></div>' +
+    '<div id="visible-review-items"></div>' +
+    '<section class="reader"><h2>' + (summary ? '为什么先看这里' : '你们分享了什么') + '</h2>' + (summary ? '<p>' + sourceContext + '</p>' : '') + '<div class="source-list"><div class="source"><div><p class="hint">' + (pending ? "家长观察 · 已变更，待复核" : "你提供的观察 · 周一至周三") + '</p><p class="claim">' + (corrected ? fixtureCorrection : original) + '</p></div>' +
     (pending || confirmed || unresolved ? '' : '<button type="button" class="link" data-action="correct">这段话说错了</button>') + '</div><div class="source"><div><p class="hint">孩子本人同意分享的一句话 · 周三</p><p class="claim">“有两天我按平常时间睡了。”</p></div></div>' +
-    (changed ? '<div class="source"><div><p class="hint">你补记的观察 · 周四</p><p class="claim">周四提醒后也有争执，孩子按平常时间睡了。</p></div></div>' : '') +
     (supplemented ? '<div class="source"><div><p class="hint">你补充的情况 · 周三</p><p class="claim">' + fixtureSupplement + '</p></div></div>' : '') + '</div>' +
     '<p class="callout"><strong>' + (corrected ? "现在还缺什么" : "这里有两种说法") + '</strong><br>' + (corrected ? "两个来源都提到有两晚按平常时间睡，确切时间和周三晚睡的原因仍待了解。" : "你最初记录为三晚都晚睡，孩子说两晚和平时一样。现在还不能确定每晚实际的入睡时间。") + '</p></section>' +
     '<details><summary>还有哪些可能</summary><div class="inside"><p><strong>目前还不知道</strong> · 没有收集到具体入睡时刻，也还不清楚周末是否会发生类似情况。</p><p><strong>另一种解释</strong> · 也可能是作业压力或晚间安排先让对话变紧张。这些都还需要了解。</p></div></details>' +
-    '<details><summary>哪些情况需要重新判断</summary><div class="inside"><p><strong>重新看</strong> · 入睡记录或家人提供的新信息改变现有依据时，需要重新核对。</p><p><strong>重新考虑当前范围</strong> · 如果主要困难出现在与手机无关的时段，或新信息指向更紧急的现实支持需要，需要由服务重新判断当前问题和适用支持。</p>' +
-    (pending ? '<p class="callout">当前只读到这一项获准可见的关联计划。其他关联事项的复核结果还未提供。</p>' : '') + '</div></details>' +
-    (!pending && !confirmed && !disputed && !unresolved ? '<section class="reader" id="confirm-review" tabindex="-1" aria-label="确认这一版"><p class="hint">核对好了再确认这一版。你也可以继续看依据，或先返回进展。</p><div class="actions">' + button("confirm","确认这一版","strong") + '</div></section>' : '');
+    '<details><summary>哪些情况需要重新判断</summary><div class="inside"><p><strong>重新看</strong> · 入睡记录或家人提供的新信息改变现有依据时，需要重新核对。</p><p><strong>重新考虑当前范围</strong> · 如果主要困难出现在与手机无关的时段，或新信息指向更紧急的现实支持需要，需要由服务重新判断当前问题和适用支持。</p></div></details>' +
+    (summary && !pending && !confirmed && !disputed && !unresolved ? '<section class="reader" id="confirm-review" tabindex="-1" aria-label="确认这一版"><p class="hint">核对好了再确认这一版。你也可以继续看依据，或先返回进展。</p><div class="actions">' + button("confirm","确认这一版","strong") + '</div></section>' : '');
 }
 function renderEdit() {
   const correction = edit === "correct";
@@ -94,7 +130,7 @@ function renderEdit() {
   const description = correction ? "写下你看到的情况。" : edit === "supplement" ? "写下什么情况、什么时候发生，以及你是怎么知道的。" : "你可以告诉我们哪部分和你看到的情况不一样，也可以直接表达不同意。";
   const reason = edit === "disagree" ? "理由仅用于本次编辑。提交不同意会演练该版状态变化。" : "你可以先核对原话。示例结果有单独的入口。";
   const submitLabel = edit === "disagree" ? "提交不同意" : "核对我的原话";
-  return nav + '<section class="panel screen" tabindex="-1"><h1>' + title + '</h1><p>' + description + '</p>' + (correction ? '<p class="callout"><span class="hint">你提供的观察</span><br>' + (view.corrected === true ? fixtureCorrection : original) + '</p>' : '') +
+  return nav + '<section class="panel screen" tabindex="-1"><h1>' + title + '</h1><p>' + description + '</p>' + (correction ? '<p class="callout"><span class="hint">你提供的观察</span><br>' + (view.formulation.corrected === true ? fixtureCorrection : original) + '</p>' : '') +
     '<form class="editor" id="response"><label for="response-text">' + (edit === "disagree" ? "你想说的理由（选填）" : "你想让这份理解纳入什么") + '</label><textarea id="response-text" aria-describedby="editor-hint editor-error" maxlength="400" rows="4"></textarea><span id="editor-hint" class="hint">' + reason + '</span><p id="editor-error" class="error" role="alert"></p><div class="actions"><button class="btn strong" type="submit">' + submitLabel + '</button>' + button("cancel","取消","minor") + (edit === "disagree" ? "" : button("example","演练示例结果","minor")) + '</div></form></section>';
 }
 function renderDraft() {
@@ -104,8 +140,28 @@ function renderExample() {
   const sample = edit === "correct" ? fixtureCorrection : fixtureSupplement;
   return nav + '<section class="panel screen" tabindex="-1"><h1>演练示例结果</h1><p>下面是预设的示例输入。这段示例会打开固定的演练结果，你写的草稿仍独立保留在本次编辑里。</p><p class="callout">' + sample + '</p><div class="actions">' + button("run-example","查看固定示例结果","strong") + button("back-example","返回","minor") + '</div></section>';
 }
+function renderVisibleReviewItems() {
+  const container = document.querySelector("#visible-review-items");
+  const items = view.visibleReviewItems.filter(item => item.reviewState === "NEEDS_REVIEW");
+  if (!container || !items.length) return;
+  const section = document.createElement("section");
+  section.className = "reader";
+  const heading = document.createElement("h2");
+  heading.textContent = "需要复核的关联事项";
+  section.append(heading);
+  items.forEach(item => {
+    const row = document.createElement("p");
+    row.textContent = item.kind + "《" + item.title + "》待复核，暂时不能沿用。";
+    section.append(row);
+  });
+  container.append(section);
+}
 function render() {
-  if (screen === "read") main.innerHTML = renderRead();
+  if (screen === "read") {
+    staleFault.disabled = view.formulation.corrected === true;
+    main.innerHTML = renderRead();
+    renderVisibleReviewItems();
+  }
   if (screen === "exit") main.innerHTML = '<section class="panel screen" tabindex="-1"><h1>进展</h1><p>你可以按自己的节奏回来看看。</p><div class="actions">' + button("return","重读当前问题理解","strong") + '</div></section>';
   if (screen === "edit") {
     main.innerHTML = renderEdit();
@@ -118,13 +174,24 @@ function render() {
   if (screen === "example") main.innerHTML = renderExample();
   if (screen === "blocked") main.innerHTML = nav + '<section class="panel screen" tabindex="-1"><h1>先重读当前理解</h1><p>' + reReadReason + '</p><div class="actions">' + button("reload","重新读取当前理解","strong") + button("exit","先离开","minor") + '</div></section>';
   if (screen === "loading") main.innerHTML = nav + '<section class="panel screen" tabindex="-1"><h1>正在读取当前理解</h1><p>请等当前版本返回。</p></section>';
-  if (screen === "confirm") main.innerHTML = nav + '<section class="panel screen" tabindex="-1"><h1>确认第 ' + view.version + ' 版理解？</h1><p>这表示你同意这份理解作为当前讨论的依据。这一版列出的不确定仍会保留。</p><div class="actions">' + button("commit","确认第 " + view.version + " 版","strong") + button("cancel","返回再看看","minor") + '</div></section>';
+  if (screen === "confirm") main.innerHTML = nav + '<section class="panel screen" tabindex="-1"><h1>确认第 ' + view.formulation.version + ' 版理解？</h1><p>这表示你同意这份理解作为当前讨论的依据。这一版列出的不确定仍会保留。</p><div class="actions">' + button("commit","确认第 " + view.formulation.version + " 版","strong") + button("cancel","返回再看看","minor") + '</div></section>';
   main.querySelector(".screen")?.focus();
 }
 function status(message) { document.querySelector("#announcement").textContent = message; }
+function endEditingContext() {
+  draftText = "";
+  edit = null;
+  exampleBack = null;
+  note = "";
+  reReadReason = "";
+  status("");
+}
 function showBlock(reason) { reReadReason = reason; screen = "blocked"; render(); }
 function reload() {
   const read = ++readGeneration;
+  const reply = fixture;
+  reReadReason = "";
+  status("");
   screen = "loading";
   render();
   const fail = fault.value === "offline";
@@ -132,44 +199,70 @@ function reload() {
   setTimeout(() => {
     if (read !== readGeneration || screen !== "loading") return;
     if (fail) { showBlock("这次重读没有收到结果。当前版本和处理结果还不能确认。"); return; }
-    view = fixture;
+    view = reply;
     screen = "read";
     render();
     status("已读到合成示例的当前结果。");
   }, 320);
 }
+function canConfirm(formulation) {
+  return formulation.lifecycle === "presented" && formulation.reviewState === "CURRENT" &&
+    !unresolved && disclosedSummary(formulation) !== null;
+}
+function reviseFormulation(formulation, action) {
+  const version = formulation.version + 1;
+  const corrected = formulation.corrected || action === "correct";
+  return {
+    ...formulation,
+    version,
+    lifecycle:"presented",
+    reviewState:"CURRENT",
+    result:action === "correct" ? "corrected" : "supplemented",
+    corrected,
+    supplemented:formulation.supplemented || action === "supplement",
+    summary:recordedSummary(version, corrected)
+  };
+}
 function response(action) {
-  const situation = fault.value;
-  const nextFixture = action === "confirm" ? {...view, lifecycle:"confirmed", confirmationOrigin:"known"} : action === "disagree" ? {...view, lifecycle:"disputed"} : {...view, version:view.version+1,lifecycle:"presented",review:"current",result:action === "correct" ? "corrected" : "supplemented",corrected:view.corrected || action === "correct",supplemented:view.supplemented || action === "supplement"};
+  const {formulation} = view;
+  if (action === "confirm" && !canConfirm(formulation)) return;
+  endEditingContext();
+  const situation = fault.value === "other" && action !== "confirm" ? "unknown" : fault.value;
+  const nextFormulation = action === "confirm"
+    ? {...formulation, lifecycle:"confirmed", confirmationOrigin:"known"}
+    : action === "disagree"
+      ? {...formulation, lifecycle:"disputed"}
+      : reviseFormulation(formulation, action);
+  const nextFixture = {...view, formulation:nextFormulation};
   if (situation !== "offline") fault.value = "normal";
   if (situation === "stale") {
-    fixture = {...view, version:view.version+1,lifecycle:"presented",result:"changed",extraObservation:true};
+    fixture = {...view, formulation:reviseFormulation(formulation, "correct")};
     note = "已读到更新后的示例。请看这一版再决定。";
-    showBlock("提交时已经有新的版本。你刚才的操作没有应用到新版。");
+    showBlock("提交时另一设备已经更正了晚睡频次。你刚才的操作没有应用到新版。");
     return;
   }
   if (["unknown", "applied", "other"].includes(situation)) {
     unresolved = situation !== "applied";
     if (situation === "applied") fixture = nextFixture;
-    if (situation === "other") fixture = {...view, lifecycle:"confirmed", confirmationOrigin:"unknown"};
+    if (situation === "other") fixture = {...view, formulation:{...formulation, lifecycle:"confirmed", confirmationOrigin:"unknown"}};
     note = situation === "applied" ? "合成记录核实了此次提交，并已读到当前版本。" : situation === "other" ? "重读显示当前账号已确认这一版。无法核实是否来自你刚才的提交。" : "已读到当前版本。上次提交的结果仍无法核实。";
     showBlock("网络中断，暂时无法确认上次提交的结果。请重读当前版本。");
     return;
   }
   unresolved = false;
   fixture = nextFixture;
-  note = action === "confirm" ? "你已确认第 " + fixture.version + " 版理解。" : action === "disagree" ? "已记录你对这一版的不同意见。" : "请核对这一版。它还没有确认。";
+  note = action === "confirm" ? "你已确认第 " + fixture.formulation.version + " 版理解。" : action === "disagree" ? "已记录你对这一版的不同意见。" : "请核对这一版。它还没有确认。";
   reload();
 }
 document.addEventListener("click", event => {
   const trigger = event.target.closest("[data-action]");
   if (!trigger) return;
   const action = trigger.dataset.action;
-  if (action === "fixture") { readGeneration++; fixture = scenes[trigger.dataset.value]; view = fixture; fault.value = "normal"; unresolved = false; note = ""; screen = "read"; render(); return; }
+  if (action === "fixture") { readGeneration++; endEditingContext(); fixture = scenes[trigger.dataset.value]; view = fixture; fault.value = "normal"; unresolved = false; screen = "read"; render(); return; }
   if (action === "reload" || action === "return") { note = screen === "blocked" ? note : ""; reload(); return; }
-  if (action === "exit" || action === "later") { readGeneration++; screen = "exit"; note = ""; render(); return; }
-  if (action === "cancel") { screen = "read"; render(); return; }
-  if (action === "correct" || action === "supplement" || action === "disagree") { edit = action; draftText = ""; screen = "edit"; render(); return; }
+  if (action === "exit" || action === "later") { readGeneration++; endEditingContext(); screen = "exit"; render(); return; }
+  if (action === "cancel") { endEditingContext(); screen = "read"; render(); return; }
+  if (action === "correct" || action === "supplement" || action === "disagree") { endEditingContext(); edit = action; screen = "edit"; render(); return; }
   if (action === "edit-draft") { screen = "edit"; render(); document.querySelector("#response-text").focus(); return; }
   if (action === "example") {
     exampleBack = screen;
@@ -181,8 +274,8 @@ document.addEventListener("click", event => {
   if (action === "back-example") { screen = exampleBack; render(); return; }
   if (action === "run-example") { response(edit); return; }
   if (action === "review-confirm") { document.querySelector("#confirm-review").focus(); return; }
-  if (action === "confirm") { screen = "confirm"; render(); return; }
-  if (action === "commit") response("confirm");
+  if (action === "confirm" && canConfirm(view.formulation)) { screen = "confirm"; render(); return; }
+  if (action === "commit" && screen === "confirm") response("confirm");
 });
 document.addEventListener("submit", event => {
   if (event.target.id !== "response") return;

@@ -2,33 +2,33 @@
   "feature": "005-fe-current-understanding",
   "role": "Plan AI 2",
   "decision": "BLOCKED",
-  "checkedAt": "2026-11-29T08:17:47.417Z",
-  "frontendBase": "74c62e217420464d76284f121744236a712fb18c",
-  "backendMain": "dd1e3b8203903f485f7c6362e59d9736026d1f91",
-  "evidence": "独立阅读候选五份工件、生成的四个 operation、当前服务端读取路径及 #179 精确候选、Ownership、FE-004 回执和验证入口。以当前本地候选五份字节执行 Spec Kit setup、checklist/check-prerequisites、tasks/analysis prerequisites；frontend-audit1 d32384ff 在隔离字节副本通过 prerequisites、planning-evidence、governance，停在 audit1 人工 gate，未选择 approve。Node 26.13.0、Bun 1.4.4 下，两份远端命令分别核对 9 份 Authority、2 份生成合同为 CURRENT；本地与无 GOVERNANCE_BASE 的远端候选治理均报告 2 Slices。本地 verify-all 通过类型检查、60 项治理自测及 FE-001 43 项 Vitest。这些结果仅证明当前候选静态结构和既有基线，未执行 FE-005 应用、隔离业务、真实设备、视觉或体验测试。无已提交候选 Exact Head CI。",
+  "checkedAt": "2026-11-30T09:47:56.297Z",
+  "frontendBase": "58673994553734e291df5c054510aa30ce2fd6c4",
+  "backendMain": "d9c8e083c0bd4443af1297a48911551756b359f6",
+  "evidence": "核对候选五份实际字节、HTML、四个生成 operation 和 32 个传递引用、当前业务证据及路径归属。锁定 Node 26.13.0 / Bun 1.4.4 下，Spec Kit setup、checklist/tasks/analyze prerequisites 通过；frontend-audit1 在同字节隔离副本通过前三步，于人工 audit1 暂停，choice=null。以准确前端基线检查的本地和远端治理均通过，报告 2 个已登记 Slice；Authority 远端 9 份及生成合同 2 份均为 CURRENT。当前工作树 verify-all 通过类型检查、124 项治理自测和 FE-001 7 个文件 156 项 Vitest，测试运行路径与 5867399 基线相同。当前 FE-005 是未提交规划候选，无本轮已提交 Exact Head CI。Chrome 合成原型观察仅用于评审；本轮尚无 FE-005 应用、授权/资格隔离业务、真实体验、Step 4 视觉或真机验收。 封存前远端复核后端 main 384e7a44a18c18b7304f1bb92875608c33774220，较取证基线仅有六项 sparsevec 测试、夹具、证据或测试辅助文件的净差异；Authority 9 份和生成合同 2 份仍为 CURRENT。",
   "artifacts": {
-    "spec.md": "3adb24e42a6e96b3297295c5d3940665287c55968e725dd6b28ab3dd3bb59478",
-    "plan.md": "9bb27c50ab221debc82cea69e127538841873920c29d88d452cefd477ab624ee",
-    "checklist.md": "6a2db8d1d57b8473117a4fc75483efb0831b43da5dd452987863beffce158ab7",
-    "tasks.md": "04969e927c09c5d3e3b6e278163687a14c5d3fe97c5fc6eceb6110f8e30467d7",
-    "analyze.md": "d42a3502e9420a01ce21bc16e6894b20a8e85d84dafae9245b66df6e45296b21"
+    "spec.md": "ed64f19a02aa4949512b53a29fec4d754caaa4d91f3cd9cb29050b5b772e78fd",
+    "plan.md": "71b4bfe857f1130709228dcbaac21fbd6789d241a0647a7ec69d39e7745d4666",
+    "checklist.md": "d2d74c5cc49171f3271fd547b3b74d00430df9daa39ba02bdb1aaab9e7cde4fe",
+    "tasks.md": "f671dbbe898a300a65dd1e77bc0af20034cccd92be08da0f5fc4a22538d66f6e",
+    "analyze.md": "85da27468130fd58fe4be8061c4c872684cc4602c31973a79e0024ef7b287f68"
   },
   "semanticAssessment": {
     "businessSemantics": "CHANGED",
     "rationale": "U06 正式当前理解呈现、授权范围内纠正／补充、正式异议、暂不确认和精确版确认是可观察业务交付。Case 生命周期、资格、证据、安全、受众和更正后的依赖状态由后端服务决定。产生 GOALS 或后续允许项须用权威执行和重读证据。",
-    "evidence": "spec.md Scope FR-001–008、AC-01–09、Backend and Contract Dependencies；V1 产品 §2.5、U06；V1 技术 Phase 1–3、§12.3B.6、§12.4、§29.1、§29.6；冻结 Step 3 M2/M7；analyze.md F01–F06。"
+    "evidence": "spec.md Scope FR-001–009、AC-01–10、Backend and Contract Dependencies；V1 产品 §2.5、U06、V1-C38、§19A.4；V1 技术 Phase 1–3、§12.3B.6、§12.4、§29.1、§29.6；冻结 Step 1 §14.3、Step 3 M2/M7；analyze.md F01–F07。"
   },
   "blockers": [
     {
       "finding": "F01",
       "state": "BLOCKED",
-      "evidence": "正式后端 main 未出现适用 Step 4 冻结文件。最终合成 HTML 的 SHA-256 为 dc26b7eaa716448993f94e57012dc33f2d0edfa3d10b696be5d51766ea2f0207，无设计准入。",
+      "evidence": "正式后端 main 未发现适用 Step 4 冻结文件。合成 HTML SHA-256 1dddaefbecee15e47abfe8d4ab183f5b6e5a71670504b26704500e2bd69c1241；本轮原型 Chrome 合成 13 项观察和五种宽度。",
       "restart": "Owner 批准适用的上游 Step 4 及范围，经 Registry 准入、独立同步并绑定正式 selector/来源字节。"
     },
     {
       "finding": "F02",
       "state": "BLOCKED",
-      "evidence": "四个操作目前为 CONTRACT-LISTED；服务端已有逐命令校验和拒绝，生成件未提供预先显示逐动作资格的投影。main 的读取服务直接返回 envelope。后端 #179 为 OPEN，head 46f8a68e7985e9a4bdcd48370f68c4286418d548，才对 GET、成功响应、重放应用来源及 Consent 过滤，可返回 2xx + null；同形状无法区分空和被过滤。该整对象过滤也不能证明其他家人获准看到异议 note/actor，只能展示有独立授权依据的摘要。当前事实无法证明刚才的具体手势产生结果。",
+      "evidence": "四个 operation 为 CONTRACT-LISTED；现行服务有逐命令校验与拒绝，生成件缺预先显示逐动作资格的依据。正式 main 的读取直接映射 envelope。#179 OPEN，head 9e5fe7e2f30dcbe7f4a0e213dda11567a5cf1fef 的检查成功，候选对 GET、写成功、重放施加来源和当前 Consent 过滤，可能返回 2xx + null。整对象过滤未单独证明异议 note/actor 可向其他受众披露。单凭读回当前事实不足以归因本次动作。",
       "restart": "合入 #179 或等效正式修复，核对服务和生成合同正式语义、范围及独立同步。隔离验证 reader/actor/Case、具体服务端命令校验和拒绝、Consent 撤回、来源及异议信息可见性、同账号跨设备、冲突及允许的原请求重放。批准体验若要求预判动作资格，才需正式资格投影；需要声称本次手势成功时才需归因证据。"
     },
     {
@@ -40,20 +40,26 @@
     {
       "finding": "F04",
       "state": "BLOCKED",
-      "evidence": "FE-004 接受 U05→U06 交接范围，尚未提供正式 PRESENT 和拒绝/空/过期的实际证据。FE-002/003 当前 actor/Case 前置与 FE-001 实际 transport 目标环境待核。无公开生成或 AI 流及恢复合同。",
-      "restart": "锁定实际后端和各 FE-001–004 相关候选。使用隔离同案测试证据验证 U05 正向与不允许进入的分支；完整 U06 范围如适用 §18.4 仍须正式 run、流、终态和平台恢复证据，获准分段时明确延后。"
+      "evidence": "FE-001 A 批合入，T021 普通 HTTP/生命周期已通过，T023 首块之后同一请求真实微信切网待证。FE-002 真实身份会话、FE-003 当前主案和 FE-004 同案正式 PRESENT 的入站全程待验证。W1/W2/R1 已定；W3 同源/版本、R2 资格和实际路径待证，#97 仅覆盖有限 INSUFFICIENT 恢复。缺公开 U06 run 和流式恢复合同。",
+      "restart": "以实际部署、同案当前身份/用途/受众及正式 PRESENT 验证正负路径。已有获准且版本可核的正式 PRESENT 样本时，U06 四项合同验证可以独立执行；当前所需安全、授权和部署条件仍待证。获准范围依赖流时，另验证实际 U06 run、终态、服务恢复和真机；获准分段时明确延后。"
     },
     {
       "finding": "F05",
       "state": "BLOCKED",
-      "evidence": "无 FE-005 路径 Ownership、无在 main 合入的冻结规划和开发授权。app.json 当前属 FE-001；前端正式 verify-all 尚无 FE-005 入口，#32 为 OPEN。",
+      "evidence": "前端 5867399 的登记没有 FE-005，app.json 仍属 FE-001。#26、#29、#32、#36–#39 已合入；正式 verify-all 的应用测试范围为 FE-001–003。无已合入的 FE-005 冻结方案、正式 Audit 1 准入与 Owner 开发批准。",
       "restart": "在正式开发前按治理登记精确路径并协调共享入口、落实 Vitest CI 接入、重冻结五份工件、完成有效 Audit 1 并先合入规划，取得 Owner 开发授权。独立项可以并行推进，避免将无关 PR 当作前置。"
     },
     {
       "finding": "F06",
       "state": "DEFERRED",
-      "evidence": "FE-006 尚未确认接收。后端 #184 仍 OPEN。GOALS 可与 A2003–A2010 并行，A2010 完成只是 ConfirmGoal 服务端前置。",
-      "restart": "独立验收 FE-005 的同案当前确认输出，FE-006 应在接收时重读真实 Case、当前版本和获准的 Scene 并证明 A2010 两种状态及失效路径。跨线证据可延后到真实接收，不扩大 FE-005 实现。"
+      "evidence": "FE-006 已书面接收同案交接和 U07 责任，指定工作区，候选 PR 与实际环境证据待交。#184 仍 OPEN/DRAFT。GOALS 可与服务端准许的 A2003–A2010 并行；A2010 未完成时服务端拒绝 ConfirmGoal，完成后仍需其他条件。",
+      "restart": "T015 可独立验收 U06 同案当前确认输出。T020 等 FE-006 接收候选和真实隔离、真机证据，验证重读 Case/current/获准 Scene、A2010 与其他确认条件及当前理解失效。"
+    },
+    {
+      "finding": "F07",
+      "state": "BLOCKED",
+      "evidence": "四项 operation 缺当前受众和精确版本的可见文本来源及必要生成内容标识的完整证明。V1-C38、§19A.4 和冻结 Step 1 §14.3 适用；合成原型只演练分支。",
+      "restart": "按正式适用路径证明文本来源、当前受众、精确版本和必要标识。待证时省略对应片段；核心理解不可读时暂停确认，保留阅读获准事实、重读和离开；可选说明缺失时保留其他获准动作。"
     }
   ]
 }
