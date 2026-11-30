@@ -13,6 +13,10 @@ interface ProbeData {
   lines: Line[];
 }
 
+type NativeFailure = 'connection' | 'timeout' | 'abort' | 'platform-restriction' | 'unclassified';
+
+let nextPatchProbe = 0;
+
 interface Outcome {
   name: string;
   settled: number;
@@ -20,7 +24,7 @@ interface Outcome {
   status: number | null;
   bodyText: string;
   responseProbe: string | null;
-  errMsg: string | null;
+  failure: NativeFailure | null;
   lateSuccess: boolean;
   lateFail: boolean;
   durationMs: number;
@@ -81,7 +85,7 @@ function probeRequest(
     let status: number | null = null;
     let body: unknown = undefined;
     let responseProbe: string | null = null;
-    let errMsg: string | null = null;
+    let failure: NativeFailure | null = null;
     let lateSuccess = false;
     let lateFail = false;
     let finished = false;
@@ -97,7 +101,7 @@ function probeRequest(
           status,
           bodyText: bodyText(body),
           responseProbe,
-          errMsg,
+          failure,
           lateSuccess,
           lateFail,
           durationMs: Date.now() - started,
@@ -120,18 +124,19 @@ function probeRequest(
         body = result.data;
         const headers = result.header as Record<string, unknown>;
         const rawProbe = headers['x-probe'] !== undefined ? headers['x-probe'] : headers['X-Probe'];
-        if (rawProbe !== undefined) responseProbe = String(rawProbe);
+        if (rawProbe === 'ok') responseProbe = rawProbe;
         finish();
       },
       fail(error: WechatMiniprogram.GeneralCallbackResult) {
-        callbacks.push('fail:' + error.errMsg);
-        const decision = settlement.settle({ kind: 'fail', errMsg: error.errMsg });
+        const reason = classifyFailure(error.errMsg);
+        callbacks.push('fail:' + reason);
+        const decision = settlement.settle({ kind: 'fail', errMsg: reason });
         if (!decision.accepted) {
           lateFail = true;
           callbacks.push('late-fail');
           return;
         }
-        errMsg = error.errMsg;
+        failure = reason;
         finish();
       },
       complete() {
@@ -153,6 +158,15 @@ function probeRequest(
       }, abortAfterMs);
     }
   });
+}
+
+function classifyFailure(message: string): NativeFailure {
+  const reason = message.replace(/^request:fail\s*/i, '').trim();
+  if (/^timeout(?:$|[\s:])/i.test(reason)) return 'timeout';
+  if (/^abort(?:$|[\s:])/i.test(reason)) return 'abort';
+  if (/ERR_UNSAFE_PORT|url not in domain list/i.test(reason)) return 'platform-restriction';
+  if (/ERR_(?:EMPTY_RESPONSE|CONNECTION_(?:CLOSED|RESET|REFUSED|ABORTED|FAILED)|NETWORK_CHANGED|INTERNET_DISCONNECTED|ADDRESS_UNREACHABLE)|connection (?:closed|reset|refused|lost)|could not connect|failed to connect|network is unreachable|NSURLErrorDomain.*-100[459]\b/i.test(reason)) return 'connection';
+  return 'unclassified';
 }
 
 function payloadOf(outcome: Outcome): Record<string, unknown> {
@@ -206,8 +220,8 @@ Page({
       results.push(...failures);
       const patch = await this.runPatch(base);
       results.push(...patch);
-    } catch (error) {
-      this.push('probe error', String(error));
+    } catch {
+      this.push('probe error', 'native probe could not complete');
     }
     const passed = results.filter((result) => result.pass).length;
     const summary = {
@@ -227,7 +241,7 @@ Page({
       header: { 'content-type': 'application/json' },
       data: text(summary),
       success: () => this.push('results upload', 'sent'),
-      fail: (error) => this.push('results upload', 'failed ' + error.errMsg),
+      fail: () => this.push('results upload', 'request failed'),
     });
   },
 
@@ -249,19 +263,21 @@ Page({
       header: { 'X-Probe-Header': 'fe-001' },
     });
     const echoPayload = payloadOf(echo);
-    results.push(this.record('GET /echo', echo.status === 200 && echoPayload.method === 'GET' &&
-      echoPayload.probeHeader === 'fe-001' && text(field(echoPayload.query, 'a')) === '1' && text(field(echoPayload.query, 'b')) === 'two',
-      'status=' + text(echo.status) + ' server saw method=' + text(echoPayload.method) + ' header=' + text(echoPayload.probeHeader) + ' query=' + text(echoPayload.query)));
+    const methodMatches = echoPayload.method === 'GET';
+    const headerMatches = echoPayload.probeHeader === 'fe-001';
+    const queryMatches = field(echoPayload.query, 'a') === '1' && field(echoPayload.query, 'b') === 'two';
+    results.push(this.record('GET /echo', echo.status === 200 && methodMatches && headerMatches && queryMatches,
+      `status=${text(echo.status)} methodMatches=${methodMatches} headerMatches=${headerMatches} queryMatches=${queryMatches}`));
 
     const unauthorized = await probeRequest('GET /unauthorized', { url: base + '/unauthorized', method: 'GET' });
     const unauthorizedPayload = payloadOf(unauthorized);
     results.push(this.record('GET /unauthorized', unauthorized.settled === 1 && unauthorized.status === 401 && unauthorizedPayload.code === 'UNAUTHENTICATED',
-      'settled=' + unauthorized.settled + ' status=' + text(unauthorized.status) + ' code=' + text(unauthorizedPayload.code) + ' callbacks=' + unauthorized.callbacks.join('|')));
+      'settled=' + unauthorized.settled + ' status=' + text(unauthorized.status) + ' code=' + text(unauthorizedPayload.code === 'UNAUTHENTICATED' ? 'UNAUTHENTICATED' : 'unexpected') + ' callbacks=' + unauthorized.callbacks.join('|')));
 
     const missing = await probeRequest('GET /missing', { url: base + '/missing', method: 'GET' });
     const missingPayload = payloadOf(missing);
     results.push(this.record('GET /missing', missing.settled === 1 && missing.status === 404 && missingPayload.code === 'NOT_FOUND',
-      'settled=' + missing.settled + ' status=' + text(missing.status) + ' code=' + text(missingPayload.code)));
+      'settled=' + missing.settled + ' status=' + text(missing.status) + ' code=' + text(missingPayload.code === 'NOT_FOUND' ? 'NOT_FOUND' : 'unexpected')));
 
     return results;
   },
@@ -269,24 +285,25 @@ Page({
   async runFailureModes(base: string): Promise<CaseResult[]> {
     const results: CaseResult[] = [];
 
-    const network = await probeRequest('GET refused', { url: 'http://127.0.0.1:1/ok', method: 'GET' }, undefined, 300);
-    results.push(this.record('network error', network.settled === 1 && network.status === null && network.errMsg !== null && !network.lateSuccess,
-      'settled=' + network.settled + ' fail=' + text(network.errMsg) + ' callbacks=' + network.callbacks.join('|') + ' lateSuccess=' + text(network.lateSuccess)));
+    const network = await probeRequest('GET /disconnect', { url: base + '/disconnect', method: 'GET', timeout: 5000 }, undefined, 300);
+    results.push(this.record('network error', network.settled === 1 && network.status === null && network.failure === 'connection' && !network.lateSuccess,
+      'settled=' + network.settled + ' fail=' + text(network.failure) + ' callbacks=' + network.callbacks.join('|') + ' lateSuccess=' + text(network.lateSuccess)));
 
     const timeout = await probeRequest('GET /slow timeout', { url: base + '/slow?ms=2200', method: 'GET', timeout: 800 }, undefined, 2200);
     results.push(this.record('bounded timeout', timeout.settled === 1 && timeout.status === null &&
-      timeout.errMsg !== null && timeout.errMsg.toLowerCase().indexOf('timeout') >= 0 &&
+      timeout.failure === 'timeout' &&
       timeout.callbacks.indexOf('complete') >= 0 && !timeout.lateSuccess,
-      'settled=' + timeout.settled + ' fail=' + text(timeout.errMsg) + ' callbacks=' + timeout.callbacks.join('|') + ' lateSuccess=' + text(timeout.lateSuccess)));
+      'settled=' + timeout.settled + ' fail=' + text(timeout.failure) + ' callbacks=' + timeout.callbacks.join('|') + ' lateSuccess=' + text(timeout.lateSuccess)));
 
     const abort = await probeRequest('GET /slow abort', { url: base + '/slow?ms=2200', method: 'GET' }, 300, 2400);
-    results.push(this.record('explicit abort', abort.settled === 1 && abort.status === null && abort.errMsg !== null &&
-      abort.errMsg.toLowerCase().indexOf('abort') >= 0 && abort.callbacks.indexOf('complete') >= 0 && !abort.lateSuccess,
-      'settled=' + abort.settled + ' fail=' + text(abort.errMsg) + ' callbacks=' + abort.callbacks.join('|') + ' lateSuccess=' + text(abort.lateSuccess) + ' lateFail=' + text(abort.lateFail)));
+    results.push(this.record('explicit abort', abort.settled === 1 && abort.status === null && abort.failure === 'abort' &&
+      abort.callbacks.includes('abort-called') && abort.callbacks.indexOf('complete') >= 0 && !abort.lateSuccess,
+      'settled=' + abort.settled + ' fail=' + text(abort.failure) + ' callbacks=' + abort.callbacks.join('|') + ' lateSuccess=' + text(abort.lateSuccess) + ' lateFail=' + text(abort.lateFail)));
 
     const multi = await probeRequest('GET /ok settlement', { url: base + '/ok', method: 'GET' }, undefined, 600);
-    results.push(this.record('single settlement', multi.settled === 1 && multi.callbacks.filter((name) => name === 'success' || name === 'fail').length === 1,
-      'settled=' + multi.settled + ' callbacks=' + multi.callbacks.join('|')));
+    const nativeTerminals = multi.callbacks.filter((name) => name === 'success' || name.startsWith('fail:')).length;
+    results.push(this.record('single settlement', multi.settled === 1 && nativeTerminals === 1,
+      'settled=' + multi.settled + ' nativeTerminals=' + nativeTerminals + ' callbacks=' + multi.callbacks.join('|')));
 
     return results;
   },
@@ -296,27 +313,24 @@ Page({
     // Official miniprogram-api-typings 5.3.1 omits PATCH from RequestOption.method.
     // This isolated diagnostic cast exists only in the T005 probe, never in the formal transport.
     const patchMethod = 'PATCH' as unknown as NonNullable<WechatMiniprogram.RequestOption['method']>;
+    const nonce = Math.random().toString(36).slice(2, 10).padEnd(8, '0');
+    const probeId = `${Date.now()}-${++nextPatchProbe}-${nonce}`;
     const patch = await probeRequest('PATCH /method', {
-      url: base + '/method',
+      url: `${base}/method?probeId=${probeId}`,
       method: patchMethod,
-      header: { 'content-type': 'application/json' },
-      data: '{"probe":true}',
     }, undefined, 600);
     const patchPayload = payloadOf(patch);
-    results.push(this.record('PATCH client callback', patch.status === 200 && patchPayload.observedMethod === 'PATCH',
-      'status=' + text(patch.status) + ' clientObserved=' + text(patchPayload.observedMethod) + ' callbacks=' + patch.callbacks.join('|') + ' fail=' + text(patch.errMsg)));
+    const clientObserved = patchPayload.observedMethod === 'PATCH' &&
+      patchPayload.path === '/method' && patchPayload.probeId === probeId;
+    results.push(this.record('PATCH client callback', patch.status === 200 && clientObserved,
+      `status=${text(patch.status)} probeId=${probeId} matchingPatch=${clientObserved} callbacks=${patch.callbacks.join('|')} fail=${text(patch.failure)}`));
 
-    const observed = await probeRequest('GET /observed', { url: base + '/observed', method: 'GET' }, undefined, 400);
-    const entries = payloadOf(observed).observed;
-    let serverSawPatch = false;
-    if (Array.isArray(entries)) {
-      for (let i = 0; i < entries.length; i += 1) {
-        const entry: unknown = entries[i];
-        if (text(field(entry, 'method')) === 'SERVER-OBSERVED PATCH' && text(field(entry, 'path')) === '/method') serverSawPatch = true;
-      }
-    }
+    const observed = await probeRequest('GET /observed', { url: `${base}/observed?probeId=${probeId}`, method: 'GET' }, undefined, 400);
+    const observation = payloadOf(observed).observation;
+    const serverSawPatch = observed.status === 200 && field(observation, 'probeId') === probeId &&
+      field(observation, 'method') === 'PATCH' && field(observation, 'path') === '/method';
     results.push(this.record('PATCH server observation', serverSawPatch,
-      'serverSawPatch=' + text(serverSawPatch) + ' observed=' + text(entries).slice(0, 400)));
+      `probeId=${probeId} method=${serverSawPatch ? 'PATCH' : '-'} path=/method lookupStatus=${text(observed.status)}`));
     return results;
   },
 });

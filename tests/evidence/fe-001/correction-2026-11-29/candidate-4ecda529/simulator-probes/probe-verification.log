@@ -1,0 +1,7 @@
+backend 3/3 2026-11-29T07:56:27.920Z 2026-11-29T07:56:36.081Z raw PNG sha256: 9b5ae86d5bbae3205c7289bccc52bf9d09bb2a12c5926ba3486c2ddb7f91d3a4
+runtime 9/10 2026-11-29T07:56:37.343Z 2026-11-29T07:56:54.596Z raw PNG sha256: b32cd6a1615fedcb3937beda93730177764609f18c66c5581eea24c4234c756c
+PATCH request ID matched in client and fixture; raw User-Agent and authorization absent.
+chunks 4/6 2026-11-29T07:56:54.842Z 2026-11-29T07:57:46.587Z raw PNG sha256: 939b964d62ea3507a5443ef95f6330a1058c61be50400bb2a42825574cd7f936
+chunked 6 callbacks with full 137-byte payload; buffered 1 callback with full 137-byte payload.
+{"requestId":"1795939025370-5","chunks":40,"bytes":916,"expectedBytes":916,"responseBytes":0,"payloadMatches":true,"firstMs":507,"lastMs":20051,"terminalMs":20053,"terminal":{"kind":"response","status":200}} hideMs=- showMs=- deliveredAfterResume=false
+{"requestId":"1795939045427-6","chunks":40,"bytes":916,"expectedBytes":916,"responseBytes":0,"payloadMatches":true,"firstMs":511,"lastMs":20047,"terminalMs":20048,"terminal":{"kind":"response","status":200}} initialNetwork=wifi change=- deliveredAfterChange=false

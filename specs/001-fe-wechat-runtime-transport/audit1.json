@@ -2,17 +2,17 @@
   "feature": "001-fe-wechat-runtime-transport",
   "role": "Plan AI 2",
   "decision": "PASS",
-  "evidence": "2026-11-30，独立只读 Plan AI 2（GPT-6.2-Sol / Medium，独立上下文）审核 Main 71d6cbf12976640b9276d9d11dc87e639bd2472c 上的规划候选 4793862365c22f25368af1aeda72addb01705583。交付代理按审核员返回的裁决与精确摘要登记。五份工件通过范围及摘要核对，Tasks 摘要按治理规范标准化勾选框，实际仅修改 T021/T023 定义，台账 14+10。实施 #29 台账 22+2。核对原独立审核及六份本机原帧、诊断源码差异和日志校验值。T021 保留实际设备的超时、取消、Owner 失效和单次结算，以正式回调路径的确定性竞争证明终态、资源清理与无过期写入，现有测试未证明全部组合。性能记录保留诊断构建、微信重启与已保留缓存的条件。T023 保留真实设备、同请求首块、真实变化、后续有效数据或正确部分数据加独立离线终态、媒体要求。采样限定微信运行时查询与请求时序，失效或终结后回执不采信。两项目前仍为 NOT VERIFIED，未授权实施或合并。原始现场事实见 #29 交接 https://github.com/pyxm1618/xiaoshuyin-frontend/pull/29#issuecomment-7267615439。",
+  "evidence": "2026-11-30，独立 Plan AI 2 只读审核规划候选 f078051fc10b29f7a3f78491b9e49cdb26be05ba（前端基线 9c9d1a9075a9491d1c6a7a12c287c1495d52f944）。核对准确规划及 OpenAPI 差异、原任务字节（23 已完成、1 待验）、路径权限和新增只读回执的通用覆盖。规划 PASS，测试兼容整改和合并仍受门禁阻断。",
   "artifacts": {
-    "spec.md": "76a6fbb499d8f6ed3bde8c7ab5a8bc5dc836bca751239e4e6dd041c30e0b4e55",
-    "plan.md": "e156809bf7132a7adeb23f94fc3ad6f78e07e0816b6bc046992c941566ba7394",
-    "checklist.md": "133453272647c107f78ab6e0a80a1f17eaf7b8a5200a6c88d5d3c6c2a75064fe",
+    "spec.md": "63a7269ad156668747e8f18ddd4838a263078f2a0cd947ed8d328f95ccde7664",
+    "plan.md": "8114319cc6bc7c5c158ac253cc454103bba749569888bf94deb0f5cf2202d9b3",
+    "checklist.md": "f6a158218c6f31fc4f39545ed70d4424a237da64ffc02768f401c5bf80160881",
     "tasks.md": "b00aed227a3967fe5a96bf7972f02d564d39ee783607c2444dfc1a7d077bf5ac",
-    "analyze.md": "44274383a833ac6fb0270ef7fbfb00c465bedd4a349bf3ec25e33aad288ea796"
+    "analyze.md": "c1ecba7c328e6999aa9f7dc9e5c2717c325cec758bd8684e10a481481b90fbb2"
   },
   "semanticAssessment": {
     "businessSemantics": "NONE",
-    "rationale": "仅调整隔离工程探针的验收证据来源与适用条件。保留正式 Transport 工程安全目标及 §18.4 生产流式要求。产品、业务、合同、同意、授权、安全、Step 4 与 FE-002 范围无变化。",
-    "evidence": "Spec 定向验收修订、Plan T019/T021/T023、Analyze 定向验收证据边界、FE-ENGINEERING 工具和运行环境／请求可靠性与隐私／验证与性能、V1 技术设计 §18.4，以及正式候选中的 lifecycle、lifecycle-probe 与 probe 测试。"
+    "rationale": "镜像后端拥有的合同，通用 Transport 按既有规则覆盖新增响应。前端业务语义、交互范围和路径权限保持原规划。",
+    "evidence": "候选 spec、plan、checklist、tasks、analyze 的字节摘要及 OpenAPI 差异。全量测试的固定计数失败与现行同步路径限制已明确列为阻断。"
   }
 }
