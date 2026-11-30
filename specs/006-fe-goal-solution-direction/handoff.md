@@ -33,7 +33,7 @@ Owner 本轮暂缓本线自有路径登记和测试入口接入两项治理 PR�
 | 路径 | 当轮状态和后续顺序 |
 | --- | --- |
 | `apps/miniprogram/app.json` | `58673994` 的实现归属为 FE-001。FE-001 负责人已回执，T023 证据不占用此路径和 transport。正式开发时由前端总规划按 Owner 授权分配写入人及精确归属，按实际依赖先登记获准上游入口，再登记 U06 与 U07。FE-005 负责出口，FE-006 负责接收和 U07 页面。正式写入前重新核对在途改动。 |
-| `packages/generated/openapi.{json,d.ts}`、`apps/miniprogram/transport/` | 生成合同由独立同步 PR 更新，FE-006 消费生成类型和 FE-001 的薄 transport。受控同步涉及状态索引及计数时按工程规范走。FE-006 新的本地视图表达限定本线路径。TypeScript 已覆盖 `apps/miniprogram/**/*.ts`。如实际需要新增共享编译覆盖，由 Owner 交治理写入人。 |
+| `packages/generated/openapi.{json,d.ts}`、`apps/miniprogram/transport/` | 总规划已将 #257 的共享合同同步登记给 FE-001 作为唯一前端写入人。正式源修复合入后，FE-001 准备独立同步 PR 并回传其精确提交。FE-006 只读消费生成类型和 FE-001 的薄 transport。本地视图限定本线路径，根 TypeScript 已覆盖 `apps/miniprogram/**/*.ts`。如实际需要新增共享编译覆盖，由 Owner 交治理写入人。[总规划登记](https://github.com/pyxm1618/xiaoshuyin-frontend/pull/40#issuecomment-7280168205) |
 | `scripts/verify-all.mjs` | FE-004 的 [#41](https://github.com/pyxm1618/xiaoshuyin-frontend/pull/41) 已合入，主线识别 FE-001 至 FE-004。正式开发时由前端总规划按最新 main 和准入批次安排后续接入，保持每个适用 `*.test.mjs` 实际执行的覆盖要求。 |
 | `apps/miniprogram/pages/goals/`、`tests/fe-006/`、`tests/evidence/fe-006/` | 候选路径。Plan AI 2 依据最终冻结范围列明精确允许路径。Ownership 按正式开发分派另行受审登记。实现由已准入的 Developer AI 写入。 |
 | `.specify/implementation-ownership.json`、`.specify/change-binding.json`、`.specify/task-evidence.json` | 在独立受审治理变更先登记实现归属。后两份随实现按实际基线精确绑定。重叠的实现序列从最新 main 重建本次证据，重跑适用测试并复审当前提交。 |

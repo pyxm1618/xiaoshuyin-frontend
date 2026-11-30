@@ -21,7 +21,7 @@
 
 FE-005 与 FE-006 分别复现了源合同的另一个同步阻断。#257 将 `UNAVAILABLE` 和 `NONE_ELIGIBLE` 的 `options` 生成为 `prefixItems: []`、`items: false`、`maxItems: 0`。JSON Schema 2020-12 要求 `prefixItems` 非空。前端 main `001db562` 的批准生成器读原快照时，在 `oneOf[1].properties.options.items` 返回 `unsupported response schema`。仓外内存对照使用 `{type: 'array', maxItems: 0}` 保留仅空数组的约束，全量传输索引可生成。该结果用于定位源问题。正式生成件由后端负责人修正并发布。[后端两处源字段](https://github.com/pyxm1618/xiaoshuyin/blob/d0468eb90aa5d0f1fca16859db3481dc69dc1f90/packages/contracts/src/caregiver-action-plan-schemas.ts#L27-L47) · [JSON Schema 2020-12](https://json-schema.org/draft/2020-12/json-schema-core#name-prefixitems) · [批准的派生入口](https://github.com/pyxm1618/xiaoshuyin-frontend/blob/001db562402766d64e50f3e0dd97d8d3ac706c2c/scripts/governance.mjs#L300-L338)
 
-请前端总规划协调单一同步写入人。源修正合入后，以实际同步时最新合法源做独立影响评估、清单与生成件更新。沿用 #38 的受控同步方式，复核既有消费端、派生计数及正式远端门禁，再以新前端 main 对齐本候选。U07 的 Goal 读取、动作资格和方案字段合同仍分别追踪。[合同同步规范](../../Docs/frontend/engineering/前后端合同与集成规范.md#源文件合同与同步) · [前次同步 #38](https://github.com/pyxm1618/xiaoshuyin-frontend/pull/38)
+前端总规划已登记 FE-001 为 #257 共享合同同步的唯一前端写入人，FE-001 已接收。登记后复核的后端 main `522c27f50b2aa105175b7ae4c3c516c2e54d4d50` 已包含 #260，两份生成件仍是上表的 blob。9 份 Authority 为 CURRENT，远端合同检查仍报 STALE。此次核对时尚无同步候选 PR。源修正合入后，FE-001 以最新正式源沿用 #38 的独立同步流程，复核既有消费端、派生计数及远端门禁，提交给 Owner 决定合并。FE-006 冻结和开发准入以同步合入后的前端 main 复核，继续追踪 U07 Goal 读取、动作资格和方案字段合同。[总规划登记](https://github.com/pyxm1618/xiaoshuyin-frontend/pull/40#issuecomment-7280168205) · [后端生成件](https://github.com/pyxm1618/xiaoshuyin/tree/522c27f50b2aa105175b7ae4c3c516c2e54d4d50/packages/generated) · [前次同步 #38](https://github.com/pyxm1618/xiaoshuyin-frontend/pull/38)
 
 ## 公开合同与缺口
 
