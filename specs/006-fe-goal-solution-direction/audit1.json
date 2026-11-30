@@ -2,13 +2,13 @@
   "feature": "006-fe-goal-solution-direction",
   "role": "Plan AI 2",
   "decision": "BLOCKED",
-  "evidence": "2026-11-30，已在前端基线 58673994553734e291df5c054510aa30ce2fd6c4 复核当前五份候选、正式文档与合同、9 项 FR/AC、11 个待实施任务及 13 行待实测协议。分别涵盖两种更正、三种超时和跨设备原命令归因。已核验后端 main 384e7a44a18c18b7304f1bb92875608c33774220 上相关 Authority/Contract CURRENT。现有条件开发授权的门禁仍未满足，正式 Step 4 与 Spec、公开读及动作依据、入口与隔离环境上的实际部署、路径和测试入口仍缺实际准入。详见 analyze.md 的 A1-01–A1-05。应用、设备及正式 CI 未验证。",
+  "evidence": "2026-11-30，初审前端基线 58673994553734e291df5c054510aa30ce2fd6c4；本轮复核前端 #41 合入 001db562402766d64e50f3e0dd97d8d3ac706c2c 只增加 FE-004 共享验证。后端 #221 合入 4962587eb481331d4efd5acac81eea7a01928656，数据层允许独立复核，仍缺正式 Goal 读取和资格合同。在后端 main 65d935b6a7ee01406074ce95ae8357bbbda31542 重新验证 Authority/Contract CURRENT。五份候选复核覆盖 9 项 FR/AC、11 个待实施任务和 13 行待实测协议。Owner 本轮优先需求、合同与可点击原型，暂缓路径登记和测试验证治理 PR；正式实现仍按既有条件开发授权及未满足门禁执行。详见 analyze.md 的 A1-01–A1-05。应用联调、设备及正式 CI 未验证。",
   "artifacts": {
     "spec.md": "9f6834ca86a289de997b5e9a5faf521a4e3769a6d0c8ac518d4751f93abc2b25",
-    "plan.md": "a9dbdb13d8b3c12fc3bc3dae264339cdb42cd8dd134a89cd39c29a09171dbf5b",
-    "checklist.md": "74e6c0d7f826380a19a7fe3483e1da96c29ca3a5c97f530d8a211bf79877e8fd",
+    "plan.md": "d03fe049eedc6ce003697d1491628525ffc0c6d9b93e2e39362e11a59ec94b30",
+    "checklist.md": "19eb4a3820578d84b381cb5090f694bef324fb2b38925eb487313955a65ff7b9",
     "tasks.md": "d05e1d1492ff782bf38fa5b5a6a8d9e74bbddf1d93a141d3cd37f2018369a9f7",
-    "analyze.md": "3bf48634c3fd52b8d1f0a4943cbed28ec98058394551970c048f37ed62101a0e"
+    "analyze.md": "2203e97071dd66298f3b1da67251f52f6dd5b29f784d4a34b810556bc96d3c7d"
   },
   "semanticAssessment": {
     "businessSemantics": "CHANGED",

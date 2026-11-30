@@ -1,10 +1,10 @@
 # FE-006 交接与路径协调
 
-前端候选立足 `58673994553734e291df5c054510aa30ce2fd6c4`。后端开工基线 `d9c8e083c0bd4443af1297a48911551756b359f6`，同轮重查为 `384e7a44a18c18b7304f1bb92875608c33774220`。两版生成合同字节一致，前端 #38 已同步 `41865a496bd2d1106392ca33d13c51880b9ff191`。联调应使用实际部署 SHA 和适用合同，回访以当时授权为准。 [前端同步 #38](https://github.com/pyxm1618/xiaoshuyin-frontend/pull/38) · [后端差异](https://github.com/pyxm1618/xiaoshuyin/compare/d9c8e083c0bd4443af1297a48911551756b359f6...384e7a44a18c18b7304f1bb92875608c33774220)
+前端起始基线为 `58673994553734e291df5c054510aa30ce2fd6c4`，本轮核对主线 `001db562402766d64e50f3e0dd97d8d3ac706c2c` 已纳入 #41 的 FE-004 测试入口。后端开工基线为 `d9c8e083c0bd4443af1297a48911551756b359f6`。本轮复查 #221 已合入 `4962587eb481331d4efd5acac81eea7a01928656`，补上依赖更正后保留历史确认与标记独立复核状态的数据层约束。两版生成合同字节一致，前端 #38 已同步 `41865a496bd2d1106392ca33d13c51880b9ff191`，正式授权的当前 Goal 与动作资格读取待交付。联调使用实际部署 SHA 和适用合同，回访以当时授权为准。 [前端同步 #38](https://github.com/pyxm1618/xiaoshuyin-frontend/pull/38) · [后端 #221](https://github.com/pyxm1618/xiaoshuyin/pull/221)
 
 ## FE-005 → FE-006 接收回执
 
-FE-006 负责人已在 FE-005 对话发出回执，确认接收 #35 的 `4ae6394f41f7ed8129a61f688502490b54dbc514` 交接条件。FE-005 在本轮重查的 `6221149489e49d1da5123d9b0027a14f3acd0c61` 中记录了收到并接受该边界。当前实施前置依赖仍按各自规划、实际合入和联调结果核对。 [FE-005 接收记录](https://github.com/pyxm1618/xiaoshuyin-frontend/blob/6221149489e49d1da5123d9b0027a14f3acd0c61/specs/005-fe-current-understanding/handoff.md#fe-005--fe-006-已对齐联调证据待回传)
+FE-006 负责人已在 FE-005 对话发出回执，确认接收 #35 的 `4ae6394f41f7ed8129a61f688502490b54dbc514` 交接条件。FE-005 在 `6221149489e49d1da5123d9b0027a14f3acd0c61` 记录接收，随后在 `e387412c4349286397a0b561f03bbfade305cfb0` 补入 #40 与同案联调顺序。实施前置依赖按各自规划、实际合入和联调结果核对。 [FE-005 接收记录](https://github.com/pyxm1618/xiaoshuyin-frontend/blob/e387412c4349286397a0b561f03bbfade305cfb0/specs/005-fe-current-understanding/handoff.md#fe-005--fe-006-已对齐联调证据待回传)
 
 - 从 FE-005 续接同案的获准引用和有效会话，或从「进展」回到同一 Case。每次进入、恢复、版本冲突或超时核实均重读服务端。核对 `caseId`、`caseVersion`、同案可见 Problem Formulation 的 ID/精确版本、`CONFIRMED/CURRENT`、已准许的 Scene 进度与动作，以及适用的受众、授权、同意、安全和合规投影。变化、取消授权、复核中和读不到的事实分别处理。私密原文或未经授权的来源不经路由传递。
 - FE-006 承接 U07 与服务端准许的 A2003–A2010。SAVE 用当前 Problem Formulation 版本形成未确认目标。CONFIRM 针对已持久化的 Goal ID/version，且由服务端核准包括 A2010 在内的全部条件。两种写入和各自回访以正式合同为准。
@@ -17,14 +17,20 @@ FE-006 负责人已在 FE-005 对话发出回执，确认接收 #35 的 `4ae6394
 
 FE-003 已回执：当前问题的入口可以在服务端明确准许这位家长继续 U07 时连到同一主案。只读到主案存在时，保留当前问题，下一步待核实。此约定仍依正式入口、动作投影与联调。 [FE-003 候选](https://github.com/pyxm1618/xiaoshuyin-frontend/pull/33)
 
+## 本轮可点击原型
+
+Owner 指定先走查家长从看懂当前理解到设定目标的流程。用同一个合成家庭，呈现上游已确认且获准可见的当前理解，继续到目标摘要，再分别走查看安排和总结、编辑、核对确认、中途返回、离开和回访。FE-005 的真实确认由 FE-005 承接。浏览器走查记录本轮演示结果，隔离后端与微信真机按验收计划另行取证。 [设计候选](design-candidate.md) · [走查](prototype-review.md)
+
 ## 共享文件
+
+Owner 本轮暂缓本线自有路径登记和测试入口接入两项治理 PR。正式开发时由前端总规划统一分配页面、路由与测试入口的写入人。
 
 | 路径 | 当轮状态和后续顺序 |
 | --- | --- |
-| `apps/miniprogram/app.json` | `58673994` 的实现归属为 FE-001。FE-001 负责人已回执，T023 证据不占用此路径和 transport，当前无在途路由改动。由 Owner 指定本批单一写入人及精确归属，按实际依赖先登记获准上游入口，再登记 U06 与 U07。FE-005 负责出口，FE-006 负责接收和 U07 页面。四个开放前端规划 PR 当前均只改各自 specs，开每个写入 PR 前重新核对。 |
+| `apps/miniprogram/app.json` | `58673994` 的实现归属为 FE-001。FE-001 负责人已回执，T023 证据不占用此路径和 transport。正式开发时由前端总规划按 Owner 授权分配写入人及精确归属，按实际依赖先登记获准上游入口，再登记 U06 与 U07。FE-005 负责出口，FE-006 负责接收和 U07 页面。正式写入前重新核对在途改动。 |
 | `packages/generated/openapi.{json,d.ts}`、`apps/miniprogram/transport/` | 生成合同由独立同步 PR 更新，FE-006 消费生成类型和 FE-001 的薄 transport。受控同步涉及状态索引及计数时按工程规范走。FE-006 新的本地视图表达限定本线路径。TypeScript 已覆盖 `apps/miniprogram/**/*.ts`。如实际需要新增共享编译覆盖，由 Owner 交治理写入人。 |
-| `scripts/verify-all.mjs` | #32 已合入，验证入口只识别 FE-001/002/003。FE-003 负责人复核了 #30、#33、#34、#35 对共享脚本均无在途改动，FE-004/005/006 单一写入人仍待指派。由治理写入人在最新 main 按准入批次登记，保持每个适用 `*.test.mjs` 实际执行的覆盖要求。 |
-| `apps/miniprogram/pages/goals/`、`tests/fe-006/`、`tests/evidence/fe-006/` | 候选路径。Plan AI 2 依据最终冻结范围列明精确允许路径。Ownership 另行受审登记。实现仍由已准入的 Developer AI 写入。 |
+| `scripts/verify-all.mjs` | FE-004 的 [#41](https://github.com/pyxm1618/xiaoshuyin-frontend/pull/41) 已合入，主线识别 FE-001 至 FE-004。正式开发时由前端总规划按最新 main 和准入批次安排后续接入，保持每个适用 `*.test.mjs` 实际执行的覆盖要求。 |
+| `apps/miniprogram/pages/goals/`、`tests/fe-006/`、`tests/evidence/fe-006/` | 候选路径。Plan AI 2 依据最终冻结范围列明精确允许路径。Ownership 按正式开发分派另行受审登记。实现由已准入的 Developer AI 写入。 |
 | `.specify/implementation-ownership.json`、`.specify/change-binding.json`、`.specify/task-evidence.json` | 在独立受审治理变更先登记实现归属。后两份随实现按实际基线精确绑定。重叠的实现序列从最新 main 重建本次证据，重跑适用测试并复审当前提交。 |
 
 当前阶段为规划候选和合成原型。正式 Step 4、已同步读写合同、开发准入、正常入口联调和适用真机均以实际证据推进。 [路径归属](../../.specify/implementation-ownership.json) · [前端开发与验收规范](../../Docs/frontend/engineering/V1前端开发与验收规范.md)

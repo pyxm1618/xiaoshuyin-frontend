@@ -15,6 +15,8 @@
   header strong { color:var(--green); font-size:1.125rem; letter-spacing:.08em; }
   header span { font-size:.8125rem; color:var(--muted); }
   .intro { padding-block:1.75rem 1.5rem; background:var(--tint); }
+  .intro.entry { padding-block:1.25rem 1.1rem; }
+  .intro.entry + .content { padding-block-start:1rem; }
   .context { margin:0 0 .4rem; color:var(--green); font-size:.875rem; font-weight:650; }
   h1 { font:700 clamp(1.875rem,7vw,2.65rem)/1.23 "Songti SC","Noto Serif CJK SC",Georgia,serif; margin:.25rem 0 .65rem; }
   h2 { font-size:1.125rem; margin:0 0 .35rem; }
@@ -75,6 +77,10 @@
   let confirmResult = 'confirmed';
   let checkingSave = false;
   let checkOutcome = 'resultUnknown';
+  let progressReturn = 'understanding';
+  let goalReturn = 'scene';
+  let detailReturn = 'scene';
+  let saveOnly = false;
 
   function element(tag, text, className) {
     const node = document.createElement(tag);
@@ -120,35 +126,71 @@
 
   const defaultGoal = { title:'睡前少吵一架', intro:'摩擦常从睡前催促开始。先从家长的开口方式试起，其他关心的事情留在原来的理解里。' };
   const scenarios = {
+    understanding: {
+      context:'当前理解 · 交接演示', entry:true,
+      title:'睡前为什么容易吵起来',
+      intro:'家长说，睡前一催，双方就容易越说越重。先试家长能改变的开口方式，其他关心的事仍留在这里。',
+      message:['当前理解已确认', '孩子还没表态。你可以继续设定目标。'],
+      positive:true, actions:() => [
+        ['看看先改变什么', () => show(goalReturn)],
+        [goalReturn === 'edited' ? '不保存，返回进展' : '返回进展', () => leaveToProgress('understanding')]
+      ]
+    },
+    understandingChanged: {
+      context:'当前理解 · 交接演示', entry:true,
+      title:'当前理解有变化',
+      intro:'原先的理解暂时不能作为目标依据。请等这次理解核对后再决定。',
+      actions:[['重新读取当前理解','understandingChanged'], ['返回进展', () => leaveToProgress('understandingChanged')]]
+    },
+    progress: {
+      context:'同一合成家庭',
+      title:'进展',
+      intro:'先到这里也可以。回访时会重新核对目前可以查看的内容。',
+      actions:() => [[
+        progressReturn === 'understanding' ? '查看当前理解' : progressReturn === 'currentCase' ? '查看目标与解决方向' : '重新核对当前进展',
+        () => show(progressReturn === 'currentCase' ? currentCaseView() : progressReturn)
+      ]]
+    },
     scene: {
       ...defaultGoal,
       message:['方案准备还没完成', '你可以先保存自己的做法，也可以查看已保存的时间安排。'], goal:true,
-      actions:[['保存为草案', () => saveDraft()], ['调整家长做法', () => openEditor('scene')], ['查看当前安排','arrangement'], ['先离开','exit']]
+      actions:[['保存为草案', () => saveDraft()], ['调整家长做法', () => openEditor('scene')], ['查看当前安排', () => openDetail('arrangement', 'scene')], ['先离开','exit']]
     },
     savedEarly: {
       ...defaultGoal,
       message:() => ['已保存草案 · 版本 ' + savedVersion, '这个版本仍待确认。准备工作完成后，再回来核对这版目标。'], goal:true,
-      actions:[['查看当前安排','arrangement'], ['调整家长做法', () => openEditor('savedEarly')], ['先离开','exit']]
+      actions:[['查看当前安排', () => openDetail('arrangement', 'savedEarly')], ['调整家长做法', () => openEditor('savedEarly')], ['先离开','exit']]
     },
     arrangement: {
       title:'查看当前安排', intro:'这里是前面已保存的时间安排。',
       message:['已保存的时间安排', '从今晚起留意三个晚上，第四天晚饭后回看。'],
-      actions:[['模拟完成方案准备','preparationRead'], ['返回目标', () => show(currentDraftView())], ['先离开','exit']]
+      actions:[['模拟完成方案准备', () => {
+        preparationComplete = true;
+        show('preparationRead');
+      }], ['返回目标摘要', () => show(detailReturn)], ['先离开','exit']]
     },
     preparationRead: {
-      title:'方案准备已完成', intro:'这次的方案总结可以回看。重新读取进展后，可核对这次能否确认已存的目标。',
-      actions:[['重新读取进展', () => { preparationComplete = true; show(currentDraftView()); }], ['查看已完成的方案总结','completedSummary'], ['先离开', () => { preparationComplete = true; show('exit'); }]]
+      ...defaultGoal,
+      message:() => ['方案准备已完成', savedVersion
+        ? '这一版目标仍待确认。重新读取进展后，再核对能否确认。'
+        : '可以回看这次的方案总结。重新读取进展后，再核对接下来可做什么。'],
+      draftStatus:() => savedVersion ? '已保存草案 · 版本 ' + savedVersion : '',
+      goal:true, actions:[['重新读取进展', () => show(currentDraftView())], ['查看已完成的方案总结', () => openDetail('completedSummary', 'preparationRead')], ['先离开','exit']]
     },
     completedSummary: {
       title:'已完成的方案总结', intro:'这次先从睡前对话的开口方式试起。',
       message:['这次的方案安排', '把注意力放在家长怎样开口。头三个晚上留意争执是否升级，第四天晚饭后一起回看。'],
-      actions:[['返回进展', () => show(confirmed ? 'revisit' : 'preparationRead')]]
+      actions:[['返回目标摘要', () => show(detailReturn)]]
     },
     incomplete: {
       ...defaultGoal,
       message:['方案准备已完成 · 确认暂不可用', '已读取当前依据和保存的目标。这个会话目前没有确认权限。'],
       draftStatus:() => '已保存草案 · 版本 ' + savedVersion,
-      goal:true, actions:[['重新读取进展','incomplete'], ['先离开', () => show('end')]]
+      goal:true, actions:() => [
+        ...(saveOnly ? [['调整家长做法', () => openEditor('incomplete')]] : []),
+        ['重新读取进展','incomplete'],
+        ['先离开', () => leaveToProgress('incomplete')]
+      ]
     },
     edited: {
       ...defaultGoal,
@@ -159,7 +201,7 @@
         ['保存为草案', () => saveDraft()],
         ['调整家长做法', () => openEditor('edited')],
         ...(savedVersion ? [['回到上次已存版本', () => { method = savedMethod; show(currentDraftView()); }]] : []),
-        ['先离开','exit']
+        ['不保存，先离开','exit']
       ]
     },
     ready: {
@@ -187,81 +229,97 @@
     confirmed: {
       title:'已确认这次的目标', intro:'你已决定先试一个自己能做的改变。第四天晚饭后再回来看这几晚发生了什么。',
       message:() => ['睡前少吵一架 · 版本 ' + savedVersion, savedMethod + ' 你可以结束这次查看。'],
-      positive:true, actions:[['完成这次查看','exit'], ['模拟稍后回访','revisit']]
+      positive:true, actions:[['完成这次查看','exit']]
     },
     revisit: {
       title:'接着看上次的目标', intro:'已重新读到同一家庭的当前目标。你可以回看当时的决定。',
       message:() => ['已确认 · 版本 ' + savedVersion, '当前仍以这个版本为准。'], goal:true, positive:true,
-      actions:[['完成这次查看','exit'], ['查看已完成的方案总结','completedSummary']]
+      actions:[['完成这次查看','exit'], ['查看已完成的方案总结', () => openDetail('completedSummary', 'revisit')]]
+    },
+    absent: {
+      title:'还没有保存的目标', intro:'已重新核对当前进展。本次可以开始确定目标。',
+      actions:[['开始确定目标','scene'], ['先离开', () => leaveToProgress('absent')]]
     },
     unknown: {
       title:'暂时读不到当前目标', intro:'现在还无法核对最新进展。你可以重新读取，也可以稍后再来。',
-      actions:[['重新读取','unknown'], ['先离开','end']]
+      actions:[['重新读取','unknown'], ['先离开', () => leaveToProgress('unknown')]]
     },
     conflict: {
       title:'进展有更新', intro:'另一台设备刚更新了这家人的进展。请先重新读取，再决定是否继续。',
       message:['这次确认没有提交成功', '你刚看的版本需要重新核对。'],
-      actions:[['重新核对当前依据','conflictRead'], ['先离开','end']]
+      actions:[['重新核对当前依据','conflictRead'], ['先离开', () => leaveToProgress('conflictRead')]]
     },
     conflictRead: {
       title:'暂时读不到当前依据', intro:'这次没能读到最新版本，当前可用的目标还无法核对。',
-      actions:[['重新读取','conflictRead'], ['先离开','end']]
+      actions:[['重新读取','conflictRead'], ['先离开', () => leaveToProgress('conflictRead')]]
     },
     changed: {
       title:'先回看更新后的理解', intro:'关于起争执的时间和原因有新信息。请先核对这次的理解。',
       message:['此前已确认 · 当前需复核', '上次对“睡前少吵一架”的确认仍有记录。之前据以确认的理解已更新，当前目标需要重新核对。'],
-      actions:[['查看更新后的理解','formulation'], ['先离开','end']]
+      actions:[['查看更新后的理解','formulation'], ['先离开', () => leaveToProgress('changed')]]
+    },
+    evidenceChanged: {
+      title:'当前目标需要复核', intro:'之前用于确认目标的观察记录有更新。',
+      message:['此前已确认 · 当前需复核', '上次的确认仍有记录。当前目标需要重新核对。'],
+      actions:[['重新读取','evidenceChanged'], ['先离开', () => leaveToProgress('evidenceChanged')]]
     },
     formulation: {
       title:'关于睡前的摩擦', intro:'家长补充说，有几次摩擦在关灯前就已开始。当前理解还在核对中。',
-      actions:[['返回本次进展','changed'], ['先离开','end']]
+      actions:[['返回本次进展','changed'], ['先离开', () => leaveToProgress('changed')]]
     },
     withdrawn: {
       title:'当前无法继续', intro:'这次的目标依据已无法访问。返回当前进展，或稍后重新读取。',
-      actions:[['重新读取','withdrawn'], ['先离开','end']]
+      actions:[['重新读取','withdrawn'], ['先离开', () => leaveToProgress('withdrawn')]]
     },
     pending: {
       title:'还在核对提交结果', intro:'刚才没有收到完整回应。先核对这次请求的结果。',
       message:['结果待核实', '你可以稍后再来。'],
-      actions:[['查看核对结果', () => show(checkOutcome)], ['先离开','end']]
+      actions:[['查看核对结果', () => show(checkOutcome)], ['先离开', () => leaveToProgress('pending')]]
     },
     resultUnknown: {
       title:'结果还不能确认', intro:'目前读不到这次提交的结果。你可以离开，稍后再核对。',
-      actions:[['重新核对','resultUnknown'], ['先离开','end']]
+      actions:[['重新核对','resultUnknown'], ['先离开', () => leaveToProgress('resultUnknown')]]
     },
     currentConfirmedRequestUnknown: {
       title:'刚才这次提交尚无法核实',
       intro:'已重新读取进展。刚才这次提交的回执仍然读不到。',
       message:() => ['当前目标已确认', '睡前少吵一架 · 版本 ' + savedVersion],
-      positive:true, actions:[['重新核对','currentConfirmedRequestUnknown'], ['先离开','end']]
+      positive:true, actions:[['重新核对','currentConfirmedRequestUnknown'], ['先离开', () => leaveToProgress('currentConfirmedRequestUnknown')]]
     },
     confirmReceipt: {
       title:'已核实刚才这次提交',
       intro:'已收到与刚才提交对应的确认回执。你可以另行读取当前目标。',
       message:() => ['原请求已确认目标', '睡前少吵一架 · 版本 ' + savedVersion],
-      positive:true, actions:[['重新读取当前目标', () => { confirmed = true; show('revisit'); }], ['先离开','end']]
+      positive:true, actions:[['重新读取当前目标', () => { confirmed = true; show('revisit'); }], ['先离开', () => leaveToProgress('confirmReceipt')]]
     },
     saveReceipt: {
       title:'已核实刚才这次提交',
       intro:'已收到与刚才提交对应的保存回执。你可以另行读取当前草案。',
       message:() => ['原请求已保存草案', '睡前少吵一架 · 版本 ' + savedVersion],
-      positive:true, actions:[['重新读取当前草案', () => show(currentDraftView())], ['先离开','end']]
+      positive:true, actions:[['重新读取当前草案', () => show(currentDraftView())], ['先离开', () => leaveToProgress('saveReceipt')]]
     },
     replay: {
       title:'可以重新发送原请求', intro:'已核对当前会话和本次请求。可按原版本重试同一次提交。',
-      actions:[['重试这次提交', () => checkingSave ? saveDraft(false, true) : show('confirmReceipt')], ['先离开','end']]
+      actions:[['重试这次提交', () => checkingSave ? saveDraft(false, true) : show('confirmReceipt')], ['先离开', () => leaveToProgress('pending')]]
     },
-    exit: {
-      title:'这次先到这里', intro:'需要的时候，可以再回来查看进展。',
-      actions:[['回到这个家庭', () => {
-        method = savedVersion ? savedMethod : methods[0];
-        show(confirmed ? 'revisit' : currentDraftView());
-      }]]
-    },
-    end: {
-      title:'这次先到这里', intro:'需要的时候，可以再回来查看进展。', actions:[]
-    }
   };
+
+  function currentCaseView() {
+    return confirmed ? 'revisit' : currentDraftView();
+  }
+
+  function leaveToProgress(destination = saveOnly ? 'incomplete' : 'currentCase') {
+    progressReturn = destination;
+    method = savedVersion ? savedMethod : methods[0];
+    if (destination === 'understanding' && goalReturn === 'edited') goalReturn = currentDraftView();
+    show('progress');
+  }
+
+  function openDetail(key, origin) {
+    detailReturn = origin;
+    show(key);
+  }
+
 
   function saveDraft(timeout = false, fromReplay = false) {
     if (timeout) {
@@ -275,6 +333,7 @@
   }
 
   function currentDraftView() {
+    if (saveOnly) return 'incomplete';
     if (preparationComplete) return savedVersion ? 'saved' : 'ready';
     return savedVersion ? 'savedEarly' : 'scene';
   }
@@ -315,17 +374,21 @@
       }
       method = chosen;
       show('edited');
-    }, true), button('返回', () => show(returnTo)));
+    }, true), button('放弃本次输入并返回', () => show(returnTo)));
   }
 
   function show(key, moveFocus = true) {
+    if (key === 'exit') {
+      leaveToProgress();
+      return;
+    }
     const model = key === 'edit'
-      ? { title:'调整家长先做的事', intro:'想一想你自己能试哪一种开口方式。' }
+      ? { title:'调整家长先做的事', intro:'想一想你自己能试哪一种开口方式。返回会放弃本次输入。' }
       : scenarios[key];
-    const intro = element('div', '', 'intro');
+    const intro = element('div', '', model.entry ? 'intro entry' : 'intro');
     const title = element('h1', model.title);
     title.tabIndex = -1;
-    intro.append(element('p', '目标与解决方向', 'context'), title, element('p', model.intro));
+    intro.append(element('p', model.context || '目标与解决方向', 'context'), title, element('p', model.intro));
     if (model.goal) {
       intro.append(goalRows([
         ['我先做', method],
@@ -337,7 +400,8 @@
     if (model.message) {
       const [label, body] = typeof model.message === 'function' ? model.message() : model.message;
       const status = notice(label, body, model.positive);
-      if (model.draftStatus) status.append(element('p', model.draftStatus()));
+      const draftStatus = model.draftStatus?.();
+      if (draftStatus) status.append(element('p', draftStatus));
       content.append(status);
     }
     if (model.goal) goalSummary(content);
@@ -346,6 +410,12 @@
     for (const [index, [label, next]] of (availableActions || []).entries()) {
       actions.append(button(label, next, index === 0 && next !== 'exit'));
     }
+    if (model.goal && key !== 'review') {
+      actions.append(button('返回当前理解', () => {
+        goalReturn = key;
+        show('understanding');
+      }));
+    }
     root.replaceChildren(intro, ...(content.childElementCount ? [content] : []), actions);
     if (moveFocus) {
       title.focus({ preventScroll:true });
@@ -353,7 +423,7 @@
     }
   }
 
-  function start(key, result = 'confirmed', outcome = 'resultUnknown') {
+  function start(key, result = 'confirmed', outcome = 'resultUnknown', allowSaveOnly = false) {
     method = methods[0];
     savedMethod = methods[0];
     preparationComplete = ['ready','saved','revisit','review','incomplete'].includes(key);
@@ -362,17 +432,25 @@
     confirmResult = result;
     checkOutcome = outcome;
     checkingSave = false;
+    saveOnly = allowSaveOnly;
+    goalReturn = currentDraftView();
+    progressReturn = 'understanding';
     show(key);
   }
 
   const entries = [
+    ['当前理解已确认 · 从头演示', () => start('understanding')],
+    ['当前理解有变化 · 暂不能继续', () => start('understandingChanged')],
     ['方案准备未完成', () => start('scene')],
     ['方案完成 · 确认权限不足', () => start('incomplete')],
+    ['方案完成 · 可保存但不能确认', () => start('incomplete','confirmed','resultUnknown',true)],
+    ['回访 · 明确无目标记录', () => start('absent')],
     ['条件齐备 · 保存并确认', () => start('ready')],
     ['回访 · 读到目标', () => start('revisit')],
     ['回访 · 读取未知', () => start('unknown')],
     ['另一台设备已更新', () => start('review', 'conflict')],
     ['理解更新 · 目标需复核', () => start('changed')],
+    ['观察记录更正 · 目标需复核', () => start('evidenceChanged')],
     ['依据不再可见', () => start('withdrawn')],
     ['确认超时 · 结果仍未知', () => start('review','pending')],
     ['确认超时 · 当前目标已确认', () => start('review','pending','currentConfirmedRequestUnknown')],
@@ -386,7 +464,7 @@
       action();
     }));
   }
-  show('scene', false);
+  show('understanding', false);
 </script>
 </body>
 </html>
