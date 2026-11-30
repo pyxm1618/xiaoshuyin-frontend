@@ -1,0 +1,392 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>目标与解决方向 · 小树荫离线原型</title>
+<style>
+  :root { color-scheme: light; --ink:#202b23; --muted:#4f5e54; --paper:#fcfaf4; --line:#d4d9ca; --green:#254c3d; --tint:#e8efe5; --ochre:#633c24; --sand:#f4e9da; font:100%/1.6 system-ui,"PingFang SC","Microsoft YaHei",sans-serif; }
+  * { box-sizing:border-box; }
+  body { margin:0; color:var(--ink); background:#eaf0e9; }
+  .surface { max-inline-size:36rem; min-block-size:100dvh; margin:auto; background:var(--paper); }
+  header, .intro, .content, .controls, .examples { padding-inline:clamp(1.25rem,6vw,2.5rem); }
+  header { padding-block:1.2rem; display:flex; justify-content:space-between; align-items:baseline; gap:0.5rem 1rem; flex-wrap:wrap; border-block-end:1px solid var(--line); }
+  header strong { color:var(--green); font-size:1.125rem; letter-spacing:.08em; }
+  header span { font-size:.8125rem; color:var(--muted); }
+  .intro { padding-block:1.75rem 1.5rem; background:var(--tint); }
+  .context { margin:0 0 .4rem; color:var(--green); font-size:.875rem; font-weight:650; }
+  h1 { font:700 clamp(1.875rem,7vw,2.65rem)/1.23 "Songti SC","Noto Serif CJK SC",Georgia,serif; margin:.25rem 0 .65rem; }
+  h2 { font-size:1.125rem; margin:0 0 .35rem; }
+  p { margin:.25rem 0 .65rem; }
+  .intro p:last-child, .notice p:last-child { margin-block-end:0; }
+  .content { padding-block:1.35rem .4rem; }
+  dl { margin:0; }
+  .priority { display:grid; gap:.55rem; padding-block-start:.75rem; border-block-start:1px solid #c1cebf; }
+  .priority dd { margin-block-start:.05rem; }
+  .row { padding:.75rem 0; border-block-start:1px solid var(--line); }
+  dt { font-weight:670; color:var(--green); font-size:.875rem; }
+  dd { margin:.18rem 0 0; overflow-wrap:anywhere; }
+  .notice { margin:0 0 1rem; background:var(--sand); padding:.85rem 1rem; border-inline-start:3px solid #ad7753; border-radius:0 .5rem .5rem 0; }
+  .notice h2 { color:var(--ochre); }
+  .notice.positive { background:var(--tint); border-color:#5a806d; }
+  .notice.positive h2 { color:var(--green); }
+  .controls { padding-block:.6rem 1.35rem; display:grid; gap:.6rem; }
+  button { font:inherit; color:var(--green); font-weight:650; min-block-size:2.75rem; padding:.55rem 1rem; border:1px solid #a5b3a4; border-radius:.65rem; background:transparent; cursor:pointer; overflow-wrap:anywhere; }
+  button.primary { background:var(--green); border-color:var(--green); color:white; }
+  button:hover { box-shadow:inset 0 0 0 1px currentColor; }
+  :focus-visible { outline:3px solid #845528; outline-offset:3px; }
+  .examples { padding-block:1rem 1.5rem; border-block-start:1px solid var(--line); background:#f5f5ec; }
+  summary { cursor:pointer; min-block-size:2.75rem; align-content:center; color:var(--green); font-weight:600; }
+  .switches { display:grid; gap:.45rem; grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr)); }
+  .switches button { font-size:.875rem; }
+  .demo-hint { font-size:.875rem; color:var(--muted); }
+  fieldset { margin:0; border:1px solid var(--line); border-radius:.55rem; padding:.65rem 1rem; }
+  legend { font-weight:650; }
+  label { display:block; font-weight:650; margin-block:.5rem .25rem; }
+  textarea { display:block; inline-size:100%; resize:vertical; min-block-size:6rem; border:1px solid #879888; border-radius:.5rem; background:#fff; color:var(--ink); font:inherit; padding:.6rem; }
+  .suggestions { display:grid; gap:.45rem; margin-block:.65rem .25rem; }
+  .suggestions button { text-align:start; }
+  @media (prefers-reduced-motion:reduce) { *, *::before, *::after { scroll-behavior:auto !important; } }
+</style>
+</head>
+<body>
+<div class="surface">
+  <header><strong>小树荫</strong><span>离线候选 · 合成家庭</span></header>
+  <main id="journey"></main>
+  <details class="examples">
+    <summary>切换演示场景</summary>
+    <p class="demo-hint">这里模拟不同的服务端结果。重载可重置本地演示。</p>
+    <div class="switches" id="examples"></div>
+  </details>
+</div>
+<script>
+  'use strict';
+  // Fictional display snapshots. No network, credentials, persistence, or application contract.
+  const root = document.querySelector('#journey');
+  const examples = document.querySelector('#examples');
+  const methods = ['在睡前对话升温时，家长先停一下。', '晚饭后，家长先用一句话商量睡前收尾安排。'];
+  let method = methods[0];
+  let savedMethod = methods[0];
+  let preparationComplete = false;
+  let confirmed = false;
+  let savedVersion = 0;
+  let returnTo = 'ready';
+  let confirmResult = 'confirmed';
+  let checkingSave = false;
+  let checkOutcome = 'resultUnknown';
+
+  function element(tag, text, className) {
+    const node = document.createElement(tag);
+    if (text) node.textContent = text;
+    if (className) node.className = className;
+    return node;
+  }
+
+  function button(text, next, primary = false) {
+    const node = element('button', text, primary ? 'primary' : '');
+    node.type = 'button';
+    node.addEventListener('click', typeof next === 'function' ? next : () => show(next));
+    return node;
+  }
+
+  function notice(title, body, positive = false) {
+    const box = element('section', '', positive ? 'notice positive' : 'notice');
+    box.append(element('h2', title), element('p', body));
+    return box;
+  }
+
+  function goalRows(items, className, rowClass) {
+    const list = element('dl', '', className);
+    for (const [label, value] of items) {
+      const row = element('div', '', rowClass);
+      row.append(element('dt', label), element('dd', value));
+      list.append(row);
+    }
+    return list;
+  }
+
+  function goalSummary(container) {
+    const title = element('h2', '当前理解与观察');
+    const list = goalRows([
+      ['孩子的想法', '目前还没有收到孩子的意见。'],
+      ['现在的情况', '家长说，最近在准备睡觉时一开口催促，双方就容易越说越重。'],
+      ['想看到的变化', '睡前的提醒说得下去，遇到分歧时能先停一停。'],
+      ['怎样观察', '接下来三个晚上，家长留意双方是否越说越重，分歧后能不能停下来。'],
+      ['要守住的条件', '孩子需要和老师或同学沟通作业时，可以照常用手机。若争执越来越激烈，就先停下来，等双方平静后再谈。']
+    ], '', 'row');
+    container.append(title, list);
+  }
+
+  const defaultGoal = { title:'睡前少吵一架', intro:'摩擦常从睡前催促开始。先从家长的开口方式试起，其他关心的事情留在原来的理解里。' };
+  const scenarios = {
+    scene: {
+      ...defaultGoal,
+      message:['方案准备还没完成', '你可以先保存自己的做法，也可以查看已保存的时间安排。'], goal:true,
+      actions:[['保存为草案', () => saveDraft()], ['调整家长做法', () => openEditor('scene')], ['查看当前安排','arrangement'], ['先离开','exit']]
+    },
+    savedEarly: {
+      ...defaultGoal,
+      message:() => ['已保存草案 · 版本 ' + savedVersion, '这个版本仍待确认。准备工作完成后，再回来核对这版目标。'], goal:true,
+      actions:[['查看当前安排','arrangement'], ['调整家长做法', () => openEditor('savedEarly')], ['先离开','exit']]
+    },
+    arrangement: {
+      title:'查看当前安排', intro:'这里是前面已保存的时间安排。',
+      message:['已保存的时间安排', '从今晚起留意三个晚上，第四天晚饭后回看。'],
+      actions:[['模拟完成方案准备','preparationRead'], ['返回目标', () => show(currentDraftView())], ['先离开','exit']]
+    },
+    preparationRead: {
+      title:'方案准备已完成', intro:'这次的方案总结可以回看。重新读取进展后，可核对这次能否确认已存的目标。',
+      actions:[['重新读取进展', () => { preparationComplete = true; show(currentDraftView()); }], ['查看已完成的方案总结','completedSummary'], ['先离开', () => { preparationComplete = true; show('exit'); }]]
+    },
+    completedSummary: {
+      title:'已完成的方案总结', intro:'这次先从睡前对话的开口方式试起。',
+      message:['这次的方案安排', '把注意力放在家长怎样开口。头三个晚上留意争执是否升级，第四天晚饭后一起回看。'],
+      actions:[['返回进展', () => show(confirmed ? 'revisit' : 'preparationRead')]]
+    },
+    incomplete: {
+      ...defaultGoal,
+      message:['方案准备已完成 · 确认暂不可用', '已读取当前依据和保存的目标。这个会话目前没有确认权限。'],
+      draftStatus:() => '已保存草案 · 版本 ' + savedVersion,
+      goal:true, actions:[['重新读取进展','incomplete'], ['先离开', () => show('end')]]
+    },
+    edited: {
+      ...defaultGoal,
+      message:() => ['已修改 · 待保存', savedVersion
+        ? '已保存的版本 ' + savedVersion + ' 仍在。先保存这次调整，再核对新版本。'
+        : '这次调整还没保存。你可以先存为草案。'], goal:true,
+      actions:() => [
+        ['保存为草案', () => saveDraft()],
+        ['调整家长做法', () => openEditor('edited')],
+        ...(savedVersion ? [['回到上次已存版本', () => { method = savedMethod; show(currentDraftView()); }]] : []),
+        ['先离开','exit']
+      ]
+    },
+    ready: {
+      ...defaultGoal,
+      message:['可以保存草案', '已读到当前问题理解和获准使用的依据。保存后可以回来确认。'], goal:true,
+      actions:[['保存为草案', () => saveDraft()], ['调整家长做法', () => openEditor('ready')], ['先离开','exit']]
+    },
+    saved: {
+      ...defaultGoal,
+      message:() => ['已保存草案 · 版本 ' + savedVersion, '这个版本仍待确认。确认前可调整做法，再保存为一版新草案。'], goal:true,
+      actions:[['核对并确认','review'], ['调整家长做法', () => openEditor('saved')], ['先离开','exit']]
+    },
+    review: {
+      ...defaultGoal,
+      message:() => ['正在核对草案 · 版本 ' + savedVersion, '请确认这次的目标、你愿意尝试的做法，以及回看安排。'], goal:true,
+      actions:[['确认这个目标', () => {
+        if (confirmResult === 'pending') {
+          checkingSave = false;
+          show('pending');
+        } else {
+          resolveConfirmation(confirmResult);
+        }
+      }], ['返回草案','saved']]
+    },
+    confirmed: {
+      title:'已确认这次的目标', intro:'你已决定先试一个自己能做的改变。第四天晚饭后再回来看这几晚发生了什么。',
+      message:() => ['睡前少吵一架 · 版本 ' + savedVersion, savedMethod + ' 你可以结束这次查看。'],
+      positive:true, actions:[['完成这次查看','exit'], ['模拟稍后回访','revisit']]
+    },
+    revisit: {
+      title:'接着看上次的目标', intro:'已重新读到同一家庭的当前目标。你可以回看当时的决定。',
+      message:() => ['已确认 · 版本 ' + savedVersion, '当前仍以这个版本为准。'], goal:true, positive:true,
+      actions:[['完成这次查看','exit'], ['查看已完成的方案总结','completedSummary']]
+    },
+    unknown: {
+      title:'暂时读不到当前目标', intro:'现在还无法核对最新进展。你可以重新读取，也可以稍后再来。',
+      actions:[['重新读取','unknown'], ['先离开','end']]
+    },
+    conflict: {
+      title:'进展有更新', intro:'另一台设备刚更新了这家人的进展。请先重新读取，再决定是否继续。',
+      message:['这次确认没有提交成功', '你刚看的版本需要重新核对。'],
+      actions:[['重新核对当前依据','conflictRead'], ['先离开','end']]
+    },
+    conflictRead: {
+      title:'暂时读不到当前依据', intro:'这次没能读到最新版本，当前可用的目标还无法核对。',
+      actions:[['重新读取','conflictRead'], ['先离开','end']]
+    },
+    changed: {
+      title:'先回看更新后的理解', intro:'关于起争执的时间和原因有新信息。请先核对这次的理解。',
+      message:['此前已确认 · 当前需复核', '上次对“睡前少吵一架”的确认仍有记录。之前据以确认的理解已更新，当前目标需要重新核对。'],
+      actions:[['查看更新后的理解','formulation'], ['先离开','end']]
+    },
+    formulation: {
+      title:'关于睡前的摩擦', intro:'家长补充说，有几次摩擦在关灯前就已开始。当前理解还在核对中。',
+      actions:[['返回本次进展','changed'], ['先离开','end']]
+    },
+    withdrawn: {
+      title:'当前无法继续', intro:'这次的目标依据已无法访问。返回当前进展，或稍后重新读取。',
+      actions:[['重新读取','withdrawn'], ['先离开','end']]
+    },
+    pending: {
+      title:'还在核对提交结果', intro:'刚才没有收到完整回应。先核对这次请求的结果。',
+      message:['结果待核实', '你可以稍后再来。'],
+      actions:[['查看核对结果', () => show(checkOutcome)], ['先离开','end']]
+    },
+    resultUnknown: {
+      title:'结果还不能确认', intro:'目前读不到这次提交的结果。你可以离开，稍后再核对。',
+      actions:[['重新核对','resultUnknown'], ['先离开','end']]
+    },
+    currentConfirmedRequestUnknown: {
+      title:'刚才这次提交尚无法核实',
+      intro:'已重新读取进展。刚才这次提交的回执仍然读不到。',
+      message:() => ['当前目标已确认', '睡前少吵一架 · 版本 ' + savedVersion],
+      positive:true, actions:[['重新核对','currentConfirmedRequestUnknown'], ['先离开','end']]
+    },
+    confirmReceipt: {
+      title:'已核实刚才这次提交',
+      intro:'已收到与刚才提交对应的确认回执。你可以另行读取当前目标。',
+      message:() => ['原请求已确认目标', '睡前少吵一架 · 版本 ' + savedVersion],
+      positive:true, actions:[['重新读取当前目标', () => { confirmed = true; show('revisit'); }], ['先离开','end']]
+    },
+    saveReceipt: {
+      title:'已核实刚才这次提交',
+      intro:'已收到与刚才提交对应的保存回执。你可以另行读取当前草案。',
+      message:() => ['原请求已保存草案', '睡前少吵一架 · 版本 ' + savedVersion],
+      positive:true, actions:[['重新读取当前草案', () => show(currentDraftView())], ['先离开','end']]
+    },
+    replay: {
+      title:'可以重新发送原请求', intro:'已核对当前会话和本次请求。可按原版本重试同一次提交。',
+      actions:[['重试这次提交', () => checkingSave ? saveDraft(false, true) : show('confirmReceipt')], ['先离开','end']]
+    },
+    exit: {
+      title:'这次先到这里', intro:'需要的时候，可以再回来查看进展。',
+      actions:[['回到这个家庭', () => {
+        method = savedVersion ? savedMethod : methods[0];
+        show(confirmed ? 'revisit' : currentDraftView());
+      }]]
+    },
+    end: {
+      title:'这次先到这里', intro:'需要的时候，可以再回来查看进展。', actions:[]
+    }
+  };
+
+  function saveDraft(timeout = false, fromReplay = false) {
+    if (timeout) {
+      checkingSave = true;
+      show('pending');
+      return;
+    }
+    savedMethod = method;
+    savedVersion += 1;
+    show(fromReplay ? 'saveReceipt' : currentDraftView());
+  }
+
+  function currentDraftView() {
+    if (preparationComplete) return savedVersion ? 'saved' : 'ready';
+    return savedVersion ? 'savedEarly' : 'scene';
+  }
+
+  function resolveConfirmation(result) {
+    if (result === 'confirmed') confirmed = true;
+    show(result);
+  }
+
+  function openEditor(origin) {
+    returnTo = origin;
+    show('edit');
+  }
+
+  function editor(content, actions) {
+    const fieldset = element('fieldset');
+    fieldset.append(element('legend', '选择一种你愿意试的做法'));
+    const label = element('label', '用自己的话写下你打算何时、怎么做');
+    label.htmlFor = 'parent-action';
+    const input = element('textarea');
+    input.id = 'parent-action';
+    input.value = method;
+    input.required = true;
+    input.maxLength = 320;
+    const suggestions = element('div', '', 'suggestions');
+    for (const suggestion of methods) {
+      suggestions.append(button(suggestion, () => { input.value = suggestion; input.focus(); }));
+    }
+    fieldset.append(label, input, suggestions);
+    content.append(fieldset);
+    actions.append(button('使用这个做法', () => {
+      const chosen = input.value.trim();
+      input.setCustomValidity(chosen ? '' : '请写下你愿意尝试的做法。');
+      if (!input.reportValidity()) return;
+      if (chosen === method) {
+        show(returnTo);
+        return;
+      }
+      method = chosen;
+      show('edited');
+    }, true), button('返回', () => show(returnTo)));
+  }
+
+  function show(key, moveFocus = true) {
+    const model = key === 'edit'
+      ? { title:'调整家长先做的事', intro:'想一想你自己能试哪一种开口方式。' }
+      : scenarios[key];
+    const intro = element('div', '', 'intro');
+    const title = element('h1', model.title);
+    title.tabIndex = -1;
+    intro.append(element('p', '目标与解决方向', 'context'), title, element('p', model.intro));
+    if (model.goal) {
+      intro.append(goalRows([
+        ['我先做', method],
+        ['什么时候回看', '第四天晚饭后，家长回想哪种开口方式更容易让谈话继续。']
+      ], 'priority'));
+    }
+    const content = element('div', '', 'content');
+    const actions = element('div', '', 'controls');
+    if (model.message) {
+      const [label, body] = typeof model.message === 'function' ? model.message() : model.message;
+      const status = notice(label, body, model.positive);
+      if (model.draftStatus) status.append(element('p', model.draftStatus()));
+      content.append(status);
+    }
+    if (model.goal) goalSummary(content);
+    if (key === 'edit') editor(content, actions);
+    const availableActions = typeof model.actions === 'function' ? model.actions() : model.actions;
+    for (const [index, [label, next]] of (availableActions || []).entries()) {
+      actions.append(button(label, next, index === 0 && next !== 'exit'));
+    }
+    root.replaceChildren(intro, ...(content.childElementCount ? [content] : []), actions);
+    if (moveFocus) {
+      title.focus({ preventScroll:true });
+      window.scrollTo(0, 0);
+    }
+  }
+
+  function start(key, result = 'confirmed', outcome = 'resultUnknown') {
+    method = methods[0];
+    savedMethod = methods[0];
+    preparationComplete = ['ready','saved','revisit','review','incomplete'].includes(key);
+    confirmed = key === 'revisit';
+    savedVersion = ['saved','revisit','review','incomplete'].includes(key) ? 1 : 0;
+    confirmResult = result;
+    checkOutcome = outcome;
+    checkingSave = false;
+    show(key);
+  }
+
+  const entries = [
+    ['方案准备未完成', () => start('scene')],
+    ['方案完成 · 确认权限不足', () => start('incomplete')],
+    ['条件齐备 · 保存并确认', () => start('ready')],
+    ['回访 · 读到目标', () => start('revisit')],
+    ['回访 · 读取未知', () => start('unknown')],
+    ['另一台设备已更新', () => start('review', 'conflict')],
+    ['理解更新 · 目标需复核', () => start('changed')],
+    ['依据不再可见', () => start('withdrawn')],
+    ['确认超时 · 结果仍未知', () => start('review','pending')],
+    ['确认超时 · 当前目标已确认', () => start('review','pending','currentConfirmedRequestUnknown')],
+    ['确认超时 · 读到原请求回执', () => start('review','pending','confirmReceipt')],
+    ['确认超时 · 重试原请求', () => start('review','pending','replay')],
+    ['保存超时 · 重试原请求', () => { start('ready','confirmed','replay'); saveDraft(true); }]
+  ];
+  for (const [label, action] of entries) {
+    examples.append(button(label, () => {
+      examples.closest('details').open = false;
+      action();
+    }));
+  }
+  show('scene', false);
+</script>
+</body>
+</html>
