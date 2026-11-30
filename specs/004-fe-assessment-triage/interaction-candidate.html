@@ -34,6 +34,9 @@
   .chooser summary { min-height: 2.75rem; border: 1px solid #98afa1; border-radius: .65rem; padding: .45rem .7rem; background: var(--paper); font-weight: 700; }
   .chooser nav { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: .35rem; margin-top: .35rem; }
   .scenario { border: 1px solid var(--line); border-radius: .6rem; text-align: start; padding: .35rem .6rem; background: var(--paper); }
+  .review-reads { display: grid; gap: .45rem; margin: .65rem 0; }
+  .review-reads label { display: grid; gap: .15rem; font-size: .9rem; color: var(--muted); }
+  .review-reads select { min-height: 2.75rem; max-width: 100%; font: inherit; color: var(--accent); background: var(--paper); }
   .scenario[aria-current="true"] { border-color: #739889; color: #1e4d3f; background: #e1ebe1; font-weight: 700; }
   .answer { margin: 1rem 0 0; padding: 0; border: 0; min-width: 0; }
   .answer legend { padding: 0; font-weight: 700; }
@@ -102,7 +105,7 @@
     <h1>评估与分流</h1>
     <details class="review-info" id="review-info">
       <summary>评审说明</summary>
-      <p class="intro">评估入口后的合成交互样稿；仅演示已获准进入评估之后的状态。可切换预置场景或试选固定样例，选择只在当前页面临时显示，分流结果由评审场景预置。不是正式 Step 4 设计或业务验收证据。</p>
+      <p class="intro">评估入口后的合成交互样稿；仅演示已获准进入评估之后的状态。可切换预置场景及下一次读取样本。家长画面的选择只在本页临时显示。分流和读取结果均由评审预置，与试选的答复无关。不是正式 Step 4 设计或业务验收证据。</p>
       <p class="intro">首次困扰、主案和首份陈述见配套 Pre-Case 评审稿。key-screens.png 为历史评估截图，仅供对照。</p>
     </details>
   </header>
@@ -110,6 +113,39 @@
     <aside class="chooser">
       <details id="review-scenario">
         <summary>切换评审场景</summary>
+        <div class="review-reads">
+          <label>进展回访 · 下次读取的预置结果
+            <select id="read-progress">
+              <option value="">随起始场景的预置</option>
+              <option value="revisit-not-submitted">同案获准 · 未提交，可继续设备评估</option>
+              <option value="revisit-recorded">同案获准 · 已确认记录</option>
+              <option value="check-unknown">同案获准 · 仍缺回执</option>
+              <option value="progress-recheck-neutral">读取失败或条件不明</option>
+              <option value="revisit-revoked">授权已撤回 · 丢弃迟到旧响应</option>
+              <option value="revisit-new-session">会话或主案已变化 · 丢弃迟到旧响应</option>
+            </select>
+          </label>
+          <label>核对补答 · 下次读取的预置结果
+            <select id="read-correction">
+              <option value="">随起始场景的预置</option>
+              <option value="correction-write">同案获准 · 当前可补答</option>
+              <option value="correction">同案获准 · 只可核对</option>
+              <option value="correction-denied">当前无权</option>
+              <option value="correction-expired">旧目标或版本已失效</option>
+              <option value="correction-missing">当前没有可用目标</option>
+            </select>
+          </label>
+          <label>进入问题理解 · FE-005 重读的预置结果
+            <select id="read-handoff">
+              <option value="">随起始场景的预置</option>
+              <option value="handoff-preview">同案获准 · 具体当前版本</option>
+              <option value="handoff-empty">同案获准 · 200/null</option>
+              <option value="handoff-error">同案 · 读取失败</option>
+              <option value="handoff-expired">旧版本失效 · 只剩可见小结</option>
+              <option value="handoff-denied">授权或受众变化 · 旧上下文失效</option>
+            </select>
+          </label>
+        </div>
         <nav aria-label="评审场景">
             <button type="button" class="scenario" data-scenario="entry" aria-current="true">进入评估</button>
             <button type="button" class="scenario" data-scenario="collection">逐题演示 · 从设备开始</button>
@@ -125,7 +161,9 @@
             <button type="button" class="scenario" data-scenario="resume">重读后继续</button>
             <button type="button" class="scenario" data-scenario="incomplete">信息不足 · 可补睡眠</button>
             <button type="button" class="scenario" data-scenario="incomplete-readonly">信息不足 · 只可核对</button>
-            <button type="button" class="scenario" data-scenario="conflict">来源冲突</button>
+            <button type="button" class="scenario" data-scenario="conflict">来源冲突 · 来源可见</button>
+            <button type="button" class="scenario" data-scenario="conflict-neutral">状态受阻 · 无公开来源</button>
+            <button type="button" class="scenario" data-scenario="version-conflict">普通版本冲突 · 409</button>
             <button type="button" class="scenario" data-scenario="stale-priority">优先信息刚变化 · 暂停重查</button>
             <button type="button" class="scenario" data-scenario="priority">优先分流 · 情绪</button>
             <button type="button" class="scenario" data-scenario="priority-conflict">优先分流 · 家庭冲突</button>
@@ -143,7 +181,7 @@
       </details>
     </aside>
     <section class="stage" aria-label="家长界面样稿">
-      <p id="review-caption" class="caption" role="status">家长画面 · 仅为已完成合法前置、W3 已确认并获准进入评估的合成示例；不覆盖 Pre-Case 或启动。</p>
+      <p id="review-caption" class="caption">评审预置 · 仅为已完成合法前置、W3 已确认并获准进入评估的合成示例；不覆盖 Pre-Case 或启动。</p>
       <div class="screen">
         <div class="appbar">
           <button type="button" id="nav-back" class="quiet-link" data-show="progress">‹ 进展</button>
@@ -176,17 +214,8 @@
         <article id="usage" class="content warm" hidden data-caption="固定合成交互样例。只演示输入动作，题面、选项正文及提交语义等待上游批准。" data-return="exit">
           <p class="screen-label">这次先看设备使用</p>
           <h2 class="panel-title" tabindex="-1">设备用在哪里</h2>
-          <p>学习、必要联系和娱乐各有单独记录。同一个设备可以涉及多种用途。</p>
-          <p class="exercise-note">固定样例 · 供评审练习</p>
-          <fieldset class="answer">
-            <legend>选择演示样例</legend>
-            <label><input type="checkbox" name="usage">学习示例</label>
-            <label><input type="checkbox" name="usage">必要联系示例</label>
-            <label><input type="checkbox" name="usage">娱乐示例</label>
-          </fieldset>
-
-
-          <div class="actions"><button type="button" class="primary" data-show="duration-study" disabled>下一项</button><button type="button" class="quiet-link" data-show="exit">先到这里</button></div>
+          <p>接下来分别看看学习、必要联系和娱乐。同一设备可能有多种用途，每一类都可以单独说明用了多久、这两周没用，或暂时不清楚。</p>
+          <div class="actions"><button type="button" class="primary" data-show="duration-study">先看学习用时</button><button type="button" class="quiet-link" data-show="exit">先到这里</button></div>
         </article>
         <article id="duration-study" class="content warm" hidden data-caption="固定合成交互样例。只演示输入动作，题面、选项正文及提交语义等待上游批准。" data-return="exit">
           <p class="screen-label">最近两周 · 平均每天</p>
@@ -196,6 +225,7 @@
           <fieldset class="answer">
             <legend>选择演示样例</legend>
             <label><input type="radio" name="duration-study">使用示例估计（约 45 分钟/日）</label>
+            <label><input type="radio" name="duration-study">这两周没用设备做这件事</label>
             <label><input type="radio" name="duration-study">暂时不清楚</label>
           </fieldset>
 
@@ -210,6 +240,7 @@
           <fieldset class="answer">
             <legend>选择演示样例</legend>
             <label><input type="radio" name="duration-contact">使用示例估计（约 15 分钟/日）</label>
+            <label><input type="radio" name="duration-contact">这两周没用设备做这件事</label>
             <label><input type="radio" name="duration-contact">暂时不清楚</label>
           </fieldset>
 
@@ -224,6 +255,7 @@
           <fieldset class="answer">
             <legend>选择演示样例</legend>
             <label><input type="radio" name="duration-fun">使用示例估计（约 60 分钟/日）</label>
+            <label><input type="radio" name="duration-fun">这两周没用设备做这件事</label>
             <label><input type="radio" name="duration-fun">暂时不清楚</label>
           </fieldset>
 
@@ -304,7 +336,7 @@
 
           <div class="actions"><button type="button" class="primary" data-show="demo-done" disabled>下一项</button><button type="button" class="quiet-link" data-show="exit">先到这里</button></div>
         </article>
-        <article id="demo-done" class="content" hidden data-caption="仅走到离线操作的收束页。真实提交与分流样本须从评审器独立选择。">
+        <article id="demo-done" class="content" hidden data-progress-result="revisit-not-submitted" data-caption="仅走到离线操作的收束页。真实提交与分流样本须从评审器独立选择。">
           <h2 class="panel-title" tabindex="-1">这次演示到这里</h2>
           <p>这些选择没有提交。可从评审场景单独查看记录成功或提交结果暂不明确的画面。</p>
           <div class="actions"><button type="button" class="secondary" data-show="progress">回到进展</button></div>
@@ -313,35 +345,67 @@
           <h2 class="panel-title" tabindex="-1">现在可以先到这里</h2>
           <p>回到首页了。下次打开时，会先确认现在可以做什么。</p>
         </article>
-        <article id="progress" class="content" hidden data-caption="真实离开目的地的静态预览，按返回前已核实的当前情况显示进展，不附加无关提交结论。">
+        <article id="progress" class="content" hidden data-caption="普通进展出口不附加提交结论。回访由家长点开，使用本轮同案和当前授权的独立预置读取。">
           <h2 class="panel-title" tabindex="-1">查看进展</h2>
-          <p>再次打开评估时，会先核对最新情况及可用步骤。</p>
+          <p>可以先到这里。回来时，可以查看当前的记录和可用步骤。</p>
+          <div class="actions"><button type="button" class="primary" data-read="progress">查看当前评估情况</button></div>
         </article>
-        <article id="exit" class="content" hidden data-caption="家长在本次答复从未提交时主动离开。只说明本次未提交内容，保留历次获准记录。">
+        <article id="exit" class="content" hidden data-progress-result="revisit-not-submitted" data-caption="家长在本次答复从未提交时主动离开。只说明本次未提交内容，保留历次获准记录。">
           <h2 class="panel-title" tabindex="-1">这次可以先到这里</h2>
           <p>这次没提交的内容没有记录。回到进展仍可查看已确认的情况。</p>
           <div class="actions"><button type="button" class="secondary" data-show="progress">回到进展</button></div>
         </article>
-        <article id="submitted" class="content" hidden data-caption="假设服务端已经确认本段答复写入。是否得出分流另看正式结果。">
+        <article id="submitted" class="content" hidden data-progress-result="revisit-recorded" data-caption="假设服务端已经确认本段答复写入。是否得出分流另看正式结果。">
           <h2 class="panel-title" tabindex="-1">这部分已经记录</h2>
           <p>这次关于生活影响的答复已经收到。你可以先回到进展。</p>
           <div class="actions"><button type="button" class="secondary" data-show="progress">回到进展</button></div>
         </article>
-        <article id="submit-unknown" class="content" hidden data-caption="提交结果未知时未获回执。先读当前状态，不自动重发；离开后重新打开同样先重读。">
+        <article id="submit-unknown" class="content" hidden data-progress-result="check-unknown" data-caption="提交结果未知时未获回执。先读当前状态，不自动重发；离开后重新打开同样先重读。">
           <h2 class="panel-title" tabindex="-1">暂时不能确认这次是否提交成功</h2>
           <p>可以重新查看记录。你也可以先离开，下次打开时会先核对最新状态。</p>
           <div class="actions">
-            <button type="button" class="primary" data-show="check-unknown">重新查看记录</button>
+            <button type="button" class="primary" data-read="progress">重新查看记录</button>
             <button type="button" class="quiet-link" data-show="progress">回到进展</button>
           </div>
         </article>
-        <article id="check-unknown" class="content" hidden data-caption="演示只读检查后仍不能确认的预置情况，没有发出请求。">
+        <article id="check-unknown" class="content" hidden data-progress-result="check-unknown" data-caption="演示同案仍可查看，当前读取仍未证实本次提交。未知保持未知，不发起原操作。">
           <h2 class="panel-title" tabindex="-1">仍暂时不能确认这次是否提交成功</h2>
-          <p>你可以稍后回来。再次打开时会先重新查看记录。</p>
+          <p>这次记录的结果还不清楚。可以再查看，也可以先回到进展。</p>
           <div class="actions">
-            <button type="button" class="secondary" data-show="submit-unknown">返回</button>
+            <button type="button" class="secondary" data-read="progress">重新查看记录</button>
             <button type="button" class="quiet-link" data-show="progress">回到进展</button>
           </div>
+        </article>
+        <article id="revisit-not-submitted" class="content warm" hidden data-progress-result="revisit-not-submitted" data-caption="普通未完成。上次明确没有发起提交，本次预置只读核对同案、当前授权及获准 A1001。查不到回执并不能证明没有提交。">
+          <h2 class="panel-title" tabindex="-1">上次的答复没有提交</h2>
+          <div class="context"><strong>上次</strong>你在提交这段答复前离开了评估。</div>
+          <p>刚核对了当前情况。现在可以从设备范围继续，也可以先到这里。</p>
+          <div class="actions"><button type="button" class="primary" data-show="collection">继续了解设备使用</button><button type="button" class="quiet-link" data-show="progress">回到进展</button></div>
+        </article>
+        <article id="revisit-recorded" class="content warm" hidden data-progress-result="revisit-recorded" data-caption="同案、当前受众获准，预置只读结果明确已记录本次答复；未返回其他当前动作。">
+          <h2 class="panel-title" tabindex="-1">上次的答复已经确认记录</h2>
+          <div class="context"><strong>上次</strong>你答过关于生活影响的部分。</div>
+          <p>这次查看确认这段答复已经记录。这里暂时没有可以确认的下一步，你可以先回到进展。</p>
+          <div class="actions"><button type="button" class="secondary" data-show="progress">回到进展</button></div>
+        </article>
+        <article id="progress-recheck-neutral" class="content neutral" hidden data-progress-result="progress-recheck-neutral" data-caption="当前读取失败或缺乏可证实的评估状态。这个预置没有开启旧动作。">
+          <h2 class="panel-title" tabindex="-1">暂时不能确认当前的评估情况</h2>
+          <p>你可以重新查看，也可以先回到进展。</p>
+          <div class="actions"><button type="button" class="secondary" data-read="progress">重新查看</button><button type="button" class="quiet-link" data-show="progress">回到进展</button></div>
+        </article>
+        <article id="revisit-revoked" class="content neutral" hidden data-return="progress-limited" data-caption="预置撤权先于旧会话响应生效。丢弃迟到答复，不显示旧案、旧记录或评估动作。">
+          <h2 class="panel-title" tabindex="-1">这部分内容目前无法查看</h2>
+          <p>你可以回到进展查看当前可用的内容。</p>
+          <div class="actions"><button type="button" class="secondary" data-show="progress-limited">回到进展</button></div>
+        </article>
+        <article id="revisit-new-session" class="content neutral" hidden data-return="progress-limited" data-caption="预置主案或受众会话已变化，旧世代答复迟到也不恢复旧入口。">
+          <h2 class="panel-title" tabindex="-1">请回到进展查看当前情况</h2>
+          <p>现在可查看的内容发生了变化。</p>
+          <div class="actions"><button type="button" class="secondary" data-show="progress-limited">回到进展</button></div>
+        </article>
+        <article id="progress-limited" class="content neutral" hidden data-caption="当前受众的中性进展边界。该样本没有已获准的评估或问题理解入口。">
+          <h2 class="panel-title" tabindex="-1">查看进展</h2>
+          <p>目前没有可在这里打开的评估内容。</p>
         </article>
         <article id="resume" class="content warm" hidden data-caption="假设回访已核验同一主案、当前可见记录、已批准内容和睡眠补答许可。">
           <p class="screen-label">回到当前问题</p>
@@ -353,13 +417,13 @@
             <button type="button" class="quiet-link" data-show="progress">先到这里</button>
           </div>
         </article>
-        <article id="incomplete" class="content" hidden data-caption="假设服务器提供 INSUFFICIENT、同案睡眠补充目标、当前写入许可和已审批内容。点开只演示该项的固定样例。">
+        <article id="incomplete" class="content" hidden data-caption="起始预置为同案 INSUFFICIENT 与可补答。家长点原补答动作时再读取当前目标，由独立预置结果决定是否打开补答。">
           <p class="screen-label">还有一部分要了解</p>
           <h2 class="panel-title" tabindex="-1">现在还说不清有没有影响</h2>
           <div class="context"><strong>目前缺少的情况</strong>日常作息是否受到设备使用影响，还没有可用的记录。</div>
           <p>可以先补充这一部分。现在没把握，也可以以后再回来。</p>
           <div class="actions">
-            <button type="button" class="primary" data-show="correction-write">补充睡眠</button>
+            <button type="button" class="primary" data-read="correction" data-default="correction-write">补充睡眠</button>
             <button type="button" class="quiet-link" data-show="progress">先到这里</button>
           </div>
         </article>
@@ -368,7 +432,7 @@
           <h2 class="panel-title" tabindex="-1">睡眠的情况还需要核对</h2>
           <p>日常作息是否受到设备使用影响，还没有可用记录。现在可以查看需要核对的情况，暂时不能补充。</p>
           <div class="actions">
-            <button type="button" class="primary" data-show="correction">核对缺少的情况</button>
+            <button type="button" class="primary" data-read="correction" data-default="correction">核对缺少的情况</button>
             <button type="button" class="quiet-link" data-show="progress">回到进展</button>
           </div>
         </article>
@@ -377,7 +441,7 @@
           <h2 class="panel-title" tabindex="-1">睡眠这项暂时不能补充</h2>
           <p>目前还缺少作息是否受到设备使用影响的记录。你可以重查是否可补充，或回到进展。</p>
           <div class="actions">
-            <button type="button" class="secondary" data-show="correction-recheck">重新查看</button>
+            <button type="button" class="secondary" data-read="correction" data-default="correction-recheck">重新查看</button>
             <button type="button" class="quiet-link" data-show="progress">回到进展</button>
           </div>
         </article>
@@ -385,6 +449,21 @@
           <h2 class="panel-title" tabindex="-1">目前仍不能补充睡眠情况</h2>
           <p>已知需要核对的情况没有变化。你可以回到进展。</p>
           <div class="actions"><button type="button" class="secondary" data-show="progress">回到进展</button></div>
+        </article>
+        <article id="correction-denied" class="content neutral" hidden data-return="progress-limited" data-caption="点原补答动作后预置无权。清除旧答复选择和旧内容，对当前目标是否存在不作断言。">
+          <h2 class="panel-title" tabindex="-1">现在无法查看这部分内容</h2>
+          <p>你可以回到进展查看当前可用的内容。</p>
+          <div class="actions"><button type="button" class="secondary" data-show="progress-limited">回到进展</button></div>
+        </article>
+        <article id="correction-expired" class="content neutral" hidden data-progress-result="progress-recheck-neutral" data-caption="点原补答动作后发现目标版本已失效。只可重新读取当前评估或返回，旧目标和已选答案均不可用。">
+          <h2 class="panel-title" tabindex="-1">这一步需要重新核对</h2>
+          <p>当前可用的步骤发生了变化。你可以查看现在的情况。</p>
+          <div class="actions"><button type="button" class="primary" data-read="progress">查看当前情况</button><button type="button" class="quiet-link" data-show="progress">回到进展</button></div>
+        </article>
+        <article id="correction-missing" class="content neutral" hidden data-return="progress-limited" data-caption="点原补答动作后当前读取没有可用目标。家长画面保留中性措辞，与权限错误不作资源存在性对照。">
+          <h2 class="panel-title" tabindex="-1">现在无法查看这部分内容</h2>
+          <p>你可以回到进展查看当前可用的内容。</p>
+          <div class="actions"><button type="button" class="secondary" data-show="progress-limited">回到进展</button></div>
         </article>
         <article id="correction-write" class="content warm" hidden data-caption="独立的已许可补答交互样例。只演示核对该缺项，没有实际提交或自动分流。" data-return="exit">
           <p class="screen-label">只补充这一项</p>
@@ -402,10 +481,10 @@
             <button type="button" class="quiet-link" data-show="exit">先到这里</button>
           </div>
         </article>
-        <article id="correction-done" class="content" hidden data-caption="只核对该合成缺项，未写入、未判定真实恢复或分流。">
+        <article id="correction-done" class="content" hidden data-progress-result="progress-recheck-neutral" data-caption="只核对该合成缺项，未写入、未判定真实恢复或分流。">
           <h2 class="panel-title" tabindex="-1">这次只核对了睡眠样例</h2>
-          <p>演示到这里，其他已记录的情况无需重答。</p>
-          <div class="actions"><button type="button" class="secondary" data-show="progress">回到进展</button></div>
+          <p>这次没有提交。你可以查看当前情况，已有记录无需重答。</p>
+          <div class="actions"><button type="button" class="secondary" data-read="progress">查看当前情况</button><button type="button" class="quiet-link" data-show="progress">回到进展</button></div>
         </article>
         <article id="conflict" class="content neutral" hidden data-caption="假设服务端返回影响分流的 BLOCKED，并授权当前家长查看这里的两条合成来源。此样本没有已批准纠正入口。">
           <p class="screen-label">需要核对</p>
@@ -414,6 +493,16 @@
           <div class="context"><strong>另一位家庭成员的可见记录</strong>同一时段的睡觉没有被平板使用影响。</div>
           <p>这项情况暂时无法确定。两条记录都保留，你可以先回进展。</p>
           <div class="actions"><button type="button" class="secondary" data-show="progress">回到进展</button></div>
+        </article>
+        <article id="conflict-neutral" class="content neutral" hidden data-progress-result="progress-recheck-neutral" data-caption="预置 BLOCKED，未授权公开依据。家长画面只说明当前没有已确认的下一步，不展示来源、路线或纠正按钮。">
+          <h2 class="panel-title" tabindex="-1">暂时不能确认下一步</h2>
+          <p>你可以重新查看当前情况，也可以先回到进展。</p>
+          <div class="actions"><button type="button" class="primary" data-read="progress">查看当前情况</button><button type="button" class="quiet-link" data-show="progress">回到进展</button></div>
+        </article>
+        <article id="version-conflict" class="content neutral" hidden data-progress-result="progress-recheck-neutral" data-caption="预置普通写入版本 409（STALE_CASE_VERSION 或 STALE_NODE_REVISION）。仅重读当前事实，不重发；与正式 Safety 和迟到 F 分开。">
+          <h2 class="panel-title" tabindex="-1">这次答复因记录更新未能提交</h2>
+          <p>先查看当前情况，再决定下一步。也可以先回到进展。</p>
+          <div class="actions"><button type="button" class="primary" data-read="progress">查看当前情况</button><button type="button" class="quiet-link" data-show="progress">回到进展</button></div>
         </article>
         <article id="stale-priority" class="content neutral" hidden data-caption="已到 01003 才收到服务端 BLOCKED 和 01002_PRIORITY_ROUTE_STALE_AT_01003。这个样本没有公开矛盾双方，也不给 01005 入口。">
           <p class="screen-label">需要重新核对</p>
@@ -500,23 +589,49 @@
           <p>目前无法确认可用的评估内容。你可以先回到进展。</p>
           <div class="actions"><button type="button" class="secondary" data-show="progress">回到进展</button></div>
         </article>
-        <article id="permission" class="content neutral" hidden data-caption="当前受众无法确认权限。隐藏旧评估内容与原入口，不附带本次提交结论。">
+        <article id="permission" class="content neutral" hidden data-return="progress-limited" data-caption="当前受众无法确认权限。隐藏旧评估内容与原入口，不附带本次提交结论。">
           <h2 class="panel-title" tabindex="-1">现在无法查看这部分评估</h2>
           <p>你可以回到进展查看当前可用的内容。</p>
-          <div class="actions"><button type="button" class="secondary" data-show="progress">回到进展</button></div>
+          <div class="actions"><button type="button" class="secondary" data-show="progress-limited">回到进展</button></div>
         </article>
         <article id="handoff" class="content warm" hidden data-caption="假设服务端已确认同案当前理解就绪并授权入口。FE-004 只交同案标识，FE-005 自行重读当前可见版本。">
           <p class="screen-label">本次评估小结</p>
           <h2 class="panel-title" tabindex="-1">可以查看目前对这件事的理解</h2>
           <p>这次关于设备用在哪些地方、现实中发生了什么的情况已经记录。你可以查看目前的理解，再决定哪里需要补充或核对。</p>
           <div class="actions">
-            <button type="button" class="primary" data-show="handoff-preview">看看目前的理解</button>
+            <button type="button" class="primary" data-read="handoff" data-default="handoff-preview">看看目前的理解</button>
             <button type="button" class="quiet-link" data-show="progress">先到这里</button>
           </div>
         </article>
-        <article id="handoff-preview" class="content" hidden data-caption="FE-005 边界预览。此处没有生成、读取、纠正或确认真实理解。">
-          <h2 class="panel-title" tabindex="-1">目前对这件事的理解</h2>
-          <div class="actions"><button type="button" class="secondary" data-show="handoff">回到评估小结</button></div>
+        <article id="handoff-preview" class="content" hidden data-return="handoff-summary-current" data-caption="FE-005 边界预览。预置重读发现同案、授权有效、非空具体当前版本。真实理解正文与动作由 FE-005 承担。">
+          <h2 class="panel-title" tabindex="-1">目前的理解可以查看</h2>
+          <p>已重新核对当前问题和可查看的内容。评审到这里交给「问题理解」。</p>
+          <div class="actions"><button type="button" class="secondary" data-show="handoff-summary-current">回到评估小结</button></div>
+        </article>
+        <article id="handoff-empty" class="content neutral" hidden data-return="handoff-summary-current" data-caption="获准交接后，本次同案 GET 200/null 的独立预置。只保留此次核对仍获准的评估事实。">
+          <h2 class="panel-title" tabindex="-1">目前还没有可查看的问题理解</h2>
+          <p>你可以回到当前的评估小结。</p>
+          <div class="actions"><button type="button" class="secondary" data-show="handoff-summary-current">回到评估小结</button></div>
+        </article>
+        <article id="handoff-error" class="content neutral" hidden data-return="progress-limited" data-caption="获准交接后读取失败，目前仍可对同案发起只读重查。离开时不重用旧入口或旧内容。">
+          <h2 class="panel-title" tabindex="-1">暂时无法查看问题理解</h2>
+          <p>你可以重新查看，也可以先回到进展。</p>
+          <div class="actions"><button type="button" class="primary" data-read="handoff" data-default="handoff-error">重新查看</button><button type="button" class="quiet-link" data-show="progress-limited">回到进展</button></div>
+        </article>
+        <article id="handoff-expired" class="content neutral" hidden data-return="handoff-summary-current" data-caption="预置旧版本失效；重新核验后评估小结仍属同案且可见，旧理解和入口均失效。">
+          <h2 class="panel-title" tabindex="-1">目前无法打开问题理解</h2>
+          <p>可查看的内容发生了变化。你可以回到当前的评估小结。</p>
+          <div class="actions"><button type="button" class="secondary" data-show="handoff-summary-current">回到评估小结</button></div>
+        </article>
+        <article id="handoff-denied" class="content neutral" hidden data-return="progress-limited" data-caption="预置受众或权限变化后丢弃旧世代内容。当前只有中性进展出口。">
+          <h2 class="panel-title" tabindex="-1">现在无法查看这部分内容</h2>
+          <p>你可以回到进展查看当前可用的内容。</p>
+          <div class="actions"><button type="button" class="secondary" data-show="progress-limited">回到进展</button></div>
+        </article>
+        <article id="handoff-summary-current" class="content warm" hidden data-caption="重查后，同案仍授权可见的评估小结。此预置未重新提供理解入口。">
+          <h2 class="panel-title" tabindex="-1">当前的评估小结</h2>
+          <p>这次关于设备用途和生活影响的答复已经记录。你可以先回到进展。</p>
+          <div class="actions"><button type="button" class="secondary" data-show="progress">回到进展</button></div>
         </article>
         <article id="pending" class="content" hidden data-caption="现场须有正式 A2003；这里尚无可读取、可交接的当前问题理解。对照 A2001 样本时长相同、影响不同。">
           <p class="screen-label">本次评估小结</p>
@@ -536,19 +651,32 @@
   const caption = document.getElementById('review-caption');
   const back = document.getElementById('nav-back');
   const appTitle = document.getElementById('app-title');
+  const defaultProgressResult = 'progress-recheck-neutral';
+  let progressResult = defaultProgressResult;
+  let lastPointerTransition;
 
   function showScenario(id) {
     const selected = document.getElementById(id);
+    if (selected.dataset.progressResult) progressResult = selected.dataset.progressResult;
+    if (id === 'home' || id === 'progress-limited') progressResult = defaultProgressResult;
     for (const panel of panels) panel.hidden = panel !== selected;
     for (const scenario of scenarios) {
       if (scenario.dataset.scenario === id) scenario.setAttribute('aria-current', 'true');
       else scenario.removeAttribute('aria-current');
     }
     back.dataset.show = selected.dataset.return || 'progress';
-    back.textContent = { home: '‹ 首页', exit: '‹ 离开评估', progress: '‹ 进展' }[back.dataset.show];
-    back.hidden = id === 'home' || id === 'progress';
-    appTitle.textContent = { home: '首页', progress: '进展' }[id] || '了解设备使用';
-    caption.textContent = '家长画面 · ' + selected.dataset.caption;
+    back.textContent = {
+      home: '‹ 首页',
+      exit: '‹ 离开评估',
+      progress: '‹ 进展',
+      'progress-limited': '‹ 进展',
+      'handoff-summary-current': '‹ 评估小结',
+    }[back.dataset.show];
+    back.hidden = ['home', 'progress', 'progress-limited'].includes(id);
+    appTitle.textContent = {
+      home: '首页', progress: '进展', 'progress-limited': '进展',
+    }[id] || (id.startsWith('handoff-') && id !== 'handoff-summary-current' ? '问题理解' : '了解设备使用');
+    caption.textContent = '评审预置 · ' + selected.dataset.caption;
     selected.querySelector('.panel-title').focus();
   }
 
@@ -557,18 +685,52 @@
     for (const answer of document.querySelectorAll('.answer')) updateNext(answer);
   }
 
+  // The next control may occupy the same point after a panel transition.
+  function stopRepeatedPointer(event) {
+    if (!lastPointerTransition) return;
+    if (event.type === 'click' && event.detail === 0) return;
+    const { x, y, time } = lastPointerTransition;
+    const samePoint = Math.hypot(event.clientX - x, event.clientY - y) < 18;
+    if (samePoint && (event.detail > 1 || event.timeStamp - time < 400)) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    }
+  }
+  document.addEventListener('pointerdown', stopRepeatedPointer, true);
+  document.addEventListener('click', stopRepeatedPointer, true);
+
+  document.addEventListener('keydown', (event) => {
+    if (event.repeat && (event.key === 'Enter' || event.key === ' ')) event.preventDefault();
+  });
+
+  function rememberPointerTransition(event) {
+    lastPointerTransition = event.detail > 0
+      ? { x: event.clientX, y: event.clientY, time: event.timeStamp }
+      : undefined;
+  }
+
   for (const scenario of scenarios) {
-    scenario.addEventListener('click', () => {
+    scenario.addEventListener('click', (event) => {
+      rememberPointerTransition(event);
       reviewer.open = false;
       clearSamples();
+      progressResult = defaultProgressResult;
       showScenario(scenario.dataset.scenario);
     });
   }
 
-  for (const button of document.querySelectorAll('button[data-show]')) {
-    button.addEventListener('click', () => {
-      if (['home', 'progress', 'exit'].includes(button.dataset.show)) clearSamples();
-      showScenario(button.dataset.show);
+  for (const button of document.querySelectorAll('button[data-show], button[data-read]')) {
+    button.addEventListener('click', (event) => {
+      rememberPointerTransition(event);
+      const read = button.dataset.read;
+      let next = button.dataset.show;
+      if (read) {
+        const preset = document.getElementById('read-' + read);
+        next = preset.value || button.dataset.default || progressResult;
+        preset.value = '';
+      }
+      if (read || ['home', 'progress', 'progress-limited', 'exit'].includes(next)) clearSamples();
+      showScenario(next);
     });
   }
 
@@ -589,7 +751,13 @@
   }
   setReviewInfoVisibility();
   wideLayout.addEventListener('change', setReviewInfoVisibility);
-  window.addEventListener('pageshow', clearSamples);
+  window.addEventListener('pageshow', (event) => {
+    clearSamples();
+    if (event.persisted) {
+      progressResult = defaultProgressResult;
+      showScenario('progress-limited');
+    }
+  });
 </script>
 </body>
 </html>
