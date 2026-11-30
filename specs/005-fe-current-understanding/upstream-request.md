@@ -11,16 +11,20 @@
 3. 若批准用户原话补正或新增情况，先指定经授权的 Evidence 采集或纠正入口、原来源与版本、依赖复核及回到当前稿的承接。现有 `corrections` 只承载结构化更正，`note` 无法独立登记 Evidence。若批准独立生成和流恢复，正式交付 §18.4 所需的 actor、Case、版本、run、结果保护及恢复合同。呈现 AI 生成或实质改写内容时须能验证该内容的实际来源、当前版绑定和适用标识；确定性 PRESENT 可按其真实来源独立验收。[产品 §2.5][product] · [AI 流式合同][ai]
 4. 交付适用的上游 Step 4 已批准工件与选择器，经 Registry 和独立同步准入。指定目标测试部署，用合成资料验证 FE-004 同案正式 PRESENT 且允许此受众进入，以及未呈现、空、失效、无权、撤回、冲突和重放分支。FE-006 已回执接收 U06→U07 交接约定，并在 [Draft #40](https://github.com/pyxm1618/xiaoshuyin-frontend/pull/40) 的 [交接](https://github.com/pyxm1618/xiaoshuyin-frontend/blob/0bb48e0086701e443d50ce61a83db44c9d5f997c/specs/006-fe-goal-solution-direction/handoff.md) 与 [验收计划](https://github.com/pyxm1618/xiaoshuyin-frontend/blob/0bb48e0086701e443d50ce61a83db44c9d5f997c/specs/006-fe-goal-solution-direction/acceptance.md) 留档，目标环境联调待证。在正式联调中验证其消费真实当前 `CONFIRMED/CURRENT` 与 A2010 前置的证据。冻结、适用同步、实际部署和联调、正式开发准入及独立审计均按各自证据处理。[FE-004 交接候选][fe4] · [Step 4 目录][be-ux]
 
+5. 请 [#257 后端 Owner][pr257] 修复干预目录两个空选项分支的源 schema 及生成链，保留仅允许空数组的行为。正式合入后按合入源码重新预览，由前端指定单一写入人以原样生成件独立同步，纳入影响评估并复跑远端治理。现行校验从前端基线取批准的生成器并逐字节核验索引。 [生成器](https://github.com/pyxm1618/xiaoshuyin-frontend/blob/001db562402766d64e50f3e0dd97d8d3ac706c2c/tests/fe-001/generate-transport-contract.mjs) · [同步校验](https://github.com/pyxm1618/xiaoshuyin-frontend/blob/001db562402766d64e50f3e0dd97d8d3ac706c2c/scripts/governance.mjs#L300-L338)
+
 ## 正式与候选版本
 
 | 对象 | 已核证据 |
 | --- | --- |
 | 前端 main | 2026-11-30 核至 [001db562402766d64e50f3e0dd97d8d3ac706c2c][fe-new]，即已合并的 [#41](https://github.com/pyxm1618/xiaoshuyin-frontend/pull/41)。两版主线仅改变共享测试入口，[#38][fe38] 的合同同步沿用。前置 [#39][fe39] 已合并于 `7a973f491d1f7c17540e76621427ba2afe4cb94a`。#38 绑定后端 [41865a496bd2d1106392ca33d13c51880b9ff191][be-sync]，承接 W1/W2 的生成合同。前端 [旧 main][fe] 的 [#28][fe28] 同步后端 #180，旧锁为 `cb77a57b5cba035db5706621d10f1ab8da88d766`。从已完成 #38 的共同基线继续，旧锁的 d.ts 漂移仍受仓库 Freshness 阻断规则约束。[当前 contract-source][fe-source] · [当前 sync-impact][fe-impact] |
-| 后端 main | 当前为 [ff98983e711cf317c486c10cc388880e38e03984][be-current]，即 [#179][pr179] 的合入提交。此前 [20ab1468][be-251] 的 #251 和 [65d935b6][be-main] 的 #252 为规划及归属快照；已合入的 [#221][pr221] 提供 049 与 Goal 复核，#162 的 041 证据见下文。九份导入 Authority、两份生成件及四项 U06 闭包逐项复核一致，本轮无需变动前端来源清单或导入文件。 [#179 合入差异][merged-delta] · [#251 主线差异][be-current-delta] · [#252 主线差异][be-main-delta] · [正式 OpenAPI][api] |
-| 后端 [#179][pr179] | 2026-11-30 10:59:50 UTC 从精确 head [57bbd8c3bc26fd0d30ab6c25036c15a38c06762a][final-pr-head] 合入 [正式 main][be-current]。候选 CI 七项已通过，验证树与合入树一致；后端独立 Audit 2 与线程门禁由 Owner 记录。正式代码含当前受众的整稿披露过滤；目标隔离部署、授权与 FE-005 实际联调待证。历史 `a49ce4a8` 治理限流和 `bd4e9c4` CI 仅留作历史取证。 [合入回执][pr179-owner] · [最后候选 CI][final-pr-ci] · [历史治理限流][candidate-governance-previous] · [历史 CI][candidate-ci] |
-| 生成件 | 当前正式 main、前端 [#38][fe38] 所锁来源和 #179 最后审查提交 均为 56 路径、57 操作。JSON blob `aa0ace337f09691c3c1a473b283497011f420de7` / SHA-256 `7cf17c14eff69a33d8006c7ca6315c8b1803e1c1f21ce2d450d5f42f9c54c9ee`，d.ts blob `a9a6dce1747f53260fecd9039c030b332b151bcc` / SHA-256 `3f13e7271648b790f6f658f2dc6176b837686eeac149c3b86d64e1ebef393f05`。历史锁与 #179 历史 head 为 55 路径、56 操作，JSON blob `be6a5f072de17c863b387e7364c31eb9f09a1ec5`，d.ts blob `e626152321affc9ad012540af342ddb1fcfed9cc`。 [正式 OpenAPI][api] · [新旧同步影响][fe-impact] |
+| 后端 main | 本轮检查的取证快照为 [4515f30b61310784d9397a30adc04f50a7a51b38][be-snapshot]。核毕时主线已合入 #202 至 [d0468eb90aa5d0f1fca16859db3481dc69dc1f90][be-current]，相对取证快照只修改 `.specify/implementation-ownership.json`，两份生成件、导入 Authority 及 U06 沿用。[#202 主线差异][be-202-delta]。前一 U06 基线 [ff98983e][be-179] 合入 #179。后端 #184 已合入 [679fc5e][goal-merged]，补 Goal 本人行动依据；[#257][pr257] 已在 [e0a25cca57bbe10f4645a69a144a7808e0f046d2][catalog-merged] 合入下游只读干预选项并更新两份生成件。#251/#252 规划归属、#221 的 Goal 复核及 #162 的 041 仍作为各自历史证据。#177 的独立迁移和 API 角色分离只证明受控配置，FE-005 仍缺获准目标部署、实装迁移及当前同案。 [#177 合入][compose-merged] · [#179 合入差异][merged-delta] · [#251 主线差异][be-current-delta] · [#252 主线差异][be-main-delta] |
+| 后端 [#179][pr179] | 2026-11-30 10:59:50 UTC 从精确 head [57bbd8c3bc26fd0d30ab6c25036c15a38c06762a][final-pr-head] 合入 [当时的正式 main][be-179]。候选 CI 七项已通过，验证树与合入树一致；后端独立 Audit 2 与线程门禁由 Owner 记录。正式代码含当前受众的整稿披露过滤；目标隔离部署、授权与 FE-005 实际联调待证。历史 `a49ce4a8` 治理限流和 `bd4e9c4` CI 仅留作历史取证。 [合入回执][pr179-owner] · [最后候选 CI][final-pr-ci] · [历史治理限流][candidate-governance-previous] · [历史 CI][candidate-ci] |
+| 生成件 | 前端 [#38][fe38] 仍锁定 56 路径和 57 操作，JSON blob `aa0ace337f09691c3c1a473b283497011f420de7`，d.ts blob `a9a6dce1747f53260fecd9039c030b332b151bcc`。取证快照为 57 路径和 58 操作。官方预览为 REVIEW_REQUIRED（只新增 `GET /api/v1/cases/{id}/interventions`，无移除）。新 JSON blob `f9e3fce7d50a2f82ae734cccedcbccbba061fbce` / SHA-256 `e82142e38a80d2805b6d708a1fc5d8be3bccd29eca7346d9d8c238db914c8036`，新 d.ts blob `08d057cb5a74afd19e0e978ac9c0529f7e8d80ae` / SHA-256 `bd93cc9064dfb93f519d94f15fb1b25b13ca65b0c4aa028f3edca393f13ef7be`。九份导入 Authority 新鲜度通过；远端合同检查退出 1，现行门禁对 d.ts 漂移 fail-closed，待 Owner 安排独立合同同步及影响核验。 [锁定 OpenAPI][api] · [正式 OpenAPI][api-latest] · [#257 合入][catalog-merged] |
 
-历史锁、当前锁、当前前端 main、当前后端 main 与 #179 最后审查提交的四项 operation、OpenAPI 版本和全局 servers、path-level 参数和 servers、有效 security 与传递组件内容一致。四项合计有 32 个递归 `$ref` 组件，再计入有效 security 所引用的 bearer scheme 共 33 个。GET current、POST confirm、POST dispute、POST corrections 分别覆盖 25、30、30、31 个含鉴权组件的传递依赖。规范化四项 operation 与这 33 个组件的 SHA-256 为 `43bde0e95f7b2fb1b2952107e04ce4508e2b91a294f64bf0b5adf237c4c4eda4`。服务端披露行为和目标部署须另行取证。 [正式 OpenAPI][api] · [历史 OpenAPI][api-old]
+使用 Node v26.13.0 和前端 main `001db562` 的 FE-001 生成器复核，旧合同的索引逐字节一致，#257 未改动的合同报 `GET /api/v1/cases/{id}/interventions 200 application/json.oneOf[1].properties.options.items: unsupported response schema`。干预目录 200 的 `oneOf[1]` 和 `oneOf[2]` 均包含空 `prefixItems`、`items:false` 和 `maxItems:0`。OpenAPI 3.1 默认方言下，JSON Schema 2020-12 要求 `prefixItems` 非空。隔离对照中两个分支改用 `{type:"array",maxItems:0}` 保留空数组限制，原生成器可产出索引。正式合同、运行代码及治理校验未被修改。 [JSON Schema §10.3.1.1](https://json-schema.org/draft/2020-12/json-schema-core#name-prefixitems) · [OpenAPI 3.1 Schema Object](https://spec.openapis.org/oas/v3.1.0.html#schema-object)
+
+前端锁定生成件与后端取证快照的四项 operation、OpenAPI 版本和全局 servers、path-level 参数和 servers、有效 security 与传递组件内容一致。四项合计有 32 个递归 `$ref` 组件，再计入有效 security 所引用的 bearer scheme 共 33 个。GET current、POST confirm、POST dispute、POST corrections 分别覆盖 25、30、30、31 个含鉴权组件的传递依赖。规范化四项 operation 与这 33 个组件的 SHA-256 为 `43bde0e95f7b2fb1b2952107e04ce4508e2b91a294f64bf0b5adf237c4c4eda4`。服务端披露行为和目标部署须另行取证。 [锁定 OpenAPI][api] · [正式 OpenAPI][api-latest]
 
 [#162][pr162] 已于 09:57 UTC 合入当前后端 main。Migration 041 在 `assertions` / `observations` 为已有冲突分组加写入保护，允许首次分组和相同分组重放，拒绝改组或清除。历史行原样保留，新增后继记录的 append-only 更正路径仍受其原有规则。准确的合入候选 CI 记录 PostgreSQL 执行 migration 041，冲突组 8 项及升级 2 项实际通过。041 保护分歧历史，可用于验收经授权且确实依赖该冲突组的读取和结构化更正路径。可见来源、异议说明与主体、逐动作许可及用户原话更正所需的权限与入口仍待证明，目标隔离部署的 SHA 与实际迁移状态未知。 [Migration 041][migration-041] · [迁移检查][migration-ci] · [数据库回归][migration-integration]
 
@@ -48,7 +52,7 @@
 4. **未知写入后果**。授权内先重取 Current（必要时经 FE-003 承接重读 Case），能看到当下版本和可见业务结果。相同对象/版本加 `userResponse.kind`、`actorPersonId`，以及确认主体/时间或纠正后继 `supersedesVersion`，可以确认“当前对象记录了这个 Person 的这类响应”；它没有 Account、idempotency key、请求 receipt，不能确认刚那次 HTTP 或用户手势是唯一提交来源。另一个写入或新版本可替换最近响应，null、404、无响应字段不能证明没提交。若最新身份、权限和范围仍有效且无版本变化，只允许主动选择原 command、原 Case/版本、原 body、原 key 作有界重放，再读当前。幂等执行可先回放已提交成功/持久化业务错误，旧状态/旧 ETag 或 2xx/null 仍可能返回。禁止重试时自动换新 key、更新 If-Match、改 payload、迁移草稿或据此继续下一阶段。真实冲突重新读取，让用户审视新版再创建新的意图。见 [formulation lock and guards][guards]、[幂等执行与重投影][merged-replay]。
 5. **已交付的前置入口与恢复**。后端 [#240][w1] 已交付 W1 普通当前主案承接或原子创建。[#246][w2] 已交付 W2 首份陈述及只读回执，[#248][w2-close] 记录合入后的证据，前端 #38 已同步。W2 写入带来源和 Case 版本的初始 `DialogueMessage`，回执只对获准的同一 actor、当前会话、同案、版本和原键返回提交元数据或空。适用状态为当前 primary、OPEN、INTAKE。W3 仍需 Evidence / 008 / 012 接收同一获准来源及版本并绑定实际 A1001。W2 的写入和回执未创建 Assertion、Observation、业务 Case event 或 AI job，作用域也未覆盖 U06 的纠正、补充或命令归因。[W2 写入][w2-write] · [W2 回执][w2-receipt]
 6. **R1 与家长评估交接**。已合入的 [#97][pr97] 提供 INSUFFICIENT 的服务端 `missingRequirements[]` 及 `correctionTargetNodeCode`，已完成 A1001 仅在现行 canonical HOLD 和明确目标均匹配时可重答。已有 W1/W2/R1 的范围继续消费；W3、正式题面、实际写许可和所需可见来源按真实依赖验收。后端 [#159][pr159] 为儿童响应及 INSUFFICIENT Authority 收敛（OPEN），[#164][pr164] 为节点内容/目标目录候选（OPEN `36cc8ccdb538ca648857e192388fb91d41bde1cd`），A1001/01002/01003 仍明确缺批准题面及版本；[#185][pr185] 为下游披露/签约前引导（OPEN `a760ab812f7b5d46e6661fbe314fe2cc7e06e477`，依赖 #164）。FE-003 和 FE-004 的最新候选都要求同案正式 PRESENT 且当前受众获准，FE-005 只接收同案标识及当前会话上下文，自己重读和核对。提交结束、A2003、空或过期 current 不产生引导入口。目标部署的正向交接仍待证明。[R1 服务守卫][r1-runtime] · [FE-003][fe3] · [FE-004][fe4]
-7. **正式视觉与下游复核**。正式后端 main 的 `Docs/frontend/` 保留已冻结 Step 1–3，`screens/` 只有 Step 3 屏幕架构。适用 Step 4 冻结工件及 Registry 同步待证。已合入的 [#221][pr221] migration 049 保留同一已确认 ACTIVE Goal 的原确认人、时间及版本，同时允许独立 `NEEDS_REVIEW`；U06 公开接口及受众可见的复核投影沿用。同案 Goal 行动依据 [#184][pr184] 仍 OPEN / DRAFT，head `35d63c0d1de69d884522901bec2101b4b02b29f2`。对 FE-006 交接只使用真实可读且有效的 `CONFIRMED/CURRENT`，相关受众、安全、关联复核与 A2010 前置仍需按实际部署验收。 [Step 4 目录][be-ux] · [#219][pr219]
+7. **正式视觉与下游复核**。正式后端 main 的 `Docs/frontend/` 保留已冻结 Step 1–3，`screens/` 只有 Step 3 屏幕架构。适用 Step 4 冻结工件及 Registry 同步待证。已合入的 [#221][pr221] migration 049 保留同一已确认 ACTIVE Goal 的原确认人、时间及版本，同时允许独立 `NEEDS_REVIEW`；U06 公开接口及受众可见的复核投影沿用。[#184][pr184] 已按 [合入回执][goal-owner] 合入 `679fc5e9215ac07fbee71dc317dc800a2905720e`，Goal SAVE/CONFIRM 逐一核验获准的同案本人行动依据，数据库 044 在确认转换时复核。当前/历史 Goal 读取、回访与跨成员新用途仍待正式合同或批准以及实际证据。对 FE-006 交接只使用真实可读且有效的 `CONFIRMED/CURRENT`，相关受众、安全、关联复核与 A2010 前置仍需按实际部署验收。 [Step 4 目录][be-ux] · [#219][pr219]
 
 [fe]: https://github.com/pyxm1618/xiaoshuyin-frontend/commit/74c62e217420464d76284f121744236a712fb18c
 [fe-new]: https://github.com/pyxm1618/xiaoshuyin-frontend/commit/001db562402766d64e50f3e0dd97d8d3ac706c2c
@@ -59,7 +63,16 @@
 [fe-impact]: https://github.com/pyxm1618/xiaoshuyin-frontend/blob/58673994553734e291df5c054510aa30ce2fd6c4/.specify/sync-impact.json
 [authority-lock]: https://github.com/pyxm1618/xiaoshuyin-frontend/blob/58673994553734e291df5c054510aa30ce2fd6c4/.specify/authority-source.json
 [be-main]: https://github.com/pyxm1618/xiaoshuyin/commit/65d935b6a7ee01406074ce95ae8357bbbda31542
-[be-current]: https://github.com/pyxm1618/xiaoshuyin/commit/ff98983e711cf317c486c10cc388880e38e03984
+[be-snapshot]: https://github.com/pyxm1618/xiaoshuyin/commit/4515f30b61310784d9397a30adc04f50a7a51b38
+[be-current]: https://github.com/pyxm1618/xiaoshuyin/commit/d0468eb90aa5d0f1fca16859db3481dc69dc1f90
+[be-202-delta]: https://github.com/pyxm1618/xiaoshuyin/compare/4515f30b61310784d9397a30adc04f50a7a51b38...d0468eb90aa5d0f1fca16859db3481dc69dc1f90
+[be-179]: https://github.com/pyxm1618/xiaoshuyin/commit/ff98983e711cf317c486c10cc388880e38e03984
+[goal-merged]: https://github.com/pyxm1618/xiaoshuyin/commit/679fc5e9215ac07fbee71dc317dc800a2905720e
+[goal-owner]: https://github.com/pyxm1618/xiaoshuyin/pull/184#issuecomment-7277337557
+[pr257]: https://github.com/pyxm1618/xiaoshuyin/pull/257
+[catalog-merged]: https://github.com/pyxm1618/xiaoshuyin/commit/e0a25cca57bbe10f4645a69a144a7808e0f046d2
+[compose-merged]: https://github.com/pyxm1618/xiaoshuyin/commit/97623b486f9bd5f25b8b5c36fd7fa6271c87c5a2
+[api-latest]: https://github.com/pyxm1618/xiaoshuyin/blob/4515f30b61310784d9397a30adc04f50a7a51b38/packages/generated/openapi.json
 [be-251]: https://github.com/pyxm1618/xiaoshuyin/commit/20ab14680a3bda2d55a3a6324629448ac4a44f0a
 [merged-delta]: https://github.com/pyxm1618/xiaoshuyin/compare/3b88317542e1a18b7d894f01b459785bc41a36a9...ff98983e711cf317c486c10cc388880e38e03984
 [final-pr-head]: https://github.com/pyxm1618/xiaoshuyin/commit/57bbd8c3bc26fd0d30ab6c25036c15a38c06762a
@@ -75,7 +88,7 @@
 [migration-ci]: https://github.com/pyxm1618/xiaoshuyin/actions/runs/46393749070/job/141762389294
 [migration-integration]: https://github.com/pyxm1618/xiaoshuyin/actions/runs/46393749070/job/141762759785
 [be-sync]: https://github.com/pyxm1618/xiaoshuyin/commit/41865a496bd2d1106392ca33d13c51880b9ff191
-[be-ux]: https://github.com/pyxm1618/xiaoshuyin/tree/ff98983e711cf317c486c10cc388880e38e03984/Docs/frontend
+[be-ux]: https://github.com/pyxm1618/xiaoshuyin/tree/4515f30b61310784d9397a30adc04f50a7a51b38/Docs/frontend
 [pr97]: https://github.com/pyxm1618/xiaoshuyin/pull/97
 [pr179]: https://github.com/pyxm1618/xiaoshuyin/pull/179
 [pr159]: https://github.com/pyxm1618/xiaoshuyin/pull/159
