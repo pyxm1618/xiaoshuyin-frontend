@@ -2,7 +2,7 @@
 
 **状态**：BLOCKED，供 Owner 决策及解阻后重新冻结。本计划按 Plan AI 1 候选编制，所有实现路径和验证目标均为预案。
 
-**范围依据**：[Spec](spec.md)、[跨 Slice 回执与待办](handoff.md)。前端主线 `001db562402766d64e50f3e0dd97d8d3ac706c2c`，后端源码调查基线 `d9c8e083c0bd4443af1297a48911551756b359f6`，本轮复核正式 main `20ab14680a3bda2d55a3a6324629448ac4a44f0a`。
+**范围依据**：[Spec](spec.md)、[跨 Slice 回执与待办](handoff.md)。前端主线 `001db562402766d64e50f3e0dd97d8d3ac706c2c`，后端源码调查基线 `d9c8e083c0bd4443af1297a48911551756b359f6`，本轮复核正式 main `ff98983e711cf317c486c10cc388880e38e03984`。
 
 ## Upstream Traceability
 
@@ -67,7 +67,7 @@ FE-005 消费 FE-003 当前主要 Case 的进展入口及 FE-004 的合法 PRESE
 | 依赖 | 现况与所需证据 |
 | --- | --- |
 | 产品冻结与 Step 4 | 尚缺 Step 4 正式批准及本仓受控同步；Owner 处理口语纠正、补充、重判、来源与复核范围。若决定分段，只能在 §2.5/U06 完整义务持续跟踪的前提下，明确保留边界、延后验收与独立入口证据，然后重新冻结。 |
-| 当前合同与后端行为 | 四项直接 operation 为 CONTRACT-LISTED。权威命令校验和拒绝已存在，按实际范围证明当前受众、动作、来源、有效版本、复核与适用 AI 标识。提交前若要显示具体动作可用，须有正式资格依据。[#179](https://github.com/pyxm1618/xiaoshuyin/pull/179) 仍 OPEN、落后当前 main，当前 `bd4e9c48424ca5bea98ff4401c75f0ab345411fe` 的 U06 服务与合同闭包沿用前版，候选对读取、写成功及重放检查来源与最新 Consent，可能返回 2xx + null。该提交两项 Spec Governance 和 [Integration](https://github.com/pyxm1618/xiaoshuyin/actions/runs/46398043703/job/141777445411) 已通过；待按正式 main 更新候选。正式 main 的 [#221](https://github.com/pyxm1618/xiaoshuyin/pull/221) migration 049 支持同一已确认 Goal 进入独立的待复核状态并保留原确认事实。解阻需要 #179 或等效正式修复的合入、用途相符的隔离部署、正式授权和安全/正向证据；按合同是否变化完成受控同步及语义对齐。完整范围的生成、流、恢复按 §18.4 另取证。 |
+| 当前合同与后端行为 | 四项直接 operation 为 CONTRACT-LISTED。[#179](https://github.com/pyxm1618/xiaoshuyin/pull/179) 已合入正式 main `ff98983e711cf317c486c10cc388880e38e03984`。授权后 GET、成功写入回复及幂等重放按当前来源可见性与 Consent 投影，可能返回 2xx + `current:null`；无可读版本时使用中性反馈。九份导入 Authority、两份生成件及 U06 operation 闭包复核一致，本轮无需为该合并同步文件；运行时语义进入隔离验收。须在获准隔离部署验证同案、实际受众、动作、来源、有效版本、撤权、复核、重放与适用 AI 标识。须证明预先显示的具体动作资格和获准可见的来源/异议说明。后端 [#221](https://github.com/pyxm1618/xiaoshuyin/pull/221) migration 049 支持同一已确认 Goal 进入独立待复核状态并保留原确认事实。完整生成、流与恢复按 §18.4 另取证。 [正式披露投影](https://github.com/pyxm1618/xiaoshuyin/blob/ff98983e711cf317c486c10cc388880e38e03984/apps/server/api/src/services/problem-formulations.ts#L399-L411) · [幂等与写入投影](https://github.com/pyxm1618/xiaoshuyin/blob/ff98983e711cf317c486c10cc388880e38e03984/apps/server/api/src/services/problem-formulations.ts#L468-L508) |
 | FE-001 / FE-002 | #29 A 批已合入，T021 真机普通 HTTP 与生命周期通过，部分晚到和清理组合用正式 transport 确定性验证。T023 首块后同一请求真实微信切网仍待证。复用普通请求层时，在本线目标部署实验证明调用、取消、失效和恢复。若批准的 U06 范围适用流，另验证该业务的真实 run 与流恢复。FE-002 T007 已有限实测普通微信登录和会话，完整 T007 的受邀认证、双确认与路径隔离由 FE-002 收口。G02/G04 仍 PENDING，T008 仍 BLOCKED。FE-005 在获准的同案目标环境证明 AC-17 所需的有效 actor/session、当前 Family 创建管理者及用途/受众授权。 [T007 Owner 授权登记](https://github.com/pyxm1618/xiaoshuyin-frontend/pull/30#issuecomment-7267878206) · [T007 证据复核](https://github.com/pyxm1618/xiaoshuyin-frontend/pull/30#issuecomment-7268648188) |
 | FE-003 / FE-004 | FE-003 按已定 R1 只读呈现及主动交接；FE-004 拥有合法建案、首份陈述、评估启动与分流。W1/W2 已合入同步。R2 待实际可见变化和资格；W3 待首份合法陈述与 A1001 的同源和精确版本证明。#97 只恢复有实际目标的 INSUFFICIENT hold。[FE-004 #34](https://github.com/pyxm1618/xiaoshuyin-frontend/pull/34) Draft `3444808d2334c0017b3ec09dd1eb1ab7690784da` 已对齐交接。真实入站全程从 FE-004 正常入口证明同案已正式 PRESENT、当前受众获准进入，以及答完/A2003、空/旧版和失权等负例。已有合法 PRESENT、同案受权且版本可核的正式样本时，可独立验证本线四项操作、确认和失效。当前缺相应样本、环境和授权。 |
 | 出站 | FE-006 [Draft #40](https://github.com/pyxm1618/xiaoshuyin-frontend/pull/40) `0bb48e0086701e443d50ce61a83db44c9d5f997c` 已书面接收同案交接，并用合成数据离线演练。T020 的真实隔离联调及适用真机证据待交。后端 #184 仍 OPEN/DRAFT。U06 自身的确认、同案授权输出与失效可独立验收。FE-006 负责 U07、服务端准许的 A2003–A2010、SAVE 和精确 Goal CONFIRM。接收侧使用同一获准合成 Case，从实际入口重读 Case/current/获准 Scene，分别证明 A2010 未完成时服务端拒绝确认、完成但其他条件未满足时仍阻断、全部条件满足时才能确认精确 Goal。再重读验证当前理解更正或授权撤回使旧交接失效。 |
