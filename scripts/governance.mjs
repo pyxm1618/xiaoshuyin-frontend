@@ -10,6 +10,7 @@ import { engineeringApproval, matchesEvidenceMediaFormat, pathClass, planningFil
 
 export const REPOSITORY = 'pyxm1618/xiaoshuyin-frontend';
 const contractIndexPath = 'apps/miniprogram/transport/contract-statuses.ts';
+const contractCountTestPath = 'tests/fe-001/transport-contract.test.mjs';
 const contractGeneratorPath = 'tests/fe-001/generate-transport-contract.mjs';
 const syncImpactPath = '.specify/sync-impact.json';
 const ownershipPath = '.specify/implementation-ownership.json';
@@ -196,7 +197,8 @@ function validateSync(root, base, changed, authorityPaths) {
   check(kinds.length || !changed.includes(syncImpactPath), 'Sync impact requires a changed upstream snapshot');
   if (!kinds.length) return [];
   check(changed.includes(syncImpactPath) && changed.every((path) => !isImplementation(path) ||
-    (kinds.includes('contract') && path === contractIndexPath)),
+    (kinds.includes('contract') && (path === contractIndexPath ||
+      (path === contractCountTestPath && changed.includes(contractIndexPath))))),
     'Authority/contract changes require a separate controlled sync and impact');
   const impact = readJson(root, syncImpactPath);
   check(impact.repository === REPOSITORY && sameSet(Object.keys(impact.snapshots), kinds), 'Invalid sync impact identity');
@@ -218,7 +220,7 @@ function validateSync(root, base, changed, authorityPaths) {
 }
 
 function validateContractIndexScope(root, base, changed, kinds, owners) {
-  const syncFiles = [...PATHS.contract, manifestPath('contract'), syncImpactPath, contractIndexPath];
+  const syncFiles = [...PATHS.contract, manifestPath('contract'), syncImpactPath, contractIndexPath, contractCountTestPath];
   const downstream = changed.filter((path) => !syncFiles.includes(path));
   check(sameSet(kinds, ['contract']) && downstream.every((path) => {
     const [directory, feature, name, ...extra] = path.split('/');
@@ -244,19 +246,55 @@ function validateContractIndexScope(root, base, changed, kinds, owners) {
   }
 }
 
+function contractCountLiterals(document) {
+  let operationCount = 0;
+  let jsonCount = 0;
+  let contentlessCount = 0;
+  for (const operations of Object.values(document.paths)) {
+    for (const operation of Object.values(operations)) {
+      operationCount += 1;
+      for (const response of Object.values(operation.responses)) {
+        if (response.content === undefined) {
+          contentlessCount += 1;
+        } else {
+          check(sameSet(Object.keys(response.content), ['application/json']),
+            'Transport count test requires application/json or no response content');
+          jsonCount += 1;
+        }
+      }
+    }
+  }
+  return `operationCount: ${operationCount}, jsonCount: ${jsonCount}, contentlessCount: ${contentlessCount},`;
+}
+
+function validateContractCountTest(root, base, baseDocument, candidateDocument) {
+  const baseCounts = contractCountLiterals(baseDocument);
+  const candidateCounts = contractCountLiterals(candidateDocument);
+  // Latin-1 preserves every input byte while replacing the ASCII assertion literals.
+  const before = committedFile(root, base, contractCountTestPath).toString('latin1');
+  const assertion = /^  expect\(\{ operationCount, jsonCount, contentlessCount \}\)\.toEqual\(\{\n    (operationCount: \d+, jsonCount: \d+, contentlessCount: \d+,)\n  \}\);$/gm;
+  const matches = [...before.matchAll(assertion)];
+  check(matches.length === 1 && matches[0][1] === baseCounts, 'Base transport count assertion differs from OpenAPI');
+  const expected = before.replace(assertion, (match) => match.replace(baseCounts, candidateCounts));
+  const after = committedFile(root, 'HEAD', contractCountTestPath);
+  check(after.equals(Buffer.from(expected, 'latin1')), 'Candidate transport count test differs from its count-only OpenAPI update');
+}
+
 async function validateContractIndexSync(root, base, changed, kinds, ownership) {
-  if (!kinds.includes('contract')) return false;
+  if (!kinds.includes('contract')) return [];
   const indexChanged = changed.includes(contractIndexPath);
   const indexInBase = Boolean(committedMode(root, base, contractIndexPath));
-  if (!indexInBase && !indexChanged) return false;
+  if (!indexInBase && !indexChanged) return [];
   const owner = registeredOwner(ownership, contractIndexPath);
   check(indexInBase && owner && ownership.owners[owner].length,
     'Contract sync requires an existing owned transport index in the base');
   if (indexChanged) validateContractIndexScope(root, base, changed, kinds, ownership.owners[owner]);
 
   // The ordinary sync checks read the checkout. Bind those bytes to the exact candidate.
+  const hasCountTest = Boolean(committedMode(root, base, contractCountTestPath));
   const candidatePaths = new Set([
-    ...PATHS.contract, manifestPath('contract'), syncImpactPath, contractIndexPath, ...(indexChanged ? changed : []),
+    ...PATHS.contract, manifestPath('contract'), syncImpactPath, contractIndexPath, ...(hasCountTest ? [contractCountTestPath] : []),
+    ...(indexChanged ? changed : []),
   ]);
   for (const path of candidatePaths) {
     const bytes = committedFile(root, 'HEAD', path);
@@ -293,7 +331,10 @@ async function validateContractIndexSync(root, base, changed, kinds, ownership) 
       rmSync(directory, { recursive: true, force: true });
     }
   }
-  return indexChanged;
+  if (hasCountTest || changed.includes(contractCountTestPath)) {
+    validateContractCountTest(root, base, baseDocument, candidateDocument);
+  }
+  return [contractIndexPath, contractCountTestPath].filter((path) => changed.includes(path));
 }
 
 function validateAuthorityDownstream(root, base, changed) {
@@ -554,9 +595,9 @@ function validateAcceptanceEvidence(root, record, {base, paths, binding, id, tas
   // operations and experience against Exact Head; JSON cannot establish reality.
 }
 
-function validateDelivery(root, base, changed, features, ownership, refreshedContractIndex, remote) {
+function validateDelivery(root, base, changed, features, ownership, validatedSyncPaths, remote) {
   const implementation = changed.filter((path) => isImplementation(path) &&
-    !(refreshedContractIndex && path === contractIndexPath));
+    !validatedSyncPaths.includes(path));
   const [bindingPath, evidencePath] = evidenceFiles;
   for (const path of changed.filter((path) => /^specs\/.*\/(spec|plan|tasks)\.md$/.test(path))) {
     check(existsSync(join(root, path)), `Removed governed Spec artifact: ${path}`);
@@ -774,7 +815,7 @@ export async function validateGovernance(root, { base, repository, remote = fals
       }
       const sync = validateSync(root, base, changed, authorityPaths);
       const baseOwnership = JSON.parse(git(root, 'show', `${base}:${ownershipPath}`));
-      const refreshedContractIndex = await validateContractIndexSync(root, base, changed, sync, baseOwnership);
+      const validatedSyncPaths = await validateContractIndexSync(root, base, changed, sync, baseOwnership);
       validateAuthorityDownstream(root, base, changed);
       if (remote) {
         await Promise.all(sync.map((kind) => verifyRemote(kind === 'authority' ? authority : contract, kind)));
@@ -782,7 +823,7 @@ export async function validateGovernance(root, { base, repository, remote = fals
           await verifyPairFreshness();
         }
       }
-      validateDelivery(root, base, changed, features, baseOwnership, refreshedContractIndex, remote);
+      validateDelivery(root, base, changed, features, baseOwnership, validatedSyncPaths, remote);
     }
   }
   if (remote && !base) {

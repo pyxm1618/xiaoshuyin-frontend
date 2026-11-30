@@ -646,6 +646,16 @@ test('the imported Authority cannot be adopted by changing just its manifest', a
 
 const indexPath = 'apps/miniprogram/transport/contract-statuses.ts';
 const generatorPath = 'tests/fe-001/generate-transport-contract.mjs';
+const countTestPath = 'tests/fe-001/transport-contract.test.mjs';
+const fixtureBaseCounts = 'operationCount: 1, jsonCount: 0, contentlessCount: 1,';
+const fixtureNextCounts = 'operationCount: 2, jsonCount: 1, contentlessCount: 2,';
+const fixtureCountTest = `test('响应合同', () => {
+  expect(expandMetadata(metadata), label).toEqual(original);
+  expect({ operationCount, jsonCount, contentlessCount }).toEqual({
+    ${fixtureBaseCounts}
+  });
+});
+`;
 
 function contractIndexFixture(t, {
   owned = true,
@@ -653,6 +663,8 @@ function contractIndexFixture(t, {
   render = renderLegacyContractStatuses,
   generator,
   baseSuffix = '',
+  countTest,
+  sameCounts = false,
 } = {}) {
   const f = fixture(t);
   const [openapiPath] = PATHS.contract;
@@ -682,11 +694,22 @@ function contractIndexFixture(t, {
     registry.owners['apps/miniprogram/transport/'] = [feature];
     f.json(ownership, registry);
   }
+  if (countTest !== undefined) {
+    mkdirSync(join(f.root, countTestPath, '..'), {recursive: true});
+    f.write(countTestPath, countTest);
+  }
   const base = f.commit();
   const writeIndex = () => f.write(indexPath, render(contract));
   const sync = (...changedSpecArtifacts) => {
-    contract.paths['/fixture'].get.responses['503'] = {description: 'unavailable'};
-    contract.paths['/new-operation'] = {post: {responses: {'201': {description: 'created'}}}};
+    const responses = contract.paths['/fixture'].get.responses;
+    responses['503'] = {description: 'unavailable'};
+    if (sameCounts) {
+      delete responses['200'];
+    } else {
+      const created = {description: 'created'};
+      if (countTest !== undefined) created.content = {'application/json': {schema: {type: 'object'}}};
+      contract.paths['/new-operation'] = {post: {responses: {'201': created}}};
+    }
     const next = '2'.repeat(40);
     refreshManifest(next);
     f.json(impactPath, {repository: REPOSITORY, snapshots: {contract: {
@@ -697,12 +720,13 @@ function contractIndexFixture(t, {
   return {...f, base, writeIndex, sync, contractManifest, validate: (options) => f.validate({base, ...options})};
 }
 
-test('contract-only sync allows an owned byte-exact index refresh with scoped planning and Audit 1 renewal', async (t) => {
-  const f = contractIndexFixture(t);
+test('contract-only sync allows owned byte-exact index and count refresh with scoped planning and Audit 1 renewal', async (t) => {
+  const f = contractIndexFixture(t, {countTest: fixtureCountTest});
   const specPath = `${folder}/spec.md`;
   const auditPath = `${folder}/audit1.json`;
   f.sync(specPath, auditPath);
   f.writeIndex();
+  f.write(countTestPath, fixtureCountTest.replace(fixtureBaseCounts, fixtureNextCounts));
   f.write(specPath, f.spec.replace('[CONTRACT] GET /fixture', '[CONTRACT] GET /fixture\n[CONTRACT] POST /new-operation'));
   const audit = JSON.parse(f.read(auditPath));
   audit.evidence = 'Synthetic independent renewal for the new contract operation';
@@ -744,6 +768,73 @@ test('contract-only sync allows an owned byte-exact index refresh with scoped pl
   await assert.rejects(f.validate({remote: true}), /STALE contract/);
 });
 
+test('contract sync admits only the three OpenAPI-derived count literals', async (t) => {
+  const f = contractIndexFixture(t, {countTest: fixtureCountTest});
+  f.sync();
+  f.writeIndex();
+  f.write(countTestPath, fixtureCountTest.replace(fixtureBaseCounts, fixtureNextCounts));
+  f.commit();
+  assert.equal(await f.validate(), 1);
+});
+
+test('contract count sync rejects stale counts and all other test-byte changes', async (t) => {
+  const f = contractIndexFixture(t, {countTest: fixtureCountTest});
+  f.sync();
+  f.writeIndex();
+  f.commit();
+  await assert.rejects(f.validate(), /Candidate transport count test differs/);
+  const exact = fixtureCountTest.replace(fixtureBaseCounts, fixtureNextCounts);
+  const invalid = [
+    exact.replace('operationCount: 2', 'operationCount: 3'),
+    exact.replace('jsonCount: 1', 'jsonCount: 0'),
+    exact.replace('contentlessCount: 2', 'contentlessCount: 1'),
+    exact.replace(/  expect\(\{ operationCount[\s\S]*?  \}\);\n/, ''),
+    exact.replace('  expect(expandMetadata(metadata), label).toEqual(original);\n', ''),
+    exact.replace('toEqual(original)', 'toEqual(metadata)'),
+    Buffer.concat([Buffer.from(exact), Buffer.from([0xff])]),
+  ];
+  for (const candidate of invalid) {
+    f.write(countTestPath, candidate);
+    f.commit();
+    await assert.rejects(f.validate(), /Candidate transport count test differs/);
+  }
+  f.write(countTestPath, exact);
+  f.commit();
+  f.write(countTestPath, exact + '\n');
+  await assert.rejects(f.validate(), /checkout differs from committed candidate/);
+});
+
+test('contract count sync rejects a missing or inconsistent baseline assertion', async (t) => {
+  for (const baseTest of [undefined, fixtureCountTest.replace('jsonCount: 0', 'jsonCount: 1'),
+    fixtureCountTest + fixtureCountTest]) {
+    const f = contractIndexFixture(t, {countTest: baseTest});
+    f.sync();
+    f.writeIndex();
+    mkdirSync(join(f.root, countTestPath, '..'), {recursive: true});
+    f.write(countTestPath, fixtureCountTest.replace(fixtureBaseCounts, fixtureNextCounts));
+    f.commit();
+    await assert.rejects(f.validate(), /Expected a regular committed file|Base transport count assertion differs/);
+  }
+});
+
+test('an official response change with equal totals requires byte-identical count test', async (t) => {
+  const f = contractIndexFixture(t, {countTest: fixtureCountTest, sameCounts: true});
+  f.sync();
+  f.writeIndex();
+  f.commit();
+  assert.equal(await f.validate(), 1);
+  f.write(countTestPath, fixtureCountTest.replace(fixtureBaseCounts, fixtureNextCounts));
+  f.commit();
+  await assert.rejects(f.validate(), /Candidate transport count test differs/);
+});
+
+test('a standalone count edit has no contract sync admission', async (t) => {
+  const f = contractIndexFixture(t, {countTest: fixtureCountTest});
+  f.write(countTestPath, fixtureCountTest.replace(fixtureBaseCounts, fixtureNextCounts));
+  f.commit();
+  await assert.rejects(f.validate(), /Implementation requires newly completed tasks/);
+});
+
 test('an index-only edit still requires normal implementation evidence', async (t) => {
   const f = contractIndexFixture(t);
   f.write(indexPath, Buffer.concat([f.read(indexPath), Buffer.from('\n')]));
@@ -782,8 +873,8 @@ test('a contract sync cannot admit a new or unowned index', async (t) => {
   }
 });
 
-test('a contract index exception rejects other implementation, CI, governance, and unregistered planning', async (t) => {
-  const f = contractIndexFixture(t);
+test('contract index and count exceptions reject extra implementation, CI, governance, and unregistered planning', async (t) => {
+  const f = contractIndexFixture(t, {countTest: fixtureCountTest});
   const allowedHead = f.git('rev-parse', 'HEAD');
   const paths = [applicationPath, generatorPath, 'scripts/governance.mjs', '.github/workflows/ci.yml',
     ownership, bindingPath, evidencePath, `${folder}/review.md`];
@@ -792,6 +883,7 @@ test('a contract index exception rejects other implementation, CI, governance, a
     const extraArtifacts = path.startsWith('specs/') ? [path] : [];
     f.sync(...extraArtifacts);
     f.writeIndex();
+    f.write(countTestPath, fixtureCountTest.replace(fixtureBaseCounts, fixtureNextCounts));
     mkdirSync(join(f.root, path, '..'), {recursive: true});
     if (path === ownership) {
       const registry = JSON.parse(f.read(ownership));
