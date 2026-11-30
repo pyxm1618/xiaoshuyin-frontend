@@ -1,12 +1,12 @@
 # FE-006 交接与路径协调
 
-前端起始基线为 `58673994553734e291df5c054510aa30ce2fd6c4`，本轮核对主线 `001db562402766d64e50f3e0dd97d8d3ac706c2c` 已纳入 #41 的 FE-004 测试入口。后端开工基线为 `d9c8e083c0bd4443af1297a48911551756b359f6`。本轮复查 #221 已合入 `4962587eb481331d4efd5acac81eea7a01928656`，补上依赖更正后保留历史确认与标记独立复核状态的数据层约束。两版生成合同字节一致，前端 #38 已同步 `41865a496bd2d1106392ca33d13c51880b9ff191`，正式授权的当前 Goal 与动作资格读取待交付。联调使用实际部署 SHA 和适用合同，回访以当时授权为准。 [前端同步 #38](https://github.com/pyxm1618/xiaoshuyin-frontend/pull/38) · [后端 #221](https://github.com/pyxm1618/xiaoshuyin/pull/221)
+前端起始基线为 `58673994553734e291df5c054510aa30ce2fd6c4`，本轮核对主线 `001db562402766d64e50f3e0dd97d8d3ac706c2c` 已纳入 #41 的 FE-004 测试入口。后端开工基线为 `d9c8e083c0bd4443af1297a48911551756b359f6`。本轮复查 #221 已合入 `4962587eb481331d4efd5acac81eea7a01928656`，补上依赖更正后保留历史确认与标记独立复核状态的数据层约束。前端 #38 的生成件 pin `41865a496bd2d1106392ca33d13c51880b9ff191` 在 #179 合入时仍一致。后续 #257 改动生成件，远端校验已报 STALE，待独立同步。#184 本人行动校验已合入 `679fc5e9215ac07fbee71dc317dc800a2905720e`。正式授权的当前 Goal 与动作资格读取待交付。联调使用实际部署 SHA 和适用合同，回访以当时授权为准。 [前端同步 #38](https://github.com/pyxm1618/xiaoshuyin-frontend/pull/38) · [后端 #221](https://github.com/pyxm1618/xiaoshuyin/pull/221)
 
 ## FE-005 → FE-006 接收回执
 
 FE-006 负责人已在 FE-005 对话发出回执，确认接收 #35 的 `4ae6394f41f7ed8129a61f688502490b54dbc514` 交接条件。FE-005 在 `6221149489e49d1da5123d9b0027a14f3acd0c61` 记录接收，随后在 `e387412c4349286397a0b561f03bbfade305cfb0` 补入 #40 与同案联调顺序。实施前置依赖按各自规划、实际合入和联调结果核对。 [FE-005 接收记录](https://github.com/pyxm1618/xiaoshuyin-frontend/blob/e387412c4349286397a0b561f03bbfade305cfb0/specs/005-fe-current-understanding/handoff.md#fe-005--fe-006-已对齐联调证据待回传)
 
-- 从 FE-005 续接同案的获准引用和有效会话，或从「进展」回到同一 Case。每次进入、恢复、版本冲突或超时核实均重读服务端。核对 `caseId`、`caseVersion`、同案可见 Problem Formulation 的 ID/精确版本、`CONFIRMED/CURRENT`、已准许的 Scene 进度与动作，以及适用的受众、授权、同意、安全和合规投影。变化、取消授权、复核中和读不到的事实分别处理。私密原文或未经授权的来源不经路由传递。
+- 从 FE-005 续接同案的获准引用和有效会话，或从「进展」回到同一 Case。每次进入、恢复、版本冲突或超时核实均重读服务端。核对 `caseId`、`caseVersion`、同案可见 Problem Formulation 的 ID/精确版本、`CONFIRMED/CURRENT`、已准许的 Scene 进度与动作，以及适用的受众、授权、同意、安全和合规投影。变化、取消授权、复核中和读不到的事实分别处理。私密原文或未经授权的来源不经路由传递。#179 合入后当前理解按本次权限重投影。收到 `current:null` 时保持中性，旧回执只供原命令核对。进入 U07 前仍重读本案当前版本及权限。[主线读取](https://github.com/pyxm1618/xiaoshuyin/blob/ff98983e711cf317c486c10cc388880e38e03984/apps/server/api/src/services/problem-formulations.ts#L647-L664)
 - FE-006 承接 U07 与服务端准许的 A2003–A2010。SAVE 用当前 Problem Formulation 版本形成未确认目标。CONFIRM 针对已持久化的 Goal ID/version，且由服务端核准包括 A2010 在内的全部条件。两种写入和各自回访以正式合同为准。
 - 联调在同一个获准合成 Case 通过家长正常入口完成。在 A2010 未完成时，走允许的节点并在符合 SAVE 条件时保存，回访见未确认，记录服务端拒绝确认且 Case 未推进。由正式节点完成 A2010 后再读一次，保持另一个不满足的门槛时仍不可确认。全部条件满足后，明确确认精确目标，再由另一设备回访，核对当前确认和资格。两种 A2010 状态都要有可追溯的脱敏请求、响应和设备证据。详见 [验收协议](acceptance.md)。
 

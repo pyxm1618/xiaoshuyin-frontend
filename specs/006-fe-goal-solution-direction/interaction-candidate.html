@@ -82,6 +82,9 @@
   let goalReturn = 'scene';
   let detailReturn = 'scene';
   let saveOnly = false;
+  let refreshedLegacySummary = false;
+  let legacyRereadView = 'saved';
+  const legacyReviewDate = '12 月 2 日';
 
   function element(tag, text, className) {
     const node = document.createElement(tag);
@@ -126,6 +129,10 @@
   }
 
   const defaultGoal = { title:'睡前少吵一架', intro:'争执出现在睡前提醒收手机时。先从家长的开口方式试起，其他关心的事仍留在当前理解里。' };
+  const legacyRecord = {
+    intro:'此前的方案准备有完成记录。当前还需要核对方案依据。',
+    draftStatus:() => '已保存草案 · 版本 ' + savedVersion + '，仍待确认。'
+  };
   const scenarios = {
     understanding: {
       context:'当前理解 · 交接演示', entry:true,
@@ -180,9 +187,41 @@
       draftStatus:() => savedVersion ? '已保存草案 · 版本 ' + savedVersion : '',
       goal:true, actions:() => [['重新读取进展', () => show(currentDraftView())], ...completedSummaryAction('preparationRead'), ['先离开','exit']]
     },
+    legacyRefresh: {
+      ...legacyRecord,
+      title:'之前的方案需要更新',
+      message:['当前方案依据待修复', '这次可以更新之前的方案。原来的完成记录和草案会保留。'],
+      actions:[['更新之前的方案','legacyTimeline'], ['先离开', () => leaveToProgress('legacyRefresh')]]
+    },
+    legacyUnavailable: {
+      ...legacyRecord,
+      title:'之前的方案需要更新',
+      message:['当前方案依据待修复', '目前没有可用的更新入口。'],
+      actions:[['重新读取进展','legacyUnavailable'], ['先离开', () => leaveToProgress('legacyUnavailable')]]
+    },
+    legacyTimeline: {
+      ...legacyRecord,
+      title:'先补上时间安排',
+      message:['需要补上方案回看日期', '方案回看日期为 ' + legacyReviewDate + '。保存后再核对能否生成新的方案总结。'],
+      actions:[['保存时间安排','legacyGenerate'], ['先离开', () => leaveToProgress('legacyTimeline')]]
+    },
+    legacyGenerate: {
+      ...legacyRecord,
+      title:'时间安排已保存',
+      message:['方案回看日期为 ' + legacyReviewDate, '现在可以重新生成方案总结。'],
+      actions:[['重新生成方案总结','legacyRead'], ['先离开', () => leaveToProgress('legacyGenerate')]]
+    },
+    legacyRead: {
+      ...legacyRecord,
+      title:'方案总结已重新生成',
+      message:['请重新读取进展', '重新核对当前方案与草案后，再看可以做什么。'],
+      actions:[['重新读取进展', readRepairedLegacyCase], ['先离开', () => leaveToProgress('legacyRead')]]
+    },
     completedSummary: {
       title:'已完成的方案总结', intro:'这次先从睡前对话的开口方式试起。',
-      message:['这次的方案安排', '把注意力放在家长怎样开口。头三个晚上留意争执是否升级，第四天晚饭后一起回看。'],
+      message:() => ['这次的方案安排', refreshedLegacySummary
+        ? '方案回看日期为 ' + legacyReviewDate + '。目标的复盘节点仍以原草案为准。'
+        : '把注意力放在家长怎样开口。头三个晚上留意争执是否升级，第四天晚饭后一起回看。'],
       actions:[['返回目标摘要', () => show(detailReturn)]]
     },
     incomplete: {
@@ -191,6 +230,7 @@
       draftStatus:() => '已保存草案 · 版本 ' + savedVersion,
       goal:true, actions:() => [
         ...(saveOnly ? [['调整家长做法', () => openEditor('incomplete')]] : []),
+        ...completedSummaryAction('incomplete'),
         ['重新读取进展','incomplete'],
         ['先离开', () => leaveToProgress('incomplete')]
       ]
@@ -306,6 +346,14 @@
       actions:[['重试这次提交', () => checkingSave ? saveDraft(false, true) : show('confirmReceipt')], ['先离开', () => leaveToProgress('pending')]]
     },
   };
+
+  function readRepairedLegacyCase() {
+    // Both re-read fixtures supply the new document. The selected fixture fixes Goal eligibility separately.
+    preparationComplete = true;
+    hasCompletedSummary = true;
+    refreshedLegacySummary = true;
+    show(legacyRereadView);
+  }
 
   function currentCaseView() {
     return confirmed ? 'revisit' : currentDraftView();
@@ -432,14 +480,16 @@
     }
   }
 
-  function start(key, result = 'confirmed', outcome = 'resultUnknown', allowSaveOnly = false) {
+  function start(key, result = 'confirmed', outcome = 'resultUnknown', allowSaveOnly = false, repairedView = 'saved') {
     method = methods[0];
     savedMethod = methods[0];
     preparationComplete = ['ready','saved','revisit','review','incomplete'].includes(key);
     confirmed = key === 'revisit';
     // The standalone known-goal re-entry fixture explicitly includes the visible artifact.
     hasCompletedSummary = key === 'revisit';
-    savedVersion = ['saved','revisit','review','incomplete'].includes(key) ? 1 : 0;
+    refreshedLegacySummary = false;
+    legacyRereadView = repairedView;
+    savedVersion = ['saved','revisit','review','incomplete','legacyRefresh','legacyUnavailable'].includes(key) ? 1 : 0;
     confirmResult = result;
     checkOutcome = outcome;
     checkingSave = false;
@@ -453,6 +503,9 @@
     ['当前理解已确认 · 从头演示', () => start('understanding')],
     ['当前理解有变化 · 暂不能继续', () => start('understandingChanged')],
     ['方案准备未完成', () => start('scene')],
+    ['旧方案待修复 · 有更新入口', () => start('legacyRefresh')],
+    ['旧方案待修复 · 修好后仍不能确认', () => start('legacyRefresh','confirmed','resultUnknown',false,'incomplete')],
+    ['旧方案待修复 · 无更新入口', () => start('legacyUnavailable')],
     ['方案完成 · 确认权限不足', () => start('incomplete')],
     ['方案完成 · 可保存但不能确认', () => start('incomplete','confirmed','resultUnknown',true)],
     ['回访 · 明确无目标记录', () => start('absent')],
