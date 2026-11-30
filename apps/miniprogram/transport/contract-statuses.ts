@@ -1,178 +1,403 @@
-// Generated index of declared HTTP status codes per operation, from
-// packages/generated/openapi.json (the same-source OpenAPI contract). It lets the
-// thin typed transport reject contract-undeclared statuses instead of casting an
-// unknown status to a declared type. Regenerate with the script embedded in the
-// contract test; the test fails if this file drifts from openapi.json.
-export interface OperationStatuses {
-  readonly success: readonly number[];
-  readonly all: readonly number[];
-}
+// Generated from packages/generated/openapi.json. Run node tests/fe-001/generate-transport-contract.mjs.
+import type { ResponseSchema } from './response-contract';
 
-export const operationStatuses: Readonly<Record<string, Readonly<Record<string, OperationStatuses>>>> = {
-  "/api/v1/auth/logout": {
-      post: { success: [204], all: [204, 401] }
-  },
-  "/api/v1/auth/wechat": {
-      post: { success: [200], all: [200, 401, 422, 500, 503] }
-  },
-  "/api/v1/cases": {
-      get: { success: [200], all: [200, 401, 403, 404, 409, 500] },
-      post: { success: [201], all: [201, 401, 403, 404, 409, 422, 500] }
-  },
-  "/api/v1/cases/{id}": {
-      get: { success: [200], all: [200, 401, 404, 409, 500] }
-  },
-  "/api/v1/cases/{id}/assessments": {
-      post: { success: [200], all: [200, 401, 404, 409, 422, 500] }
-  },
-  "/api/v1/cases/{id}/digital-use/contract/current": {
-      get: { success: [200], all: [200, 401, 403, 404, 409, 422, 500] }
-  },
-  "/api/v1/cases/{id}/digital-use/contract/drafts": {
-      post: { success: [201], all: [201, 401, 403, 404, 409, 422, 500] }
-  },
-  "/api/v1/cases/{id}/digital-use/contract/drafts/{version}": {
-      patch: { success: [200], all: [200, 401, 403, 404, 409, 422, 500] }
-  },
-  "/api/v1/cases/{id}/digital-use/contract/examples": {
-      get: { success: [200], all: [200, 401, 403, 404, 409, 422, 500] }
-  },
-  "/api/v1/cases/{id}/digital-use/contract/faq": {
-      get: { success: [200], all: [200, 401, 403, 404, 409, 422, 500] }
-  },
-  "/api/v1/cases/{id}/digital-use/contract/template": {
-      get: { success: [200], all: [200, 401, 403, 404, 409, 422, 500] }
-  },
-  "/api/v1/cases/{id}/digital-use/contract/{version}/confirm": {
-      post: { success: [200], all: [200, 401, 403, 404, 409, 422, 500] }
-  },
-  "/api/v1/cases/{id}/digital-use/contract/{version}/review": {
-      post: { success: [200], all: [200, 401, 403, 404, 409, 422, 500] }
-  },
-  "/api/v1/cases/{id}/digital-use/contract/{version}/revise": {
-      post: { success: [201], all: [201, 401, 403, 404, 409, 422, 500] }
-  },
-  "/api/v1/cases/{id}/digital-use/roleplays": {
-      post: { success: [200, 201], all: [200, 201, 401, 403, 404, 409, 422, 500] }
-  },
-  "/api/v1/cases/{id}/digital-use/roleplays/{sessionId}/rate": {
-      post: { success: [200], all: [200, 401, 403, 404, 409, 422, 500] }
-  },
-  "/api/v1/cases/{id}/digital-use/roleplays/{sessionId}/select": {
-      post: { success: [200], all: [200, 401, 403, 404, 409, 422, 500] }
-  },
-  "/api/v1/cases/{id}/digital-use/roleplays/{sessionId}/turns": {
-      post: { success: [200, 201], all: [200, 201, 401, 403, 404, 409, 422, 500] }
-  },
-  "/api/v1/cases/{id}/goals": {
-      post: { success: [200, 201], all: [200, 201, 401, 404, 409, 422, 500] }
-  },
-  "/api/v1/cases/{id}/messages": {
-      post: { success: [201], all: [201, 401, 404, 409, 422, 500] }
-  },
-  "/api/v1/cases/{id}/participation-invites": {
-      post: { success: [201], all: [201, 401, 403, 404, 409, 422, 500] }
-  },
-  "/api/v1/cases/{id}/problem-formulations/current": {
-      get: { success: [200], all: [200, 401, 404, 409, 500] }
-  },
-  "/api/v1/cases/{id}/problem-formulations/{version}/confirm": {
-      post: { success: [200], all: [200, 401, 404, 409, 422, 500] }
-  },
-  "/api/v1/cases/{id}/problem-formulations/{version}/corrections": {
-      post: { success: [201], all: [201, 401, 404, 409, 422, 500] }
-  },
-  "/api/v1/cases/{id}/problem-formulations/{version}/dispute": {
-      post: { success: [200], all: [200, 401, 404, 409, 422, 500] }
-  },
-  "/api/v1/cases/{id}/scene": {
-      get: { success: [200], all: [200, 401, 404, 409, 422, 500] }
-  },
-  "/api/v1/cases/{id}/scene/nodes/{nodeCode}": {
-      get: { success: [200], all: [200, 401, 404, 409, 422, 500] }
-  },
-  "/api/v1/cases/{id}/scene/nodes/{nodeCode}/responses": {
-      post: { success: [200], all: [200, 401, 404, 409, 422, 500, 503] }
-  },
-  "/api/v1/cases/{id}/switch-primary": {
-      post: { success: [200], all: [200, 401, 404, 409, 422, 500] }
-  },
-  "/api/v1/compliance/guardian-consents": {
-      post: { success: [201], all: [201, 401, 403, 409, 422] }
-  },
-  "/api/v1/compliance/guardian-consents/requests": {
-      post: { success: [201], all: [201, 401, 403, 404, 409, 422] }
-  },
-  "/api/v1/compliance/notices": {
-      get: { success: [200], all: [200, 500] }
-  },
-  "/api/v1/compliance/profile": {
-      get: { success: [200], all: [200, 401, 403] }
-  },
-  "/api/v1/consents": {
-      get: { success: [200], all: [200, 401, 403, 409, 500] }
-  },
-  "/api/v1/consents/{id}/revoke": {
-      post: { success: [200], all: [200, 401, 403, 409, 422] }
-  },
-  "/api/v1/families": {
-      post: { success: [201], all: [201, 401, 403, 409, 422] }
-  },
-  "/api/v1/families/current": {
-      get: { success: [200], all: [200, 401, 403, 404, 409] }
-  },
-  "/api/v1/families/{id}/members": {
-      post: { success: [201], all: [201, 401, 403, 409, 422] }
-  },
-  "/api/v1/families/{id}/members/{personId}": {
-      patch: { success: [200], all: [200, 401, 403, 409, 422] }
-  },
-  "/api/v1/identity-bindings/bootstrap": {
-      post: { success: [200], all: [200, 401, 409, 422] }
-  },
-  "/api/v1/identity-bindings/candidate-decision": {
-      post: { success: [200], all: [200, 401, 409, 422] }
-  },
-  "/api/v1/identity-bindings/pairing-decision": {
-      post: { success: [200], all: [200, 401, 404, 409, 422] }
-  },
-  "/api/v1/identity-bindings/pending": {
-      get: { success: [200], all: [200, 401, 404, 422] }
-  },
-  "/api/v1/identity-bindings/session": {
-      post: { success: [200], all: [200, 401] }
-  },
-  "/api/v1/identity-bindings/status": {
-      get: { success: [200], all: [200, 401] }
-  },
-  "/api/v1/me": {
-      get: { success: [200], all: [200, 401] }
-  },
-  "/api/v1/participation-invites/{token}": {
-      get: { success: [200], all: [200, 404, 500] }
-  },
-  "/api/v1/participation-invites/{token}/accept": {
-      post: { success: [200], all: [200, 401, 404, 409, 422, 500] }
-  },
-  "/api/v1/participations/{id}": {
-      get: { success: [200], all: [200, 401, 404, 500] }
-  },
-  "/api/v1/participations/{id}/decline": {
-      post: { success: [200], all: [200, 401, 404, 409, 422, 500] }
-  },
-  "/api/v1/participations/{id}/withdraw": {
-      post: { success: [200], all: [200, 401, 404, 409, 422, 500] }
-  },
-  "/api/v1/service-entry": {
-      get: { success: [200], all: [200, 500] }
-  },
-  "/api/v1/staff/capability-grants": {
-      post: { success: [200], all: [200, 401, 403, 409, 422, 500] }
-  },
-  "/api/v1/staff/capability-grants/{grantId}/revoke": {
-      post: { success: [200], all: [200, 401, 403, 404, 409, 422, 500] }
-  },
-  "/api/v1/staff/me": {
-      get: { success: [200], all: [200, 401, 500] }
-  }
+// Each status maps to its application/json schema index or null for no content.
+export const operationResponses: Readonly<Record<string, Record<string, Record<number, number | null>>>> = {
+  "/api/v1/service-entry": {"get":{"200":6,"500":10}},
+  "/api/v1/auth/wechat": {"post":{"200":27,"401":10,"422":10,"500":10,"503":10}},
+  "/api/v1/auth/logout": {"post":{"204":null,"401":10}},
+  "/api/v1/me": {"get":{"200":30,"401":10}},
+  "/api/v1/staff/me": {"get":{"200":37,"401":39,"500":41}},
+  "/api/v1/staff/capability-grants": {"post":{"200":43,"401":39,"403":10,"409":10,"422":10,"500":41}},
+  "/api/v1/staff/capability-grants/{grantId}/revoke": {"post":{"200":43,"401":39,"403":10,"404":10,"409":10,"422":10,"500":41}},
+  "/api/v1/families": {"post":{"201":45,"401":10,"403":10,"409":10,"422":10}},
+  "/api/v1/families/current": {"get":{"200":45,"401":10,"403":10,"404":10,"409":10}},
+  "/api/v1/families/{id}/members": {"post":{"201":46,"401":10,"403":10,"409":10,"422":10}},
+  "/api/v1/families/{id}/members/{personId}": {"patch":{"200":46,"401":10,"403":10,"409":10,"422":10}},
+  "/api/v1/consents": {"get":{"200":58,"401":10,"403":10,"409":10,"500":10}},
+  "/api/v1/consents/{id}/revoke": {"post":{"200":49,"401":10,"403":10,"409":10,"422":10}},
+  "/api/v1/compliance/profile": {"get":{"200":59,"401":10,"403":10}},
+  "/api/v1/compliance/notices": {"get":{"200":63,"500":10}},
+  "/api/v1/compliance/guardian-consents/requests": {"post":{"201":66,"401":10,"403":10,"404":10,"409":10,"422":10}},
+  "/api/v1/compliance/guardian-consents": {"post":{"201":49,"401":10,"403":10,"409":10,"422":10}},
+  "/api/v1/cases": {"post":{"201":69,"401":10,"403":71,"404":73,"409":10,"422":10,"500":10},"get":{"200":75,"401":10,"403":71,"404":73,"409":10,"500":10}},
+  "/api/v1/cases/{id}/switch-primary": {"post":{"200":77,"401":10,"404":80,"409":10,"422":10,"500":10}},
+  "/api/v1/cases/{id}/messages": {"post":{"201":81,"401":39,"404":80,"409":86,"422":88,"500":41}},
+  "/api/v1/cases/{id}": {"get":{"200":69,"401":10,"404":89,"409":83,"500":10}},
+  "/api/v1/cases/{id}/participation-invites": {"post":{"201":92,"401":39,"403":94,"404":89,"409":97,"422":98,"500":41}},
+  "/api/v1/participation-invites/{token}": {"get":{"200":100,"404":102,"500":41}},
+  "/api/v1/participation-invites/{token}/accept": {"post":{"200":104,"401":39,"404":106,"409":109,"422":98,"500":41}},
+  "/api/v1/participations/{id}/decline": {"post":{"200":104,"401":39,"404":106,"409":109,"422":98,"500":41}},
+  "/api/v1/participations/{id}/withdraw": {"post":{"200":104,"401":39,"404":106,"409":109,"422":98,"500":41}},
+  "/api/v1/participations/{id}": {"get":{"200":104,"401":39,"404":106,"500":41}},
+  "/api/v1/identity-bindings/bootstrap": {"post":{"200":118,"401":10,"409":10,"422":10}},
+  "/api/v1/identity-bindings/candidate-decision": {"post":{"200":122,"401":124,"409":10,"422":10}},
+  "/api/v1/identity-bindings/status": {"get":{"200":126,"401":124}},
+  "/api/v1/identity-bindings/session": {"post":{"200":128,"401":124}},
+  "/api/v1/identity-bindings/pending": {"get":{"200":131,"401":10,"404":133,"422":10}},
+  "/api/v1/identity-bindings/pairing-decision": {"post":{"200":135,"401":10,"404":133,"409":10,"422":10}},
+  "/api/v1/cases/{id}/assessments": {"post":{"200":236,"401":239,"404":239,"409":239,"422":239,"500":239}},
+  "/api/v1/cases/{id}/scene": {"get":{"200":236,"401":239,"404":239,"409":239,"422":239,"500":239}},
+  "/api/v1/cases/{id}/scene/nodes/{nodeCode}": {"get":{"200":240,"401":239,"404":239,"409":239,"422":239,"500":239}},
+  "/api/v1/cases/{id}/scene/nodes/{nodeCode}/responses": {"post":{"200":236,"401":239,"404":239,"409":239,"422":239,"500":239,"503":239}},
+  "/api/v1/cases/{id}/digital-use/contract/template": {"get":{"200":244,"401":246,"403":246,"404":246,"409":246,"422":246,"500":246}},
+  "/api/v1/cases/{id}/digital-use/contract/examples": {"get":{"200":249,"401":246,"403":246,"404":246,"409":246,"422":246,"500":246}},
+  "/api/v1/cases/{id}/digital-use/contract/current": {"get":{"200":266,"401":246,"403":246,"404":246,"409":246,"422":246,"500":246}},
+  "/api/v1/cases/{id}/digital-use/contract/drafts": {"post":{"201":266,"401":246,"403":246,"404":246,"409":246,"422":246,"500":246}},
+  "/api/v1/cases/{id}/digital-use/contract/drafts/{version}": {"patch":{"200":266,"401":246,"403":246,"404":246,"409":246,"422":246,"500":246}},
+  "/api/v1/cases/{id}/digital-use/contract/{version}/confirm": {"post":{"200":266,"401":246,"403":246,"404":246,"409":246,"422":246,"500":246}},
+  "/api/v1/cases/{id}/digital-use/contract/{version}/revise": {"post":{"201":266,"401":246,"403":246,"404":246,"409":246,"422":246,"500":246}},
+  "/api/v1/cases/{id}/digital-use/contract/{version}/review": {"post":{"200":266,"401":246,"403":246,"404":246,"409":246,"422":246,"500":246}},
+  "/api/v1/cases/{id}/digital-use/contract/faq": {"get":{"200":270,"401":246,"403":246,"404":246,"409":246,"422":246,"500":246}},
+  "/api/v1/cases/{id}/digital-use/roleplays": {"post":{"200":275,"201":278,"401":246,"403":246,"404":246,"409":246,"422":246,"500":246}},
+  "/api/v1/cases/{id}/digital-use/roleplays/{sessionId}/turns": {"post":{"200":275,"201":282,"401":246,"403":246,"404":246,"409":246,"422":246,"500":246}},
+  "/api/v1/cases/{id}/digital-use/roleplays/{sessionId}/rate": {"post":{"200":282,"401":246,"403":246,"404":246,"409":246,"422":246,"500":246}},
+  "/api/v1/cases/{id}/digital-use/roleplays/{sessionId}/select": {"post":{"200":284,"401":246,"403":246,"404":246,"409":246,"422":246,"500":246}},
+  "/api/v1/cases/{id}/goals": {"post":{"200":290,"201":294,"401":39,"404":10,"409":10,"422":10,"500":41}},
+  "/api/v1/cases/{id}/problem-formulations/current": {"get":{"200":334,"401":39,"404":80,"409":83,"500":41}},
+  "/api/v1/cases/{id}/problem-formulations/{version}/confirm": {"post":{"200":334,"401":39,"404":80,"409":336,"422":338,"500":41}},
+  "/api/v1/cases/{id}/problem-formulations/{version}/dispute": {"post":{"200":334,"401":39,"404":80,"409":336,"422":338,"500":41}},
+  "/api/v1/cases/{id}/problem-formulations/{version}/corrections": {"post":{"201":334,"401":39,"404":80,"409":336,"422":338,"500":41}},
 };
+
+export const responseSchemas: readonly ResponseSchema[] = [
+  {"minLength":1,"type":"string"},
+  {"const":"UNAVAILABLE","type":"string"},
+  {"const":"SERVICE_OPENING_NOT_VERIFIED","type":"string"},
+  {"additionalProperties":false,"properties":{"status":1,"reason":2},"required":["status","reason"],"type":"object"},
+  {"const":"ENTRY_AUTHORIZATION_SCOPE_NOT_APPROVED","type":"string"},
+  {"additionalProperties":false,"properties":{"status":1,"reason":4},"required":["status","reason"],"type":"object"},
+  {"additionalProperties":false,"properties":{"contentVersion":0,"serviceScope":0,"aiDisclosure":0,"availability":3,"necessaryAuthorization":5},"required":["contentVersion","serviceScope","aiDisclosure","availability","necessaryAuthorization"],"type":"object"},
+  {"type":"string"},
+  {},
+  {"additionalProperties":8,"propertyNames":7,"type":"object"},
+  {"additionalProperties":false,"properties":{"code":7,"message":7,"details":9},"required":["code","message"],"type":"object"},
+  {"format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$","type":"string"},
+  {"format":"date-time","pattern":"^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$","type":"string"},
+  {"type":"boolean"},
+  {"enum":["ADULT","MINOR_14_17","UNDER_14","UNKNOWN"],"type":"string"},
+  {"type":"null"},
+  {"anyOf":[11,15]},
+  {"maximum":9007199254740991,"minimum":-9007199254740991,"type":"integer"},
+  {"anyOf":[17,15]},
+  {"additionalProperties":false,"properties":{"ageBand":14,"minorMode":13,"guardianPersonId":16,"guardianConsentVersion":18,"verifiedSource":7,"effectiveAt":12},"required":["ageBand","minorMode","verifiedSource"],"type":"object"},
+  {"enum":["DISPLAY_NAME"],"type":"string"},
+  {"enum":["SELF_STATEMENT","GUARDIAN_OBSERVATION","GUARDIAN_RELAY","OTHER_MEMBER_RELAY"],"type":"string"},
+  {"anyOf":[12,15]},
+  {"enum":["RECORDED","SUPERSEDED","RETRACTED"],"type":"string"},
+  {"additionalProperties":false,"properties":{"id":11,"attribute":20,"value":7,"source":21,"providedByPersonId":16,"observedAt":22,"recordedAt":12,"status":23,"supersedesId":16},"required":["id","attribute","value","source","recordedAt","status"],"type":"object"},
+  {"items":24,"type":"array"},
+  {"additionalProperties":false,"properties":{"id":11,"createdAt":12,"accountBound":13,"profile":19,"values":25},"required":["id","createdAt"],"type":"object"},
+  {"additionalProperties":false,"properties":{"accountId":11,"sessionToken":7,"expiresAt":12,"person":26},"required":["accountId","sessionToken","expiresAt","person"],"type":"object"},
+  {"enum":["ACTIVE","DISABLED"],"type":"string"},
+  {"additionalProperties":false,"properties":{"id":11,"createdAt":12,"status":28},"required":["id","createdAt","status"],"type":"object"},
+  {"additionalProperties":false,"properties":{"account":29,"person":26},"required":["account","person"],"type":"object"},
+  {"additionalProperties":false,"properties":{"accountId":11,"personId":11},"required":["accountId","personId"],"type":"object"},
+  {"anyOf":[31,15]},
+  {"enum":["PROFESSIONAL_REVIEW","SAFETY_REVIEW","SAFETY_RESOLVE","DATA_RIGHTS","QUALITY_REVIEW","EXCEPTION_SUPPORT","SERVICE_CONTROL"],"type":"string"},
+  {"enum":["GLOBAL","CASE"],"type":"string"},
+  {"additionalProperties":false,"properties":{"id":11,"capability":33,"scope":34,"familyId":16,"caseId":16,"parentGrantId":16},"required":["id","capability","scope","familyId","caseId","parentGrantId"],"type":"object"},
+  {"items":35,"type":"array"},
+  {"additionalProperties":false,"properties":{"staffPrincipal":32,"assignments":36},"required":["staffPrincipal","assignments"],"type":"object"},
+  {"enum":["UNAUTHENTICATED"],"type":"string"},
+  {"additionalProperties":false,"properties":{"code":38,"message":7},"required":["code","message"],"type":"object"},
+  {"enum":["INTERNAL_ERROR"],"type":"string"},
+  {"additionalProperties":false,"properties":{"code":40,"message":7},"required":["code","message"],"type":"object"},
+  {"type":["string","null"]},
+  {"additionalProperties":false,"properties":{"id":11,"account_id":11,"person_id":11,"capability":33,"scope_type":34,"family_id":16,"case_id":16,"capability_grant_id":16,"granted_by_account_id":11,"granted_at":7,"valid_from":7,"valid_until":42,"revoked_by_account_id":16,"revoked_at":42,"created_at":7},"required":["id","account_id","person_id","capability","scope_type","family_id","case_id","capability_grant_id","granted_by_account_id","granted_at","valid_from","valid_until","revoked_by_account_id","revoked_at","created_at"],"type":"object"},
+  {"maximum":9007199254740991,"minimum":1,"type":"integer"},
+  {"additionalProperties":false,"properties":{"id":11,"displayName":42,"createdAt":12,"isManager":13,"memberCount":44},"required":["id","createdAt","isManager"],"type":"object"},
+  {"additionalProperties":false,"properties":{"personId":11,"familyId":11,"accountBound":13,"profile":19,"values":25},"required":["personId","familyId","profile","values"],"type":"object"},
+  {"enum":["UNDER_14_GUARDIAN_CONSENT"],"type":"string"},
+  {"enum":["GRANTED","REVOKED"],"type":"string"},
+  {"additionalProperties":false,"properties":{"id":11,"purpose":47,"decision":48,"version":44,"guardianPersonId":11,"onboardingRequestId":16,"boundPersonId":16,"boundAt":22,"noticeVersion":7,"noticeHash":7,"policyVersion":7,"decidedAt":12,"supersedesId":16},"required":["id","purpose","decision","version","decidedAt"],"type":"object"},
+  {"items":49,"type":"array"},
+  {"const":"GUARDIAN_CONSENT_ADMINISTRATION","type":"string"},
+  {"const":"NOT_A_FAMILY_ROSTER","type":"string"},
+  {"anyOf":[44,15]},
+  {"enum":["CURRENT_VALID","REVOKED","UNAVAILABLE"],"type":"string"},
+  {"additionalProperties":false,"properties":{"personId":11,"consentId":16,"consentVersion":53,"status":54},"required":["personId","consentId","consentVersion","status"],"type":"object"},
+  {"items":55,"type":"array"},
+  {"additionalProperties":false,"properties":{"scope":51,"completeness":52,"subjects":56},"required":["scope","completeness","subjects"],"type":"object"},
+  {"properties":{"items":50,"consentAdministrationRecovery":57},"required":["items","consentAdministrationRecovery"],"type":"object"},
+  {"additionalProperties":false,"properties":{"personId":11,"ageBand":14,"minorMode":13,"guardianPersonId":16,"guardianConsentVersion":18,"guardianConsentRecordId":16,"verifiedSource":7,"effectiveAt":12},"required":["personId","ageBand","minorMode","verifiedSource","effectiveAt"],"type":"object"},
+  {"pattern":"^[0-9a-f]{64}$","type":"string"},
+  {"additionalProperties":false,"properties":{"version":7,"hash":7,"title":7,"purpose":47,"effectiveAt":12,"body":0,"acceptanceText":0,"acceptanceHash":60,"revocationText":0,"revocationHash":60},"required":["version","hash","title","purpose","effectiveAt","body","acceptanceText","acceptanceHash","revocationText","revocationHash"],"type":"object"},
+  {"items":61,"type":"array"},
+  {"properties":{"notices":62},"required":["notices"],"type":"object"},
+  {"enum":["UNDER_14"],"type":"string"},
+  {"enum":["PENDING","GRANTED","EXPIRED","ABANDONED"],"type":"string"},
+  {"additionalProperties":false,"properties":{"requestId":11,"declaredAgeBand":64,"noticeVersion":7,"noticeHash":7,"expiresAt":12,"status":65},"required":["requestId","declaredAgeBand","noticeVersion","noticeHash","expiresAt","status"],"type":"object"},
+  {"enum":["OPEN","WAITING","LOST_CONTACT","SAFETY_HOLD","CLOSED"],"type":"string"},
+  {"enum":["INTAKE","ASSESSMENT","PROBLEM_FORMULATION","GOALS","PLANNING","EXECUTION","REVIEW","MAINTENANCE","CLOSED"],"type":"string"},
+  {"additionalProperties":false,"properties":{"id":11,"status":67,"phase":68,"primary":13,"version":44,"createdAt":12,"updatedAt":12},"required":["id","status","phase","primary","version","createdAt","updatedAt"],"type":"object"},
+  {"enum":["CASE_ACCESS_DENIED"],"type":"string"},
+  {"additionalProperties":false,"properties":{"code":70,"message":7},"required":["code","message"],"type":"object"},
+  {"enum":["CURRENT_FAMILY_NOT_FOUND"],"type":"string"},
+  {"additionalProperties":false,"properties":{"code":72,"message":7},"required":["code","message"],"type":"object"},
+  {"items":69,"type":"array"},
+  {"additionalProperties":false,"properties":{"items":74},"required":["items"],"type":"object"},
+  {"anyOf":[69,15]},
+  {"additionalProperties":false,"properties":{"primary":69,"previousPrimary":76,"switchedAt":12},"required":["primary","previousPrimary","switchedAt"],"type":"object"},
+  {"enum":["CASE_NOT_FOUND"],"type":"string"},
+  {"additionalProperties":false,"properties":{"code":78,"message":7},"required":["code","message"],"type":"object"},
+  {"oneOf":[73,79]},
+  {"additionalProperties":false,"properties":{"id":11,"caseId":11,"recordedAt":12},"required":["id","caseId","recordedAt"],"type":"object"},
+  {"enum":["CURRENT_FAMILY_AMBIGUOUS"],"type":"string"},
+  {"additionalProperties":false,"properties":{"code":82,"message":7},"required":["code","message"],"type":"object"},
+  {"enum":["IDEMPOTENCY_PAYLOAD_MISMATCH"],"type":"string"},
+  {"additionalProperties":false,"properties":{"code":84,"message":7},"required":["code","message"],"type":"object"},
+  {"oneOf":[83,85]},
+  {"enum":["VALIDATION_ERROR"],"type":"string"},
+  {"additionalProperties":false,"properties":{"code":87,"message":7,"details":9},"required":["code","message"],"type":"object"},
+  {"oneOf":[79,73]},
+  {"enum":["PENDING"],"type":"string"},
+  {"maxLength":256,"minLength":1,"type":"string"},
+  {"additionalProperties":false,"properties":{"participationId":11,"caseId":11,"personId":11,"state":90,"inviteToken":91,"expiresAt":12,"createdAt":12},"required":["participationId","caseId","personId","state","inviteToken","expiresAt","createdAt"],"type":"object"},
+  {"enum":["PARTICIPATION_TARGET_INELIGIBLE"],"type":"string"},
+  {"additionalProperties":false,"properties":{"code":93,"message":7},"required":["code","message"],"type":"object"},
+  {"enum":["PARTICIPATION_ALREADY_EXISTS"],"type":"string"},
+  {"additionalProperties":false,"properties":{"code":95,"message":7},"required":["code","message"],"type":"object"},
+  {"oneOf":[96,85,83]},
+  {"additionalProperties":false,"properties":{"code":87,"message":7},"required":["code","message"],"type":"object"},
+  {"additionalProperties":false,"properties":{"version":0,"title":0,"body":0},"required":["version","title","body"],"type":"object"},
+  {"additionalProperties":false,"properties":{"participationId":11,"state":90,"expiresAt":12,"notice":99},"required":["participationId","state","expiresAt","notice"],"type":"object"},
+  {"enum":["INVITATION_NOT_AVAILABLE"],"type":"string"},
+  {"additionalProperties":false,"properties":{"code":101,"message":7},"required":["code","message"],"type":"object"},
+  {"enum":["PENDING","ACTIVE","DECLINED","EXPIRED","WITHDRAWN"],"type":"string"},
+  {"additionalProperties":false,"properties":{"id":11,"caseId":11,"personId":11,"state":103,"createdAt":12,"acceptedAt":22,"declinedAt":22,"expiredAt":22,"withdrawnAt":22},"required":["id","caseId","personId","state","createdAt"],"type":"object"},
+  {"enum":["PARTICIPATION_NOT_FOUND"],"type":"string"},
+  {"additionalProperties":false,"properties":{"code":105,"message":7},"required":["code","message"],"type":"object"},
+  {"enum":["PARTICIPATION_STATE_CONFLICT"],"type":"string"},
+  {"additionalProperties":false,"properties":{"code":107,"message":7,"currentState":103},"required":["code","message","currentState"],"type":"object"},
+  {"oneOf":[108,85]},
+  {"const":"NOT_COMPLETED","type":"string"},
+  {"maxLength":256,"minLength":16,"type":"string"},
+  {"additionalProperties":false,"properties":{"binding":110,"pendingContextToken":111},"required":["binding","pendingContextToken"],"type":"object"},
+  {"const":"REUSED","type":"string"},
+  {"additionalProperties":false,"properties":{"id":11},"required":["id"],"type":"object"},
+  {"additionalProperties":false,"properties":{"binding":113,"sessionToken":0,"account":114,"person":114},"required":["binding","sessionToken","account","person"],"type":"object"},
+  {"const":"COMMITTED","type":"string"},
+  {"additionalProperties":false,"properties":{"binding":116},"required":["binding"],"type":"object"},
+  {"oneOf":[112,115,117]},
+  {"additionalProperties":false,"properties":{"binding":110},"required":["binding"],"type":"object"},
+  {"maxLength":192,"minLength":192,"pattern":"^[A-Za-z0-9_-]{192}$","type":"string"},
+  {"additionalProperties":false,"properties":{"binding":110,"pairingChallenge":120},"required":["binding","pairingChallenge"],"type":"object"},
+  {"oneOf":[119,121]},
+  {"const":"BINDING_CONTEXT_INVALID","type":"string"},
+  {"additionalProperties":false,"properties":{"code":123,"message":7},"required":["code","message"],"type":"object"},
+  {"enum":["NOT_COMPLETED","COMMITTED"],"type":"string"},
+  {"additionalProperties":false,"properties":{"binding":125},"required":["binding"],"type":"object"},
+  {"additionalProperties":false,"properties":{"binding":116,"sessionToken":0,"account":114,"person":114},"required":["binding","sessionToken","account","person"],"type":"object"},
+  {"oneOf":[119,127]},
+  {"additionalProperties":false,"properties":{"attemptId":11,"createdAt":12,"expiresAt":12},"required":["attemptId","createdAt","expiresAt"],"type":"object"},
+  {"items":129,"type":"array"},
+  {"additionalProperties":false,"properties":{"attempts":130},"required":["attempts"],"type":"object"},
+  {"const":"BINDING_NOT_FOUND","type":"string"},
+  {"additionalProperties":false,"properties":{"code":132,"message":7},"required":["code","message"],"type":"object"},
+  {"enum":["PENDING","COMMITTED","TERMINAL"],"type":"string"},
+  {"additionalProperties":false,"properties":{"state":134},"required":["state"],"type":"object"},
+  {"maximum":2147483647,"minimum":1,"type":"integer"},
+  {"const":"DIGITAL_USE","type":"string"},
+  {"const":"v1","type":"string"},
+  {"maxLength":64,"minLength":1,"type":"string"},
+  {"enum":["LOCKED","AVAILABLE","IN_PROGRESS","COMPLETED","SKIPPED","BLOCKED"],"type":"string"},
+  {"items":7,"type":"array"},
+  {"const":"DIALOGUE_MESSAGE","type":"string"},
+  {"additionalProperties":false,"properties":{"type":142,"id":11},"required":["type","id"],"type":"object"},
+  {"const":"ASSERTION","type":"string"},
+  {"additionalProperties":false,"properties":{"type":144,"id":11},"required":["type","id"],"type":"object"},
+  {"const":"OBSERVATION","type":"string"},
+  {"additionalProperties":false,"properties":{"type":146,"id":11},"required":["type","id"],"type":"object"},
+  {"const":"CONSENT","type":"string"},
+  {"additionalProperties":false,"properties":{"type":148,"id":11},"required":["type","id"],"type":"object"},
+  {"const":"SCENE_ARTIFACT","type":"string"},
+  {"additionalProperties":false,"properties":{"type":150,"id":11},"required":["type","id"],"type":"object"},
+  {"const":"TARGET_ITEM","type":"string"},
+  {"additionalProperties":false,"properties":{"type":152,"id":11},"required":["type","id"],"type":"object"},
+  {"const":"RECORD_MARKER","type":"string"},
+  {"const":"A200401","type":"string"},
+  {"oneOf":[143,145,147]},
+  {"items":156,"minItems":1,"type":"array"},
+  {"additionalProperties":false,"properties":{"type":154,"markerCode":155,"evidenceRefs":157},"required":["type","markerCode","evidenceRefs"],"type":"object"},
+  {"oneOf":[143,145,147,149,151,153,158]},
+  {"items":159,"type":"array"},
+  {"additionalProperties":false,"properties":{"nodeCode":139,"sourceNodeCode":139,"status":140,"revision":136,"branchReasonCodes":141,"inputRefs":160,"outputRefs":160,"enteredAt":12,"completedAt":22},"required":["nodeCode","sourceNodeCode","status","revision","branchReasonCodes","inputRefs","outputRefs","enteredAt","completedAt"],"type":"object"},
+  {"anyOf":[161,15]},
+  {"items":161,"type":"array"},
+  {"enum":["ROUTED","USER_INITIATED","SCHEDULED"],"type":"string"},
+  {"items":164,"type":"array"},
+  {"maxLength":160,"minLength":1,"type":"string"},
+  {"items":166,"type":"array"},
+  {"additionalProperties":false,"properties":{"nodeCode":139,"sourceNodeCode":139,"entryModes":165,"interactionRefs":167,"outputRefs":167,"helpOrReentryRefs":167,"reasonCode":166},"required":["nodeCode","sourceNodeCode","entryModes","interactionRefs","outputRefs","helpOrReentryRefs","reasonCode"],"type":"object"},
+  {"items":168,"type":"array"},
+  {"enum":["SUPPLEMENTAL_ASSESSMENT_BOUNDARY","TIMELINE","SOLUTION_SUMMARY","FAMILY_ALLIANCE_SELF_ASSESSMENT","PHONE_USE_CONTRACT_QUIZ_ATTEMPT","PHONE_USE_ROLEPLAY_SELECTION","PHONE_USE_CONTRACT_TOOL_SELECTION","PHONE_USE_DURATION_COMPONENT","PHONE_USE_SUPERVISION_COMPONENT","PHONE_USE_SUPERVISION_LOG","PHONE_USE_INCENTIVE_COMPONENT","PHONE_USE_BREACH_COMPONENT","PARENT_SELF_REGULATION_CHECKLIST","PHONE_USE_CONTRACT_DOCUMENT","PHONE_USE_CONTRACT_SUPPORT_LOG","DIGITAL_USE_A5001_EFFECT_EVALUATION","DIGITAL_USE_A5002_EFFECT_EVALUATION"],"type":"string"},
+  {"enum":["01000","A2007","A2010","A3000","A4001","A4003","A4004","A4005","A4006","A4007","A4008","A4009","A4010","A4011","A4012","A5001","A5002"],"type":"string"},
+  {"additionalProperties":false,"properties":{"id":11,"type":170,"schemaVersion":139,"sourceNodeCode":171,"revision":136,"data":9,"sourceRefs":160,"createdAt":12},"required":["id","type","schemaVersion","sourceNodeCode","revision","data","sourceRefs","createdAt"],"type":"object"},
+  {"items":172,"type":"array"},
+  {"maximum":2147483647,"minimum":0,"type":"integer"},
+  {"enum":["SLEEP","EXERCISE","HOBBIES","CHORES","FAMILY_GATHERING","OUTDOOR_ACTIVITY","EMOTION_REGULATION_1","TIME_MANAGEMENT","FAMILY_RELATIONSHIP","EMOTION_REGULATION_2"],"type":"string"},
+  {"const":"KNOWN","type":"string"},
+  {"maxLength":4000,"minLength":1,"type":"string"},
+  {"additionalProperties":false,"properties":{"state":176,"text":177},"required":["state","text"],"type":"object"},
+  {"enum":["UNKNOWN","NOT_COLLECTED","DECLINED","CONFLICT","NOT_APPLICABLE"],"type":"string"},
+  {"additionalProperties":false,"properties":{"state":179},"required":["state"],"type":"object"},
+  {"anyOf":[178,180]},
+  {"additionalProperties":false,"properties":{"concreteBehavior":181,"need":181,"motivationBenefit":181,"abilityConditions":181,"challengeResistance":181},"required":["concreteBehavior","need","motivationBenefit","abilityConditions","challengeResistance"],"type":"object"},
+  {"maxLength":2000,"minLength":1,"type":"string"},
+  {"additionalProperties":false,"properties":{"state":176,"concreteTargetText":183},"required":["state","concreteTargetText"],"type":"object"},
+  {"anyOf":[184,180]},
+  {"maximum":10,"minimum":1,"type":"integer"},
+  {"additionalProperties":false,"properties":{"state":176,"rating":186},"required":["state","rating"],"type":"object"},
+  {"anyOf":[187,180]},
+  {"additionalProperties":false,"properties":{"concreteQuantified":185,"need":188,"motivationBenefit":188,"abilityPossibility":188,"challengeResistance":188},"required":["concreteQuantified","need","motivationBenefit","abilityPossibility","challengeResistance"],"type":"object"},
+  {"additionalProperties":false,"properties":{"problemBehavior":182,"replacementBehavior":189},"required":["problemBehavior","replacementBehavior"],"type":"object"},
+  {"anyOf":[190,15]},
+  {"const":"GENERAL_MATRIX","type":"string"},
+  {"additionalProperties":false,"properties":{"needMatch":181,"motivationMatch":181,"abilityMatch":181,"challengeResistance":181},"required":["needMatch","motivationMatch","abilityMatch","challengeResistance"],"type":"object"},
+  {"enum":["YES","NO","NOT_DECIDED"],"type":"string"},
+  {"additionalProperties":false,"properties":{"kind":192,"taskPlan":181,"communication":193,"childFeedback":193,"userObservation":193,"otherFamilyFeedback":193,"modifyTarget":194},"required":["kind","taskPlan","communication","childFeedback","userObservation","otherFamilyFeedback","modifyTarget"],"type":"object"},
+  {"const":"EMOTION_REGULATION_1","type":"string"},
+  {"additionalProperties":false,"properties":{"state":176,"count":174},"required":["state","count"],"type":"object"},
+  {"anyOf":[197,180]},
+  {"maxLength":1000,"minLength":1,"type":"string"},
+  {"items":199,"maxItems":3,"minItems":3,"type":"array"},
+  {"additionalProperties":false,"properties":{"state":176,"observations":200},"required":["state","observations"],"type":"object"},
+  {"anyOf":[201,180]},
+  {"maxLength":8000,"minLength":1,"type":"string"},
+  {"additionalProperties":false,"properties":{"state":176,"text":203},"required":["state","text"],"type":"object"},
+  {"anyOf":[204,180]},
+  {"maximum":1440,"minimum":0,"type":"integer"},
+  {"items":199,"maxItems":32,"minItems":1,"type":"array"},
+  {"additionalProperties":false,"properties":{"state":176,"durationMinutes":206,"activities":207},"required":["state","durationMinutes","activities"],"type":"object"},
+  {"anyOf":[208,180]},
+  {"additionalProperties":false,"properties":{"intrinsicMotivation":181,"selfEsteemConfidence":181,"abilityPotential":181},"required":["intrinsicMotivation","selfEsteemConfidence","abilityPotential"],"type":"object"},
+  {"additionalProperties":false,"properties":{"kind":196,"listening":198,"affirmation":202,"reducedEvaluation":198,"selfRegulationJournal":205,"selfCare":209,"effectEvaluation":210,"modifyTarget":194},"required":["kind","listening","affirmation","reducedEvaluation","selfRegulationJournal","selfCare","effectEvaluation","modifyTarget"],"type":"object"},
+  {"const":"EMOTION_REGULATION_2_LOG","type":"string"},
+  {"maxLength":200,"minLength":1,"type":"string"},
+  {"additionalProperties":false,"properties":{"time":213,"childEmotion":181,"emotionFeedback":181,"childStress":181,"selfGrowth":181},"required":["time","childEmotion","emotionFeedback","childStress","selfGrowth"],"type":"object"},
+  {"items":214,"maxItems":64,"minItems":1,"type":"array"},
+  {"additionalProperties":false,"properties":{"kind":212,"entries":215,"modifyTarget":194},"required":["kind","entries","modifyTarget"],"type":"object"},
+  {"oneOf":[195,211,216]},
+  {"anyOf":[217,15]},
+  {"additionalProperties":8,"properties":{"type":7,"id":11},"required":["type","id"],"type":"object"},
+  {"items":219,"type":"array"},
+  {"additionalProperties":false,"properties":{"nodeCode":139,"scenePackageVersion":138,"interactionRefs":167,"helpOrReentryRefs":167,"authorityRefs":167,"evidenceRefs":220},"required":["nodeCode","scenePackageVersion","interactionRefs","helpOrReentryRefs","authorityRefs","evidenceRefs"],"type":"object"},
+  {"items":221,"type":"array"},
+  {"additionalProperties":8,"properties":{"type":7},"required":["type"],"type":"object"},
+  {"items":223,"type":"array"},
+  {"additionalProperties":false,"properties":{"id":11,"targetCode":175,"selectionRevision":136,"revision":136,"selected":13,"concreteTargetText":42,"feasibility":191,"progress":218,"progressEvidenceRefs":220,"helpHistoryRefs":222,"sourceRefs":224,"createdAt":12},"required":["id","targetCode","selectionRevision","revision","selected","concreteTargetText","feasibility","progress","progressEvidenceRefs","helpHistoryRefs","sourceRefs","createdAt"],"type":"object"},
+  {"items":225,"type":"array"},
+  {"enum":["A1001","01002","01003"],"type":"string"},
+  {"maxLength":128,"minLength":1,"type":"string"},
+  {"enum":["EMOTION","FAMILY_RELATIONSHIP","SLEEP","STUDY_OR_NECESSARY_AFFAIRS","REAL_WORLD_ACTIVITY_DISPLACEMENT","OTHER_APPROVED"],"type":"string"},
+  {"enum":["NO_RECORD","UNKNOWN","NOT_COLLECTED","DECLINED","NOT_APPLICABLE"],"type":"string"},
+  {"additionalProperties":false,"properties":{"nodeCode":227,"evidenceCode":228,"evidenceFamily":229,"missingState":230,"reasonCode":0},"required":["nodeCode","evidenceCode","evidenceFamily","missingState","reasonCode"],"type":"object"},
+  {"items":231,"minItems":1,"type":"array"},
+  {"additionalProperties":false,"properties":{"reasonCode":0,"missingRequirements":232,"correctionTargetNodeCode":227},"required":["reasonCode","missingRequirements","correctionTargetNodeCode"],"type":"object"},
+  {"anyOf":[233,15]},
+  {"additionalProperties":false,"properties":{"routeIntent":42,"available":13,"reasonCode":42},"required":["routeIntent","available","reasonCode"],"type":"object"},
+  {"additionalProperties":false,"properties":{"targetPersonId":11,"caseId":11,"caseVersion":136,"sceneCode":137,"scenePackageVersion":138,"currentNode":162,"activeNodes":163,"reachableNodes":169,"nodes":163,"artifacts":173,"targetSelectionRevision":174,"targets":226,"routeReasonCode":42,"recovery":234,"downstream":235},"required":["targetPersonId","caseId","caseVersion","sceneCode","scenePackageVersion","currentNode","activeNodes","reachableNodes","nodes","artifacts","targetSelectionRevision","targets","routeReasonCode","recovery","downstream"],"type":"object"},
+  {"enum":["CASE_NOT_FOUND","CASE_NOT_PRIMARY","CASE_PHASE_CONFLICT","CASE_NOT_OPEN","STALE_CASE_VERSION","SAFETY_HOLD_BLOCKED","SCENE_NODE_NOT_FOUND","SCENE_NODE_UNREACHABLE","SCENE_PACKAGE_MISMATCH","STALE_SCENE_PACKAGE","STALE_NODE_REVISION","STALE_SELECTION_REVISION","STALE_TARGET_REVISION","TARGET_SELECTION_INVALID","TARGET_CODE_INVALID","TARGET_NOT_SELECTED","TARGET_SCOPE_INVALID","TARGET_SELECTION_STATE_INVALID","FAMILY_ALLIANCE_ENTRY_BLOCKED","PROBLEM_FORMULATION_REQUIRED","CONSENT_BLOCKED","DEPENDENCY_UNAVAILABLE","SCENE_RESPONSE_INVALID","SCENE_ROUTE_BLOCKED","SCENE_ROUTE_UNRESOLVED","IDEMPOTENCY_PAYLOAD_MISMATCH","INTEGRATED_TRIAGE_INSUFFICIENT","INTEGRATED_TRIAGE_BLOCKED","SUPPLEMENTAL_ASSESSMENT_CONSENT_REQUIRED","SUPPLEMENTAL_ASSESSMENT_CONSENT_DECLINED","APPROVED_INSTRUMENT_UNAVAILABLE","DOWNSTREAM_RUNTIME_UNAVAILABLE","COMPLIANCE_BLOCKED","PHONE_USE_CONTRACT_NOT_FOUND","PHONE_USE_CONTRACT_STALE_REVISION","PHONE_USE_CONTRACT_CONSENT_BLOCKED","DOWNSTREAM_AI_UNAVAILABLE","PHONE_USE_FOLLOWUP_DOWNSTREAM_UNAVAILABLE","VALIDATION_ERROR","INTERNAL_ERROR"],"type":"string"},
+  {"additionalProperties":false,"properties":{"code":237,"message":7},"required":["code","message"],"type":"object"},
+  {"anyOf":[39,73,83,88,41,238]},
+  {"additionalProperties":false,"properties":{"targetPersonId":11,"caseId":11,"caseVersion":136,"sceneCode":137,"scenePackageVersion":138,"node":161,"activeNodes":163,"reachableNodes":169,"artifacts":173,"targetSelectionRevision":174,"targets":226,"routeReasonCode":42,"recovery":234,"downstream":235},"required":["targetPersonId","caseId","caseVersion","sceneCode","scenePackageVersion","node","activeNodes","reachableNodes","artifacts","targetSelectionRevision","targets","routeReasonCode","recovery","downstream"],"type":"object"},
+  {"pattern":"^[0-9a-f]{40}$","type":"string"},
+  {"const":true,"type":"boolean"},
+  {"additionalProperties":false,"properties":{"contentVersion":0,"sourceBlob":241,"approved":242},"required":["contentVersion","sourceBlob","approved"],"type":"object"},
+  {"additionalProperties":false,"properties":{"meta":243,"sections":141,"sourceText":7},"required":["meta","sections","sourceText"],"type":"object"},
+  {"enum":["UNAUTHENTICATED","FORBIDDEN","NOT_FAMILY_MEMBER","NOT_FAMILY_MANAGER","AGE_BAND_UNKNOWN","CURRENT_FAMILY_NOT_FOUND","CURRENT_FAMILY_AMBIGUOUS","CASE_NOT_FOUND","CASE_NOT_PRIMARY","CASE_PHASE_CONFLICT","CASE_NOT_OPEN","CASE_CLOSED","STALE_CASE_VERSION","SAFETY_HOLD_BLOCKED","SCENE_NODE_UNREACHABLE","SCENE_PACKAGE_MISMATCH","STALE_SCENE_PACKAGE","STALE_NODE_REVISION","SCENE_ROUTE_BLOCKED","SCENE_ROUTE_UNRESOLVED","COMPLIANCE_BLOCKED","IDEMPOTENCY_PAYLOAD_MISMATCH","PHONE_USE_CONTRACT_NOT_FOUND","PHONE_USE_CONTRACT_UNAUTHORIZED","PHONE_USE_CONTRACT_INVALID_PAYLOAD","PHONE_USE_CONTRACT_QUIZ_NOT_PASSED","PHONE_USE_CONTRACT_MISSING_CONFIRMATION","PHONE_USE_CONTRACT_INVALID_CONFIRMATION_SOURCE","PHONE_USE_CONTRACT_STALE_REVISION","PHONE_USE_CONTRACT_CONTENT_STALE","PHONE_USE_CONTRACT_ILLEGAL_ENTRY","PHONE_USE_CONTRACT_CONSENT_BLOCKED","PHONE_USE_CONTRACT_COMPLIANCE_BLOCKED","PHONE_USE_CONTRACT_SAFETY_BLOCKED","PHONE_USE_CONTRACT_PACKAGE_DRIFT","DOWNSTREAM_AI_UNAVAILABLE","PHONE_USE_ROLEPLAY_DOWNSTREAM_UNAVAILABLE","PHONE_USE_FOLLOWUP_DOWNSTREAM_UNAVAILABLE","VALIDATION_ERROR","INTERNAL_ERROR"],"type":"string"},
+  {"additionalProperties":false,"properties":{"code":245,"message":7},"required":["code","message"],"type":"object"},
+  {"additionalProperties":false,"properties":{"id":7,"title":7,"sourceText":7},"required":["id","title","sourceText"],"type":"object"},
+  {"items":247,"maxItems":4,"minItems":4,"type":"array"},
+  {"additionalProperties":false,"properties":{"meta":243,"examples":248},"required":["meta","examples"],"type":"object"},
+  {"enum":["DRAFT","PENDING_CONFIRMATION","ACTIVE","SUPERSEDED","PAUSED"],"type":"string"},
+  {"enum":["CURRENT","NEEDS_REVIEW"],"type":"string"},
+  {"const":"VALUE","type":"string"},
+  {"additionalProperties":false,"properties":{"state":252,"value":203},"required":["state","value"],"type":"object"},
+  {"const":"NOT_APPLICABLE","type":"string"},
+  {"additionalProperties":false,"properties":{"state":254,"reason":183},"required":["state","reason"],"type":"object"},
+  {"const":"PENDING","type":"string"},
+  {"additionalProperties":false,"properties":{"state":256},"required":["state"],"type":"object"},
+  {"oneOf":[253,255,257]},
+  {"additionalProperties":false,"properties":{"purpose":258,"phoneUseRules":258,"executionPeriod":258,"parentSupportMeasures":258,"supervisionMeasures":258,"incentives":258,"breachResponsibilities":258},"required":["purpose","phoneUseRules","executionPeriod","parentSupportMeasures","supervisionMeasures","incentives","breachResponsibilities"],"type":"object"},
+  {"enum":["ADULT","CHILD"],"type":"string"},
+  {"maxLength":120,"minLength":1,"type":"string"},
+  {"additionalProperties":false,"properties":{"kind":260,"accountId":11,"personId":11,"draftRevision":136,"confirmedAt":12,"authorizationAction":261,"participationId":11},"required":["kind","accountId","personId","draftRevision","confirmedAt","authorizationAction"],"type":"object"},
+  {"anyOf":[262,15]},
+  {"enum":["PERIOD_COMPLETE","NEW_PROBLEM"],"type":"string"},
+  {"anyOf":[264,15]},
+  {"additionalProperties":false,"properties":{"id":11,"familyId":11,"caseId":11,"version":136,"draftRevision":136,"status":250,"reviewState":251,"adultPartyPersonId":11,"childPartyPersonId":11,"childParticipationId":16,"terms":259,"sourceTemplateVersion":228,"dependencyRefs":160,"parentConfirmation":263,"childConfirmation":263,"supersedesId":16,"updateReason":42,"updateTrigger":265,"createdByPersonId":11,"createdAt":12,"updatedAt":12,"activatedAt":22,"supersededAt":22,"pausedAt":22},"required":["id","familyId","caseId","version","draftRevision","status","reviewState","adultPartyPersonId","childPartyPersonId","childParticipationId","terms","sourceTemplateVersion","dependencyRefs","parentConfirmation","childConfirmation","supersedesId","updateReason","updateTrigger","createdByPersonId","createdAt","updatedAt","activatedAt","supersededAt","pausedAt"],"type":"object"},
+  {"const":"ACTIVE","type":"string"},
+  {"additionalProperties":false,"properties":{"id":11,"version":136,"status":267},"required":["id","version","status"],"type":"object"},
+  {"items":7,"minItems":1,"type":"array"},
+  {"additionalProperties":false,"properties":{"meta":243,"contract":268,"topics":269,"sourceText":7},"required":["meta","contract","topics","sourceText"],"type":"object"},
+  {"const":"HOLD","type":"string"},
+  {"const":"A4003","type":"string"},
+  {"const":"IN_PROGRESS","type":"string"},
+  {"enum":["PROFESSIONAL_CONTENT_UNAVAILABLE","DOWNSTREAM_AI_UNAVAILABLE"],"type":"string"},
+  {"additionalProperties":false,"properties":{"kind":271,"nodeCode":272,"status":273,"nodeRevision":136,"reasonCode":274},"required":["kind","nodeCode","status","nodeRevision","reasonCode"],"type":"object"},
+  {"const":"ADULT_PLAYS_CHILD_AI_SIMULATES_PARENT","type":"string"},
+  {"enum":["OPEN","COMPLETED"],"type":"string"},
+  {"additionalProperties":false,"properties":{"id":11,"familyId":11,"caseId":11,"actorPersonId":11,"simulationRole":276,"status":277,"scenePackageVersion":7,"professionalContentVersion":7,"compliancePolicyRef":7,"adapterRef":7,"selectedTurnId":16,"revision":44,"createdAt":12,"completedAt":22},"required":["id","familyId","caseId","actorPersonId","simulationRole","status","scenePackageVersion","professionalContentVersion","compliancePolicyRef","adapterRef","selectedTurnId","revision","createdAt","completedAt"],"type":"object"},
+  {"const":"SIMULATION","type":"string"},
+  {"maximum":5,"minimum":1,"type":"integer"},
+  {"anyOf":[280,15]},
+  {"additionalProperties":false,"properties":{"id":11,"sessionId":11,"roundNumber":44,"simulatedChildInput":7,"simulatedParentOutput":7,"provenance":279,"modelRef":42,"promptVersionRef":42,"userRating":281,"createdAt":12},"required":["id","sessionId","roundNumber","simulatedChildInput","simulatedParentOutput","provenance","modelRef","promptVersionRef","userRating","createdAt"],"type":"object"},
+  {"additionalProperties":false,"properties":{"session":278,"selectedTurn":282},"required":["session","selectedTurn"],"type":"object"},
+  {"anyOf":[283,275]},
+  {"const":"CONFIRM","type":"string"},
+  {"format":"uuid","type":"string"},
+  {"const":"PLANNING","type":"string"},
+  {"const":"CONFIRMED","type":"string"},
+  {"format":"date-time","type":"string"},
+  {"additionalProperties":false,"properties":{"operation":285,"goalId":286,"goalVersion":136,"caseVersion":136,"phase":287,"confirmationState":288,"confirmedBy":286,"confirmedAt":289},"required":["operation","goalId","goalVersion","caseVersion","phase","confirmationState","confirmedBy","confirmedAt"],"type":"object"},
+  {"const":"SAVE","type":"string"},
+  {"const":"GOALS","type":"string"},
+  {"const":"UNCONFIRMED","type":"string"},
+  {"additionalProperties":false,"properties":{"operation":291,"goalId":286,"goalVersion":136,"caseVersion":136,"phase":292,"confirmationState":293},"required":["operation","goalId","goalVersion","caseVersion","phase","confirmationState"],"type":"object"},
+  {"enum":["DRAFT","PRESENTED","CONFIRMED","DISPUTED","SUPERSEDED"],"type":"string"},
+  {"enum":["DIALOGUE_MESSAGE"],"type":"string"},
+  {"additionalProperties":false,"properties":{"type":296,"id":286},"required":["type","id"],"type":"object"},
+  {"enum":["ASSERTION"],"type":"string"},
+  {"additionalProperties":false,"properties":{"type":298,"id":286},"required":["type","id"],"type":"object"},
+  {"enum":["OBSERVATION"],"type":"string"},
+  {"additionalProperties":false,"properties":{"type":300,"id":286},"required":["type","id"],"type":"object"},
+  {"oneOf":[297,299,301]},
+  {"items":302,"minItems":1,"type":"array"},
+  {"additionalProperties":false,"properties":{"text":0,"evidenceRefs":303},"required":["text","evidenceRefs"],"type":"object"},
+  {"items":304,"type":"array"},
+  {"enum":["UNKNOWN","NOT_COLLECTED","DECLINED","NOT_APPLICABLE"],"type":"string"},
+  {"items":302,"type":"array"},
+  {"additionalProperties":false,"properties":{"topic":0,"state":306,"evidenceRefs":307},"required":["topic","state","evidenceRefs"],"type":"object"},
+  {"items":308,"type":"array"},
+  {"required":["conflictGroupId"]},
+  {"minItems":2},
+  {"properties":{"evidenceRefs":311},"required":["evidenceRefs"]},
+  {"items":302,"type":"array","uniqueItems":true},
+  {"additionalProperties":false,"anyOf":[310,312],"properties":{"topic":0,"conflictGroupId":286,"evidenceRefs":313},"required":["topic"],"type":"object"},
+  {"items":314,"type":"array"},
+  {"additionalProperties":false,"properties":{"text":0},"required":["text"],"type":"object"},
+  {"items":316,"type":"array"},
+  {"enum":["CONFIRM","DISPUTE","CORRECTION"],"type":"string"},
+  {"additionalProperties":false,"properties":{"kind":318,"actorPersonId":286,"respondedAt":289,"note":0},"required":["kind","actorPersonId","respondedAt"],"type":"object"},
+  {"allOf":[319],"nullable":true},
+  {"format":"uuid","nullable":true,"type":"string"},
+  {"format":"date-time","nullable":true,"type":"string"},
+  {"enum":["EVIDENCE"],"type":"string"},
+  {"additionalProperties":false,"properties":{"type":323,"evidence":302},"required":["type","evidence"],"type":"object"},
+  {"enum":["CONSENT"],"type":"string"},
+  {"additionalProperties":false,"properties":{"type":325,"id":286,"version":136},"required":["type","id"],"type":"object"},
+  {"enum":["POLICY","PACKAGE","CONTENT_VERSION"],"type":"string"},
+  {"additionalProperties":false,"properties":{"type":327,"key":0,"version":0},"required":["type","key","version"],"type":"object"},
+  {"oneOf":[324,326,328]},
+  {"items":329,"type":"array"},
+  {"maximum":2147483647,"minimum":1,"nullable":true,"type":"integer"},
+  {"additionalProperties":false,"properties":{"id":286,"caseId":286,"version":136,"status":295,"reviewState":251,"primaryProblem":304,"keyFactors":305,"evidenceRefs":303,"unknowns":309,"conflicts":315,"sceneFit":0,"alternativeExplanations":317,"reassessmentConditions":317,"exitConditions":317,"userResponse":320,"confirmedBy":321,"confirmedAt":322,"dependencyRefs":330,"supersedesVersion":331,"createdAt":289,"updatedAt":289},"required":["id","caseId","version","status","reviewState","primaryProblem","keyFactors","evidenceRefs","unknowns","conflicts","sceneFit","alternativeExplanations","reassessmentConditions","exitConditions","userResponse","confirmedBy","confirmedAt","dependencyRefs","supersedesVersion","createdAt","updatedAt"],"type":"object"},
+  {"allOf":[332],"nullable":true},
+  {"additionalProperties":false,"properties":{"caseVersion":136,"current":333},"required":["caseVersion","current"],"type":"object"},
+  {"enum":["CURRENT_FAMILY_AMBIGUOUS","IDEMPOTENCY_PAYLOAD_MISMATCH","CASE_NOT_PRIMARY","CASE_PHASE_CONFLICT","STALE_CASE_VERSION","CASE_CLOSED","SAFETY_HOLD_BLOCKED","PROBLEM_FORMULATION_VERSION_CONFLICT","PROBLEM_FORMULATION_STATE_CONFLICT","PROBLEM_FORMULATION_DEPENDENCY_INVALID"],"type":"string"},
+  {"additionalProperties":false,"properties":{"code":335,"message":7},"required":["code","message"],"type":"object"},
+  {"enum":["VALIDATION_ERROR","PROBLEM_FORMULATION_EVIDENCE_INVALID"],"type":"string"},
+  {"additionalProperties":false,"properties":{"code":337,"message":7},"required":["code","message"],"type":"object"},
+];

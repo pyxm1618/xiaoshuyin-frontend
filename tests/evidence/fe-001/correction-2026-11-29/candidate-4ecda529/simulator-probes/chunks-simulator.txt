@@ -1,0 +1,116 @@
+{
+  "sourceHead": "4ecda529bb062fece31c87a1160b4c8fdce5ac0f",
+  "sourceManifest": "candidate-4ecda52-source-sha256.txt",
+  "devtools": "2.02.2609250 Stable",
+  "automator": "0.12.1",
+  "device": {
+    "platform": "devtools",
+    "model": "iPhone 12/13 mini",
+    "system": "iOS 10.0.1",
+    "version": "8.0.5",
+    "SDKVersion": "3.18.0",
+    "windowWidth": 375,
+    "windowHeight": 721,
+    "screenWidth": 375,
+    "screenHeight": 812,
+    "pixelRatio": 3
+  },
+  "startedAt": "2026-11-29T07:56:54.842Z",
+  "finishedAt": "2026-11-29T07:57:46.587Z",
+  "route": "probes/chunks/index",
+  "endpoint": "http://127.0.0.1:18798",
+  "screenshots": [
+    {
+      "file": "chunks-simulator.png",
+      "width": 360,
+      "height": 780,
+      "sha256": "939b964d62ea3507a5443ef95f6330a1058c61be50400bb2a42825574cd7f936"
+    }
+  ],
+  "lines": [
+    {
+      "label": "chunked stream",
+      "value": "PASS {\"requestId\":\"1795939018134-1\",\"chunks\":6,\"bytes\":137,\"expectedBytes\":137,\"responseBytes\":0,\"payloadMatches\":true,\"firstMs\":408,\"lastMs\":2413,\"terminalMs\":2415,\"terminal\":{\"kind\":\"response\",\"status\":200}}"
+    },
+    {
+      "label": "buffered control",
+      "value": "PASS {\"requestId\":\"1795939020550-2\",\"chunks\":1,\"bytes\":137,\"expectedBytes\":137,\"responseBytes\":0,\"payloadMatches\":true,\"firstMs\":2406,\"lastMs\":2406,\"terminalMs\":2407,\"terminal\":{\"kind\":\"response\",\"status\":200}}"
+    },
+    {
+      "label": "cancel mid-stream",
+      "value": "PASS {\"requestId\":\"1795939022958-3\",\"chunks\":2,\"bytes\":44,\"expectedBytes\":456,\"payloadMatches\":false,\"firstMs\":504,\"lastMs\":1006,\"terminalMs\":1201,\"terminal\":{\"kind\":\"cancelled\"}}"
+    },
+    {
+      "label": "controlled disconnect",
+      "value": "PASS {\"requestId\":\"1795939024161-4\",\"chunks\":2,\"bytes\":44,\"expectedBytes\":137,\"payloadMatches\":false,\"firstMs\":406,\"lastMs\":807,\"terminalMs\":1208,\"terminal\":{\"kind\":\"failure\",\"reason\":\"other\"}}"
+    },
+    {
+      "label": "background switch",
+      "value": "place the app in background for about 3 seconds now, then return"
+    },
+    {
+      "label": "background switch",
+      "value": "FAIL {\"requestId\":\"1795939025370-5\",\"chunks\":40,\"bytes\":916,\"expectedBytes\":916,\"responseBytes\":0,\"payloadMatches\":true,\"firstMs\":507,\"lastMs\":20051,\"terminalMs\":20053,\"terminal\":{\"kind\":\"response\",\"status\":200}} hideMs=- showMs=- deliveredAfterResume=false"
+    },
+    {
+      "label": "network switch",
+      "value": "turn Wi-Fi off now, then turn it back on after about 3 seconds"
+    },
+    {
+      "label": "network switch",
+      "value": "FAIL {\"requestId\":\"1795939045427-6\",\"chunks\":40,\"bytes\":916,\"expectedBytes\":916,\"responseBytes\":0,\"payloadMatches\":true,\"firstMs\":511,\"lastMs\":20047,\"terminalMs\":20048,\"terminal\":{\"kind\":\"response\",\"status\":200}} initialNetwork=wifi change=- deliveredAfterChange=false"
+    },
+    {
+      "label": "summary",
+      "value": "{\"fixture\":\"fe001-v3\",\"sdk\":\"3.18.0\",\"platform\":\"devtools\",\"model\":\"iPhone 12/13 mini\",\"baseUrl\":\"http://127.0.0.1:18798\",\"passed\":4,\"total\":6,\"results\":[{\"name\":\"chunked stream\",\"pass\":true,\"detail\":\"{\\\"requestId\\\":\\\"1795939018134-1\\\",\\\"chunks\\\":6,\\\"bytes\\\":137,\\\"expectedBytes\\\":137,\\\"responseBytes\\\":0,\\\"payloadMatches\\\":true,\\\"firstMs\\\":408,\\\"lastMs\\\":2413,\\\"terminalMs\\\":2415,\\\"terminal\\\":{\\\"kind\\\":\\\"response\\\",\\\"status\\\":200}}\"},{\"name\":\"buffered control\",\"pass\":true,\"detail\":\"{\\\"requestId\\\":\\\"1795939020550-2\\\",\\\"chunks\\\":1,\\\"bytes\\\":137,\\\"expectedBytes\\\":137,\\\"responseBytes\\\":0,\\\"payloadMatches\\\":true,\\\"firstMs\\\":2406,\\\"lastMs\\\":2406,\\\"terminalMs\\\":2407,\\\"terminal\\\":{\\\"kind\\\":\\\"response\\\",\\\"status\\\":200}}\"},{\"name\":\"cancel mid-stream\",\"pass\":true,\"detail\":\"{\\\"requestId\\\":\\\"1795939022958-3\\\",\\\"chunks\\\":2,\\\"bytes\\\":44,\\\"expectedBytes\\\":456,\\\"payloadMatches\\\":false,\\\"firstMs\\\":504,\\\"lastMs\\\":1006,\\\"terminalMs\\\":1201,\\\"terminal\\\":{\\\"kind\\\":\\\"cancelled\\\"}}\"},{\"name\":\"controlled disconnect\",\"pass\":true,\"detail\":\"{\\\"requestId\\\":\\\"1795939024161-4\\\",\\\"chunks\\\":2,\\\"bytes\\\":44,\\\"expectedBytes\\\":137,\\\"payloadMatches\\\":false,\\\"firstMs\\\":406,\\\"lastMs\\\":807,\\\"terminalMs\\\":1208,\\\"terminal\\\":{\\\"kind\\\":\\\"failure\\\",\\\"reason\\\":\\\"other\\\"}}\"},{\"name\":\"background switch\",\"pass\":false,\"detail\":\"{\\\"requestId\\\":\\\"1795939025370-5\\\",\\\"chunks\\\":40,\\\"bytes\\\":916,\\\"expectedBytes\\\":916,\\\"responseBytes\\\":0,\\\"payloadMatches\\\":true,\\\"firstMs\\\":507,\\\"lastMs\\\":20051,\\\"terminalMs\\\":20053,\\\"terminal\\\":{\\\"kind\\\":\\\"response\\\",\\\"status\\\":200}} hideMs=- showMs=- deliveredAfterResume=false\"},{\"name\":\"network switch\",\"pass\":false,\"detail\":\"{\\\"requestId\\\":\\\"1795939045427-6\\\",\\\"chunks\\\":40,\\\"bytes\\\":916,\\\"expectedBytes\\\":916,\\\"responseBytes\\\":0,\\\"payloadMatches\\\":true,\\\"firstMs\\\":511,\\\"lastMs\\\":20047,\\\"terminalMs\\\":20048,\\\"terminal\\\":{\\\"kind\\\":\\\"response\\\",\\\"status\\\":200}} initialNetwork=wifi change=- deliveredAfterChange=false\"}]}"
+    },
+    {
+      "label": "results upload",
+      "value": "sent"
+    }
+  ],
+  "summary": {
+    "fixture": "fe001-v3",
+    "sdk": "3.18.0",
+    "platform": "devtools",
+    "model": "iPhone 12/13 mini",
+    "baseUrl": "http://127.0.0.1:18798",
+    "passed": 4,
+    "total": 6,
+    "results": [
+      {
+        "name": "chunked stream",
+        "pass": true,
+        "detail": "{\"requestId\":\"1795939018134-1\",\"chunks\":6,\"bytes\":137,\"expectedBytes\":137,\"responseBytes\":0,\"payloadMatches\":true,\"firstMs\":408,\"lastMs\":2413,\"terminalMs\":2415,\"terminal\":{\"kind\":\"response\",\"status\":200}}"
+      },
+      {
+        "name": "buffered control",
+        "pass": true,
+        "detail": "{\"requestId\":\"1795939020550-2\",\"chunks\":1,\"bytes\":137,\"expectedBytes\":137,\"responseBytes\":0,\"payloadMatches\":true,\"firstMs\":2406,\"lastMs\":2406,\"terminalMs\":2407,\"terminal\":{\"kind\":\"response\",\"status\":200}}"
+      },
+      {
+        "name": "cancel mid-stream",
+        "pass": true,
+        "detail": "{\"requestId\":\"1795939022958-3\",\"chunks\":2,\"bytes\":44,\"expectedBytes\":456,\"payloadMatches\":false,\"firstMs\":504,\"lastMs\":1006,\"terminalMs\":1201,\"terminal\":{\"kind\":\"cancelled\"}}"
+      },
+      {
+        "name": "controlled disconnect",
+        "pass": true,
+        "detail": "{\"requestId\":\"1795939024161-4\",\"chunks\":2,\"bytes\":44,\"expectedBytes\":137,\"payloadMatches\":false,\"firstMs\":406,\"lastMs\":807,\"terminalMs\":1208,\"terminal\":{\"kind\":\"failure\",\"reason\":\"other\"}}"
+      },
+      {
+        "name": "background switch",
+        "pass": false,
+        "detail": "{\"requestId\":\"1795939025370-5\",\"chunks\":40,\"bytes\":916,\"expectedBytes\":916,\"responseBytes\":0,\"payloadMatches\":true,\"firstMs\":507,\"lastMs\":20051,\"terminalMs\":20053,\"terminal\":{\"kind\":\"response\",\"status\":200}} hideMs=- showMs=- deliveredAfterResume=false"
+      },
+      {
+        "name": "network switch",
+        "pass": false,
+        "detail": "{\"requestId\":\"1795939045427-6\",\"chunks\":40,\"bytes\":916,\"expectedBytes\":916,\"responseBytes\":0,\"payloadMatches\":true,\"firstMs\":511,\"lastMs\":20047,\"terminalMs\":20048,\"terminal\":{\"kind\":\"response\",\"status\":200}} initialNetwork=wifi change=- deliveredAfterChange=false"
+      }
+    ]
+  },
+  "exceptionCount": 0,
+  "backgroundTransitionPerformed": false,
+  "networkTransitionPerformed": false
+}

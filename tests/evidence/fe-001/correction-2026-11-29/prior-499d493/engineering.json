@@ -1,0 +1,104 @@
+{
+  "sourceHead": "5dafc82096033070c36a47fb4a692f6da32ab41b",
+  "verificationCandidate": "96eadc5ed77995acaeb09d3e0aefb7600555a973",
+  "verificationCandidateType": "Local preflight commit with identical application and test source, six completed task bindings. The final PR head has its own separate CI and governance results.",
+  "type": "manual",
+  "result": "PASS",
+  "reference": "T024 锁定工程、合同再生和绑定验证。真机任务使用各自的现场记录与完成状态。",
+  "observedAt": "2026-11-29T07:43:04Z",
+  "environment": "独立前端 Git 检出，Node 26.13.0、Bun 1.4.4、TypeScript 5.9.3、Vitest 3.2.7、官方微信类型 5.3.1。25 个本批代码和测试文件与源码提交逐字节一致。使用已认证 GitHub API 核对目标基线和上游。",
+  "design": [
+    {
+      "unit": "FE-ENGINEERING",
+      "selector": "正式应用测试与治理自测",
+      "sha256": "e1f3824acb9e5ca308fd0f403881c4ccbc0ad12731dad08458b0a2d042257184"
+    }
+  ],
+  "operations": [
+    {
+      "action": "node --version",
+      "expected": "使用注册 Node 版本",
+      "actual": "v26.13.0"
+    },
+    {
+      "action": "bun --version",
+      "expected": "使用注册 Bun 版本",
+      "actual": "1.4.4"
+    },
+    {
+      "action": "bun install --frozen-lockfile",
+      "expected": "按 bun.lock 固定安装",
+      "actual": "退出码 0，锁文件无改动。"
+    },
+    {
+      "action": "git diff --check c707f952ed8d4a5bfcec562d414c23145ec66bdd 96eadc5ed77995acaeb09d3e0aefb7600555a973",
+      "expected": "候选差异符合 Git 格式",
+      "actual": "退出码 0。"
+    },
+    {
+      "action": "bun run authority:check --remote",
+      "expected": "上游导入权威完整且最新",
+      "actual": "实际远端 MAIN 的九个导入文件均 CURRENT。"
+    },
+    {
+      "action": "bun run contract:check --remote",
+      "expected": "同源生成合同完整且最新",
+      "actual": "生成 JSON 与 TS 两份文件均 CURRENT。"
+    },
+    {
+      "action": "bun run governance:check --remote",
+      "expected": "任务、路径、证据和源版本符合治理",
+      "actual": "真实基线下 Spec Governance PASS。"
+    },
+    {
+      "action": "bun run verify-all",
+      "expected": "完整工程编译与测试",
+      "actual": "治理测试 60/60、应用测试 145/145（7 个文件）。严格编译与按同源合同重建索引通过。"
+    },
+    {
+      "action": "在同一套脚本上对比 main 与源码候选；另用锁定编译器和独立 JSON Schema 实现逐槽验证。",
+      "expected": "原缺陷重现，候选拒绝全部指定非法调用和响应，合法对照保留。",
+      "actual": "main 放行 74 个非法调用、26 个运行时样本仅 10 个符合预期；候选 226/226 个非法调用均被拒绝、65 个合法调用保持通过、26/26 运行时样本符合预期。独立编译另核对 230 个逐行诊断和 304 个状态分支，独立响应验证遍历 71 个引用、339 个生成节点，9,583 个合法及 49,438 个非法样本均符合预期。"
+    }
+  ],
+  "defects": [],
+  "unverified": [],
+  "base": "c707f952ed8d4a5bfcec562d414c23145ec66bdd",
+  "candidateFiles": {
+    "apps/miniprogram/app.wxss": "f7f40e29fce7c8cfe1e506d0f15bfb9eaf24ca4d40c55471d924575c7a05b051",
+    "apps/miniprogram/pages/bootstrap/index.wxml": "b5e2de0968a229f5befc117eb39fb7462099e5e64860e783d427fc0d2f95dda2",
+    "apps/miniprogram/pages/bootstrap/index.wxss": "7b538a5696b3f77c7c09ca658949b944e5cd8af4214af6b5bde67a88e9c1a7cd",
+    "apps/miniprogram/probes/backend/index.ts": "9254b58f13776d1914d6b41f672c9fb51a6b8926d7630616cfea461ff0b44124",
+    "apps/miniprogram/probes/chunks/fixture.ts": "c9fda9b02138576d88e6c46ed5a10dd70c0c37f7a45105951cfaa58f1e3955a4",
+    "apps/miniprogram/probes/chunks/index.ts": "1fd3cbf106719eb31f70841d860009fd821ac8147f2ba7b1a5d107744373de83",
+    "apps/miniprogram/probes/chunks/index.wxml": "18b73fda2b46d8ae1c5a06bcafaa2a09cbe4879a7c0bdeab85e05dbc3740b2b3",
+    "apps/miniprogram/probes/chunks/stream.ts": "36da78fb4977b7195522f4ea37a165857b6b484d700189c6adbc2e170853b060",
+    "apps/miniprogram/probes/lifecycle/index.ts": "09741ac276ffb515e43d4f7e84a048a0ed63ca1a95804689fa829d2c69045990",
+    "apps/miniprogram/probes/lifecycle/index.wxml": "60d57d22227f7b2f99b3defcc5d2d21aa62a8efa419b1d48a895f064b709b9d7",
+    "apps/miniprogram/probes/runtime/index.ts": "a7dbdb71f4b7c6a2b87e4fd406fd44e507aca166632a5d6c7f4ef12106dadc39",
+    "apps/miniprogram/transport/contract-statuses.ts": "8de63b4c8cae453e99e41cd08b313c355bae06b18b17a6bca12140ad0a6c9beb",
+    "apps/miniprogram/transport/index.ts": "da731debbc3ca0b2517cb8e57ca914368665816ea6dd255ff2cd93fb3327dbaa",
+    "apps/miniprogram/transport/lifecycle.ts": "a926b1e21f33ba1d8318898648d70d3817c688a7382a76cd19fb39bc21903678",
+    "apps/miniprogram/transport/response-contract.ts": "d6548af772c88666fdc7991f23a9faa6be230146e91608d197ee134ceccd1fa3",
+    "tests/fe-001/backend-probe.test.mjs": "926c8b54def5ca7aa0595273b78c6b8d71723c07c7f54222a12a03fcabb5ed91",
+    "tests/fe-001/contract.test.mjs": "f574386dba80edabc9f863353a5e3b3ba619c413d24e90e281bb76dfdb7d796e",
+    "tests/fe-001/contract.types.ts": "800d8af7d73b401af99b89bcfac18be00d69881b466c4b7b234fab45070702fa",
+    "tests/fe-001/generate-transport-contract.mjs": "d195a2f6940f8f820cfa3649c9e89eecef794d566c7db332b62af890561bef79",
+    "tests/fe-001/lifecycle-probe.test.mjs": "a19a146e4235f59416ff5ee16b7e2926343d53137961a72d133e9aa31845d991",
+    "tests/fe-001/lifecycle.test.mjs": "0f312c9937fb6be2820b5efe21563386b89588e6627d1e176e5231272842bc78",
+    "tests/fe-001/probe-runtime-settlement.test.mjs": "4a0ed5db54f537944f12a5f9169d84773b35899303db4141cf4be2a130af642e",
+    "tests/fe-001/probe-server.mjs": "d216a75c2fde7784016335eee98ccd8763f353e85e6ab8f8913dce7c601a378f",
+    "tests/fe-001/probe.test.mjs": "f5d93c6d9f4560699a26a7380589fb1114ad12acd19d16d221a1ccfe88b098ce",
+    "tests/fe-001/transport-contract.test.mjs": "24394fa278f26a9c36dc2aea6b3c7649168797a659c6ec10a67cbcde340c87b0"
+  },
+  "artifacts": [
+    {
+      "path": "tests/evidence/fe-001/correction-2026-11-29/candidate-5dafc820/engineering-preflight.log",
+      "sha256": "3413a5ff0042de0d62bbfe250c4190d3ce5f122bdd3c9918532d76337cacd614"
+    },
+    {
+      "path": "tests/evidence/fe-001/correction-2026-11-29/candidate-5dafc820/regression.log",
+      "sha256": "ac02ad470672696f57eb05f3495a552dc94e0d8dc8e12368eda1fa950dde0b66"
+    }
+  ]
+}

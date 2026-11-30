@@ -11,24 +11,12 @@ export interface RequestOwner {
   cancel(): void;
 }
 
-export interface RequestOutcome<Data, Error> {
-  status: number;
-  data: Data | undefined;
-  error: Error | undefined;
-}
+type OwnershipFailure = { kind: 'network' } | { kind: 'timeout' } | { kind: 'cancelled' };
 
-export type OwnedResult<Data, Error> =
-  | { kind: 'data'; status: number; data: Data; error: undefined }
-  | { kind: 'http'; status: number; error: Error; data: undefined }
-  | { kind: 'network' }
-  | { kind: 'timeout' }
-  | { kind: 'cancelled' }
-  | { kind: 'invalid' };
-
-export interface RunOwnedRequestOptions<Data, Error> {
+interface RunOwnedRequestOptions<Result> {
   owner: RequestOwner;
   timeoutMs: number;
-  execute: (signal: CancellationSignal) => Promise<RequestOutcome<Data, Error>>;
+  execute: (signal: CancellationSignal) => Promise<Result>;
 }
 
 export function createRequestOwner(): RequestOwner {
@@ -63,18 +51,18 @@ export function createRequestOwner(): RequestOwner {
   };
 }
 
-export function runOwnedRequest<Data, Error>(
-  options: RunOwnedRequestOptions<Data, Error>,
-): Promise<OwnedResult<Data, Error>> {
+export function runOwnedRequest<Result>(
+  options: RunOwnedRequestOptions<Result>,
+): Promise<Result | OwnershipFailure> {
   const { owner, timeoutMs, execute } = options;
   if (!owner.active) return Promise.resolve({ kind: 'cancelled' });
 
-  return new Promise<OwnedResult<Data, Error>>((resolve) => {
+  return new Promise<Result | OwnershipFailure>((resolve) => {
     let settled = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let unsubscribe: () => void = () => {};
 
-    const finish = (result: OwnedResult<Data, Error>): void => {
+    const finish = (result: Result | OwnershipFailure): void => {
       if (settled) return;
       settled = true;
       if (timer !== undefined) clearTimeout(timer);
@@ -87,39 +75,16 @@ export function runOwnedRequest<Data, Error>(
       if (cancelled) finish({ kind: 'cancelled' });
     });
 
-    timer = setTimeout(() => {
-      finish({ kind: 'timeout' });
-      owner.cancel();
-    }, timeoutMs);
+    timer = setTimeout(() => finish({ kind: 'timeout' }), timeoutMs);
 
-    let execution: Promise<RequestOutcome<Data, Error>>;
+    let execution: Promise<Result>;
     try {
       execution = execute(owner.signal);
-    } catch (error) {
+    } catch {
       finish({ kind: 'network' });
       return;
     }
 
-    execution.then(
-      (outcome) => {
-        if (settled) return;
-        if (outcome.status >= 200 && outcome.status < 300) {
-          if (outcome.data !== undefined) {
-            finish({ kind: 'data', status: outcome.status, data: outcome.data, error: undefined });
-          } else {
-            finish({ kind: 'invalid' });
-          }
-          return;
-        }
-        if (outcome.error !== undefined) {
-          finish({ kind: 'http', status: outcome.status, error: outcome.error, data: undefined });
-          return;
-        }
-        finish({ kind: 'invalid' });
-      },
-      () => {
-        finish({ kind: 'network' });
-      },
-    );
+    execution.then(finish, () => finish({ kind: 'network' }));
   });
 }

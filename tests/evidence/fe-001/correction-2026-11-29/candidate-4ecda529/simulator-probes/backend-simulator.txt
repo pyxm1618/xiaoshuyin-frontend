@@ -1,0 +1,74 @@
+{
+  "sourceHead": "4ecda529bb062fece31c87a1160b4c8fdce5ac0f",
+  "sourceManifest": "candidate-4ecda52-source-sha256.txt",
+  "devtools": "2.02.2609250 Stable",
+  "automator": "0.12.1",
+  "device": {
+    "platform": "devtools",
+    "model": "iPhone 12/13 mini",
+    "system": "iOS 10.0.1",
+    "version": "8.0.5",
+    "SDKVersion": "3.18.0",
+    "windowWidth": 375,
+    "windowHeight": 721,
+    "screenWidth": 375,
+    "screenHeight": 812,
+    "pixelRatio": 3
+  },
+  "startedAt": "2026-11-29T07:56:27.920Z",
+  "finishedAt": "2026-11-29T07:56:36.081Z",
+  "route": "probes/backend/index",
+  "endpoint": "http://127.0.0.1:18888",
+  "screenshots": [
+    {
+      "file": "backend-simulator.png",
+      "width": 360,
+      "height": 780,
+      "sha256": "9b5ae86d5bbae3205c7289bccc52bf9d09bb2a12c5926ba3486c2ddb7f91d3a4"
+    }
+  ],
+  "lines": [
+    {
+      "label": "login with synthetic account",
+      "value": "PASS kind=data status=200 credential=issued"
+    },
+    {
+      "label": "GET /api/v1/me with credential",
+      "value": "PASS kind=data status=200 account=…f4eb53fc accountStatus=ACTIVE accountMatches=true personMatches=true"
+    },
+    {
+      "label": "GET /api/v1/me without credential",
+      "value": "PASS kind=http status=401 unauthenticated=true"
+    },
+    {
+      "label": "summary",
+      "value": "{\"sdk\":\"3.18.0\",\"platform\":\"devtools\",\"model\":\"iPhone 12/13 mini\",\"baseUrl\":\"http://127.0.0.1:18888\",\"passed\":3,\"total\":3,\"results\":[{\"name\":\"login with synthetic account\",\"pass\":true,\"detail\":\"kind=data status=200 credential=issued\"},{\"name\":\"GET /api/v1/me with credential\",\"pass\":true,\"detail\":\"kind=data status=200 account=…f4eb53fc accountStatus=ACTIVE accountMatches=true personMatches=true\"},{\"name\":\"GET /api/v1/me without credential\",\"pass\":true,\"detail\":\"kind=http status=401 unauthenticated=true\"}]}"
+    }
+  ],
+  "summary": {
+    "sdk": "3.18.0",
+    "platform": "devtools",
+    "model": "iPhone 12/13 mini",
+    "baseUrl": "http://127.0.0.1:18888",
+    "passed": 3,
+    "total": 3,
+    "results": [
+      {
+        "name": "login with synthetic account",
+        "pass": true,
+        "detail": "kind=data status=200 credential=issued"
+      },
+      {
+        "name": "GET /api/v1/me with credential",
+        "pass": true,
+        "detail": "kind=data status=200 account=…f4eb53fc accountStatus=ACTIVE accountMatches=true personMatches=true"
+      },
+      {
+        "name": "GET /api/v1/me without credential",
+        "pass": true,
+        "detail": "kind=http status=401 unauthenticated=true"
+      }
+    ]
+  },
+  "exceptionCount": 0
+}

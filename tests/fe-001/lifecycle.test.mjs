@@ -16,40 +16,17 @@ function deferred() {
 }
 
 describe('request ownership', () => {
-  test('2xx with data settles as data', async () => {
+  test('a completed execution resolves its outcome and closes the owner', async () => {
     const owner = createRequestOwner();
     const me = { account: { id: 'a' }, person: { id: 'p' } };
     await expect(
       runOwnedRequest({
         owner,
         timeoutMs: 1000,
-        execute: async () => ({ status: 200, data: me, error: undefined }),
+        execute: async () => ({ kind: 'data', status: 200, data: me, error: undefined }),
       }),
     ).resolves.toEqual({ kind: 'data', status: 200, data: me, error: undefined });
     expect(owner.active).toBe(false);
-  });
-
-  test('non-2xx with error settles as http and preserves status', async () => {
-    const owner = createRequestOwner();
-    const error = { code: 'UNAUTHENTICATED', message: 'not signed in' };
-    await expect(
-      runOwnedRequest({
-        owner,
-        timeoutMs: 1000,
-        execute: async () => ({ status: 401, data: undefined, error }),
-      }),
-    ).resolves.toEqual({ kind: 'http', status: 401, error, data: undefined });
-  });
-
-  test('2xx without data is not success', async () => {
-    const owner = createRequestOwner();
-    await expect(
-      runOwnedRequest({
-        owner,
-        timeoutMs: 1000,
-        execute: async () => ({ status: 200, data: undefined, error: undefined }),
-      }),
-    ).resolves.toEqual({ kind: 'invalid' });
   });
 
   test('rejection settles as network', async () => {
@@ -157,7 +134,7 @@ describe('request ownership', () => {
     await runOwnedRequest({
       owner,
       timeoutMs: 5000,
-      execute: async () => ({ status: 200, data: 1, error: undefined }),
+      execute: async () => ({ kind: 'data', status: 200, data: 1, error: undefined }),
     });
     expect(vi.getTimerCount()).toBe(0);
   });
@@ -182,7 +159,7 @@ describe('request ownership', () => {
       runOwnedRequest({
         owner: second,
         timeoutMs: 1000,
-        execute: async () => ({ status: 200, data: 1, error: undefined }),
+        execute: async () => ({ kind: 'data', status: 200, data: 1, error: undefined }),
       }),
     ).resolves.toEqual({ kind: 'data', status: 200, data: 1, error: undefined });
   });
