@@ -1,0 +1,982 @@
+FE-001 controlled engineering observations
+base c707f952ed8d4a5bfcec562d414c23145ec66bdd
+previous PR 0e7069786cb53b1c7e0f61a83f8ff72a7612a05b
+candidate 5dafc82096033070c36a47fb4a692f6da32ab41b
+Node 26.13.0 / Bun 1.4.4 / TypeScript 5.9.3 / Vitest 3.2.7
+
+=== Starting main, 65 valid calls and 226 omissions of required fields (expected RED) ===
+{
+  "operations": 56,
+  "positive": 65,
+  "requiredFailureCases": 226,
+  "rejectedAsRequired": 152,
+  "admittedInvalid": [
+    "loginWithWechat without options",
+    "loginWithWechat omit body",
+    "grantStaffCapability without options",
+    "grantStaffCapability omit header",
+    "grantStaffCapability omit body",
+    "revokeStaffCapability omit header",
+    "createFamily without options",
+    "createFamily omit header",
+    "createFamily omit body",
+    "createMember omit header",
+    "createMember omit body",
+    "updateMemberProfile omit header",
+    "updateMemberProfile omit body",
+    "revokeConsent omit header",
+    "createGuardianConsentRequest without options",
+    "createGuardianConsentRequest omit header",
+    "createGuardianConsentRequest omit body",
+    "grantGuardianConsent without options",
+    "grantGuardianConsent omit header",
+    "grantGuardianConsent omit body",
+    "createCase without options",
+    "createCase omit header",
+    "createCase omit body",
+    "switchPrimaryCase omit header",
+    "switchPrimaryCase omit body",
+    "createCaseMessage omit header",
+    "createCaseMessage omit body",
+    "createParticipationInvite omit body",
+    "acceptParticipationInvite omit body",
+    "declineParticipation omit body",
+    "withdrawParticipation omit body",
+    "bootstrapIdentityBinding without options",
+    "bootstrapIdentityBinding omit body",
+    "submitCandidateBindingDecision without options",
+    "submitCandidateBindingDecision omit header",
+    "submitCandidateBindingDecision omit body",
+    "getCandidateBindingStatus without options",
+    "getCandidateBindingStatus omit header",
+    "exchangeBindingSession without options",
+    "exchangeBindingSession omit header",
+    "listPendingBindings without options",
+    "listPendingBindings omit query",
+    "submitSecondPartyBindingPairingDecision without options",
+    "submitSecondPartyBindingPairingDecision omit body",
+    "startDigitalUseAssessment omit header",
+    "startDigitalUseAssessment omit body",
+    "completeDigitalUseSceneNode omit header",
+    "completeDigitalUseSceneNode omit body",
+    "createPhoneUseContractDraft omit header",
+    "createPhoneUseContractDraft omit body",
+    "updatePhoneUseContractDraft omit header",
+    "updatePhoneUseContractDraft omit body",
+    "confirmPhoneUseContractVersion omit header",
+    "confirmPhoneUseContractVersion omit body",
+    "revisePhoneUseContractVersion omit header",
+    "revisePhoneUseContractVersion omit body",
+    "reviewPhoneUseContractVersion omit header",
+    "reviewPhoneUseContractVersion omit body",
+    "createPhoneUseRoleplay omit header",
+    "createPhoneUseRoleplay omit body",
+    "addPhoneUseRoleplayTurn omit header",
+    "addPhoneUseRoleplayTurn omit body",
+    "ratePhoneUseRoleplayTurn omit header",
+    "ratePhoneUseRoleplayTurn omit body",
+    "selectPhoneUseRoleplayTurn omit header",
+    "selectPhoneUseRoleplayTurn omit body",
+    "mutateGoal omit header",
+    "mutateGoal omit body",
+    "confirmProblemFormulation omit header",
+    "confirmProblemFormulation omit body",
+    "disputeProblemFormulation omit header",
+    "disputeProblemFormulation omit body",
+    "correctProblemFormulation omit header",
+    "correctProblemFormulation omit body"
+  ],
+  "unexpectedDiagnostics": [],
+  "compilerStatus": 2
+}
+
+=== Current source, same type harness (GREEN) ===
+{
+  "operations": 56,
+  "positive": 65,
+  "requiredFailureCases": 226,
+  "rejectedAsRequired": 226,
+  "admittedInvalid": [],
+  "unexpectedDiagnostics": [],
+  "compilerStatus": 2
+}
+
+=== Starting main, 26 controlled transport results (expected RED) ===
+{
+  "tested": 26,
+  "passed": 10,
+  "results": [
+    {
+      "test": "legal JSON response",
+      "expected": "data",
+      "observed": "data",
+      "pass": true
+    },
+    {
+      "test": "legal JSON native object",
+      "expected": "data",
+      "observed": "data",
+      "pass": true
+    },
+    {
+      "test": "media case and charset",
+      "expected": "data",
+      "observed": "data",
+      "pass": true
+    },
+    {
+      "test": "missing both objects",
+      "expected": "invalid",
+      "observed": "data",
+      "pass": false
+    },
+    {
+      "test": "incomplete nested account",
+      "expected": "invalid",
+      "observed": "data",
+      "pass": false
+    },
+    {
+      "test": "numeric identifier",
+      "expected": "invalid",
+      "observed": "data",
+      "pass": false
+    },
+    {
+      "test": "invalid enum",
+      "expected": "invalid",
+      "observed": "data",
+      "pass": false
+    },
+    {
+      "test": "invalid declared date pattern",
+      "expected": "invalid",
+      "observed": "data",
+      "pass": false
+    },
+    {
+      "test": "undeclared key on closed object",
+      "expected": "invalid",
+      "observed": "data",
+      "pass": false
+    },
+    {
+      "test": "unparseable JSON",
+      "expected": "invalid",
+      "observed": "invalid",
+      "pass": true
+    },
+    {
+      "test": "JSON null",
+      "expected": "invalid",
+      "observed": "data",
+      "pass": false
+    },
+    {
+      "test": "empty 200",
+      "expected": "invalid",
+      "observed": "invalid",
+      "pass": true
+    },
+    {
+      "test": "undeclared success status",
+      "expected": "invalid",
+      "observed": "invalid",
+      "pass": true
+    },
+    {
+      "test": "text/plain on valid body",
+      "expected": "invalid",
+      "observed": "data",
+      "pass": false
+    },
+    {
+      "test": "missing media type",
+      "expected": "invalid",
+      "observed": "data",
+      "pass": false
+    },
+    {
+      "test": "legal 401",
+      "expected": "http",
+      "observed": "http",
+      "pass": true
+    },
+    {
+      "test": "legal error details",
+      "expected": "http",
+      "observed": "http",
+      "pass": true
+    },
+    {
+      "test": "401 missing message",
+      "expected": "invalid",
+      "observed": "http",
+      "pass": false
+    },
+    {
+      "test": "wrong media on 401",
+      "expected": "invalid",
+      "observed": "http",
+      "pass": false
+    },
+    {
+      "test": "legal 204 native empty string",
+      "expected": "data",
+      "observed": "invalid",
+      "pass": false
+    },
+    {
+      "test": "legal 204 absent body",
+      "expected": "data",
+      "observed": "invalid",
+      "pass": false
+    },
+    {
+      "test": "body forbidden on 204",
+      "expected": "invalid",
+      "observed": "data",
+      "pass": false
+    },
+    {
+      "test": "different operation empty collection",
+      "expected": "data",
+      "observed": "data",
+      "pass": true
+    },
+    {
+      "test": "wrong collection member shape",
+      "expected": "invalid",
+      "observed": "data",
+      "pass": false
+    },
+    {
+      "test": "native timeout",
+      "expected": "timeout",
+      "observed": "network",
+      "pass": false
+    },
+    {
+      "test": "unrelated network fail",
+      "expected": "network",
+      "observed": "network",
+      "pass": true
+    }
+  ]
+}
+
+=== Current source, same 26 results (GREEN) ===
+{
+  "tested": 26,
+  "passed": 26,
+  "results": [
+    {
+      "test": "legal JSON response",
+      "expected": "data",
+      "observed": "data",
+      "pass": true
+    },
+    {
+      "test": "legal JSON native object",
+      "expected": "data",
+      "observed": "data",
+      "pass": true
+    },
+    {
+      "test": "media case and charset",
+      "expected": "data",
+      "observed": "data",
+      "pass": true
+    },
+    {
+      "test": "missing both objects",
+      "expected": "invalid",
+      "observed": "invalid",
+      "pass": true
+    },
+    {
+      "test": "incomplete nested account",
+      "expected": "invalid",
+      "observed": "invalid",
+      "pass": true
+    },
+    {
+      "test": "numeric identifier",
+      "expected": "invalid",
+      "observed": "invalid",
+      "pass": true
+    },
+    {
+      "test": "invalid enum",
+      "expected": "invalid",
+      "observed": "invalid",
+      "pass": true
+    },
+    {
+      "test": "invalid declared date pattern",
+      "expected": "invalid",
+      "observed": "invalid",
+      "pass": true
+    },
+    {
+      "test": "undeclared key on closed object",
+      "expected": "invalid",
+      "observed": "invalid",
+      "pass": true
+    },
+    {
+      "test": "unparseable JSON",
+      "expected": "invalid",
+      "observed": "invalid",
+      "pass": true
+    },
+    {
+      "test": "JSON null",
+      "expected": "invalid",
+      "observed": "invalid",
+      "pass": true
+    },
+    {
+      "test": "empty 200",
+      "expected": "invalid",
+      "observed": "invalid",
+      "pass": true
+    },
+    {
+      "test": "undeclared success status",
+      "expected": "invalid",
+      "observed": "invalid",
+      "pass": true
+    },
+    {
+      "test": "text/plain on valid body",
+      "expected": "invalid",
+      "observed": "invalid",
+      "pass": true
+    },
+    {
+      "test": "missing media type",
+      "expected": "invalid",
+      "observed": "invalid",
+      "pass": true
+    },
+    {
+      "test": "legal 401",
+      "expected": "http",
+      "observed": "http",
+      "pass": true
+    },
+    {
+      "test": "legal error details",
+      "expected": "http",
+      "observed": "http",
+      "pass": true
+    },
+    {
+      "test": "401 missing message",
+      "expected": "invalid",
+      "observed": "invalid",
+      "pass": true
+    },
+    {
+      "test": "wrong media on 401",
+      "expected": "invalid",
+      "observed": "invalid",
+      "pass": true
+    },
+    {
+      "test": "legal 204 native empty string",
+      "expected": "data",
+      "observed": "data",
+      "pass": true
+    },
+    {
+      "test": "legal 204 absent body",
+      "expected": "data",
+      "observed": "data",
+      "pass": true
+    },
+    {
+      "test": "body forbidden on 204",
+      "expected": "invalid",
+      "observed": "invalid",
+      "pass": true
+    },
+    {
+      "test": "different operation empty collection",
+      "expected": "data",
+      "observed": "data",
+      "pass": true
+    },
+    {
+      "test": "wrong collection member shape",
+      "expected": "invalid",
+      "observed": "invalid",
+      "pass": true
+    },
+    {
+      "test": "native timeout",
+      "expected": "timeout",
+      "observed": "timeout",
+      "pass": true
+    },
+    {
+      "test": "unrelated network fail",
+      "expected": "network",
+      "observed": "network",
+      "pass": true
+    }
+  ]
+}
+
+=== Starting PR code: lifecycle probe RED ===
+
+ RUN  v3.2.7 ~/Projects/xiaoshuyin-frontend-corrections-1129
+
+ ❯ tests/fe-001/lifecycle-probe.test.mjs (5 tests | 5 failed) 140ms
+   × the page exposes native-first and local-first timeout observations 101ms
+     → expected { …(9) } to match object { …(1) }
+(9 matching properties omitted from actual)
+   × an abort callback does not stand in for an unobserved late success 10ms
+     → expected { …(9) } to match object { …(1) }
+(9 matching properties omitted from actual)
+   × reports a late native result only when its callback actually arrived 9ms
+     → expected { …(9) } to match object { …(1) }
+(9 matching properties omitted from actual)
+   × runs explicit cancellation and reports a malformed response separately from HTTP failure 10ms
+     → expected { …(9) } to match object { Object (explicit cancel) }
+(9 matching properties omitted from actual)
+   × a failed fixture setup cannot report a passing lifecycle run 9ms
+     → expected { …(9) } to match object { 'probe error': StringMatching{…} }
+(9 matching properties omitted from actual)
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/fe-001/lifecycle-probe.test.mjs > the page exposes native-first and local-first timeout observations
+AssertionError: expected { …(9) } to match object { …(1) }
+(9 matching properties omitted from actual)
+
+- Expected
++ Received
+
+  {
+-   "native timeout first": StringMatching /^PASS .*native-timeout.*settled-timeout/,
++   "owner end cancel + late success isolation": "PASS kind=cancelled ownerActive=false abort=1 lateSuccess=0 lateFail=0",
++   "results upload": "sent",
++   "single terminal settlement": "PASS kind=data success=1 fail=0 abort=0",
++   "summary": "{\"sdk\":\"test\",\"platform\":\"test\",\"model\":\"test\",\"baseUrl\":\"http://192.168.2.135:8791\",\"passed\":7,\"total\":7,\"results\":[{\"name\":\"transport data 200\",\"pass\":true,\"detail\":\"kind=data status=200 success=1 fail=0 abort=0\"},{\"name\":\"transport http 401\",\"pass\":true,\"detail\":\"kind=http status=401 code=UNAUTHENTICATED abort=0\"},{\"name\":\"transport network\",\"pass\":true,\"detail\":\"kind=network success=0 fail=1\"},{\"name\":\"transport timeout + late success isolation\",\"pass\":true,\"detail\":\"kind=timeout abort=1 lateSuccess=0 lateFail=0\"},{\"name\":\"owner end cancel + late success isolation\",\"pass\":true,\"detail\":\"kind=cancelled ownerActive=false abort=1 lateSuccess=0 lateFail=0\"},{\"name\":\"timeout + late http error isolation\",\"pass\":true,\"detail\":\"kind=timeout abort=1 lateSuccess=0 lateFail=0\"},{\"name\":\"single terminal settlement\",\"pass\":true,\"detail\":\"kind=data success=1 fail=0 abort=0\"}]}",
++   "timeout + late http error isolation": "PASS kind=timeout abort=1 lateSuccess=0 lateFail=0",
++   "transport data 200": "PASS kind=data status=200 success=1 fail=0 abort=0",
++   "transport http 401": "PASS kind=http status=401 code=UNAUTHENTICATED abort=0",
++   "transport network": "PASS kind=network success=0 fail=1",
++   "transport timeout + late success isolation": "PASS kind=timeout abort=1 lateSuccess=0 lateFail=0",
+  }
+
+ ❯ tests/fe-001/lifecycle-probe.test.mjs:76:37
+     74| test('the page exposes native-first and local-first timeout observatio…
+     75|   const lines = await run(await loadPage());
+     76|   expect(Object.fromEntries(lines)).toMatchObject({
+       |                                     ^
+     77|     'native timeout first': expect.stringMatching(/^PASS .*native-time…
+     78|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/5]⎯
+
+ FAIL  tests/fe-001/lifecycle-probe.test.mjs > an abort callback does not stand in for an unobserved late success
+AssertionError: expected { …(9) } to match object { …(1) }
+(9 matching properties omitted from actual)
+
+- Expected
++ Received
+
+  {
+-   "local timeout first": StringContaining "lateSuccess=unobserved",
++   "owner end cancel + late success isolation": "PASS kind=cancelled ownerActive=false abort=1 lateSuccess=0 lateFail=0",
++   "results upload": "sent",
++   "single terminal settlement": "PASS kind=data success=1 fail=0 abort=0",
++   "summary": "{\"sdk\":\"test\",\"platform\":\"test\",\"model\":\"test\",\"baseUrl\":\"http://192.168.2.135:8791\",\"passed\":7,\"total\":7,\"results\":[{\"name\":\"transport data 200\",\"pass\":true,\"detail\":\"kind=data status=200 success=1 fail=0 abort=0\"},{\"name\":\"transport http 401\",\"pass\":true,\"detail\":\"kind=http status=401 code=UNAUTHENTICATED abort=0\"},{\"name\":\"transport network\",\"pass\":true,\"detail\":\"kind=network success=0 fail=1\"},{\"name\":\"transport timeout + late success isolation\",\"pass\":true,\"detail\":\"kind=timeout abort=1 lateSuccess=0 lateFail=0\"},{\"name\":\"owner end cancel + late success isolation\",\"pass\":true,\"detail\":\"kind=cancelled ownerActive=false abort=1 lateSuccess=0 lateFail=0\"},{\"name\":\"timeout + late http error isolation\",\"pass\":true,\"detail\":\"kind=timeout abort=1 lateSuccess=0 lateFail=0\"},{\"name\":\"single terminal settlement\",\"pass\":true,\"detail\":\"kind=data success=1 fail=0 abort=0\"}]}",
++   "timeout + late http error isolation": "PASS kind=timeout abort=1 lateSuccess=0 lateFail=0",
++   "transport data 200": "PASS kind=data status=200 success=1 fail=0 abort=0",
++   "transport http 401": "PASS kind=http status=401 code=UNAUTHENTICATED abort=0",
++   "transport network": "PASS kind=network success=0 fail=1",
++   "transport timeout + late success isolation": "PASS kind=timeout abort=1 lateSuccess=0 lateFail=0",
+  }
+
+ ❯ tests/fe-001/lifecycle-probe.test.mjs:84:37
+     82| test('an abort callback does not stand in for an unobserved late succe…
+     83|   const lines = await run(await loadPage());
+     84|   expect(Object.fromEntries(lines)).toMatchObject({
+       |                                     ^
+     85|     'local timeout first': expect.stringContaining('lateSuccess=unobse…
+     86|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/5]⎯
+
+ FAIL  tests/fe-001/lifecycle-probe.test.mjs > reports a late native result only when its callback actually arrived
+AssertionError: expected { …(9) } to match object { …(1) }
+(9 matching properties omitted from actual)
+
+- Expected
++ Received
+
+  {
+-   "local timeout first": StringMatching /^PASS .*lateSuccess=observed.*late-native-http-200/,
++   "owner end cancel + late success isolation": "FAIL kind=cancelled ownerActive=false abort=1 lateSuccess=1 lateFail=0",
++   "results upload": "sent",
++   "single terminal settlement": "PASS kind=data success=1 fail=0 abort=0",
++   "summary": "{\"sdk\":\"test\",\"platform\":\"test\",\"model\":\"test\",\"baseUrl\":\"http://192.168.2.135:8791\",\"passed\":4,\"total\":7,\"results\":[{\"name\":\"transport data 200\",\"pass\":true,\"detail\":\"kind=data status=200 success=1 fail=0 abort=0\"},{\"name\":\"transport http 401\",\"pass\":true,\"detail\":\"kind=http status=401 code=UNAUTHENTICATED abort=0\"},{\"name\":\"transport network\",\"pass\":true,\"detail\":\"kind=network success=0 fail=1\"},{\"name\":\"transport timeout + late success isolation\",\"pass\":false,\"detail\":\"kind=timeout abort=1 lateSuccess=1 lateFail=0\"},{\"name\":\"owner end cancel + late success isolation\",\"pass\":false,\"detail\":\"kind=cancelled ownerActive=false abort=1 lateSuccess=1 lateFail=0\"},{\"name\":\"timeout + late http error isolation\",\"pass\":false,\"detail\":\"kind=timeout abort=1 lateSuccess=1 lateFail=0\"},{\"name\":\"single terminal settlement\",\"pass\":true,\"detail\":\"kind=data success=1 fail=0 abort=0\"}]}",
++   "timeout + late http error isolation": "FAIL kind=timeout abort=1 lateSuccess=1 lateFail=0",
++   "transport data 200": "PASS kind=data status=200 success=1 fail=0 abort=0",
++   "transport http 401": "PASS kind=http status=401 code=UNAUTHENTICATED abort=0",
++   "transport network": "PASS kind=network success=0 fail=1",
++   "transport timeout + late success isolation": "FAIL kind=timeout abort=1 lateSuccess=1 lateFail=0",
+  }
+
+ ❯ tests/fe-001/lifecycle-probe.test.mjs:92:37
+     90| test('reports a late native result only when its callback actually arr…
+     91|   const lines = await run(await loadPage({ lateSuccess: true }));
+     92|   expect(Object.fromEntries(lines)).toMatchObject({
+       |                                     ^
+     93|     'local timeout first': expect.stringMatching(/^PASS .*lateSuccess=…
+     94|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/5]⎯
+
+ FAIL  tests/fe-001/lifecycle-probe.test.mjs > runs explicit cancellation and reports a malformed response separately from HTTP failure
+AssertionError: expected { …(9) } to match object { Object (explicit cancel) }
+(9 matching properties omitted from actual)
+
+- Expected
++ Received
+
+  {
+-   "explicit cancel": StringMatching /^PASS .*cancel-pressed.*settled-cancelled/,
++   "owner end cancel + late success isolation": "PASS kind=cancelled ownerActive=false abort=1 lateSuccess=0 lateFail=0",
++   "results upload": "sent",
++   "single terminal settlement": "PASS kind=data success=1 fail=0 abort=0",
++   "summary": "{\"sdk\":\"test\",\"platform\":\"test\",\"model\":\"test\",\"baseUrl\":\"http://192.168.2.135:8791\",\"passed\":7,\"total\":7,\"results\":[{\"name\":\"transport data 200\",\"pass\":true,\"detail\":\"kind=data status=200 success=1 fail=0 abort=0\"},{\"name\":\"transport http 401\",\"pass\":true,\"detail\":\"kind=http status=401 code=UNAUTHENTICATED abort=0\"},{\"name\":\"transport network\",\"pass\":true,\"detail\":\"kind=network success=0 fail=1\"},{\"name\":\"transport timeout + late success isolation\",\"pass\":true,\"detail\":\"kind=timeout abort=1 lateSuccess=0 lateFail=0\"},{\"name\":\"owner end cancel + late success isolation\",\"pass\":true,\"detail\":\"kind=cancelled ownerActive=false abort=1 lateSuccess=0 lateFail=0\"},{\"name\":\"timeout + late http error isolation\",\"pass\":true,\"detail\":\"kind=timeout abort=1 lateSuccess=0 lateFail=0\"},{\"name\":\"single terminal settlement\",\"pass\":true,\"detail\":\"kind=data success=1 fail=0 abort=0\"}]}",
++   "timeout + late http error isolation": "PASS kind=timeout abort=1 lateSuccess=0 lateFail=0",
++   "transport data 200": "PASS kind=data status=200 success=1 fail=0 abort=0",
++   "transport http 401": "PASS kind=http status=401 code=UNAUTHENTICATED abort=0",
++   "transport network": "PASS kind=network success=0 fail=1",
++   "transport timeout + late success isolation": "PASS kind=timeout abort=1 lateSuccess=0 lateFail=0",
+  }
+
+ ❯ tests/fe-001/lifecycle-probe.test.mjs:100:37
+     98| test('runs explicit cancellation and reports a malformed response sepa…
+     99|   const lines = await run(await loadPage());
+    100|   expect(Object.fromEntries(lines)).toMatchObject({
+       |                                     ^
+    101|     'explicit cancel': expect.stringMatching(/^PASS .*cancel-pressed.*…
+    102|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/5]⎯
+
+ FAIL  tests/fe-001/lifecycle-probe.test.mjs > a failed fixture setup cannot report a passing lifecycle run
+AssertionError: expected { …(9) } to match object { 'probe error': StringMatching{…} }
+(9 matching properties omitted from actual)
+
+- Expected
++ Received
+
+  {
+-   "probe error": StringMatching /HTTP 500/,
++   "owner end cancel + late success isolation": "PASS kind=cancelled ownerActive=false abort=1 lateSuccess=0 lateFail=0",
++   "results upload": "sent",
++   "single terminal settlement": "PASS kind=data success=1 fail=0 abort=0",
++   "summary": "{\"sdk\":\"test\",\"platform\":\"test\",\"model\":\"test\",\"baseUrl\":\"http://192.168.2.135:8791\",\"passed\":7,\"total\":7,\"results\":[{\"name\":\"transport data 200\",\"pass\":true,\"detail\":\"kind=data status=200 success=1 fail=0 abort=0\"},{\"name\":\"transport http 401\",\"pass\":true,\"detail\":\"kind=http status=401 code=UNAUTHENTICATED abort=0\"},{\"name\":\"transport network\",\"pass\":true,\"detail\":\"kind=network success=0 fail=1\"},{\"name\":\"transport timeout + late success isolation\",\"pass\":true,\"detail\":\"kind=timeout abort=1 lateSuccess=0 lateFail=0\"},{\"name\":\"owner end cancel + late success isolation\",\"pass\":true,\"detail\":\"kind=cancelled ownerActive=false abort=1 lateSuccess=0 lateFail=0\"},{\"name\":\"timeout + late http error isolation\",\"pass\":true,\"detail\":\"kind=timeout abort=1 lateSuccess=0 lateFail=0\"},{\"name\":\"single terminal settlement\",\"pass\":true,\"detail\":\"kind=data success=1 fail=0 abort=0\"}]}",
++   "timeout + late http error isolation": "PASS kind=timeout abort=1 lateSuccess=0 lateFail=0",
++   "transport data 200": "PASS kind=data status=200 success=1 fail=0 abort=0",
++   "transport http 401": "PASS kind=http status=401 code=UNAUTHENTICATED abort=0",
++   "transport network": "PASS kind=network success=0 fail=1",
++   "transport timeout + late success isolation": "PASS kind=timeout abort=1 lateSuccess=0 lateFail=0",
+  }
+
+ ❯ tests/fe-001/lifecycle-probe.test.mjs:109:37
+    107| test('a failed fixture setup cannot report a passing lifecycle run', a…
+    108|   const lines = await run(await loadPage({ badControl: true }));
+    109|   expect(Object.fromEntries(lines)).toMatchObject({ 'probe error': exp…
+       |                                     ^
+    110|   const summary = JSON.parse(lines.get('summary'));
+    111|   expect(summary.total).toBeGreaterThan(0);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/5]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  5 failed (5)
+   Start at  15:25:24
+   Duration  378ms (transform 94ms, setup 0ms, collect 12ms, tests 140ms, environment 0ms, prepare 62ms)
+
+=== Abort acknowledgement vs a subsequent failure RED ===
+
+ RUN  v3.2.7 ~/Projects/xiaoshuyin-frontend-corrections-1129
+
+ ❯ tests/fe-001/lifecycle-probe.test.mjs (7 tests | 1 failed) 396ms
+   ✓ the page exposes native-first and local-first timeout observations 220ms
+   × an abort callback does not stand in for an unobserved late success 43ms
+     → expected 'PASS kind=timeout lateSuccess=unobser…' to contain 'lateFail=unobserved'
+   ✓ reports a late native result only when its callback actually arrived 25ms
+   ✓ runs explicit cancellation and reports a malformed response separately from HTTP failure 34ms
+   ✓ a failed fixture setup cannot report a passing lifecycle run 37ms
+   ✓ records a real late failure separately from the native abort acknowledgement 20ms
+   ✓ explicit cancellation cannot pass if the cancel action was never invoked 16ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/fe-001/lifecycle-probe.test.mjs > an abort callback does not stand in for an unobserved late success
+AssertionError: expected 'PASS kind=timeout lateSuccess=unobser…' to contain 'lateFail=unobserved'
+
+Expected: "lateFail=unobserved"
+Received: "PASS kind=timeout lateSuccess=unobserved lateFail=observed events=0ms:request-started,700ms:abort-requested,700ms:late-native-abort,700ms:native-complete,700ms:settled-timeout"
+
+ ❯ tests/fe-001/lifecycle-probe.test.mjs:89:44
+     87|   });
+     88|   expect(lines.get('owner invalidation')).toContain('lateSuccess=unobs…
+     89|   expect(lines.get('local timeout first')).toContain('lateFail=unobser…
+       |                                            ^
+     90|   expect(lines.get('local timeout first')).toContain('abortCallback=ob…
+     91|   const summary = JSON.parse(lines.get('summary'));
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 6 passed (7)
+   Start at  15:27:34
+   Duration  921ms (transform 180ms, setup 0ms, collect 19ms, tests 396ms, environment 0ms, prepare 78ms)
+
+=== Lifecycle tests after corrections ===
+
+ RUN  v3.2.7 ~/Projects/xiaoshuyin-frontend-corrections-1129
+
+ ✓ tests/fe-001/lifecycle-probe.test.mjs (7 tests) 1226ms
+   ✓ the page exposes native-first and local-first timeout observations  469ms
+
+ Test Files  1 passed (1)
+      Tests  7 passed (7)
+   Start at  15:27:55
+   Duration  3.50s (transform 477ms, setup 0ms, collect 176ms, tests 1.23s, environment 0ms, prepare 738ms)
+
+=== Starting native probe regressions RED ===
+
+ RUN  v3.2.7 ~/Projects/xiaoshuyin-frontend-corrections-1129
+
+ ❯ tests/fe-001/probe-runtime-settlement.test.mjs (10 tests | 4 failed) 138ms
+   ✓ probe settlement guard > the first terminal is accepted and there is exactly one settlement 3ms
+   ✓ probe settlement guard > a late success after a settled success cannot alter the settled result 1ms
+   ✓ probe settlement guard > a late failure after a settled success cannot alter the settled result 0ms
+   ✓ probe settlement guard > a late success after a settled failure cannot alter the settled result 0ms
+   ✓ probe settlement guard > repeated terminal callbacks keep a single settlement and record every late terminal 0ms
+   × native HTTP engineering page > does not misclassify timeout as a network failure 36ms
+     → expected true to be false // Object.is equality
+   × native HTTP engineering page > does not misclassify abort as a network failure 78ms
+     → expected true to be false // Object.is equality
+   × native HTTP engineering page > does not misclassify net::ERR_UNSAFE_PORT as a network failure 9ms
+     → expected true to be false // Object.is equality
+   ✓ native HTTP engineering page > accepts a genuine connection failure 4ms
+   × native HTTP engineering page > a second raw terminal callback is counted even when it is failure 4ms
+     → expected true to be false // Object.is equality
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/fe-001/probe-runtime-settlement.test.mjs > native HTTP engineering page > does not misclassify timeout as a network failure
+ FAIL  tests/fe-001/probe-runtime-settlement.test.mjs > native HTTP engineering page > does not misclassify abort as a network failure
+ FAIL  tests/fe-001/probe-runtime-settlement.test.mjs > native HTTP engineering page > does not misclassify net::ERR_UNSAFE_PORT as a network failure
+AssertionError: expected true to be false // Object.is equality
+
+- Expected
++ Received
+
+- false
++ true
+
+ ❯ tests/fe-001/probe-runtime-settlement.test.mjs:97:40
+     95|   test.each(['timeout', 'abort', 'net::ERR_UNSAFE_PORT'])('does not mi…
+     96|     const cases = await runNativeFailureCases({ failure });
+     97|     expect(cases.get('network error')).toBe(false);
+       |                                        ^
+     98|   });
+     99|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/4]⎯
+
+ FAIL  tests/fe-001/probe-runtime-settlement.test.mjs > native HTTP engineering page > a second raw terminal callback is counted even when it is failure
+AssertionError: expected true to be false // Object.is equality
+
+- Expected
++ Received
+
+- false
++ true
+
+ ❯ tests/fe-001/probe-runtime-settlement.test.mjs:108:44
+    106|   test('a second raw terminal callback is counted even when it is fail…
+    107|     const cases = await runNativeFailureCases({ duplicateFail: true });
+    108|     expect(cases.get('single settlement')).toBe(false);
+       |                                            ^
+    109|   });
+    110| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/4]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  4 failed | 6 passed (10)
+   Start at  15:30:00
+   Duration  560ms (transform 90ms, setup 0ms, collect 43ms, tests 138ms, environment 0ms, prepare 87ms)
+
+=== Native and lifecycle probe regressions GREEN ===
+
+ RUN  v3.2.7 ~/Projects/xiaoshuyin-frontend-corrections-1129
+
+ ✓ tests/fe-001/probe-runtime-settlement.test.mjs (10 tests) 29ms
+ ✓ tests/fe-001/lifecycle-probe.test.mjs (7 tests) 429ms
+   ✓ the page exposes native-first and local-first timeout observations  314ms
+
+ Test Files  2 passed (2)
+      Tests  17 passed (17)
+   Start at  15:30:28
+   Duration  769ms (transform 584ms, setup 0ms, collect 289ms, tests 459ms, environment 0ms, prepare 189ms)
+
+=== Controlled source TCP and malformed JSON observations ===
+GET /disconnect closes the real local connection before an HTTP response
+GET /api/v1/me in disconnect mode closes the connection before an HTTP response
+GET /api/v1/me in invalid mode produces a real malformed 200 response
+
+=== Starting PR code: media / date-time RED ===
+
+ RUN  v3.2.7 ~/Projects/xiaoshuyin-frontend-corrections-1129
+
+ ❯ tests/fe-001/transport-contract.test.mjs (32 tests | 7 failed | 21 skipped) 10ms
+   ↓ every declared response preserves the full reachable OpenAPI schema and rejects the wrong media
+   ↓ generation fails on newly unsupported response schema keywords and media
+   ↓ generation rejects unrecognized formats, unresolved references and absent JSON schemas
+   ↓ an array response validates each record and cannot stand in for another operation
+   ↓ enforces the declared union branches at /api/v1/cases/{id} 404
+   ↓ enforces the declared union branches at /api/v1/cases/{id}/scene 401
+   ↓ a contentless response rejects present body " "
+   ↓ a contentless response rejects present body "\n"
+   ↓ a contentless response rejects present body "null"
+   ↓ a contentless response rejects present body "{}"
+   ↓ a contentless response rejects present body null
+   × rejects a malformed Content-Type for a declared JSON error "application/json; charset=utf-8, text/plain" 6ms
+     → expected { kind: 'http', status: 401, …(2) } to deeply equal { kind: 'invalid' }
+   × rejects a malformed Content-Type for a declared JSON error "application/json; =broken" 1ms
+     → expected { kind: 'http', status: 401, …(2) } to deeply equal { kind: 'invalid' }
+   × rejects a malformed Content-Type for a declared JSON error "application/json; charset=\"utf-8" 0ms
+     → expected { kind: 'http', status: 401, …(2) } to deeply equal { kind: 'invalid' }
+   × rejects a malformed Content-Type for a declared JSON error "application/json; charset=utf-8\n" 0ms
+     → expected { kind: 'http', status: 401, …(2) } to deeply equal { kind: 'invalid' }
+   ✓ accepts mixed case and quoted media parameters containing delimiters and escaped quotes 0ms
+   ✓ validates Goal confirmation date-time 2016-12-31T23:59:60Z at the UTC leap-second boundary 0ms
+   ✓ validates Goal confirmation date-time 2017-01-01T07:59:60.2+08:00 at the UTC leap-second boundary 0ms
+   ✓ validates Goal confirmation date-time 2026-11-29T09:02:59+08:00 at the UTC leap-second boundary 0ms
+   × validates Goal confirmation date-time 2026-11-29T01:02:60Z at the UTC leap-second boundary 1ms
+     → expected 'data' to be 'invalid' // Object.is equality
+   × validates Goal confirmation date-time 2016-12-30T23:59:60Z at the UTC leap-second boundary 0ms
+     → expected 'data' to be 'invalid' // Object.is equality
+   × validates Goal confirmation date-time 2017-01-01T08:59:60+08:00 at the UTC leap-second boundary 0ms
+     → expected 'data' to be 'invalid' // Object.is equality
+   ↓ synchronized entry and compliance responses > service entry requires both unavailable statuses and their documented reasons
+   ↓ synchronized entry and compliance responses > consent list requires the bounded consent administration recovery payload
+   ↓ synchronized entry and compliance responses > notice list requires the five added fields and rejects obsolete and unknown fields
+   ↓ synchronized entry and compliance responses > /api/v1/service-entry get 500 returns the validated Error body (INTERNAL_ERROR)
+   ↓ synchronized entry and compliance responses > /api/v1/auth/wechat post 401 returns the validated Error body (UNAUTHENTICATED)
+   ↓ synchronized entry and compliance responses > /api/v1/auth/wechat post 401 returns the validated Error body (WECHAT_AUTH_FAILED)
+   ↓ synchronized entry and compliance responses > /api/v1/auth/wechat post 500 returns the validated Error body (INTERNAL_ERROR)
+   ↓ synchronized entry and compliance responses > /api/v1/auth/wechat post 503 returns the validated Error body (DEPENDENCY_UNAVAILABLE)
+   ↓ synchronized entry and compliance responses > /api/v1/consents get 500 returns the validated Error body (INTERNAL_ERROR)
+   ↓ synchronized entry and compliance responses > /api/v1/compliance/notices get 500 returns the validated Error body (INTERNAL_ERROR)
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 7 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/fe-001/transport-contract.test.mjs > rejects a malformed Content-Type for a declared JSON error "application/json; charset=utf-8, text/plain"
+ FAIL  tests/fe-001/transport-contract.test.mjs > rejects a malformed Content-Type for a declared JSON error "application/json; =broken"
+ FAIL  tests/fe-001/transport-contract.test.mjs > rejects a malformed Content-Type for a declared JSON error "application/json; charset=\"utf-8"
+ FAIL  tests/fe-001/transport-contract.test.mjs > rejects a malformed Content-Type for a declared JSON error "application/json; charset=utf-8\n"
+AssertionError: expected { kind: 'http', status: 401, …(2) } to deeply equal { kind: 'invalid' }
+
+- Expected
++ Received
+
+  {
+-   "kind": "invalid",
++   "data": undefined,
++   "error": {
++     "code": "UNAUTHENTICATED",
++     "message": "synthetic",
++   },
++   "kind": "http",
++   "status": 401,
+  }
+
+ ❯ tests/fe-001/transport-contract.test.mjs:130:6
+    128|   const body = JSON.stringify({ code: 'UNAUTHENTICATED', message: 'syn…
+    129|   expect(decodeResponse('/api/v1/me', 'get', 401, body, { 'Content-Typ…
+    130|     .toEqual({ kind: 'invalid' });
+       |      ^
+    131| });
+    132|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/7]⎯
+
+ FAIL  tests/fe-001/transport-contract.test.mjs > validates Goal confirmation date-time 2026-11-29T01:02:60Z at the UTC leap-second boundary
+ FAIL  tests/fe-001/transport-contract.test.mjs > validates Goal confirmation date-time 2016-12-30T23:59:60Z at the UTC leap-second boundary
+ FAIL  tests/fe-001/transport-contract.test.mjs > validates Goal confirmation date-time 2017-01-01T08:59:60+08:00 at the UTC leap-second boundary
+AssertionError: expected 'data' to be 'invalid' // Object.is equality
+
+Expected: "invalid"
+Received: "data"
+
+ ❯ tests/fe-001/transport-contract.test.mjs:159:87
+    157|   });
+    158|   const headers = { 'Content-Type': 'application/json' };
+    159|   expect(decodeResponse('/api/v1/cases/{id}/goals', 'post', 200, body,…
+       |                                                                                       ^
+    160| });
+    161|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/7]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  7 failed | 4 passed | 21 skipped (32)
+   Start at  15:26:42
+   Duration  543ms (transform 114ms, setup 0ms, collect 118ms, tests 10ms, environment 0ms, prepare 93ms)
+
+=== Intermediate month-end check: known non-leap dates RED ===
+
+ RUN  v3.2.7 ~/Projects/xiaoshuyin-frontend-corrections-1129
+
+ ❯ tests/fe-001/transport-contract.test.mjs (35 tests | 2 failed | 26 skipped) 11ms
+   ↓ every declared response preserves the full reachable OpenAPI schema and rejects the wrong media
+   ↓ generation fails on newly unsupported response schema keywords and media
+   ↓ generation rejects unrecognized formats, unresolved references and absent JSON schemas
+   ↓ an array response validates each record and cannot stand in for another operation
+   ↓ enforces the declared union branches at /api/v1/cases/{id} 404
+   ↓ enforces the declared union branches at /api/v1/cases/{id}/scene 401
+   ↓ a contentless response rejects present body " "
+   ↓ a contentless response rejects present body "\n"
+   ↓ a contentless response rejects present body "null"
+   ↓ a contentless response rejects present body "{}"
+   ↓ a contentless response rejects present body null
+   ↓ rejects a malformed Content-Type for a declared JSON error "application/json; charset=utf-8, text/plain"
+   ↓ rejects a malformed Content-Type for a declared JSON error "application/json; =broken"
+   ↓ rejects a malformed Content-Type for a declared JSON error "application/json; charset=\"utf-8"
+   ↓ rejects a malformed Content-Type for a declared JSON error "application/json; charset=utf-8\n"
+   ↓ accepts mixed case and quoted media parameters containing delimiters and escaped quotes
+   ✓ validates Goal confirmation date-time 1972-06-30T15:59:60-08:00 at the UTC leap-second boundary 1ms
+   ✓ validates Goal confirmation date-time 2016-12-31T23:59:60Z at the UTC leap-second boundary 1ms
+   ✓ validates Goal confirmation date-time 2017-01-01T07:59:60.2+08:00 at the UTC leap-second boundary 0ms
+   ✓ validates Goal confirmation date-time 2026-11-29T09:02:59+08:00 at the UTC leap-second boundary 0ms
+   ✓ validates Goal confirmation date-time 2026-11-29T01:02:60Z at the UTC leap-second boundary 0ms
+   ✓ validates Goal confirmation date-time 2016-12-30T23:59:60Z at the UTC leap-second boundary 0ms
+   ✓ validates Goal confirmation date-time 2017-01-01T08:59:60+08:00 at the UTC leap-second boundary 0ms
+   × validates Goal confirmation date-time 2015-12-31T23:59:60Z at the UTC leap-second boundary 7ms
+     → expected 'data' to be 'invalid' // Object.is equality
+   × validates Goal confirmation date-time 2020-11-30T23:59:60Z at the UTC leap-second boundary 0ms
+     → expected 'data' to be 'invalid' // Object.is equality
+   ↓ synchronized entry and compliance responses > service entry requires both unavailable statuses and their documented reasons
+   ↓ synchronized entry and compliance responses > consent list requires the bounded consent administration recovery payload
+   ↓ synchronized entry and compliance responses > notice list requires the five added fields and rejects obsolete and unknown fields
+   ↓ synchronized entry and compliance responses > /api/v1/service-entry get 500 returns the validated Error body (INTERNAL_ERROR)
+   ↓ synchronized entry and compliance responses > /api/v1/auth/wechat post 401 returns the validated Error body (UNAUTHENTICATED)
+   ↓ synchronized entry and compliance responses > /api/v1/auth/wechat post 401 returns the validated Error body (WECHAT_AUTH_FAILED)
+   ↓ synchronized entry and compliance responses > /api/v1/auth/wechat post 500 returns the validated Error body (INTERNAL_ERROR)
+   ↓ synchronized entry and compliance responses > /api/v1/auth/wechat post 503 returns the validated Error body (DEPENDENCY_UNAVAILABLE)
+   ↓ synchronized entry and compliance responses > /api/v1/consents get 500 returns the validated Error body (INTERNAL_ERROR)
+   ↓ synchronized entry and compliance responses > /api/v1/compliance/notices get 500 returns the validated Error body (INTERNAL_ERROR)
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/fe-001/transport-contract.test.mjs > validates Goal confirmation date-time 2015-12-31T23:59:60Z at the UTC leap-second boundary
+ FAIL  tests/fe-001/transport-contract.test.mjs > validates Goal confirmation date-time 2020-11-30T23:59:60Z at the UTC leap-second boundary
+AssertionError: expected 'data' to be 'invalid' // Object.is equality
+
+Expected: "invalid"
+Received: "data"
+
+ ❯ tests/fe-001/transport-contract.test.mjs:162:87
+    160|   });
+    161|   const headers = { 'Content-Type': 'application/json' };
+    162|   expect(decodeResponse('/api/v1/cases/{id}/goals', 'post', 200, body,…
+       |                                                                                       ^
+    163| });
+    164|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 7 passed | 26 skipped (35)
+   Start at  15:30:00
+   Duration  480ms (transform 130ms, setup 0ms, collect 141ms, tests 11ms, environment 0ms, prepare 136ms)
+
+=== Current source: positive leap dates compared to IERS list ===
+Verified all 27 leap dates against IANA/IERS independent machine-readable list.
+
+=== Independent locked compiler, schema-derived cases ===
+{"positives":56,"statuses":304,"negativeCases":230,"diagnostics":230}
+
+=== Independent JSON Schema Draft 2020-12, current source, status-by-status ===
+{
+  "counts": {
+    "paths": 55,
+    "operations": 56,
+    "json": 303,
+    "noBody": 1,
+    "validCases": 9583,
+    "invalidCases": 49438
+  },
+  "distinctResponseRefs": 71,
+  "usedRuntimeNodes": 339,
+  "allRuntimeNodes": 339,
+  "keywords": [
+    "additionalProperties",
+    "allOf",
+    "anyOf",
+    "const",
+    "enum",
+    "format",
+    "items",
+    "maxItems",
+    "maxLength",
+    "maximum",
+    "minItems",
+    "minLength",
+    "minimum",
+    "nullable",
+    "oneOf",
+    "pattern",
+    "properties",
+    "propertyNames",
+    "required",
+    "type",
+    "uniqueItems"
+  ],
+  "noWitness": [],
+  "errors": [],
+  "errorCount": 0
+}
+
+=== Current source TypeScript and Vitest ===
+$ node ./node_modules/typescript/bin/tsc --project tsconfig.json --noEmit
+$ vitest run tests/fe-001
+
+ RUN  v3.2.7 ~/Projects/xiaoshuyin-frontend-corrections-1129
+
+ ✓ tests/fe-001/lifecycle.test.mjs (11 tests) 32ms
+ ✓ tests/fe-001/probe-runtime-settlement.test.mjs (10 tests) 44ms
+ ✓ tests/fe-001/probe.test.mjs (32 tests) 15ms
+ ✓ tests/fe-001/backend-probe.test.mjs (13 tests) 280ms
+ ✓ tests/fe-001/transport-contract.test.mjs (35 tests) 285ms
+ ✓ tests/fe-001/lifecycle-probe.test.mjs (7 tests) 487ms
+ ✓ tests/fe-001/contract.test.mjs (37 tests) 4338ms
+   ✓ typed transport contract > contract and path parameter fixtures compile under the frozen strict options  3118ms
+   ✓ typed transport contract > every @ts-expect-error directive is meaningful  1159ms
+
+ Test Files  7 passed (7)
+      Tests  145 passed (145)
+   Start at  15:31:10
+   Duration  5.51s (transform 531ms, setup 0ms, collect 1.62s, tests 5.48s, environment 1ms, prepare 642ms)

@@ -2,7 +2,7 @@
 
 使用官方 Spec Kit 1.2.1 的 sequential 编号和 `fe-` slug，例如 `001-fe-example` 对应 FE-001。以 CLI 生成的路径为准，使用 `SPECIFY_FEATURE_DIRECTORY` 选择当前目录。正式流程及人员隔离见工程验收规范。单独获审的 PR 将允许路径登记在 `.specify/implementation-ownership.json`，使用文件或以斜杠结尾的目录前缀，最长匹配，所有者为 feature 目录名数组。
 
-已合入的 [FE-001](001-fe-wechat-runtime-transport/spec.md) 是工程 Slice，包含原生小程序入口、通信层、技术探针及 [14 项已勾选任务](001-fe-wechat-runtime-transport/tasks.md)。原实现 PR 的观察记录保存在 Git 历史和 [`tests/evidence/fe-001/`](../tests/evidence/fe-001/)。家庭业务 Slice 仍按下文和工程规范准入。
+[FE-001](001-fe-wechat-runtime-transport/spec.md) 已交付原生小程序入口、通信层及技术探针。历史 T001–T014 与 A 批 T015–T022、T024 已合入，合计 [23/24 项](001-fe-wechat-runtime-transport/tasks.md)。T023 为 DEFERRED / EXTERNAL DEPENDENCY PENDING，仍须真实切网验收。原实现 PR 的观察记录保存在 Git 历史和 [`tests/evidence/fe-001/`](../tests/evidence/fe-001/)。家庭业务 Slice 仍按下文和工程规范准入。
 
 - `spec.md` 含 `**Slice**: FE-NNN` 与 `**Kind**: BUSINESS|ENGINEERING`。在 Upstream Traceability 下以 `[AUTH:V1-TECHNICAL] V1-C36` 形式逐行引用实际源标识或标题。Authority Unit ID 由 registry 给出。BUSINESS Slice 至少引用一个 upstream canonical product/technical selector（例如 Uxx、V1-Cxx、V1-Dxx、Axxxx、010xx）；Frontend Experience Authority 可以补充，但不能成为业务行为的唯一依据。ENGINEERING 不能豁免业务追溯。所有 Spec 必须声明 `**Business Semantics**: NONE|CHANGED`，并在 `## Business Semantics Assessment` 说明实际范围。BUSINESS 必须为 CHANGED；ENGINEERING 若新增或改变用户可观察业务语义也须 CHANGED。CHANGED 同时引用 V1-PRODUCT canonical requirement 和 V1-TECHNICAL 的 `Phase N：原文标题`（N=1–6），在 `## Backend and Contract Dependencies` 登记后端依赖和 `[CONTRACT] METHOD /真实路径`，缺失时写 `[CONTRACT] GAP: 原因及阻断`。NONE 使用 `**Phase**: NOT APPLICABLE` 并解释工程依据。静态脚本只核覆盖和一致性；Audit 1 / Audit 2 必须检查谎报 NONE 或 ENGINEERING。
 - `plan.md` 包含范围、以 `[ALLOW] path` / `[FORBID] path` 逐行记录的允许/禁止路径、依赖、适用验证和 STOP 条件；Checklist 与 Analyze evidence 交 Audit 1。

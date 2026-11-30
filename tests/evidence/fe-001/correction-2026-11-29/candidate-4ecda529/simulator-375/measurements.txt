@@ -1,0 +1,533 @@
+{
+  "environment": "WeChat DevTools Simulator",
+  "devtools": "2.02.2609250 Stable",
+  "electronBundleVersion": "36.6.0",
+  "automatorVersion": "0.12.1",
+  "commit": "4ecda529bb062fece31c87a1160b4c8fdce5ac0f",
+  "project": "/private/tmp/xsy-runtime-recheck.C3neiC/candidate-4ecda52",
+  "startedAt": "2026-11-29T07:54:19.138Z",
+  "routes": [
+    {
+      "path": "pages/bootstrap/index",
+      "entry": "reLaunch",
+      "inputs": [
+        {
+          "file": "apps/miniprogram/pages/bootstrap/index.wxml",
+          "sha256": "b5e2de0968a229f5befc117eb39fb7462099e5e64860e783d427fc0d2f95dda2"
+        },
+        {
+          "file": "apps/miniprogram/pages/bootstrap/index.wxss",
+          "sha256": "7b538a5696b3f77c7c09ca658949b944e5cd8af4214af6b5bde67a88e9c1a7cd"
+        },
+        {
+          "file": "apps/miniprogram/pages/bootstrap/index.ts",
+          "sha256": "0608494252b5cdd2d48f5dc87f6b528afe222f4297d4187a3d1df8b5d3d7ddd2"
+        }
+      ],
+      "nodes": [
+        {
+          "selector": ".bootstrap-page",
+          "left": 0,
+          "top": 0,
+          "width": 375,
+          "height": 261,
+          "right": 375,
+          "inside": true
+        },
+        {
+          "selector": ".bootstrap",
+          "left": 16,
+          "top": 16,
+          "width": 343,
+          "height": 22.5,
+          "right": 359,
+          "inside": true
+        },
+        {
+          "selector": ".bootstrap-sdk",
+          "left": 16,
+          "top": 38.5,
+          "width": 343,
+          "height": 22.5,
+          "right": 359,
+          "inside": true
+        },
+        {
+          "selector": ".bootstrap-probe",
+          "left": 16,
+          "top": 61,
+          "width": 343,
+          "height": 46,
+          "right": 359,
+          "inside": true
+        },
+        {
+          "selector": ".bootstrap-probe",
+          "left": 16,
+          "top": 107,
+          "width": 343,
+          "height": 46,
+          "right": 359,
+          "inside": true
+        },
+        {
+          "selector": ".bootstrap-probe",
+          "left": 16,
+          "top": 153,
+          "width": 343,
+          "height": 46,
+          "right": 359,
+          "inside": true
+        },
+        {
+          "selector": ".bootstrap-probe",
+          "left": 16,
+          "top": 199,
+          "width": 343,
+          "height": 46,
+          "right": 359,
+          "inside": true
+        }
+      ],
+      "screenshot": {
+        "file": "bootstrap-375.png",
+        "width": 360,
+        "height": 780,
+        "sha256": "36abf1ca9ba39fb289c4ef7d43309000a453cba28f796a857eef77d9e82f3206"
+      }
+    },
+    {
+      "path": "probes/runtime/index",
+      "entry": "runtime probe",
+      "inputs": [
+        {
+          "file": "apps/miniprogram/probes/runtime/index.wxml",
+          "sha256": "f9e31920b23d30881d9ef73edf5ef0c4fd393b8ac80b7a6dcd4a683ae2e2245c"
+        },
+        {
+          "file": "apps/miniprogram/probes/runtime/index.wxss",
+          "sha256": "bc95fb08cc0f3708932feb266d3f88281ecc8b18ff6483190766bdfa6d860429"
+        },
+        {
+          "file": "apps/miniprogram/probes/runtime/index.ts",
+          "sha256": "ca4dfba9b619f8bac22019d48039305a933e7bc55b9438534e2f495773c8703d"
+        }
+      ],
+      "nodes": [
+        {
+          "selector": ".probe",
+          "left": 16,
+          "top": 16,
+          "width": 343,
+          "height": 276.8984375,
+          "right": 359,
+          "inside": true
+        },
+        {
+          "selector": ".probe-title",
+          "left": 28,
+          "top": 28,
+          "width": 319,
+          "height": 22.5,
+          "right": 347,
+          "inside": true
+        },
+        {
+          "selector": ".probe-input",
+          "left": 28,
+          "top": 58.5,
+          "width": 319,
+          "height": 22.3984375,
+          "right": 347,
+          "inside": true
+        },
+        {
+          "selector": ".probe-run",
+          "buttonText": "run probe",
+          "left": 28,
+          "top": 88.8984375,
+          "width": 319,
+          "height": 46,
+          "right": 347,
+          "inside": true
+        },
+        {
+          "selector": ".probe-line",
+          "left": 28,
+          "top": 142.8984375,
+          "width": 319,
+          "height": 132,
+          "right": 347,
+          "inside": true
+        },
+        {
+          "selector": ".probe-label",
+          "left": 28,
+          "top": 142.8984375,
+          "width": 319,
+          "height": 16.5,
+          "right": 347,
+          "inside": true
+        },
+        {
+          "selector": ".probe-value",
+          "left": 28,
+          "top": 159.3984375,
+          "width": 319,
+          "height": 115.5,
+          "right": 347,
+          "inside": true
+        }
+      ],
+      "longText": {
+        "expectedLength": 348,
+        "displayedLength": 348,
+        "exactMatch": true,
+        "measuredHeight": 115.5,
+        "renderedAtLeastTwoLines": true
+      },
+      "screenshot": {
+        "file": "runtime-375.png",
+        "width": 360,
+        "height": 780,
+        "sha256": "f5353ad00640f801d28659f9c80253718f46b340418117f1229dc1e0cab18f3d"
+      }
+    },
+    {
+      "path": "probes/lifecycle/index",
+      "entry": "lifecycle probe",
+      "inputs": [
+        {
+          "file": "apps/miniprogram/probes/lifecycle/index.wxml",
+          "sha256": "60d57d22227f7b2f99b3defcc5d2d21aa62a8efa419b1d48a895f064b709b9d7"
+        },
+        {
+          "file": "apps/miniprogram/probes/lifecycle/index.wxss",
+          "sha256": "bc95fb08cc0f3708932feb266d3f88281ecc8b18ff6483190766bdfa6d860429"
+        },
+        {
+          "file": "apps/miniprogram/probes/lifecycle/index.ts",
+          "sha256": "09741ac276ffb515e43d4f7e84a048a0ed63ca1a95804689fa829d2c69045990"
+        }
+      ],
+      "nodes": [
+        {
+          "selector": ".probe",
+          "left": 16,
+          "top": 16,
+          "width": 343,
+          "height": 330.8984375,
+          "right": 359,
+          "inside": true
+        },
+        {
+          "selector": ".probe-title",
+          "left": 28,
+          "top": 28,
+          "width": 319,
+          "height": 22.5,
+          "right": 347,
+          "inside": true
+        },
+        {
+          "selector": ".probe-input",
+          "left": 28,
+          "top": 58.5,
+          "width": 319,
+          "height": 22.3984375,
+          "right": 347,
+          "inside": true
+        },
+        {
+          "selector": ".probe-run",
+          "buttonText": "running",
+          "left": 28,
+          "top": 88.8984375,
+          "width": 319,
+          "height": 46,
+          "right": 347,
+          "inside": true
+        },
+        {
+          "selector": ".probe-run",
+          "buttonText": "Cancel active request",
+          "left": 28,
+          "top": 142.8984375,
+          "width": 319,
+          "height": 46,
+          "right": 347,
+          "inside": true
+        },
+        {
+          "selector": ".probe-line",
+          "left": 28,
+          "top": 196.8984375,
+          "width": 319,
+          "height": 132,
+          "right": 347,
+          "inside": true
+        },
+        {
+          "selector": ".probe-label",
+          "left": 28,
+          "top": 196.8984375,
+          "width": 319,
+          "height": 16.5,
+          "right": 347,
+          "inside": true
+        },
+        {
+          "selector": ".probe-value",
+          "left": 28,
+          "top": 213.3984375,
+          "width": 319,
+          "height": 115.5,
+          "right": 347,
+          "inside": true
+        }
+      ],
+      "longText": {
+        "expectedLength": 348,
+        "displayedLength": 348,
+        "exactMatch": true,
+        "measuredHeight": 115.5,
+        "renderedAtLeastTwoLines": true
+      },
+      "screenshot": {
+        "file": "lifecycle-375.png",
+        "width": 360,
+        "height": 780,
+        "sha256": "c1e4bee5f4f5bbc9b756125baeec5282b00c50e0ff3a866cec33b5914a6982fa"
+      }
+    },
+    {
+      "path": "probes/backend/index",
+      "entry": "backend probe",
+      "inputs": [
+        {
+          "file": "apps/miniprogram/probes/backend/index.wxml",
+          "sha256": "87529166c807b784b87bd65705e780f6ef3d7033df867d53d662d00a9105f8fa"
+        },
+        {
+          "file": "apps/miniprogram/probes/backend/index.wxss",
+          "sha256": "bc95fb08cc0f3708932feb266d3f88281ecc8b18ff6483190766bdfa6d860429"
+        },
+        {
+          "file": "apps/miniprogram/probes/backend/index.ts",
+          "sha256": "9254b58f13776d1914d6b41f672c9fb51a6b8926d7630616cfea461ff0b44124"
+        }
+      ],
+      "nodes": [
+        {
+          "selector": ".probe",
+          "left": 16,
+          "top": 16,
+          "width": 343,
+          "height": 276.8984375,
+          "right": 359,
+          "inside": true
+        },
+        {
+          "selector": ".probe-title",
+          "left": 28,
+          "top": 28,
+          "width": 319,
+          "height": 22.5,
+          "right": 347,
+          "inside": true
+        },
+        {
+          "selector": ".probe-input",
+          "left": 28,
+          "top": 58.5,
+          "width": 319,
+          "height": 22.3984375,
+          "right": 347,
+          "inside": true
+        },
+        {
+          "selector": ".probe-run",
+          "buttonText": "run backend probe",
+          "left": 28,
+          "top": 88.8984375,
+          "width": 319,
+          "height": 46,
+          "right": 347,
+          "inside": true
+        },
+        {
+          "selector": ".probe-line",
+          "left": 28,
+          "top": 142.8984375,
+          "width": 319,
+          "height": 132,
+          "right": 347,
+          "inside": true
+        },
+        {
+          "selector": ".probe-label",
+          "left": 28,
+          "top": 142.8984375,
+          "width": 319,
+          "height": 16.5,
+          "right": 347,
+          "inside": true
+        },
+        {
+          "selector": ".probe-value",
+          "left": 28,
+          "top": 159.3984375,
+          "width": 319,
+          "height": 115.5,
+          "right": 347,
+          "inside": true
+        }
+      ],
+      "longText": {
+        "expectedLength": 348,
+        "displayedLength": 348,
+        "exactMatch": true,
+        "measuredHeight": 115.5,
+        "renderedAtLeastTwoLines": true
+      },
+      "screenshot": {
+        "file": "backend-375.png",
+        "width": 360,
+        "height": 780,
+        "sha256": "621ecdbc16046cb8db0fcd95de5b73540fc7df94df3c11cbe529ccb167fc53f9"
+      }
+    },
+    {
+      "path": "probes/chunks/index",
+      "entry": "chunk probe",
+      "inputs": [
+        {
+          "file": "apps/miniprogram/probes/chunks/index.wxml",
+          "sha256": "18b73fda2b46d8ae1c5a06bcafaa2a09cbe4879a7c0bdeab85e05dbc3740b2b3"
+        },
+        {
+          "file": "apps/miniprogram/probes/chunks/index.wxss",
+          "sha256": "bc95fb08cc0f3708932feb266d3f88281ecc8b18ff6483190766bdfa6d860429"
+        },
+        {
+          "file": "apps/miniprogram/probes/chunks/index.ts",
+          "sha256": "0aa90e0015a39a60869577d5540d7396881441a7ce6ff92fa753c9085e43486c"
+        }
+      ],
+      "nodes": [
+        {
+          "selector": ".probe",
+          "left": 16,
+          "top": 16,
+          "width": 343,
+          "height": 276.8984375,
+          "right": 359,
+          "inside": true
+        },
+        {
+          "selector": ".probe-title",
+          "left": 28,
+          "top": 28,
+          "width": 319,
+          "height": 22.5,
+          "right": 347,
+          "inside": true
+        },
+        {
+          "selector": ".probe-input",
+          "left": 28,
+          "top": 58.5,
+          "width": 319,
+          "height": 22.3984375,
+          "right": 347,
+          "inside": true
+        },
+        {
+          "selector": ".probe-run",
+          "buttonText": "run chunk probe",
+          "left": 28,
+          "top": 88.8984375,
+          "width": 319,
+          "height": 46,
+          "right": 347,
+          "inside": true
+        },
+        {
+          "selector": ".probe-line",
+          "left": 28,
+          "top": 142.8984375,
+          "width": 319,
+          "height": 132,
+          "right": 347,
+          "inside": true
+        },
+        {
+          "selector": ".probe-label",
+          "left": 28,
+          "top": 142.8984375,
+          "width": 319,
+          "height": 16.5,
+          "right": 347,
+          "inside": true
+        },
+        {
+          "selector": ".probe-value",
+          "left": 28,
+          "top": 159.3984375,
+          "width": 319,
+          "height": 115.5,
+          "right": 347,
+          "inside": true
+        }
+      ],
+      "longText": {
+        "expectedLength": 348,
+        "displayedLength": 348,
+        "exactMatch": true,
+        "measuredHeight": 115.5,
+        "renderedAtLeastTwoLines": true
+      },
+      "screenshot": {
+        "file": "chunks-375.png",
+        "width": 360,
+        "height": 780,
+        "sha256": "50921a93467f720f6a7d547d92f6d7a70692eb942263b184db435bd6041ff7bc"
+      }
+    }
+  ],
+  "errors": [],
+  "inputs": [
+    {
+      "file": "apps/miniprogram/app.json",
+      "sha256": "c05bc296db42c1ec69c3531ce14b9368cfdedc62438bf5caea5f6a1426aa0d52"
+    },
+    {
+      "file": "apps/miniprogram/app.wxss",
+      "sha256": "f7f40e29fce7c8cfe1e506d0f15bfb9eaf24ca4d40c55471d924575c7a05b051"
+    },
+    {
+      "file": "project.config.json",
+      "sha256": "dda7e2104ef80e20c9ee1cd2aaa37f7ea27dafc13445401d7c704f25d7126504"
+    }
+  ],
+  "measurementScriptSha256": "c93fdd788b4c8855d616595f4a69cc7af035dfe8972fd61723c54cec0d7d18ef",
+  "sample": {
+    "label": "Layout verification",
+    "value": "syntheticDiagnostic0123456789syntheticDiagnostic0123456789syntheticDiagnostic0123456789syntheticDiagnostic0123456789syntheticDiagnostic0123456789syntheticDiagnostic0123456789syntheticDiagnostic0123456789syntheticDiagnostic0123456789syntheticDiagnostic0123456789syntheticDiagnostic0123456789syntheticDiagnostic0123456789syntheticDiagnostic0123456789",
+    "baseUrl": "http://127.0.0.1:8791",
+    "networkRequestsSent": false,
+    "lifecycleCancelState": "Injected running:true, canCancel:true for layout only when the candidate contains the control."
+  },
+  "device": {
+    "model": "iPhone 12/13 mini",
+    "windowWidth": 375,
+    "windowHeight": 721,
+    "screenWidth": 375,
+    "screenHeight": 812,
+    "pixelRatio": 3,
+    "platform": "devtools",
+    "SDKVersion": "3.18.0"
+  },
+  "failures": [],
+  "finishedAt": "2026-11-29T07:54:42.241Z"
+}
