@@ -1,6 +1,6 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { join, relative, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const readJson = (path) => JSON.parse(readFileSync(path, 'utf8'));
@@ -10,7 +10,64 @@ function runCommand(command, root = process.cwd()) {
   if (result.status !== 0) throw new Error(`${command} failed: ${result.error?.message ?? result.signal ?? result.status}`);
 }
 
-// FE-001's frozen application test scope; future slices need an explicitly reviewed extension.
+function listTestFiles(directory) {
+  const files = [];
+  const directories = [directory];
+  for (const current of directories) {
+    for (const entry of readdirSync(current, { withFileTypes: true })) {
+      const path = join(current, entry.name);
+      if (entry.isDirectory()) directories.push(path);
+      if (entry.isFile() && entry.name.endsWith('.test.mjs')) files.push(relative(directory, path));
+    }
+  }
+  return files;
+}
+
+function runSliceTests(root, entry) {
+  const suite = `tests/${entry.name}`;
+  const slice = entry.name.toUpperCase();
+  if (!entry.isDirectory()) throw new Error(`${suite} must be a directory`);
+
+  const files = listTestFiles(join(root, suite));
+  if (files.length === 0) {
+    throw new Error(`Applicable application tests missing: ${suite}/**/*.test.mjs`);
+  }
+
+  const result = spawnSync(process.execPath, ['--input-type=module', '--eval', `
+    import { readFileSync } from 'node:fs';
+    import { relative, resolve } from 'node:path';
+    import { createVitest } from 'vitest/node';
+    const dir = resolve(process.argv[1]);
+    const slice = process.argv[2];
+    const files = new Set(JSON.parse(readFileSync(0, 'utf8')));
+    const relativePath = ({ moduleId }) => relative(dir, moduleId);
+    const vitest = await createVitest('test', {
+      dir, include: ['**/*.test.mjs'], watch: false, passWithNoTests: false,
+    });
+    try {
+      await vitest.init();
+      const discovered = await vitest.globTestSpecifications();
+      const specifications = discovered.filter((spec) => files.has(relativePath(spec)));
+      const { testModules } = await vitest.runTestSpecifications(specifications);
+      const missing = files.difference(new Set(testModules.map(relativePath)));
+      if (missing.size > 0) {
+        throw new Error('Vitest did not run ' + slice + ' test files: ' + JSON.stringify([...missing]));
+      }
+    } finally {
+      await vitest.close();
+    }
+  `, suite, slice], {
+    cwd: root,
+    env: { ...process.env, TEST: 'true', VITEST: 'true', NODE_ENV: process.env.NODE_ENV ?? 'test' },
+    input: JSON.stringify(files),
+    stdio: ['pipe', 'inherit', 'inherit'],
+  });
+  if (result.status !== 0) {
+    throw new Error(`${slice} Vitest failed: ${result.error?.message ?? result.signal ?? result.status}`);
+  }
+}
+
+// Application test slices require an explicitly reviewed entry.
 export function verifyApplicationTests(root, run = runCommand) {
   const testRoot = join(root, 'tests');
   const tests = existsSync(testRoot) ? readdirSync(testRoot, { withFileTypes: true }) : [];
@@ -19,8 +76,9 @@ export function verifyApplicationTests(root, run = runCommand) {
     existsSync(join(root, 'project.config.json')) || candidates.length > 0;
   if (!applicable) return false;
 
-  if (candidates.some((entry) => entry.name !== 'fe-001')) {
-    throw new Error('Application test scope outside FE-001 requires reviewed verification integration');
+  const optionalSlices = ['fe-002', 'fe-003'];
+  if (candidates.some((entry) => entry.name !== 'fe-001' && !optionalSlices.includes(entry.name))) {
+    throw new Error('Application test scope outside FE-001, FE-002 and FE-003 requires reviewed verification integration');
   }
   const suite = join(testRoot, 'fe-001');
   if (!existsSync(suite) || !readdirSync(suite, { recursive: true, withFileTypes: true })
@@ -37,6 +95,10 @@ export function verifyApplicationTests(root, run = runCommand) {
     throw new Error('Required exact installed Vitest 3.2.7');
   }
   run('test:app', root);
+  for (const slice of optionalSlices) {
+    const entry = candidates.find((candidate) => candidate.name === slice);
+    if (entry) runSliceTests(root, entry);
+  }
   return true;
 }
 
