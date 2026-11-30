@@ -15,7 +15,9 @@ Authority 同步的 `.specify/sync-impact.json` 包含 `repository` 和 `snapsho
 
 合同独立同步可刷新目标基线已经存在且登记所有权的 `apps/miniprogram/transport/contract-statuses.ts`。门禁分别使用基线与候选提交的 OpenAPI 重建整个文件，并逐字节比较两边的结果。基线包含 `tests/fe-001/generate-transport-contract.mjs` 时，从基线 Git 对象读取该生成器。旧版状态索引由 `scripts/governance-policy.mjs` 的 `renderLegacyContractStatuses(document)` 重建。
 
-索引刷新 PR 范围限于官方合同快照、来源与同步影响记录、该索引及其已登记所有者受到本次同步影响的现有标准规划工件。Plan 的允许与禁止路径以及已完成任务保持原有约束。续期 Audit 1 须绑定候选五份规划工件，`changedSpecArtifacts` 须列出实际改动的规划文件及续期的 `audit1.json`。同步仍执行正式来源核验、freshness 和独立审核。应在其他实现或治理 PR 中交付应用、生成器、门禁或授权记录的变更。
+合同独立同步刷新索引时，可同步更新既有 `tests/fe-001/transport-contract.test.mjs` 全量断言中的 `operationCount`、`jsonCount`、`contentlessCount` 三个数字。门禁各自从基线和候选提交的 OpenAPI 计算计数，核对基线固定断言，从基线文件生成预期候选并比对整份测试文件的字节。逐响应 schema、媒体和错误状态断言仍按原逻辑执行；无计数变化时测试文件须保持原样。
+
+索引刷新 PR 范围限于官方合同快照、来源与同步影响记录、该索引、上述按实计算的测试计数，以及索引已登记所有者受到本次同步影响的现有标准规划工件。Plan 的允许与禁止路径以及已完成任务保持原有约束。续期 Audit 1 须绑定候选五份规划工件，`changedSpecArtifacts` 须列出实际改动的规划文件及续期的 `audit1.json`。同步仍执行正式来源核验、freshness 和独立审核。应在其他实现或治理 PR 中交付应用、生成器、门禁或授权记录的变更。
 
 ## Audit 1 实现准入
 
