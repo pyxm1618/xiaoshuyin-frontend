@@ -73,7 +73,8 @@
   ],
   "defects": [],
   "unverified": [],
-  "base": "74c62e217420464d76284f121744236a712fb18c",
+  "base": "71d6cbf12976640b9276d9d11dc87e639bd2472c",
+  "observationBase": "74c62e217420464d76284f121744236a712fb18c",
   "candidateFiles": {
     "apps/miniprogram/app.wxss": "f7f40e29fce7c8cfe1e506d0f15bfb9eaf24ca4d40c55471d924575c7a05b051",
     "apps/miniprogram/pages/bootstrap/index.wxml": "b5e2de0968a229f5befc117eb39fb7462099e5e64860e783d427fc0d2f95dda2",
