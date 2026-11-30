@@ -1,0 +1,192 @@
+{
+  "commit": "4ecda529bb062fece31c87a1160b4c8fdce5ac0f",
+  "nativeAppTree": "7ad4ae79cde1bcb39f5b04b38adebfc0dc0c217a",
+  "files": [
+    {
+      "path": "apps/miniprogram/app.json",
+      "gitBlob": "9c88e815fa3d25c91ba5a61e41c44a3b5ed48ced",
+      "sha256": "c05bc296db42c1ec69c3531ce14b9368cfdedc62438bf5caea5f6a1426aa0d52"
+    },
+    {
+      "path": "apps/miniprogram/app.ts",
+      "gitBlob": "23b41882bcb7b2804e33e73fac89387287be571c",
+      "sha256": "5e47bf9e71d377293a99f2756125b091616eeae5959cef303c7235e6b9f3c959"
+    },
+    {
+      "path": "apps/miniprogram/app.wxss",
+      "gitBlob": "cc60c5e2c53f9758998e76cf8fe83d8b15fc10a2",
+      "sha256": "f7f40e29fce7c8cfe1e506d0f15bfb9eaf24ca4d40c55471d924575c7a05b051"
+    },
+    {
+      "path": "apps/miniprogram/pages/bootstrap/index.json",
+      "gitBlob": "a97367dec4c05ff7e7fdf68952823c59c2bf338a",
+      "sha256": "e9855c008134217b13856fca019c551a06b64f00ced1a60e40de117f67f4ca8c"
+    },
+    {
+      "path": "apps/miniprogram/pages/bootstrap/index.ts",
+      "gitBlob": "078a6c048ff4f6416a7cc213c9a8ade76633a472",
+      "sha256": "0608494252b5cdd2d48f5dc87f6b528afe222f4297d4187a3d1df8b5d3d7ddd2"
+    },
+    {
+      "path": "apps/miniprogram/pages/bootstrap/index.wxml",
+      "gitBlob": "fbbc5b51626d2ce4f8dd5d842aa03e1859eb593d",
+      "sha256": "b5e2de0968a229f5befc117eb39fb7462099e5e64860e783d427fc0d2f95dda2"
+    },
+    {
+      "path": "apps/miniprogram/pages/bootstrap/index.wxss",
+      "gitBlob": "1761020e8caecee8ffd4b2ad6199100af891d516",
+      "sha256": "7b538a5696b3f77c7c09ca658949b944e5cd8af4214af6b5bde67a88e9c1a7cd"
+    },
+    {
+      "path": "apps/miniprogram/platform.d.ts",
+      "gitBlob": "7675a95b267cf97c036bab3850b01f5fd67c35e5",
+      "sha256": "9228177e505513857982437484448f9aaf6dce3f1433a71071b9e55eeef4d567"
+    },
+    {
+      "path": "apps/miniprogram/probes/backend/index.json",
+      "gitBlob": "a97367dec4c05ff7e7fdf68952823c59c2bf338a",
+      "sha256": "e9855c008134217b13856fca019c551a06b64f00ced1a60e40de117f67f4ca8c"
+    },
+    {
+      "path": "apps/miniprogram/probes/backend/index.ts",
+      "gitBlob": "929d560bf34f0f368df82eedad9b94560f77e4fc",
+      "sha256": "9254b58f13776d1914d6b41f672c9fb51a6b8926d7630616cfea461ff0b44124"
+    },
+    {
+      "path": "apps/miniprogram/probes/backend/index.wxml",
+      "gitBlob": "ac91b1eccee996bcf009e67ba46e70ecab3593a9",
+      "sha256": "87529166c807b784b87bd65705e780f6ef3d7033df867d53d662d00a9105f8fa"
+    },
+    {
+      "path": "apps/miniprogram/probes/backend/index.wxss",
+      "gitBlob": "97f1b2e1c1af2fe3808fd8148d9cef2fb49cf709",
+      "sha256": "bc95fb08cc0f3708932feb266d3f88281ecc8b18ff6483190766bdfa6d860429"
+    },
+    {
+      "path": "apps/miniprogram/probes/chunk.ts",
+      "gitBlob": "aba0a724db92e87f298732e5679f16ee927ecd92",
+      "sha256": "376556a6c7d098db3e225c2e9afe7e33d2c55d34618906266af3330ee540c7de"
+    },
+    {
+      "path": "apps/miniprogram/probes/chunks/fixture.ts",
+      "gitBlob": "de70349ba237abafdea3fa6550cedf637bc7d851",
+      "sha256": "c9fda9b02138576d88e6c46ed5a10dd70c0c37f7a45105951cfaa58f1e3955a4"
+    },
+    {
+      "path": "apps/miniprogram/probes/chunks/index.json",
+      "gitBlob": "a97367dec4c05ff7e7fdf68952823c59c2bf338a",
+      "sha256": "e9855c008134217b13856fca019c551a06b64f00ced1a60e40de117f67f4ca8c"
+    },
+    {
+      "path": "apps/miniprogram/probes/chunks/index.ts",
+      "gitBlob": "511b8647390ae374ef5320c7911a6eb3042dfa9d",
+      "sha256": "0aa90e0015a39a60869577d5540d7396881441a7ce6ff92fa753c9085e43486c"
+    },
+    {
+      "path": "apps/miniprogram/probes/chunks/index.wxml",
+      "gitBlob": "19a12e733f4078832b7af85d1f0fefef9a2e9dfa",
+      "sha256": "18b73fda2b46d8ae1c5a06bcafaa2a09cbe4879a7c0bdeab85e05dbc3740b2b3"
+    },
+    {
+      "path": "apps/miniprogram/probes/chunks/index.wxss",
+      "gitBlob": "97f1b2e1c1af2fe3808fd8148d9cef2fb49cf709",
+      "sha256": "bc95fb08cc0f3708932feb266d3f88281ecc8b18ff6483190766bdfa6d860429"
+    },
+    {
+      "path": "apps/miniprogram/probes/chunks/stream.ts",
+      "gitBlob": "9f1502ca6eb764c5761c48873f4f238f43d14f13",
+      "sha256": "36da78fb4977b7195522f4ea37a165857b6b484d700189c6adbc2e170853b060"
+    },
+    {
+      "path": "apps/miniprogram/probes/lifecycle/index.json",
+      "gitBlob": "a97367dec4c05ff7e7fdf68952823c59c2bf338a",
+      "sha256": "e9855c008134217b13856fca019c551a06b64f00ced1a60e40de117f67f4ca8c"
+    },
+    {
+      "path": "apps/miniprogram/probes/lifecycle/index.ts",
+      "gitBlob": "dbc44c56a453fe526aab908b78d24f2bf5bd7f37",
+      "sha256": "09741ac276ffb515e43d4f7e84a048a0ed63ca1a95804689fa829d2c69045990"
+    },
+    {
+      "path": "apps/miniprogram/probes/lifecycle/index.wxml",
+      "gitBlob": "ff0c6b1211ccfe7b01dd5fe9de6a83abfe1d3066",
+      "sha256": "60d57d22227f7b2f99b3defcc5d2d21aa62a8efa419b1d48a895f064b709b9d7"
+    },
+    {
+      "path": "apps/miniprogram/probes/lifecycle/index.wxss",
+      "gitBlob": "97f1b2e1c1af2fe3808fd8148d9cef2fb49cf709",
+      "sha256": "bc95fb08cc0f3708932feb266d3f88281ecc8b18ff6483190766bdfa6d860429"
+    },
+    {
+      "path": "apps/miniprogram/probes/runtime/index.json",
+      "gitBlob": "a97367dec4c05ff7e7fdf68952823c59c2bf338a",
+      "sha256": "e9855c008134217b13856fca019c551a06b64f00ced1a60e40de117f67f4ca8c"
+    },
+    {
+      "path": "apps/miniprogram/probes/runtime/index.ts",
+      "gitBlob": "2e80a4d401325da0e229aef00e74f1acd6edbaf2",
+      "sha256": "ca4dfba9b619f8bac22019d48039305a933e7bc55b9438534e2f495773c8703d"
+    },
+    {
+      "path": "apps/miniprogram/probes/runtime/index.wxml",
+      "gitBlob": "3167126de68f5d0ac16d2d0579d2061ab6e668e5",
+      "sha256": "f9e31920b23d30881d9ef73edf5ef0c4fd393b8ac80b7a6dcd4a683ae2e2245c"
+    },
+    {
+      "path": "apps/miniprogram/probes/runtime/index.wxss",
+      "gitBlob": "97f1b2e1c1af2fe3808fd8148d9cef2fb49cf709",
+      "sha256": "bc95fb08cc0f3708932feb266d3f88281ecc8b18ff6483190766bdfa6d860429"
+    },
+    {
+      "path": "apps/miniprogram/probes/runtime/settlement.ts",
+      "gitBlob": "4c97ac99684df5a3b7d6c76ae38ee6c9e5f3fb0d",
+      "sha256": "60760997614969a6c9967726f9ded512973cc33c2659884bd1c29928f8e4fd77"
+    },
+    {
+      "path": "apps/miniprogram/transport/contract-statuses.ts",
+      "gitBlob": "8f5b3c36c66dc66cbac7784ad6a636d2b9fd144a",
+      "sha256": "8de63b4c8cae453e99e41cd08b313c355bae06b18b17a6bca12140ad0a6c9beb"
+    },
+    {
+      "path": "apps/miniprogram/transport/index.ts",
+      "gitBlob": "50914d865a63a937e826fa0ca28716a83c1bb4da",
+      "sha256": "da731debbc3ca0b2517cb8e57ca914368665816ea6dd255ff2cd93fb3327dbaa"
+    },
+    {
+      "path": "apps/miniprogram/transport/lifecycle.ts",
+      "gitBlob": "687829c71062d426c5c1cc7cd432391b83325c83",
+      "sha256": "a926b1e21f33ba1d8318898648d70d3817c688a7382a76cd19fb39bc21903678"
+    },
+    {
+      "path": "apps/miniprogram/transport/response-contract.ts",
+      "gitBlob": "d91359525d429a5c884af4093f97506c386f5176",
+      "sha256": "d6548af772c88666fdc7991f23a9faa6be230146e91608d197ee134ceccd1fa3"
+    },
+    {
+      "path": "bun.lock",
+      "gitBlob": "7c1bb29bef187c065bbb374b155e4870cb2bc049",
+      "sha256": "8e29d23de8e791dd8725d03a1060cb931ffeafac0c8dec36faeead1850ab2dc2"
+    },
+    {
+      "path": "package.json",
+      "gitBlob": "9d9f9d3f69c7ea43c643afeb44c6d7055bde2e7a",
+      "sha256": "a82c9c1d93159bd3fedd72f7c36c7a18515407246cf80e5177f6dcd5f9fa20d0"
+    },
+    {
+      "path": "packages/generated/openapi.d.ts",
+      "gitBlob": "e626152321affc9ad012540af342ddb1fcfed9cc",
+      "sha256": "f51fc114aa04f7b039dcea3a38da1a08c438719f02c5ab2017805e477658ff25"
+    },
+    {
+      "path": "packages/generated/openapi.json",
+      "gitBlob": "be6a5f072de17c863b387e7364c31eb9f09a1ec5",
+      "sha256": "d834b9ca188a58e2dcf6d1fd95ae5ab8eb99a8bda1349311f2a7f6d66c023d7d"
+    },
+    {
+      "path": "project.config.json",
+      "gitBlob": "4e8699aa048da567a57b17909b7ce43520e763ff",
+      "sha256": "dda7e2104ef80e20c9ee1cd2aaa37f7ea27dafc13445401d7c704f25d7126504"
+    }
+  ],
+  "nativePreviewBytes": 158339
+}

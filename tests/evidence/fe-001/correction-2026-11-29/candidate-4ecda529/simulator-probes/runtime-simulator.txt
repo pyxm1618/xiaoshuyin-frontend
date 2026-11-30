@@ -1,0 +1,149 @@
+{
+  "sourceHead": "4ecda529bb062fece31c87a1160b4c8fdce5ac0f",
+  "sourceManifest": "candidate-4ecda52-source-sha256.txt",
+  "devtools": "2.02.2609250 Stable",
+  "automator": "0.12.1",
+  "device": {
+    "platform": "devtools",
+    "model": "iPhone 12/13 mini",
+    "system": "iOS 10.0.1",
+    "version": "8.0.5",
+    "SDKVersion": "3.18.0",
+    "windowWidth": 375,
+    "windowHeight": 721,
+    "screenWidth": 375,
+    "screenHeight": 812,
+    "pixelRatio": 3
+  },
+  "startedAt": "2026-11-29T07:56:37.343Z",
+  "finishedAt": "2026-11-29T07:56:54.596Z",
+  "route": "probes/runtime/index",
+  "endpoint": "http://127.0.0.1:18798",
+  "screenshots": [
+    {
+      "file": "runtime-simulator.png",
+      "width": 360,
+      "height": 780,
+      "sha256": "b32cd6a1615fedcb3937beda93730177764609f18c66c5581eea24c4234c756c"
+    }
+  ],
+  "lines": [
+    {
+      "label": "runtime",
+      "value": "SDK 3.18.0 / devtools / iPhone 12/13 mini"
+    },
+    {
+      "label": "wechat",
+      "value": "version 8.0.5"
+    },
+    {
+      "label": "GET /ok",
+      "value": "PASS settled=1 status=200 callbacks=success|complete header=ok 1298ms"
+    },
+    {
+      "label": "GET /echo",
+      "value": "PASS status=200 methodMatches=true headerMatches=true queryMatches=true"
+    },
+    {
+      "label": "GET /unauthorized",
+      "value": "PASS settled=1 status=401 code=UNAUTHENTICATED callbacks=success|complete"
+    },
+    {
+      "label": "GET /missing",
+      "value": "PASS settled=1 status=404 code=NOT_FOUND"
+    },
+    {
+      "label": "network error",
+      "value": "FAIL settled=1 fail=unclassified callbacks=fail:unclassified|complete lateSuccess=false"
+    },
+    {
+      "label": "bounded timeout",
+      "value": "PASS settled=1 fail=timeout callbacks=fail:timeout|complete lateSuccess=false"
+    },
+    {
+      "label": "explicit abort",
+      "value": "PASS settled=1 fail=abort callbacks=abort-called|fail:abort|complete lateSuccess=false lateFail=false"
+    },
+    {
+      "label": "single settlement",
+      "value": "PASS settled=1 nativeTerminals=1 callbacks=success|complete"
+    },
+    {
+      "label": "PATCH client callback",
+      "value": "PASS status=200 probeId=1795939012547-1-vy5mfqhl matchingPatch=true callbacks=success|complete fail=null"
+    },
+    {
+      "label": "PATCH server observation",
+      "value": "PASS probeId=1795939012547-1-vy5mfqhl method=PATCH path=/method lookupStatus=200"
+    },
+    {
+      "label": "summary",
+      "value": "{\"sdk\":\"3.18.0\",\"platform\":\"devtools\",\"model\":\"iPhone 12/13 mini\",\"baseUrl\":\"http://127.0.0.1:18798\",\"passed\":9,\"total\":10,\"results\":[{\"name\":\"GET /ok\",\"pass\":true,\"detail\":\"settled=1 status=200 callbacks=success|complete header=ok 1298ms\"},{\"name\":\"GET /echo\",\"pass\":true,\"detail\":\"status=200 methodMatches=true headerMatches=true queryMatches=true\"},{\"name\":\"GET /unauthorized\",\"pass\":true,\"detail\":\"settled=1 status=401 code=UNAUTHENTICATED callbacks=success|complete\"},{\"name\":\"GET /missing\",\"pass\":true,\"detail\":\"settled=1 status=404 code=NOT_FOUND\"},{\"name\":\"network error\",\"pass\":false,\"detail\":\"settled=1 fail=unclassified callbacks=fail:unclassified|complete lateSuccess=false\"},{\"name\":\"bounded timeout\",\"pass\":true,\"detail\":\"settled=1 fail=timeout callbacks=fail:timeout|complete lateSuccess=false\"},{\"name\":\"explicit abort\",\"pass\":true,\"detail\":\"settled=1 fail=abort callbacks=abort-called|fail:abort|complete lateSuccess=false lateFail=false\"},{\"name\":\"single settlement\",\"pass\":true,\"detail\":\"settled=1 nativeTerminals=1 callbacks=success|complete\"},{\"name\":\"PATCH client callback\",\"pass\":true,\"detail\":\"status=200 probeId=1795939012547-1-vy5mfqhl matchingPatch=true callbacks=success|complete fail=null\"},{\"name\":\"PATCH server observation\",\"pass\":true,\"detail\":\"probeId=1795939012547-1-vy5mfqhl method=PATCH path=/method lookupStatus=200\"}]}"
+    },
+    {
+      "label": "results upload",
+      "value": "sent"
+    }
+  ],
+  "summary": {
+    "sdk": "3.18.0",
+    "platform": "devtools",
+    "model": "iPhone 12/13 mini",
+    "baseUrl": "http://127.0.0.1:18798",
+    "passed": 9,
+    "total": 10,
+    "results": [
+      {
+        "name": "GET /ok",
+        "pass": true,
+        "detail": "settled=1 status=200 callbacks=success|complete header=ok 1298ms"
+      },
+      {
+        "name": "GET /echo",
+        "pass": true,
+        "detail": "status=200 methodMatches=true headerMatches=true queryMatches=true"
+      },
+      {
+        "name": "GET /unauthorized",
+        "pass": true,
+        "detail": "settled=1 status=401 code=UNAUTHENTICATED callbacks=success|complete"
+      },
+      {
+        "name": "GET /missing",
+        "pass": true,
+        "detail": "settled=1 status=404 code=NOT_FOUND"
+      },
+      {
+        "name": "network error",
+        "pass": false,
+        "detail": "settled=1 fail=unclassified callbacks=fail:unclassified|complete lateSuccess=false"
+      },
+      {
+        "name": "bounded timeout",
+        "pass": true,
+        "detail": "settled=1 fail=timeout callbacks=fail:timeout|complete lateSuccess=false"
+      },
+      {
+        "name": "explicit abort",
+        "pass": true,
+        "detail": "settled=1 fail=abort callbacks=abort-called|fail:abort|complete lateSuccess=false lateFail=false"
+      },
+      {
+        "name": "single settlement",
+        "pass": true,
+        "detail": "settled=1 nativeTerminals=1 callbacks=success|complete"
+      },
+      {
+        "name": "PATCH client callback",
+        "pass": true,
+        "detail": "status=200 probeId=1795939012547-1-vy5mfqhl matchingPatch=true callbacks=success|complete fail=null"
+      },
+      {
+        "name": "PATCH server observation",
+        "pass": true,
+        "detail": "probeId=1795939012547-1-vy5mfqhl method=PATCH path=/method lookupStatus=200"
+      }
+    ]
+  },
+  "exceptionCount": 0
+}

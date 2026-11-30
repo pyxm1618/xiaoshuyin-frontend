@@ -1,3 +1,16 @@
-page {
-  padding: 32rpx;
+.probe {
+  margin: 32rpx;
+}
+
+.bootstrap-probe,
+.probe-input,
+.probe-run {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+}
+
+.probe-value {
+  word-break: break-all;
+  overflow-wrap: anywhere;
 }

@@ -1,0 +1,23 @@
+{
+  "isolation": "FE-001 指定非生产开发服务及隔离数据库。",
+  "sourceCommit": "cb77a57b5cba035db5706621d10f1ab8da88d766",
+  "receipt": {
+    "observedAt": "2026-11-29T07:11:08.540Z",
+    "backendCommit": "cb77a57b5cba035db5706621d10f1ab8da88d766",
+    "contractSha256": "d834b9ca188a58e2dcf6d1fd95ae5ab8eb99a8bda1349311f2a7f6d66c023d7d",
+    "identityProvider": "backend development FakeWechatProvider, synthetic login",
+    "originalFrontendReceiptSha256": "d0d16ac513195a3102184cb7f99cd308495b09de3746670bed79e724911b90e3"
+  },
+  "frontendCachedDeploymentArchive": {
+    "size": 3716494,
+    "sha256": "41a1dfb190d0496c124c16750da469d68133230d5cd408a283b1d832e61e82ab",
+    "matchedOfficialGitHubArchive": "https://api.github.com/repos/pyxm1618/xiaoshuyin/tarball/cb77a57b5cba035db5706621d10f1ab8da88d766"
+  },
+  "currentServingProcess": {
+    "port": 18888,
+    "command": "bun",
+    "startedLocal": "Sun Nov 29 14:58:34 2026",
+    "runtimeContext": "前端审核隔离环境 support/backend-current/source，取自当前端口监听 PID 的 OS cwd 元数据。"
+  },
+  "provenance": "已有前端部署联调记录明确写入此提交及合同 SHA。当前监听进程启动早于原记录，指定隔离环境的 GitHub 下载归档与正式归档内容摘要相同。未将上游 main 的 SHA 当作部署身份。"
+}

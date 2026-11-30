@@ -1,0 +1,30 @@
+{
+  "observation": "Chief Delivery Agent 独立从 loopback 连接指定隔离非生产服务，使用本次新签发的合成凭证，补充核对服务的实际 HTTP 媒体与最小身份字段。手机结果另由 USB 原帧及探针正式合同解码证明。",
+  "began": "2026-11-29T08:09:28.054609+00:00",
+  "ended": "2026-11-29T08:09:28.227612+00:00",
+  "port": 18888,
+  "authenticated": {
+    "status": 200,
+    "media": "application/json; charset=utf-8",
+    "accountMatch": true,
+    "personMatch": true,
+    "accountStatus": "ACTIVE",
+    "maskedAccount": "…f4eb53fc",
+    "requiredPresence": {
+      "account": true,
+      "person": true
+    }
+  },
+  "anonymous": {
+    "status": 401,
+    "media": "application/json; charset=utf-8",
+    "code": "UNAUTHENTICATED"
+  },
+  "login": {
+    "status": 200,
+    "media": "application/json; charset=utf-8",
+    "issuedInThisRun": true,
+    "expiresAtFieldVerified": true
+  },
+  "retainedCredential": false
+}
