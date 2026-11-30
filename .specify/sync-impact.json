@@ -2,13 +2,13 @@
   "repository": "pyxm1618/xiaoshuyin-frontend",
   "snapshots": {
     "contract": {
-      "previous": "cb77a57b5cba035db5706621d10f1ab8da88d766",
-      "next": "41865a496bd2d1106392ca33d13c51880b9ff191",
+      "previous": "41865a496bd2d1106392ca33d13c51880b9ff191",
+      "next": "465008fb118fe07a740733dced3321cbc9b764d9",
       "files": [
         "packages/generated/openapi.json",
         "packages/generated/openapi.d.ts"
       ],
-      "rationale": "上游 #240、#246 的生成合同由当前 Backend Main 同源镜像。55→56 路径、56→57 操作、303→310 JSON、唯一空响应不变。建案新增 200 并变更请求 schema、更新 409 描述。消息提交变更请求 schema，新增首份陈述 409 分支。新增只读回执 GET 及六个 JSON 响应。已登记通用 Transport 及 FE-001 规划受影响范围，FE-002、FE-003、FE-004 草案由各自工作线重核消费依赖。锁定应用套件报告 155 通过、1 个固化计数失败，测试整改须分离。",
+      "rationale": "同步后端 #257 只读干预选项目录及 #262 的空数组源修复。新增 GET /api/v1/cases/{id}/interventions 的 200、401、404、409、422、500 六个 JSON 响应。既有路径、操作、状态及传递引用一致。57 条路径、58 个操作、317 个状态槽（316 JSON、1 空响应）。复用已批准生成器及计数门禁，同步 FE-001 通用合同闭包和受影响规划。目录与资格仍由后端提供，业务切片单独审查消费依赖。原任务和证据按既有版本保留。",
       "changedSpecArtifacts": [
         "specs/001-fe-wechat-runtime-transport/analyze.md",
         "specs/001-fe-wechat-runtime-transport/audit1.json",
