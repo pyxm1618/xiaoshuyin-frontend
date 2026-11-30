@@ -2,16 +2,16 @@
   "feature": "005-fe-current-understanding",
   "role": "Plan AI 2",
   "decision": "BLOCKED",
-  "checkedAt": "2026-11-30T09:47:56.297Z",
+  "checkedAt": "2026-11-30T09:54:50.744Z",
   "frontendBase": "58673994553734e291df5c054510aa30ce2fd6c4",
   "backendMain": "d9c8e083c0bd4443af1297a48911551756b359f6",
-  "evidence": "核对候选五份实际字节、HTML、四个生成 operation 和 32 个传递引用、当前业务证据及路径归属。锁定 Node 26.13.0 / Bun 1.4.4 下，Spec Kit setup、checklist/tasks/analyze prerequisites 通过；frontend-audit1 在同字节隔离副本通过前三步，于人工 audit1 暂停，choice=null。以准确前端基线检查的本地和远端治理均通过，报告 2 个已登记 Slice；Authority 远端 9 份及生成合同 2 份均为 CURRENT。当前工作树 verify-all 通过类型检查、124 项治理自测和 FE-001 7 个文件 156 项 Vitest，测试运行路径与 5867399 基线相同。当前 FE-005 是未提交规划候选，无本轮已提交 Exact Head CI。Chrome 合成原型观察仅用于评审；本轮尚无 FE-005 应用、授权/资格隔离业务、真实体验、Step 4 视觉或真机验收。 封存前远端复核后端 main 384e7a44a18c18b7304f1bb92875608c33774220，较取证基线仅有六项 sparsevec 测试、夹具、证据或测试辅助文件的净差异；Authority 9 份和生成合同 2 份仍为 CURRENT。",
+  "evidence": "核对候选五份实际字节、HTML、四个生成 operation 和 32 个传递引用、当前业务证据及路径归属。锁定 Node 26.13.0 / Bun 1.4.4 下，Spec Kit setup、checklist/tasks/analyze prerequisites 通过；frontend-audit1 在同字节隔离副本通过前三步，于人工 audit1 暂停，choice=null。以准确前端基线检查的本地和远端治理均通过，报告 2 个已登记 Slice；Authority 远端 9 份及生成合同 2 份均为 CURRENT。当前工作树 verify-all 通过类型检查、124 项治理自测和 FE-001 7 个文件 156 项 Vitest，测试运行路径与 5867399 基线相同。上述静态与基线测试对应前次候选，前次已提交候选为 6221149489e49d1da5123d9b0027a14f3acd0c61。键盘焦点调整后的当前修订仍未提交，无对应 Exact Head CI。Chrome 合成原型观察仅用于评审；本轮尚无 FE-005 应用、授权/资格隔离业务、真实体验、Step 4 视觉或真机验收。 封存前远端复核后端 main 384e7a44a18c18b7304f1bb92875608c33774220，较取证基线仅有六项 sparsevec 测试、夹具、证据或测试辅助文件的净差异；Authority 9 份和生成合同 2 份仍为 CURRENT。",
   "artifacts": {
     "spec.md": "ed64f19a02aa4949512b53a29fec4d754caaa4d91f3cd9cb29050b5b772e78fd",
     "plan.md": "71b4bfe857f1130709228dcbaac21fbd6789d241a0647a7ec69d39e7745d4666",
     "checklist.md": "d2d74c5cc49171f3271fd547b3b74d00430df9daa39ba02bdb1aaab9e7cde4fe",
     "tasks.md": "f671dbbe898a300a65dd1e77bc0af20034cccd92be08da0f5fc4a22538d66f6e",
-    "analyze.md": "85da27468130fd58fe4be8061c4c872684cc4602c31973a79e0024ef7b287f68"
+    "analyze.md": "053e24b8b9e63f9f5bc7846a1320c31b929aea2ac299184e07d0c900822a9be6"
   },
   "semanticAssessment": {
     "businessSemantics": "CHANGED",
@@ -22,7 +22,7 @@
     {
       "finding": "F01",
       "state": "BLOCKED",
-      "evidence": "正式后端 main 未发现适用 Step 4 冻结文件。合成 HTML SHA-256 1dddaefbecee15e47abfe8d4ab183f5b6e5a71670504b26704500e2bd69c1241；本轮原型 Chrome 合成 13 项观察和五种宽度。",
+      "evidence": "正式后端 main 未发现适用 Step 4 冻结文件。当前合成 HTML SHA-256 e815d4060447a6e840a58834c871b4849f9dff5e71c000279a8ae4023c97e419，主管 Chrome 离线完成 14 项观察及五种宽度检查。按 Enter 后聚焦并滚到依据标题，标题距视窗顶部约 16px，两条来源进入视窗。下一次 Tab 到纠错入口，原版仍待确认。",
       "restart": "Owner 批准适用的上游 Step 4 及范围，经 Registry 准入、独立同步并绑定正式 selector/来源字节。"
     },
     {
