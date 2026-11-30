@@ -57,7 +57,7 @@ TypeScript 从仓库根 `tsconfig.json` 执行检查。配置直接声明检查�
 - 同请求记录 `requestId`、`initialNetwork`、`chunkCount`、`firstMs`、`lastMs`、`bytes`、`expectedBytes`、`change`、`terminalMs`、`terminal`、`payloadMatches` 和 `partialMatches`。时序使用探针的请求内毫秒值。`change` 含相同 `requestId`、真实来源 `wx.onNetworkStatusChange` 或 `wx.getNetworkType`、`from`、`to` 和实际 `atMs`。采样还含 `sampledFromMs`，核对首块之后的调用和既有回执时限。初始网络若与变化前状态不同，记录同请求在首块或之前实际观察到的原生 `priorChange`（同样的事件字段）。必须真出现变化后的正确交付及 HTTP 200 完整负载，或有正确部分负载并观察到独立 `offline` 失败终态。
 - `deviceRun.cases` 覆盖 `chunked`、`buffered`、`cancelled`、`background`、`disconnected`。每项记录 `result: PASS`、实际 `requestId` 与 `source: current` 或 `source: baseline`。沿用先前五项时，在 `caseArchive` 提供主分支已提交的 `candidate-<sourceHead 前八位>/device/t023-partial.txt` 的 `path`、`sha256`、原实际构建的 `sourceHead` 和 `applicability`。门禁核对归档中的实际任务、请求结果、原媒体摘要与构建输入。历史构建须保留在主分支祖先链。门禁仅对 `4ecda529` 的 `apps/miniprogram/probes/chunks/stream.ts` 接受已知的一对采样变更前后摘要，独立 Audit 2 复核该差异及其余五项的适用性。源提交或构建输入不再适用时，用当前构建重新实测。
 
-独立 Audit 2 对当前 Exact Head 阅读实际媒体和原始观察，核实目标真机、构建、隔离流源、时间关系及归档适用性。只有门禁、真机证据和独立审计均满足时才勾选并提交 T023 验收，Owner 决定合并。
+机器门禁核对摘要、媒体格式和时序字段的一致性。取得当轮真机证据后才能勾选并提交 T023。独立 Audit 2 在当前 Exact Head 阅读实际媒体和原始观察，核实目标真机、构建、批准的隔离流源、预期字节与负载、请求关联、时间关系及归档适用性。正式 CI 与独立审计均通过后，由 Owner 决定合并。
 
 ## 上游依赖与开发阻断
 

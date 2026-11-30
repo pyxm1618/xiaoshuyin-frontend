@@ -463,6 +463,16 @@ test('T023 evidence-only accepts a fully bound current baseline and same-request
   assert.equal(await f.validate(), 1);
 });
 
+test('T023 binds a current media file above the Git subprocess output limit', async (t) => {
+  const f = t023EvidenceFixture(t);
+  f.stage((record) => {
+    const largeFixture = Buffer.concat([fixtureImage, Buffer.alloc(17 * 1024 * 1024)]);
+    f.write(f.media, largeFixture);
+    record.artifacts[0].sha256 = digest(largeFixture);
+  });
+  assert.equal(await f.validate(), 1);
+});
+
 test('T023 also accepts a native event followed by an independently classified offline failure', async (t) => {
   const f = t023EvidenceFixture(t);
   f.stage(({deviceRun: run}) => {

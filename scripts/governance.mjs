@@ -355,6 +355,17 @@ function exactCheckoutFile(root, revision, path) {
   return committed;
 }
 
+function exactMediaBlob(root, revision, path) {
+  const checkout = join(root, path);
+  check(committedMode(root, revision, path) === '100644' && lstatSync(checkout).isFile() &&
+    realpathSync(checkout) === join(realpathSync(root), path), `T023 media must be a regular committed file: ${path}`);
+  const blob = git(root, 'rev-parse', `${revision}:${path}`).trim();
+  // Compare the Git blob without returning movie payloads over the subprocess pipe.
+  check(git(root, 'hash-object', '--no-filters', '--', path).trim() === blob,
+    `T023 checkout differs from ${revision}: ${path}`);
+  return blob;
+}
+
 function validateStreamEvidenceScope(root, {base, changed, completed, binding, paths, remote}) {
   const tasksPath = `specs/${streamFeature}/tasks.md`;
   const task = completed[0];
@@ -383,10 +394,11 @@ function validateStreamEvidenceScope(root, {base, changed, completed, binding, p
   const archiveBlobs = new Set(archives.map((entry) => entry.split('\t', 1)[0].split(' ')[2]));
   for (const path of paths) {
     check(!committedMode(root, base, path), `T023 evidence must be new: ${path}`);
-    exactCheckoutFile(root, 'HEAD', path);
     if (evidenceMedia.test(path)) {
-      const blob = git(root, 'rev-parse', `HEAD:${path}`).trim();
+      const blob = exactMediaBlob(root, 'HEAD', path);
       check(!archiveBlobs.has(blob), `T023 current-run media already exists in baseline archives: ${path}`);
+    } else {
+      exactCheckoutFile(root, 'HEAD', path);
     }
   }
 }
@@ -446,7 +458,8 @@ function validateStreamCases(root, base, run, buildInputs) {
     for (const artifact of archive.artifacts) {
       fail(typeof artifact?.file === 'string' && /^[a-zA-Z0-9._-]+$/.test(artifact.file) && evidenceMedia.test(artifact.file));
       const path = dirname(proof.path) + '/' + artifact.file;
-      fail(sha256(exactCheckoutFile(root, base, path)) === artifact.sha256 && matchesEvidenceMediaFormat(join(root, path)));
+      exactMediaBlob(root, base, path);
+      fail(sha256(readFileSync(join(root, path))) === artifact.sha256 && matchesEvidenceMediaFormat(join(root, path)));
     }
   } else {
     fail(run.caseArchive === undefined);
