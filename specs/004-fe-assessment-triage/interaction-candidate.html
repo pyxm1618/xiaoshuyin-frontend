@@ -41,6 +41,8 @@
   .answer { margin: 1rem 0 0; padding: 0; border: 0; min-width: 0; }
   .answer legend { padding: 0; font-weight: 700; }
   .answer label { display: flex; align-items: center; gap: .65rem; min-height: 2.75rem; margin-top: .35rem; padding: .3rem .65rem; background: var(--paper); border: 1px solid var(--line); border-radius: .65rem; cursor: pointer; }
+  .answer label[hidden], body:not([data-practice]) .practice-only,
+  body[data-practice] .sample-only { display: none; }
   .answer label:has(input:checked) { border-color: #739889; background: #eef4eb; }
   .answer input { accent-color: var(--accent); inline-size: 1.1rem; block-size: 1.1rem; margin: 0; }
   .answer-message { font-size: .9rem; color: var(--accent); margin-top: .5rem; }
@@ -187,6 +189,15 @@
           <button type="button" id="nav-back" class="quiet-link" data-show="progress">‹ 进展</button>
           <span id="app-title" class="app-title">了解设备使用</span>
         </div>
+        <article id="practice-arrival" class="content warm" hidden data-caption="跨稿只定位一份固定合成剧本。本页不读取真实记录，也不会从地址确认已获权限、已建案、已提交或已启动。">
+          <p class="screen-label">完整合成演练</p>
+          <h2 class="panel-title" tabindex="-1">从设备范围开始</h2>
+          <p>接下来按这份固定样例了解设备使用和生活影响。每次按画面确认，才能进入下一步。</p>
+          <div class="actions">
+            <button type="button" class="primary" data-show="collection">打开设备范围</button>
+            <button type="button" class="quiet-link" data-show="progress">回到进展</button>
+          </div>
+        </article>
         <article id="entry" class="content warm" data-caption="仅为已完成合法前置、W3 已确认并获准进入评估的合成示例；不覆盖 Pre-Case 或启动。">
           <p class="screen-label">当前问题</p>
           <h2 class="panel-title" tabindex="-1">先一起理清最近的情况</h2>
@@ -200,11 +211,11 @@
         <article id="collection" class="content warm" hidden data-caption="固定合成交互样例。只演示输入动作，题面、选项正文及提交语义等待上游批准。" data-return="exit">
           <p class="screen-label">这次先看设备使用</p>
           <h2 class="panel-title" tabindex="-1">设备范围</h2>
-          <p>先核对已有说法，之后分别看用在什么地方、各用多久。家长先前转述最近两周有使用平板。</p>
+          <p><span class="sample-only">先核对已有说法，之后分别看用在什么地方、各用多久。家长先前转述最近两周有使用平板。</span><span class="practice-only">你先前提到，最近到睡觉时间时，你看到孩子还在用平板。下面会分别了解用在什么地方、各用多久。</span></p>
           <p class="exercise-note">固定样例 · 供评审练习</p>
           <fieldset class="answer">
             <legend>选择演示样例</legend>
-            <label><input type="radio" name="collection">使用预设设备示例（平板）</label>
+            <label data-practice-choice="fixed"><input type="radio" name="collection">使用预设设备示例（平板）</label>
             <label><input type="radio" name="collection">先保留不清楚</label>
           </fieldset>
 
@@ -224,7 +235,7 @@
           <p class="exercise-note">固定样例 · 供评审练习</p>
           <fieldset class="answer">
             <legend>选择演示样例</legend>
-            <label><input type="radio" name="duration-study">使用示例估计（约 45 分钟/日）</label>
+            <label data-practice-choice="fixed"><input type="radio" name="duration-study">使用示例估计（约 45 分钟/日）</label>
             <label><input type="radio" name="duration-study">这两周没用设备做这件事</label>
             <label><input type="radio" name="duration-study">暂时不清楚</label>
           </fieldset>
@@ -239,7 +250,7 @@
           <p class="exercise-note">固定样例 · 供评审练习</p>
           <fieldset class="answer">
             <legend>选择演示样例</legend>
-            <label><input type="radio" name="duration-contact">使用示例估计（约 15 分钟/日）</label>
+            <label data-practice-choice="fixed"><input type="radio" name="duration-contact">使用示例估计（约 15 分钟/日）</label>
             <label><input type="radio" name="duration-contact">这两周没用设备做这件事</label>
             <label><input type="radio" name="duration-contact">暂时不清楚</label>
           </fieldset>
@@ -254,7 +265,7 @@
           <p class="exercise-note">固定样例 · 供评审练习</p>
           <fieldset class="answer">
             <legend>选择演示样例</legend>
-            <label><input type="radio" name="duration-fun">使用示例估计（约 60 分钟/日）</label>
+            <label data-practice-choice="fixed"><input type="radio" name="duration-fun">使用示例估计（约 60 分钟/日）</label>
             <label><input type="radio" name="duration-fun">这两周没用设备做这件事</label>
             <label><input type="radio" name="duration-fun">暂时不清楚</label>
           </fieldset>
@@ -271,7 +282,7 @@
             <legend>选择演示样例</legend>
             <label><input type="radio" name="impact-sleep">使用有影响的合成样例</label>
             <label><input type="radio" name="impact-sleep">使用无影响的合成样例</label>
-            <label><input type="radio" name="impact-sleep">暂时不清楚</label>
+            <label data-practice-choice="fixed"><input type="radio" name="impact-sleep">暂时不清楚</label>
           </fieldset>
 
 
@@ -285,7 +296,7 @@
           <fieldset class="answer">
             <legend>选择演示样例</legend>
             <label><input type="radio" name="impact-study">使用有影响的合成样例</label>
-            <label><input type="radio" name="impact-study">使用无影响的合成样例</label>
+            <label data-practice-choice="fixed"><input type="radio" name="impact-study">使用无影响的合成样例</label>
             <label><input type="radio" name="impact-study">暂时不清楚</label>
           </fieldset>
 
@@ -300,7 +311,7 @@
           <fieldset class="answer">
             <legend>选择演示样例</legend>
             <label><input type="radio" name="impact-activity">使用有影响的合成样例</label>
-            <label><input type="radio" name="impact-activity">使用无影响的合成样例</label>
+            <label data-practice-choice="fixed"><input type="radio" name="impact-activity">使用无影响的合成样例</label>
             <label><input type="radio" name="impact-activity">暂时不清楚</label>
           </fieldset>
 
@@ -314,13 +325,14 @@
           <p class="exercise-note">固定样例 · 供评审练习</p>
           <fieldset class="answer" data-max="2">
             <legend>选择演示样例</legend>
-            <label><input type="checkbox" name="emotion-demo">演示标记 A</label>
+            <label data-practice-choice="sleep"><input type="checkbox" name="emotion-demo">演示标记 A</label>
             <label><input type="checkbox" name="emotion-demo">演示标记 B</label>
             <label><input type="checkbox" name="emotion-demo">演示标记 C</label>
+            <label data-practice-choice="priority" hidden><input type="checkbox" name="emotion-demo">演示标记 F</label>
           </fieldset>
           <p class="answer-message" role="status"></p>
-          <p class="note">最多选两项。A 可以和另一项一起选；换选时由你自己取舍。</p>
-          <div class="actions"><button type="button" class="primary" data-show="family-demo" disabled>下一项</button><button type="button" class="quiet-link" data-show="exit">先到这里</button></div>
+          <p class="note sample-only">最多选两项。A 可以和另一项一起选；换选时由你自己取舍。</p>
+          <div class="actions"><button type="button" class="primary" data-show="family-demo" disabled><span class="sample-only">下一项</span><span id="practice-emotion-next" class="practice-only">下一项</span></button><button type="button" class="quiet-link" data-show="exit">先到这里</button></div>
         </article>
         <article id="family-demo" class="content warm" hidden data-caption="固定合成交互样例。只演示输入动作，题面、选项正文及提交语义等待上游批准。" data-return="exit">
           <p class="screen-label">选择方式评审</p>
@@ -329,21 +341,60 @@
           <p class="exercise-note">固定样例 · 供评审练习</p>
           <fieldset class="answer">
             <legend>选择演示样例</legend>
-            <label><input type="radio" name="family-demo">练习标记甲</label>
+            <label data-practice-choice="fixed"><input type="radio" name="family-demo">练习标记甲</label>
             <label><input type="radio" name="family-demo">练习标记乙</label>
           </fieldset>
 
 
-          <div class="actions"><button type="button" class="primary" data-show="demo-done" disabled>下一项</button><button type="button" class="quiet-link" data-show="exit">先到这里</button></div>
+          <div class="actions"><button type="button" class="primary" data-show="demo-done" disabled><span class="sample-only">下一项</span><span class="practice-only">核对这段练习</span></button><button type="button" class="quiet-link" data-show="exit">先到这里</button></div>
         </article>
         <article id="demo-done" class="content" hidden data-progress-result="revisit-not-submitted" data-caption="仅走到离线操作的收束页。真实提交与分流样本须从评审器独立选择。">
           <h2 class="panel-title" tabindex="-1">这次演示到这里</h2>
           <p>这些选择没有提交。可从评审场景单独查看记录成功或提交结果暂不明确的画面。</p>
           <div class="actions"><button type="button" class="secondary" data-show="progress">回到进展</button></div>
         </article>
+        <article id="practice-review" class="content warm" hidden data-return="exit" data-caption="固定练习答复核对。家长主动选择提交后才查看合成回执，答复不参与计算路线。">
+          <h2 class="panel-title" tabindex="-1">核对这段练习</h2>
+          <p id="practice-review-copy"></p>
+          <p class="note">你可以确认这段练习，或先离开。这里仅使用固定样例。</p>
+          <div class="actions"><button type="button" class="primary" data-show="practice-recorded">提交这段练习</button><button type="button" class="quiet-link" data-show="exit">先到这里</button></div>
+        </article>
+        <article id="practice-recorded" class="content warm" hidden data-practice-progress="practice-recorded" data-caption="家长主动提交后展示固定合成回执，只确认这一段答复。另一项只读结果须主动查看。">
+          <h2 class="panel-title" tabindex="-1">这段答复已确认记录</h2>
+          <p>这段练习收到了记录确认。现在可以查看本次评估的最新结果，也可以先到这里。</p>
+          <div class="actions"><button type="button" class="primary" data-practice-read="result">查看当前评估结果</button><button type="button" class="quiet-link" data-show="progress">回到进展</button></div>
+        </article>
+        <article id="practice-unavailable" class="content neutral" hidden data-caption="回访只读结果预置为当前无法确认可继续，未获得公开的等待原因和时间。">
+          <h2 class="panel-title" tabindex="-1">现在暂不能继续设备评估</h2>
+          <p>这次查看还不能确认可用的下一步。可以先回到进展。</p>
+          <div class="actions"><button type="button" class="secondary" data-show="progress">回到进展</button></div>
+        </article>
+        <article id="practice-resume-sleep" class="content warm" hidden data-caption="已确认原答复。回访只读样本仍指向同案当前获准的睡眠补答。">
+          <h2 class="panel-title" tabindex="-1">现在只需核对睡眠这项</h2>
+          <div class="context"><strong>上次已记录</strong>原先关于设备用途和生活影响的答复仍可查看。</div>
+          <p>重新查看后，目前只需补充睡眠。你可以补上这一项，也可以先到这里。</p>
+          <div class="actions"><button type="button" class="primary" data-read="correction" data-default="correction-write">补充睡眠</button><button type="button" class="quiet-link" data-show="progress">回到进展</button></div>
+        </article>
+        <article id="practice-correction-exit" class="content" hidden data-caption="离开前尚未提交本次睡眠补答，原答复此前已确认。回访独立重读现有许可。">
+          <h2 class="panel-title" tabindex="-1">睡眠这项可以以后再说</h2>
+          <p>这次补充还没提交。之前已确认的答复可以在进展重新查看。</p>
+          <div class="actions"><button type="button" class="secondary" data-show="progress">回到进展</button></div>
+        </article>
+        <article id="practice-correction-recorded" class="content warm" hidden data-practice-progress="practice-correction-recorded" data-caption="家长明确确认补答后给出固定合成回执。当前分流需要再读，原记录不用重答。">
+          <h2 class="panel-title" tabindex="-1">睡眠这一项已确认补充</h2>
+          <p>这项练习已收到记录确认。可以再查看当前评估结果。</p>
+          <div class="actions"><button type="button" class="primary" data-practice-read="after-correction">查看当前评估结果</button><button type="button" class="quiet-link" data-show="progress">回到进展</button></div>
+        </article>
+        <article id="practice-summary" class="content warm" hidden data-caption="正常结束后回访的独立同案预置读。原答复、定向补答和当次分流仍可核对，不重新启动或提交。">
+          <h2 class="panel-title" tabindex="-1">上次的评估小结仍可查看</h2>
+          <div class="context"><strong>上次已记录</strong>你答过设备使用与日常影响，也补充了睡眠这一项。</div>
+          <p>这次核对确认这些记录和评估小结都可查看。你可以回看，也可以先到这里。</p>
+          <div class="actions"><button type="button" class="primary" data-show="pending">查看本次评估小结</button><button type="button" class="quiet-link" data-show="progress">回到进展</button></div>
+        </article>
         <article id="home" class="content" hidden data-caption="返回主页面后的 Home / Now 静态边界。实际首页按当前受众重读可见事实和合法动作。这里无状态写入，也未开放其他场景。">
           <h2 class="panel-title" tabindex="-1">现在可以先到这里</h2>
           <p>回到首页了。下次打开时，会先确认现在可以做什么。</p>
+          <div class="actions practice-only"><button type="button" class="secondary" data-show="progress">查看进展</button></div>
         </article>
         <article id="progress" class="content" hidden data-caption="普通进展出口不附加提交结论。回访由家长点开，使用本轮同案和当前授权的独立预置读取。">
           <h2 class="panel-title" tabindex="-1">查看进展</h2>
@@ -417,7 +468,7 @@
             <button type="button" class="quiet-link" data-show="progress">先到这里</button>
           </div>
         </article>
-        <article id="incomplete" class="content" hidden data-caption="起始预置为同案 INSUFFICIENT 与可补答。家长点原补答动作时再读取当前目标，由独立预置结果决定是否打开补答。">
+        <article id="incomplete" class="content" hidden data-practice-progress="practice-resume-sleep" data-caption="起始预置为同案 INSUFFICIENT 与可补答。家长点原补答动作时再读取当前目标，由独立预置结果决定是否打开补答。">
           <p class="screen-label">还有一部分要了解</p>
           <h2 class="panel-title" tabindex="-1">现在还说不清有没有影响</h2>
           <div class="context"><strong>目前缺少的情况</strong>日常作息是否受到设备使用影响，还没有可用的记录。</div>
@@ -472,7 +523,7 @@
           <p class="exercise-note">固定样例 · 供评审练习</p>
           <fieldset class="answer">
             <legend>选择演示样例</legend>
-            <label><input type="radio" name="correction-write">使用有影响的合成样例</label>
+            <label data-practice-choice="fixed"><input type="radio" name="correction-write">使用有影响的合成样例</label>
             <label><input type="radio" name="correction-write">使用无影响的合成样例</label>
             <label><input type="radio" name="correction-write">暂时不清楚</label>
           </fieldset>
@@ -483,8 +534,8 @@
         </article>
         <article id="correction-done" class="content" hidden data-progress-result="progress-recheck-neutral" data-caption="只核对该合成缺项，未写入、未判定真实恢复或分流。">
           <h2 class="panel-title" tabindex="-1">这次只核对了睡眠样例</h2>
-          <p>这次没有提交。你可以查看当前情况，已有记录无需重答。</p>
-          <div class="actions"><button type="button" class="secondary" data-read="progress">查看当前情况</button><button type="button" class="quiet-link" data-show="progress">回到进展</button></div>
+          <p><span class="sample-only">这次没有提交。你可以查看当前情况，已有记录无需重答。</span><span class="practice-only">这次只补充睡眠这一项。先前已确认的答复仍然保留。</span></p>
+          <div class="actions"><button type="button" class="secondary sample-only" data-read="progress">查看当前情况</button><button type="button" class="primary practice-only" data-show="practice-correction-recorded">确认这项补答</button><button type="button" class="quiet-link" data-show="progress">回到进展</button></div>
         </article>
         <article id="conflict" class="content neutral" hidden data-caption="假设服务端返回影响分流的 BLOCKED，并授权当前家长查看这里的两条合成来源。此样本没有已批准纠正入口。">
           <p class="screen-label">需要核对</p>
@@ -518,7 +569,7 @@
           <p>你可以先回到进展，之后再查看。</p>
           <div class="actions"><button type="button" class="secondary" data-show="progress">回到进展</button></div>
         </article>
-        <article id="priority" class="content neutral" hidden data-return="home" data-caption="假设服务端已给 01005 优先分流和可公开原因。01006 使用对应授权事实。正式安全状态或已连接支持须另有服务端证明。">
+        <article id="priority" class="content neutral" hidden data-practice-progress="priority" data-return="home" data-caption="假设服务端已给 01005 优先分流和可公开原因。01006 使用对应授权事实。正式安全状态或已连接支持须另有服务端证明。">
           <p class="screen-label">优先关注的情况</p>
           <h2 class="panel-title" tabindex="-1">先关注刚才提到的情绪困扰</h2>
           <p>当前的设备使用评估在这里先停一下。现有信息需要先关注这方面的困扰。</p>
@@ -633,7 +684,7 @@
           <p>这次关于设备用途和生活影响的答复已经记录。你可以先回到进展。</p>
           <div class="actions"><button type="button" class="secondary" data-show="progress">回到进展</button></div>
         </article>
-        <article id="pending" class="content" hidden data-caption="现场须有正式 A2003；这里尚无可读取、可交接的当前问题理解。对照 A2001 样本时长相同、影响不同。">
+        <article id="pending" class="content" hidden data-practice-progress="practice-summary" data-caption="现场须有正式 A2003；这里尚无可读取、可交接的当前问题理解。对照 A2001 样本时长相同、影响不同。">
           <p class="screen-label">本次评估小结</p>
           <h2 class="panel-title" tabindex="-1">接下来可以多了解睡眠影响</h2>
           <p>这次已记录设备使用影响了睡眠。当前还没有可以查看的问题理解，你可以先到这里。</p>
@@ -654,11 +705,43 @@
   const defaultProgressResult = 'progress-recheck-neutral';
   let progressResult = defaultProgressResult;
   let lastPointerTransition;
+  const practiceVariants = ['sleep', 'priority', 'unavailable', 'revoked'];
+  const addressedPractice = !location.search && practiceVariants.find((variant) => location.hash === '#practice-' + variant);
+  let practice;
+  let practiceProgress;
+  const arrivalShieldUntil = addressedPractice ? performance.now() + 400 : 0;
+
+  function setPractice(variant) {
+    practice = variant;
+    if (practice) document.body.dataset.practice = practice;
+    else delete document.body.dataset.practice;
+    practiceProgress = defaultProgressResult;
+    for (const label of document.querySelectorAll('.answer label')) {
+      const choice = label.dataset.practiceChoice;
+      label.hidden = practice
+        ? !(choice === 'fixed' || choice === (practice === 'priority' ? 'priority' : 'sleep'))
+        : choice === 'priority';
+    }
+    document.getElementById('practice-emotion-next').textContent = practice === 'priority' ? '核对这段练习' : '下一项';
+    document.getElementById('practice-review-copy').textContent = practice === 'priority'
+      ? '你已经走查设备用途、生活影响和情绪近况这一段。评估的下一步要另行查看。'
+      : '这次样例里，平板用于学习、必要联系和娱乐。睡眠影响暂时不清楚，其余情况已核对。';
+  }
+
+  function readPracticeProgress() {
+    if (practiceProgress === 'practice-summary' && practice === 'revoked') return 'revisit-revoked';
+    return practiceProgress;
+  }
 
   function showScenario(id) {
     const selected = document.getElementById(id);
     if (selected.dataset.progressResult) progressResult = selected.dataset.progressResult;
     if (id === 'home' || id === 'progress-limited') progressResult = defaultProgressResult;
+    if (practice && selected.dataset.practiceProgress) practiceProgress = selected.dataset.practiceProgress;
+    if (practice && id === 'exit') {
+      practiceProgress = practice === 'unavailable' ? 'practice-unavailable' : 'revisit-not-submitted';
+    }
+    if (id === 'progress-limited') setPractice(undefined);
     for (const panel of panels) panel.hidden = panel !== selected;
     for (const scenario of scenarios) {
       if (scenario.dataset.scenario === id) scenario.setAttribute('aria-current', 'true');
@@ -676,7 +759,7 @@
     appTitle.textContent = {
       home: '首页', progress: '进展', 'progress-limited': '进展',
     }[id] || (id.startsWith('handoff-') && id !== 'handoff-summary-current' ? '问题理解' : '了解设备使用');
-    caption.textContent = '评审预置 · ' + selected.dataset.caption;
+    caption.textContent = (practice ? '完整合成演练 · ' : '评审预置 · ') + selected.dataset.caption;
     selected.querySelector('.panel-title').focus();
   }
 
@@ -687,8 +770,13 @@
 
   // The next control may occupy the same point after a panel transition.
   function stopRepeatedPointer(event) {
-    if (!lastPointerTransition) return;
     if (event.type === 'click' && event.detail === 0) return;
+    if (event.timeStamp < arrivalShieldUntil && !document.getElementById('practice-arrival').hidden) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      return;
+    }
+    if (!lastPointerTransition) return;
     const { x, y, time } = lastPointerTransition;
     const samePoint = Math.hypot(event.clientX - x, event.clientY - y) < 18;
     if (samePoint && (event.detail > 1 || event.timeStamp - time < 400)) {
@@ -714,22 +802,31 @@
       rememberPointerTransition(event);
       reviewer.open = false;
       clearSamples();
+      setPractice(undefined);
       progressResult = defaultProgressResult;
       showScenario(scenario.dataset.scenario);
     });
   }
 
-  for (const button of document.querySelectorAll('button[data-show], button[data-read]')) {
+  for (const button of document.querySelectorAll('button[data-show], button[data-read], button[data-practice-read]')) {
     button.addEventListener('click', (event) => {
       rememberPointerTransition(event);
       const read = button.dataset.read;
       let next = button.dataset.show;
       if (read) {
         const preset = document.getElementById('read-' + read);
-        next = preset.value || button.dataset.default || progressResult;
+        next = practice
+          ? (read === 'progress' ? readPracticeProgress() : button.dataset.default)
+          : (preset.value || button.dataset.default || progressResult);
         preset.value = '';
       }
-      if (read || ['home', 'progress', 'progress-limited', 'exit'].includes(next)) clearSamples();
+      if (practice) {
+        if (button.dataset.practiceRead === 'result') next = practice === 'priority' ? 'priority' : 'incomplete';
+        if (button.dataset.practiceRead === 'after-correction') next = 'pending';
+        if (next === 'demo-done' || (next === 'family-demo' && practice === 'priority')) next = 'practice-review';
+        if (next === 'exit' && !document.getElementById('correction-write').hidden) next = 'practice-correction-exit';
+      }
+      if (read || ['home', 'progress', 'progress-limited', 'exit', 'practice-correction-exit'].includes(next)) clearSamples();
       showScenario(next);
     });
   }
@@ -751,6 +848,11 @@
   }
   setReviewInfoVisibility();
   wideLayout.addEventListener('change', setReviewInfoVisibility);
+  if (addressedPractice) {
+    history.replaceState(null, '', location.href.split('#')[0]);
+    setPractice(addressedPractice);
+    showScenario('practice-arrival');
+  }
   window.addEventListener('pageshow', (event) => {
     clearSamples();
     if (event.persisted) {

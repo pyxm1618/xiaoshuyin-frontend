@@ -1,6 +1,6 @@
 # FE-004 评估与分流规划准备
 
-**Plan AI 2 准备更新**　承接原 Plan AI 1 候选与既有预评估。本轮更新准备记录。Owner 归属及 W1/W2/R1 已关闭；局部 Step 4 可交接准备，Spec 未冻结，正式 Plan/Checklist/Tasks/Analyze/Audit 1、开发及业务验收未准入。
+**Plan AI 2 准备更新**　承接原 Plan AI 1 候选与既有预评估。本轮按 Owner 指示继续用可点击原型走查体验方向；正式 UI 交 Step 4 设计线。Owner 归属及 W1/W2/R1 已关闭，沿用现有建案、首份陈述与回执及部分 A1001 补答能力。Spec 尚未冻结，正式 Plan/Checklist/Tasks/Analyze/Audit 1、开发及业务验收未准入。
 
 本稿的前端来源核对基于 `58673994553734e291df5c054510aa30ce2fd6c4`（#38 已合入）。现行工程基线另含下文 #41。本稿固定来源核对时的后端 Main 为 `d9c8e083c0bd4443af1297a48911551756b359f6`，后续源提交与依赖状态见 [上游请求](upstream-request.md#核对基线)。九份 imported Authority 与两份生成合同逐路径 Git blob 一致（11/11）；Authority 固定源 `1c5b64012c0b9c5b173d67eabc3acfaae9450f6c`；合同固定源 `41865a496bd2d1106392ca33d13c51880b9ff191`，OpenAPI 3.1.0 / 0.1.0-plan，JSON blob `aa0ace337f09691c3c1a473b283497011f420de7`，TS blob `a9a6dce1747f53260fecd9039c030b332b151bcc`。 [Authority 来源](https://github.com/pyxm1618/xiaoshuyin-frontend/blob/58673994553734e291df5c054510aa30ce2fd6c4/.specify/authority-source.json) · [合同来源及登记 SHA-256](https://github.com/pyxm1618/xiaoshuyin-frontend/blob/58673994553734e291df5c054510aa30ce2fd6c4/.specify/contract-source.json) · [#38](https://github.com/pyxm1618/xiaoshuyin-frontend/pull/38)。本轮通过 GitHub 核对 Git blob，并本地重算两份生成合同的 SHA-256，结果与主线登记一致。JSON 为 `7cf17c14eff69a33d8006c7ca6315c8b1803e1c1f21ce2d450d5f42f9c54c9ee`，TS 为 `3f13e7271648b790f6f658f2dc6176b837686eeac149c3b86d64e1ebef393f05`。业务、数据库及设备验收待正式条件。
 
@@ -27,10 +27,14 @@
 ## 当前可交接与真正剩余条件
 
 - 本轮实际 8 FR、11 AC（原 8 AC 保留，补 AC-09/10/11），Spec 内 D01–D09 可直接交设计负责人；W1/W2/R1 已关闭，#97 限域恢复及 FE-005 责任也不重复建设。T01–T05 四类依赖以 [上游请求](upstream-request.md) 最新分层为准。
-- [首次承接候选](pre-case-candidate.html) 用离线固定样本走查 D01 的已知与未定困扰、开放和权限边界，D02 的旧案核对、W1 201/200 及并发和未知、W2 首份陈述及原键回执，D07 的未提交、已确认、结果未知、回访重读和受众权限变化。W3 正向开始及已启动回访只在独立的未来情景展示，当前入口停在可核验状态。样稿只切换预置画面，无真实输入、联网、持久化或写入。[首次承接关键画面](pre-case-screens.png) 展示两类首次表达的入口、保留未知、竞争后核对、提交前确认、回执未知和回访六个合成画面。
+- [首次承接候选](pre-case-candidate.html) 用离线固定样本走查 D01 的已知与未定困扰、开放和权限边界，D02 的旧案核对、W1 201/200 及并发和未知、W2 首份陈述及原键回执，D07 的未提交、已确认、结果未知、回访重读和受众权限变化。W3 正向开始及已启动回访仅供显式开启的未来演练，常规入口如实显示可核验状态。样稿使用固定预置，无真实输入、联网、持久化或写入。[首次承接关键画面](pre-case-screens.png) 为上一公开版本的离线样本。
 - [评估入口后候选](interaction-candidate.html) 补充中断回访、当前补答资格、事实及版本冲突和 FE-005 同案重读的独立预置，沿用两种 A2002 状态的首页返回。[原图](key-screens.png) 为历史样本。新旧演示用于对照 D01–D09，正式视觉和体验验收待批准的 Step 4 与实际环境。冻结的 M1/M7、Signature Experience 及适用 Growth World 是评审依据，由设计方确定 Motion/Sound/Haptics，Correctness 与 Experience Quality 独立判断。
 - 仍须有权方给 G02/G04、三题批准内容及适用范围、A2003 后续采集/01004 决策/A1000 支持归属；后端交 W3/R2、真实内容版本/提交/恢复/出口、FE-005 PRESENT 与许可。只有真实依赖或 Owner 有据分期、局部 Step 4 上游批准冻结及独立登记同步、影响收敛后才可正式冻结 Spec。目标部署及实际业务/设备/体验验收属于后续证据，不能用缺失设备测试暂停候选设计。
 - 本轮无正式 Plan、Checklist、Tasks、Analyze 或 Audit 1。原以下未来准备内容保留，不代表已执行。测试入口与路径准入由原治理线负责，Owner 保留开发及合并权。
+
+### 本轮体验方向评审
+
+按 [连续演练](spec.md#连续演练) 完整走一次，再切换中断、补答、冲突和分流对照。逐步记录实际动作、看到的结果和未能核实的项目。[六幅连续演练画面](walkthrough-screens.png) 来自家长侧离线操作，评审场景选择保留在原型外层。评审认可后由正式 Step 4 设计线制作 UI，仍需按流程取得批准与同步证据。专业负责人交 A1001、01002、01003 的批准版本与适用范围；后端 008/012 回传 W2 同源启动及补答、分流、退出的真实合同与运行证据。由前端总规划协调在 #34 回填，具名批准人与排期均待确认。 [上游请求与分工](upstream-request.md)
 
 ## 正式规划四份工件的准备
 
@@ -52,7 +56,7 @@
 
 | 阶段 | 复验依据和当前状态 |
 | --- | --- |
-| 离线候选 | 绑定实际 HTML 摘要、浏览器、视口及操作记录。当前仅供合成候选评审。 |
+| 离线候选 | 按 [连续演练](spec.md#连续演练) 核对入口、操作、退出和对照状态。[证据记录](spec.md#本轮连续演练的离线证据) 绑定实际 HTML 摘要、Chrome 的 4,707 项断言和返修后的中性回读，仅供合成候选评审。 |
 | 隔离业务联调 | AC-01、AC-09 至 AC-11 核对接入与回访。AC-02 至 AC-06 核对获批答复、恢复与服务端分流。AC-07 核对 FE-005 同案重读。记录部署 SHA、实际回执和授权上下文。待适用合同与环境。 |
 | 正式视觉与微信真机 | 依 AC-04、AC-06、AC-08 复核关键状态与实际出口。绑定批准的 Step 4、设备、构建与本次媒体，分别判定 Correctness 和 Experience Quality。待设计冻结与真机环境。 |
 
