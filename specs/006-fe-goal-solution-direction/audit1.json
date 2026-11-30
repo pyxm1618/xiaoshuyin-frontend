@@ -2,13 +2,13 @@
   "feature": "006-fe-goal-solution-direction",
   "role": "Plan AI 2",
   "decision": "BLOCKED",
-  "evidence": "2026-11-30，复核 FE-006 Draft #40 6bdd0c66b1246da97c10d39306b0bcda3f078e97。GitHub #179 精确候选 57bbd8c3bc26fd0d30ab6c25036c15a38c06762a 已合入后端 main ff98983e711cf317c486c10cc388880e38e03984，官方合并记录载明独立 Audit 2 通过。该历史快照的 9 份 Authority 与 2 份生成合同曾验证 CURRENT，Scene 和 FE-005 理解重投影源码已有进展。#184 精确候选 4e79a88676a88d9af2e0792e4345e959d77eae4d 已合入 679fc5e9215ac07fbee71dc317dc800a2905720e。044 只支持 Goal 写入者本人的合格同案行动消息，跨成员用途、当前和历史 Goal 读取及实际隔离部署仍待证。后端 4515f30b61310784d9397a30adc04f50a7a51b38 仅新增只读 interventions 操作，U07 六项不变。最新 main d0468eb90aa5d0f1fca16859db3481dc69dc1f90 的 Authority 9 份为 CURRENT，两份合同生成件变化且类型相关性无法判定，远端 contract 与 governance 均因 STALE contract 退出 1，须独立受控同步。记录 #221 数据层更正。现有开发准入仍未满足，Owner 已确认本轮仅推进需求、合同核对和合成可点击原型。五份候选覆盖 9 项 FR/AC、11 个待实施任务和 13 行待实测协议。详见 analyze.md 的 A1-01–A1-05。未执行 FE-006 应用联调、设备验收或正式 CI。",
+  "evidence": "2026-11-30，复核 FE-006 Draft #40 6bdd0c66b1246da97c10d39306b0bcda3f078e97。GitHub #179 精确候选 57bbd8c3bc26fd0d30ab6c25036c15a38c06762a 已合入后端 main ff98983e711cf317c486c10cc388880e38e03984，官方合并记录载明独立 Audit 2 通过。该历史快照的 9 份 Authority 与 2 份生成合同曾验证 CURRENT，Scene 和 FE-005 理解重投影源码已有进展。#184 精确候选 4e79a88676a88d9af2e0792e4345e959d77eae4d 已合入 679fc5e9215ac07fbee71dc317dc800a2905720e。044 只支持 Goal 写入者本人的合格同案行动消息，跨成员用途、当前和历史 Goal 读取及实际隔离部署仍待证。后端 4515f30b61310784d9397a30adc04f50a7a51b38 仅新增只读 interventions 操作，U07 六项不变。最新 main d0468eb90aa5d0f1fca16859db3481dc69dc1f90 的 Authority 9 份为 CURRENT，两份合同生成件变化且类型相关性无法判定，远端 contract 与 governance 均因 STALE contract 退出 1，须独立受控同步。基线 001db562402766d64e50f3e0dd97d8d3ac706c2c 的批准生成器复现 #257 interventions 响应两个空数组分支 options.items 报 unsupported response schema。内存替换后能生成索引，仅为诊断；正式源须保留仅空数组并重生成。记录 #221 数据层更正。现有开发准入仍未满足，Owner 已确认本轮仅推进需求、合同核对和合成可点击原型。五份候选覆盖 9 项 FR/AC、11 个待实施任务和 13 行待实测协议。详见 analyze.md 的 A1-01–A1-05。未执行 FE-006 应用联调、设备验收或正式 CI。",
   "artifacts": {
     "spec.md": "7af45bb9ec562c3602df31e19010b9c312ba99da140f378c7ba98c6f5cee1887",
     "plan.md": "d03fe049eedc6ce003697d1491628525ffc0c6d9b93e2e39362e11a59ec94b30",
     "checklist.md": "19eb4a3820578d84b381cb5090f694bef324fb2b38925eb487313955a65ff7b9",
     "tasks.md": "d05e1d1492ff782bf38fa5b5a6a8d9e74bbddf1d93a141d3cd37f2018369a9f7",
-    "analyze.md": "8ae0e7596e6b97c4f46def3bfbf77d7832ecf67c68e53ab9c56752a07408bf44"
+    "analyze.md": "d07666937380de2f4a1f8b6561d030e39ec7cf30c791fc92466871a0f72c5b25"
   },
   "semanticAssessment": {
     "businessSemantics": "CHANGED",
