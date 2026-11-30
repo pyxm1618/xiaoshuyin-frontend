@@ -5,7 +5,7 @@ const personId = '00000000-0000-4000-8000-000000000002';
 const createdAt = '2026-01-01T00:00:00Z';
 const me = { account: { id: accountId, createdAt, status: 'ACTIVE' }, person: { id: personId, createdAt } };
 
-async function loadPage({ lateSuccess = false, lateFailure = false, badControl = false, onLateCallback } = {}) {
+async function loadPage({ lateSuccess = false, lateFailure = false, badControl = false, onLateCallback, transportTimer } = {}) {
   let page;
   let mode;
   vi.resetModules();
@@ -15,6 +15,7 @@ async function loadPage({ lateSuccess = false, lateFailure = false, badControl =
   vi.stubGlobal('wx', {
     request(options) {
       const url = new URL(options.url);
+      const deadline = url.pathname === '/api/v1/me' ? transportTimer?.() : undefined;
       const success = (statusCode, body) => {
         options.success({ statusCode, data: JSON.stringify(body), header: { 'content-type': 'application/json' } });
         options.complete?.();
@@ -44,10 +45,10 @@ async function loadPage({ lateSuccess = false, lateFailure = false, badControl =
           clearTimeout(timer);
           fail('abort');
           if (lateSuccess) setTimeout(() => onLateCallback
-            ? onLateCallback(page, () => success(mode === 'slow-unauthorized' ? 401 : 200, me))
+            ? onLateCallback(page, deadline, () => success(mode === 'slow-unauthorized' ? 401 : 200, me))
             : success(mode === 'slow-unauthorized' ? 401 : 200, me), 50);
           if (lateFailure) setTimeout(() => onLateCallback
-            ? onLateCallback(page, () => fail('connection lost'))
+            ? onLateCallback(page, deadline, () => fail('connection lost'))
             : fail('connection lost'), 50);
         },
       };
@@ -72,6 +73,7 @@ async function run(page, pressCancel = true) {
 
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => {
+  vi.restoreAllMocks();
   vi.useRealTimers();
   vi.unstubAllGlobals();
 });
@@ -136,10 +138,15 @@ test.each([
   ['lateSuccess', 'lateSuccess=observed'],
   ['lateFailure', 'lateFail=observed'],
 ])('preserves all three formal Transport outcomes after %s', async (scenario, observation) => {
+  const scheduleTimeout = vi.spyOn(globalThis, 'setTimeout');
+  const cancelTimeout = vi.spyOn(globalThis, 'clearTimeout');
   let observedCallbacks = 0;
   const page = await loadPage({
     [scenario]: true,
-    async onLateCallback(page, deliver) {
+    transportTimer: () => scheduleTimeout.mock.results.at(-1)?.value,
+    async onLateCallback(page, deadline, deliver) {
+      expect(deadline).toBeDefined();
+      expect(cancelTimeout).toHaveBeenCalledWith(deadline);
       const writesBefore = page.setData.mock.calls.length;
       const pageBefore = structuredClone(page.data);
       deliver();
