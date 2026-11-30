@@ -2,14 +2,14 @@
 
 **状态**：BLOCKED，供 Owner 决策及解阻后重新冻结。本计划按 Plan AI 1 候选编制，所有实现路径和验证目标均为预案。
 
-**范围依据**：[Spec](spec.md)、[跨 Slice 回执与待办](handoff.md)。前端基线 `58673994553734e291df5c054510aa30ce2fd6c4`，后端调查 main `d9c8e083c0bd4443af1297a48911551756b359f6`。
+**范围依据**：[Spec](spec.md)、[跨 Slice 回执与待办](handoff.md)。前端基线 `58673994553734e291df5c054510aa30ce2fd6c4`，后端源码调查基线 `d9c8e083c0bd4443af1297a48911551756b359f6`，本轮复核正式 main `3a36339d78fe4e2f829ae4c22370e5aa5a646c5b`。
 
 ## Upstream Traceability
 
 - 总产品需求 §4、总体技术架构 §3.2、V1 产品 §2.2/§2.5、U06、V1-C22/C24/C27/C28/C32/C38、V1-X05、§19A.4。阅读包括关键已知事实、来源、主要问题、影响因素、未知、冲突、Scene 适用理由、不能排除的解释、重判及退出条件。纠正、补充、异议、暂不确认及正式确认各自有路径。
 - V1 技术 Phase 1 Common Core、Phase 2 Digital Use、Phase 3 专业知识与 AI；§8.2、§12.3B.6、§12.4、§18.4、§29.1、§29.6。Common Core 独占 PRESENT、CONFIRM 后的 Case advancement 与必要回退。只对真实依赖旧版的下游对象投影服务端独立复核/失效事实。
 - 冻结 Step 1 §10.4、§14.3、§23，Step 2 §8.2/§18.4，Step 3 §3A.5/§3A.7/§22.1、屏幕架构 §4.3。M2 在当前旅程形成可纠正的理解。M7 复查上次到哪里、这次有什么变化、当前真实状态及合法的继续/等待/退出。UI 和验收依正式 Step 4。
-- 适用来源、operation 闭包和准确部署在每次规划准入复核。九份导入 Authority 锁定在 `.specify/authority-source.json` 的 `1c5b64012c0b9c5b173d67eabc3acfaae9450f6c`。#38 已合入，`.specify/contract-source.json` 锁定生成合同 `41865a496bd2d1106392ca33d13c51880b9ff191`，全量文件摘要见 Spec。四项 U06 operation 和 32 个传递引用与前一基线内容相同。
+- 适用来源、operation 闭包和准确部署在每次规划准入复核。九份导入 Authority 锁定在 `.specify/authority-source.json` 的 `1c5b64012c0b9c5b173d67eabc3acfaae9450f6c`。#38 已合入，`.specify/contract-source.json` 锁定生成合同 `41865a496bd2d1106392ca33d13c51880b9ff191`，全量文件摘要见 Spec。四项 U06 operation、32 个唯一传递引用及适用的 bearerAuth 定义与前一基线内容相同。
 
 ## Constitution Check
 
@@ -66,10 +66,10 @@ FE-005 消费 FE-003 当前主要 Case 的进展入口及 FE-004 的合法 PRESE
 | 依赖 | 现况与所需证据 |
 | --- | --- |
 | 产品冻结与 Step 4 | 尚缺 Step 4 正式批准及本仓受控同步；Owner 处理口语纠正、补充、重判、来源与复核范围。若决定分段，只能在 §2.5/U06 完整义务持续跟踪的前提下，明确保留边界、延后验收与独立入口证据，然后重新冻结。 |
-| 当前合同与后端行为 | 四项直接 operation 为 CONTRACT-LISTED。权威命令校验和拒绝已存在，按实际范围证明当前受众、动作、来源、有效版本、复核与适用 AI 标识。提交前若要显示具体动作可用，须有正式资格依据。#179 仍 OPEN，当前 head `9e5fe7e2f30dcbe7f4a0e213dda11567a5cf1fef` 的候选对读取、写成功和重放重投影来源及最新 Consent，可能返回 2xx + null。候选 GitHub 检查成功。解阻需要 #179 或等效正式修复的合入、用途相符的隔离部署、正式授权和安全/正向证据；按合同是否变化完成受控同步及语义对齐。完整范围的生成、流、恢复按 §18.4 另取证。 |
+| 当前合同与后端行为 | 四项直接 operation 为 CONTRACT-LISTED。权威命令校验和拒绝已存在，按实际范围证明当前受众、动作、来源、有效版本、复核与适用 AI 标识。提交前若要显示具体动作可用，须有正式资格依据。[#179](https://github.com/pyxm1618/xiaoshuyin/pull/179) 仍 OPEN，head `a49ce4a8c3ff9b2143064d8d9710dde42914dc01` 对读取、写成功和重放检查来源及最新 Consent，可能返回 2xx + null。该 head 两项 Spec Governance 因历史证据核验遇 GitHub 安装 API 限流而失败。解阻需要 #179 或等效正式修复的合入、用途相符的隔离部署、正式授权和安全/正向证据；按合同是否变化完成受控同步及语义对齐。完整范围的生成、流、恢复按 §18.4 另取证。 |
 | FE-001 / FE-002 | #29 A 批已合入，T021 真机普通 HTTP 与生命周期通过，部分晚到和清理组合用正式 transport 确定性验证。T023 首块后同一请求真实微信切网仍待证。复用普通请求层时，在本线目标部署实验证明调用、取消、失效和恢复。若批准的 U06 范围适用流，另验证该业务的真实 run 与流恢复。FE-002 G02/G04、T007 和 AC-17 要证明有效登录、actor/session、当前 Family 创建管理者及目标用途/受众授权。 |
-| FE-003 / FE-004 | FE-003 按已定 R1 只读呈现及主动交接；FE-004 拥有合法建案、首份陈述、评估启动与分流。W1/W2 已合入同步。R2 待实际可见变化和资格；W3 待首份合法陈述与 A1001 的同源和精确版本证明。#97 只恢复有实际目标的 INSUFFICIENT hold。真实入站全程须证明 FE-004 同案已正式 PRESENT、当前受众获准进入，以及答完/A2003、空/旧版和失权等负例。已有合法 PRESENT、同案受权且版本可核的正式样本时，可独立验证本线四项操作、确认和失效。当前缺相应样本、环境和授权。 |
-| 出站 | FE-006 已书面接收并对齐同案交接，候选 PR 和真实隔离/真机证据待交。后端 #184 仍 OPEN/DRAFT。U06 自身的确认、同案授权输出与失效可独立验收。FE-006 负责 U07、服务端准许的 A2003–A2010、SAVE 和精确 Goal CONFIRM。接收侧重读 Case/current/Scene，证明 A2010 未完成时服务端拒绝确认，完成后仍检查其他确认条件，并验证当前理解失效。 |
+| FE-003 / FE-004 | FE-003 按已定 R1 只读呈现及主动交接；FE-004 拥有合法建案、首份陈述、评估启动与分流。W1/W2 已合入同步。R2 待实际可见变化和资格；W3 待首份合法陈述与 A1001 的同源和精确版本证明。#97 只恢复有实际目标的 INSUFFICIENT hold。[FE-004 #34](https://github.com/pyxm1618/xiaoshuyin-frontend/pull/34) Draft `da6a0ec5a731b433d4ba6f10db01c253dd23662d` 已对齐交接。真实入站全程从 FE-004 正常入口证明同案已正式 PRESENT、当前受众获准进入，以及答完/A2003、空/旧版和失权等负例。已有合法 PRESENT、同案受权且版本可核的正式样本时，可独立验证本线四项操作、确认和失效。当前缺相应样本、环境和授权。 |
+| 出站 | FE-006 [Draft #40](https://github.com/pyxm1618/xiaoshuyin-frontend/pull/40) `0bb48e0086701e443d50ce61a83db44c9d5f997c` 已书面接收同案交接，并用合成数据离线演练。T020 的真实隔离联调及适用真机证据待交。后端 #184 仍 OPEN/DRAFT。U06 自身的确认、同案授权输出与失效可独立验收。FE-006 负责 U07、服务端准许的 A2003–A2010、SAVE 和精确 Goal CONFIRM。接收侧使用同一获准合成 Case，从实际入口重读 Case/current/获准 Scene，分别证明 A2010 未完成时服务端拒绝确认、完成但其他条件未满足时仍阻断、全部条件满足时才能确认精确 Goal。再重读验证当前理解更正或授权撤回使旧交接失效。 |
 | 共享文件 | `app.json` 和 transport 仍属 FE-001。新增共享导航由 Owner 指定单一协调人或批准明确联合 Ownership；按入口实际合入次序重读相关文件。#26、#29、#32、#36–#39 已合入。主线 `scripts/verify-all.mjs` 的受审应用测试范围为 FE-001–003，FE-004/005 目录会被拒绝。由治理责任人另行审批 FE-005 Vitest 接入并验证全部适用文件真实运行。共享路径与 CI 的协调可与设计和依赖调查并行。 |
 
 ## Verification Plan
@@ -78,7 +78,7 @@ FE-005 消费 FE-003 当前主要 Case 的进展入口及 FE-004 的合法 PRESE
 
 | 验收面 | 执行及判定 |
 | --- | --- |
-| Engineering / Contract Correctness | `bun install --frozen-lockfile`、`bun run typecheck`、`bun run verify-all`；定向 `bun x vitest run tests/fe-005` 只在本 Slice 实际测试存在后执行。Vitest 使用生成类型、验证薄 transport 请求/失败和纯投影/生命周期。用批准的隔离部署与合成家庭验证 GET、三个 mutation、强制授权、exact version、cross actor/case、回执/重放/并发、当前有效 scope/safety、真正依赖受影响、同版异议后确认拒绝及 T021 的可见来源和合规标识；测试桩单独标明合成。 |
+| Engineering / Contract Correctness | `bun install --frozen-lockfile`、`bun run typecheck`、`bun run verify-all`；定向 `bun x vitest run tests/fe-005` 只在本 Slice 实际测试存在后执行。Vitest 使用生成类型、验证薄 transport 请求/失败和纯投影/生命周期。在隔离环境用获准合成家庭和有效会话验证 GET 与三个 mutation。将实际前端构建提交、后端部署 SHA、适用的生成合同源及 blob/SHA-256、Case/理解精确版本、受众用途和脱敏请求结果关联起来。核对同案合法 PRESENT、跨 actor/Case、授权撤回、当前有效 scope/Safety、回执与原请求可归因性、合法重放、并发、实质依赖者复核、同版异议后确认拒绝及 T021 来源和合规标识。已有合法同案 PRESENT 样本时可独立执行 T015，完整入站与 T020 各留证。 |
 | Experience Correctness / Experience Quality | 用冻结 M2 相关实际状态让使用者不经引导复述当前问题、为何先处理、哪些未知/冲突、如何纠正/补充/异议/暂不确认，以及现在可以继续、等待或退出的依据。用 M7 复述上次走到哪里、变化、当前状态与可行下一步。独立记录 Clarity、Continuity、Emotional Response、Distinctiveness、Reality Orientation；每个适用时刻保留否决权。校验 Signature Experience、真实离开及非惩罚恢复，适用 Growth World 删除测试以时间／连续性／闭合或情绪的体验损失判定。低刺激处理安全、私密与退出。Correctness 和 Experience Quality 分别通过才可 Overall PASS。 |
 | Visual / Real Device | Step 4 正式版本、尺寸/状态、真实微信/基础库/系统/DevTools/部署矩阵；覆盖获准章节入口、空/未知/拒绝和 Safety、复核和改版、低宽及字号/读屏/触控/动效适用性。真机含切后台、切网、退回、跨设备竞争、超时提交结果已发生/未发生/无法归因、授权撤回、旧响应清除。流属于正式部署和获准范围才验证，若依赖流须逐块解析、服务端恢复和微信网关透传实证。 |
 | Evidence / Audit 2 | 每份 manual/visual/device 按 `specs/README.md` 提交 `type/result/reference/base/candidateFiles/design/observedAt/environment/operations/artifacts/defects/unverified`。实际视觉与设备媒体纳入同一 change binding 和任务证据。仅真实验证通过、无阻断缺陷及未核验项可勾选。独立 Audit 2 按最新 Exact Head 复核 diff、操作、媒体与存在的缺陷；Owner 批准合并。 |

@@ -16,11 +16,13 @@
 | 对象 | 已核证据 |
 | --- | --- |
 | 前端 main | 2026-11-30 核至 [58673994553734e291df5c054510aa30ce2fd6c4][fe-new]，即已合并的 [#38][fe38]。前置 [#39][fe39] 已合并于 `7a973f491d1f7c17540e76621427ba2afe4cb94a`。#38 绑定后端 [41865a496bd2d1106392ca33d13c51880b9ff191][be-sync]，承接 W1/W2 的生成合同。前端 [旧 main][fe] 的 [#28][fe28] 同步后端 #180，旧锁为 `cb77a57b5cba035db5706621d10f1ab8da88d766`。从已完成 #38 的共同基线继续，旧锁的 d.ts 漂移仍受仓库 Freshness 阻断规则约束。[当前 contract-source][fe-source] · [当前 sync-impact][fe-impact] |
-| 后端 main | 2026-11-30 09:38 UTC 复核 [d9c8e083c0bd4443af1297a48911551756b359f6][be-new]，生成件与 #38 锁定来源及前端 main 同字节。从历史 [dd1e3b8203903f485f7c6362e59d9736026d1f91][be-latest] 到此版本，U06 route/service/domain、确定性 builder 及 Digital Use handoff 源码同 blob。九份导入 Authority 与前端来源清单同 blob。更早从 [e6c24f6][be] 到 [dd1e3b8][be-latest] 的七个提交只改 Slice 025 四份规划，彼时核过的 117 个相关 blob 一致。[历史对照][be-delta] · [当前正式 OpenAPI][api] · [前端 Authority 清单][authority-lock] |
-| 后端 [#179][pr179] | OPEN / `merged=false`，当前 head [9e5fe7e2f30dcbe7f4a0e213dda11567a5cf1fef][candidate-new]，PR API base `625b370b27ce5426186b912359ff39e709639f52`。REST `merge_commit_sha=e2b57e13a05e1dc4a35ee25a5bf94ffb8130a14b` 是测试合并值。当前候选、上轮 `29a0b599950e1e9e9f843bea109026c77a3e37ea` 和 [早期 46f8a68][candidate] 的 U06 route/service/domain、builder、node handoff、lifecycle 与 handoff tests、生成件 blob 一致，沿用早期精确行引用。migration 043 集成后的 `tests/db/problem-formulations-main009-upgrade.test.ts` 更新为正式 main 同 blob `18519d608495e3e23c4cdd40e85f5905a5313982`。此次 CI 已成功，等待实际合入、正式语义与目标部署。候选行为由 [77d971c3][privacy-commit]、[96d9b377][guard-commit]、[44bf18c9][conflict-commit] 等提交引入。 [早期归属绑定][binding] |
-| 生成件 | 旧锁与 #179 同为 55 路径、56 操作，JSON blob `be6a5f072de17c863b387e7364c31eb9f09a1ec5` / SHA-256 `d834b9ca188a58e2dcf6d1fd95ae5ab8eb99a8bda1349311f2a7f6d66c023d7d`，d.ts blob `e626152321affc9ad012540af342ddb1fcfed9cc` / SHA-256 `f51fc114aa04f7b039dcea3a38da1a08c438719f02c5ab2017805e477658ff25`。新锁为 56 路径、57 操作，JSON blob `aa0ace337f09691c3c1a473b283497011f420de7` / SHA-256 `7cf17c14eff69a33d8006c7ca6315c8b1803e1c1f21ce2d450d5f42f9c54c9ee`，d.ts blob `a9a6dce1747f53260fecd9039c030b332b151bcc` / SHA-256 `3f13e7271648b790f6f658f2dc6176b837686eeac149c3b86d64e1ebef393f05`。[新旧同步影响][fe-impact] |
+| 后端 main | 2026-11-30 10:05 UTC 复核 [3a36339d78fe4e2f829ae4c22370e5aa5a646c5b][be-main]。较 [前次 384e7a44][be-previous] 净增 #162 的归属绑定、migration 041、DB 回归测试，另更新已有升级测试，共四项。九份导入 Authority 和两份生成件的完整性及 Freshness 均通过。U06 route/service/domain、确定性 builder、Digital Use handoff 及先前 [d9c8e083][be-history] 的行为取证仍适用。 [主线净差异][be-main-delta] · [当前正式 OpenAPI][api] · [前端 Authority 清单][authority-lock] |
+| 后端 [#179][pr179] | OPEN / BLOCKED，当前 head [a49ce4a8c3ff9b2143064d8d9710dde42914dc01][candidate-new]，base 为 [当前 main][be-main]。REST 的 `merge_commit_sha` 为测试合并值，`merged=false`。与 [历史 9e5fe7e][candidate-previous] 相比，U06 route/service/domain、builder、node handoff、lifecycle 与 handoff tests 同 blob，生成件已跟进当前 main。当前 head 的 Static、Unit、DB Migration、Contract 已通过，Integration 在此次取证时仍运行。两项 Spec Governance 的失败日志均记录 GitHub 安装的 API 配额 403，当前候选治理尚无通过结果。历史 head 的检查仅对应历史候选。实际合入、正式披露语义及目标部署待证。 [候选当前差异][candidate-delta] · [CI][candidate-ci] · [Governance][candidate-governance-push] · [Governance][candidate-governance-pr] |
+| 生成件 | 当前正式 main、前端 [#38][fe38] 所锁来源和 #179 当前 head 均为 56 路径、57 操作。JSON blob `aa0ace337f09691c3c1a473b283497011f420de7` / SHA-256 `7cf17c14eff69a33d8006c7ca6315c8b1803e1c1f21ce2d450d5f42f9c54c9ee`，d.ts blob `a9a6dce1747f53260fecd9039c030b332b151bcc` / SHA-256 `3f13e7271648b790f6f658f2dc6176b837686eeac149c3b86d64e1ebef393f05`。历史锁与 #179 历史 head 为 55 路径、56 操作，JSON blob `be6a5f072de17c863b387e7364c31eb9f09a1ec5`，d.ts blob `e626152321affc9ad012540af342ddb1fcfed9cc`。 [正式 OpenAPI][api] · [新旧同步影响][fe-impact] |
 
-旧锁、新锁、当前前端 main、当前后端 main 与 #179 当前候选的四项 operation、OpenAPI 版本和全局 servers、path-level 参数和 servers、有效 security 及所有递归组件逐项相同。GET current、POST confirm、POST dispute、POST corrections 分别解析 25、30、30、31 个组件，覆盖请求、成功、错误和 bearer 鉴权。旧 OpenAPI 行引用对应同内容的闭包，正式消费以新生成件为准。同一生成合同仍可承载不同的服务端披露行为，比较结果只用于静态合同影响判断。[新正式 OpenAPI][api] · [旧锁 OpenAPI][api-old]
+历史锁、当前锁、当前前端 main、当前后端 main 与 #179 当前候选的四项 operation、OpenAPI 版本和全局 servers、path-level 参数和 servers、有效 security 与传递组件内容一致。四项合计有 32 个递归 `$ref` 组件，再计入有效 security 所引用的 bearer scheme 共 33 个。GET current、POST confirm、POST dispute、POST corrections 分别覆盖 25、30、30、31 个含鉴权组件的传递依赖。规范化四项 operation 与这 33 个组件的 SHA-256 为 `43bde0e95f7b2fb1b2952107e04ce4508e2b91a294f64bf0b5adf237c4c4eda4`。服务端披露行为和目标部署须另行取证。 [正式 OpenAPI][api] · [历史 OpenAPI][api-old]
+
+[#162][pr162] 已于 09:57 UTC 合入当前后端 main。Migration 041 在 `assertions` / `observations` 为已有冲突分组加写入保护，允许首次分组和相同分组重放，拒绝改组或清除。历史行原样保留，新增后继记录的 append-only 更正路径仍受其原有规则。准确的合入候选 CI 记录 PostgreSQL 执行 migration 041，冲突组 8 项及升级 2 项实际通过。041 保护分歧历史，可用于验收经授权且确实依赖该冲突组的读取和结构化更正路径。可见来源、异议说明与主体、逐动作许可及用户原话更正所需的权限与入口仍待证明，目标隔离部署的 SHA 与实际迁移状态未知。 [Migration 041][migration-041] · [迁移检查][migration-ci] · [数据库回归][migration-integration]
 
 ## 共同的请求和响应边界
 
@@ -45,8 +47,8 @@
 3. **#179 行为**。候选按 actor/account、Case、用途证明输入来源可访问，包括基本及嵌套引用、显式冲突与组内各侧、证据依赖和有效同意；转述缺少原始来源或审计、其他成员私密材料、不可证明范围的整组冲突排除。确认下游也重查有效性，Phone Use Contract 的内部分支仅可按受控的原确认者查依据，不增加孩子读权限。保留真实结构化争议、未知、来源、替代解释、重新评估和退出条件，冲突两侧不成为正向支持。GET、成功 envelope 和历史幂等 replay 重投影；无法保证可披露时整份 `current:null`，连自由文本也不返回。该空值与正式生成合同“true empty state”文义共用一个 shape。应展示“当前无法显示问题理解”的中性结果，并由 Owner 决定能否与应如何安全区别未形成、等待和不可披露。候选的测试源码涵盖旧私密、未经证明转述、私密冲突两侧、已有 presented replay、冲突与独立支持。参见 [source predicate][candidate-source]、[view and consent][candidate-access]、[replay][candidate-replay]、[candidate tests][candidate-tests]。
 4. **未知写入后果**。授权内先重取 Current（必要时经 FE-003 承接重读 Case），能看到当下版本和可见业务结果。相同对象/版本加 `userResponse.kind`、`actorPersonId`，以及确认主体/时间或纠正后继 `supersedesVersion`，可以确认“当前对象记录了这个 Person 的这类响应”；它没有 Account、idempotency key、请求 receipt，不能确认刚那次 HTTP 或用户手势是唯一提交来源。另一个写入或新版本可替换最近响应，null、404、无响应字段不能证明没提交。若最新身份、权限和范围仍有效且无版本变化，只允许主动选择原 command、原 Case/版本、原 body、原 key 作有界重放，再读当前。幂等执行可先回放已提交成功/持久化业务错误，旧状态/旧 ETag 或 2xx/null 仍可能返回。禁止重试时自动换新 key、更新 If-Match、改 payload、迁移草稿或据此继续下一阶段。真实冲突重新读取，让用户审视新版再创建新的意图。见 [formulation lock and guards][guards]、[idempotent execution][idem]、[candidate reprojection][candidate-replay]。
 5. **已交付的前置入口与恢复**。后端 [#240][w1] 已交付 W1 普通当前主案承接或原子创建。[#246][w2] 已交付 W2 首份陈述及只读回执，[#248][w2-close] 记录合入后的证据，前端 #38 已同步。W2 写入带来源和 Case 版本的初始 `DialogueMessage`，回执只对获准的同一 actor、当前会话、同案、版本和原键返回提交元数据或空。适用状态为当前 primary、OPEN、INTAKE。W3 仍需 Evidence / 008 / 012 接收同一获准来源及版本并绑定实际 A1001。W2 的写入和回执未创建 Assertion、Observation、业务 Case event 或 AI job，作用域也未覆盖 U06 的纠正、补充或命令归因。[W2 写入][w2-write] · [W2 回执][w2-receipt]
-6. **R1 与家长评估交接**。已合入的 [#97][pr97] 提供 INSUFFICIENT 的服务端 `missingRequirements[]` 及 `correctionTargetNodeCode`，已完成 A1001 仅在现行 canonical HOLD 和明确目标均匹配时可重答。已有 W1/W2/R1 的范围继续消费；W3、正式题面、实际写许可和所需可见来源按真实依赖验收。后端 [#159][pr159] 为儿童响应及 INSUFFICIENT Authority 收敛（OPEN `445590c8346ff6fa207a582b4e273b184340e071`），[#164][pr164] 为节点内容/目标目录候选（OPEN `36cc8ccdb538ca648857e192388fb91d41bde1cd`），A1001/01002/01003 仍明确缺批准题面及版本；[#185][pr185] 为下游披露/签约前引导（OPEN `a760ab812f7b5d46e6661fbe314fe2cc7e06e477`，依赖 #164）。FE-003 和 FE-004 的最新候选都要求同案正式 PRESENT 且当前受众获准，FE-005 只接收同案标识及当前会话上下文，自己重读和核对。提交结束、A2003、空或过期 current 不产生引导入口。目标部署的正向交接仍待证明。[R1 服务守卫][r1-runtime] · [FE-003][fe3] · [FE-004][fe4]
-7. **正式视觉与下游复核**。正式后端 main 的 `Docs/frontend/` 保留已冻结 Step 1–3，`screens/` 只有 Step 3 屏幕架构，未找到适用的 Step 4 冻结工件。已合入的 #160 / #219 为冲突组与 Goal review 的路径登记，冲突组 041（[#162][pr162]）、Goal review 049（[#221][pr221]）及同案 Goal 行动依据（[#184][pr184]，OPEN `35d63c0d1de69d884522901bec2101b4b02b29f2`）仍是候选。对 FE-006 交接只使用真实可读且仍有效的 `CONFIRMED/CURRENT`，相关受众、安全、关联复核与 A2010 前置仍需按实际部署验收。[Step 4 目录][be-ux] · [#160][pr160] · [#219][pr219]
+6. **R1 与家长评估交接**。已合入的 [#97][pr97] 提供 INSUFFICIENT 的服务端 `missingRequirements[]` 及 `correctionTargetNodeCode`，已完成 A1001 仅在现行 canonical HOLD 和明确目标均匹配时可重答。已有 W1/W2/R1 的范围继续消费；W3、正式题面、实际写许可和所需可见来源按真实依赖验收。后端 [#159][pr159] 为儿童响应及 INSUFFICIENT Authority 收敛（OPEN `29ab92d0cb84b986b84cbc1bd0a741fc7d439b1b`），[#164][pr164] 为节点内容/目标目录候选（OPEN `36cc8ccdb538ca648857e192388fb91d41bde1cd`），A1001/01002/01003 仍明确缺批准题面及版本；[#185][pr185] 为下游披露/签约前引导（OPEN `a760ab812f7b5d46e6661fbe314fe2cc7e06e477`，依赖 #164）。FE-003 和 FE-004 的最新候选都要求同案正式 PRESENT 且当前受众获准，FE-005 只接收同案标识及当前会话上下文，自己重读和核对。提交结束、A2003、空或过期 current 不产生引导入口。目标部署的正向交接仍待证明。[R1 服务守卫][r1-runtime] · [FE-003][fe3] · [FE-004][fe4]
+7. **正式视觉与下游复核**。正式后端 main 的 `Docs/frontend/` 保留已冻结 Step 1–3，`screens/` 只有 Step 3 屏幕架构。适用 Step 4 冻结工件及 Registry 同步待证。Goal review 049（[#221][pr221]）及同案 Goal 行动依据（[#184][pr184]，OPEN `35d63c0d1de69d884522901bec2101b4b02b29f2`）仍为候选。对 FE-006 交接只使用真实可读且有效的 `CONFIRMED/CURRENT`，相关受众、安全、关联复核与 A2010 前置仍需按实际部署验收。 [Step 4 目录][be-ux] · [#219][pr219]
 
 [fe]: https://github.com/pyxm1618/xiaoshuyin-frontend/commit/74c62e217420464d76284f121744236a712fb18c
 [fe-new]: https://github.com/pyxm1618/xiaoshuyin-frontend/commit/58673994553734e291df5c054510aa30ce2fd6c4
@@ -56,18 +58,24 @@
 [fe-source]: https://github.com/pyxm1618/xiaoshuyin-frontend/blob/58673994553734e291df5c054510aa30ce2fd6c4/.specify/contract-source.json
 [fe-impact]: https://github.com/pyxm1618/xiaoshuyin-frontend/blob/58673994553734e291df5c054510aa30ce2fd6c4/.specify/sync-impact.json
 [authority-lock]: https://github.com/pyxm1618/xiaoshuyin-frontend/blob/58673994553734e291df5c054510aa30ce2fd6c4/.specify/authority-source.json
-[be]: https://github.com/pyxm1618/xiaoshuyin/commit/e6c24f6776b41f201a83e03c047bf88e8c5da8c5
-[be-latest]: https://github.com/pyxm1618/xiaoshuyin/commit/dd1e3b8203903f485f7c6362e59d9736026d1f91
-[be-new]: https://github.com/pyxm1618/xiaoshuyin/commit/d9c8e083c0bd4443af1297a48911551756b359f6
+[be-main]: https://github.com/pyxm1618/xiaoshuyin/commit/3a36339d78fe4e2f829ae4c22370e5aa5a646c5b
+[be-previous]: https://github.com/pyxm1618/xiaoshuyin/commit/384e7a44a18c18b7304f1bb92875608c33774220
+[be-history]: https://github.com/pyxm1618/xiaoshuyin/commit/d9c8e083c0bd4443af1297a48911551756b359f6
+[be-main-delta]: https://github.com/pyxm1618/xiaoshuyin/compare/384e7a44a18c18b7304f1bb92875608c33774220...3a36339d78fe4e2f829ae4c22370e5aa5a646c5b
+[candidate-new]: https://github.com/pyxm1618/xiaoshuyin/commit/a49ce4a8c3ff9b2143064d8d9710dde42914dc01
+[candidate-previous]: https://github.com/pyxm1618/xiaoshuyin/commit/9e5fe7e2f30dcbe7f4a0e213dda11567a5cf1fef
+[candidate-delta]: https://github.com/pyxm1618/xiaoshuyin/compare/3a36339d78fe4e2f829ae4c22370e5aa5a646c5b...a49ce4a8c3ff9b2143064d8d9710dde42914dc01
+[candidate-ci]: https://github.com/pyxm1618/xiaoshuyin/actions/runs/46395900245
+[candidate-governance-push]: https://github.com/pyxm1618/xiaoshuyin/actions/runs/46395885320/job/141769659667
+[candidate-governance-pr]: https://github.com/pyxm1618/xiaoshuyin/actions/runs/46395900194/job/141769707574
+[migration-041]: https://github.com/pyxm1618/xiaoshuyin/blob/3a36339d78fe4e2f829ae4c22370e5aa5a646c5b/db/migrations/041_evidence_conflict_group_immutability.sql#L19-L43
+[migration-ci]: https://github.com/pyxm1618/xiaoshuyin/actions/runs/46393749070/job/141762389294
+[migration-integration]: https://github.com/pyxm1618/xiaoshuyin/actions/runs/46393749070/job/141762759785
 [be-sync]: https://github.com/pyxm1618/xiaoshuyin/commit/41865a496bd2d1106392ca33d13c51880b9ff191
-[be-ux]: https://github.com/pyxm1618/xiaoshuyin/tree/d9c8e083c0bd4443af1297a48911551756b359f6/Docs/frontend
-[be-delta]: https://github.com/pyxm1618/xiaoshuyin/compare/e6c24f6776b41f201a83e03c047bf88e8c5da8c5...dd1e3b8203903f485f7c6362e59d9736026d1f91
-[candidate]: https://github.com/pyxm1618/xiaoshuyin/commit/46f8a68e7985e9a4bdcd48370f68c4286418d548
-[candidate-new]: https://github.com/pyxm1618/xiaoshuyin/commit/9e5fe7e2f30dcbe7f4a0e213dda11567a5cf1fef
+[be-ux]: https://github.com/pyxm1618/xiaoshuyin/tree/3a36339d78fe4e2f829ae4c22370e5aa5a646c5b/Docs/frontend
 [pr97]: https://github.com/pyxm1618/xiaoshuyin/pull/97
 [pr179]: https://github.com/pyxm1618/xiaoshuyin/pull/179
 [pr159]: https://github.com/pyxm1618/xiaoshuyin/pull/159
-[pr160]: https://github.com/pyxm1618/xiaoshuyin/pull/160
 [pr162]: https://github.com/pyxm1618/xiaoshuyin/pull/162
 [pr164]: https://github.com/pyxm1618/xiaoshuyin/pull/164
 [pr184]: https://github.com/pyxm1618/xiaoshuyin/pull/184
@@ -79,13 +87,9 @@
 [w2-close]: https://github.com/pyxm1618/xiaoshuyin/pull/248
 [w2-write]: https://github.com/pyxm1618/xiaoshuyin/blob/d9c8e083c0bd4443af1297a48911551756b359f6/apps/server/api/src/routes/messages.ts#L237-L300
 [w2-receipt]: https://github.com/pyxm1618/xiaoshuyin/blob/d9c8e083c0bd4443af1297a48911551756b359f6/apps/server/api/src/routes/messages.ts#L431-L482
-[r1-runtime]: https://github.com/pyxm1618/xiaoshuyin/blob/d9c8e083c0bd4443af1297a48911551756b359f6/apps/server/api/src/services/digital-use-node-response.ts#L155-L185
+[r1-runtime]: https://github.com/pyxm1618/xiaoshuyin/blob/3a36339d78fe4e2f829ae4c22370e5aa5a646c5b/apps/server/api/src/services/digital-use-node-response.ts#L155-L185
 [fe3]: https://github.com/pyxm1618/xiaoshuyin-frontend/blob/8c2897d84bb83ce34448ac24ee051e46fd00d8bd/specs/003-fe-current-problem-journey-entry/spec.md#L108-L111
 [fe4]: https://github.com/pyxm1618/xiaoshuyin-frontend/blob/19b4e37b8466559ad012b8c5fe446eac6a1438a6/specs/004-fe-assessment-triage/spec.md#L93-L98
-[binding]: https://github.com/pyxm1618/xiaoshuyin/blob/46f8a68e7985e9a4bdcd48370f68c4286418d548/.specify/change-bindings/backend-product-audit-remediation.json#L13-L19
-[privacy-commit]: https://github.com/pyxm1618/xiaoshuyin/commit/77d971c3d3ba491e6d27f7483ba80b19371a6c90
-[guard-commit]: https://github.com/pyxm1618/xiaoshuyin/commit/96d9b3771af34fe5d8cbc6710aab4f17c6be2338
-[conflict-commit]: https://github.com/pyxm1618/xiaoshuyin/commit/44bf18c9bafaf2e8586757aca2c646a2a58df7ac
 [product]: https://github.com/pyxm1618/xiaoshuyin/blob/e6c24f6776b41f201a83e03c047bf88e8c5da8c5/Docs/V1产品需求.md#L433-L463
 [lifecycle-product]: https://github.com/pyxm1618/xiaoshuyin/blob/e6c24f6776b41f201a83e03c047bf88e8c5da8c5/Docs/V1产品需求.md#L5319-L5329
 [tech-routes]: https://github.com/pyxm1618/xiaoshuyin/blob/e6c24f6776b41f201a83e03c047bf88e8c5da8c5/Docs/V1技术设计.md#L3789-L3816
@@ -93,38 +97,38 @@
 [tech-confirm]: https://github.com/pyxm1618/xiaoshuyin/blob/e6c24f6776b41f201a83e03c047bf88e8c5da8c5/Docs/V1技术设计.md#L4028-L4042
 [m2]: https://github.com/pyxm1618/xiaoshuyin-frontend/blob/74c62e217420464d76284f121744236a712fb18c/Docs/frontend/interaction/V1关键状态与体验模型.md#L421-L425
 [frontend-gap]: https://github.com/pyxm1618/xiaoshuyin-frontend/blob/74c62e217420464d76284f121744236a712fb18c/Docs/frontend/engineering/前后端合同与集成规范.md#L41-L69
-[api]: https://github.com/pyxm1618/xiaoshuyin/blob/d9c8e083c0bd4443af1297a48911551756b359f6/packages/generated/openapi.json#L24255-L24650
+[api]: https://github.com/pyxm1618/xiaoshuyin/blob/3a36339d78fe4e2f829ae4c22370e5aa5a646c5b/packages/generated/openapi.json#L24255-L24650
 [api-old]: https://github.com/pyxm1618/xiaoshuyin/blob/e6c24f6776b41f201a83e03c047bf88e8c5da8c5/packages/generated/openapi.json#L24145-L24540
-[get]: https://github.com/pyxm1618/xiaoshuyin/blob/e6c24f6776b41f201a83e03c047bf88e8c5da8c5/packages/generated/openapi.json#L24145-L24221
-[confirm-api]: https://github.com/pyxm1618/xiaoshuyin/blob/e6c24f6776b41f201a83e03c047bf88e8c5da8c5/packages/generated/openapi.json#L24222-L24327
-[dispute-api]: https://github.com/pyxm1618/xiaoshuyin/blob/e6c24f6776b41f201a83e03c047bf88e8c5da8c5/packages/generated/openapi.json#L24328-L24433
-[correct-api]: https://github.com/pyxm1618/xiaoshuyin/blob/e6c24f6776b41f201a83e03c047bf88e8c5da8c5/packages/generated/openapi.json#L24434-L24540
-[params]: https://github.com/pyxm1618/xiaoshuyin/blob/e6c24f6776b41f201a83e03c047bf88e8c5da8c5/packages/generated/openapi.json#L24579-L24702
-[schema]: https://github.com/pyxm1618/xiaoshuyin/blob/e6c24f6776b41f201a83e03c047bf88e8c5da8c5/packages/generated/openapi.json#L31307-L31554
-[source-types]: https://github.com/pyxm1618/xiaoshuyin/blob/e6c24f6776b41f201a83e03c047bf88e8c5da8c5/packages/generated/openapi.json#L30941-L31108
-[errors]: https://github.com/pyxm1618/xiaoshuyin/blob/e6c24f6776b41f201a83e03c047bf88e8c5da8c5/packages/generated/openapi.json#L31555-L31602
-[route]: https://github.com/pyxm1618/xiaoshuyin/blob/e6c24f6776b41f201a83e03c047bf88e8c5da8c5/apps/server/api/src/routes/problem-formulations.ts#L68-L103
-[get-route]: https://github.com/pyxm1618/xiaoshuyin/blob/e6c24f6776b41f201a83e03c047bf88e8c5da8c5/apps/server/api/src/routes/problem-formulations.ts#L140-L160
-[route-surface]: https://github.com/pyxm1618/xiaoshuyin/blob/e6c24f6776b41f201a83e03c047bf88e8c5da8c5/apps/server/api/src/routes/problem-formulations.ts#L1-L12
+[get]: https://github.com/pyxm1618/xiaoshuyin/blob/3a36339d78fe4e2f829ae4c22370e5aa5a646c5b/packages/generated/openapi.json#L24255-L24331
+[confirm-api]: https://github.com/pyxm1618/xiaoshuyin/blob/3a36339d78fe4e2f829ae4c22370e5aa5a646c5b/packages/generated/openapi.json#L24332-L24437
+[dispute-api]: https://github.com/pyxm1618/xiaoshuyin/blob/3a36339d78fe4e2f829ae4c22370e5aa5a646c5b/packages/generated/openapi.json#L24438-L24543
+[correct-api]: https://github.com/pyxm1618/xiaoshuyin/blob/3a36339d78fe4e2f829ae4c22370e5aa5a646c5b/packages/generated/openapi.json#L24544-L24650
+[params]: https://github.com/pyxm1618/xiaoshuyin/blob/3a36339d78fe4e2f829ae4c22370e5aa5a646c5b/packages/generated/openapi.json#L24689-L24800
+[schema]: https://github.com/pyxm1618/xiaoshuyin/blob/3a36339d78fe4e2f829ae4c22370e5aa5a646c5b/packages/generated/openapi.json#L31571-L31818
+[source-types]: https://github.com/pyxm1618/xiaoshuyin/blob/3a36339d78fe4e2f829ae4c22370e5aa5a646c5b/packages/generated/openapi.json#L31145-L31372
+[errors]: https://github.com/pyxm1618/xiaoshuyin/blob/3a36339d78fe4e2f829ae4c22370e5aa5a646c5b/packages/generated/openapi.json#L31819-L31865
+[route]: https://github.com/pyxm1618/xiaoshuyin/blob/3a36339d78fe4e2f829ae4c22370e5aa5a646c5b/apps/server/api/src/routes/problem-formulations.ts#L68-L103
+[get-route]: https://github.com/pyxm1618/xiaoshuyin/blob/3a36339d78fe4e2f829ae4c22370e5aa5a646c5b/apps/server/api/src/routes/problem-formulations.ts#L140-L160
+[route-surface]: https://github.com/pyxm1618/xiaoshuyin/blob/3a36339d78fe4e2f829ae4c22370e5aa5a646c5b/apps/server/api/src/routes/problem-formulations.ts#L1-L12
 [case-policy]: https://github.com/pyxm1618/xiaoshuyin/blob/e6c24f6776b41f201a83e03c047bf88e8c5da8c5/packages/authorization/src/authorize.ts#L512-L541
-[guards]: https://github.com/pyxm1618/xiaoshuyin/blob/e6c24f6776b41f201a83e03c047bf88e8c5da8c5/packages/domain/src/problem-formulations.ts#L263-L383
-[idem]: https://github.com/pyxm1618/xiaoshuyin/blob/e6c24f6776b41f201a83e03c047bf88e8c5da8c5/apps/server/api/src/services/problem-formulations.ts#L317-L419
-[current]: https://github.com/pyxm1618/xiaoshuyin/blob/e6c24f6776b41f201a83e03c047bf88e8c5da8c5/apps/server/api/src/services/problem-formulations.ts#L524-L549
-[confirm]: https://github.com/pyxm1618/xiaoshuyin/blob/e6c24f6776b41f201a83e03c047bf88e8c5da8c5/apps/server/api/src/services/problem-formulations.ts#L932-L1022
-[dispute]: https://github.com/pyxm1618/xiaoshuyin/blob/e6c24f6776b41f201a83e03c047bf88e8c5da8c5/apps/server/api/src/services/problem-formulations.ts#L1109-L1149
-[correct]: https://github.com/pyxm1618/xiaoshuyin/blob/e6c24f6776b41f201a83e03c047bf88e8c5da8c5/apps/server/api/src/services/problem-formulations.ts#L1238-L1318
-[review]: https://github.com/pyxm1618/xiaoshuyin/blob/e6c24f6776b41f201a83e03c047bf88e8c5da8c5/apps/server/api/src/services/problem-formulations.ts#L1420-L1446
-[candidate-current]: https://github.com/pyxm1618/xiaoshuyin/blob/46f8a68e7985e9a4bdcd48370f68c4286418d548/apps/server/api/src/services/problem-formulations.ts#L640-L663
-[candidate-source]: https://github.com/pyxm1618/xiaoshuyin/blob/46f8a68e7985e9a4bdcd48370f68c4286418d548/packages/domain/src/problem-formulations.ts#L450-L505
-[candidate-access]: https://github.com/pyxm1618/xiaoshuyin/blob/46f8a68e7985e9a4bdcd48370f68c4286418d548/apps/server/api/src/services/problem-formulations.ts#L308-L411
-[candidate-replay]: https://github.com/pyxm1618/xiaoshuyin/blob/46f8a68e7985e9a4bdcd48370f68c4286418d548/apps/server/api/src/services/problem-formulations.ts#L468-L508
-[candidate-confirm]: https://github.com/pyxm1618/xiaoshuyin/blob/46f8a68e7985e9a4bdcd48370f68c4286418d548/apps/server/api/src/services/problem-formulations.ts#L1083-L1110
-[candidate-dispute]: https://github.com/pyxm1618/xiaoshuyin/blob/46f8a68e7985e9a4bdcd48370f68c4286418d548/apps/server/api/src/services/problem-formulations.ts#L1229-L1254
-[candidate-correct]: https://github.com/pyxm1618/xiaoshuyin/blob/46f8a68e7985e9a4bdcd48370f68c4286418d548/apps/server/api/src/services/problem-formulations.ts#L1360-L1391
-[candidate-tests]: https://github.com/pyxm1618/xiaoshuyin/blob/46f8a68e7985e9a4bdcd48370f68c4286418d548/tests/integration/problem-formulations-lifecycle.test.ts#L167-L478
+[guards]: https://github.com/pyxm1618/xiaoshuyin/blob/3a36339d78fe4e2f829ae4c22370e5aa5a646c5b/packages/domain/src/problem-formulations.ts#L263-L383
+[idem]: https://github.com/pyxm1618/xiaoshuyin/blob/3a36339d78fe4e2f829ae4c22370e5aa5a646c5b/apps/server/api/src/services/problem-formulations.ts#L317-L419
+[current]: https://github.com/pyxm1618/xiaoshuyin/blob/3a36339d78fe4e2f829ae4c22370e5aa5a646c5b/apps/server/api/src/services/problem-formulations.ts#L524-L549
+[confirm]: https://github.com/pyxm1618/xiaoshuyin/blob/3a36339d78fe4e2f829ae4c22370e5aa5a646c5b/apps/server/api/src/services/problem-formulations.ts#L932-L1022
+[dispute]: https://github.com/pyxm1618/xiaoshuyin/blob/3a36339d78fe4e2f829ae4c22370e5aa5a646c5b/apps/server/api/src/services/problem-formulations.ts#L1109-L1149
+[correct]: https://github.com/pyxm1618/xiaoshuyin/blob/3a36339d78fe4e2f829ae4c22370e5aa5a646c5b/apps/server/api/src/services/problem-formulations.ts#L1238-L1318
+[review]: https://github.com/pyxm1618/xiaoshuyin/blob/3a36339d78fe4e2f829ae4c22370e5aa5a646c5b/apps/server/api/src/services/problem-formulations.ts#L1420-L1446
+[candidate-current]: https://github.com/pyxm1618/xiaoshuyin/blob/a49ce4a8c3ff9b2143064d8d9710dde42914dc01/apps/server/api/src/services/problem-formulations.ts#L640-L663
+[candidate-source]: https://github.com/pyxm1618/xiaoshuyin/blob/a49ce4a8c3ff9b2143064d8d9710dde42914dc01/packages/domain/src/problem-formulations.ts#L450-L505
+[candidate-access]: https://github.com/pyxm1618/xiaoshuyin/blob/a49ce4a8c3ff9b2143064d8d9710dde42914dc01/apps/server/api/src/services/problem-formulations.ts#L308-L411
+[candidate-replay]: https://github.com/pyxm1618/xiaoshuyin/blob/a49ce4a8c3ff9b2143064d8d9710dde42914dc01/apps/server/api/src/services/problem-formulations.ts#L468-L508
+[candidate-confirm]: https://github.com/pyxm1618/xiaoshuyin/blob/a49ce4a8c3ff9b2143064d8d9710dde42914dc01/apps/server/api/src/services/problem-formulations.ts#L1083-L1110
+[candidate-dispute]: https://github.com/pyxm1618/xiaoshuyin/blob/a49ce4a8c3ff9b2143064d8d9710dde42914dc01/apps/server/api/src/services/problem-formulations.ts#L1229-L1254
+[candidate-correct]: https://github.com/pyxm1618/xiaoshuyin/blob/a49ce4a8c3ff9b2143064d8d9710dde42914dc01/apps/server/api/src/services/problem-formulations.ts#L1360-L1391
+[candidate-tests]: https://github.com/pyxm1618/xiaoshuyin/blob/a49ce4a8c3ff9b2143064d8d9710dde42914dc01/tests/integration/problem-formulations-lifecycle.test.ts#L167-L478
 [assessment]: https://github.com/pyxm1618/xiaoshuyin/blob/e6c24f6776b41f201a83e03c047bf88e8c5da8c5/packages/generated/openapi.json#L3091-L3135
 [node-api]: https://github.com/pyxm1618/xiaoshuyin/blob/e6c24f6776b41f201a83e03c047bf88e8c5da8c5/packages/generated/openapi.json#L17324-L17382
-[handoff]: https://github.com/pyxm1618/xiaoshuyin/blob/e6c24f6776b41f201a83e03c047bf88e8c5da8c5/apps/server/api/src/services/digital-use-node-response.ts#L575-L645
-[insufficient]: https://github.com/pyxm1618/xiaoshuyin/blob/e6c24f6776b41f201a83e03c047bf88e8c5da8c5/apps/server/api/src/services/digital-use-node-response.ts#L758-L846
-[builder]: https://github.com/pyxm1618/xiaoshuyin/blob/e6c24f6776b41f201a83e03c047bf88e8c5da8c5/apps/server/api/src/services/digital-use-problem-formulation.ts#L135-L276
+[handoff]: https://github.com/pyxm1618/xiaoshuyin/blob/3a36339d78fe4e2f829ae4c22370e5aa5a646c5b/apps/server/api/src/services/digital-use-node-response.ts#L575-L645
+[insufficient]: https://github.com/pyxm1618/xiaoshuyin/blob/3a36339d78fe4e2f829ae4c22370e5aa5a646c5b/apps/server/api/src/services/digital-use-node-response.ts#L758-L846
+[builder]: https://github.com/pyxm1618/xiaoshuyin/blob/3a36339d78fe4e2f829ae4c22370e5aa5a646c5b/apps/server/api/src/services/digital-use-problem-formulation.ts#L135-L276
 [ai]: https://github.com/pyxm1618/xiaoshuyin/blob/e6c24f6776b41f201a83e03c047bf88e8c5da8c5/Docs/V1技术设计.md#L3054-L3080

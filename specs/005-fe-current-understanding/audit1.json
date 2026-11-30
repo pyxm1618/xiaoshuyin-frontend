@@ -2,16 +2,16 @@
   "feature": "005-fe-current-understanding",
   "role": "Plan AI 2",
   "decision": "BLOCKED",
-  "checkedAt": "2026-11-30T09:54:50.744Z",
+  "checkedAt": "2026-11-30T10:08:57.760Z",
   "frontendBase": "58673994553734e291df5c054510aa30ce2fd6c4",
-  "backendMain": "d9c8e083c0bd4443af1297a48911551756b359f6",
-  "evidence": "核对候选五份实际字节、HTML、四个生成 operation 和 32 个传递引用、当前业务证据及路径归属。锁定 Node 26.13.0 / Bun 1.4.4 下，Spec Kit setup、checklist/tasks/analyze prerequisites 通过；frontend-audit1 在同字节隔离副本通过前三步，于人工 audit1 暂停，choice=null。以准确前端基线检查的本地和远端治理均通过，报告 2 个已登记 Slice；Authority 远端 9 份及生成合同 2 份均为 CURRENT。当前工作树 verify-all 通过类型检查、124 项治理自测和 FE-001 7 个文件 156 项 Vitest，测试运行路径与 5867399 基线相同。上述静态与基线测试对应前次候选，前次已提交候选为 6221149489e49d1da5123d9b0027a14f3acd0c61。键盘焦点调整后的当前修订仍未提交，无对应 Exact Head CI。Chrome 合成原型观察仅用于评审；本轮尚无 FE-005 应用、授权/资格隔离业务、真实体验、Step 4 视觉或真机验收。 封存前远端复核后端 main 384e7a44a18c18b7304f1bb92875608c33774220，较取证基线仅有六项 sparsevec 测试、夹具、证据或测试辅助文件的净差异；Authority 9 份和生成合同 2 份仍为 CURRENT。",
+  "backendMain": "3a36339d78fe4e2f829ae4c22370e5aa5a646c5b",
+  "evidence": "本轮核对候选五份实际字节、HTML 和四张截图、四项 U06 operation、32 个唯一传递引用及 bearerAuth、业务依赖和路径归属。基于提交 4ec7224e59587608111f19afc09c1a79b6029cae 的未提交规划修订使用锁定 Node 26.13.0、Bun 1.4.4、Spec Kit 1.2.1。Spec Kit setup、checklist/tasks/analyze prerequisites 通过；隔离复制本轮 Plan 和 Analyze 后，frontend-audit1 前三步完成，人工 audit1 暂停，choice=null。本地与远端治理以准确前端 base 和当前 Git HEAD 识别变更路径，并读取工作树，均报 2 个已登记 Slice。远端 Authority 九份、生成合同两份均为 CURRENT。工作树 verify-all 通过类型检查、124 项治理自测及 FE-001 7 个文件 156 项 Vitest，无 FE-005 应用测试。GitHub 6/6 CI 对应已提交的 4ec7224e59587608111f19afc09c1a79b6029cae；本轮规划字节尚无精确提交的 CI。后端 #162 已合入当前 main，变化为 041 触发器、变更绑定和两个 DB 测试。#179 仍开放，当前两项 Spec Governance 失败。本轮无面向 FE-005 的正式隔离部署、合成合法同案 PRESENT 样本、服务端权限与动作、真实使用者体验、Step 4 视觉或微信真机验收。",
   "artifacts": {
     "spec.md": "ed64f19a02aa4949512b53a29fec4d754caaa4d91f3cd9cb29050b5b772e78fd",
-    "plan.md": "71b4bfe857f1130709228dcbaac21fbd6789d241a0647a7ec69d39e7745d4666",
+    "plan.md": "c3b8e5891b4c2a1a3558041093b619ef79bfa337e01fb02c7a62f0cb974145d4",
     "checklist.md": "d2d74c5cc49171f3271fd547b3b74d00430df9daa39ba02bdb1aaab9e7cde4fe",
     "tasks.md": "f671dbbe898a300a65dd1e77bc0af20034cccd92be08da0f5fc4a22538d66f6e",
-    "analyze.md": "053e24b8b9e63f9f5bc7846a1320c31b929aea2ac299184e07d0c900822a9be6"
+    "analyze.md": "450e1ceb0611c18e021554e29ed47925f85dfb22502a4f818fbf60e5ebca37bf"
   },
   "semanticAssessment": {
     "businessSemantics": "CHANGED",
@@ -22,13 +22,13 @@
     {
       "finding": "F01",
       "state": "BLOCKED",
-      "evidence": "正式后端 main 未发现适用 Step 4 冻结文件。当前合成 HTML SHA-256 e815d4060447a6e840a58834c871b4849f9dff5e71c000279a8ae4023c97e419，主管 Chrome 离线完成 14 项观察及五种宽度检查。按 Enter 后聚焦并滚到依据标题，标题距视窗顶部约 16px，两条来源进入视窗。下一次 Tab 到纠错入口，原版仍待确认。",
+      "evidence": "正式后端 main 3a36339d78fe4e2f829ae4c22370e5aa5a646c5b 未发现适用 Step 4 冻结文件。本轮复核 HTML SHA-256 e815d4060447a6e840a58834c871b4849f9dff5e71c000279a8ae4023c97e419、原型报告和四张截图与 FE-005 #35 head 4ec7224e59587608111f19afc09c1a79b6029cae 同字节。主管对该 HTML 的 Chrome 合成走查为 14/14，独立复审同一提交的另一组 Chrome 检查为 18/18。两组观察包括键盘触发后先到依据标题、两条来源进入视窗、下次 Tab 到纠错，原版仍待确认。沿用当时记录，本轮核对字节。",
       "restart": "Owner 批准适用的上游 Step 4 及范围，经 Registry 准入、独立同步并绑定正式 selector/来源字节。"
     },
     {
       "finding": "F02",
       "state": "BLOCKED",
-      "evidence": "四个 operation 为 CONTRACT-LISTED；现行服务有逐命令校验与拒绝，生成件缺预先显示逐动作资格的依据。正式 main 的读取直接映射 envelope。#179 OPEN，head 9e5fe7e2f30dcbe7f4a0e213dda11567a5cf1fef 的检查成功，候选对 GET、写成功、重放施加来源和当前 Consent 过滤，可能返回 2xx + null。整对象过滤未单独证明异议 note/actor 可向其他受众披露。单凭读回当前事实不足以归因本次动作。",
+      "evidence": "四个 operation 为 CONTRACT-LISTED；现行服务有逐命令校验与拒绝，生成件缺预先显示逐动作资格的依据。正式 main 的读取直接映射 envelope。#179 OPEN，head a49ce4a8c3ff9b2143064d8d9710dde42914dc01 两项 Spec Governance 因历史证据核验遇 GitHub 安装 API 限流而失败。该候选对 GET、写成功、重放施加来源和当前 Consent 过滤，可能返回 2xx + null。整对象过滤未单独证明异议 note/actor 可向其他受众披露。单凭读回当前事实不足以归因本次动作。",
       "restart": "合入 #179 或等效正式修复，核对服务和生成合同正式语义、范围及独立同步。隔离验证 reader/actor/Case、具体服务端命令校验和拒绝、Consent 撤回、来源及异议信息可见性、同账号跨设备、冲突及允许的原请求重放。批准体验若要求预判动作资格，才需正式资格投影；需要声称本次手势成功时才需归因证据。"
     },
     {
@@ -40,8 +40,8 @@
     {
       "finding": "F04",
       "state": "BLOCKED",
-      "evidence": "FE-001 A 批合入，T021 普通 HTTP/生命周期已通过，T023 首块之后同一请求真实微信切网待证。FE-002 真实身份会话、FE-003 当前主案和 FE-004 同案正式 PRESENT 的入站全程待验证。W1/W2/R1 已定；W3 同源/版本、R2 资格和实际路径待证，#97 仅覆盖有限 INSUFFICIENT 恢复。缺公开 U06 run 和流式恢复合同。",
-      "restart": "以实际部署、同案当前身份/用途/受众及正式 PRESENT 验证正负路径。已有获准且版本可核的正式 PRESENT 样本时，U06 四项合同验证可以独立执行；当前所需安全、授权和部署条件仍待证。获准范围依赖流时，另验证实际 U06 run、终态、服务恢复和真机；获准分段时明确延后。"
+      "evidence": "FE-001 A 批合入，T021 普通 HTTP/生命周期已通过，T023 首块之后同一请求真实微信切网待证。FE-002 真实身份会话、FE-003 当前主案和 FE-004 同案正式 PRESENT 的入站全程待验证。FE-004 Draft #34 da6a0ec5a731b433d4ba6f10db01c253dd23662d 已核对同案标识、有效会话及 FE-005 重读的设计交接。W1/W2/R1 已定；W3 同源/版本、R2 资格和实际路径待证，#97 仅覆盖有限 INSUFFICIENT 恢复。缺公开 U06 run 和流式恢复合同。",
+      "restart": "用准确前端构建提交、后端部署 SHA、匹配生成合同及获准合成家庭绑定实际证据，从 FE-004 正常入口验证同案当前身份/用途/受众、正式 PRESENT 及答完/A2003、空、旧版及失权负例。已有获准且版本可核的正式 PRESENT 样本时，U06 四项合同验证可独立执行；当前所需安全、授权和部署条件仍待证。获准范围依赖流时，另验证实际 U06 run、终态、服务恢复和真机；获准分段时明确延后。"
     },
     {
       "finding": "F05",
@@ -52,8 +52,8 @@
     {
       "finding": "F06",
       "state": "DEFERRED",
-      "evidence": "FE-006 已书面接收同案交接和 U07 责任，指定工作区，候选 PR 与实际环境证据待交。#184 仍 OPEN/DRAFT。GOALS 可与服务端准许的 A2003–A2010 并行；A2010 未完成时服务端拒绝 ConfirmGoal，完成后仍需其他条件。",
-      "restart": "T015 可独立验收 U06 同案当前确认输出。T020 等 FE-006 接收候选和真实隔离、真机证据，验证重读 Case/current/获准 Scene、A2010 与其他确认条件及当前理解失效。"
+      "evidence": "FE-006 Draft #40 0bb48e0086701e443d50ce61a83db44c9d5f997c 已回执同案交接与 U07 责任，并报告完成合成同案离线演练。真实隔离联调和真机证据待交。#184 仍 OPEN/DRAFT。GOALS 可与服务端准许的 A2003–A2010 并行；A2010 未完成时服务端拒绝 ConfirmGoal，完成后仍需其他条件。",
+      "restart": "T015 可独立验收 U06 同案当前确认输出。T020 用同一获准合成 Case 正常入口绑定准确前端提交、隔离后端部署、脱敏响应和适用真机证据。验证接收侧重读 Case/current/获准 Scene、A2010 未完成、完成但其他条件不成立、全部条件成立时对精确 Goal 的 CONFIRM，以及更正或撤权后的交接失效。"
     },
     {
       "finding": "F07",
