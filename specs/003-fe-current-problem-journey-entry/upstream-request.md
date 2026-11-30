@@ -49,3 +49,69 @@
 - 请后端交回正式决定、Authority 条款与适用 PR、合并提交、Zod/Fastify/生成 OpenAPI 与 TS 的 blob 和内容 hash、可读取的状态语义、受影响的 operation 与组件、隔离部署 SHA 和可复验结果。使用具备资格的专用测试身份与合成资料。前端通过独立同步和影响收敛接入。目标环境开放及相应合规、专业和发布批准另行提供。
 - 正向入口实测需覆盖受众、环境、一般授权、Person/用途、家庭与登录各自缺失或撤回、候选/历史/主案唯一、显式无主案、拒绝与失败的区分、详情越权不可枚举、主案存在但下一步未知、晚到响应和无业务写入。获准开始后覆盖不同键并发、同键重试、结果未知和案/版本变化。首次全链联调按 FE-002 → FE-003 → FE-004 → FE-005 的实际顺序；优先用真实隔离回执验证各合同边界。现阶段可独立复核上游 source/blob、路由及四种状态的设计，审查开页零写入及权限矩阵的验收定义。
 - 前端开放 #26（FE-001 验收治理）、#29（FE-001 返修）不提供本次业务依赖。#30 仅提供 AC-17 规划候选。已合入的 #31 提供 FE-002 测试入口。独立的 #32 只准备将来的 FE-003 测试接入，当前内容只有 `verify-all.mjs` 的入口变更。两者均不提供 FE-003 业务联调或部署证据。后端 #164 提议带批准来源的节点内容，且候选中 A1001/01002/01003 仍缺专业批准内容。#159 涉及不足时纠正的上位条款与参与合同，#179 涉及 FE-004 恢复与 FE-005 的来源、可见性和读写，#185 涉及签约前帮助及相关披露。当前请求以 main 为基线即可，后续若这些候选合入，应按受影响的 Authority 文件、operation 与传递组件判断 freshness 及同步；不能把候选件当作已同步能力。 [前端开放 PR](https://github.com/pyxm1618/xiaoshuyin-frontend/pulls) · [前端 #32](https://github.com/pyxm1618/xiaoshuyin-frontend/pull/32) · [后端 #159](https://github.com/pyxm1618/xiaoshuyin/pull/159) · [后端 #164](https://github.com/pyxm1618/xiaoshuyin/pull/164) · [后端 #179](https://github.com/pyxm1618/xiaoshuyin/pull/179) · [后端 #185](https://github.com/pyxm1618/xiaoshuyin/pull/185)
+
+
+---
+
+## 2026-11-30 — J02/J03 定向收敛（接任负责人建议，非 Authority 批准）
+
+**裁决：PARTIAL DELIVERY / EXTERNAL DEPENDENCY PENDING。** 本节收敛前文待确认项，不删除历史请求，不改变 8 FR / 12 AC，不批准 Frozen Spec 或 Developer Gate。Owner、后端及合规/专业 Authority 的真实决定仍待回传；不得将候选方案当作已存在合同。
+
+### 1. Remote truth / 依赖边界
+
+- Frontend main `71d6cbf12976640b9276d9d11dc87e639bd2472c`；接任时 #33 exact head `c0bb42dc893e5c18c697516b2d1c3a81ff440c38`，4 ahead / 0 behind。相对已复核 `07d1611cc7545ff5e2976d2510dfaeb4151d05a1`，净差只有已合入 #32 的 `scripts/verify-all.mjs`，三个原候选未变。[差异](https://github.com/pyxm1618/xiaoshuyin-frontend/compare/07d1611cc7545ff5e2976d2510dfaeb4151d05a1...c0bb42dc893e5c18c697516b2d1c3a81ff440c38)；[#32 post-merge CI](https://github.com/pyxm1618/xiaoshuyin-frontend/actions/runs/46340662301) 六项 jobs SUCCESS，工程入口关闭，不复审、不等于业务 Audit 2。
+- Backend main `34bcdc8dd4b57539089450f6f0928313c4a99f7e`。九份 imported Authority、两份生成合同在两仓完整 Git tree 与已登记源 blob 一致；相关合同无漂移。Authority source `1c5b64012c0b9c5b173d67eabc3acfaae9450f6c`，contract source `cb77a57b5cba035db5706621d10f1ab8da88d766`，OpenAPI 3.1.0 / 0.1.0-plan，JSON blob `be6a5f072de17c863b387e7364c31eb9f09a1ec5`，TS blob `e626152321affc9ad012540af342ddb1fcfed9cc`。[Authority source](https://github.com/pyxm1618/xiaoshuyin-frontend/blob/71d6cbf12976640b9276d9d11dc87e639bd2472c/.specify/authority-source.json)；[contract source](https://github.com/pyxm1618/xiaoshuyin-frontend/blob/71d6cbf12976640b9276d9d11dc87e639bd2472c/.specify/contract-source.json)。本次为 GitHub 源码/生成 TS 合同核对，完整 JSON 内容受连接器返回限制未重新解析，未本地重算 SHA256、未实跑 DB/设备。
+- #29/#30/#34/#35 仍是 Draft；J01 沿用 [FE-002 G02/G04/T008 交接](https://github.com/pyxm1618/xiaoshuyin-frontend/pull/30#issuecomment-7252786679)，不重复发布。当前 [service-entry](https://github.com/pyxm1618/xiaoshuyin/blob/34bcdc8dd4b57539089450f6f0928313c4a99f7e/apps/server/api/src/routes/service-entry.ts) 的服务与身份相关状态仍 UNAVAILABLE；同意管理投影 NOT_A_FAMILY_ROSTER，不构成儿童资料读取许可或评估目标选择依据；AC-17 正向交接未证。FE-001 #29 T021/T023 由原线继续。#34 的 Pre-Case 承接仍待批准，#35 保持本案正式问题理解读取与确认责任。后端 #159/#164/#179/#185 尚未合并；不得依赖候选接口/修复，也不得重复建设其中已拟解决的专业内容、隐私投影、签约前支持。
+- 保留原 [Phase A review](https://github.com/pyxm1618/xiaoshuyin-frontend/pull/33#issuecomment-7252935310) 作为历史证据，新增建议需 Chief Planner 定向复核。Step 4 未冻结/登记，同样缺正式 Plan/Checklist/Tasks/Analyze/Audit 1 及 FE-003 implementation ownership。业务验收 0/12。
+
+### 2. J02：确定可复用项，缩小合同缺口
+
+| 事实 | 来源、字段与使用条件 | 裁决 |
+| --- | --- | --- |
+| 当前身份/家庭 | GET /me 的 account.id/status/person.id；GET /families/current 的 id/isManager 等；二者不等于监护许可或目标 Person 资格。须 J01 的真实受众、purpose/consent 及当前归属成立。 | 复用，J01 仍阻断正向 |
+| 当前主案 | GET /cases 返回授权家庭完整列表；primary=true 且 status != CLOSED 的恰一条为主案；成功且完整、当前上下文确定时零条才是无主案；多条、空响应、失败、家庭不明均不确认为无。GET /cases/{id} 独立 CASE_READ。 | 复用，不新增主案查找接口 |
+| 当前阶段 | Case id/status/phase/primary/version；WAITING/SAFETY_HOLD/LOST_CONTACT 等只说明服务端当前状态；不由其猜测具体理由、截止时间、恢复资格或现实结果。 | 复用 |
+| 当前问题语境 | GET /cases/{id}/problem-formulations/current，caseVersion/current；current.version/status/reviewState/primaryProblem.text/evidenceRefs；仅在同案同版本且已获准用于当前家长入口时，CONFIRMED + CURRENT 可呈现为已确认的问题理解（不等于诊断或客观结果）；PRESENTED/DISPUTED 必须明确未确认/争议，DRAFT/NEEDS_REVIEW 不作有效结论，SUPERSEDED 排除，null 不等于无案。保留真实来源和必要 AI 标识；不能为标题扩大读取整个理解对象的权限。 | 有条件复用；如不能安全复用，提供最小获准语境 |
+| 已确认过程里程碑 | GET /cases/{id}/scene 和 /scene/nodes/{nodeCode}，仅已绑定 Scene 的授权读取；nodes[].status=COMPLETED、completedAt、revision、caseVersion、Scene package/version 与批准的面向用户标签只证明相应过程完成，不证明用户实际行动/改善。 | 有条件复用 |
+| 回访变化 | Case.updatedAt、最后一条节点或时间差不能证明用户进展。两次获准同源事实对比只能陈述确实发生的状态/版本变化。无已证回访基准则展示最近已确认事实或“暂无法确认变化”，不得说“没有变化”。 | 合同缺口：最小真实里程碑/变化与来源 |
+| 下一步/等待 | Scene.currentNode 是代表节点而非下一操作资格；activeNodes/reachableNodes 是局部可达性，downstream.available 不是所有场景的启动授权；未绑定时 SCENE_NODE_UNREACHABLE。不使用写命令试探。主案存在但资格未知时保留入口与重新读取；Safety/授权限制优先。 | 合同缺口：当前获准操作/合法等待、可公开阻断和失效 |
+ 
+证据：[Case 路由](https://github.com/pyxm1618/xiaoshuyin/blob/34bcdc8dd4b57539089450f6f0928313c4a99f7e/apps/server/api/src/routes/cases.ts#L327-L475)、[生成 Case DTO](https://github.com/pyxm1618/xiaoshuyin/blob/34bcdc8dd4b57539089450f6f0928313c4a99f7e/packages/generated/openapi.d.ts#L1281-L1315)、[Scene 投影](https://github.com/pyxm1618/xiaoshuyin/blob/34bcdc8dd4b57539089450f6f0928313c4a99f7e/apps/server/api/src/services/digital-use-assessment.ts#L244-L425)、[Scene 读取](https://github.com/pyxm1618/xiaoshuyin/blob/34bcdc8dd4b57539089450f6f0928313c4a99f7e/apps/server/api/src/services/digital-use-assessment.ts#L721-L810)、[问题理解授权读取](https://github.com/pyxm1618/xiaoshuyin/blob/34bcdc8dd4b57539089450f6f0928313c4a99f7e/apps/server/api/src/services/problem-formulations.ts#L524-L549)、[当前版本排除 superseded](https://github.com/pyxm1618/xiaoshuyin/blob/34bcdc8dd4b57539089450f6f0928313c4a99f7e/packages/domain/src/problem-formulations.ts#L1096-L1108)、[M7](https://github.com/pyxm1618/xiaoshuyin/blob/34bcdc8dd4b57539089450f6f0928313c4a99f7e/Docs/frontend/interaction/V1关键状态与体验模型.md#L433-L437)。
+
+**统一失效约束：** 绑定当前 account/person、服务端当前家庭、case id/version、相关节点/理解/权限版本（适用时），撤权、退出、家庭归属变化、版本不一致、迟到响应均丢弃对应旧内容与按钮，重新核验；明确 CASE_ACCESS_DENIED 与 CASE_NOT_FOUND（防枚举 404）/401/家庭缺失或歧义/5xx/超时分别处理。Case 列表和详情不含 familyId 或上下文 token，前端不得声称分离请求天然原子；后端需证明现有跨请求上下文绑定足够或补最小可核验绑定/快照。对无权不得泄露问题存在、标题或阻断细节。
+
+**J02 后端最小任务 U03-R（建议代号，非已创建 Slice）：** 优先现有 GET 组合及真实源字段，补齐仅当前获准查看者可见的有限语境、最近确认里程碑/变化（有已证基准才说“此后”）、当前合法操作资格（含无案开始、既有 INTAKE 的采集/启动、已启动的合法入口）、等待/公开阻断、引用/版本/失效。由后端确认最小扩展现有读口或必要时单一窄投影，不能无条件扩大共享 CaseResponse、原文消息或全量 artifacts；不得用前端派生业务资格。未知和无权限可安全表达，保留合法并行入口及非强制参与，不创建历史平台、访问签到、读时写入、全家工作台或新领域状态机。可复用下游已有获准投影，但不把 #164/#179 候选视为主线能力。现有 U04 范围内的必要事实必须真实成立才能解除对应 GAP；后续详细历史不纳入本轮。
+
+### 3. J03：明确首个合法交接与普通开始语义
+
+依据 [总产品 §5](https://github.com/pyxm1618/xiaoshuyin/blob/34bcdc8dd4b57539089450f6f0928313c4a99f7e/Docs/总产品需求.md#L117-L148) 支持知道/不知道问题两类用户，[V1 §1.3](https://github.com/pyxm1618/xiaoshuyin/blob/34bcdc8dd4b57539089450f6f0928313c4a99f7e/Docs/V1产品需求.md#L195-L235) 约束当前仅数字设备相关支持，[屏幕架构 §6](https://github.com/pyxm1618/xiaoshuyin/blob/34bcdc8dd4b57539089450f6f0928313c4a99f7e/Docs/frontend/screens/V1页面与屏幕架构.md#L552-L575) 将问题入口/分流归 Pre-Case；U04 是读、U05 是表达/评估，[M1](https://github.com/pyxm1618/xiaoshuyin/blob/34bcdc8dd4b57539089450f6f0928313c4a99f7e/Docs/frontend/interaction/V1关键状态与体验模型.md#L306-L328) 要求承接真实困扰而非强迫诊断。推荐 Chief Planner 的 FE-003 只读 / FE-004 前置流程方案，符合上述分工；#34 当前 FR01 的条件性承接仍不能当作已批准的扩大范围。
+
+- FE-002：身份、家庭、授权/适用 Person 事实；FE-003：只读确认入口可用、主案/当前状态、开始/继续/等待选择，**仅在用户主动点击后传最小 intent 与当前授权上下文**；开页、刷新、重查、回访和恢复均零业务写，不创建 Case，不调用 assessment。FE-004：获准 Pre-Case 表达、受控正式建案、可追溯首份陈述、启动前资格及目标 Person、正式评估；有案继续仅传服务端确认的真实案/版本/获准入口，接收方复核后再继续。FE-005 仍独立读取/确认问题理解。
+- 知道数字使用困扰：表达实际事件即可，不需要诊断。尚不知道：同一获准 Pre-Case 流程有限澄清与数字使用的相关性；不提前选择专业分流，不支持泛心理咨询或其他未批准场景，不把未知自动转成适用。必要时保留未知、暂离、已批准的安全/范围出口。仅在用途、资料授权及处理范围成立后采集最少必要内容，未明确提交不落库，不默认持久化本地敏感文字。无真实 caseId 不进入 case-scoped assessment，不猜 targetPersonId。
+- 现有 POST /cases 只接收空对象及 Idempotency-Key；按真实账号、命令、键、家庭语境保护同一请求重放，服务端家庭锁 + exists 检查保证一个主案，但当已有主案时仍可合法创建候选。不同键并发不是一次普通开始：已有 [真实 PostgreSQL 并发测试定义](https://github.com/pyxm1618/xiaoshuyin/blob/34bcdc8dd4b57539089450f6f0928313c4a99f7e/tests/db/cases-primary-concurrency.test.ts#L69-L109) 明确一主案一候选，[Case create 路由](https://github.com/pyxm1618/xiaoshuyin/blob/34bcdc8dd4b57539089450f6f0928313c4a99f7e/apps/server/api/src/routes/cases.ts#L150-L315)。保留既有显式候选能力，不能改变旧 create 默认语义。
+- **普通开始建议：仅当当前无主案才原子建案**；后端在现有家庭锁及事务内新增显式条件模式/窄命令（由后端确定最终合同），重复意图重放同一结果，不同设备/键遇已有主案只返回获准的冲突/重查结果，零新增候选，零新增建案事件。禁止前端 list-then-create 代替事务约束，不自动切换/合并候选，不把另一用户的新困扰擅自写进赢得并发的案。新模式的请求绑定、幂等及历史 201 合同兼容由后端保持。
+- 可复用 POST /cases/{id}/messages 作为首份原始表达载体（非新 Evidence 体系）：现有路由 CASE_READ、family/case/content hash、当前真实 actor，回执 id/caseId/recordedAt；domain writer 按实际 actor 记录来源及 audit。[路由](https://github.com/pyxm1618/xiaoshuyin/blob/34bcdc8dd4b57539089450f6f0928313c4a99f7e/apps/server/api/src/routes/messages.ts#L85-L239)；[写入](https://github.com/pyxm1618/xiaoshuyin/blob/34bcdc8dd4b57539089450f6f0928313c4a99f7e/packages/domain/src/internal/message-writer.ts#L42-L70)。现有通用消息路径不证明此次 Pre-Case 用途、主案版本或用户已明确提交；后端需在合法的命令边界验证这些条件，复用或最小补充，避免建案后切换/撤权时把消息写错案。请求结果不确定时仅在同意图/授权/上下文继续有效下同键重试，恢复先读当前主案及获准的陈述记录/回执事实；不得换新键盲目重发，不自动结案或重建。已经真实建案但陈述失败：承接该案的合法待表达状态，不能假装已完成评估准备。若现有三步可安全恢复，不强制引入新的大事务编排；若无法证明，后端选择最小受控原子边界。
+- POST /cases/{id}/assessments 已有 targetPersonId、expectedCaseVersion、Idempotency-Key；服务端真实权限、主案、状态/phase、版本、目标、合规、安全等检查，INTAKE 初始化 A1001 前需要 traceable statement，缺失拒绝；同事务初始化，返回真实 Scene 首节点，重放结果不是当前资格。[启动路由/服务](https://github.com/pyxm1618/xiaoshuyin/blob/34bcdc8dd4b57539089450f6f0928313c4a99f7e/apps/server/api/src/services/digital-use-assessment.ts#L568-L710)；[陈述门禁](https://github.com/pyxm1618/xiaoshuyin/blob/34bcdc8dd4b57539089450f6f0928313c4a99f7e/apps/server/api/src/services/digital-use-assessment.ts#L479-L494)。现有写检查不等于正向读取资格，U03-R 须提供与现有写 gate 同源的可读资格，命令仍重验。首次正式启动由用户明确操作，不因开页/返回/刷新/超时重查启动。
+
+**J03 后端最小任务 U03-W（建议代号）：** 在现有 CASE_CREATE/消息/评估 owner 边界内，补普通开始的服务端原子无主案约束，及受控首份陈述/版本/用途与结果恢复；保留显式候选、原有授权、现有幂等及其他调用方。不得增加 FE-003 写操作，不创造领域状态机；首先用现有合同/源码证明可复用处，只有不能证明处才做有限变更。
+
+### 4. Owner 集中决策 / 可执行验收
+
+请 Owner 确认两项产品建议（非技术字段审批）：
+
+1. **FE-003 只读入口，FE-004 负责有限 Pre-Case 表达与正式建案/评估启动。** 两类用户共用一条低负担入口，只做 V1 数字使用相关澄清；保持上位总产品对未知困扰的接纳，不新增泛诊断/其他场景。反方案若把采集/建案放回 FE-003，会扩大 U04 写边界、重复 FE-004 前置及验收。实际处理用途、可见范围、未成年人权限由已有有权方确认；不在此代签。
+2. **普通开始仅在无主案时建案，已有主案先承接而非默默新增候选；真实另一个问题的显式候选/切换路径不取消。** 反方案直接调用通用 create 会产生未主动要求的候选，增加恢复歧义。回访必须保留 M7：推荐交付最小可见且有来源的事实，不批准仅用内部 phase/DTO 或静默删去回访体验。
+
+后端负责人收到 Owner 对范围/行为的确认后，按 U03-R/U03-W 合并已有相关工作的证据、确定最小实际改动；不要重复造 #164/#179 已做候选。不需要 FE-003 单独的全历史或 AI streaming 平台。提交受影响 Authority / operationId / request-response / Zod / OpenAPI / generated TS / Exact Head 与独立可核验测试，重点：
+
+- R1 授权完整列表：0/1/多主案、仅候选/已结案、权限拒绝、防枚举 404、网络/响应不全、家庭歧义和身份切换，未知不等于无案，旧响应不污染新上下文。
+- R2 同案问题语境与回访：空/未确认/争议/待复核/已确认/被替代、适用 AI 来源标识、来源私密/无权、节点真实完成 vs 未完成、单纯 updatedAt、变化无证据及有证据；明确事实版本失效和已知主案但未知下一步；WAITING/SAFETY_HOLD 等真实阻断且不泄露，不制造进度、签到或新动作。
+- W1 同键双击、同键请求内容变化、不同键/不同设备同家庭并发、已有主案及中途主案变化：普通开始至多一案，败方零候选/零建案事件，不写入别人赢得的 Case；显式候选路径原有回归仍通过。
+- W2 建案成功回执丢失、首份陈述未提交/提交失败/回执丢失、中断后恢复、撤权、家庭/案版本变化：可读真实恢复，重复意图不重复落库，内容来源为真实主体，只有授权及明确提交才持久化；不能安全恢复时停在未知并提供重查。
+- W3 空案、无合法陈述、目标未知/不适用、无权/不合规/Safety/非主案/版本冲突拒绝，合法首次启动返回真实首个评估节点；恢复读取不启动，不使用 POST 探测，无伪 Case ID。验证回访 read-only，合法并行路径仍可达。
+- 现有源能满足的项目直接复用并给证据，不要求新增不必要端点或重写已有通过的域测试。必要 DB 并发/权限测试由有本地执行能力的后端负责人执行；本接任不运行、不代报 PASS。验收环境与真实用户上线资格不是同一件事。
+
+### 5. 恢复条件 / Chief Planner 交接
+
+J01 仍从 #30 AC-17 接收，不接管。J02 的主案识别规划已收敛，最小可见回访/资格事实、授权与上下文一致性待上游。J03 的责任和命令策略已有确定推荐，待 Owner 确认并由 FE-004 负责人接收；服务端普通开始、首份陈述及正向资格/恢复证据待回交。Step 4 负责人使用原候选，补覆盖无案可开始/不可开始、两类表达、已知主案未知下一步、回访变化、等待、安全/隐私、并发后重查，不自行冻结；M1/M7、Reality First/Growth World、Correctness 与 Experience Quality 两 Gate 继续独立。上游相关 Authority/合同如变更，走独立同步与影响评估，正式设计批准/登记后才可收敛 Spec；随后 Plan/Checklist/Tasks/Analyze/Audit 1、ownership 和开发授权按治理执行。不在本轮新增规划 PR、修改后端、业务代码、CI、治理、测试入口，不合并 #33。
+
