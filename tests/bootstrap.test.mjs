@@ -25,6 +25,9 @@ import { verifyApplicationTests } from '../scripts/verify-all.mjs';
 const digest = (bytes) => createHash('sha256').update(bytes).digest('hex');
 const feature = '001-fe-fixture';
 const folder = `specs/${feature}`;
+const fe001Feature = '001-fe-wechat-runtime-transport';
+const t023Verification = 'tests/evidence/fe-001/correction-2026-11-29/chunk-device.json';
+const chunkSelector = '18.4 微信小程序 Chunked Streaming Contract';
 const ownership = '.specify/implementation-ownership.json';
 const testPath = 'tests/slice-fixture.test.mjs';
 const applicationPath = 'apps/miniprogram/fixture.ts';
@@ -107,8 +110,11 @@ function fixture(t, {
   semantics = sliceKind === 'BUSINESS' ? 'CHANGED' : 'NONE',
   verificationType = 'test',
   verificationPath = verificationType === 'test' ? testPath : `tests/evidence/${verificationType}.json`,
+  t023 = false,
   acceptanceArtifacts = verificationType === 'test' ? {} : {'tests/evidence/capture.png': fixtureImage},
 } = {}) {
+  const feature = t023 ? fe001Feature : '001-fe-fixture';
+  const folder = `specs/${feature}`;
   const artifactPaths = Object.keys(acceptanceArtifacts);
   const root = mkdtempSync(join(tmpdir(), 'xiaoshuyin-fe-governance-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
@@ -142,7 +148,7 @@ function fixture(t, {
       : path === productAuthority ? productAuthoritySelectors.map((selector) =>
         `${selector} synthetic canonical product selector`).join('\n')
       : path === engineeringAuthority ? '## 请求、可靠性与隐私\n空态要有服务端证据。' : '# Synthetic Authority';
-    write(path, text + '\n');
+    write(path, text + '\n' + (t023 && path === technicalAuthority ? `${chunkSelector}\n` : ''));
   }
   json('.specify/authority-unit-registry.json', {schemaVersion: 1, units: authorityUnits});
   const fakeSource = {sourceRepository: SOURCE, sourceCommit: '1'.repeat(40)};
@@ -165,9 +171,10 @@ function fixture(t, {
     git('-c', 'user.name=Frontend fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '--quiet', '-m', 'Governance self-test fixture');
     return git('rev-parse', 'HEAD');
   };
-  const requirement = canonicalBusinessRef ? businessSelector : '请求、可靠性与隐私';
-  const upstream = canonicalBusinessRef ? `[AUTH:${businessAuthorityUnit}] ${businessSelector}\n` : '';
-  const activeTaskLine = `T001 Exercised declaration [REQ:${requirement}] [VERIFY:${verificationType}:${verificationPath}]`;
+  const requirement = t023 ? chunkSelector : canonicalBusinessRef ? businessSelector : '请求、可靠性与隐私';
+  const upstream = t023 ? `[AUTH:V1-TECHNICAL] ${chunkSelector}\n` :
+    canonicalBusinessRef ? `[AUTH:${businessAuthorityUnit}] ${businessSelector}\n` : '';
+  const activeTaskLine = `${t023 ? 'T023' : 'T001'} Exercised declaration [REQ:${requirement}] [VERIFY:${verificationType}:${verificationPath}]`;
   const spec = `**Slice**: FE-001
 **Kind**: ${sliceKind}
 **Business Semantics**: ${semantics}
@@ -207,12 +214,14 @@ Test
 [ALLOW] apps/miniprogram/
 [ALLOW] ${verificationPath}
 ${artifactPaths.map((path) => `[ALLOW] ${path}\n`).join('')}[ALLOW] package.json
+${t023 ? '[ALLOW] project.config.json\n[ALLOW] bun.lock\n[ALLOW] tests/fe-001/\n' : ''}
 
 ## Verification Plan
 
 ## STOP Conditions
 `);
-  write(`${folder}/tasks.md`, `- [ ] ${activeTaskLine}\n`);
+  write(`${folder}/tasks.md`, (t023 ? `- [x] T019 Synthetic previously accepted [REQ:${chunkSelector}] [VERIFY:test:${testPath}]\n` : '') +
+    `- [ ] ${activeTaskLine}\n`);
   write(`${folder}/checklist.md`, '# Captured checklist\n');
   write(`${folder}/analyze.md`, '# Captured cross-artifact analysis\n');
   const analyzed = lifecycle ? commit() : undefined;
@@ -221,9 +230,22 @@ ${artifactPaths.map((path) => `[ALLOW] ${path}\n`).join('')}[ALLOW] package.json
     artifacts: Object.fromEntries(planningFiles.map((name) => [name, planDigest(name, read(`${folder}/${name}`).toString())])) });
   if (missingPlanArtifact) rmSync(join(root, folder, missingPlanArtifact));
   const audited = lifecycle ? commit() : undefined;
+  const t023BuildFiles = ['apps/miniprogram/app.json', applicationPath, 'project.config.json', 'package.json', 'bun.lock',
+    '.node-version', 'tsconfig.json', 'tests/fe-001/probe-server.mjs', ...PATHS.contract, '.specify/contract-source.json'];
+  if (t023) {
+    json('project.config.json', JSON.parse(readFileSync('project.config.json')));
+    json('apps/miniprogram/app.json', {pages: []});
+    write(applicationPath, 'export {};\n');
+    write('bun.lock', 'Synthetic lock fixture\n');
+    write('.node-version', '26.13.0\n');
+    mkdirSync(join(root, 'tests/fe-001'));
+    write('tests/fe-001/probe-server.mjs', '// Synthetic isolated fixture only\n');
+  }
   json(ownership, { schemaVersion: 1, repository: REPOSITORY, owners: {
     [applicationPath]: [feature], [verificationPath]: [feature],
-    ...Object.fromEntries(artifactPaths.map((path) => [path, [feature]])), ...(shared && {'package.json': [feature]}) } });
+    ...Object.fromEntries(artifactPaths.map((path) => [path, [feature]])), ...(shared && {'package.json': [feature]}),
+    ...(t023 && Object.fromEntries(['apps/miniprogram/app.json', 'project.config.json', 'package.json', 'bun.lock',
+      'tests/fe-001/probe-server.mjs'].map((path) => [path, [feature]]))) } });
   const base = commit();
   const validate = (options = {}) => validateGovernance(root, { base, repository: REPOSITORY, ...options });
   const delivery = (lawful = true, deliveryBase = base) => {
@@ -258,7 +280,7 @@ ${artifactPaths.map((path) => `[ALLOW] ${path}\n`).join('')}[ALLOW] package.json
       tasks: { T001: { taskDigest: digest(activeTaskLine), files: paths } } });
   };
   return { root, write, json, read, spec, activeTaskLine, verificationPath, commit, validate, delivery, base,
-    bootstrapBase, specified, frozen, analyzed, audited, git };
+    bootstrapBase, specified, frozen, analyzed, audited, git, t023BuildFiles };
 }
 
 test('local authority and contract match all listed blobs and versions', () => {
@@ -389,6 +411,192 @@ test('device and visual verification require bound visual media while manual per
     f.commit();
     await assert.rejects(f.validate(), /Invalid or stale acceptance evidence: T001$/);
   });
+});
+
+// Synthetic gate fixtures exercise the schema and Git provenance only.
+function t023EvidenceFixture(t) {
+  const media = 'tests/evidence/fe-001/correction-2026-11-29/current-run.png';
+  const taskPath = `specs/${fe001Feature}/tasks.md`;
+  const f = fixture(t, {t023: true, sliceKind: 'ENGINEERING', verificationType: 'device',
+    verificationPath: t023Verification, acceptanceArtifacts: {[media]: fixtureImage}});
+  const stage = (amend = () => {}, base = f.base) => {
+    mkdirSync(join(f.root, media, '..'), {recursive: true});
+    f.write(media, fixtureImage);
+    const paths = [t023Verification, media];
+    const buildInputs = Object.fromEntries(f.t023BuildFiles.map((path) => [path, digest(f.read(path))]));
+    const record = {
+      type: 'device', result: 'PASS', reference: 'Synthetic governance fixture only', base,
+      candidateFiles: {}, buildInputs,
+      design: [{unit: 'V1-TECHNICAL', selector: chunkSelector, sha256: digest(f.read(technicalAuthority))}],
+      observedAt: '2026-11-30T00:00:00Z', environment: 'Synthetic metadata used by a self-test',
+      operations: [{action: 'Synthetic operation', expected: 'Synthetic expectation', actual: 'Synthetic observation'}],
+      artifacts: [{path: media, sha256: digest(f.read(media))}], defects: [], unverified: [],
+      deviceRun: {
+        platform: 'ios', model: 'Synthetic fixture data', os: 'Synthetic fixture data',
+        wechat: 'Synthetic fixture data', sdk: 'Synthetic fixture data', devTools: 'Synthetic fixture data',
+        build: 'clean-preview', fixture: {source: 'tests/fe-001/probe-server.mjs',
+          identity: 'Synthetic fixture version', approval: 'Synthetic approval field'},
+        cases: Object.fromEntries(['chunked', 'buffered', 'cancelled', 'background', 'disconnected']
+          .map((name, index) => [name, {source: 'current', result: 'PASS', requestId: `1764460800000-${index + 2}`}])),
+        requestId: '1764460800000-1', initialNetwork: 'wifi', chunkCount: 2,
+        firstMs: 100, lastMs: 400, bytes: 48,
+        change: {requestId: '1764460800000-1', source: 'wx.getNetworkType', from: 'wifi', to: '4g', sampledFromMs: 200, atMs: 300},
+        terminalMs: 500, terminal: {kind: 'response', status: 200},
+        expectedBytes: 48, payloadMatches: true, partialMatches: false, media: [media],
+      },
+    };
+    amend(record, paths);
+    f.json(t023Verification, record);
+    f.write(taskPath, f.read(taskPath).toString().replace('- [ ] T023 ', '- [x] T023 '));
+    f.json(bindingPath, {repository: REPOSITORY, feature: fe001Feature, kind: 'evidence-only-t023',
+      files: Object.fromEntries(paths.map((path) => [path, digest(f.read(path))]))});
+    f.json(evidencePath, {repository: REPOSITORY, feature: fe001Feature, base, binding: digest(f.read(bindingPath)),
+      tasks: {T023: {taskDigest: digest(f.activeTaskLine), files: paths}}});
+    f.commit();
+  };
+  return {...f, stage, taskPath, media};
+}
+
+test('T023 evidence-only accepts a fully bound current baseline and same-request physical-device timeline', async (t) => {
+  const f = t023EvidenceFixture(t);
+  f.stage();
+  assert.equal(await f.validate(), 1);
+});
+
+test('T023 also accepts a native event followed by an independently classified offline failure', async (t) => {
+  const f = t023EvidenceFixture(t);
+  f.stage(({deviceRun: run}) => {
+    run.priorChange = {requestId: run.requestId, source: 'wx.onNetworkStatusChange', from: 'wifi', to: '4g', atMs: 40};
+    run.change = {requestId: run.requestId, source: 'wx.onNetworkStatusChange', from: '4g', to: 'none', atMs: 300};
+    Object.assign(run, {lastMs: 100, chunkCount: 1, bytes: 24, payloadMatches: false, partialMatches: true,
+      terminal: {kind: 'failure', reason: 'offline'}, terminalMs: 30001});
+  });
+  assert.equal(await f.validate(), 1);
+});
+
+test('T023 rejects omitted, stale and undeclared app or fixture build inputs', async (t) => {
+  for (const [label, amend, error] of [
+    ['caller chooses a subset', ({buildInputs}) => delete buildInputs[applicationPath], /Incomplete T023 build input manifest/],
+    ['isolated fixture omitted', ({buildInputs}) => delete buildInputs['tests/fe-001/probe-server.mjs'], /Incomplete T023 build input manifest/],
+    ['stale build bytes', ({buildInputs}) => {buildInputs[applicationPath] = '0'.repeat(64);}, /Stale T023 build input/],
+    ['non-baseline file claimed', ({buildInputs}) => {buildInputs['apps/miniprogram/extra.ts'] = '0'.repeat(64);}, /Incomplete T023 build input manifest/],
+  ]) {
+    await t.test(label, async (t) => {
+      const f = t023EvidenceFixture(t);
+      f.stage(amend);
+      await assert.rejects(f.validate(), error);
+    });
+  }
+  await t.test('tracked sibling UI outside the submitted manifest', async (t) => {
+    const f = t023EvidenceFixture(t);
+    f.write('apps/miniprogram/shared.wxss', 'page {}\n');
+    const base = f.commit();
+    f.stage(undefined, base);
+    await assert.rejects(f.validate({base}), /Incomplete T023 build input manifest/);
+  });
+  await t.test('listed app input lacks registered ownership', async (t) => {
+    const f = t023EvidenceFixture(t);
+    const input = 'apps/miniprogram/unowned.wxss';
+    f.write(input, 'page {}\n');
+    const base = f.commit();
+    f.t023BuildFiles.push(input);
+    f.stage(undefined, base);
+    await assert.rejects(f.validate({base}), /Unowned T023 build input/);
+  });
+});
+
+test('T023 rejects inapplicable or unsupported timelines', async (t) => {
+  for (const [label, amend] of [
+    ['cross-request change', (run) => {run.change.requestId = '1764460800000-19';}],
+    ['unknown native state', (run) => {run.change.to = 'unknown';}],
+    ['unchanged native state', (run) => {run.change.to = run.change.from;}],
+    ['unsupported initial-to-change continuity', (run) => {run.change.from = '3g';}],
+    ['initial offline with no transition to a connected state', (run) => {run.initialNetwork = run.change.from = 'none';}],
+    ['simulated change', (run) => {run.change.source = 'simulator';}],
+    ['unrecognized device class', (run) => {run.platform = 'devtools';}],
+    ['change before first chunk', (run) => {run.change.atMs = 80;}],
+    ['change after terminal', (run) => {run.change.atMs = 510;}],
+    ['query before first chunk', (run) => {run.change.sampledFromMs = 70;}],
+    ['stale query', (run) => Object.assign(run, {terminalMs: 1000, lastMs: 800, change: {...run.change, atMs: 701}})],
+    ['no chunks', (run) => {run.chunkCount = 0;}],
+    ['no delivery after network change', (run) => {run.lastMs = run.change.atMs;}],
+    ['server disconnect presented as network change', (run) => Object.assign(run, {terminal: {kind: 'failure', reason: 'other'},
+      payloadMatches: false, partialMatches: true, bytes: 24})],
+    ['offline without validated partial data', (run) => Object.assign(run, {terminal: {kind: 'failure', reason: 'offline'},
+      payloadMatches: false, partialMatches: false, bytes: 24})],
+  ]) {
+    await t.test(label, async (t) => {
+      const f = t023EvidenceFixture(t);
+      f.stage(({deviceRun}) => amend(deviceRun));
+      await assert.rejects(f.validate(), /Invalid T023 same-request physical-device timeline/);
+    });
+  }
+});
+
+test('T023 requires a new record, current media bytes and the frozen task', async (t) => {
+  await t.test('same historical media bytes with a new filename', async (t) => {
+    const f = t023EvidenceFixture(t);
+    mkdirSync(join(f.root, 'tests/evidence'), {recursive: true});
+    f.write('tests/evidence/old-still.png', fixtureImage);
+    const base = f.commit();
+    f.stage(undefined, base);
+    await assert.rejects(f.validate({base}), /media already exists in baseline archives/);
+  });
+  await t.test('existing verification JSON cannot be overwritten', async (t) => {
+    const f = t023EvidenceFixture(t);
+    mkdirSync(join(f.root, t023Verification, '..'), {recursive: true});
+    f.json(t023Verification, {result: 'DEFERRED'});
+    const base = f.commit();
+    f.stage(undefined, base);
+    await assert.rejects(f.validate({base}), /T023 evidence must be new/);
+  });
+  await t.test('fresh binding cannot authorize a code change', async (t) => {
+    const f = t023EvidenceFixture(t);
+    f.stage((record, paths) => {
+      f.write(applicationPath, 'export const codeChange = 0;\n');
+      paths.push(applicationPath);
+      record.candidateFiles[applicationPath] = digest(f.read(applicationPath));
+    });
+    await assert.rejects(f.validate(), /T023 evidence-only delivery contains a scope change/);
+  });
+  await t.test('frozen task changes cannot be masked behind the checkbox', async (t) => {
+    const f = t023EvidenceFixture(t);
+    f.stage();
+    f.write(f.taskPath, f.read(f.taskPath).toString().replace('- [x] T023 ', '- [X] T023 '));
+    f.commit();
+    await assert.rejects(f.validate(), /only the frozen T023 checkbox may change/);
+  });
+  await t.test('T023 fixture cannot complete an unaccepted supporting case', async (t) => {
+    const f = t023EvidenceFixture(t);
+    f.stage(({deviceRun}) => {deviceRun.cases.background.result = 'DEFERRED';});
+    await assert.rejects(f.validate(), /Invalid T023 supporting stream case provenance/);
+  });
+});
+
+test('T023 can inherit a previously recorded passing case with committed archive and media provenance', async (t) => {
+  const f = t023EvidenceFixture(t);
+  const sourceHead = f.base;
+  const directory = `tests/evidence/fe-001/correction-2026-11-29/candidate-${sourceHead.slice(0, 8)}/device`;
+  const path = `${directory}/t023-partial.txt`;
+  const archiveImage = 'old-media.jpg';
+  const requestId = '1764392400000-1';
+  mkdirSync(join(f.root, directory), {recursive: true});
+  f.write(`${directory}/${archiveImage}`, fixtureJpeg);
+  f.json(path, {sourceHead, type: 'device', task: 'T023', result: 'PARTIAL',
+    fixture: {sourceCommit: sourceHead, sourceSha256: digest(f.read('tests/fe-001/probe-server.mjs'))},
+    attempts: [{results: [{name: 'chunked stream', pass: true, requestId}]}],
+    artifacts: [{file: archiveImage, sha256: digest(fixtureJpeg)}]});
+  const base = f.commit();
+  f.stage(({deviceRun}) => {
+    deviceRun.caseArchive = {path, sha256: digest(f.read(path)), sourceHead, applicability: 'Synthetic source applicability for test'};
+    deviceRun.cases.chunked = {source: 'baseline', requestId, result: 'PASS'};
+  }, base);
+  assert.equal(await f.validate({base}), 1);
+  f.stage(({deviceRun}) => {
+    deviceRun.caseArchive = {path, sha256: digest(f.read(path)), sourceHead, applicability: 'Synthetic source applicability for test'};
+    deviceRun.cases.chunked = {source: 'baseline', requestId: '1764392400000-19', result: 'PASS'};
+  }, base);
+  await assert.rejects(f.validate({base}), /Invalid T023 supporting stream case provenance/);
 });
 
 test('non-test verification evidence must record an accepted result and reference', async (t) => {
