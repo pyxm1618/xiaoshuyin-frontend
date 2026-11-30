@@ -71,6 +71,7 @@
   let method = methods[0];
   let savedMethod = methods[0];
   let preparationComplete = false;
+  let hasCompletedSummary = false;
   let confirmed = false;
   let savedVersion = 0;
   let returnTo = 'ready';
@@ -166,6 +167,8 @@
       message:['已保存的时间安排', '从今晚起留意三个晚上，第四天晚饭后回看。'],
       actions:[['模拟完成方案准备', () => {
         preparationComplete = true;
+        // This fixture also supplies the completed artifact to the current viewer.
+        hasCompletedSummary = true;
         show('preparationRead');
       }], ['返回目标摘要', () => show(detailReturn)], ['先离开','exit']]
     },
@@ -175,7 +178,7 @@
         ? '这一版目标仍待确认。重新读取进展后，再核对能否确认。'
         : '可以回看这次的方案总结。重新读取进展后，再核对接下来可做什么。'],
       draftStatus:() => savedVersion ? '已保存草案 · 版本 ' + savedVersion : '',
-      goal:true, actions:[['重新读取进展', () => show(currentDraftView())], ['查看已完成的方案总结', () => openDetail('completedSummary', 'preparationRead')], ['先离开','exit']]
+      goal:true, actions:() => [['重新读取进展', () => show(currentDraftView())], ...completedSummaryAction('preparationRead'), ['先离开','exit']]
     },
     completedSummary: {
       title:'已完成的方案总结', intro:'这次先从睡前对话的开口方式试起。',
@@ -207,12 +210,12 @@
     ready: {
       ...defaultGoal,
       message:['可以保存草案', '已读到当前问题理解和获准使用的依据。保存后可以回来确认。'], goal:true,
-      actions:[['保存为草案', () => saveDraft()], ['调整家长做法', () => openEditor('ready')], ['先离开','exit']]
+      actions:() => [['保存为草案', () => saveDraft()], ['调整家长做法', () => openEditor('ready')], ...completedSummaryAction('ready'), ['先离开','exit']]
     },
     saved: {
       ...defaultGoal,
       message:() => ['已保存草案 · 版本 ' + savedVersion, '这个版本仍待确认。确认前可调整做法，再保存为一版新草案。'], goal:true,
-      actions:[['核对并确认','review'], ['调整家长做法', () => openEditor('saved')], ['先离开','exit']]
+      actions:() => [['核对并确认','review'], ['调整家长做法', () => openEditor('saved')], ...completedSummaryAction('saved'), ['先离开','exit']]
     },
     review: {
       ...defaultGoal,
@@ -234,7 +237,7 @@
     revisit: {
       title:'接着看上次的目标', intro:'已重新读到同一家庭的当前目标。你可以回看当时的决定。',
       message:() => ['已确认 · 版本 ' + savedVersion, '当前仍以这个版本为准。'], goal:true, positive:true,
-      actions:[['完成这次查看','exit'], ['查看已完成的方案总结', () => openDetail('completedSummary', 'revisit')]]
+      actions:() => [['完成这次查看','exit'], ...completedSummaryAction('revisit')]
     },
     absent: {
       title:'还没有保存的目标', intro:'已重新核对当前进展。本次可以开始确定目标。',
@@ -313,6 +316,12 @@
     method = savedVersion ? savedMethod : methods[0];
     if (destination === 'understanding' && goalReturn === 'edited') goalReturn = currentDraftView();
     show('progress');
+  }
+
+  function completedSummaryAction(origin) {
+    return hasCompletedSummary
+      ? [['查看已完成的方案总结', () => openDetail('completedSummary', origin)]]
+      : [];
   }
 
   function openDetail(key, origin) {
@@ -428,6 +437,8 @@
     savedMethod = methods[0];
     preparationComplete = ['ready','saved','revisit','review','incomplete'].includes(key);
     confirmed = key === 'revisit';
+    // The standalone known-goal re-entry fixture explicitly includes the visible artifact.
+    hasCompletedSummary = key === 'revisit';
     savedVersion = ['saved','revisit','review','incomplete'].includes(key) ? 1 : 0;
     confirmResult = result;
     checkOutcome = outcome;
