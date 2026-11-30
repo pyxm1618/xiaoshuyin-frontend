@@ -1,0 +1,143 @@
+{
+  "sourceHead": "4ecda529bb062fece31c87a1160b4c8fdce5ac0f",
+  "type": "device",
+  "result": "PASS",
+  "reference": "T022 AC-05 实物 iPhone 与指定隔离后端联调。",
+  "observedAt": "2026-11-29T08:04:22Z",
+  "environment": "微信 DevTools 2.02.2609250 Stable 原生 CLI Preview 构建 158339 B；目标 iPhone 16（iPhone17,3），iOS 27.2.1，微信 8.0.80，运行基础库 3.18.1（真机页内 summary），实际 platform ios；该次为官方预览模式，在真实手机上运行。",
+  "design": [
+    {
+      "unit": "FE-INTEGRATION",
+      "selector": "联调边界",
+      "sha256": "512e44b5e2bb5d79864efce101098c8ac08d1fedfa0e5284966a1b5d95f967fd"
+    }
+  ],
+  "operations": [
+    {
+      "action": "用物理设备进入本次编译的 FE-001 bootstrap，再进入 backend probe 并输入指定隔离非生产服务。",
+      "expected": "目标设备加载本次有效候选，使用已指定的隔离后端。",
+      "actual": "08:03:28Z USB 真机画面确认 SDK 3.18.1 与四个探针；08:04:14Z 捕获身份探针页面；08:04:22Z 捕获完成结果，页面 summary 指明 platform=ios、iPhone 16。"
+    },
+    {
+      "action": "发送仅隔离开发身份提供方可接受的合成登录并使用其当轮签发的凭证读取 GET /api/v1/me。",
+      "expected": "响应状态 200，正式 Transport 校验同源合同的 JSON 媒体、正文和身份字段。",
+      "actual": "合成登录 PASS kind=data status=200 credential=issued。凭证身份 PASS kind=data status=200，账号状态 ACTIVE，accountMatches=true、personMatches=true。账号尾号和局域网地址仅在私有原帧，公开裁剪版已遮盖；没有保留凭证。"
+    },
+    {
+      "action": "使用同一正式 Transport 省略 Authorization 读取 GET /api/v1/me。",
+      "expected": "HTTP 401 且合同 JSON 错误码 UNAUTHENTICATED。",
+      "actual": "真机探针 PASS kind=http status=401 unauthenticated=true；此判定要求解码后的合同错误码精确等于 UNAUTHENTICATED。整页 3/3。"
+    },
+    {
+      "action": "复核正式原生回调到生成合同校验分支和隔离服务部署记录。",
+      "expected": "真机 200/401 仅在微信回调的媒体、正文与锁定合同匹配时产生这些通过判定，部署和合同可追溯。",
+      "actual": "默认 wechatPlatform.request 在 apps/miniprogram/transport/index.ts:151–165 直接调用 wx.request，以 text 收取；:264–269 将实际 statusCode、data 和 header 传给 decodeResponse。apps/miniprogram/transport/response-contract.ts:152–182 拒绝未声明 status、缺失或非 JSON Content-Type、解析失败或不符合生成 schema 的正文；只有通过上述判断才返回 data 或 http。apps/miniprogram/probes/backend/index.ts:87–125 仅将实际账号人员匹配的 200 和合同错误码精确匹配的 401 判为 PASS。未导出手机 HTTP 原文。"
+    },
+    {
+      "action": "同机隔离服务 loopback 独立复验实际 HTTP 响应头，单独核对脱敏账号。",
+      "expected": "同源指定部署返回合法 JSON 媒体，200/401 匹配实物探针判定。",
+      "actual": "两次实际响应均返回 application/json; charset=utf-8；新签发的合成凭证的账号为 …f4eb53fc，与设备私有原帧末八位一致；匿名合同错误为 UNAUTHENTICATED。该补充观察独立于实物截图。"
+    }
+  ],
+  "backend": {
+    "isolation": "指定本机局域网隔离开发服务，端口 18888；非生产、合成账号。",
+    "deploymentCommit": "cb77a57b5cba035db5706621d10f1ab8da88d766",
+    "deploymentEvidence": "既有前端隔离联调的部署记录明确标识相同 18888 监听、GitHub 来源 commit、合同 SHA 和开发身份提供方。当前 OS 元数据仍显示 backend-current/source 的 Bun 监听进程，启动早于该记录且当前仍是相同进程。未访问后端工作区。",
+    "listenerStartedLocal": "Sun Nov 29 14:58:34 2026",
+    "priorFrontendRecordSha256": "d0d16ac513195a3102184cb7f99cd308495b09de3746670bed79e724911b90e3",
+    "contractOpenApiSha256": "d834b9ca188a58e2dcf6d1fd95ae5ab8eb99a8bda1349311f2a7f6d66c023d7d",
+    "credentialSource": "隔离后端 FakeWechatProvider；本次短时凭证由实际合成登录签发，只在设备进程内消费。",
+    "deploymentArchiveSha256": "41a1dfb190d0496c124c16750da469d68133230d5cd408a283b1d832e61e82ab"
+  },
+  "physicalCapture": {
+    "nativeSourceTree": "7ad4ae79cde1bcb39f5b04b38adebfc0dc0c217a",
+    "screenFramePixels": [
+      1179,
+      2556
+    ],
+    "screenFrameMethod": "已信任真实手机经 DVT screenshot --userspace USB 采集。像素帧尺寸实测，未从像素反推小程序 CSS viewport。",
+    "originalBackendFrameSha256": "b5d666652a2d04c95fffe94af54037d6a7f55363af9fffd0ee8bb72562cd697b",
+    "redactedBackendFrameSha256": "4221269ee909d14a5ce9e28c155292b82ca4aa38db16e2cd1a7687160430196d",
+    "redaction": "裁去 iOS 状态栏和底部；遮盖两处地址和两处账号尾号；审阅实际 200、401、身份匹配及运行时标签仍可见。"
+  },
+  "defects": [],
+  "unverified": [],
+  "base": "a6badd8b837c7f5500201afe363dee1f88d5638e",
+  "observationBase": "74c62e217420464d76284f121744236a712fb18c",
+  "candidateFiles": {
+    "apps/miniprogram/app.wxss": "f7f40e29fce7c8cfe1e506d0f15bfb9eaf24ca4d40c55471d924575c7a05b051",
+    "apps/miniprogram/pages/bootstrap/index.wxml": "b5e2de0968a229f5befc117eb39fb7462099e5e64860e783d427fc0d2f95dda2",
+    "apps/miniprogram/pages/bootstrap/index.wxss": "7b538a5696b3f77c7c09ca658949b944e5cd8af4214af6b5bde67a88e9c1a7cd",
+    "apps/miniprogram/probes/backend/index.ts": "9254b58f13776d1914d6b41f672c9fb51a6b8926d7630616cfea461ff0b44124",
+    "apps/miniprogram/probes/chunks/fixture.ts": "c9fda9b02138576d88e6c46ed5a10dd70c0c37f7a45105951cfaa58f1e3955a4",
+    "apps/miniprogram/probes/chunks/index.ts": "0aa90e0015a39a60869577d5540d7396881441a7ce6ff92fa753c9085e43486c",
+    "apps/miniprogram/probes/chunks/index.wxml": "18b73fda2b46d8ae1c5a06bcafaa2a09cbe4879a7c0bdeab85e05dbc3740b2b3",
+    "apps/miniprogram/probes/chunks/stream.ts": "68c554ab6ac4dd7a74cd62c24cc89bd006e8081cc12c0b50d2ed48d9796a265f",
+    "apps/miniprogram/probes/lifecycle/index.ts": "09741ac276ffb515e43d4f7e84a048a0ed63ca1a95804689fa829d2c69045990",
+    "apps/miniprogram/probes/lifecycle/index.wxml": "60d57d22227f7b2f99b3defcc5d2d21aa62a8efa419b1d48a895f064b709b9d7",
+    "apps/miniprogram/probes/runtime/index.ts": "ca4dfba9b619f8bac22019d48039305a933e7bc55b9438534e2f495773c8703d",
+    "apps/miniprogram/transport/contract-statuses.ts": "8de63b4c8cae453e99e41cd08b313c355bae06b18b17a6bca12140ad0a6c9beb",
+    "apps/miniprogram/transport/index.ts": "da731debbc3ca0b2517cb8e57ca914368665816ea6dd255ff2cd93fb3327dbaa",
+    "apps/miniprogram/transport/lifecycle.ts": "a926b1e21f33ba1d8318898648d70d3817c688a7382a76cd19fb39bc21903678",
+    "apps/miniprogram/transport/response-contract.ts": "d6548af772c88666fdc7991f23a9faa6be230146e91608d197ee134ceccd1fa3",
+    "tests/fe-001/backend-probe.test.mjs": "926c8b54def5ca7aa0595273b78c6b8d71723c07c7f54222a12a03fcabb5ed91",
+    "tests/fe-001/contract.test.mjs": "f574386dba80edabc9f863353a5e3b3ba619c413d24e90e281bb76dfdb7d796e",
+    "tests/fe-001/contract.types.ts": "800d8af7d73b401af99b89bcfac18be00d69881b466c4b7b234fab45070702fa",
+    "tests/fe-001/generate-transport-contract.mjs": "d195a2f6940f8f820cfa3649c9e89eecef794d566c7db332b62af890561bef79",
+    "tests/fe-001/lifecycle-probe.test.mjs": "58389ccb2346032fea60b9d9b5e87638fedcda0117e717b7d21f20d67fbdb387",
+    "tests/fe-001/lifecycle.test.mjs": "0f312c9937fb6be2820b5efe21563386b89588e6627d1e176e5231272842bc78",
+    "tests/fe-001/probe-runtime-settlement.test.mjs": "4f46804c3bea0823e67d1c3769e0fa6ae3c265a6c76df38cbba3b560260573d2",
+    "tests/fe-001/probe-server.mjs": "797f1c1d9bd3635f183eb4ba4c98e93644e45b39e27a919dfd5e9fc3f7e420a7",
+    "tests/fe-001/probe.test.mjs": "e2ca359b5a0a88b79a472147effc33e57056adca2191aa324f1aea703830c633",
+    "tests/fe-001/transport-contract.test.mjs": "24394fa278f26a9c36dc2aea6b3c7649168797a659c6ec10a67cbcde340c87b0"
+  },
+  "artifacts": [
+    {
+      "path": "tests/evidence/fe-001/correction-2026-11-29/candidate-4ecda529/device/iphone-16-bootstrap.png",
+      "sha256": "18bee61dabd2aff2a949dcc3374527a4999bbcb9a619a9bbc44d72926ef43483"
+    },
+    {
+      "path": "tests/evidence/fe-001/correction-2026-11-29/candidate-4ecda529/device/iphone-16-backend-me.png",
+      "sha256": "4221269ee909d14a5ce9e28c155292b82ca4aa38db16e2cd1a7687160430196d"
+    },
+    {
+      "path": "tests/evidence/fe-001/correction-2026-11-29/candidate-4ecda529/device/isolated-backend-http.txt",
+      "sha256": "ff62abb4a60dbcece885cf8088db7fd94c90b1caa8f659f96f1a19f462901325"
+    },
+    {
+      "path": "tests/evidence/fe-001/correction-2026-11-29/candidate-4ecda529/device/native-inputs.txt",
+      "sha256": "00e1fbac1c109f2e2d823f6b1a2df6cf6ab3e9e6ccfb5ac500bbea6d54671fa7"
+    },
+    {
+      "path": "tests/evidence/fe-001/correction-2026-11-29/candidate-4ecda529/device/isolated-deployment-receipt.txt",
+      "sha256": "89ad20bfe1d7671f0343e97dd56e58f9af8e76fb3ebb69020d4579fe0c6a2d58"
+    }
+  ],
+  "observationCandidateFiles": {
+    "apps/miniprogram/app.wxss": "f7f40e29fce7c8cfe1e506d0f15bfb9eaf24ca4d40c55471d924575c7a05b051",
+    "apps/miniprogram/pages/bootstrap/index.wxml": "b5e2de0968a229f5befc117eb39fb7462099e5e64860e783d427fc0d2f95dda2",
+    "apps/miniprogram/pages/bootstrap/index.wxss": "7b538a5696b3f77c7c09ca658949b944e5cd8af4214af6b5bde67a88e9c1a7cd",
+    "apps/miniprogram/probes/backend/index.ts": "9254b58f13776d1914d6b41f672c9fb51a6b8926d7630616cfea461ff0b44124",
+    "apps/miniprogram/probes/chunks/fixture.ts": "c9fda9b02138576d88e6c46ed5a10dd70c0c37f7a45105951cfaa58f1e3955a4",
+    "apps/miniprogram/probes/chunks/index.ts": "0aa90e0015a39a60869577d5540d7396881441a7ce6ff92fa753c9085e43486c",
+    "apps/miniprogram/probes/chunks/index.wxml": "18b73fda2b46d8ae1c5a06bcafaa2a09cbe4879a7c0bdeab85e05dbc3740b2b3",
+    "apps/miniprogram/probes/chunks/stream.ts": "36da78fb4977b7195522f4ea37a165857b6b484d700189c6adbc2e170853b060",
+    "apps/miniprogram/probes/lifecycle/index.ts": "09741ac276ffb515e43d4f7e84a048a0ed63ca1a95804689fa829d2c69045990",
+    "apps/miniprogram/probes/lifecycle/index.wxml": "60d57d22227f7b2f99b3defcc5d2d21aa62a8efa419b1d48a895f064b709b9d7",
+    "apps/miniprogram/probes/runtime/index.ts": "ca4dfba9b619f8bac22019d48039305a933e7bc55b9438534e2f495773c8703d",
+    "apps/miniprogram/transport/contract-statuses.ts": "8de63b4c8cae453e99e41cd08b313c355bae06b18b17a6bca12140ad0a6c9beb",
+    "apps/miniprogram/transport/index.ts": "da731debbc3ca0b2517cb8e57ca914368665816ea6dd255ff2cd93fb3327dbaa",
+    "apps/miniprogram/transport/lifecycle.ts": "a926b1e21f33ba1d8318898648d70d3817c688a7382a76cd19fb39bc21903678",
+    "apps/miniprogram/transport/response-contract.ts": "d6548af772c88666fdc7991f23a9faa6be230146e91608d197ee134ceccd1fa3",
+    "tests/fe-001/backend-probe.test.mjs": "926c8b54def5ca7aa0595273b78c6b8d71723c07c7f54222a12a03fcabb5ed91",
+    "tests/fe-001/contract.test.mjs": "f574386dba80edabc9f863353a5e3b3ba619c413d24e90e281bb76dfdb7d796e",
+    "tests/fe-001/contract.types.ts": "800d8af7d73b401af99b89bcfac18be00d69881b466c4b7b234fab45070702fa",
+    "tests/fe-001/generate-transport-contract.mjs": "d195a2f6940f8f820cfa3649c9e89eecef794d566c7db332b62af890561bef79",
+    "tests/fe-001/lifecycle-probe.test.mjs": "a19a146e4235f59416ff5ee16b7e2926343d53137961a72d133e9aa31845d991",
+    "tests/fe-001/lifecycle.test.mjs": "0f312c9937fb6be2820b5efe21563386b89588e6627d1e176e5231272842bc78",
+    "tests/fe-001/probe-runtime-settlement.test.mjs": "4f46804c3bea0823e67d1c3769e0fa6ae3c265a6c76df38cbba3b560260573d2",
+    "tests/fe-001/probe-server.mjs": "797f1c1d9bd3635f183eb4ba4c98e93644e45b39e27a919dfd5e9fc3f7e420a7",
+    "tests/fe-001/probe.test.mjs": "5910e54e35e3195d46f666b2dde29de17ac1409cb7b278f0ae6a18e8a94e34d8",
+    "tests/fe-001/transport-contract.test.mjs": "24394fa278f26a9c36dc2aea6b3c7649168797a659c6ec10a67cbcde340c87b0"
+  }
+}

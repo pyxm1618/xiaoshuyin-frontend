@@ -1,3 +1,7 @@
+.bootstrap-page {
+  padding: 32rpx;
+}
+
 .bootstrap {
   font-size: 32rpx;
 }

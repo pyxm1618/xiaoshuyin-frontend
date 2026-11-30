@@ -1,0 +1,96 @@
+Source 4ecda529bb062fece31c87a1160b4c8fdce5ac0f
+Verification merge base 74c62e217420464d76284f121744236a712fb18c
+Previous audit head 499d493ae213394e614097079a8098fc01c54ad3
+Exact source tree and tests rechecked using the locked toolchain.
+
+RED no resume event / SHA-256 of original local log bacc2db0415d678c6016abe46e3bd2184486651ac497a8fdfaf90e31782867fe
+   × chunk page background observation > attributes streamed bytes to resume only without a hide or show event 22ms
+   × chunk page background observation > attributes streamed bytes to resume only while still hidden 5ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+ Test Files  1 failed (1)
+      Tests  2 failed | 33 passed (35)
+
+GREEN background suite / SHA-256 of original local log b5f64a0ccd6b942175a4e08fd7a0f6ab5fd2be1258fa296e94b8237236170e98
+ Test Files  1 passed (1)
+      Tests  35 passed (35)
+
+RED unrelated PATCH / sensitive observation / SHA-256 of original local log 036c32f995322471e8b4b55fab32d03db60e4d7ec563c59a454e9d4bf39f5ec1
+   × native PATCH diagnostic > attributes server evidence to the current probe (matching=false) 3ms
+   × native PATCH diagnostic > attributes server evidence to the current probe (matching=true) 1ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+ Test Files  1 failed (1)
+      Tests  2 failed | 10 passed (12)
+
+RED fixture output / SHA-256 of original local log 7eaac19dabb57bcf4b800a31358a1c8bfa572b2db3bf0a4c27a24ee16b469bd6
+AssertionError [ERR_ASSERTION]: PATCH response leaked a synthetic secret sentinel
+
+GREEN scoped observation and source suite / SHA-256 of original local log b35485affba7377a77b8e950cc574c9a1a2330e9712aedf897195b5b1d54c448
+ Test Files  7 passed (7)
+      Tests  150 passed (150)
+PATCH and lookup share the attempt ID; unrelated lookup is 404; UA, auth, and body are absent; synthetic /echo checks remain usable
+
+All JSON response slots, temporary independent validator
+{
+  "counts": {
+    "paths": 55,
+    "operations": 56,
+    "json": 303,
+    "noBody": 1,
+    "validCases": 9583,
+    "invalidCases": 49438
+  },
+  "distinctResponseRefs": 71,
+  "usedRuntimeNodes": 339,
+  "allRuntimeNodes": 339,
+  "keywords": [
+    "additionalProperties",
+    "allOf",
+    "anyOf",
+    "const",
+    "enum",
+    "format",
+    "items",
+    "maxItems",
+    "maxLength",
+    "maximum",
+    "minItems",
+    "minLength",
+    "minimum",
+    "nullable",
+    "oneOf",
+    "pattern",
+    "properties",
+    "propertyNames",
+    "required",
+    "type",
+    "uniqueItems"
+  ],
+  "noWitness": [],
+  "errors": [],
+  "errorCount": 0
+}
+
+Strict compiler and status branches
+{"positives":56,"statuses":304,"negativeCases":230,"diagnostics":230}
+
+Typecheck and Vitest
+$ node ./node_modules/typescript/bin/tsc --project tsconfig.json --noEmit
+$ vitest run tests/fe-001
+
+ RUN  v3.2.7 [home]/Projects/xiaoshuyin-frontend-corrections-1129
+
+ ✓ tests/fe-001/lifecycle.test.mjs (11 tests) 10ms
+ ✓ tests/fe-001/probe-runtime-settlement.test.mjs (12 tests) 92ms
+ ✓ tests/fe-001/backend-probe.test.mjs (13 tests) 368ms
+ ✓ tests/fe-001/probe.test.mjs (35 tests) 146ms
+ ✓ tests/fe-001/transport-contract.test.mjs (35 tests) 188ms
+ ✓ tests/fe-001/lifecycle-probe.test.mjs (7 tests) 1151ms
+   ✓ the page exposes native-first and local-first timeout observations  468ms
+ ✓ tests/fe-001/contract.test.mjs (37 tests) 4626ms
+   ✓ typed transport contract > contract and path parameter fixtures compile under the frozen strict options  2500ms
+   ✓ typed transport contract > every @ts-expect-error directive is meaningful  2027ms
+
+ Test Files  7 passed (7)
+      Tests  150 passed (150)
+   Start at  15:54:10
+   Duration  5.65s (transform 993ms, setup 0ms, collect 1.54s, tests 6.58s, environment 1ms, prepare 742ms)

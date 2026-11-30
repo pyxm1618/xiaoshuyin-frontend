@@ -1,0 +1,164 @@
+{
+  "sourceHead": "4ecda529bb062fece31c87a1160b4c8fdce5ac0f",
+  "type": "manual",
+  "result": "PASS",
+  "reference": "T020 本次 Simulator 五页原生布局验收及同源基线重现。",
+  "observedAt": "2026-11-29T07:56:10.716Z",
+  "environment": "微信开发者工具 2.02.2609250 Stable、Automator 0.12.1、基础库 3.18.0。使用真实 Simulator 机型菜单分别选择 390 和 375 CSS px。布局测试向工程页面设置合成长文本及取消按钮显示状态。",
+  "design": [
+    {
+      "unit": "FE-ENGINEERING",
+      "selector": "工具和运行环境",
+      "sha256": "e1f3824acb9e5ca308fd0f403881c4ccbc0ad12731dad08458b0a2d042257184"
+    }
+  ],
+  "operations": [
+    {
+      "action": "微信 DevTools iPhone 12/13 (Pro) 原生编译并逐页测量 c707f952，实测 390 CSS px。",
+      "expected": "复现 390 CSS px 下启动按钮、后端输入和按钮的右侧越界。",
+      "actual": "五页原始截图与坐标已保存。启动页四个按钮右缘 406 CSS px，后端输入与按钮右缘 394 / 394 CSS px。"
+    },
+    {
+      "action": "微信 DevTools iPhone 12/13 mini 原生编译并逐页测量 4ecda529，实测 375 CSS px。",
+      "expected": "五个注册工程页的控件、按钮和诊断区域均在可用视口内，长文本完整可读。",
+      "actual": "五页 36 个边框均在视口内。四个诊断页均完整显示 348 字符且换行，生命周期页的取消按钮已展开测量。"
+    },
+    {
+      "action": "微信 DevTools iPhone 12/13 (Pro) 原生编译并逐页测量 4ecda529，实测 390 CSS px。",
+      "expected": "五个注册工程页的控件、按钮和诊断区域均在可用视口内，长文本完整可读。",
+      "actual": "五页 36 个边框均在视口内。四个诊断页均完整显示 348 字符且换行，生命周期页的取消按钮已展开测量。"
+    }
+  ],
+  "defects": [],
+  "unverified": [],
+  "base": "a6badd8b837c7f5500201afe363dee1f88d5638e",
+  "observationBase": "74c62e217420464d76284f121744236a712fb18c",
+  "candidateFiles": {
+    "apps/miniprogram/app.wxss": "f7f40e29fce7c8cfe1e506d0f15bfb9eaf24ca4d40c55471d924575c7a05b051",
+    "apps/miniprogram/pages/bootstrap/index.wxml": "b5e2de0968a229f5befc117eb39fb7462099e5e64860e783d427fc0d2f95dda2",
+    "apps/miniprogram/pages/bootstrap/index.wxss": "7b538a5696b3f77c7c09ca658949b944e5cd8af4214af6b5bde67a88e9c1a7cd",
+    "apps/miniprogram/probes/backend/index.ts": "9254b58f13776d1914d6b41f672c9fb51a6b8926d7630616cfea461ff0b44124",
+    "apps/miniprogram/probes/chunks/fixture.ts": "c9fda9b02138576d88e6c46ed5a10dd70c0c37f7a45105951cfaa58f1e3955a4",
+    "apps/miniprogram/probes/chunks/index.ts": "0aa90e0015a39a60869577d5540d7396881441a7ce6ff92fa753c9085e43486c",
+    "apps/miniprogram/probes/chunks/index.wxml": "18b73fda2b46d8ae1c5a06bcafaa2a09cbe4879a7c0bdeab85e05dbc3740b2b3",
+    "apps/miniprogram/probes/chunks/stream.ts": "68c554ab6ac4dd7a74cd62c24cc89bd006e8081cc12c0b50d2ed48d9796a265f",
+    "apps/miniprogram/probes/lifecycle/index.ts": "09741ac276ffb515e43d4f7e84a048a0ed63ca1a95804689fa829d2c69045990",
+    "apps/miniprogram/probes/lifecycle/index.wxml": "60d57d22227f7b2f99b3defcc5d2d21aa62a8efa419b1d48a895f064b709b9d7",
+    "apps/miniprogram/probes/runtime/index.ts": "ca4dfba9b619f8bac22019d48039305a933e7bc55b9438534e2f495773c8703d",
+    "apps/miniprogram/transport/contract-statuses.ts": "8de63b4c8cae453e99e41cd08b313c355bae06b18b17a6bca12140ad0a6c9beb",
+    "apps/miniprogram/transport/index.ts": "da731debbc3ca0b2517cb8e57ca914368665816ea6dd255ff2cd93fb3327dbaa",
+    "apps/miniprogram/transport/lifecycle.ts": "a926b1e21f33ba1d8318898648d70d3817c688a7382a76cd19fb39bc21903678",
+    "apps/miniprogram/transport/response-contract.ts": "d6548af772c88666fdc7991f23a9faa6be230146e91608d197ee134ceccd1fa3",
+    "tests/fe-001/backend-probe.test.mjs": "926c8b54def5ca7aa0595273b78c6b8d71723c07c7f54222a12a03fcabb5ed91",
+    "tests/fe-001/contract.test.mjs": "f574386dba80edabc9f863353a5e3b3ba619c413d24e90e281bb76dfdb7d796e",
+    "tests/fe-001/contract.types.ts": "800d8af7d73b401af99b89bcfac18be00d69881b466c4b7b234fab45070702fa",
+    "tests/fe-001/generate-transport-contract.mjs": "d195a2f6940f8f820cfa3649c9e89eecef794d566c7db332b62af890561bef79",
+    "tests/fe-001/lifecycle-probe.test.mjs": "58389ccb2346032fea60b9d9b5e87638fedcda0117e717b7d21f20d67fbdb387",
+    "tests/fe-001/lifecycle.test.mjs": "0f312c9937fb6be2820b5efe21563386b89588e6627d1e176e5231272842bc78",
+    "tests/fe-001/probe-runtime-settlement.test.mjs": "4f46804c3bea0823e67d1c3769e0fa6ae3c265a6c76df38cbba3b560260573d2",
+    "tests/fe-001/probe-server.mjs": "797f1c1d9bd3635f183eb4ba4c98e93644e45b39e27a919dfd5e9fc3f7e420a7",
+    "tests/fe-001/probe.test.mjs": "e2ca359b5a0a88b79a472147effc33e57056adca2191aa324f1aea703830c633",
+    "tests/fe-001/transport-contract.test.mjs": "24394fa278f26a9c36dc2aea6b3c7649168797a659c6ec10a67cbcde340c87b0"
+  },
+  "artifacts": [
+    {
+      "path": "tests/evidence/fe-001/correction-2026-11-29/candidate-5dafc820/baseline-390/measurements.txt",
+      "sha256": "c0116120685fe028672c4fec461348cce75b6606e5fc0ac839775200fa1e1678"
+    },
+    {
+      "path": "tests/evidence/fe-001/correction-2026-11-29/candidate-5dafc820/baseline-390/bootstrap-390.png",
+      "sha256": "5279800d5232efa0e2679a3dd623f151c64219bac2ef5d5c42f8de3c4233c712"
+    },
+    {
+      "path": "tests/evidence/fe-001/correction-2026-11-29/candidate-5dafc820/baseline-390/runtime-390.png",
+      "sha256": "c8919c58269246a4d1d3a4ce06f9b362f8f6881458a95ff476e5a521e51667b2"
+    },
+    {
+      "path": "tests/evidence/fe-001/correction-2026-11-29/candidate-5dafc820/baseline-390/lifecycle-390.png",
+      "sha256": "754adc83a9c8eab123099c78366c0d1985226f92edd2945e5c1cd29be9212cbd"
+    },
+    {
+      "path": "tests/evidence/fe-001/correction-2026-11-29/candidate-5dafc820/baseline-390/backend-390.png",
+      "sha256": "f565212d0f778e97f8f5bae0423b380f8ed6b8dd5d6b7500f4d2486af98b5e00"
+    },
+    {
+      "path": "tests/evidence/fe-001/correction-2026-11-29/candidate-5dafc820/baseline-390/chunks-390.png",
+      "sha256": "b30d43fa0343059ae62b5fb279281eff2f37d8ac22912bca2be58afe6ea339d1"
+    },
+    {
+      "path": "tests/evidence/fe-001/correction-2026-11-29/candidate-4ecda529/simulator-375/measurements.txt",
+      "sha256": "b1b7fbee29775e5508a95f3fee9a841d7a1e1ca31f25d881843cc9496bce141c"
+    },
+    {
+      "path": "tests/evidence/fe-001/correction-2026-11-29/candidate-4ecda529/simulator-375/bootstrap-375.png",
+      "sha256": "36abf1ca9ba39fb289c4ef7d43309000a453cba28f796a857eef77d9e82f3206"
+    },
+    {
+      "path": "tests/evidence/fe-001/correction-2026-11-29/candidate-4ecda529/simulator-375/runtime-375.png",
+      "sha256": "f5353ad00640f801d28659f9c80253718f46b340418117f1229dc1e0cab18f3d"
+    },
+    {
+      "path": "tests/evidence/fe-001/correction-2026-11-29/candidate-4ecda529/simulator-375/lifecycle-375.png",
+      "sha256": "c1e4bee5f4f5bbc9b756125baeec5282b00c50e0ff3a866cec33b5914a6982fa"
+    },
+    {
+      "path": "tests/evidence/fe-001/correction-2026-11-29/candidate-4ecda529/simulator-375/backend-375.png",
+      "sha256": "621ecdbc16046cb8db0fcd95de5b73540fc7df94df3c11cbe529ccb167fc53f9"
+    },
+    {
+      "path": "tests/evidence/fe-001/correction-2026-11-29/candidate-4ecda529/simulator-375/chunks-375.png",
+      "sha256": "50921a93467f720f6a7d547d92f6d7a70692eb942263b184db435bd6041ff7bc"
+    },
+    {
+      "path": "tests/evidence/fe-001/correction-2026-11-29/candidate-4ecda529/simulator-390/measurements.txt",
+      "sha256": "47a532c58ea90441c10ab5e958eed50a77ef2ec5ad2a04c805db8f8ae511e067"
+    },
+    {
+      "path": "tests/evidence/fe-001/correction-2026-11-29/candidate-4ecda529/simulator-390/bootstrap-390.png",
+      "sha256": "53dd71e9209674729ebedeeb7af5edc56f16865486f3473ab5308d190f947fd6"
+    },
+    {
+      "path": "tests/evidence/fe-001/correction-2026-11-29/candidate-4ecda529/simulator-390/runtime-390.png",
+      "sha256": "0cdc547c8f422d145d76839de19351ca9bcb2784271892d975ca00f053c3aa7a"
+    },
+    {
+      "path": "tests/evidence/fe-001/correction-2026-11-29/candidate-4ecda529/simulator-390/lifecycle-390.png",
+      "sha256": "f88ad99bd219c35fd1b0574d24f2bc0a4912301ef64554224c3a9998e4796f78"
+    },
+    {
+      "path": "tests/evidence/fe-001/correction-2026-11-29/candidate-4ecda529/simulator-390/backend-390.png",
+      "sha256": "ccdba9d8a325c86a40ade5ddabf3eee54998199b809614b1938e7a01eac2bdcc"
+    },
+    {
+      "path": "tests/evidence/fe-001/correction-2026-11-29/candidate-4ecda529/simulator-390/chunks-390.png",
+      "sha256": "5aba56efbc81fd0f4e0f2c0b479a191d73b80fbbf263bbe58ee5a7b71eedbc69"
+    }
+  ],
+  "observationCandidateFiles": {
+    "apps/miniprogram/app.wxss": "f7f40e29fce7c8cfe1e506d0f15bfb9eaf24ca4d40c55471d924575c7a05b051",
+    "apps/miniprogram/pages/bootstrap/index.wxml": "b5e2de0968a229f5befc117eb39fb7462099e5e64860e783d427fc0d2f95dda2",
+    "apps/miniprogram/pages/bootstrap/index.wxss": "7b538a5696b3f77c7c09ca658949b944e5cd8af4214af6b5bde67a88e9c1a7cd",
+    "apps/miniprogram/probes/backend/index.ts": "9254b58f13776d1914d6b41f672c9fb51a6b8926d7630616cfea461ff0b44124",
+    "apps/miniprogram/probes/chunks/fixture.ts": "c9fda9b02138576d88e6c46ed5a10dd70c0c37f7a45105951cfaa58f1e3955a4",
+    "apps/miniprogram/probes/chunks/index.ts": "0aa90e0015a39a60869577d5540d7396881441a7ce6ff92fa753c9085e43486c",
+    "apps/miniprogram/probes/chunks/index.wxml": "18b73fda2b46d8ae1c5a06bcafaa2a09cbe4879a7c0bdeab85e05dbc3740b2b3",
+    "apps/miniprogram/probes/chunks/stream.ts": "36da78fb4977b7195522f4ea37a165857b6b484d700189c6adbc2e170853b060",
+    "apps/miniprogram/probes/lifecycle/index.ts": "09741ac276ffb515e43d4f7e84a048a0ed63ca1a95804689fa829d2c69045990",
+    "apps/miniprogram/probes/lifecycle/index.wxml": "60d57d22227f7b2f99b3defcc5d2d21aa62a8efa419b1d48a895f064b709b9d7",
+    "apps/miniprogram/probes/runtime/index.ts": "ca4dfba9b619f8bac22019d48039305a933e7bc55b9438534e2f495773c8703d",
+    "apps/miniprogram/transport/contract-statuses.ts": "8de63b4c8cae453e99e41cd08b313c355bae06b18b17a6bca12140ad0a6c9beb",
+    "apps/miniprogram/transport/index.ts": "da731debbc3ca0b2517cb8e57ca914368665816ea6dd255ff2cd93fb3327dbaa",
+    "apps/miniprogram/transport/lifecycle.ts": "a926b1e21f33ba1d8318898648d70d3817c688a7382a76cd19fb39bc21903678",
+    "apps/miniprogram/transport/response-contract.ts": "d6548af772c88666fdc7991f23a9faa6be230146e91608d197ee134ceccd1fa3",
+    "tests/fe-001/backend-probe.test.mjs": "926c8b54def5ca7aa0595273b78c6b8d71723c07c7f54222a12a03fcabb5ed91",
+    "tests/fe-001/contract.test.mjs": "f574386dba80edabc9f863353a5e3b3ba619c413d24e90e281bb76dfdb7d796e",
+    "tests/fe-001/contract.types.ts": "800d8af7d73b401af99b89bcfac18be00d69881b466c4b7b234fab45070702fa",
+    "tests/fe-001/generate-transport-contract.mjs": "d195a2f6940f8f820cfa3649c9e89eecef794d566c7db332b62af890561bef79",
+    "tests/fe-001/lifecycle-probe.test.mjs": "a19a146e4235f59416ff5ee16b7e2926343d53137961a72d133e9aa31845d991",
+    "tests/fe-001/lifecycle.test.mjs": "0f312c9937fb6be2820b5efe21563386b89588e6627d1e176e5231272842bc78",
+    "tests/fe-001/probe-runtime-settlement.test.mjs": "4f46804c3bea0823e67d1c3769e0fa6ae3c265a6c76df38cbba3b560260573d2",
+    "tests/fe-001/probe-server.mjs": "797f1c1d9bd3635f183eb4ba4c98e93644e45b39e27a919dfd5e9fc3f7e420a7",
+    "tests/fe-001/probe.test.mjs": "5910e54e35e3195d46f666b2dde29de17ac1409cb7b278f0ae6a18e8a94e34d8",
+    "tests/fe-001/transport-contract.test.mjs": "24394fa278f26a9c36dc2aea6b3c7649168797a659c6ec10a67cbcde340c87b0"
+  }
+}

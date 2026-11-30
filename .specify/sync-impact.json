@@ -2,20 +2,19 @@
   "repository": "pyxm1618/xiaoshuyin-frontend",
   "snapshots": {
     "contract": {
-      "previous": "9a1589a88729be46eadf81279d8a1eb7628cf29b",
-      "next": "cb77a57b5cba035db5706621d10f1ab8da88d766",
+      "previous": "cb77a57b5cba035db5706621d10f1ab8da88d766",
+      "next": "41865a496bd2d1106392ca33d13c51880b9ff191",
       "files": [
         "packages/generated/openapi.json",
         "packages/generated/openapi.d.ts"
       ],
-      "rationale": "上游 #180 合入后的 GitHub main 生成合同精确镜像。54→55 路径、55→56 操作、298→304 响应状态：新增 GET /api/v1/service-entry 200/500；POST /api/v1/auth/wechat 已有 401 补列 WECHAT_AUTH_FAILED、新增 500/503；GET /api/v1/consents 新增 500 和 200 必填 ConsentAdministrationRecovery；GET /api/v1/compliance/notices 新增 500 及 Notice 五个必填字段。新增响应均为 application/json，未移除 operation、状态或媒体类型。Notice 新旧响应对于严格 schema 双向不兼容，旧 consents 响应不满足新增必填字段，新增错误状态也须由通用 Transport 接收当前声明。FE-001 保持纯工程，真实隔离联调仅 GET /api/v1/me，保留全部原验收和历史证据。#25 原状态索引的等值回归在纯官方快照替换试验中如实失败，须先合入独立治理衔接并保持原断言。后续受控同步只纳入按官方合同确定性生成的既有状态索引，实际应用逻辑与治理规则由各自流程管理。受影响规划的五份 Markdown 与独立续期的 audit1.json 均登记在影响清单内，Audit 1 摘要绑定这五份规划，保留原 FE-001 已完成义务及证据。无上位设计、业务实现和目标批准变更；确有版本回退需要时按原受审同步流程核对兼容性。",
+      "rationale": "上游 #240、#246 的生成合同由当前 Backend Main 同源镜像。55→56 路径、56→57 操作、303→310 JSON、唯一空响应不变。建案新增 200 并变更请求 schema、更新 409 描述。消息提交变更请求 schema，新增首份陈述 409 分支。新增只读回执 GET 及六个 JSON 响应。已登记通用 Transport 及 FE-001 规划受影响范围，FE-002、FE-003、FE-004 草案由各自工作线重核消费依赖。锁定应用套件报告 155 通过、1 个固化计数失败，测试整改须分离。",
       "changedSpecArtifacts": [
         "specs/001-fe-wechat-runtime-transport/analyze.md",
         "specs/001-fe-wechat-runtime-transport/audit1.json",
         "specs/001-fe-wechat-runtime-transport/checklist.md",
         "specs/001-fe-wechat-runtime-transport/plan.md",
-        "specs/001-fe-wechat-runtime-transport/spec.md",
-        "specs/001-fe-wechat-runtime-transport/tasks.md"
+        "specs/001-fe-wechat-runtime-transport/spec.md"
       ]
     }
   }

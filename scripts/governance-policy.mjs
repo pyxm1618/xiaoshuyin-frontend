@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { closeSync, fstatSync, lstatSync, openSync, readFileSync, readSync } from 'node:fs';
+import { extname, join } from 'node:path';
 
 const legacyStatusHeader = `// Generated index of declared HTTP status codes per operation, from
 // packages/generated/openapi.json (the same-source OpenAPI contract). It lets the
@@ -37,6 +37,73 @@ export const planningFiles = ['spec.md', 'plan.md', 'checklist.md', 'tasks.md', 
 export const digest = (text) => createHash('sha256').update(text).digest('hex');
 export const planDigest = (name, text) =>
   digest(name === 'tasks.md' ? text.replace(/^- \[[xX]\](?= T\d{3,}\b)/gm, '- [ ]') : text);
+
+const pngSignature = Buffer.from('89504e470d0a1a0a', 'hex');
+
+function matchesVideoContainer(file, fileSize, header) {
+  let hasMovie = false;
+  let hasMedia = false;
+  let offset = 0;
+  // Read top-level headers by offset and skip payloads, including the recording itself.
+  while (offset + 8 <= fileSize) {
+    const read = readSync(file, header, 0, 16, offset);
+    if (read < 8) return false;
+    const type = header.toString('latin1', 4, 8);
+    let size = header.readUInt32BE(0);
+    const headerSize = size === 1 ? 16 : 8;
+    if (size === 1) {
+      if (read < 16) return false;
+      size = Number(header.readBigUInt64BE(8));
+    } else if (size === 0) {
+      size = fileSize - offset;
+    }
+    if (!Number.isSafeInteger(size) || size < headerSize || size > fileSize - offset) return false;
+    const payloadSize = size - headerSize;
+    // A file type atom is optional in older MP4 and QuickTime containers.
+    if (type === 'ftyp' && (payloadSize < 8 || payloadSize % 4 !== 0)) return false;
+    if (type === 'moov') {
+      hasMovie ||= payloadSize >= 8;
+    } else if (type === 'mdat') {
+      hasMedia ||= payloadSize > 0;
+    }
+    if (hasMovie && hasMedia) return true;
+    offset += size;
+  }
+  return false;
+}
+
+export function matchesEvidenceMediaFormat(path) {
+  if (!lstatSync(path).isFile()) return false;
+  const extension = extname(path);
+  const file = openSync(path, 'r');
+  try {
+    const { size } = fstatSync(file);
+    const header = Buffer.alloc(24);
+    if (extension === '.mp4' || extension === '.mov') {
+      return matchesVideoContainer(file, size, header);
+    }
+    const read = readSync(file, header, 0, header.length, 0);
+    if (extension === '.png') {
+      return size >= 33 && read >= 24 && header.subarray(0, 8).equals(pngSignature) &&
+        header.readUInt32BE(8) === 13 && header.toString('latin1', 12, 16) === 'IHDR' &&
+        header.readUInt32BE(16) > 0 && header.readUInt32BE(20) > 0;
+    }
+    if (extension === '.jpg' || extension === '.jpeg') {
+      return read >= 4 && header[0] === 0xff && header[1] === 0xd8 && header[2] === 0xff &&
+        header[3] !== 0 && header[3] !== 0xd9;
+    }
+    if (extension === '.webp' && read >= 21) {
+      const riffSize = header.readUInt32LE(4) + 8;
+      const chunkSize = header.readUInt32LE(16);
+      return header.toString('latin1', 0, 4) === 'RIFF' && header.toString('latin1', 8, 12) === 'WEBP' &&
+        ['VP8 ', 'VP8L', 'VP8X'].includes(header.toString('latin1', 12, 16)) &&
+        chunkSize > 0 && 20 + chunkSize + (chunkSize % 2) <= riffSize && riffSize <= size;
+    }
+    return false;
+  } finally {
+    closeSync(file);
+  }
+}
 
 export function pathClass(path) {
   if (/^(apps\/miniprogram\/|packages\/(?!generated\/)|tests\/(?!bootstrap\.test\.mjs$))/.test(path)) return 'implementation';
