@@ -254,3 +254,10 @@ Owner 已确定的新候选为 wx.request + thin typed transport adapter（非�
 后续 Developer 依 specs/README.md 与 FE-DELIVERY 的正式证据规则提交适用 manual/device 记录于 tests/evidence/：type、result、reference、准确 base、candidateFiles（Change Binding 中排除 tests/evidence/ 的全部路径与 SHA-256）、design（真实 unit、selector、完整文件 SHA-256）、observedAt、environment、operations（action/expected/actual）、artifacts（真实路径与 SHA-256）、defects、unverified。device 至少一份当前候选真实适用媒体；manual 按实际适用性留证，不强造截图。证据仅使用隔离测试内容并脱敏。候选内容变化导致绑定失配时重新取证；未验证或有阻断缺陷不能标记 PASS。独立 Audit 2 绑定实际 Exact Head 并读取真实媒体、环境、操作及结果；CI 只证明适用机器检查，不代替独立判断。
 
 Specify / Clarify：FR-001–FR-007、AC-01–AC-09 的原验收义务保持，仅收敛新技术选型及其验证边界。历史 Specify 采用 GitHub-native 创建，未执行 Spec Kit CLI，不冒充 CLI 结果。本次定向候选同样仅 GitHub-native 修订；待 Owner 精确内容批准、Plan AI 2 下游规划收敛及 Audit 1 续期、现行治理及正式合入。Developer 恢复与新候选 Runtime PASS 均未授权/验证。
+
+## T021 / T023 定向验收修订
+
+本节仅更新当前返修 T021、T023 的证据方式。此前原生事件和真机晚到回调的执行描述，以本节和对应 Plan 为准。T001–T014 的冻结定义、完成记录及原始证据保持原样，T015–T020、T022、T024 的验收条件维持。
+
+- **T021。** 组合证据须同时包含当前适用构建的真机原生回调、实际超时、显式取消、Owner 失效及单次结算，以及经正式 Transport 回调路径的确定性竞争证据。分别验证显式取消、本地超时、Owner 失效后的晚到成功和非取消型失败，覆盖平台先超时分类及适用资源清理。终态不可改写，失效请求不得产生过期状态写入。确定性证据与真机观察分别标注。实际视口、工程页可用性和适用性能测量须记录构建、启动和缓存条件，不设新增性能阈值。
+- **T023。** 必须在同一实际真机请求中确认初始网络、首个有效 Chunk、首块后且终态前真实观测的状态改变、变化后正确数据交付或具有正确部分数据的可解释离线失败，以及实际终态与同轮媒体。微信原生网络事件与微信运行时有界状态采样均可作为变化来源。未知、过期、跨请求、终态后或模拟状态无效；仅服务端断流、手机操作或网络图标不足以通过。真实变化未观察到时保持 NOT VERIFIED。
