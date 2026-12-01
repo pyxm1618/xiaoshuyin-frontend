@@ -56,7 +56,7 @@ Each non-test record: `type` matching VERIFY, `result` PASS only if fully observ
 - [x] T020 在微信 DevTools Simulator 重现基线 390 CSS px 启动按钮和后端输入/按钮的越界，在候选原生构建对注册五页检查 390 CSS px 和至少一个更窄受支持视口的控件、边框、诊断区及长内容，记录实测尺寸与布局证据 [REQ:工具和运行环境] [VERIFY:manual:tests/evidence/fe-001/correction-2026-11-29/simulator-layout.json]
 - [x] T021 按修订 Plan 绑定适用真机视口、启动条件、普通 HTTP、正式 Transport 生命周期与单次结算证据，并以正式 Transport 回调路径的确定性竞争独立验证取消、超时及 Owner 失效后的晚到成功与非取消型失败隔离、清理及无过期写入 [REQ:请求、可靠性与隐私] [VERIFY:device:tests/evidence/fe-001/correction-2026-11-29/ordinary-http-device.json]
 - [x] T022 在实际目标真机使用同一 Transport 和指定隔离非生产后端复验 GET /api/v1/me 的合法合成短时凭证 200 和匿名 401 UNAUTHENTICATED，实际验证媒体/正文和脱敏账号 ID，记录与当前合同匹配的部署 SHA、合同身份、最新候选运行环境及当轮证据 [REQ:联调边界] [VERIFY:device:tests/evidence/fe-001/correction-2026-11-29/backend-me-device.json]
-- [ ] T023 保留适用真机流验收，在同一实际请求绑定初始网络、首块、首块后且终态前真实微信事件或有界原生状态采样、之后有效交付或可解释离线失败、终态及当轮媒体，无真实变化保持未完成 [REQ:18.4 微信小程序 Chunked Streaming Contract] [VERIFY:device:tests/evidence/fe-001/correction-2026-11-29/chunk-device.json]
+- [x] T023 保留适用真机流验收，在同一实际请求绑定初始网络、首块、首块后且终态前真实微信事件或有界原生状态采样、之后有效交付或可解释离线失败、终态及当轮媒体，无真实变化保持未完成 [REQ:18.4 微信小程序 Chunked Streaming Contract] [VERIFY:device:tests/evidence/fe-001/correction-2026-11-29/chunk-device.json]
 - [x] T024 用实际记录收口适用的锁定安装、再生一致性、编译、机器验证、远端真实治理、差异与证据绑定；最终 Exact Head 的正式 CI 和独立 Audit 2 分别由后续门禁判定，强制外部项未验证时不得给出整轮返修 PASS [REQ:正式应用测试与治理自测] [VERIFY:manual:tests/evidence/fe-001/correction-2026-11-29/engineering.json]
 
 返修证据仅记录当前候选与适用项，使用现行 Change Binding / Task Evidence 格式，当前 evidence 独立于旧路径。Device 用当前对应真实媒体；Simulator 布局附观测界面和坐标，自动用例及不含视觉的工程记录用实际测试/命令结果。阻断或缺证据的任务保持未完成。
