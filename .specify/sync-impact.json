@@ -1,33 +1,18 @@
 {
   "repository": "pyxm1618/xiaoshuyin-frontend",
   "snapshots": {
-    "authority": {
-      "previous": "1c5b64012c0b9c5b173d67eabc3acfaae9450f6c",
-      "next": "8f65ac7bc2b05d90bc6682af7353fae70d3cba95",
-      "files": [
-        "Docs/V1产品需求.md",
-        "Docs/V1技术设计.md"
-      ],
-      "rationale": "同源镜像产品文档的邀请生命周期、INSUFFICIENT 恢复及情绪调节 1，以及技术文档 §12.3B.3 的情绪调节 1 执行边界。FE-001 是基线中唯一引用受变更 Authority 文件的 Spec，仅引用 V1-TECHNICAL。其引用选择器及 §18.4 保持原义。同步收敛通用合同引用及验证记录。相关业务流程由消费切片独立评估。",
-      "changedSpecArtifacts": [
-        "specs/001-fe-wechat-runtime-transport/analyze.md",
-        "specs/001-fe-wechat-runtime-transport/plan.md",
-        "specs/001-fe-wechat-runtime-transport/spec.md"
-      ]
-    },
     "contract": {
-      "previous": "465008fb118fe07a740733dced3321cbc9b764d9",
-      "next": "8f65ac7bc2b05d90bc6682af7353fae70d3cba95",
+      "previous": "8f65ac7bc2b05d90bc6682af7353fae70d3cba95",
+      "next": "e774699e3173e930dbd3999d73458e6009fbd536",
       "files": [
         "packages/generated/openapi.json",
         "packages/generated/openapi.d.ts"
       ],
-      "rationale": "正式源新增 bearer-auth 参与应答写入，接受按合同提供的 header/body 幂等键，声明 201、401、403、404、409、422。四个已声明场景 operation 包含共享 FEASIBILITY_NOT_APPLICABLE 状态原因扩展，node read 200 新增必填 content 和必填可空 targetCatalog。旧形状 node read 响应不能通过更新后的合同，基线没有对应业务调用者。全部 59 个操作、322 个 JSON 响应及 1 个空响应按锁定生成器再生。",
+      "rationale": "镜像后端 #185。仅 GET /api/v1/cases/{id}/scene/nodes/{nodeCode} 的 200 JSON content 新增可选 disclosure 与 navigation，既有状态、必填项、权限声明与其他操作一致。前端基线生成器再生 59 个操作、322 个 JSON 响应与 1 个空响应。FE-003 #33、FE-004 #34、FE-006 #40 已声明同一节点读取，各自复核同案受众及只读投影。FE-004 复核 01004 的披露身份和正文，正式决策写入仍待范围确认。FE-006 复核适用节点内容，Goal 动作资格及 A3000/A4001 所属流程遵循各自边界。",
       "changedSpecArtifacts": [
         "specs/001-fe-wechat-runtime-transport/analyze.md",
         "specs/001-fe-wechat-runtime-transport/plan.md",
-        "specs/001-fe-wechat-runtime-transport/spec.md",
-        "specs/001-fe-wechat-runtime-transport/audit1.json"
+        "specs/001-fe-wechat-runtime-transport/spec.md"
       ]
     }
   }
