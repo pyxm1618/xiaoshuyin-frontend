@@ -19,6 +19,8 @@ Authority 同步的 `.specify/sync-impact.json` 包含 `repository` 和 `snapsho
 
 索引刷新 PR 范围限于官方合同快照、来源与同步影响记录、该索引、上述按实计算的测试计数，以及索引已登记所有者受到本次同步影响的现有标准规划工件。Plan 的允许与禁止路径以及已完成任务保持原有约束。续期 Audit 1 须绑定候选五份规划工件，`changedSpecArtifacts` 须列出实际改动的规划文件及续期的 `audit1.json`。同步仍执行正式来源核验、freshness 和独立审核。应在其他实现或治理 PR 中交付应用、生成器、门禁或授权记录的变更。
 
+Authority 与合同可在同一受控同步 PR 更新并刷新派生索引。两份快照须来自同一个正式上游提交，额外路径仅限本次变化的已登记上游 Authority 文件、Authority 来源清单和 Authority 下游影响记录。两类快照各自核验正式来源、变更范围与影响，并同时通过 freshness。索引、计数、规划及下游审核仍执行各自的完整门禁。
+
 ## Audit 1 实现准入
 
 规划 PR 在 `specs/<feature>/` 合入冻结的 `spec.md`、`plan.md`、`checklist.md`、`tasks.md`、`analyze.md` 和 Plan AI 2 的 `audit1.json`。运行工作流前显式设置 `SPECIFY_FEATURE_DIRECTORY`。工作流检查文件与治理后停在审查门，由 Plan AI 2 提供实际审核记录。通过的记录包含 `feature`、`role: "Plan AI 2"`、`decision: "PASS"`、可追溯 `evidence` 及 `artifacts`，后者将上述五个文件名映射到 UTF-8 SHA-256。另需 `semanticAssessment: {businessSemantics, rationale, evidence}`，由 Plan AI 2 对声明与实际行为进行审查；不得仅凭 Kind 字段批准免除业务 Authority。计算 tasks 摘要时仅将任务完成框规范化为 `[ ]`。实现门禁从目标基线读取准入记录，并比对实际规划内容；CI 核验版本绑定，审核人身份和判断由正式评审确认。

@@ -1,169 +1,18 @@
 {
   "repository": "pyxm1618/xiaoshuyin-frontend",
   "feature": "001-fe-wechat-runtime-transport",
-  "base": "a6badd8b837c7f5500201afe363dee1f88d5638e",
-  "binding": "3aa8a8a0c4d5c94d3ec1d289753aaced4b22596450e7d9f71bcb31a841fb35d3",
+  "base": "8c8b0db4802c7f8c2213fd47f9ce1374588e0045",
+  "binding": "1680d321c11e25d97d19eab6cfd1b2bf9ef4a71f138a2c7c169ff1d6922ec95f",
   "tasks": {
-    "T015": {
-      "taskDigest": "3856c8e778d3daa0c7046a6d942f9863336412bca6269ac59eefe6f8802a4c4a",
+    "T023": {
+      "taskDigest": "0efd9d3c3cde9faf8b6c96fa41ee25335e00664b1baaa8f8c05037c484a0f382",
       "files": [
-        "apps/miniprogram/transport/index.ts",
-        "tests/fe-001/contract.test.mjs",
-        "tests/fe-001/contract.types.ts"
-      ]
-    },
-    "T016": {
-      "taskDigest": "1ebfc9439a2ea533e7145786644f9f8191d2b1cdbfc3ccb18354e6b5fdca213e",
-      "files": [
-        "apps/miniprogram/transport/contract-statuses.ts",
-        "apps/miniprogram/transport/index.ts",
-        "apps/miniprogram/transport/response-contract.ts",
-        "tests/fe-001/contract.test.mjs",
-        "tests/fe-001/generate-transport-contract.mjs",
-        "tests/fe-001/transport-contract.test.mjs"
-      ]
-    },
-    "T017": {
-      "taskDigest": "ffb37ee5635d86fe4d2670182132b3b4347c24dfe0b701bbb149068f5371543b",
-      "files": [
-        "apps/miniprogram/probes/lifecycle/index.ts",
-        "apps/miniprogram/probes/lifecycle/index.wxml",
-        "apps/miniprogram/probes/runtime/index.ts",
-        "apps/miniprogram/transport/index.ts",
-        "apps/miniprogram/transport/lifecycle.ts",
-        "tests/fe-001/contract.test.mjs",
-        "tests/fe-001/lifecycle-probe.test.mjs",
-        "tests/fe-001/lifecycle.test.mjs",
-        "tests/fe-001/probe-runtime-settlement.test.mjs",
-        "tests/fe-001/probe-server.mjs"
-      ]
-    },
-    "T018": {
-      "taskDigest": "cd25b1597f81e3f8cc036f11e9aeebb2faf326db5cc61082f7bb48b8ba4dc47e",
-      "files": [
-        "apps/miniprogram/probes/backend/index.ts",
-        "tests/fe-001/backend-probe.test.mjs"
-      ]
-    },
-    "T019": {
-      "taskDigest": "da518e2a34c148d956120b49600d691c351f21f4ccbf89ff29aa4fab70e5a14b",
-      "files": [
-        "apps/miniprogram/probes/chunks/fixture.ts",
-        "apps/miniprogram/probes/chunks/index.ts",
-        "apps/miniprogram/probes/chunks/index.wxml",
-        "apps/miniprogram/probes/chunks/stream.ts",
-        "tests/fe-001/probe-server.mjs",
-        "tests/fe-001/probe.test.mjs",
-        "tests/evidence/fe-001/correction-2026-11-29/t023-2026-11-30-sampled-offline.txt"
-      ]
-    },
-    "T020": {
-      "taskDigest": "4c8782c86e7594e63840d462b2a2c378f000f81e619d263a11282e4c22640923",
-      "files": [
-        "apps/miniprogram/app.wxss",
-        "apps/miniprogram/pages/bootstrap/index.wxml",
-        "apps/miniprogram/pages/bootstrap/index.wxss",
-        "apps/miniprogram/probes/lifecycle/index.wxml",
-        "tests/evidence/fe-001/correction-2026-11-29/candidate-4ecda529/simulator-375/backend-375.png",
-        "tests/evidence/fe-001/correction-2026-11-29/candidate-4ecda529/simulator-375/bootstrap-375.png",
-        "tests/evidence/fe-001/correction-2026-11-29/candidate-4ecda529/simulator-375/chunks-375.png",
-        "tests/evidence/fe-001/correction-2026-11-29/candidate-4ecda529/simulator-375/lifecycle-375.png",
-        "tests/evidence/fe-001/correction-2026-11-29/candidate-4ecda529/simulator-375/measurements.txt",
-        "tests/evidence/fe-001/correction-2026-11-29/candidate-4ecda529/simulator-375/runtime-375.png",
-        "tests/evidence/fe-001/correction-2026-11-29/candidate-4ecda529/simulator-390/backend-390.png",
-        "tests/evidence/fe-001/correction-2026-11-29/candidate-4ecda529/simulator-390/bootstrap-390.png",
-        "tests/evidence/fe-001/correction-2026-11-29/candidate-4ecda529/simulator-390/chunks-390.png",
-        "tests/evidence/fe-001/correction-2026-11-29/candidate-4ecda529/simulator-390/lifecycle-390.png",
-        "tests/evidence/fe-001/correction-2026-11-29/candidate-4ecda529/simulator-390/measurements.txt",
-        "tests/evidence/fe-001/correction-2026-11-29/candidate-4ecda529/simulator-390/runtime-390.png",
-        "tests/evidence/fe-001/correction-2026-11-29/candidate-5dafc820/baseline-390/backend-390.png",
-        "tests/evidence/fe-001/correction-2026-11-29/candidate-5dafc820/baseline-390/bootstrap-390.png",
-        "tests/evidence/fe-001/correction-2026-11-29/candidate-5dafc820/baseline-390/chunks-390.png",
-        "tests/evidence/fe-001/correction-2026-11-29/candidate-5dafc820/baseline-390/lifecycle-390.png",
-        "tests/evidence/fe-001/correction-2026-11-29/candidate-5dafc820/baseline-390/measurements.txt",
-        "tests/evidence/fe-001/correction-2026-11-29/candidate-5dafc820/baseline-390/runtime-390.png",
-        "tests/evidence/fe-001/correction-2026-11-29/candidate-5dafc820/simulator-375/backend-375.png",
-        "tests/evidence/fe-001/correction-2026-11-29/candidate-5dafc820/simulator-375/bootstrap-375.png",
-        "tests/evidence/fe-001/correction-2026-11-29/candidate-5dafc820/simulator-375/chunks-375.png",
-        "tests/evidence/fe-001/correction-2026-11-29/candidate-5dafc820/simulator-375/lifecycle-375.png",
-        "tests/evidence/fe-001/correction-2026-11-29/candidate-5dafc820/simulator-375/measurements.txt",
-        "tests/evidence/fe-001/correction-2026-11-29/candidate-5dafc820/simulator-375/runtime-375.png",
-        "tests/evidence/fe-001/correction-2026-11-29/candidate-5dafc820/simulator-390/backend-390.png",
-        "tests/evidence/fe-001/correction-2026-11-29/candidate-5dafc820/simulator-390/bootstrap-390.png",
-        "tests/evidence/fe-001/correction-2026-11-29/candidate-5dafc820/simulator-390/chunks-390.png",
-        "tests/evidence/fe-001/correction-2026-11-29/candidate-5dafc820/simulator-390/lifecycle-390.png",
-        "tests/evidence/fe-001/correction-2026-11-29/candidate-5dafc820/simulator-390/measurements.txt",
-        "tests/evidence/fe-001/correction-2026-11-29/candidate-5dafc820/simulator-390/runtime-390.png",
-        "tests/evidence/fe-001/correction-2026-11-29/prior-0e70697/simulator-layout.json",
-        "tests/evidence/fe-001/correction-2026-11-29/prior-499d493/simulator-layout.json",
-        "tests/evidence/fe-001/correction-2026-11-29/simulator-baseline-backend-390.png",
-        "tests/evidence/fe-001/correction-2026-11-29/simulator-baseline-bootstrap-390.png",
-        "tests/evidence/fe-001/correction-2026-11-29/simulator-candidate-backend-390.png",
-        "tests/evidence/fe-001/correction-2026-11-29/simulator-candidate-bootstrap-390.png",
-        "tests/evidence/fe-001/correction-2026-11-29/simulator-candidate-chunks-375.png",
-        "tests/evidence/fe-001/correction-2026-11-29/simulator-candidate-runtime-375.png",
-        "tests/evidence/fe-001/correction-2026-11-29/simulator-layout-measurements.txt",
-        "tests/evidence/fe-001/correction-2026-11-29/simulator-layout.json"
-      ]
-    },
-    "T022": {
-      "taskDigest": "5689be1af66169d21b27738deabb60800176b04de2c0aa119d427d244d34a1ac",
-      "files": [
-        "apps/miniprogram/probes/backend/index.ts",
-        "apps/miniprogram/transport/index.ts",
-        "apps/miniprogram/transport/response-contract.ts",
-        "tests/evidence/fe-001/correction-2026-11-29/backend-me-device.json",
-        "tests/evidence/fe-001/correction-2026-11-29/candidate-4ecda529/device/iphone-16-backend-me.png",
-        "tests/evidence/fe-001/correction-2026-11-29/candidate-4ecda529/device/iphone-16-bootstrap.png",
-        "tests/evidence/fe-001/correction-2026-11-29/candidate-4ecda529/device/isolated-backend-http.txt",
-        "tests/evidence/fe-001/correction-2026-11-29/candidate-4ecda529/device/isolated-deployment-receipt.txt",
-        "tests/evidence/fe-001/correction-2026-11-29/candidate-4ecda529/device/native-inputs.txt"
-      ]
-    },
-    "T024": {
-      "taskDigest": "8dde2ee422ee0c04e5a0625f75167c9b2a2177cfc868247885dcec7e62f54aa3",
-      "files": [
-        "tests/evidence/fe-001/correction-2026-11-29/candidate-4ecda529/device/iphone-16-bootstrap.png",
-        "tests/evidence/fe-001/correction-2026-11-29/candidate-4ecda529/device/iphone-16-lifecycle-summary.png",
-        "tests/evidence/fe-001/correction-2026-11-29/candidate-4ecda529/device/iphone-16-runtime-summary.png",
-        "tests/evidence/fe-001/correction-2026-11-29/candidate-4ecda529/device/iphone-16-stream-first-summary.png",
-        "tests/evidence/fe-001/correction-2026-11-29/candidate-4ecda529/device/iphone-16-stream-retry-summary.png",
-        "tests/evidence/fe-001/correction-2026-11-29/candidate-4ecda529/device/t021-partial.txt",
-        "tests/evidence/fe-001/correction-2026-11-29/candidate-4ecda529/device/t023-partial.txt",
-        "tests/evidence/fe-001/correction-2026-11-29/candidate-4ecda529/engineering-preflight.log",
-        "tests/evidence/fe-001/correction-2026-11-29/candidate-4ecda529/regression.log",
-        "tests/evidence/fe-001/correction-2026-11-29/candidate-4ecda529/simulator-probes/backend-simulator.png",
-        "tests/evidence/fe-001/correction-2026-11-29/candidate-4ecda529/simulator-probes/backend-simulator.txt",
-        "tests/evidence/fe-001/correction-2026-11-29/candidate-4ecda529/simulator-probes/candidate-4ecda52-source-sha256.txt",
-        "tests/evidence/fe-001/correction-2026-11-29/candidate-4ecda529/simulator-probes/chunks-simulator.png",
-        "tests/evidence/fe-001/correction-2026-11-29/candidate-4ecda529/simulator-probes/chunks-simulator.txt",
-        "tests/evidence/fe-001/correction-2026-11-29/candidate-4ecda529/simulator-probes/fixture-requests.log",
-        "tests/evidence/fe-001/correction-2026-11-29/candidate-4ecda529/simulator-probes/probe-verification.log",
-        "tests/evidence/fe-001/correction-2026-11-29/candidate-4ecda529/simulator-probes/runtime-simulator.png",
-        "tests/evidence/fe-001/correction-2026-11-29/candidate-4ecda529/simulator-probes/runtime-simulator.txt",
-        "tests/evidence/fe-001/correction-2026-11-29/candidate-5dafc820/engineering-preflight.log",
-        "tests/evidence/fe-001/correction-2026-11-29/candidate-5dafc820/regression.log",
-        "tests/evidence/fe-001/correction-2026-11-29/engineering-preflight.log",
-        "tests/evidence/fe-001/correction-2026-11-29/engineering.json",
-        "tests/evidence/fe-001/correction-2026-11-29/prior-0e70697/engineering.json",
-        "tests/evidence/fe-001/correction-2026-11-29/prior-499d493/engineering.json",
-        "tests/evidence/fe-001/correction-2026-11-29/prior-9825d733/engineering.json",
-        "tests/fe-001/contract.test.mjs",
-        "tests/fe-001/generate-transport-contract.mjs"
-      ]
-    },
-    "T021": {
-      "taskDigest": "3a2dbee891ec6d53a1fd7dfa79f7b8e7fb451002cafd2f2b613ef618ccfbc93b",
-      "files": [
-        "tests/evidence/fe-001/correction-2026-11-29/ordinary-http-device.json",
-        "tests/evidence/fe-001/correction-2026-11-29/iphone-16-startup-diagnostic.png",
-        "tests/evidence/fe-001/correction-2026-11-29/iphone-16-restarted-diagnostic.png",
-        "tests/evidence/fe-001/correction-2026-11-29/candidate-4ecda529/device/iphone-16-runtime-summary.png",
-        "tests/evidence/fe-001/correction-2026-11-29/candidate-4ecda529/device/iphone-16-lifecycle-summary.png",
-        "tests/evidence/fe-001/correction-2026-11-29/candidate-4ecda529/device/t021-partial.txt",
-        "tests/fe-001/lifecycle-probe.test.mjs",
-        "apps/miniprogram/probes/lifecycle/index.ts",
-        "apps/miniprogram/transport/index.ts"
+        "tests/evidence/fe-001/correction-2026-11-29/chunk-device.json",
+        "tests/evidence/fe-001/correction-2026-11-29/t023-2026-12-01-iphone-formal-summary.png",
+        "tests/evidence/fe-001/correction-2026-11-29/t023-2026-12-01-iphone-preflight.png",
+        "tests/evidence/fe-001/correction-2026-11-29/t023-2026-12-01-client-results.log",
+        "tests/evidence/fe-001/correction-2026-11-29/t023-2026-12-01-fixture-timeline.log",
+        "tests/evidence/fe-001/correction-2026-11-29/t023-2026-12-01-preflight.txt"
       ]
     }
   }

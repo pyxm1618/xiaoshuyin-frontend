@@ -893,7 +893,7 @@ test('contract index and count exceptions reject extra implementation, CI, gover
       f.write(path, '// fixture companion edit\n');
     }
     f.commit();
-    await assert.rejects(f.validate(), /separate controlled sync|contract-only sync scope/);
+    await assert.rejects(f.validate(), /separate controlled sync|controlled sync scope/);
   }
 });
 
@@ -1242,6 +1242,48 @@ function modifyAuthority(f, path = technicalAuthority) {
   }
   return [[path, gitBlob(before), gitBlob(after)]];
 }
+
+test('paired upstream sync permits a derived index only with one source and complete Authority impact', async (t) => {
+  const f = contractIndexFixture(t, {countTest: fixtureCountTest});
+  const syncPath = '.specify/sync-impact.json';
+  const authorityManifestPath = '.specify/authority-source.json';
+  const authority = modifyAuthority(f);
+  const authoritySync = JSON.parse(f.read(syncPath)).snapshots.authority;
+  f.sync();
+  const sync = JSON.parse(f.read(syncPath));
+  const manifest = JSON.parse(f.read(authorityManifestPath));
+  const differentSource = manifest.sourceCommit;
+  manifest.sourceCommit = sync.snapshots.contract.next;
+  authoritySync.next = manifest.sourceCommit;
+  sync.snapshots.authority = authoritySync;
+  f.json(authorityManifestPath, manifest);
+  f.json(syncPath, sync);
+  f.writeIndex();
+  f.write(countTestPath, fixtureCountTest.replace(fixtureBaseCounts, fixtureNextCounts));
+  writeImpact(f, f.base, authority, {[specPath]: reviewedUnchanged()});
+  f.commit();
+  assert.equal(await f.validate(), 1);
+
+  writeImpact(f, f.base, authority, {});
+  f.commit();
+  await assert.rejects(f.validate(), /Authority impact coverage/);
+
+  writeImpact(f, f.base, authority, {[specPath]: reviewedUnchanged()});
+  manifest.sourceCommit = differentSource;
+  authoritySync.next = manifest.sourceCommit;
+  f.json(authorityManifestPath, manifest);
+  f.json(syncPath, sync);
+  f.commit();
+  await assert.rejects(f.validate(), /same upstream source commit/);
+
+  manifest.sourceCommit = sync.snapshots.contract.next;
+  authoritySync.next = manifest.sourceCommit;
+  f.json(authorityManifestPath, manifest);
+  f.json(syncPath, sync);
+  f.write('README.md', '# Unrelated fixture edit\n');
+  f.commit();
+  await assert.rejects(f.validate(), /controlled sync scope/);
+});
 
 test('F05 unchanged citation title cannot hide a related Spec from the impact assessment', async (t) => {
   const f = fixture(t);
