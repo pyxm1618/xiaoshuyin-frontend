@@ -2,17 +2,18 @@
   "feature": "001-fe-wechat-runtime-transport",
   "role": "Plan AI 2",
   "decision": "PASS",
-  "evidence": "2026-11-30，独立 Plan AI 2 只读审核规划候选 f078051fc10b29f7a3f78491b9e49cdb26be05ba（前端基线 9c9d1a9075a9491d1c6a7a12c287c1495d52f944）。核对准确规划及 OpenAPI 差异、原任务字节（23 已完成、1 待验）、路径权限和新增只读回执的通用覆盖。规划 PASS，测试兼容整改和合并仍受门禁阻断。",
+  "evidence": "2026-12-01 独立 Plan AI 2（GPT-6.2-Sol / Medium）对 6ce362fdc3241b2e96b8cf5a85573ba844f5efac 的五份冻结规划及源快照审计 PASS。独立核对上游实际 9 份 Authority、2 份生成合同，基线引用与 §18.4 保持，正式 OpenAPI、生成类型与 Spec operation 对齐，派生索引字节一致，定向 Transport 35 项与 TypeScript 通过。台账 23 完成、T023 待验、拒绝和未知均为 0。",
   "artifacts": {
-    "spec.md": "63a7269ad156668747e8f18ddd4838a263078f2a0cd947ed8d328f95ccde7664",
-    "plan.md": "8114319cc6bc7c5c158ac253cc454103bba749569888bf94deb0f5cf2202d9b3",
-    "checklist.md": "f6a158218c6f31fc4f39545ed70d4424a237da64ffc02768f401c5bf80160881",
+    "spec.md": "88cdef9955c29949e55267c0653ee01e71f4107ad9ece60121ec1732bdcc4b78",
+    "plan.md": "86fc0aebdf5b52fe0ad89d7ee5d922917e686932b7f9d8a5ab7d4241bc03d656",
+    "checklist.md": "a4c8c6b09bcc697e582eead2de3a70408f61322d97e5d88c1571b352aa548249",
     "tasks.md": "b00aed227a3967fe5a96bf7972f02d564d39ee783607c2444dfc1a7d077bf5ac",
-    "analyze.md": "c1ecba7c328e6999aa9f7dc9e5c2717c325cec758bd8684e10a481481b90fbb2"
+    "analyze.md": "582e7416482dfdea5c6fc3375f6973b2452b5dfa8fdf9a5264c7f1166be7eda1"
   },
+  "authorityImpact": "09e54f326cb34929b836b8d517835afd6af8a237ff8afe253318a20aae994ade",
   "semanticAssessment": {
     "businessSemantics": "NONE",
-    "rationale": "镜像后端拥有的合同，通用 Transport 按既有规则覆盖新增响应。前端业务语义、交互范围和路径权限保持原规划。",
-    "evidence": "候选 spec、plan、checklist、tasks、analyze 的字节摘要及 OpenAPI 差异。全量测试的固定计数失败与现行同步路径限制已明确列为阻断。"
+    "rationale": "FE-001 同步工作只镜像上游正式事实并再生通用传输 metadata。无新增业务调用、UI、路由、权限、凭证或持久状态。业务切片保留缺口评估和真实消费验收。",
+    "evidence": "独立检查目标树、上游原始文件、合同操作与派生索引，确认变化限于已登记工程范围，冻结任务与 T023 条款保持。"
   }
 }

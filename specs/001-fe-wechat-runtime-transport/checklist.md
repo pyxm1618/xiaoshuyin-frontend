@@ -62,3 +62,10 @@ Checklist marks only planning quality review by Plan AI 2, not Owner approval or
 
 - [ ] 确认当前候选覆盖 57 个操作、310 个 JSON 响应和一个空响应，完整测试通过后再接受同步。
 - [ ] 在现有准入下分别审查合同镜像与兼容整改。等待可同时满足完整 CI 与路径治理的交付顺序。
+
+## 2026-11-30 干预选项目录合同同步
+
+- [x] 正式源 JSON 与 TypeScript 绑定同一后端提交和原始 blob。前端基线派生索引逐字节可重建。
+- [x] 既有 56 个路径及其操作、传递引用一致。新 GET 含 200、401、404、409、422、500 六个 JSON 响应。
+- [x] 受控 Transport 覆盖三种可用性，拒绝空 AVAILABLE 选项及两个空状态的非空选项。正式 TypeScript 类型为 `unknown[]`，长度约束由运行时校验。
+- [x] 保留冻结任务与历史证明。同步交付按现行路径和计数门禁，锁定工程验证、正式 CI 及独立 Audit 2 随最终候选留证。

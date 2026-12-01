@@ -1,20 +1,33 @@
 {
   "repository": "pyxm1618/xiaoshuyin-frontend",
   "snapshots": {
+    "authority": {
+      "previous": "1c5b64012c0b9c5b173d67eabc3acfaae9450f6c",
+      "next": "8f65ac7bc2b05d90bc6682af7353fae70d3cba95",
+      "files": [
+        "Docs/V1产品需求.md",
+        "Docs/V1技术设计.md"
+      ],
+      "rationale": "同源镜像产品文档的邀请生命周期、INSUFFICIENT 恢复及情绪调节 1，以及技术文档 §12.3B.3 的情绪调节 1 执行边界。FE-001 是基线中唯一引用受变更 Authority 文件的 Spec，仅引用 V1-TECHNICAL。其引用选择器及 §18.4 保持原义。同步收敛通用合同引用及验证记录。相关业务流程由消费切片独立评估。",
+      "changedSpecArtifacts": [
+        "specs/001-fe-wechat-runtime-transport/analyze.md",
+        "specs/001-fe-wechat-runtime-transport/plan.md",
+        "specs/001-fe-wechat-runtime-transport/spec.md"
+      ]
+    },
     "contract": {
-      "previous": "cb77a57b5cba035db5706621d10f1ab8da88d766",
-      "next": "41865a496bd2d1106392ca33d13c51880b9ff191",
+      "previous": "465008fb118fe07a740733dced3321cbc9b764d9",
+      "next": "8f65ac7bc2b05d90bc6682af7353fae70d3cba95",
       "files": [
         "packages/generated/openapi.json",
         "packages/generated/openapi.d.ts"
       ],
-      "rationale": "上游 #240、#246 的生成合同由当前 Backend Main 同源镜像。55→56 路径、56→57 操作、303→310 JSON、唯一空响应不变。建案新增 200 并变更请求 schema、更新 409 描述。消息提交变更请求 schema，新增首份陈述 409 分支。新增只读回执 GET 及六个 JSON 响应。已登记通用 Transport 及 FE-001 规划受影响范围，FE-002、FE-003、FE-004 草案由各自工作线重核消费依赖。锁定应用套件报告 155 通过、1 个固化计数失败，测试整改须分离。",
+      "rationale": "正式源新增 bearer-auth 参与应答写入，接受按合同提供的 header/body 幂等键，声明 201、401、403、404、409、422。四个已声明场景 operation 包含共享 FEASIBILITY_NOT_APPLICABLE 状态原因扩展，node read 200 新增必填 content 和必填可空 targetCatalog。旧形状 node read 响应不能通过更新后的合同，基线没有对应业务调用者。全部 59 个操作、322 个 JSON 响应及 1 个空响应按锁定生成器再生。",
       "changedSpecArtifacts": [
         "specs/001-fe-wechat-runtime-transport/analyze.md",
-        "specs/001-fe-wechat-runtime-transport/audit1.json",
-        "specs/001-fe-wechat-runtime-transport/checklist.md",
         "specs/001-fe-wechat-runtime-transport/plan.md",
-        "specs/001-fe-wechat-runtime-transport/spec.md"
+        "specs/001-fe-wechat-runtime-transport/spec.md",
+        "specs/001-fe-wechat-runtime-transport/audit1.json"
       ]
     }
   }
