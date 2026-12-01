@@ -3,10 +3,10 @@
 **Slice**: FE-003
 **Kind**: BUSINESS
 **Business Semantics**: CHANGED
-**Status**: Draft · Phase A · 合同接收完成，局部 Step 4 待批准，正式冻结待剩余输入
+**Status**: Draft · Phase A · 本轮验证只读接口，正式 Step 4 设计延后
 **Step 4 Dependency**: REQUIRED — BOUNDED
 
-当前候选以已同步合同的前端 Main `58673994553734e291df5c054510aa30ce2fd6c4` 为基线（[同步 #38](https://github.com/pyxm1618/xiaoshuyin-frontend/pull/38)、[Main CI](https://github.com/pyxm1618/xiaoshuyin-frontend/actions/runs/46385187311) 六项通过）。原候选前端基线为 `74c62e217420464d76284f121744236a712fb18c`。设计沿用已导入的冻结 Step 1–3，以及《FE-003-当前问题入口交互初稿.md》SHA-256 `6413d7d85ca3625760eb7d71a216b39586095272697bad9fddf4a6361ed536f6`。现行候选可供需求和设计审查。正式设计、业务准入、实现和验收均待各自条件成立。
+本轮在前端基线 `61818365ea3dd3a59913f2c783f1be33714cdc8f` 核对接口，沿用冻结的 Step 1–3 和《FE-003-当前问题入口交互初稿.md》（SHA-256 `6413d7d85ca3625760eb7d71a216b39586095272697bad9fddf4a6361ed536f6`）。Owner 暂缓正式设计，本轮优先收集真实只读联调证据。正式设计、业务准入、实现和验收按各自条件继续。[设计前联调记录](pre-design-verification.md) · [合同同步 #44](https://github.com/pyxm1618/xiaoshuyin-frontend/pull/44)
 
 ## Upstream Traceability
 
@@ -72,7 +72,7 @@
 
 ## Backend and Contract Dependencies
 
-当前合同来自后端 `41865a496bd2d1106392ca33d13c51880b9ff191`，已由前端 #38 同步合入。OpenAPI blob `aa0ace337f09691c3c1a473b283497011f420de7`，SHA-256 `7cf17c14eff69a33d8006c7ca6315c8b1803e1c1f21ce2d450d5f42f9c54c9ee`；生成类型 blob `a9a6dce1747f53260fecd9039c030b332b151bcc`，SHA-256 `3f13e7271648b790f6f658f2dc6176b837686eeac149c3b86d64e1ebef393f05`。核对时后端 Main `35a411bebaface122768e2ff86ccf9ebe6aae963` 的两份生成合同与九份 imported Authority blob 均匹配前端记录。以下为 FE-003 自身读取操作（CONTRACT-LISTED），已有后端专项验证不等于真实前端联调或开放批准。
+当前生成合同来自后端 `8f65ac7bc2b05d90bc6682af7353fae70d3cba95`，已由前端 #44 同步合入。OpenAPI blob `d2aa9f1ccb4407cddf0a09567206c7d98ad0714b`，生成类型 blob `5dbfdad95762c65320e5bcb8a690b95e74cd52e0`。核对后端 `34fda08e9a60e7150a3f9172c5ef4cd18f05bc5f` 时，两份生成合同及九份导入 Authority 与前端字节一致。相比 #38，本 Slice 六个 GET 的操作及传递引用不变。两个 Scene 读口增加错误枚举，节点读取新增专业内容与可空目标目录字段。以下是 FE-003 自身读取操作。[生成合同来源记录](https://github.com/pyxm1618/xiaoshuyin-frontend/blob/61818365ea3dd3a59913f2c783f1be33714cdc8f/.specify/contract-source.json)
 
 [CONTRACT] GET /api/v1/service-entry
 [CONTRACT] GET /api/v1/me
@@ -85,13 +85,13 @@
 
 已验证同一位获准家长、当前家庭和适用授权时，使用现有 `GET /api/v1/cases` 在该上下文成功返回的全量列表。按 `primary=true` 且 `status!=CLOSED` 读取现有事实。零项表示当前无主要 Case，包括确实空列表、只有候选或只有已结案记录。恰好一项可确认当前主案，展示限于当前授权用途且实际可读取的字段。多于一项属于异常，停止继续和开始并重查。列表不完整、读取失败或会话、家庭、权限变化时，不能沿用这次判断。明确的 `CASE_ACCESS_DENIED` 按允许公开的权限障碍呈现。列表成功只确认列表中的事实。随后读取详情或 Scene 拿到 `CASE_NOT_FOUND` 时，撤下该案当前展示和旧操作，统一显示无法确认或访问，并重新核实会话、当前归属、授权列表及相应内容许可。该响应可能覆盖不可见或不存在，不据此判定无案。
 
-Case 目前含 id、status、phase、primary、version 和时间，缺少正式问题名称。`updatedAt` 本身不足以说明上次进展、期间变化或家长做了什么。已有 `getCurrentProblemFormulation` 仅在同一个已确认主案、当前家长获准读取及呈现、Case 版本 `caseVersion` 和当前问题理解版本仍有效时，可复用服务端提供且获准显示的内容，呈现含可证实来源、不确定性与真实状态的当前理解。分别保留 `status`（如 `PRESENTED`、`DISPUTED`）和独立 `reviewState`。标为 `NEEDS_REVIEW` 时依获准呈现方式说明待复核，禁止作为继续执行的依据。`DRAFT` 不用作当前可确认内容。服务端当前读取过滤 `SUPERSEDED`，返回真实当前版本或 `{current:null}`。读取和显示限于获准的入口用途。AI 生成或实质改写的文字，应在其来源与版本可核实且适用标识能随内容保留时才展示。缺失来源、版本或应有标识就省略，允许使用与内容无关的固定界面文案。任何候选表述均不自动成为主案名称或已确认事实。`{current:null}`、`404`、身份或权限未确认以及任一版本不匹配时，撤下旧理解与该入口。可再次核实的主案事实来自已获准的全量列表。Scene 提供其范围内的节点、恢复及后续局部事实。当前只读范围不调用创建、陈述、评估启动或切换命令。FE-004 已有 W1/W2 正式写入及只读恢复合同；普通开始与旧显式候选命令分离。FE-003 不通过写命令判断资格。[FE-002 FR-12](https://github.com/pyxm1618/xiaoshuyin-frontend/blob/9a268c455e5df2985518a9624b514e11dd530ea0/specs/002-fe-first-entry-identity-family/spec.md#L176) · [FE-002 AC-17](https://github.com/pyxm1618/xiaoshuyin-frontend/blob/9a268c455e5df2985518a9624b514e11dd530ea0/specs/002-fe-first-entry-identity-family/spec.md#L204) · [U04—U06 工程登记](https://github.com/pyxm1618/xiaoshuyin-frontend/blob/c707f952ed8d4a5bfcec562d414c23145ec66bdd/Docs/frontend/engineering/前后端合同与集成规范.md#L38-L51) · [已同步生成合同](https://github.com/pyxm1618/xiaoshuyin/blob/41865a496bd2d1106392ca33d13c51880b9ff191/packages/generated/openapi.json)
+Case 目前含 id、status、phase、primary、version 和时间，缺少正式问题名称。`updatedAt` 本身不足以说明上次进展、期间变化或家长做了什么。已有 `getCurrentProblemFormulation` 仅在同一个已确认主案、当前家长获准读取及呈现、Case 版本 `caseVersion` 和当前问题理解版本仍有效时，可复用服务端提供且获准显示的内容，呈现含可证实来源、不确定性与真实状态的当前理解。分别保留 `status`（如 `PRESENTED`、`DISPUTED`）和独立 `reviewState`。标为 `NEEDS_REVIEW` 时依获准呈现方式说明待复核，禁止作为继续执行的依据。`DRAFT` 不用作当前可确认内容。服务端当前读取过滤 `SUPERSEDED`，返回真实当前版本或 `{current:null}`。读取和显示限于获准的入口用途。AI 生成或实质改写的文字，应在其来源与版本可核实且适用标识能随内容保留时才展示。缺失来源、版本或应有标识就省略，允许使用与内容无关的固定界面文案。任何候选表述均不自动成为主案名称或已确认事实。`{current:null}`、`404`、身份或权限未确认以及任一版本不匹配时，撤下旧理解与该入口。可再次核实的主案事实来自已获准的全量列表。Scene 提供其范围内的节点、恢复及后续局部事实。当前只读范围不调用创建、陈述、评估启动或切换命令。FE-004 已有 W1/W2 正式写入及只读恢复合同；普通开始与旧显式候选命令分离。FE-003 不通过写命令判断资格。[FE-002 FR-12](https://github.com/pyxm1618/xiaoshuyin-frontend/blob/8c6fbc8afbecca7c3802a584ebd8a581bbdf39c3/specs/002-fe-first-entry-identity-family/spec.md#L178) · [FE-002 AC-17](https://github.com/pyxm1618/xiaoshuyin-frontend/blob/8c6fbc8afbecca7c3802a584ebd8a581bbdf39c3/specs/002-fe-first-entry-identity-family/spec.md#L212) · [U04—U06 工程登记](https://github.com/pyxm1618/xiaoshuyin-frontend/blob/c707f952ed8d4a5bfcec562d414c23145ec66bdd/Docs/frontend/engineering/前后端合同与集成规范.md#L38-L51) · [已同步生成合同](https://github.com/pyxm1618/xiaoshuyin/blob/8f65ac7bc2b05d90bc6682af7353fae70d3cba95/packages/generated/openapi.json)
 
 [CONTRACT] GAP: J01 — FE-002 正向交接依赖 G02/G04。当前服务开放与一般入口授权均为 UNAVAILABLE；最小 Family/Person、当前受众、适用用途和授权，以及 FE-003 接收资格的正式事实未齐。产品入口不可据此前移至开放或采集分支。
 [CONTRACT] GAP: J02 — R1 已验证并复用，当前获准主案及其实际状态、阶段、版本可读取。R2 尚缺获准问题语境、最近已确认进展、可证实变化、与写入门禁一致的当前合法下一步及可公开等待/阻断原因。不得把一般状态、updatedAt、节点完成或局部可达性当作资格或现实改善。Formulation 的当前受众、用途、版本、来源及适用 AI 标识仍须验证。缺失、冲突或失效内容保持未知，不能代替完整回访。
 [CONTRACT] GAP: J03 — FE-003→FE-004 职责已由 Owner 批准。W1 普通开始、W2 首份陈述与恢复已合入并同步；剩余 W3 须由 008/012 验证 W2 的合法来源与绑定版本，并将同份证据传给 A1001。正向入口资格及继续、等待所需读事实仍受 J01/R2/W3 约束。禁止先造案再补资格、用写命令探测、凭 phase/节点自行选择下一动作。
 
-Owner 的两项产品决定已登记，不再重复请求。J01 的目标环境、开放范围、受众和用途授权按 FE-002 #30 原工作线落实；W3/R2 的共享服务协调留给对应后端工作线。FE-003 当前推进设计及规格澄清，见 [上游合同与最新交接](upstream-request.md)。
+Owner 的两项产品决定已登记，不再重复请求。J01 的目标环境、开放范围、受众和用途授权按 FE-002 #30 原工作线落实；W3/R2 的共享服务协调留给对应后端工作线。本轮推进只读联调。正向回访和评估交接仍等待正式事实。[原上游交接](upstream-request.md) · [本轮联调记录和待补证据](pre-design-verification.md)
 
 **已同步相邻流程合同（只用于交接，不列为 FE-003 写操作）：** FE-004 使用 `createCase` 的 `START_PRIMARY` 模式，201 新建、200 承接已有主案；W2 `createCaseMessage` 显式首份陈述绑定真实来源、版本和提交上下文，建案前表达只在服务端验证同账户、同 Family、同 Case 的 W1 201 创建事实后延续。200 或无法确认创建时重新核实当前案并由用户再次明确提交，不自动搬运旧内容。`getInitialProblemStatementReceipt` 使用原 W2 键只读恢复最小回执；null 不等于未写入或已完成评估。FE-003 不接收表达原文、W1/W2 幂等键或未经确认的目标 Person，回首页仅重新读取合法事实。详见 [W2 正式交接](https://github.com/pyxm1618/xiaoshuyin-frontend/pull/33#issuecomment-7272497286)。
 
@@ -127,7 +127,7 @@ V1 沿用服务端当前家庭归属。客户端不新增同一账户下的家�
 
 主路径和严肃情境分别评审反馈强度。明确状态、真实回应和恰当结束共同承载推进感与连续感。局部正式设计标明 Growth World 的适用核心时刻及其体验贡献。适用时只消费当前受众可见事实，独立核对删除后的时间感、连续感、阶段闭合或情绪连续性损失。功能、信息、权限和导航均可独立理解。
 
-### 本轮局部 Step 4 设计收敛（评审编号，不是新增页面或领域状态）
+### 局部 Step 4 原候选（正式设计恢复后审阅）
 
 必须用同一套小树荫助手视觉语言交付可直接查看的移动端设计；现有 HTML 是信息与交互参考，不是最终视觉。主场景先验 D01、D03、D05；其他为同一体验的必要变体。
 
