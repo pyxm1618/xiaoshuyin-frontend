@@ -282,3 +282,7 @@ Specify / Clarify：FR-001–FR-007、AC-01–AC-09 的原验收义务保持，�
 [CONTRACT] POST /api/v1/participations/{id}/responses
 
 通用 Transport 覆盖 58 条路径、59 个操作、323 个响应槽，含 322 个 JSON 响应及唯一无正文的 logout 204。新增参与应答为 201、401、403、404、409、422。既有 assessments、scene、node read 和 node response 的响应定义按正式快照再生，不实现参与应答、情绪调节或节点渲染业务逻辑。
+
+## Digital Use 节点指引合同同步
+
+来源清单绑定的后端正式快照 `4b3f2ad1a73f1afa46aab3944c557dc667444a2e` 扩充已登记的 `GET /api/v1/cases/{id}/scene/nodes/{nodeCode}`。200 JSON 的 `content` 增加可选的 `disclosure`、`navigation`（#185）、`explicitIntentSubmission`、`interview`（#290）和 `quiz`（#294）。其中披露正文仍使用 `content.body`，分流题的 `submissionKind` 增加 `CHOICE`。节点内容和目标清单的 `missing[].contentKind` 增加 `CLARIFICATION_STATE_UNAVAILABLE`。通用覆盖为 58 条路径、59 个操作、322 个 JSON 响应及唯一无正文的 logout 204。
