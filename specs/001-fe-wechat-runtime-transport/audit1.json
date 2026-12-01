@@ -10,7 +10,7 @@
     "tasks.md": "b00aed227a3967fe5a96bf7972f02d564d39ee783607c2444dfc1a7d077bf5ac",
     "analyze.md": "582e7416482dfdea5c6fc3375f6973b2452b5dfa8fdf9a5264c7f1166be7eda1"
   },
-  "authorityImpact": "f11892eb546d612d43ed8327ad9f9c9cb277a2c075a43a727ed42c687a6759dd",
+  "authorityImpact": "09e54f326cb34929b836b8d517835afd6af8a237ff8afe253318a20aae994ade",
   "semanticAssessment": {
     "businessSemantics": "NONE",
     "rationale": "FE-001 同步工作只镜像上游正式事实并再生通用传输 metadata。无新增业务调用、UI、路由、权限、凭证或持久状态。业务切片保留缺口评估和真实消费验收。",
