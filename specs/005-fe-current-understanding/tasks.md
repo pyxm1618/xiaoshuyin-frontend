@@ -2,6 +2,8 @@
 
 **状态**：全部待确认与待验证。只有正式 Step 4、范围、关联能力、冻结计划与 Audit 1、Ownership、开发授权和适用共享改动具备时，Developer AI 才能执行相应实现。以下验证文件是当前路径预案，尚无 FE-005 应用、测试或验收结果。精确路径、命令及任务定义须在放行前收敛。
 
+正式设计暂缓。取得隔离部署、获准用途与受众、合成同案及会话并获准相应操作后，可先做 T015 非 UI 接口预联调。当前无 FE-005 正常业务入口，预联调只使用获准的真实后端。正式应用实现与 UI 验收仍须冻结规划、适用 Step 4、Audit 1、Ownership 和 Owner 开发授权。 预联调证据按真实覆盖记账，完整 T015 仍待验证。
+
 ## 基础：同一合法入口与请求归属
 
 - [ ] T001 [US1] 在 `tests/fe-005/current-entry.test.mjs` 用生成合同验证 FE-003 主要 Case 和 FE-004 同案正式 PRESENT 交接，覆盖 A2003、仅答完、Phase 变化、null、错 Case、错 actor/session、旧请求；没有有效入站即无可操作入口 [REQ:U06] [VERIFY:test:tests/fe-005/current-entry.test.mjs]
@@ -34,7 +36,7 @@
 - [ ] T016 记录 `tests/evidence/fe-005/m2-m7.json` 冻结 Step 4 适用真实使用者操作、无提示复述、独立体验否决、五维、Reality First 和适用的成长世界删除对照；覆盖重新进入后的变更、合法离开及低刺激 [REQ:3A.5 M2 — Cognitive Convergence Contract] [VERIFY:manual:tests/evidence/fe-005/m2-m7.json]
 - [ ] T017 记录 `tests/evidence/fe-005/visual.json` 及该目录的正式候选截图/录屏，核 Step 4 版本、合法章节入口、关键状态、窄屏、触控、字号、读屏信息以及严肃状态 [REQ:4.3 Current Chapter] [VERIFY:visual:tests/evidence/fe-005/visual.json]
 - [ ] T018 记录 `tests/evidence/fe-005/device.json` 及该目录媒体，在真实微信、适用最低版本和基础库完成前后台/切网、跨设备冲突、超时结果归因、换 actor/撤回及可行重读验证 [REQ:3A.7 M7 — Positive Continuity Contract] [VERIFY:device:tests/evidence/fe-005/device.json]
-- [ ] T019 在 `tests/evidence/fe-005/generation-recovery.json` 为 FE-005 适用的上游 §18.4 真实 run 流、UTF-8/帧边界、网关透传、授权或版本变化、切后台和中断恢复保留设备媒体，核验本线实际 run 的阻断与恢复。FE-001 的 T023 仍待真机真实网络变化取证。若只批准确定性交接，重冻时记录延后范围与证据义务 [REQ:18.4 微信小程序 Chunked Streaming Contract] [VERIFY:device:tests/evidence/fe-005/generation-recovery.json]
+- [ ] T019 在 `tests/evidence/fe-005/generation-recovery.json` 为 FE-005 适用的上游 §18.4 真实 run 流、UTF-8/帧边界、网关透传、授权或版本变化、切后台和中断恢复保留设备媒体，核验本线实际 run 的阻断与恢复。FE-001 #45 的 T023 已通过，其探针证据仅覆盖 FE-001；本线实际 U06 run 仍须取证。若只批准确定性交接，重冻时记录延后范围与证据义务 [REQ:18.4 微信小程序 Chunked Streaming Contract] [VERIFY:device:tests/evidence/fe-005/generation-recovery.json]
 
 - [ ] T020 在 FE-006 接收候选和实际环境就绪后记录 `tests/evidence/fe-005/fe-006-handoff.json`，真实验证接收方重读 Case/current/获准 Scene、理解 CONFIRMED/CURRENT、A2010 未完成时服务端拒绝 ConfirmGoal、完成后继续检查全部确认条件，以及撤回或更正后的交接失效。此跨线验收独立于 T015 [REQ:12.4 Problem Formulation 与 Intervention Gate] [VERIFY:manual:tests/evidence/fe-005/fe-006-handoff.json]
 

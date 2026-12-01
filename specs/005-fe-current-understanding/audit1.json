@@ -2,16 +2,16 @@
   "feature": "005-fe-current-understanding",
   "role": "Plan AI 2",
   "decision": "BLOCKED",
-  "checkedAt": "2026-11-30T13:34:29.852Z",
-  "frontendBase": "001db562402766d64e50f3e0dd97d8d3ac706c2c",
-  "backendMain": "4515f30b61310784d9397a30adc04f50a7a51b38",
-  "evidence": "Plan AI 2 复核五份候选工件、四项 U06 operation 及 33 个传递组件（含 bearerAuth）。前端 main 001db562402766d64e50f3e0dd97d8d3ac706c2c；PR #35 提交 5eb3f977be1e4d0552299e961ad28448d3f348e1 的六项 CI 仅对应原检查时点（run 46406628742）。合成 HTML 字节沿用已独立复跑的 Chrome 23/23 记录。后端 main 取证快照 4515f30b61310784d9397a30adc04f50a7a51b38 的九份 Authority 远端检查通过。#257 更新两份生成件，官方预览 REVIEW_REQUIRED，只新增 GET /api/v1/cases/{id}/interventions，未移除 operation。四项 U06 JSON operation、33 个组件及直接运行源码 blob 一致。现行远端合同检查及远端治理均退出 1，记录 STALE contract，原因是无法从声明的合同范围证明生成 d.ts 漂移的相关性。须由 Owner 安排独立合同同步及影响核验。#184 已合入 Goal 本人行动依据校验。#177 提供独立迁移作业与 API 角色分离的配置证据。目标部署、权限与真实同案、正式 Step 4、真实用户体验及微信设备证据仍待。 前端基线批准的 FE-001 索引生成器也无法读取未修改的 #257 空选项响应，须先取得后端正式 schema 及生成链修复，详见 F02。",
+  "checkedAt": "2026-12-01T02:47:25.220Z",
+  "frontendBase": "61818365ea3dd3a59913f2c783f1be33714cdc8f",
+  "backendMain": "34fda08e9a60e7150a3f9172c5ef4cd18f05bc5f",
+  "evidence": "前端 main 61818365ea3dd3a59913f2c783f1be33714cdc8f、本线合并基线 8de232a968bdc5aa444d769510cbd8a3e6e5fd0d。#262 修复 #257 空选项 schema；#42/#44 已同步并锁定 8f65ac7bc2b05d90bc6682af7353fae70d3cba95。后端 main 34fda08e9a60e7150a3f9172c5ef4cd18f05bc5f 与前端锁定两份生成件及九份导入 Authority 一致，四项 U06 operation 与 33 组件闭包不变。FE-001 #45 的 T023 真机合入证据仅适用 FE-001。后端实际 PostgreSQL 18 CI 通过 Fastify app.inject 实跑同案 GET/PRESENTED、实质结构化依赖项 corrections、精确当前版 confirm；更正由 T1 用例通过与精确源码条件交叉核实。dispute 与错误版本拒绝只见真实数据库 service 实跑。未执行外部 HTTPS 或本线完整同案、真实前端和微信验收，当前缺获准的目标部署、用途、受众、样本与会话。正式设计暂缓，获准后可先做 T015 不依赖 UI 的预联调。正式实现仍须适用 Step 4、冻结规划、Audit 1、Ownership 及 Owner 开发授权。后端运行 https://github.com/pyxm1618/xiaoshuyin/actions/runs/46559684334/job/142343969531。 远端 Authority 9 份、合同 2 份均 CURRENT，远端治理通过（2 个登记 Slice）。",
   "artifacts": {
-    "spec.md": "c743576dcdd531e6acbcbb61cf113b58853f2c5fb9bac09d61b862348ddb887a",
-    "plan.md": "575c9dca54a57f879bc7d4c49be2f529a77fc906cfc5cb4f08caaf88f38cf18a",
+    "spec.md": "bf564a0a6c746de78580c9ad13d355b59797667eb1cbccaa95563a4c3ae17e20",
+    "plan.md": "b397864ef238de55292b5239ca003c2fb9ac056d83bf04878af9dff3f40f0fc1",
     "checklist.md": "d2d74c5cc49171f3271fd547b3b74d00430df9daa39ba02bdb1aaab9e7cde4fe",
-    "tasks.md": "f671dbbe898a300a65dd1e77bc0af20034cccd92be08da0f5fc4a22538d66f6e",
-    "analyze.md": "0a79fbb4f12c684646234fbac88a1ff46311e4a20eacf9359f44cf3e8c24dc1d"
+    "tasks.md": "1bb0eb393bfdaef43837c2d2cca385d8750590386712c12a835e508ffd29abff",
+    "analyze.md": "30d50a0e20663c0e80e5e880b8793b319d82477a89795cc308e4795fc65d5dca"
   },
   "semanticAssessment": {
     "businessSemantics": "CHANGED",
@@ -22,14 +22,14 @@
     {
       "finding": "F01",
       "state": "BLOCKED",
-      "evidence": "后端 main 取证快照 4515f30b61310784d9397a30adc04f50a7a51b38 未发现适用 Step 4 冻结文件。合成 HTML SHA-256 4e07c9c0bc68f8f93300e8d52af00b36edfd9bd8a96de4bb4c796100ba52d4fb。独立复跑 Chrome 23/23 包括获准可读当前版、空或不可披露保持进展、读失败、Safety、取消与迟到隔离，零 HTTP 请求和页面错误。主管另完成 16 组合成走查。",
+      "evidence": "后端 main 取证快照 34fda08e9a60e7150a3f9172c5ef4cd18f05bc5f 未发现适用 Step 4 冻结文件。合成 HTML SHA-256 4e07c9c0bc68f8f93300e8d52af00b36edfd9bd8a96de4bb4c796100ba52d4fb。独立复跑 Chrome 23/23 包括获准可读当前版、空或不可披露保持进展、读失败、Safety、取消与迟到隔离，零 HTTP 请求和页面错误。主管另完成 16 组合成走查。 正式设计暂缓，不阻断获准的 T015 非 UI 预联调。",
       "restart": "Owner 批准适用的上游 Step 4 及范围，经 Registry 准入、独立同步并绑定正式 selector/来源字节。"
     },
     {
       "finding": "F02",
       "state": "BLOCKED",
-      "evidence": "四个 operation 为 CONTRACT-LISTED。已合入的 #179 在正式源码 ff98983e711cf317c486c10cc388880e38e03984 对获准 GET、成功写入答复及历史幂等重放检查当前来源和 Consent；不可披露时可返回 2xx + current:null。生成 GET 的有无当前版描述与此双义同形并存。整稿过滤未单独证明逐项来源正文或异议 note/actor 可披露范围，生成件仍无逐动作可用性投影。读回当前事实不足以归因本次动作。#221 migration 049 允许原确认事实与 Goal NEEDS_REVIEW 并存。后端 Owner 合入及独立审计回执 https://github.com/pyxm1618/xiaoshuyin/pull/179#issuecomment-7276402751。 在后端 main 取证快照 4515f30b61310784d9397a30adc04f50a7a51b38 上 U06 JSON 闭包与直接运行源码保持一致；#257 的全局生成变更导致现行 TypeScript 声明新鲜度门禁阻断。 合同同步的基线索引校验另受阻：Node v26.13.0 下，前端 main 001db562 的 FE-001 生成器逐字节重现旧合同索引，但对未修改的 #257 合同报 GET /api/v1/cases/{id}/interventions 200 application/json.oneOf[1].properties.options.items: unsupported response schema。两个空 options 分支均有空 prefixItems 和 items:false；隔离改用 maxItems:0 的空数组定义后原生成器可产出索引，仅验证兼容方向。生成器 https://github.com/pyxm1618/xiaoshuyin-frontend/blob/001db562402766d64e50f3e0dd97d8d3ac706c2c/tests/fe-001/generate-transport-contract.mjs，同步校验 https://github.com/pyxm1618/xiaoshuyin-frontend/blob/001db562402766d64e50f3e0dd97d8d3ac706c2c/scripts/governance.mjs#L300-L338。",
-      "restart": "先由 #257 后端 Owner 正式修复源 schema 与生成链。合入后重新预览，前端由指定单一写入人独立同步并完成影响核验，复跑远端治理。用已合入源码及当前合同锁定获准的真实隔离部署和同案，按批准范围验证新披露语义。涉及新增正式语义或合同的范围另走上游批准与适用同步。隔离验证 reader/actor/Case、具体服务端命令校验和拒绝、Consent 撤回、来源及异议信息可见性、同账号跨设备、冲突及允许的原请求重放。批准体验若要求预判动作资格，才需正式资格投影；需要声称本次手势成功时才需归因证据。"
+      "evidence": "四个 operation 为 CONTRACT-LISTED。已合入的 #179 在正式源码 ff98983e711cf317c486c10cc388880e38e03984 对获准 GET、成功写入答复及历史幂等重放检查当前来源和 Consent；不可披露时可返回 2xx + current:null。生成 GET 的有无当前版描述与此双义同形并存。整稿过滤未单独证明逐项来源正文或异议 note/actor 可披露范围，生成件仍无逐动作可用性投影。读回当前事实不足以归因本次动作。#221 migration 049 允许原确认事实与 Goal NEEDS_REVIEW 并存。后端 Owner 合入及独立审计回执 https://github.com/pyxm1618/xiaoshuyin/pull/179#issuecomment-7276402751。 当前合同同步已完成。后端 PostgreSQL 18 的 app.inject 已验证 GET、结构化依赖项更正和精确确认；dispute 和错误版本仅有 service 实跑。FE-005 缺获准目标 HTTPS、实际身份会话、适用权限与同案完整链。见 https://github.com/pyxm1618/xiaoshuyin/actions/runs/46559684334/job/142343969531。",
+      "restart": "用已合入源码及当前合同锁定获准的真实隔离部署和同案，按批准范围验证新披露语义。涉及新增正式语义或合同的范围另走上游批准与适用同步。隔离验证 reader/actor/Case、具体服务端命令校验和拒绝、Consent 撤回、来源及异议信息可见性、同账号跨设备、冲突及允许的原请求重放。批准体验若要求预判动作资格，才需正式资格投影；需要声称本次手势成功时才需归因证据。"
     },
     {
       "finding": "F03",
@@ -40,13 +40,13 @@
     {
       "finding": "F04",
       "state": "BLOCKED",
-      "evidence": "FE-001 A 批合入，T021 普通 HTTP/生命周期已通过，T023 首块之后同一请求真实微信切网待证。FE-002 T007 限 Owner 本人和合成资料在隔离部署 62f74170b5fbac88d9d83c7b4ce4402cbafd64d0 验证了两次新鲜微信 code 真实交换、同一 Account/Person 复用、真机带会话 GET /api/v1/me 200 及匿名 401。完整 T007 仍待 FE-002 验证既有受邀 Person 的真实认证、双确认和邀请与普通路径隔离。G02/G04 为 PENDING、T008 为 BLOCKED。FE-005 当前家庭管理者、用途/受众授权以及 FE-003 当前主案与 FE-004 同案正式 PRESENT 仍待本线获准并实测。T007 Owner 授权 https://github.com/pyxm1618/xiaoshuyin-frontend/pull/30#issuecomment-7267878206，后端复核 https://github.com/pyxm1618/xiaoshuyin-frontend/pull/30#issuecomment-7268648188。FE-004 Draft #34 3444808d2334c0017b3ec09dd1eb1ab7690784da 已核对同案标识、有效会话及 FE-005 重读的设计交接。W1/W2/R1 已定；W3 同源/版本、R2 资格和实际路径待证，#97 仅覆盖有限 INSUFFICIENT 恢复。缺公开 U06 run 和流式恢复合同。 已合入的 #177 独立迁移和 API 角色隔离属于配置证据；FE-005 目标实例、已应用迁移及同案授权仍未验证。",
+      "evidence": "FE-001 A 批合入，T021 普通 HTTP/生命周期已通过，T023 已在 FE-001 #45 通过同一请求首块后真实微信切网，证据范围仅 FE-001。FE-002 T007 限 Owner 本人和合成资料在隔离部署 62f74170b5fbac88d9d83c7b4ce4402cbafd64d0 验证了两次新鲜微信 code 真实交换、同一 Account/Person 复用、真机带会话 GET /api/v1/me 200 及匿名 401。完整 T007 仍待 FE-002 验证既有受邀 Person 的真实认证、双确认和邀请与普通路径隔离。G02/G04 为 PENDING、T008 为 BLOCKED。FE-005 当前家庭管理者、用途/受众授权以及 FE-003 当前主案与 FE-004 同案正式 PRESENT 仍待本线获准并实测。T007 Owner 授权 https://github.com/pyxm1618/xiaoshuyin-frontend/pull/30#issuecomment-7267878206，后端复核 https://github.com/pyxm1618/xiaoshuyin-frontend/pull/30#issuecomment-7268648188。FE-004 Draft #34 3444808d2334c0017b3ec09dd1eb1ab7690784da 已核对同案标识、有效会话及 FE-005 重读的设计交接。W1/W2/R1 已定；W3 同源/版本、R2 资格和实际路径待证，#97 仅覆盖有限 INSUFFICIENT 恢复。缺公开 U06 run 和流式恢复合同。 已合入的 #177 独立迁移和 API 角色隔离属于配置证据；FE-005 目标实例、已应用迁移及同案授权仍未验证。",
       "restart": "用准确前端构建提交、后端部署 SHA、匹配生成合同及获准合成家庭绑定实际证据，从 FE-004 正常入口验证同案当前身份/用途/受众、正式 PRESENT 及答完/A2003、空、旧版及失权负例。已有获准且版本可核的正式 PRESENT 样本时，U06 四项合同验证可独立执行；当前所需安全、授权和部署条件仍待证。获准范围依赖流时，另验证实际 U06 run、终态、服务恢复和真机；获准分段时明确延后。"
     },
     {
       "finding": "F05",
       "state": "BLOCKED",
-      "evidence": "前端 main 001db562402766d64e50f3e0dd97d8d3ac706c2c 的登记无 FE-005，app.json 仍属 FE-001。#41 合入前，同一 head fa240682630145e34739c3394ad28d6d6bf41e 的独立 Audit 2 已通过。#41 只接入发现的 FE-004 测试。FE-005 归属、测试入口、已合入的冻结方案、正式 Audit 1 准入与 Owner 开发许可均待证。",
+      "evidence": "前端 main 61818365ea3dd3a59913f2c783f1be33714cdc8f 的登记无 FE-005，app.json 仍属 FE-001。#41 合入前，同一 head fa240682630145e34739c3394ad28d6d6bf41e 的独立 Audit 2 已通过。#41 只接入发现的 FE-004 测试。FE-005 归属、测试入口、已合入的冻结方案、正式 Audit 1 准入与 Owner 开发许可均待证。",
       "restart": "在正式开发前按治理登记精确路径并协调共享入口、落实 Vitest CI 接入、重冻结五份工件、完成有效 Audit 1 并先合入规划，取得 Owner 开发授权。独立项可以并行推进，避免将无关 PR 当作前置。"
     },
     {
