@@ -8,7 +8,7 @@
 
 从 FE-003 的合法只读入口接住家长首次困扰（已知数字使用问题或尚不清楚），承接或原子建立当前主案、正式提交首份陈述，并在服务端许可后进入评估。让家长逐步说清设备使用及其现实影响，能停下来，回来时知道哪些情况已记录、现在可以做什么。评估向家长说明本次已能得出的分流和仍不确定的事项。团队须先确认正式入口、内容来源、恢复方式和体验稿，才能验收相应分支。
 
-前端核对 Main `58673994553734e291df5c054510aa30ce2fd6c4`（#38 已合入），后端 Main `d9c8e083c0bd4443af1297a48911551756b359f6`。九份 imported Authority 与两份生成合同逐路径 Git blob 一致（11/11）；Authority 固定源 `1c5b64012c0b9c5b173d67eabc3acfaae9450f6c`；合同固定源 `41865a496bd2d1106392ca33d13c51880b9ff191`，OpenAPI 3.1.0 / 0.1.0-plan，JSON blob `aa0ace337f09691c3c1a473b283497011f420de7`，TS blob `a9a6dce1747f53260fecd9039c030b332b151bcc`。 [Authority 来源](https://github.com/pyxm1618/xiaoshuyin-frontend/blob/58673994553734e291df5c054510aa30ce2fd6c4/.specify/authority-source.json) · [合同来源及登记 SHA-256](https://github.com/pyxm1618/xiaoshuyin-frontend/blob/58673994553734e291df5c054510aa30ce2fd6c4/.specify/contract-source.json) · [#38](https://github.com/pyxm1618/xiaoshuyin-frontend/pull/38)。本轮通过 GitHub 核对 Git blob，并本地重算两份生成文件的 SHA-256，均与登记摘要一致。实际业务、数据库与目标设备待正式验收。
+本轮仅推进 FE-004。Owner 暂缓正式 UI，优先核验已就绪的正式接口与服务端行为。复用现有粗原型核对家长看到的状态。沿用原型绑定的离线证据，正式体验和视觉验收仍待批准冻结的 Step 4。
 
 延续原《V1前端交互与屏幕状态设计.draft.md》§5.2、§5.10、§6 的渐进提问和真实连续性。[Owner 两项决定](https://github.com/pyxm1618/xiaoshuyin-frontend/pull/33#issuecomment-7267608570) 已明确 FE-003 只读、FE-004 负责 Pre-Case、正式建案/陈述/启动；普通开始有主案即承接，不隐式新增候选。[FE-003 最新交接](https://github.com/pyxm1618/xiaoshuyin-frontend/blob/8c2897d84bb83ce34448ac24ee051e46fd00d8bd/specs/003-fe-current-problem-journey-entry/upstream-request.md)；[W1/W2 正式交接](https://github.com/pyxm1618/xiaoshuyin-frontend/pull/34#issuecomment-7272498311)。FE-002 J01 仍受 G02/G04/AC-17 约束。旧源码链接与设计证据仅说明各自历史/限定范围。
 
@@ -56,7 +56,7 @@ FE-004 交付 U05 的获准首次困扰表达、主案承接或创建、首份�
 
 ## Backend and Contract Dependencies
 
-前端核对 Main `58673994553734e291df5c054510aa30ce2fd6c4`（#38 已合入），后端 Main `d9c8e083c0bd4443af1297a48911551756b359f6`。九份 imported Authority 与两份生成合同逐路径 Git blob 一致（11/11）；Authority 固定源 `1c5b64012c0b9c5b173d67eabc3acfaae9450f6c`；合同固定源 `41865a496bd2d1106392ca33d13c51880b9ff191`，OpenAPI 3.1.0 / 0.1.0-plan，JSON blob `aa0ace337f09691c3c1a473b283497011f420de7`，TS blob `a9a6dce1747f53260fecd9039c030b332b151bcc`。 [Authority 来源](https://github.com/pyxm1618/xiaoshuyin-frontend/blob/58673994553734e291df5c054510aa30ce2fd6c4/.specify/authority-source.json) · [合同来源及登记 SHA-256](https://github.com/pyxm1618/xiaoshuyin-frontend/blob/58673994553734e291df5c054510aa30ce2fd6c4/.specify/contract-source.json) · [#38](https://github.com/pyxm1618/xiaoshuyin-frontend/pull/38)。本轮通过 GitHub 核对 Git blob，并本地重算两份生成文件的 SHA-256，均与登记摘要一致。实际业务、数据库与目标设备待正式验收。
+前端 Main `61818365ea3dd3a59913f2c783f1be33714cdc8f` 已合入 [#44 同源 Authority 与合同同步](https://github.com/pyxm1618/xiaoshuyin-frontend/pull/44)及 [#45 FE-001 T023 真机证据](https://github.com/pyxm1618/xiaoshuyin-frontend/pull/45)。后端核对 Main `34fda08e9a60e7150a3f9172c5ef4cd18f05bc5f`，当前 Authority 与合同固定源均为 `8f65ac7bc2b05d90bc6682af7353fae70d3cba95`。OpenAPI 3.1.0 / 0.1.0-plan，JSON blob `d2aa9f1ccb4407cddf0a09567206c7d98ad0714b`，TS blob `5dbfdad95762c65320e5bcb8a690b95e74cd52e0`。九份 Authority 与两份生成合同严格核验均为 CURRENT。#273 仅改上游 Slice 17 治理。相对 #42 基线，FE-004 的 Assessment 启动、Scene 读取、节点详情与节点答复共享错误枚举新增 `FEASIBILITY_NOT_APPLICABLE`。节点详情成功正文另增必填 `content` 与必填可空 `targetCatalog`；其余成功正文与提交结构保持。 [Authority 来源](https://github.com/pyxm1618/xiaoshuyin-frontend/blob/61818365ea3dd3a59913f2c783f1be33714cdc8f/.specify/authority-source.json) · [合同来源与 SHA-256](https://github.com/pyxm1618/xiaoshuyin-frontend/blob/61818365ea3dd3a59913f2c783f1be33714cdc8f/.specify/contract-source.json) · [最新前端 Main CI](https://github.com/pyxm1618/xiaoshuyin-frontend/actions/runs/46560209813)
 
 W1 #240、W2 #246、证据登记 #248、前端 #38 已合入；R1 已有主案授权读取验证。新增写入与恢复合同见 [W1/W2 正式交接](https://github.com/pyxm1618/xiaoshuyin-frontend/pull/34#issuecomment-7272498311)。此处为 CONTRACT-LISTED；上游测试不等同 FE-004 联调或目标批准。
 
@@ -71,14 +71,14 @@ W1 #240、W2 #246、证据登记 #248、前端 #38 已合入；R1 已有主案�
 [CONTRACT] POST /api/v1/cases/{id}/scene/nodes/{nodeCode}/responses
 [CONTRACT] GET /api/v1/cases/{id}/problem-formulations/current
 
-- `startDigitalUseAssessment` 要目标 Person、当前 Case 版本与幂等键。A1001 启动需正式可追溯的问题陈述。采集和写入已归 FE-004；W3 仍须验证合法 W2 绑定与当前权限，现行旧 carrier 解析不证明 W2 合法前置。GET 复核现有 Scene 或节点，不探测写资格。`currentNode` 是代表节点，须结合当前受众、权限、Case、目标、Scene、服务端可达事实及当次操作条件。`completeDigitalUseSceneNode` 还需节点 revision，生成合同的 `response` 为开放对象，确认可提交的结构须追到实际节点校验。 [生成合同](https://github.com/pyxm1618/xiaoshuyin/blob/41865a496bd2d1106392ca33d13c51880b9ff191/packages/generated/openapi.json) · [Zod](https://github.com/pyxm1618/xiaoshuyin/blob/e6c24f6776b41f201a83e03c047bf88e8c5da8c5/packages/contracts/src/digital-use-assessment-schemas.ts#L102-L169) · [启动前置](https://github.com/pyxm1618/xiaoshuyin/blob/e6c24f6776b41f201a83e03c047bf88e8c5da8c5/apps/server/api/src/services/digital-use-assessment.ts#L479-L494)
+- `startDigitalUseAssessment` 要目标 Person、当前 Case 版本与幂等键。A1001 启动需正式可追溯的问题陈述。采集和写入已归 FE-004；W3 仍须验证合法 W2 绑定与当前权限，现行旧 carrier 解析不证明 W2 合法前置。GET 复核现有 Scene 或节点，不探测写资格。`currentNode` 是代表节点，须结合当前受众、权限、Case、目标、Scene、服务端可达事实及当次操作条件。`completeDigitalUseSceneNode` 还需节点 revision，生成合同的 `response` 为开放对象，确认可提交的结构须追到实际节点校验。 [生成合同](https://github.com/pyxm1618/xiaoshuyin/blob/8f65ac7bc2b05d90bc6682af7353fae70d3cba95/packages/generated/openapi.json) · [Zod](https://github.com/pyxm1618/xiaoshuyin/blob/e6c24f6776b41f201a83e03c047bf88e8c5da8c5/packages/contracts/src/digital-use-assessment-schemas.ts#L102-L169) · [启动前置](https://github.com/pyxm1618/xiaoshuyin/blob/e6c24f6776b41f201a83e03c047bf88e8c5da8c5/apps/server/api/src/services/digital-use-assessment.ts#L479-L494)
 - `recovery` 可承载 `missingRequirements` 与 `correctionTargetNodeCode`。已列出的恢复字段须与同案、当前版本和现场可达节点联验。后端 #97 已支持授权详情读取：当同案当前 `recovery.correctionTargetNodeCode` 指向已完成的 A1001，可尝试读取 A1001 详情，即使它没有出现在常规 `reachableNodes` 中。读到 200 只说明详情可读，仍须单独核实当前挂起恢复条件、获准内容及写入许可。当前合同未给通用的受众级冲突来源正文、草稿保存和通用纠正入口。节点状态、refs 或命令 200 均不足以证明已保存草稿、已完成评估或已有可读理解。 [恢复合同](https://github.com/pyxm1618/xiaoshuyin/blob/dd1e3b8203903f485f7c6362e59d9736026d1f91/packages/contracts/src/digital-use-assessment-schemas.ts#L60-L142) · [后端 #97](https://github.com/pyxm1618/xiaoshuyin/pull/97) · [授权详情读取](https://github.com/pyxm1618/xiaoshuyin/blob/dd1e3b8203903f485f7c6362e59d9736026d1f91/apps/server/api/src/services/digital-use-assessment.ts#L767-L810) · [补答写入守卫](https://github.com/pyxm1618/xiaoshuyin/blob/dd1e3b8203903f485f7c6362e59d9736026d1f91/apps/server/api/src/services/digital-use-node-response.ts#L145-L219)
 
 - 已同步评估启动操作的错误结构包含 `SAFETY_HOLD_BLOCKED`。后端在同案现状为正式 SAFETY_HOLD 时触发该错误，映射 HTTP 409。此处凭当前有效且与本案绑定的正式错误或状态表达抢占，不能用任意 409 推定 Safety。迟到的优先事实通过 01003 的 BLOCKED 节点状态和 `01002_PRIORITY_ROUTE_STALE_AT_01003` 原因返回，是独立的分流恢复状态。 [启动判定](https://github.com/pyxm1618/xiaoshuyin/blob/dd1e3b8203903f485f7c6362e59d9736026d1f91/apps/server/api/src/services/digital-use-assessment.ts#L119-L133) · [错误结构](https://github.com/pyxm1618/xiaoshuyin/blob/dd1e3b8203903f485f7c6362e59d9736026d1f91/packages/contracts/src/digital-use-assessment-schemas.ts#L179-L190) · [状态映射](https://github.com/pyxm1618/xiaoshuyin/blob/dd1e3b8203903f485f7c6362e59d9736026d1f91/apps/server/api/src/plugins/error-handler.ts#L35-L47) · [迟到 F 的实际分流](https://github.com/pyxm1618/xiaoshuyin/blob/dd1e3b8203903f485f7c6362e59d9736026d1f91/apps/server/api/src/services/digital-use-node-semantics.ts#L522-L534)
 
 [CONTRACT] GAP: T01 — Owner 职责及 W1/W2、R1 已关闭。FE-002 G02/G04/AC-17、J01、W3 合法陈述与 A1001 同源绑定、R2 正向入口/继续资格及可公开等待事实仍缺。不能以阶段、回执、代表节点推定资格。
-[CONTRACT] GAP: T02 — A1001、01002、01003 的批准题面、选项、来源、适用范围、有效版本及逐节点提交/内容版本合同未齐。#164 OPEN，明确三题内容不可用；#185 亦未补齐。无内容或合法许可时保持不可用。
-[CONTRACT] GAP: T03 — #97 限域 A1001 恢复、#162 证据冲突组不可变约束和 #179 适用场景更正及理解来源核验已合入。12 月 1 日 Owner 已裁决 R03-B，信息不足回到获准的真实证据采集或更正，补充后重新判断。合法获得评估结果后保留家长选择。#159 仍 OPEN，目标环境中家长获准可见的缺项和冲突来源、当前合法纠正/写入资格及同案保存回读仍待交付。 [Owner 正式裁决](https://github.com/pyxm1618/xiaoshuyin/pull/159#issuecomment-7295970848)
+[CONTRACT] GAP: T02 — [#164](https://github.com/pyxm1618/xiaoshuyin/pull/164) 已合入并由 [#44](https://github.com/pyxm1618/xiaoshuyin-frontend/pull/44) 同步。节点详情 200 的 `content` 必填，`targetCatalog` 必填可空。A1001、01002、01003 在当前注册表明确 `UNAVAILABLE`，缺 `PROFESSIONAL_APPROVED_CONTENT` 和 `APPROVED_CONTENT_VERSION`。GET 可读不授予当前提交、补答、转介或启动资格。后端与专业负责人仍须交付三题获批题面、选项、来源、适用范围、有效版本及逐节点提交/内容版本绑定。
+[CONTRACT] GAP: T03 — #97 已交付限域 A1001 恢复，#162 交付证据冲突组不可变约束，#179 交付适用场景更正及理解来源核验。#159 已合入，R03-B 明确资料不足回获准的真实采集或更正，补充后基于新的权威事实重新判断。有效评估结果成立前不能进 outcome-only 页面。合法取得 A2001/A2002 后，可在服务端开放且接受家长明确选择时继续同一问题。目标环境中仍待核验家长获准可见的缺项和冲突来源、当前合法纠正及写入资格、同案保存回读。 [正式 R03-B](https://github.com/pyxm1618/xiaoshuyin/blob/34fda08e9a60e7150a3f9172c5ef4cd18f05bc5f/Docs/V1产品需求.md#L5229-L5233) · [#159 合入验收](https://github.com/pyxm1618/xiaoshuyin/pull/159#issuecomment-7296805741)
 [CONTRACT] GAP: T04 — 正常及优先分流按实际服务端事实，公开依据、真实可用支持与出口仍待对应能力。01004 冻结披露已存在，#185 尚未合入；是否将其正式决策写入与 A2003 后续采集纳入 FE-004 仍待范围裁决。01000 工具单独需专业批准；Safety 与优先分流分开。
 [CONTRACT] GAP: T05 — 同案、正式 PRESENT 且当前受众获准后向 FE-005 交接的责任边界已确认。#179 已合入当前理解读取及重放的来源可见性与依赖授权核验，服务端集成测试已验证合成同案 PRESENTED 和私密来源隐藏。仍须在目标环境联验当前受众与用途许可、同案可见版本、来源失效/撤权及回访时旧正文退出。确定性 PRESENT 不以 AI streaming 为前置；只在正式范围依赖流式生成时跟踪该合同。
 
@@ -111,7 +111,7 @@ W1 #240、W2 #246、证据登记 #248、前端 #38 已合入；R1 已有主案�
 | W3 开始/继续 | startDigitalUseAssessment 需服务端认可合法陈述、当前目标 Person、Case 版本、权限/合规/Safety 及明确主动操作；W3 尚缺 W2 合法陈述与 A1001 同源绑定及正式错误/资格。返回 Scene 后只用服务端给出的获准首节点；已启动则只读核验。读到 200 或 W2 回执不等于写资格。R2 等待原因未公开时只陈述确知状态。 |
 | 失效/离开 | 主体/会话/家庭/案/目标/版本/权限变化及迟到响应，清理旧受众投影与敏感临时输入，重读，不泄露旧案。无真实回读或保存证明只说不能确认；回访不自动重发 W1/W2/W3；导航不改变 Case、Safety 或 Consent。 |
 
-来源：[Owner 两项决定](https://github.com/pyxm1618/xiaoshuyin-frontend/pull/33#issuecomment-7267608570) · [W1/W2 正式交接](https://github.com/pyxm1618/xiaoshuyin-frontend/pull/34#issuecomment-7272498311) · [生成类型](https://github.com/pyxm1618/xiaoshuyin-frontend/blob/58673994553734e291df5c054510aa30ce2fd6c4/packages/generated/openapi.d.ts) · [当前 A1001 carrier](https://github.com/pyxm1618/xiaoshuyin/blob/d9c8e083c0bd4443af1297a48911551756b359f6/apps/server/api/src/services/digital-use-assessment.ts#L479-L494)。
+来源：[Owner 两项决定](https://github.com/pyxm1618/xiaoshuyin-frontend/pull/33#issuecomment-7267608570) · [W1/W2 正式交接](https://github.com/pyxm1618/xiaoshuyin-frontend/pull/34#issuecomment-7272498311) · [生成类型](https://github.com/pyxm1618/xiaoshuyin-frontend/blob/61818365ea3dd3a59913f2c783f1be33714cdc8f/packages/generated/openapi.d.ts) · [当前 A1001 carrier](https://github.com/pyxm1618/xiaoshuyin/blob/34fda08e9a60e7150a3f9172c5ef4cd18f05bc5f/apps/server/api/src/services/digital-use-assessment.ts#L540-L555)。
 
 ## Non-goals
 
@@ -194,6 +194,12 @@ W3/R2 未确认时给进展和日后重查出口。未来 W3 主动开始与已�
 | AC-11 → FR-01/03/06 | 空案、非法/未知首陈述、目标未知/不适用、无权、合规/Safety、非主案、旧版本拒绝启动；W3 交付后验合法 W2 carrier 与 A1001 inputRefs 同源，主动启动一次，服务端返回首节点。开页/刷新/重查/已启动恢复零写；R2 只消费已授权等待事实。W1/W2 回执、phase、currentNode、可读节点不代替资格。 |
 
 ## Acceptance Evidence
+
+### 本轮接口验证范围
+
+四段独立取证，依次核验首次表达的 W1/W2、现有 Assessment 启动与拒绝、合法补答重算、服务端分流。在 [规划准备的验收矩阵](planning-readiness.md#本轮无正式-ui-的四段接口验收) 逐段登记既有证据、本轮可复验断言及尚待条件。当前上游主线的合成隔离 PostgreSQL 和 HTTP 测试可复用。目标环境端到端实测仍需 Owner 明确许可、部署 SHA 和同一合成家庭。 [当前后端主线集成记录](https://github.com/pyxm1618/xiaoshuyin/actions/runs/46559684334/job/142343969531)
+
+已有两份 HTML 可以复看首次表达、补答、分流、回访与退出中的状态。它们使用固定合成场景，未连接接口，不能用选项、页面路径、错误文案或回执演示证明真实资格、写入或分流。正式设计本轮延后。正式页面、仓内测试适配器、家长体验及微信综合验收仍按原准入执行。
 
 ### 本轮连续演练的离线证据
 
