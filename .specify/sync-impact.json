@@ -12,7 +12,8 @@
       "changedSpecArtifacts": [
         "specs/001-fe-wechat-runtime-transport/analyze.md",
         "specs/001-fe-wechat-runtime-transport/plan.md",
-        "specs/001-fe-wechat-runtime-transport/spec.md"
+        "specs/001-fe-wechat-runtime-transport/spec.md",
+        "specs/001-fe-wechat-runtime-transport/audit1.json"
       ]
     }
   }
