@@ -2,17 +2,18 @@
   "feature": "001-fe-wechat-runtime-transport",
   "role": "Plan AI 2",
   "decision": "PASS",
-  "evidence": "2026-11-30 独立 Plan AI 2 有限只读复核 Git 树 fdfe3fcee549a9f4a3e0c48895f58439715d84c2，前端基线 001db562402766d64e50f3e0dd97d8d3ac706c2c、后端源 465008fb118fe07a740733dced3321cbc9b764d9。58 项合同声明逐项吻合，计划权限、旧 operation 和传递依赖一致。当前 24 项任务原件保持 23 项已勾选、T023 待真机。锁定工具链中独立受控探针 8/8。最终候选另需完整工程验证、正式 CI 和独立 Audit 2。",
+  "evidence": "2026-12-01 独立 Plan AI 2（GPT-6.2-Sol / Medium）对 6ce362fdc3241b2e96b8cf5a85573ba844f5efac 的五份冻结规划及源快照审计 PASS。独立核对上游实际 9 份 Authority、2 份生成合同，基线引用与 §18.4 保持，正式 OpenAPI、生成类型与 Spec operation 对齐，派生索引字节一致，定向 Transport 35 项与 TypeScript 通过。台账 23 完成、T023 待验、拒绝和未知均为 0。",
   "artifacts": {
-    "spec.md": "343ba62ee2e225e7b75651221f282f5cb88b6d51d0eb15db6a4fd2ae49decad8",
-    "plan.md": "975066ff427bcb175c409ae6fb224b19e2bc4ee22f2346d1752f7db0df62763f",
+    "spec.md": "88cdef9955c29949e55267c0653ee01e71f4107ad9ece60121ec1732bdcc4b78",
+    "plan.md": "86fc0aebdf5b52fe0ad89d7ee5d922917e686932b7f9d8a5ab7d4241bc03d656",
     "checklist.md": "a4c8c6b09bcc697e582eead2de3a70408f61322d97e5d88c1571b352aa548249",
     "tasks.md": "b00aed227a3967fe5a96bf7972f02d564d39ee783607c2444dfc1a7d077bf5ac",
-    "analyze.md": "3d294ec05de80fcb19834ea3e19716b97502e444f21d4c32246d1126eabb1e84"
+    "analyze.md": "582e7416482dfdea5c6fc3375f6973b2452b5dfa8fdf9a5264c7f1166be7eda1"
   },
+  "authorityImpact": "09e54f326cb34929b836b8d517835afd6af8a237ff8afe253318a20aae994ade",
   "semanticAssessment": {
     "businessSemantics": "NONE",
-    "rationale": "本轮镜像后端拥有的只读目录合同及空数组源修复，通用 Transport 执行现有结构校验。目录、权限、资格及消费交互由各业务切片按正式来源落地。",
-    "evidence": "独立核对公开生成件与 GitHub blob、五份规划摘要、允许范围、索引再生、计数和三种可用性正反例。既有业务与历史任务依基线保留。"
+    "rationale": "FE-001 同步工作只镜像上游正式事实并再生通用传输 metadata。无新增业务调用、UI、路由、权限、凭证或持久状态。业务切片保留缺口评估和真实消费验收。",
+    "evidence": "独立检查目标树、上游原始文件、合同操作与派生索引，确认变化限于已登记工程范围，冻结任务与 T023 条款保持。"
   }
 }

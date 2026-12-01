@@ -221,13 +221,18 @@ function validateSync(root, base, changed, authorityPaths) {
 
 function validateContractIndexScope(root, base, changed, kinds, owners) {
   const syncFiles = [...PATHS.contract, manifestPath('contract'), syncImpactPath, contractIndexPath, contractCountTestPath];
+  if (kinds.includes('authority')) {
+    const { authority, contract } = readJson(root, syncImpactPath).snapshots;
+    check(authority.next === contract.next, 'Paired Authority and contract sync requires the same upstream source commit');
+    syncFiles.push(...authority.files, manifestPath('authority'), authorityImpactPath);
+  }
   const downstream = changed.filter((path) => !syncFiles.includes(path));
-  check(sameSet(kinds, ['contract']) && downstream.every((path) => {
+  check(downstream.every((path) => {
     const [directory, feature, name, ...extra] = path.split('/');
     return directory === 'specs' && owners.includes(feature) &&
       (planningFiles.includes(name) || name === 'audit1.json') &&
       !extra.length && committedMode(root, base, path) === '100644';
-  }), 'Transport index refresh requires contract-only sync scope');
+  }), 'Transport index refresh requires controlled sync scope');
 
   for (const feature of owners) {
     const folder = `specs/${feature}/`;
