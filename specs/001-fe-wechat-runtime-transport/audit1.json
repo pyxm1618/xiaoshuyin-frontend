@@ -2,17 +2,18 @@
   "feature": "001-fe-wechat-runtime-transport",
   "role": "Plan AI 2",
   "decision": "PASS",
-  "evidence": "2026-11-29 独立合同同步规划复核。Frontend main 35869b7883d1f18fd33aa706ec9fcaaf416701f8，Backend main cb77a57b5cba035db5706621d10f1ab8da88d766（#180 和 #181 已合入），Plan AI 1 同步候选 a9f35f4f8dd33917cef65641190bf51b0ee39f07。以 GitHub、同源生成文件与 manifest 核对 Git blob、SHA-256 和版本。上一轮返修规划 Audit 1 保留在基线 Git blob 4774d3418600660612608b3c5d6a10140ede410b。\n\n逐项比对原与新生成合同和最终 Spec，核验 55 paths、56 operations、304 statuses（303 JSON 与唯一 logout 204），响应 schema 的 71 个本地引用及原有约束关键字/格式类别。TypeScript AST 核实 56 个 method/path/operationId 与 304 状态。变更覆盖 service-entry 200/500、登录 401 描述与 500/503、同意记录 200 必填恢复对象与 500、Notice 五项必填严格形状与 500。T016 绑定精确闭包和定向受控回归。T001–T014 的 14 行完成记录与原证据保留，T015–T024 共 10 项仍未勾选。\n\n工作流 frontend-audit1（2c2c9ba4）在三项前置通过后停在人工审查门，以下五个精确摘要记录独立规划 PASS。Node 26.13.0、Bun 1.4.4 下，同步前规划候选 a9f35f4 的 frozen install、远端治理及类型检查通过，应用测试 42/43，唯一失败为旧状态索引与生成合同的等值断言。此阻断须经独立前置治理、官方生成索引及正式六项 CI 收敛，保持严格原断言。证据保存在 ~/Library/Caches/xiaoshuyin-review-20261129/support/sync-a1。正式 CI、独立审核和 Owner 合并须对应最终候选。\n\n新的隔离部署及当前候选仍待设备、GET /me 200/401 和实际切网取证。合成凭证仅可由批准的隔离环境初始化。当前规划复核没有产生正式微信登录、服务开放、用户或真机验收。",
+  "evidence": "2026-12-01 独立 Plan AI 2（GPT-6.2-Sol / Medium）对 6ce362fdc3241b2e96b8cf5a85573ba844f5efac 的五份冻结规划及源快照审计 PASS。独立核对上游实际 9 份 Authority、2 份生成合同，基线引用与 §18.4 保持，正式 OpenAPI、生成类型与 Spec operation 对齐，派生索引字节一致，定向 Transport 35 项与 TypeScript 通过。台账 23 完成、T023 待验、拒绝和未知均为 0。",
   "artifacts": {
-    "spec.md": "efe81ec4e0111ef7533d69636dccbe4c6ee0f41058b9c47157226daebed5c597",
-    "plan.md": "c5dda0274ffd0d5ca85f0250adf4e5158f63c849f160a25ddace41ad9bee5954",
-    "checklist.md": "d73c66ed1bc5bb114df0a9923ba05d7373dceec4ae983badb6072bef2c42d70c",
-    "tasks.md": "af3a00093fe0b3b46bc5987c8bbc0cd6330abffa9d02c35434026af2d6596335",
-    "analyze.md": "646b38bbb230e2492cdb7264f87595df5ec7ae16eb5bc1a3f9a158ce514a210c"
+    "spec.md": "88cdef9955c29949e55267c0653ee01e71f4107ad9ece60121ec1732bdcc4b78",
+    "plan.md": "86fc0aebdf5b52fe0ad89d7ee5d922917e686932b7f9d8a5ab7d4241bc03d656",
+    "checklist.md": "a4c8c6b09bcc697e582eead2de3a70408f61322d97e5d88c1571b352aa548249",
+    "tasks.md": "b00aed227a3967fe5a96bf7972f02d564d39ee783607c2444dfc1a7d077bf5ac",
+    "analyze.md": "582e7416482dfdea5c6fc3375f6973b2452b5dfa8fdf9a5264c7f1166be7eda1"
   },
+  "authorityImpact": "09e54f326cb34929b836b8d517835afd6af8a237ff8afe253318a20aae994ade",
   "semanticAssessment": {
     "businessSemantics": "NONE",
-    "rationale": "镜像正式合同并调整通用生成验证、部署版本条件及 FE-001 的受控断言。新增 operation 或错误响应只拓展通用验证覆盖。实际隔离联调仅 GET /api/v1/me。无新增业务调用、同意管理、服务开通、正式微信登录、授权、家庭数据处理、产品页面、Step 4 或 FE-002 交付。",
-    "evidence": "spec.md 2026-11-29 上游合同同步候选及既有语义评估；plan.md 同步顺序和 T016/T022；analyze.md 独立合同闭包与兼容性复核；.specify/contract-source.json 与 .specify/sync-impact.json；FE-ENGINEERING 及 FE-INTEGRATION 的同源生成和 Freshness 边界。"
+    "rationale": "FE-001 同步工作只镜像上游正式事实并再生通用传输 metadata。无新增业务调用、UI、路由、权限、凭证或持久状态。业务切片保留缺口评估和真实消费验收。",
+    "evidence": "独立检查目标树、上游原始文件、合同操作与派生索引，确认变化限于已登记工程范围，冻结任务与 T023 条款保持。"
   }
 }

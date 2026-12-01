@@ -1,20 +1,41 @@
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { PATHS, isAdditionalAuthority, manifestPath, verifyRemote, verifySnapshot, verifyFreshness } from './upstream.mjs';
 
-import { engineeringApproval, pathClass, planningFiles, renderLegacyContractStatuses, validateAuditAdmission } from './governance-policy.mjs';
+import { engineeringApproval, matchesEvidenceMediaFormat, pathClass, planningFiles, renderLegacyContractStatuses, validateAuditAdmission } from './governance-policy.mjs';
 
 export const REPOSITORY = 'pyxm1618/xiaoshuyin-frontend';
 const contractIndexPath = 'apps/miniprogram/transport/contract-statuses.ts';
+const contractCountTestPath = 'tests/fe-001/transport-contract.test.mjs';
 const contractGeneratorPath = 'tests/fe-001/generate-transport-contract.mjs';
 const syncImpactPath = '.specify/sync-impact.json';
 const ownershipPath = '.specify/implementation-ownership.json';
 const provenancePath = '.specify/task-provenance-registry.json';
 const evidenceFiles = ['.specify/change-binding.json', '.specify/task-evidence.json'];
+const streamFeature = '001-fe-wechat-runtime-transport';
+const streamEvidenceKind = 'evidence-only-t023';
+const streamEvidence = 'tests/evidence/fe-001/correction-2026-11-29/chunk-device.json';
+const streamFixture = 'tests/fe-001/probe-server.mjs';
+const streamRequirement = '18.4 微信小程序 Chunked Streaming Contract';
+const streamArchiveName = 't023-partial.txt';
+const sampledStreamSource = 'apps/miniprogram/probes/chunks/stream.ts';
+const sampledStreamArchive = {
+  sourceHead: '4ecda529bb062fece31c87a1160b4c8fdce5ac0f',
+  before: '36da78fb4977b7195522f4ea37a165857b6b484d700189c6adbc2e170853b060',
+  after: '68c554ab6ac4dd7a74cd62c24cc89bd006e8081cc12c0b50d2ed48d9796a265f',
+};
+const streamCases = {
+  chunked: 'chunked stream', buffered: 'buffered control', cancelled: 'cancel mid-stream',
+  background: 'background switch', disconnected: 'controlled disconnect',
+};
+const streamRequestId = (value) => typeof value === 'string' && /^\d{13}-[1-9]\d*$/.test(value);
+const nativeApp = 'apps/miniprogram/';
+const evidenceMedia = /\.(png|jpg|jpeg|webp|mp4|mov)$/;
+const nonemptyText = (value) => typeof value === 'string' && value.trim().length > 0;
 const authorityImpactPath = '.specify/authority-downstream-impact.json';
 const authorityRefs = (spec) => [...spec.matchAll(/^\[AUTH:([A-Z0-9-]+)\] (.+)$/gm)];
 const unitPath = '.specify/authority-unit-registry.json';
@@ -176,7 +197,8 @@ function validateSync(root, base, changed, authorityPaths) {
   check(kinds.length || !changed.includes(syncImpactPath), 'Sync impact requires a changed upstream snapshot');
   if (!kinds.length) return [];
   check(changed.includes(syncImpactPath) && changed.every((path) => !isImplementation(path) ||
-    (kinds.includes('contract') && path === contractIndexPath)),
+    (kinds.includes('contract') && (path === contractIndexPath ||
+      (path === contractCountTestPath && changed.includes(contractIndexPath))))),
     'Authority/contract changes require a separate controlled sync and impact');
   const impact = readJson(root, syncImpactPath);
   check(impact.repository === REPOSITORY && sameSet(Object.keys(impact.snapshots), kinds), 'Invalid sync impact identity');
@@ -198,14 +220,19 @@ function validateSync(root, base, changed, authorityPaths) {
 }
 
 function validateContractIndexScope(root, base, changed, kinds, owners) {
-  const syncFiles = [...PATHS.contract, manifestPath('contract'), syncImpactPath, contractIndexPath];
+  const syncFiles = [...PATHS.contract, manifestPath('contract'), syncImpactPath, contractIndexPath, contractCountTestPath];
+  if (kinds.includes('authority')) {
+    const { authority, contract } = readJson(root, syncImpactPath).snapshots;
+    check(authority.next === contract.next, 'Paired Authority and contract sync requires the same upstream source commit');
+    syncFiles.push(...authority.files, manifestPath('authority'), authorityImpactPath);
+  }
   const downstream = changed.filter((path) => !syncFiles.includes(path));
-  check(sameSet(kinds, ['contract']) && downstream.every((path) => {
+  check(downstream.every((path) => {
     const [directory, feature, name, ...extra] = path.split('/');
     return directory === 'specs' && owners.includes(feature) &&
       (planningFiles.includes(name) || name === 'audit1.json') &&
       !extra.length && committedMode(root, base, path) === '100644';
-  }), 'Transport index refresh requires contract-only sync scope');
+  }), 'Transport index refresh requires controlled sync scope');
 
   for (const feature of owners) {
     const folder = `specs/${feature}/`;
@@ -224,19 +251,55 @@ function validateContractIndexScope(root, base, changed, kinds, owners) {
   }
 }
 
+function contractCountLiterals(document) {
+  let operationCount = 0;
+  let jsonCount = 0;
+  let contentlessCount = 0;
+  for (const operations of Object.values(document.paths)) {
+    for (const operation of Object.values(operations)) {
+      operationCount += 1;
+      for (const response of Object.values(operation.responses)) {
+        if (response.content === undefined) {
+          contentlessCount += 1;
+        } else {
+          check(sameSet(Object.keys(response.content), ['application/json']),
+            'Transport count test requires application/json or no response content');
+          jsonCount += 1;
+        }
+      }
+    }
+  }
+  return `operationCount: ${operationCount}, jsonCount: ${jsonCount}, contentlessCount: ${contentlessCount},`;
+}
+
+function validateContractCountTest(root, base, baseDocument, candidateDocument) {
+  const baseCounts = contractCountLiterals(baseDocument);
+  const candidateCounts = contractCountLiterals(candidateDocument);
+  // Latin-1 preserves every input byte while replacing the ASCII assertion literals.
+  const before = committedFile(root, base, contractCountTestPath).toString('latin1');
+  const assertion = /^  expect\(\{ operationCount, jsonCount, contentlessCount \}\)\.toEqual\(\{\n    (operationCount: \d+, jsonCount: \d+, contentlessCount: \d+,)\n  \}\);$/gm;
+  const matches = [...before.matchAll(assertion)];
+  check(matches.length === 1 && matches[0][1] === baseCounts, 'Base transport count assertion differs from OpenAPI');
+  const expected = before.replace(assertion, (match) => match.replace(baseCounts, candidateCounts));
+  const after = committedFile(root, 'HEAD', contractCountTestPath);
+  check(after.equals(Buffer.from(expected, 'latin1')), 'Candidate transport count test differs from its count-only OpenAPI update');
+}
+
 async function validateContractIndexSync(root, base, changed, kinds, ownership) {
-  if (!kinds.includes('contract')) return false;
+  if (!kinds.includes('contract')) return [];
   const indexChanged = changed.includes(contractIndexPath);
   const indexInBase = Boolean(committedMode(root, base, contractIndexPath));
-  if (!indexInBase && !indexChanged) return false;
+  if (!indexInBase && !indexChanged) return [];
   const owner = registeredOwner(ownership, contractIndexPath);
   check(indexInBase && owner && ownership.owners[owner].length,
     'Contract sync requires an existing owned transport index in the base');
   if (indexChanged) validateContractIndexScope(root, base, changed, kinds, ownership.owners[owner]);
 
   // The ordinary sync checks read the checkout. Bind those bytes to the exact candidate.
+  const hasCountTest = Boolean(committedMode(root, base, contractCountTestPath));
   const candidatePaths = new Set([
-    ...PATHS.contract, manifestPath('contract'), syncImpactPath, contractIndexPath, ...(indexChanged ? changed : []),
+    ...PATHS.contract, manifestPath('contract'), syncImpactPath, contractIndexPath, ...(hasCountTest ? [contractCountTestPath] : []),
+    ...(indexChanged ? changed : []),
   ]);
   for (const path of candidatePaths) {
     const bytes = committedFile(root, 'HEAD', path);
@@ -273,7 +336,10 @@ async function validateContractIndexSync(root, base, changed, kinds, ownership) 
       rmSync(directory, { recursive: true, force: true });
     }
   }
-  return indexChanged;
+  if (hasCountTest || changed.includes(contractCountTestPath)) {
+    validateContractCountTest(root, base, baseDocument, candidateDocument);
+  }
+  return [contractIndexPath, contractCountTestPath].filter((path) => changed.includes(path));
 }
 
 function validateAuthorityDownstream(root, base, changed) {
@@ -327,11 +393,172 @@ function validateAuthorityDownstream(root, base, changed) {
   }
 }
 
-function validateAcceptanceEvidence(root, record, {base, paths, binding, id}) {
+function exactCheckoutFile(root, revision, path) {
+  const committed = committedFile(root, revision, path);
+  const checkout = join(root, path);
+  check(lstatSync(checkout).isFile() && realpathSync(checkout) === join(realpathSync(root), path) &&
+    committed.equals(readFileSync(checkout)), `T023 checkout differs from ${revision}: ${path}`);
+  return committed;
+}
+
+function exactMediaBlob(root, revision, path) {
+  const checkout = join(root, path);
+  check(committedMode(root, revision, path) === '100644' && lstatSync(checkout).isFile() &&
+    realpathSync(checkout) === join(realpathSync(root), path), `T023 media must be a regular committed file: ${path}`);
+  const blob = git(root, 'rev-parse', `${revision}:${path}`).trim();
+  // Compare the Git blob without returning movie payloads over the subprocess pipe.
+  check(git(root, 'hash-object', '--no-filters', '--', path).trim() === blob,
+    `T023 checkout differs from ${revision}: ${path}`);
+  return blob;
+}
+
+function validateStreamEvidenceScope(root, {base, changed, completed, binding, paths, remote}) {
+  const tasksPath = `specs/${streamFeature}/tasks.md`;
+  const task = completed[0];
+  check(binding.feature === streamFeature && completed.length === 1 && task.feature === streamFeature &&
+    task.id === 'T023' && task.verifyType === 'device' && task.verify === streamEvidence && task.req === streamRequirement,
+    'Evidence-only delivery is limited to the frozen FE-001 T023 device task');
+  check(changed.every((path) => path === tasksPath || evidenceFiles.includes(path) ||
+    (paths.includes(path) && path.startsWith(dirname(streamEvidence) + '/'))), 'T023 evidence-only delivery contains a scope change');
+  check(spawnSync('git', ['merge-base', '--is-ancestor', base, 'HEAD'], {cwd: root}).status === 0,
+    'T023 evidence-only base must be an ancestor of the candidate');
+  if (remote) {
+    // The CI event pins the PR base. Independently reject an event or manual invocation after main advances.
+    const upstreamMain = git(root, 'ls-remote', `https://github.com/${REPOSITORY}.git`, 'refs/heads/main').trim();
+    check(upstreamMain === `${base}\trefs/heads/main`, 'T023 evidence-only base must be current repository main');
+  }
+  const before = committedFile(root, base, tasksPath).toString('utf8');
+  const after = exactCheckoutFile(root, 'HEAD', tasksPath).toString('utf8');
+  const frozen = tasks(before, tasksPath);
+  check(frozen.get('T019')?.complete && !frozen.get('T023')?.complete && frozen.get('T023')?.digest === task.digest &&
+    after === before.replace(/^- \[ \] T023\b/m, '- [x] T023'), 'T023 requires accepted T019 and only the frozen T023 checkbox may change');
+  for (const path of [ownershipPath, provenancePath, unitPath, ...evidenceFiles]) exactCheckoutFile(root, 'HEAD', path);
+  for (const name of [...planningFiles.filter((file) => file !== 'tasks.md'), 'audit1.json']) {
+    exactCheckoutFile(root, base, dirname(tasksPath) + '/' + name);
+  }
+  const archives = git(root, 'ls-tree', '-r', '-z', base, '--', 'tests/evidence/').split('\0').filter(Boolean);
+  const archiveBlobs = new Set(archives.map((entry) => entry.split('\t', 1)[0].split(' ')[2]));
+  for (const path of paths) {
+    check(!committedMode(root, base, path), `T023 evidence must be new: ${path}`);
+    if (evidenceMedia.test(path)) {
+      const blob = exactMediaBlob(root, 'HEAD', path);
+      check(!archiveBlobs.has(blob), `T023 current-run media already exists in baseline archives: ${path}`);
+    } else {
+      exactCheckoutFile(root, 'HEAD', path);
+    }
+  }
+}
+
+function validateStreamBuildInputs(root, base, buildInputs, ownership) {
+  const project = JSON.parse(committedFile(root, base, 'project.config.json'));
+  const relations = project.setting?.packNpmRelationList;
+  check(project.miniprogramRoot === nativeApp && project.compileType === 'miniprogram' &&
+    project.setting?.packNpmManually === true && Array.isArray(relations) && relations.length === 1 &&
+    relations[0]?.packageJsonPath === './package.json' && relations[0]?.miniprogramNpmDistDir === './apps/miniprogram' &&
+    Array.isArray(project.packOptions?.include) && project.packOptions.include.length === 0 &&
+    !committedMode(root, base, 'project.private.config.json'), 'T023 build inputs do not cover this native project configuration');
+  const appTree = git(root, 'ls-tree', '-r', '--name-only', '-z', base, '--', nativeApp).split('\0').filter(Boolean);
+  check(appTree.includes(nativeApp + 'app.json'), 'T023 native app tree is missing app.json');
+  const ownedInputs = [...appTree, 'project.config.json', 'package.json', 'bun.lock', streamFixture];
+  const inputs = [...ownedInputs, '.node-version', 'tsconfig.json', ...PATHS.contract, manifestPath('contract')];
+  check(buildInputs && sameSet(Object.keys(buildInputs), inputs), 'Incomplete T023 build input manifest');
+  for (const path of ownedInputs) {
+    const owner = registeredOwner(ownership, path);
+    check(owner && (path.startsWith(nativeApp) || ownership.owners[owner].includes(streamFeature)),
+      `Unowned T023 build input: ${path}`);
+  }
+  for (const path of inputs) {
+    const current = exactCheckoutFile(root, 'HEAD', path);
+    check(current.equals(committedFile(root, base, path)) && buildInputs[path] === sha256(current),
+      `Stale T023 build input: ${path}`);
+  }
+}
+
+function validateStreamCases(root, base, run, buildInputs) {
+  const fail = (condition) => check(condition, 'Invalid T023 supporting stream case provenance');
+  fail(run.cases && sameSet(Object.keys(run.cases), Object.keys(streamCases)));
+  const seen = new Set([run.requestId]);
+  let archive;
+  if (Object.values(run.cases).some((proof) => proof?.source === 'baseline')) {
+    const proof = run.caseArchive;
+    fail(typeof proof?.path === 'string' && proof.path.startsWith(dirname(streamEvidence) + '/') &&
+      proof.path.endsWith('/' + streamArchiveName) && !proof.path.split('/').includes('..') &&
+      nonemptyText(proof.applicability));
+    const bytes = exactCheckoutFile(root, base, proof.path);
+    archive = JSON.parse(bytes);
+    fail(proof.sha256 === sha256(bytes) && typeof proof.sourceHead === 'string' && /^[a-f0-9]{40}$/.test(proof.sourceHead) &&
+      proof.path.startsWith(`${dirname(streamEvidence)}/candidate-${proof.sourceHead.slice(0, 8)}/`) &&
+      proof.sourceHead === archive.sourceHead && archive.type === 'device' && archive.task === 'T023' &&
+      archive.result === 'PARTIAL' && archive.fixture?.sourceCommit === proof.sourceHead &&
+      archive.fixture.sourceSha256 === buildInputs[streamFixture] && Array.isArray(archive.attempts) && Array.isArray(archive.artifacts) && archive.artifacts.length > 0);
+    check(spawnSync('git', ['merge-base', '--is-ancestor', proof.sourceHead, base], {cwd: root}).status === 0,
+      'T023 supporting source head must be preserved in main history');
+    const earlierInputs = git(root, 'ls-tree', '-r', '--name-only', '-z', proof.sourceHead, '--', nativeApp).split('\0').filter(Boolean);
+    check(sameSet(earlierInputs, Object.keys(buildInputs).filter((path) => path.startsWith(nativeApp))) &&
+      Object.entries(buildInputs).every(([path, hash]) => {
+        const previous = sha256(committedFile(root, proof.sourceHead, path));
+        // Preserve only the known sampling-only delta from the actual archived device build.
+        return previous === hash || (path === sampledStreamSource && proof.sourceHead === sampledStreamArchive.sourceHead &&
+          previous === sampledStreamArchive.before && hash === sampledStreamArchive.after);
+      }), 'T023 supporting cases have incompatible build inputs');
+    for (const artifact of archive.artifacts) {
+      fail(typeof artifact?.file === 'string' && /^[a-zA-Z0-9._-]+$/.test(artifact.file) && evidenceMedia.test(artifact.file));
+      const path = dirname(proof.path) + '/' + artifact.file;
+      exactMediaBlob(root, base, path);
+      fail(sha256(readFileSync(join(root, path))) === artifact.sha256 && matchesEvidenceMediaFormat(join(root, path)));
+    }
+  } else {
+    fail(run.caseArchive === undefined);
+  }
+  for (const [name, label] of Object.entries(streamCases)) {
+    const proof = run.cases[name];
+    fail(proof?.result === 'PASS' && streamRequestId(proof.requestId) && !seen.has(proof.requestId));
+    seen.add(proof.requestId);
+    if (proof.source === 'baseline') {
+      fail(archive.attempts.some((attempt) => Array.isArray(attempt?.results) &&
+        attempt.results.some((item) => item?.name === label && item.requestId === proof.requestId && item.pass === true)));
+    } else {
+      fail(proof.source === 'current');
+    }
+  }
+}
+
+function validateStreamTimeline(run, media) {
+  const fail = (condition) => check(condition, 'Invalid T023 same-request physical-device timeline');
+  fail(run && ['ios', 'android', 'harmonyos'].includes(run.platform) &&
+    ['model', 'os', 'wechat', 'sdk', 'devTools'].every((key) => nonemptyText(run[key])) && run.build === 'clean-preview' &&
+    run.fixture?.source === streamFixture && nonemptyText(run.fixture.identity) && nonemptyText(run.fixture.approval) &&
+    sameSet(run.media, media) && media.length > 0);
+  const {requestId, initialNetwork, firstMs, lastMs, chunkCount, change, terminalMs, terminal,
+    bytes, expectedBytes, payloadMatches, partialMatches, priorChange} = run;
+  const time = (ms) => Number.isSafeInteger(ms) && ms >= 0;
+  const count = (value) => Number.isSafeInteger(value) && value > 0;
+  const networks = ['wifi', '2g', '3g', '4g', '5g', 'none'];
+  fail(streamRequestId(requestId) && networks.includes(initialNetwork) && time(firstMs) && time(lastMs) &&
+    time(terminalMs) && firstMs <= lastMs && lastMs <= terminalMs && count(chunkCount) &&
+    (chunkCount > 1 || firstMs === lastMs) && count(bytes) && count(expectedBytes) && chunkCount <= bytes &&
+    typeof payloadMatches === 'boolean' && typeof partialMatches === 'boolean');
+  fail(change?.requestId === requestId && time(change.atMs) && firstMs < change.atMs && change.atMs < terminalMs &&
+    networks.includes(change.from) && networks.includes(change.to) && change.from !== change.to);
+  fail(priorChange === undefined ? initialNetwork !== 'none' && change.from === initialNetwork :
+    priorChange?.requestId === requestId && priorChange.source === 'wx.onNetworkStatusChange' &&
+    priorChange.from === initialNetwork && priorChange.to === change.from && priorChange.from !== priorChange.to &&
+    time(priorChange.atMs) && priorChange.atMs <= firstMs);
+  fail(change.source === 'wx.onNetworkStatusChange' ? change.sampledFromMs === undefined :
+    change.source === 'wx.getNetworkType' && time(change.sampledFromMs) && firstMs < change.sampledFromMs &&
+    change.sampledFromMs <= change.atMs && change.atMs - change.sampledFromMs <= 500);
+  const complete = terminal?.kind === 'response' && terminal.status === 200 && payloadMatches && !partialMatches &&
+    bytes === expectedBytes && change.atMs < lastMs;
+  const offline = terminal?.kind === 'failure' && terminal.reason === 'offline' && !payloadMatches && partialMatches &&
+    bytes < expectedBytes;
+  fail(complete || offline);
+}
+
+function validateAcceptanceEvidence(root, record, {base, paths, binding, id, taskOnly, ownership}) {
   const fail = (condition) => check(condition, `Invalid or stale acceptance evidence: ${id}`);
-  const text = (value) => typeof value === 'string' && value.trim().length > 0;
+  const text = nonemptyText;
   const candidatePaths = paths.filter((path) => !path.startsWith('tests/evidence/'));
-  fail(record.base === base && record.candidateFiles && candidatePaths.length > 0 &&
+  fail(record.base === base && record.candidateFiles && !Array.isArray(record.candidateFiles) && (taskOnly || candidatePaths.length > 0) &&
     sameSet(Object.keys(record.candidateFiles), candidatePaths) &&
     candidatePaths.every((path) => record.candidateFiles[path] === binding.files[path]));
   const units = readJson(root, unitPath).units;
@@ -344,21 +571,38 @@ function validateAcceptanceEvidence(root, record, {base, paths, binding, id}) {
   fail(text(record.observedAt) && Number.isFinite(Date.parse(record.observedAt)) && text(record.environment));
   fail(Array.isArray(record.operations) && record.operations.length > 0 && record.operations.every((operation) =>
     text(operation.action) && text(operation.expected) && text(operation.actual)));
-  fail(Array.isArray(record.artifacts) && (record.type === 'manual' || record.artifacts.length > 0) &&
-    record.artifacts.every((artifact) => typeof artifact.path === 'string' &&
-      /^tests\/evidence\/[a-zA-Z0-9._/-]+\.(png|jpg|jpeg|webp|mp4|mov|txt|log)$/.test(artifact.path) &&
+  fail(Array.isArray(record.artifacts) &&
+    record.artifacts.every((artifact) => typeof artifact?.path === 'string' &&
+      /^tests\/evidence\/[a-zA-Z0-9._/-]+\.[a-z0-9]+$/.test(artifact.path) &&
+      (evidenceMedia.test(artifact.path) || /\.(txt|log)$/.test(artifact.path)) &&
       !artifact.path.split('/').includes('..') && paths.includes(artifact.path) &&
       artifact.sha256 === binding.files[artifact.path]));
+  const media = record.artifacts.filter(({path}) => evidenceMedia.test(path));
+  check(record.type === 'manual' || media.length > 0,
+    `Invalid or stale acceptance evidence: ${id} ${record.type} verification requires an image or video artifact`);
+  for (const {path} of media) {
+    check(matchesEvidenceMediaFormat(join(root, path)),
+      `Invalid or stale acceptance evidence: ${id} ${path} does not match the declared media format`);
+  }
   fail(Array.isArray(record.defects) && record.defects.every((defect) => text(defect.description) &&
     typeof defect.blocking === 'boolean' && !defect.blocking));
   fail(Array.isArray(record.unverified) && record.unverified.length === 0);
+  if (taskOnly) {
+    fail(record.design.some(({unit, selector}) => unit === 'V1-TECHNICAL' && selector === streamRequirement));
+    const designPaths = record.design.map(({unit}) => units.find(({id}) => id === unit).path);
+    for (const path of designPaths) exactCheckoutFile(root, base, path);
+    fail(sameSet(record.artifacts.map(({path}) => path), paths.filter((path) => path !== streamEvidence)));
+    validateStreamBuildInputs(root, base, record.buildInputs, ownership);
+    validateStreamTimeline(record.deviceRun, media.map(({path}) => path));
+    validateStreamCases(root, base, record.deviceRun, record.buildInputs);
+  }
   // These are provenance/coverage checks. Independent Audit 2 judges actual media,
   // operations and experience against Exact Head; JSON cannot establish reality.
 }
 
-function validateDelivery(root, base, changed, features, ownership, refreshedContractIndex) {
+function validateDelivery(root, base, changed, features, ownership, validatedSyncPaths, remote) {
   const implementation = changed.filter((path) => isImplementation(path) &&
-    !(refreshedContractIndex && path === contractIndexPath));
+    !validatedSyncPaths.includes(path));
   const [bindingPath, evidencePath] = evidenceFiles;
   for (const path of changed.filter((path) => /^specs\/.*\/(spec|plan|tasks)\.md$/.test(path))) {
     check(existsSync(join(root, path)), `Removed governed Spec artifact: ${path}`);
@@ -397,7 +641,9 @@ function validateDelivery(root, base, changed, features, ownership, refreshedCon
   const protectedPaths = changed.filter((path) => !isImplementation(path) && !evidenceFiles.includes(path));
   check(protectedPaths.every((path) => path === featurePath + 'tasks.md'),
     'Implementation cannot change frozen Spec, plan, governance, CI or unrelated files');
-  check(binding.kind === (paths.some((path) => pathClass(path) === 'shared') ? 'shared-engineering' : 'implementation'), 'Invalid Change Binding kind');
+  const taskOnly = binding.kind === streamEvidenceKind;
+  if (taskOnly) validateStreamEvidenceScope(root, {base, changed, completed, binding, paths, remote});
+  check(taskOnly || binding.kind === (paths.some((path) => pathClass(path) === 'shared') ? 'shared-engineering' : 'implementation'), 'Invalid Change Binding kind');
   for (const path of paths) {
     const owner = registeredOwner(ownership, path);
     check(owner && ownership.owners[owner].includes(binding.feature), `Unauthorized implementation path: ${path}`);
@@ -426,7 +672,7 @@ function validateDelivery(root, base, changed, features, ownership, refreshedCon
         check(typeof verification.version === 'string' && verification.version.trim(),
           `Invalid verification evidence version: ${id}`);
       }
-      validateAcceptanceEvidence(root, verification, {base, paths, binding, id});
+      validateAcceptanceEvidence(root, verification, {base, paths, binding, id, taskOnly, ownership});
     }
     for (const path of proof.files) evidencedPaths.add(path);
   }
@@ -574,7 +820,7 @@ export async function validateGovernance(root, { base, repository, remote = fals
       }
       const sync = validateSync(root, base, changed, authorityPaths);
       const baseOwnership = JSON.parse(git(root, 'show', `${base}:${ownershipPath}`));
-      const refreshedContractIndex = await validateContractIndexSync(root, base, changed, sync, baseOwnership);
+      const validatedSyncPaths = await validateContractIndexSync(root, base, changed, sync, baseOwnership);
       validateAuthorityDownstream(root, base, changed);
       if (remote) {
         await Promise.all(sync.map((kind) => verifyRemote(kind === 'authority' ? authority : contract, kind)));
@@ -582,7 +828,7 @@ export async function validateGovernance(root, { base, repository, remote = fals
           await verifyPairFreshness();
         }
       }
-      validateDelivery(root, base, changed, features, baseOwnership, refreshedContractIndex);
+      validateDelivery(root, base, changed, features, baseOwnership, validatedSyncPaths, remote);
     }
   }
   if (remote && !base) {

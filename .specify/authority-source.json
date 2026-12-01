@@ -1,19 +1,19 @@
 {
   "sourceRepository": "pyxm1618/xiaoshuyin",
-  "sourceCommit": "1c5b64012c0b9c5b173d67eabc3acfaae9450f6c",
+  "sourceCommit": "8f65ac7bc2b05d90bc6682af7353fae70d3cba95",
   "files": [
     {
       "sourcePath": "Docs/V1产品需求.md",
-      "sourceBlob": "379cb8cfb377924cd21ccfe55baa5aecdf207f5e",
+      "sourceBlob": "139cbe39153fcc5303b46a9d0f2b77e37a547030",
       "destinationPath": "Docs/V1产品需求.md",
-      "sha256": "49da7b153d4ce85839dfa08ea526936457ba4d0ef6005a608a7276c6ee050cc4",
+      "sha256": "8b96c28bbf109d763aadfec5f235754e147dee6ac1cb5e29144f038db5a998cf",
       "classification": "upstream-authority"
     },
     {
       "sourcePath": "Docs/V1技术设计.md",
-      "sourceBlob": "2885694c1833c9643797c0947a1b7e581ae2fb05",
+      "sourceBlob": "f84ed89710bf040500f520e5b6e82362c2cd5a26",
       "destinationPath": "Docs/V1技术设计.md",
-      "sha256": "c9fac42ec05d1d155e3837c314dabcb59dff26ba5b00d02555fd8a64e20447c9",
+      "sha256": "4043f7407efd7b11fc3de9611a22d6f65b0fbb780eafddcadbeb67434e230041",
       "classification": "upstream-authority"
     },
     {

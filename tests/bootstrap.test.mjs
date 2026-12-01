@@ -25,6 +25,9 @@ import { verifyApplicationTests } from '../scripts/verify-all.mjs';
 const digest = (bytes) => createHash('sha256').update(bytes).digest('hex');
 const feature = '001-fe-fixture';
 const folder = `specs/${feature}`;
+const fe001Feature = '001-fe-wechat-runtime-transport';
+const t023Verification = 'tests/evidence/fe-001/correction-2026-11-29/chunk-device.json';
+const chunkSelector = '18.4 微信小程序 Chunked Streaming Contract';
 const ownership = '.specify/implementation-ownership.json';
 const testPath = 'tests/slice-fixture.test.mjs';
 const applicationPath = 'apps/miniprogram/fixture.ts';
@@ -35,6 +38,64 @@ const technicalAuthority = 'Docs/V1技术设计.md';
 const engineeringAuthority = 'Docs/frontend/engineering/V1前端工程技术设计.md';
 const gitBlob = (bytes) => createHash('sha1').update(`blob ${bytes.length}\0`).update(bytes).digest('hex');
 const taskLine = `T001 Exercised declaration [REQ:V1-C36] [VERIFY:test:${testPath}]`;
+// Generated 1×1 PNG for file-binding validation only.
+const fixtureImage = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNgYGAAAAAEAAH2FzhVAAAAAElFTkSuQmCC', 'base64');
+// Generated single black frame for MP4 binding validation only.
+const fixtureVideo = Buffer.from([
+  'AAAAHGZ0eXBpc29tAAACAGlzb21pc28ybXA0MQAAAAhmcmVlAAAAGW1kYXQAAAGzABAHAAABthYFGCPbfgAAAwttb292AAAAbG12',
+  'aGQAAAAAAAAAAAAAAAAAAAPoAAAD6AABAAABAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAEAAAAAA',
+  'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAAACWnRyYWsAAABcdGtoZAAAAAMAAAAAAAAAAAAAAAEAAAAAAAAD6AAAAAAAAAAA',
+  'AAAAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAEAAAAAAEAAAABAAAAAAACRlZHRzAAAAHGVsc3QAAAAAAAAA',
+  'AQAAA+gAAAAAAAEAAAAAAdJtZGlhAAAAIG1kaGQAAAAAAAAAAAAAAAAAAEAAAABAAFXEAAAAAAAtaGRscgAAAAAAAAAAdmlkZQAA',
+  'AAAAAAAAAAAAAFZpZGVvSGFuZGxlcgAAAAF9bWluZgAAABR2bWhkAAAAAQAAAAAAAAAAAAAAJGRpbmYAAAAcZHJlZgAAAAAAAAAB',
+  'AAAADHVybCAAAAABAAABPXN0YmwAAADZc3RzZAAAAAAAAAABAAAAyW1wNHYAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAAAEAAQAEgA',
+  'AABIAAAAAAAAAAEKTGF2YyBtcGVnNAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAY//8AAABPZXNkcwAAAAADgICAPgABAASAgIAwIBEA',
+  'AAAAAw1AAAAAiAWAgIAeAAABsAEAAAG1iRMAAAEAAAABIADEjYgADQCEAhRjBoCAgAECAAAAEHBhc3AAAAABAAAAAQAAABRidHJ0',
+  'AAAAAAADDUAAAACIAAAAGHN0dHMAAAAAAAAAAQAAAAEAAEAAAAAAHHN0c2MAAAAAAAAAAQAAAAEAAAABAAAAAQAAABRzdHN6AAAA',
+  'AAAAABEAAAABAAAAFHN0Y28AAAAAAAAAAQAAACwAAAA9dWR0YQAAADVtZXRhAAAAAAAAACFoZGxyAAAAAAAAAABtZGlyYXBwbAAA',
+  'AAAAAAAAAAAAAAhpbHN0',
+].join(''), 'base64');
+
+// Generated images and QuickTime black frame for format recognition only.
+const fixtureJpeg = Buffer.from([
+  '/9j/4AAQSkZJRgABAgAAAQABAAD//gAPTGF2YzYzLjEuMTAxAP/bAEMACAQEBAQEBQUFBQUFBgYGBgYGBgYGBgYGBgcHBwgICAc',
+  'HBwYGBwcICAgICQkJCAgICAkJCgoKDAwLCw4ODhERFP/EAEsAAQEAAAAAAAAAAAAAAAAAAAAIAQEAAAAAAAAAAAAAAAAAAAAAEA',
+  'EAAAAAAAAAAAAAAAAAAAAAEQEAAAAAAAAAAAAAAAAAAAAA/8AAEQgAEAAQAwEiAAIRAAMRAP/aAAwDAQACEQMRAD8An8AH/9k=',
+].join(''), 'base64');
+const fixtureWebp = Buffer.from([
+  'UklGRhoAAABXRUJQVlA4TA4AAAAvAAAAAAcQEf0PRET/Aw==',
+].join(''), 'base64');
+const fixtureMov = Buffer.from([
+  'AAAAFGZ0eXBxdCAgAAACAHF0ICAAAAAId2lkZQAAABptZGF0AAABswAQBwAAAbYQYFGCPbfvAAADFm1vb3YAAABsbXZoZAAAAAA',
+  'AAAAAAAAAAAAAA+gAAAAoAAEAAAEAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAA',
+  'AAAAAAAAAAAAAAAAAAAAAAAAAAAAIAAAKCdHJhawAAAFx0a2hkAAAAAwAAAAAAAAAAAAAAAQAAAAAAAAAoAAAAAAAAAAAAAAAAA',
+  'AAAAAABAAAAAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAAAAQAAAAAAQAAAAEAAAAAAAJGVkdHMAAAAcZWxzdAAAAAAAAAABAAAA',
+  'KAAAAAAAAQAAAAAB+m1kaWEAAAAgbWRoZAAAAAAAAAAAAAAAAAAAMgAAAAIAf/8AAAAAAC1oZGxyAAAAAG1obHJ2aWRlAAAAAAA',
+  'AAAAAAAAADFZpZGVvSGFuZGxlcgAAAaVtaW5mAAAAFHZtaGQAAAABAAAAAAAAAAAAAAAsaGRscgAAAABkaGxydXJsIAAAAAAAAA',
+  'AAAAAAAAtEYXRhSGFuZGxlcgAAACRkaW5mAAAAHGRyZWYAAAAAAAAAAQAAAAx1cmwgAAAAAQAAATlzdGJsAAAA1XN0c2QAAAAAA',
+  'AAAAQAAAMVtcDR2AAAAAAAAAAEAAAAARkZNUAAAAgAAAAIAABAAEABIAAAASAAAAAAAAAABEkxhdmM2My4xLjEwMSBtcGVnNAAA',
+  'AAAAAAAAAAAAAAAAGP//AAAAX2VzZHMAAAAAA4CAgE4AAQAEgICAQCARAAAAAAMNQAAADhAFgICALgAAAbABAAABtYkTAAABAAA',
+  'AASAAxI2IAM0AhAIUYwAAAbJMYXZjNjMuMS4xMDEGgICAAQIAAAAQcGFzcAAAAAEAAAABAAAAGHN0dHMAAAAAAAAAAQAAAAEAAA',
+  'IAAAAAHHN0c2MAAAAAAAAAAQAAAAEAAAABAAAAAQAAABRzdHN6AAAAAAAAABIAAAABAAAAFHN0Y28AAAAAAAAAAQAAACQAAAAgd',
+  'WR0YQAAABipc3dyAAxVxExhdmY2My4xLjEwMQ==',
+].join(''), 'base64');
+const fixtureFragmentedMp4 = Buffer.from([
+  'AAAAHGZ0eXBpc281AAACAGlzbzVpc282bXA0MQAAAyttb292AAAAbG12aGQAAAAAAAAAAAAAAAAAAAPoAAAAAAABAAABAAAA',
+  'AAAAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAC',
+  'AAACLnRyYWsAAABcdGtoZAAAAAMAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAAAA',
+  'AAEAAAAAAAAAAAAAAAAAAEAAAAAAEAAAABAAAAAAAcptZGlhAAAAIG1kaGQAAAAAAAAAAAAAAAAAADIAAAAAAFXEAAAAAAAt',
+  'aGRscgAAAAAAAAAAdmlkZQAAAAAAAAAAAAAAAFZpZGVvSGFuZGxlcgAAAAF1bWluZgAAABR2bWhkAAAAAQAAAAAAAAAAAAAA',
+  'JGRpbmYAAAAcZHJlZgAAAAAAAAABAAAADHVybCAAAAABAAABNXN0YmwAAADpc3RzZAAAAAAAAAABAAAA2W1wNHYAAAAAAAAA',
+  'AQAAAAAAAAAAAAAAAAAAAAAAEAAQAEgAAABIAAAAAAAAAAESTGF2YzYzLjEuMTAxIG1wZWc0AAAAAAAAAAAAAAAAAAAY//8A',
+  'AABfZXNkcwAAAAADgICATgABAASAgIBAIBEAAAAAAw1AAAMNQAWAgIAuAAABsAEAAAG1iRMAAAEAAAABIADEjYgAzQCEAhRj',
+  'AAABskxhdmM2My4xLjEwMQaAgIABAgAAABBwYXNwAAAAAQAAAAEAAAAUYnRydAAAAAAAAw1AAAMNQAAAABBzdHRzAAAAAAAA',
+  'AAAAAAAQc3RzYwAAAAAAAAAAAAAAFHN0c3oAAAAAAAAAAAAAAAAAAAAQc3RjbwAAAAAAAAAAAAAAKG12ZXgAAAAgdHJleAAA',
+  'AAAAAAABAAAAAQAAAAAAAAAAAAAAAAAAAGF1ZHRhAAAAWW1ldGEAAAAAAAAAIWhkbHIAAAAAAAAAAG1kaXJhcHBsAAAAAAAA',
+  'AAAAAAAALGlsc3QAAAAkqXRvbwAAABxkYXRhAAAAAQAAAABMYXZmNjMuMS4xMDEAAABobW9vZgAAABBtZmhkAAAAAAAAAAEA',
+  'AABQdHJhZgAAABx0ZmhkAAIAOAAAAAEAAAIAAAAAEgEBAAAAAAAUdGZkdAEAAAAAAAAAAAAAAAAAABh0cnVuAAAABQAAAAEA',
+  'AABwAgAAAAAAABptZGF0AAABswAQBwAAAbYQYFGCPbfvAAAAQ21mcmEAAAArdGZyYQEAAAAAAAABAAAAAAAAAAEAAAAAAAAA',
+  'AAAAAAAAAANHAQEBAAAAEG1mcm8AAAAAAAAAQw==',
+].join(''), 'base64');
 
 function fixture(t, {
   audit = true,
@@ -49,7 +110,12 @@ function fixture(t, {
   semantics = sliceKind === 'BUSINESS' ? 'CHANGED' : 'NONE',
   verificationType = 'test',
   verificationPath = verificationType === 'test' ? testPath : `tests/evidence/${verificationType}.json`,
+  t023 = false,
+  acceptanceArtifacts = verificationType === 'test' ? {} : {'tests/evidence/capture.png': fixtureImage},
 } = {}) {
+  const feature = t023 ? fe001Feature : '001-fe-fixture';
+  const folder = `specs/${feature}`;
+  const artifactPaths = Object.keys(acceptanceArtifacts);
   const root = mkdtempSync(join(tmpdir(), 'xiaoshuyin-fe-governance-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const write = (path, text) => writeFileSync(join(root, path), text);
@@ -82,7 +148,7 @@ function fixture(t, {
       : path === productAuthority ? productAuthoritySelectors.map((selector) =>
         `${selector} synthetic canonical product selector`).join('\n')
       : path === engineeringAuthority ? '## 请求、可靠性与隐私\n空态要有服务端证据。' : '# Synthetic Authority';
-    write(path, text + '\n');
+    write(path, text + '\n' + (t023 && path === technicalAuthority ? `${chunkSelector}\n` : ''));
   }
   json('.specify/authority-unit-registry.json', {schemaVersion: 1, units: authorityUnits});
   const fakeSource = {sourceRepository: SOURCE, sourceCommit: '1'.repeat(40)};
@@ -105,9 +171,10 @@ function fixture(t, {
     git('-c', 'user.name=Frontend fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '--quiet', '-m', 'Governance self-test fixture');
     return git('rev-parse', 'HEAD');
   };
-  const requirement = canonicalBusinessRef ? businessSelector : '请求、可靠性与隐私';
-  const upstream = canonicalBusinessRef ? `[AUTH:${businessAuthorityUnit}] ${businessSelector}\n` : '';
-  const activeTaskLine = `T001 Exercised declaration [REQ:${requirement}] [VERIFY:${verificationType}:${verificationPath}]`;
+  const requirement = t023 ? chunkSelector : canonicalBusinessRef ? businessSelector : '请求、可靠性与隐私';
+  const upstream = t023 ? `[AUTH:V1-TECHNICAL] ${chunkSelector}\n` :
+    canonicalBusinessRef ? `[AUTH:${businessAuthorityUnit}] ${businessSelector}\n` : '';
+  const activeTaskLine = `${t023 ? 'T023' : 'T001'} Exercised declaration [REQ:${requirement}] [VERIFY:${verificationType}:${verificationPath}]`;
   const spec = `**Slice**: FE-001
 **Kind**: ${sliceKind}
 **Business Semantics**: ${semantics}
@@ -146,14 +213,15 @@ Test
 ## Scope Contract
 [ALLOW] apps/miniprogram/
 [ALLOW] ${verificationPath}
-[ALLOW] tests/evidence/capture.png
-[ALLOW] package.json
+${artifactPaths.map((path) => `[ALLOW] ${path}\n`).join('')}[ALLOW] package.json
+${t023 ? '[ALLOW] project.config.json\n[ALLOW] bun.lock\n[ALLOW] tests/fe-001/\n' : ''}
 
 ## Verification Plan
 
 ## STOP Conditions
 `);
-  write(`${folder}/tasks.md`, `- [ ] ${activeTaskLine}\n`);
+  write(`${folder}/tasks.md`, (t023 ? `- [x] T019 Synthetic previously accepted [REQ:${chunkSelector}] [VERIFY:test:${testPath}]\n` : '') +
+    `- [ ] ${activeTaskLine}\n`);
   write(`${folder}/checklist.md`, '# Captured checklist\n');
   write(`${folder}/analyze.md`, '# Captured cross-artifact analysis\n');
   const analyzed = lifecycle ? commit() : undefined;
@@ -162,8 +230,22 @@ Test
     artifacts: Object.fromEntries(planningFiles.map((name) => [name, planDigest(name, read(`${folder}/${name}`).toString())])) });
   if (missingPlanArtifact) rmSync(join(root, folder, missingPlanArtifact));
   const audited = lifecycle ? commit() : undefined;
+  const t023BuildFiles = ['apps/miniprogram/app.json', applicationPath, 'project.config.json', 'package.json', 'bun.lock',
+    '.node-version', 'tsconfig.json', 'tests/fe-001/probe-server.mjs', ...PATHS.contract, '.specify/contract-source.json'];
+  if (t023) {
+    json('project.config.json', JSON.parse(readFileSync('project.config.json')));
+    json('apps/miniprogram/app.json', {pages: []});
+    write(applicationPath, 'export {};\n');
+    write('bun.lock', 'Synthetic lock fixture\n');
+    write('.node-version', '26.13.0\n');
+    mkdirSync(join(root, 'tests/fe-001'));
+    write('tests/fe-001/probe-server.mjs', '// Synthetic isolated fixture only\n');
+  }
   json(ownership, { schemaVersion: 1, repository: REPOSITORY, owners: {
-    [applicationPath]: [feature], [verificationPath]: [feature], ...(verificationType !== 'test' ? {'tests/evidence/capture.png': [feature]} : {}), ...(shared && {'package.json': [feature]}) } });
+    [applicationPath]: [feature], [verificationPath]: [feature],
+    ...Object.fromEntries(artifactPaths.map((path) => [path, [feature]])), ...(shared && {'package.json': [feature]}),
+    ...(t023 && Object.fromEntries(['apps/miniprogram/app.json', 'project.config.json', 'package.json', 'bun.lock',
+      'tests/fe-001/probe-server.mjs'].map((path) => [path, [feature]]))) } });
   const base = commit();
   const validate = (options = {}) => validateGovernance(root, { base, repository: REPOSITORY, ...options });
   const delivery = (lawful = true, deliveryBase = base) => {
@@ -173,6 +255,7 @@ Test
     if (verificationType === 'test') {
       write(verificationPath, 'import { test } from "node:test"; import assert from "node:assert/strict"; test("fixture", () => assert.equal(typeof 1, "number"));\n');
     } else {
+      for (const path of artifactPaths) write(path, acceptanceArtifacts[path]);
       json(verificationPath, {
         type: verificationType,
         result: 'PASS',
@@ -183,22 +266,21 @@ Test
         observedAt: '2026-11-26T00:00:00Z',
         environment: 'Synthetic fixture only; never real acceptance',
         operations: [{action: 'Synthetic operation', expected: 'Synthetic expectation', actual: 'Synthetic observation'}],
-        artifacts: [{path: 'tests/evidence/capture.png', sha256: digest(Buffer.from('Synthetic capture fixture; not real media'))}],
+        artifacts: artifactPaths.map((path) => ({path, sha256: digest(read(path))})),
         defects: [],
         unverified: [],
       });
     }
-    if (verificationType !== 'test') write('tests/evidence/capture.png', 'Synthetic capture fixture; not real media');
     write(`${folder}/tasks.md`, read(`${folder}/tasks.md`).toString().replace(/^- \[ \] T001 /m, '- [x] T001 '));
     if (shared) json('package.json', {...JSON.parse(read('package.json')), description: 'Synthetic shared tooling edit'});
-    const paths = [code, verificationPath, ...(verificationType !== 'test' ? ['tests/evidence/capture.png'] : []), ...(shared ? ['package.json'] : [])];
+    const paths = [code, verificationPath, ...artifactPaths, ...(shared ? ['package.json'] : [])];
     json(bindingPath, { repository: REPOSITORY, feature, kind: shared ? 'shared-engineering' : 'implementation',
       files: Object.fromEntries(paths.map((path) => [path, digest(read(path))])) });
     json(evidencePath, { repository: REPOSITORY, feature, base: deliveryBase, binding: digest(read(bindingPath)),
       tasks: { T001: { taskDigest: digest(activeTaskLine), files: paths } } });
   };
   return { root, write, json, read, spec, activeTaskLine, verificationPath, commit, validate, delivery, base,
-    bootstrapBase, specified, frozen, analyzed, audited, git };
+    bootstrapBase, specified, frozen, analyzed, audited, git, t023BuildFiles };
 }
 
 test('local authority and contract match all listed blobs and versions', () => {
@@ -251,13 +333,280 @@ test('an ENGINEERING Slice may rely on frontend engineering Authority without a 
   assert.equal(await f.validate(), 1);
 });
 
-test('device, visual and manual verification use current structured evidence instead of fake test files', async (t) => {
-  for (const verificationType of ['device', 'visual', 'manual']) {
-    const f = fixture(t, {verificationType});
+test('device and visual verification require bound visual media while manual permits logs or no attachments', async (t) => {
+  const syntheticLog = 'Synthetic governance fixture log; no device or visual observation.\n';
+  const logs = {'tests/evidence/observation.log': syntheticLog, 'tests/evidence/observation.txt': syntheticLog};
+  const image = {'tests/evidence/capture.png': fixtureImage};
+  // Replacing the optional file type atom with free space preserves video offsets.
+  const withoutFileType = (clip) => Buffer.concat([clip.subarray(0, 4), Buffer.from('free'), clip.subarray(8)]);
+  const accepted = [
+    ['device', image],
+    ['device', {'tests/evidence/capture.mp4': fixtureVideo}],
+    ['device', {'tests/evidence/fragmented.mp4': fixtureFragmentedMp4}],
+    ['device', {'tests/evidence/legacy.mp4': withoutFileType(fixtureVideo)}],
+    ['device', {'tests/evidence/capture.jpg': fixtureJpeg}],
+    ['device', {'tests/evidence/capture.jpeg': fixtureJpeg}],
+    ['device', {'tests/evidence/capture.webp': fixtureWebp}],
+    ['device', {'tests/evidence/capture.mov': fixtureMov}],
+    ['device', {'tests/evidence/legacy.mov': withoutFileType(fixtureMov)}],
+    ['visual', {...image, ...logs}],
+    ['manual', logs],
+    ['manual', {}],
+  ];
+  for (const [verificationType, acceptanceArtifacts] of accepted) {
+    await t.test(`${verificationType} accepts ${Object.keys(acceptanceArtifacts).join(', ') || 'no attachments'}`, async (t) => {
+      const f = fixture(t, {verificationType, acceptanceArtifacts});
+      f.delivery();
+      f.commit();
+      assert.equal(await f.validate(), 1);
+    });
+  }
+  for (const verificationType of ['device', 'visual']) {
+    for (const [path, content] of Object.entries(logs)) {
+      await t.test(`${verificationType} rejects ${path} alone`, async (t) => {
+        const f = fixture(t, {verificationType, acceptanceArtifacts: {[path]: content}});
+        f.delivery();
+        f.commit();
+        await assert.rejects(f.validate(), /requires an image or video artifact/);
+      });
+    }
+  }
+  for (const extension of ['png', 'jpg', 'jpeg', 'webp', 'mp4', 'mov']) {
+    await t.test(`device rejects a log with a .${extension} suffix even with valid digests`, async (t) => {
+      const f = fixture(t, {
+        verificationType: 'device',
+        acceptanceArtifacts: {[`tests/evidence/observation.${extension}`]: syntheticLog},
+      });
+      f.delivery();
+      f.commit();
+      await assert.rejects(f.validate(), /does not match the declared media format/);
+    });
+  }
+  for (const [path, content] of [
+    ['tests/evidence/truncated.png', fixtureImage.subarray(0, 8)],
+    ['tests/evidence/truncated.mp4', fixtureVideo.subarray(0, 28)],
+  ]) {
+    await t.test(`visual rejects incomplete or mismatched media at ${path}`, async (t) => {
+      const f = fixture(t, {verificationType: 'visual', acceptanceArtifacts: {[path]: content}});
+      f.delivery();
+      f.commit();
+      await assert.rejects(f.validate(), /does not match the declared media format/);
+    });
+  }
+  await t.test('manual rejects a mismatched image format even alongside a valid log', async (t) => {
+    const f = fixture(t, {
+      verificationType: 'manual',
+      acceptanceArtifacts: {...logs, 'tests/evidence/mismatch.jpg': fixtureImage},
+    });
     f.delivery();
     f.commit();
-    assert.equal(await f.validate(), 1);
+    await assert.rejects(f.validate(), /does not match the declared media format/);
+  });
+  await t.test('visual rejects an unsupported attachment alongside valid media', async (t) => {
+    const f = fixture(t, {
+      verificationType: 'visual',
+      acceptanceArtifacts: {...image, 'tests/evidence/observation.md': '# Synthetic note\n'},
+    });
+    f.delivery();
+    f.commit();
+    await assert.rejects(f.validate(), /Invalid or stale acceptance evidence: T001$/);
+  });
+});
+
+// Synthetic gate fixtures exercise the schema and Git provenance only.
+function t023EvidenceFixture(t) {
+  const media = 'tests/evidence/fe-001/correction-2026-11-29/current-run.png';
+  const taskPath = `specs/${fe001Feature}/tasks.md`;
+  const f = fixture(t, {t023: true, sliceKind: 'ENGINEERING', verificationType: 'device',
+    verificationPath: t023Verification, acceptanceArtifacts: {[media]: fixtureImage}});
+  const stage = (amend = () => {}, base = f.base) => {
+    mkdirSync(join(f.root, media, '..'), {recursive: true});
+    f.write(media, fixtureImage);
+    const paths = [t023Verification, media];
+    const buildInputs = Object.fromEntries(f.t023BuildFiles.map((path) => [path, digest(f.read(path))]));
+    const record = {
+      type: 'device', result: 'PASS', reference: 'Synthetic governance fixture only', base,
+      candidateFiles: {}, buildInputs,
+      design: [{unit: 'V1-TECHNICAL', selector: chunkSelector, sha256: digest(f.read(technicalAuthority))}],
+      observedAt: '2026-11-30T00:00:00Z', environment: 'Synthetic metadata used by a self-test',
+      operations: [{action: 'Synthetic operation', expected: 'Synthetic expectation', actual: 'Synthetic observation'}],
+      artifacts: [{path: media, sha256: digest(f.read(media))}], defects: [], unverified: [],
+      deviceRun: {
+        platform: 'ios', model: 'Synthetic fixture data', os: 'Synthetic fixture data',
+        wechat: 'Synthetic fixture data', sdk: 'Synthetic fixture data', devTools: 'Synthetic fixture data',
+        build: 'clean-preview', fixture: {source: 'tests/fe-001/probe-server.mjs',
+          identity: 'Synthetic fixture version', approval: 'Synthetic approval field'},
+        cases: Object.fromEntries(['chunked', 'buffered', 'cancelled', 'background', 'disconnected']
+          .map((name, index) => [name, {source: 'current', result: 'PASS', requestId: `1764460800000-${index + 2}`}])),
+        requestId: '1764460800000-1', initialNetwork: 'wifi', chunkCount: 2,
+        firstMs: 100, lastMs: 400, bytes: 48,
+        change: {requestId: '1764460800000-1', source: 'wx.getNetworkType', from: 'wifi', to: '4g', sampledFromMs: 200, atMs: 300},
+        terminalMs: 500, terminal: {kind: 'response', status: 200},
+        expectedBytes: 48, payloadMatches: true, partialMatches: false, media: [media],
+      },
+    };
+    amend(record, paths);
+    f.json(t023Verification, record);
+    f.write(taskPath, f.read(taskPath).toString().replace('- [ ] T023 ', '- [x] T023 '));
+    f.json(bindingPath, {repository: REPOSITORY, feature: fe001Feature, kind: 'evidence-only-t023',
+      files: Object.fromEntries(paths.map((path) => [path, digest(f.read(path))]))});
+    f.json(evidencePath, {repository: REPOSITORY, feature: fe001Feature, base, binding: digest(f.read(bindingPath)),
+      tasks: {T023: {taskDigest: digest(f.activeTaskLine), files: paths}}});
+    f.commit();
+  };
+  return {...f, stage, taskPath, media};
+}
+
+test('T023 evidence-only accepts a fully bound current baseline and same-request physical-device timeline', async (t) => {
+  const f = t023EvidenceFixture(t);
+  f.stage();
+  assert.equal(await f.validate(), 1);
+});
+
+test('T023 binds a current media file above the Git subprocess output limit', async (t) => {
+  const f = t023EvidenceFixture(t);
+  f.stage((record) => {
+    const largeFixture = Buffer.concat([fixtureImage, Buffer.alloc(17 * 1024 * 1024)]);
+    f.write(f.media, largeFixture);
+    record.artifacts[0].sha256 = digest(largeFixture);
+  });
+  assert.equal(await f.validate(), 1);
+});
+
+test('T023 also accepts a native event followed by an independently classified offline failure', async (t) => {
+  const f = t023EvidenceFixture(t);
+  f.stage(({deviceRun: run}) => {
+    run.priorChange = {requestId: run.requestId, source: 'wx.onNetworkStatusChange', from: 'wifi', to: '4g', atMs: 40};
+    run.change = {requestId: run.requestId, source: 'wx.onNetworkStatusChange', from: '4g', to: 'none', atMs: 300};
+    Object.assign(run, {lastMs: 100, chunkCount: 1, bytes: 24, payloadMatches: false, partialMatches: true,
+      terminal: {kind: 'failure', reason: 'offline'}, terminalMs: 30001});
+  });
+  assert.equal(await f.validate(), 1);
+});
+
+test('T023 rejects omitted, stale and undeclared app or fixture build inputs', async (t) => {
+  for (const [label, amend, error] of [
+    ['caller chooses a subset', ({buildInputs}) => delete buildInputs[applicationPath], /Incomplete T023 build input manifest/],
+    ['isolated fixture omitted', ({buildInputs}) => delete buildInputs['tests/fe-001/probe-server.mjs'], /Incomplete T023 build input manifest/],
+    ['stale build bytes', ({buildInputs}) => {buildInputs[applicationPath] = '0'.repeat(64);}, /Stale T023 build input/],
+    ['non-baseline file claimed', ({buildInputs}) => {buildInputs['apps/miniprogram/extra.ts'] = '0'.repeat(64);}, /Incomplete T023 build input manifest/],
+  ]) {
+    await t.test(label, async (t) => {
+      const f = t023EvidenceFixture(t);
+      f.stage(amend);
+      await assert.rejects(f.validate(), error);
+    });
   }
+  await t.test('tracked sibling UI outside the submitted manifest', async (t) => {
+    const f = t023EvidenceFixture(t);
+    f.write('apps/miniprogram/shared.wxss', 'page {}\n');
+    const base = f.commit();
+    f.stage(undefined, base);
+    await assert.rejects(f.validate({base}), /Incomplete T023 build input manifest/);
+  });
+  await t.test('listed app input lacks registered ownership', async (t) => {
+    const f = t023EvidenceFixture(t);
+    const input = 'apps/miniprogram/unowned.wxss';
+    f.write(input, 'page {}\n');
+    const base = f.commit();
+    f.t023BuildFiles.push(input);
+    f.stage(undefined, base);
+    await assert.rejects(f.validate({base}), /Unowned T023 build input/);
+  });
+});
+
+test('T023 rejects inapplicable or unsupported timelines', async (t) => {
+  for (const [label, amend] of [
+    ['cross-request change', (run) => {run.change.requestId = '1764460800000-19';}],
+    ['unknown native state', (run) => {run.change.to = 'unknown';}],
+    ['unchanged native state', (run) => {run.change.to = run.change.from;}],
+    ['unsupported initial-to-change continuity', (run) => {run.change.from = '3g';}],
+    ['initial offline with no transition to a connected state', (run) => {run.initialNetwork = run.change.from = 'none';}],
+    ['simulated change', (run) => {run.change.source = 'simulator';}],
+    ['unrecognized device class', (run) => {run.platform = 'devtools';}],
+    ['change before first chunk', (run) => {run.change.atMs = 80;}],
+    ['change after terminal', (run) => {run.change.atMs = 510;}],
+    ['query before first chunk', (run) => {run.change.sampledFromMs = 70;}],
+    ['stale query', (run) => Object.assign(run, {terminalMs: 1000, lastMs: 800, change: {...run.change, atMs: 701}})],
+    ['no chunks', (run) => {run.chunkCount = 0;}],
+    ['no delivery after network change', (run) => {run.lastMs = run.change.atMs;}],
+    ['server disconnect presented as network change', (run) => Object.assign(run, {terminal: {kind: 'failure', reason: 'other'},
+      payloadMatches: false, partialMatches: true, bytes: 24})],
+    ['offline without validated partial data', (run) => Object.assign(run, {terminal: {kind: 'failure', reason: 'offline'},
+      payloadMatches: false, partialMatches: false, bytes: 24})],
+  ]) {
+    await t.test(label, async (t) => {
+      const f = t023EvidenceFixture(t);
+      f.stage(({deviceRun}) => amend(deviceRun));
+      await assert.rejects(f.validate(), /Invalid T023 same-request physical-device timeline/);
+    });
+  }
+});
+
+test('T023 requires a new record, current media bytes and the frozen task', async (t) => {
+  await t.test('same historical media bytes with a new filename', async (t) => {
+    const f = t023EvidenceFixture(t);
+    mkdirSync(join(f.root, 'tests/evidence'), {recursive: true});
+    f.write('tests/evidence/old-still.png', fixtureImage);
+    const base = f.commit();
+    f.stage(undefined, base);
+    await assert.rejects(f.validate({base}), /media already exists in baseline archives/);
+  });
+  await t.test('existing verification JSON cannot be overwritten', async (t) => {
+    const f = t023EvidenceFixture(t);
+    mkdirSync(join(f.root, t023Verification, '..'), {recursive: true});
+    f.json(t023Verification, {result: 'DEFERRED'});
+    const base = f.commit();
+    f.stage(undefined, base);
+    await assert.rejects(f.validate({base}), /T023 evidence must be new/);
+  });
+  await t.test('fresh binding cannot authorize a code change', async (t) => {
+    const f = t023EvidenceFixture(t);
+    f.stage((record, paths) => {
+      f.write(applicationPath, 'export const codeChange = 0;\n');
+      paths.push(applicationPath);
+      record.candidateFiles[applicationPath] = digest(f.read(applicationPath));
+    });
+    await assert.rejects(f.validate(), /T023 evidence-only delivery contains a scope change/);
+  });
+  await t.test('frozen task changes cannot be masked behind the checkbox', async (t) => {
+    const f = t023EvidenceFixture(t);
+    f.stage();
+    f.write(f.taskPath, f.read(f.taskPath).toString().replace('- [x] T023 ', '- [X] T023 '));
+    f.commit();
+    await assert.rejects(f.validate(), /only the frozen T023 checkbox may change/);
+  });
+  await t.test('T023 fixture cannot complete an unaccepted supporting case', async (t) => {
+    const f = t023EvidenceFixture(t);
+    f.stage(({deviceRun}) => {deviceRun.cases.background.result = 'DEFERRED';});
+    await assert.rejects(f.validate(), /Invalid T023 supporting stream case provenance/);
+  });
+});
+
+test('T023 can inherit a previously recorded passing case with committed archive and media provenance', async (t) => {
+  const f = t023EvidenceFixture(t);
+  const sourceHead = f.base;
+  const directory = `tests/evidence/fe-001/correction-2026-11-29/candidate-${sourceHead.slice(0, 8)}/device`;
+  const path = `${directory}/t023-partial.txt`;
+  const archiveImage = 'old-media.jpg';
+  const requestId = '1764392400000-1';
+  mkdirSync(join(f.root, directory), {recursive: true});
+  f.write(`${directory}/${archiveImage}`, fixtureJpeg);
+  f.json(path, {sourceHead, type: 'device', task: 'T023', result: 'PARTIAL',
+    fixture: {sourceCommit: sourceHead, sourceSha256: digest(f.read('tests/fe-001/probe-server.mjs'))},
+    attempts: [{results: [{name: 'chunked stream', pass: true, requestId}]}],
+    artifacts: [{file: archiveImage, sha256: digest(fixtureJpeg)}]});
+  const base = f.commit();
+  f.stage(({deviceRun}) => {
+    deviceRun.caseArchive = {path, sha256: digest(f.read(path)), sourceHead, applicability: 'Synthetic source applicability for test'};
+    deviceRun.cases.chunked = {source: 'baseline', requestId, result: 'PASS'};
+  }, base);
+  assert.equal(await f.validate({base}), 1);
+  f.stage(({deviceRun}) => {
+    deviceRun.caseArchive = {path, sha256: digest(f.read(path)), sourceHead, applicability: 'Synthetic source applicability for test'};
+    deviceRun.cases.chunked = {source: 'baseline', requestId: '1764392400000-19', result: 'PASS'};
+  }, base);
+  await assert.rejects(f.validate({base}), /Invalid T023 supporting stream case provenance/);
 });
 
 test('non-test verification evidence must record an accepted result and reference', async (t) => {
@@ -297,6 +646,16 @@ test('the imported Authority cannot be adopted by changing just its manifest', a
 
 const indexPath = 'apps/miniprogram/transport/contract-statuses.ts';
 const generatorPath = 'tests/fe-001/generate-transport-contract.mjs';
+const countTestPath = 'tests/fe-001/transport-contract.test.mjs';
+const fixtureBaseCounts = 'operationCount: 1, jsonCount: 0, contentlessCount: 1,';
+const fixtureNextCounts = 'operationCount: 2, jsonCount: 1, contentlessCount: 2,';
+const fixtureCountTest = `test('响应合同', () => {
+  expect(expandMetadata(metadata), label).toEqual(original);
+  expect({ operationCount, jsonCount, contentlessCount }).toEqual({
+    ${fixtureBaseCounts}
+  });
+});
+`;
 
 function contractIndexFixture(t, {
   owned = true,
@@ -304,6 +663,8 @@ function contractIndexFixture(t, {
   render = renderLegacyContractStatuses,
   generator,
   baseSuffix = '',
+  countTest,
+  sameCounts = false,
 } = {}) {
   const f = fixture(t);
   const [openapiPath] = PATHS.contract;
@@ -333,11 +694,22 @@ function contractIndexFixture(t, {
     registry.owners['apps/miniprogram/transport/'] = [feature];
     f.json(ownership, registry);
   }
+  if (countTest !== undefined) {
+    mkdirSync(join(f.root, countTestPath, '..'), {recursive: true});
+    f.write(countTestPath, countTest);
+  }
   const base = f.commit();
   const writeIndex = () => f.write(indexPath, render(contract));
   const sync = (...changedSpecArtifacts) => {
-    contract.paths['/fixture'].get.responses['503'] = {description: 'unavailable'};
-    contract.paths['/new-operation'] = {post: {responses: {'201': {description: 'created'}}}};
+    const responses = contract.paths['/fixture'].get.responses;
+    responses['503'] = {description: 'unavailable'};
+    if (sameCounts) {
+      delete responses['200'];
+    } else {
+      const created = {description: 'created'};
+      if (countTest !== undefined) created.content = {'application/json': {schema: {type: 'object'}}};
+      contract.paths['/new-operation'] = {post: {responses: {'201': created}}};
+    }
     const next = '2'.repeat(40);
     refreshManifest(next);
     f.json(impactPath, {repository: REPOSITORY, snapshots: {contract: {
@@ -348,12 +720,13 @@ function contractIndexFixture(t, {
   return {...f, base, writeIndex, sync, contractManifest, validate: (options) => f.validate({base, ...options})};
 }
 
-test('contract-only sync allows an owned byte-exact index refresh with scoped planning and Audit 1 renewal', async (t) => {
-  const f = contractIndexFixture(t);
+test('contract-only sync allows owned byte-exact index and count refresh with scoped planning and Audit 1 renewal', async (t) => {
+  const f = contractIndexFixture(t, {countTest: fixtureCountTest});
   const specPath = `${folder}/spec.md`;
   const auditPath = `${folder}/audit1.json`;
   f.sync(specPath, auditPath);
   f.writeIndex();
+  f.write(countTestPath, fixtureCountTest.replace(fixtureBaseCounts, fixtureNextCounts));
   f.write(specPath, f.spec.replace('[CONTRACT] GET /fixture', '[CONTRACT] GET /fixture\n[CONTRACT] POST /new-operation'));
   const audit = JSON.parse(f.read(auditPath));
   audit.evidence = 'Synthetic independent renewal for the new contract operation';
@@ -395,6 +768,73 @@ test('contract-only sync allows an owned byte-exact index refresh with scoped pl
   await assert.rejects(f.validate({remote: true}), /STALE contract/);
 });
 
+test('contract sync admits only the three OpenAPI-derived count literals', async (t) => {
+  const f = contractIndexFixture(t, {countTest: fixtureCountTest});
+  f.sync();
+  f.writeIndex();
+  f.write(countTestPath, fixtureCountTest.replace(fixtureBaseCounts, fixtureNextCounts));
+  f.commit();
+  assert.equal(await f.validate(), 1);
+});
+
+test('contract count sync rejects stale counts and all other test-byte changes', async (t) => {
+  const f = contractIndexFixture(t, {countTest: fixtureCountTest});
+  f.sync();
+  f.writeIndex();
+  f.commit();
+  await assert.rejects(f.validate(), /Candidate transport count test differs/);
+  const exact = fixtureCountTest.replace(fixtureBaseCounts, fixtureNextCounts);
+  const invalid = [
+    exact.replace('operationCount: 2', 'operationCount: 3'),
+    exact.replace('jsonCount: 1', 'jsonCount: 0'),
+    exact.replace('contentlessCount: 2', 'contentlessCount: 1'),
+    exact.replace(/  expect\(\{ operationCount[\s\S]*?  \}\);\n/, ''),
+    exact.replace('  expect(expandMetadata(metadata), label).toEqual(original);\n', ''),
+    exact.replace('toEqual(original)', 'toEqual(metadata)'),
+    Buffer.concat([Buffer.from(exact), Buffer.from([0xff])]),
+  ];
+  for (const candidate of invalid) {
+    f.write(countTestPath, candidate);
+    f.commit();
+    await assert.rejects(f.validate(), /Candidate transport count test differs/);
+  }
+  f.write(countTestPath, exact);
+  f.commit();
+  f.write(countTestPath, exact + '\n');
+  await assert.rejects(f.validate(), /checkout differs from committed candidate/);
+});
+
+test('contract count sync rejects a missing or inconsistent baseline assertion', async (t) => {
+  for (const baseTest of [undefined, fixtureCountTest.replace('jsonCount: 0', 'jsonCount: 1'),
+    fixtureCountTest + fixtureCountTest]) {
+    const f = contractIndexFixture(t, {countTest: baseTest});
+    f.sync();
+    f.writeIndex();
+    mkdirSync(join(f.root, countTestPath, '..'), {recursive: true});
+    f.write(countTestPath, fixtureCountTest.replace(fixtureBaseCounts, fixtureNextCounts));
+    f.commit();
+    await assert.rejects(f.validate(), /Expected a regular committed file|Base transport count assertion differs/);
+  }
+});
+
+test('an official response change with equal totals requires byte-identical count test', async (t) => {
+  const f = contractIndexFixture(t, {countTest: fixtureCountTest, sameCounts: true});
+  f.sync();
+  f.writeIndex();
+  f.commit();
+  assert.equal(await f.validate(), 1);
+  f.write(countTestPath, fixtureCountTest.replace(fixtureBaseCounts, fixtureNextCounts));
+  f.commit();
+  await assert.rejects(f.validate(), /Candidate transport count test differs/);
+});
+
+test('a standalone count edit has no contract sync admission', async (t) => {
+  const f = contractIndexFixture(t, {countTest: fixtureCountTest});
+  f.write(countTestPath, fixtureCountTest.replace(fixtureBaseCounts, fixtureNextCounts));
+  f.commit();
+  await assert.rejects(f.validate(), /Implementation requires newly completed tasks/);
+});
+
 test('an index-only edit still requires normal implementation evidence', async (t) => {
   const f = contractIndexFixture(t);
   f.write(indexPath, Buffer.concat([f.read(indexPath), Buffer.from('\n')]));
@@ -433,8 +873,8 @@ test('a contract sync cannot admit a new or unowned index', async (t) => {
   }
 });
 
-test('a contract index exception rejects other implementation, CI, governance, and unregistered planning', async (t) => {
-  const f = contractIndexFixture(t);
+test('contract index and count exceptions reject extra implementation, CI, governance, and unregistered planning', async (t) => {
+  const f = contractIndexFixture(t, {countTest: fixtureCountTest});
   const allowedHead = f.git('rev-parse', 'HEAD');
   const paths = [applicationPath, generatorPath, 'scripts/governance.mjs', '.github/workflows/ci.yml',
     ownership, bindingPath, evidencePath, `${folder}/review.md`];
@@ -443,6 +883,7 @@ test('a contract index exception rejects other implementation, CI, governance, a
     const extraArtifacts = path.startsWith('specs/') ? [path] : [];
     f.sync(...extraArtifacts);
     f.writeIndex();
+    f.write(countTestPath, fixtureCountTest.replace(fixtureBaseCounts, fixtureNextCounts));
     mkdirSync(join(f.root, path, '..'), {recursive: true});
     if (path === ownership) {
       const registry = JSON.parse(f.read(ownership));
@@ -452,7 +893,7 @@ test('a contract index exception rejects other implementation, CI, governance, a
       f.write(path, '// fixture companion edit\n');
     }
     f.commit();
-    await assert.rejects(f.validate(), /separate controlled sync|contract-only sync scope/);
+    await assert.rejects(f.validate(), /separate controlled sync|controlled sync scope/);
   }
 });
 
@@ -801,6 +1242,48 @@ function modifyAuthority(f, path = technicalAuthority) {
   }
   return [[path, gitBlob(before), gitBlob(after)]];
 }
+
+test('paired upstream sync permits a derived index only with one source and complete Authority impact', async (t) => {
+  const f = contractIndexFixture(t, {countTest: fixtureCountTest});
+  const syncPath = '.specify/sync-impact.json';
+  const authorityManifestPath = '.specify/authority-source.json';
+  const authority = modifyAuthority(f);
+  const authoritySync = JSON.parse(f.read(syncPath)).snapshots.authority;
+  f.sync();
+  const sync = JSON.parse(f.read(syncPath));
+  const manifest = JSON.parse(f.read(authorityManifestPath));
+  const differentSource = manifest.sourceCommit;
+  manifest.sourceCommit = sync.snapshots.contract.next;
+  authoritySync.next = manifest.sourceCommit;
+  sync.snapshots.authority = authoritySync;
+  f.json(authorityManifestPath, manifest);
+  f.json(syncPath, sync);
+  f.writeIndex();
+  f.write(countTestPath, fixtureCountTest.replace(fixtureBaseCounts, fixtureNextCounts));
+  writeImpact(f, f.base, authority, {[specPath]: reviewedUnchanged()});
+  f.commit();
+  assert.equal(await f.validate(), 1);
+
+  writeImpact(f, f.base, authority, {});
+  f.commit();
+  await assert.rejects(f.validate(), /Authority impact coverage/);
+
+  writeImpact(f, f.base, authority, {[specPath]: reviewedUnchanged()});
+  manifest.sourceCommit = differentSource;
+  authoritySync.next = manifest.sourceCommit;
+  f.json(authorityManifestPath, manifest);
+  f.json(syncPath, sync);
+  f.commit();
+  await assert.rejects(f.validate(), /same upstream source commit/);
+
+  manifest.sourceCommit = sync.snapshots.contract.next;
+  authoritySync.next = manifest.sourceCommit;
+  f.json(authorityManifestPath, manifest);
+  f.json(syncPath, sync);
+  f.write('README.md', '# Unrelated fixture edit\n');
+  f.commit();
+  await assert.rejects(f.validate(), /controlled sync scope/);
+});
 
 test('F05 unchanged citation title cannot hide a related Spec from the impact assessment', async (t) => {
   const f = fixture(t);

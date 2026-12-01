@@ -2,6 +2,8 @@
 
 使用官方 Spec Kit 1.2.1 的 sequential 编号和 `fe-` slug，例如 `001-fe-example` 对应 FE-001。以 CLI 生成的路径为准，使用 `SPECIFY_FEATURE_DIRECTORY` 选择当前目录。正式流程及人员隔离见工程验收规范。单独获审的 PR 将允许路径登记在 `.specify/implementation-ownership.json`，使用文件或以斜杠结尾的目录前缀，最长匹配，所有者为 feature 目录名数组。
 
+[FE-001](001-fe-wechat-runtime-transport/spec.md) 已交付原生小程序入口、通信层及技术探针。历史 T001–T014 与 A 批 T015–T022、T024 已合入，合计 [23/24 项](001-fe-wechat-runtime-transport/tasks.md)。T023 为 DEFERRED / EXTERNAL DEPENDENCY PENDING，仍须真实切网验收。原实现 PR 的观察记录保存在 Git 历史和 [`tests/evidence/fe-001/`](../tests/evidence/fe-001/)。家庭业务 Slice 仍按下文和工程规范准入。
+
 - `spec.md` 含 `**Slice**: FE-NNN` 与 `**Kind**: BUSINESS|ENGINEERING`。在 Upstream Traceability 下以 `[AUTH:V1-TECHNICAL] V1-C36` 形式逐行引用实际源标识或标题。Authority Unit ID 由 registry 给出。BUSINESS Slice 至少引用一个 upstream canonical product/technical selector（例如 Uxx、V1-Cxx、V1-Dxx、Axxxx、010xx）；Frontend Experience Authority 可以补充，但不能成为业务行为的唯一依据。ENGINEERING 不能豁免业务追溯。所有 Spec 必须声明 `**Business Semantics**: NONE|CHANGED`，并在 `## Business Semantics Assessment` 说明实际范围。BUSINESS 必须为 CHANGED；ENGINEERING 若新增或改变用户可观察业务语义也须 CHANGED。CHANGED 同时引用 V1-PRODUCT canonical requirement 和 V1-TECHNICAL 的 `Phase N：原文标题`（N=1–6），在 `## Backend and Contract Dependencies` 登记后端依赖和 `[CONTRACT] METHOD /真实路径`，缺失时写 `[CONTRACT] GAP: 原因及阻断`。NONE 使用 `**Phase**: NOT APPLICABLE` 并解释工程依据。静态脚本只核覆盖和一致性；Audit 1 / Audit 2 必须检查谎报 NONE 或 ENGINEERING。
 - `plan.md` 包含范围、以 `[ALLOW] path` / `[FORBID] path` 逐行记录的允许/禁止路径、依赖、适用验证和 STOP 条件；Checklist 与 Analyze evidence 交 Audit 1。
 - `tasks.md` 使用 `- [ ] T001 描述 [REQ:V1-C36] [VERIFY:test:tests/example.test.mjs]`。REQ 与 spec 实际 selector 一致。Verification type 支持 `test`、`device`、`visual`、`manual`；历史 `[VERIFY:tests/example.test.mjs]` 继续按 `test` 解析。
@@ -9,11 +11,15 @@
 - 实现 PR 的 `.specify/change-binding.json` 包含 `repository`、`feature`（目录名）和 `files`（实际变更路径到 SHA-256）。本轮工具只允许含可核验目标内容的绑定。需要删除、跨 Slice 实现或调整历史已完成任务时先单独评估并修改治理合同。
 - `.specify/task-evidence.json` 包含相同 repo 和 feature、准确基线 `base`、`binding`（binding 文件的 SHA-256）、`tasks`（每个本次完成的 ID 到 `taskDigest` 和 `files`）。taskDigest 为 tasks.md 该行去除 `- [x] ` 的 UTF-8 SHA-256。验证引用必须出现在本次 diff 和对应任务中；非自动 evidence 的接受结果还由治理器读取验证。实际执行结果看当前 head 的 CI；已合并证明通过 Git 历史及原 PR 保存。历史 PR 的成功结果不替代当前测试。
 
-Authority 同步的 `.specify/sync-impact.json` 包含 `repository` 和 `snapshots` 对象，每个变化种类记录 `previous`、`next`（源 SHA）、精确变化 `files`、影响说明 `rationale` 和实际下游改动 `changedSpecArtifacts`。当前基线没有业务 Slice 或已完成任务。
+Authority 同步的 `.specify/sync-impact.json` 包含 `repository` 和 `snapshots` 对象，每个变化种类记录 `previous`、`next`（源 SHA）、精确变化 `files`、影响说明 `rationale` 和实际下游改动 `changedSpecArtifacts`。
 
 合同独立同步可刷新目标基线已经存在且登记所有权的 `apps/miniprogram/transport/contract-statuses.ts`。门禁分别使用基线与候选提交的 OpenAPI 重建整个文件，并逐字节比较两边的结果。基线包含 `tests/fe-001/generate-transport-contract.mjs` 时，从基线 Git 对象读取该生成器。旧版状态索引由 `scripts/governance-policy.mjs` 的 `renderLegacyContractStatuses(document)` 重建。
 
-索引刷新 PR 范围限于官方合同快照、来源与同步影响记录、该索引及其已登记所有者受到本次同步影响的现有标准规划工件。Plan 的允许与禁止路径以及已完成任务保持原有约束。续期 Audit 1 须绑定候选五份规划工件，`changedSpecArtifacts` 须列出实际改动的规划文件及续期的 `audit1.json`。同步仍执行正式来源核验、freshness 和独立审核。应在其他实现或治理 PR 中交付应用、生成器、门禁或授权记录的变更。
+合同独立同步刷新索引时，可同步更新既有 `tests/fe-001/transport-contract.test.mjs` 全量断言中的 `operationCount`、`jsonCount`、`contentlessCount` 三个数字。门禁各自从基线和候选提交的 OpenAPI 计算计数，核对基线固定断言，从基线文件生成预期候选并比对整份测试文件的字节。逐响应 schema、媒体和错误状态断言仍按原逻辑执行；无计数变化时测试文件须保持原样。
+
+索引刷新 PR 范围限于官方合同快照、来源与同步影响记录、该索引、上述按实计算的测试计数，以及索引已登记所有者受到本次同步影响的现有标准规划工件。Plan 的允许与禁止路径以及已完成任务保持原有约束。续期 Audit 1 须绑定候选五份规划工件，`changedSpecArtifacts` 须列出实际改动的规划文件及续期的 `audit1.json`。同步仍执行正式来源核验、freshness 和独立审核。应在其他实现或治理 PR 中交付应用、生成器、门禁或授权记录的变更。
+
+Authority 与合同可在同一受控同步 PR 更新并刷新派生索引。两份快照须来自同一个正式上游提交，额外路径仅限本次变化的已登记上游 Authority 文件、Authority 来源清单和 Authority 下游影响记录。两类快照各自核验正式来源、变更范围与影响，并同时通过 freshness。索引、计数、规划及下游审核仍执行各自的完整门禁。
 
 ## Audit 1 实现准入
 
@@ -42,9 +48,34 @@ TypeScript 从仓库根 `tsconfig.json` 执行检查。配置直接声明检查�
 
 非 test 验收记录的 `candidateFiles` 必须精确列出 Change Binding 中排除 `tests/evidence/` 后的全部路径及 SHA-256；证据及媒体因此无需自引用摘要或自身最终 commit SHA。`base` 绑定当前目标基线。`design` 为非空 `{unit, selector, sha256}` 数组，指向 Registry 中实际冻结文件和内容摘要。`observedAt` 为真实观察时间，`environment` 描述构建、后端、设备/系统/微信/基础库/DevTools（按适用范围）。`operations` 是非空 `{action, expected, actual}` 数组，记录操作过程和真实结果。
 
-`artifacts` 为 `{path, sha256}` 数组，引用本次候选实际提交、已纳入 Ownership / Allowed Paths / Change Binding / Task Evidence 的 `tests/evidence/` 图片、录屏或日志（png/jpg/jpeg/webp/mp4/mov/txt/log）。visual/device 至少一份适用媒体；manual 按实际适用性记录，不强造截图。`defects` 显式列 `{description, blocking}`；存在 blocking defect 不能完成该验收任务。`unverified` 必须显式记录，非空时不能以 PASS 完成任务，保持 BLOCKED / DEFERRED。
+`artifacts` 为 `{path, sha256}` 数组，引用本次候选实际提交、已纳入 Ownership / Allowed Paths / Change Binding / Task Evidence 的 `tests/evidence/` 附件。新完成的 `visual` 和 `device` 任务至少绑定一份与当次候选和操作相符的图片或录屏（`.png`、`.jpg`、`.jpeg`、`.webp`、`.mp4`、`.mov`）。`.txt` 和 `.log` 可补充媒体，也可作为 `manual` 的唯一附件类型。`manual` 可按适用情况记录空附件数组。`defects` 显式列 `{description, blocking}`；存在 blocking defect 不能完成该验收任务。`unverified` 必须显式记录，非空时不能以 PASS 完成任务，保持 BLOCKED / DEFERRED。
 
-以上是完整性门禁，不是图像真实性或体验语义判定器。Audit 2 必须对最终 Exact Head 读取媒体、逐项重核适用交互和冻结设计，检查五个质量维度、关键体验时刻、独立一票否决、Signature Experience、Reality First 与 Growth World 删除测试。历史结果不得冒充当前结果；候选或设计变化使摘要失配时重新取证。当前没有应用代码，本轮不提交实际体验、视觉或真机 PASS。
+门禁核对附件路径、扩展名与摘要，并检查图片文件头或视频容器结构是否与媒体后缀一致。MP4 和 QuickTime 共用容器结构，门禁按偏移读取容器头并跳过媒体负载，兼容分片 MP4 及早期没有文件类型原子的文件。Audit 2 必须对最终 Exact Head 检查媒体是否可读取、是否记录当轮真实操作，并逐项复核适用交互和冻结设计、五个质量维度、关键体验时刻、独立一票否决、Signature Experience、Reality First 与 Growth World 删除测试。历史记录按原候选保留；验收新候选时重新取得适用证据。
+
+## FE-001 T023 单独提交真机验收
+
+当 T019 已在主分支完成，而且只剩 FE-001 T023 的真实切网验收时，可使用 `kind: evidence-only-t023`。候选仅提交冻结 T023 的勾选、新的 `tests/evidence/fe-001/correction-2026-11-29/chunk-device.json` 与同目录当轮附件，以及新的 Change Binding 和 Task Evidence。Task Evidence 使用现有的冻结行摘要和完整路径绑定。仅提交结构和正文空白的占位证据不能通过。
+
+- `base` 使用当前仓库 `main` 的完整 SHA。`candidateFiles` 为 `{}`。`buildInputs` 精确列出该主分支的整个 Git `apps/miniprogram/` 文件树、`project.config.json`、`package.json`、`bun.lock`、`.node-version`、`tsconfig.json`、锁定的两份 `packages/generated/` 合同和 `.specify/contract-source.json`，以及隔离流源 `tests/fe-001/probe-server.mjs`，按路径记录文件 SHA-256。门禁从 Git 树和项目入口核对完整覆盖、所有权及字节。其他 Slice 的受管文件进入该应用树后也须纳入。工程版本或输入变化后按实际观察重新核对适用性。
+- `deviceRun` 记录 `platform`、`model`、`os`、`wechat`、`sdk`、`devTools` 和 `build: clean-preview`。从固定 Git 树和锁定依赖编译，排除本地私有配置、诊断插桩和额外输入。在 `fixture` 写批准的隔离流源 `source`、实际部署与 fixture 版本的脱敏 `identity`、批准记录 `approval`。`media` 列当轮媒体路径并与 `artifacts` 一致。既有媒体不可重命名充作本轮媒体。沿用正式验收对来源、Authority、操作、缺陷和未验证项的要求，`design` 包含 V1 技术设计 §18.4。
+- 同请求记录 `requestId`、`initialNetwork`、`chunkCount`、`firstMs`、`lastMs`、`bytes`、`expectedBytes`、`change`、`terminalMs`、`terminal`、`payloadMatches` 和 `partialMatches`。时序使用探针的请求内毫秒值。`change` 含相同 `requestId`、真实来源 `wx.onNetworkStatusChange` 或 `wx.getNetworkType`、`from`、`to` 和实际 `atMs`。采样还含 `sampledFromMs`，核对首块之后的调用和既有回执时限。初始网络若与变化前状态不同，记录同请求在首块或之前实际观察到的原生 `priorChange`（同样的事件字段）。必须真出现变化后的正确交付及 HTTP 200 完整负载，或有正确部分负载并观察到独立 `offline` 失败终态。
+- `deviceRun.cases` 覆盖 `chunked`、`buffered`、`cancelled`、`background`、`disconnected`。每项记录 `result: PASS`、实际 `requestId` 与 `source: current` 或 `source: baseline`。沿用先前五项时，在 `caseArchive` 提供主分支已提交的 `candidate-<sourceHead 前八位>/device/t023-partial.txt` 的 `path`、`sha256`、原实际构建的 `sourceHead` 和 `applicability`。门禁核对归档中的实际任务、请求结果、原媒体摘要与构建输入。历史构建须保留在主分支祖先链。门禁仅对 `4ecda529` 的 `apps/miniprogram/probes/chunks/stream.ts` 接受已知的一对采样变更前后摘要，独立 Audit 2 复核该差异及其余五项的适用性。源提交或构建输入不再适用时，用当前构建重新实测。
+
+机器门禁核对摘要、媒体格式和时序字段的一致性。取得当轮真机证据后才能勾选并提交 T023。独立 Audit 2 在当前 Exact Head 阅读实际媒体和原始观察，核实目标真机、构建、批准的隔离流源、预期字节与负载、请求关联、时间关系及归档适用性。正式 CI 与独立审计均通过后，由 Owner 决定合并。
+
+## 上游依赖与开发阻断
+
+以下交接项以审核时的后端 `2c07764a` 和前端 `f2060094` 为依据。2026-11-29 复核时，上游 #159、#161、#164 仍为提案。U01/U02 的上游准备规划、受限实现与证据已分别通过 #176、#180、#181 合入。前端已同步后端 `cb77a57b` 的正式生成合同，并续期 FE-001 的规划准入。后续依赖按适用 Slice 核验。 [前端同步 #28](https://github.com/pyxm1618/xiaoshuyin-frontend/pull/28) · [U01–U20 完整登记](../Docs/frontend/engineering/前后端合同与集成规范.md#u01u20-后端依赖与合同缺口登记)
+
+| 事项 | 权威依据与变更请求 | 暂缓或阻断范围 |
+| --- | --- | --- |
+| U05 资料不足后的恢复 | V1 产品需求的 `INSUFFICIENT` 条款有两处不同指引；V1 技术设计 §12.3B.2、§28.11 要求展示缺项并进入授权可达的 A1001、01002、01003 补充或更正。请上游收敛 A2001/A2002 条款及恢复投影。 [R03 · #159](https://github.com/pyxm1618/xiaoshuyin/pull/159) | 依赖歧义条款的恢复文案与导航待冻结；客户端消费服务端的更正目标。 |
+| U11 孩子本人答复 | V1 产品需求参与原则与 V1 技术设计 §10、§28.8；已注册的 `POST /api/v1/participations/{id}/responses` 缺于前端锁定的生成合同。请上游正式导出答复并明确邀请生命周期事实源。 [R01/R03 · #159](https://github.com/pyxm1618/xiaoshuyin/pull/159) | 孩子本人答复待合同同步及身份、受众与授权联调；家长代述须保留来源。 |
+| 情绪调节 1 | V1 产品需求 A3080/A3081 与 V1 技术设计 §12.3B.3 要求先完成可行性评估。上游提案要求改为直接记录进度并保留历史，待 Owner 裁决。 [R05 · #161](https://github.com/pyxm1618/xiaoshuyin/pull/161) | 依赖新语义的流程待批准与同步。 |
+| 首轮测评及目标内容 | U05/U07、V1 技术设计 §28.3；节点详情 `GET /api/v1/cases/{id}/scene/nodes/{nodeCode}` 需提供题目、合法选项及专业内容版本。 [R07 · #164](https://github.com/pyxm1618/xiaoshuyin/pull/164) | A1001、01002、01003 实际题目待专业批准及合同；目标目录亦须同步及联调。 |
+| U01/U02 微信身份与首次进入 | V1 技术设计 §28.1、§28.2；后端已接入微信 `code2session` 适配器，新增 `GET /api/v1/service-entry`，并更新 `GET /api/v1/compliance/notices` 和 `GET /api/v1/consents`，分别提供告知正文和仅供当前监护人管理同意的恢复信息。 [实施 · #180](https://github.com/pyxm1618/xiaoshuyin/pull/180) · [证据交接 · #181](https://github.com/pyxm1618/xiaoshuyin/pull/181) | 仍待正式微信登录、目标设备和指定环境验收。开放状态和进入资格仍为 `UNAVAILABLE`，完整儿童资料可见性待 Authority 决定，U02 完整用途授权及功能适用性仍有缺口。 |
+| 品牌勘误 | V1 产品需求 §1.1 / V1-C36 与 V1 技术设计 §1 的原文仍为“小树英助手”。按 EAD-01 记录的 Owner 决策请求主仓勘误为“小树荫助手”。 [EAD-01](../Docs/frontend/engineering/V1前端工程技术设计.md#owner-确认的实施决策与外部-authority-依赖) | 对外文案和上架材料的验收需核对正式名称及批准记录。 |
+| 家庭旅程其余关键依赖 | V1 技术设计 §18.4、§28.4、§28.7、§28.9、§28.11 所需的 AI 流及恢复、计划/反馈/复盘/随访、数据权利及安全转介和解除须由上游提供对应的正式合同和环境。家长首页还依赖当前重点和阻断事实。 | 依赖这些能力的用户流程保持阻断。业务页面另须等待适用的 Step 4 正式冻结、同步及 Slice 准入。 |
 
 ## Upstream freshness
 

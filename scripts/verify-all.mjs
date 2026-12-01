@@ -76,9 +76,9 @@ export function verifyApplicationTests(root, run = runCommand) {
     existsSync(join(root, 'project.config.json')) || candidates.length > 0;
   if (!applicable) return false;
 
-  const optionalSlices = ['fe-002', 'fe-003'];
+  const optionalSlices = ['fe-002', 'fe-003', 'fe-004'];
   if (candidates.some((entry) => entry.name !== 'fe-001' && !optionalSlices.includes(entry.name))) {
-    throw new Error('Application test scope outside FE-001, FE-002 and FE-003 requires reviewed verification integration');
+    throw new Error('Application test scope outside FE-001, FE-002, FE-003 and FE-004 requires reviewed verification integration');
   }
   const suite = join(testRoot, 'fe-001');
   if (!existsSync(suite) || !readdirSync(suite, { recursive: true, withFileTypes: true })

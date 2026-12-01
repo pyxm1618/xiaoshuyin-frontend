@@ -1,0 +1,20 @@
+Fixture fe001-v3 · approved router LAN · local Mac Node 26.13.0
+Fixture source SHA-256 797f1c1d9bd3635f183eb4ba4c98e93644e45b39e27a919dfd5e9fc3f7e420a7
+Result collector SHA-256 c684cac702dd05fc03796e18715e310b02f0680640412a70eecfb33b5ffe8b26
+Times UTC. GET opening rows log arrival only; later probeId rows bind each request. Server writes describe the source and are distinct from handset delivery.
+2026-12-01T02:12:44.288Z GET /chunks
+2026-12-01T02:12:46.700Z GET /chunks chunked count=6 interval=400 probeId=1796091164228-1
+2026-12-01T02:12:46.700Z GET /chunks chunked closed at 6/6 probeId=1796091164228-1
+2026-12-01T02:12:46.839Z GET /buffered
+2026-12-01T02:12:49.247Z GET /buffered buffered count=6 bytes=137 probeId=1796091166974-2
+2026-12-01T02:12:49.293Z GET /chunks
+2026-12-01T02:12:50.510Z GET /chunks chunked closed at 2/20 probeId=1796091169433-3
+2026-12-01T02:12:50.511Z GET /chunks
+2026-12-01T02:12:51.715Z GET /chunks chunked closed at 2/6 probeId=1796091170643-4
+2026-12-01T02:12:51.752Z GET /chunks
+2026-12-01T02:13:11.788Z GET /chunks chunked count=40 interval=500 probeId=1796091171889-5
+2026-12-01T02:13:11.789Z GET /chunks chunked closed at 40/40 probeId=1796091171889-5
+2026-12-01T02:13:11.949Z GET /chunks
+2026-12-01T02:13:31.984Z GET /chunks chunked count=40 interval=500 probeId=1796091192077-6
+2026-12-01T02:13:31.984Z GET /chunks chunked closed at 40/40 probeId=1796091192077-6
+2026-12-01T02:13:32.024Z POST /results
