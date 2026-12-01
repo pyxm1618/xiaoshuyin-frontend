@@ -5,7 +5,7 @@
 **Business Semantics**: CHANGED
 **Phase**: Phase 1：Common Core 地基
 **Step 4 Dependency**: REQUIRED — BOUNDED
-**状态**　Phase A 规划草案 · 待澄清与冻结 · 2026-11-29
+**状态**　Phase A 规划草案 · 待澄清与冻结 · 2026-12-01
 
 家长应能了解小树荫助手可以支持哪些数字使用问题，知道为什么需要某项资料，并在重新打开小程序时从已确认的身份和家庭继续。当前服务入口报告实际开放未经验证、一般入口授权未获批，两项均不可用。下文同时保留获批后的正向需求及当前可核验的阻断行为。
 
@@ -102,7 +102,7 @@ Phase 3 仅承接 FR-02 的 AI 透明要求，Phase 5 约束 FR-05、07、12 的
 
 </details>
 
-[产品 U01–U03](https://github.com/pyxm1618/xiaoshuyin-frontend/blob/c707f952ed8d4a5bfcec562d414c23145ec66bdd/Docs/V1产品需求.md#L5950-L5959) · [对应技术合同](https://github.com/pyxm1618/xiaoshuyin-frontend/blob/c707f952ed8d4a5bfcec562d414c23145ec66bdd/Docs/V1技术设计.md#L3947-L3955) · [首次进入](https://github.com/pyxm1618/xiaoshuyin-frontend/blob/c707f952ed8d4a5bfcec562d414c23145ec66bdd/Docs/frontend/information-architecture/V1前端信息架构.md#L351-L375) · [中断后恢复](https://github.com/pyxm1618/xiaoshuyin-frontend/blob/c707f952ed8d4a5bfcec562d414c23145ec66bdd/Docs/frontend/interaction/V1关键状态与体验模型.md#L1256-L1282)
+[产品 U01–U03](https://github.com/pyxm1618/xiaoshuyin-frontend/blob/61818365ea3dd3a59913f2c783f1be33714cdc8f/Docs/V1产品需求.md#L5950-L5959) · [对应技术合同](https://github.com/pyxm1618/xiaoshuyin-frontend/blob/61818365ea3dd3a59913f2c783f1be33714cdc8f/Docs/V1技术设计.md#L3947-L3955) · [首次进入](https://github.com/pyxm1618/xiaoshuyin-frontend/blob/61818365ea3dd3a59913f2c783f1be33714cdc8f/Docs/frontend/information-architecture/V1前端信息架构.md#L351-L375) · [中断后恢复](https://github.com/pyxm1618/xiaoshuyin-frontend/blob/61818365ea3dd3a59913f2c783f1be33714cdc8f/Docs/frontend/interaction/V1关键状态与体验模型.md#L1256-L1282)
 
 ## Business Semantics Assessment
 
@@ -110,14 +110,14 @@ Phase 3 仅承接 FR-02 的 AI 透明要求，Phase 5 约束 FR-05、07、12 的
 
 ## Backend and Contract Dependencies
 
-前端基线为 `c707f952ed8d4a5bfcec562d414c23145ec66bdd`，后端 Main 核对点为 `b3a056c19b8da28f04a4c6d726d4e433ed871929`。导入 Authority 固定源为 `1c5b64012c0b9c5b173d67eabc3acfaae9450f6c`，9 份导入文档与后端 Main 对应 blob 一致。后端 Main 相较合同固定源的净差只有后端所有权登记，本 Slice 的正式 Authority、合同和上游验收证据未变。 [Authority 登记](https://github.com/pyxm1618/xiaoshuyin-frontend/blob/c707f952ed8d4a5bfcec562d414c23145ec66bdd/.specify/authority-source.json) · [后端比较](https://github.com/pyxm1618/xiaoshuyin/compare/cb77a57b5cba035db5706621d10f1ab8da88d766...b3a056c19b8da28f04a4c6d726d4e433ed871929)
+前端对照基线为 `61818365ea3dd3a59913f2c783f1be33714cdc8f`，后端 Main 核对点为 `34fda08e9a60e7150a3f9172c5ef4cd18f05bc5f`。#44 同步了更新的 V1 产品和技术原文，登记来源为 `8f65ac7bc2b05d90bc6682af7353fae70d3cba95`。邀请生命周期由 V1 技术设计 §10 决定。G02 的开放与授权及 G04 的孩子资料读取仍待正式决定。[Authority 登记](https://github.com/pyxm1618/xiaoshuyin-frontend/blob/61818365ea3dd3a59913f2c783f1be33714cdc8f/.specify/authority-source.json) · [同步 #44](https://github.com/pyxm1618/xiaoshuyin-frontend/pull/44)
 
-前端 #28 同步以下生成文件，登记的后端源提交为 `cb77a57b5cba035db5706621d10f1ab8da88d766`。两份文件与后端 #180 合并提交 `3609b66d1c91e9ad677d098c43f6d14fe715191a` 交接版本及当前后端 Main 的对应 blob 一致。后端 #176 确立工作线，#180 交付有限能力，#181 归档证据。下列 13 个 operation 均在现行合同内。 [合同登记](https://github.com/pyxm1618/xiaoshuyin-frontend/blob/c707f952ed8d4a5bfcec562d414c23145ec66bdd/.specify/contract-source.json) · [同步影响](https://github.com/pyxm1618/xiaoshuyin-frontend/blob/c707f952ed8d4a5bfcec562d414c23145ec66bdd/.specify/sync-impact.json) · [前端同步 #28](https://github.com/pyxm1618/xiaoshuyin-frontend/pull/28) · [后端交接](https://github.com/pyxm1618/xiaoshuyin/blob/b3a056c19b8da28f04a4c6d726d4e433ed871929/specs/fe002-upstream-integration-readiness/evidence.md)
+后端 #180 交付入口、微信适配和同意恢复的有限能力，#181 归档证据，前端 #28 首次同步。现行生成合同由 #44 同步至来源 `8f65ac7bc2b05d90bc6682af7353fae70d3cba95`。下列 13 个操作均在现行合同内。[合同登记](https://github.com/pyxm1618/xiaoshuyin-frontend/blob/61818365ea3dd3a59913f2c783f1be33714cdc8f/.specify/contract-source.json) · [同步影响](https://github.com/pyxm1618/xiaoshuyin-frontend/blob/61818365ea3dd3a59913f2c783f1be33714cdc8f/.specify/sync-impact.json) · [后端交接](https://github.com/pyxm1618/xiaoshuyin/blob/34fda08e9a60e7150a3f9172c5ef4cd18f05bc5f/specs/fe002-upstream-integration-readiness/evidence.md)
 
 | 生成文件 | Git blob | SHA-256 |
 |---|---|---|
-| `packages/generated/openapi.json` | `be6a5f072de17c863b387e7364c31eb9f09a1ec5` | `d834b9ca188a58e2dcf6d1fd95ae5ab8eb99a8bda1349311f2a7f6d66c023d7d` |
-| `packages/generated/openapi.d.ts` | `e626152321affc9ad012540af342ddb1fcfed9cc` | `f51fc114aa04f7b039dcea3a38da1a08c438719f02c5ab2017805e477658ff25` |
+| `packages/generated/openapi.json` | `d2aa9f1ccb4407cddf0a09567206c7d98ad0714b` | `c91eeff42b21d56ca19b4a0e649e0f7073cbddf96551db710061aad7f63c3d37` |
+| `packages/generated/openapi.d.ts` | `5dbfdad95762c65320e5bcb8a690b95e74cd52e0` | `e1f5352995e0666858f00e237767dbd498281da92d52508212ddc4cbd58813da` |
 
 ```text
 [CONTRACT] GET /api/v1/service-entry
@@ -153,10 +153,12 @@ getOwnComplianceProfile 仅读本人。listComplianceNotices 提供正式版本�
 
 **现行合同支持的行为与限制**
 
-- **G01。** 真实 `code2session` 服务端适配已交付。401 可表示微信认证拒绝，503 表示依赖不可用，500 表示内部故障。失败后由用户发起新登录并取得新鲜 code。可能已消费的 code 禁止自动重放。T007 仍未验证。获准隔离环境就绪后，使用现有小程序、真实微信交换、新鲜 `wx.login` code 和专用测试身份，记录首次登录、复用及普通与受邀路径隔离的实测结果。
+- **G01。** 真实 `code2session` 服务端适配已交付。401 可表示微信认证拒绝，503 表示依赖不可用，500 表示内部故障。失败后由用户发起新登录并取得新鲜 code。可能已消费的 code 禁止自动重放。T007 已在获准 iPhone 和隔离后端记录两次普通微信真实交换、同一 Account/Person 复用及当前会话。T007 剩余受邀既有 Person 的真实认证、双确认和入口隔离需批准独立的受控测试身份及有权确认方，再按 Slice 006 现有技术接口补测。[普通登录真机记录](https://github.com/pyxm1618/xiaoshuyin-frontend/pull/30#issuecomment-7268599331) · [后端复核与待测范围](https://github.com/pyxm1618/xiaoshuyin-frontend/pull/30#issuecomment-7268648188)
 - **G02。** 服务入口 200 返回版本、产品范围、AI 说明，以及 `availability.status` 和 `necessaryAuthorization.status`。匿名读取不缓存。两项目前都是 `UNAVAILABLE`，原因分别为 `SERVICE_OPENING_NOT_VERIFIED` 与 `ENTRY_AUTHORIZATION_SCOPE_NOT_APPROVED`。公开入口停在相应限制处，保留用户能了解、重查或退出的路径。健康检查、HTTP 200 和页面勾选均不能授予资格。
 - **G03。** v1 监护告知有 `body/hash`、`acceptanceText/acceptanceHash` 和 `revocationText/revocationHash`。展示对应版本正式原文，使用各自哈希核对；所需内容缺失、版本不符或读取失败时，暂停相应动作。该版本覆盖取得监护同意所严格必要的处理。
 - **G04。** `consentAdministrationRecovery` 明示 `GUARDIAN_CONSENT_ADMINISTRATION` 和 `NOT_A_FAMILY_ROSTER`。仅向同家庭的当前监护人返回已绑定且适用的不满 14 岁主体标识及 `CURRENT_VALID / REVOKED / UNAVAILABLE`，同意标识和版本可以为空；后续命令仍由服务端复核。投影不枚举未绑定的 grant。历史项只作为历史，即使有请求标识也不能据此恢复当前 grant 或权限。空投影、人数、管理标记和先前写入回执不能证明当前孩子资料可见，也不能证明不存在孩子。完整资料可见性与 G02 的开放授权决定同属后端 T008。[上游各接口的正式语义](https://github.com/pyxm1618/xiaoshuyin/blob/cb77a57b5cba035db5706621d10f1ab8da88d766/specs/fe002-upstream-integration-readiness/evidence.md#L24-L75) · [事前同意合同](https://github.com/pyxm1618/xiaoshuyin/blob/cb77a57b5cba035db5706621d10f1ab8da88d766/specs/001-family-identity-core/contracts/consent-onboarding.md)
+
+**隔离联调发现。** 固定后端 `62f74170` 的当前家庭 404、家庭歧义 409 和同意管理因家庭歧义返回的 409，JSON 均额外含 `statusCode`。生成合同允许 `code`、`message` 及可选 `details`。本人合规资料缺失时也返回带该字段的 404，而该操作的合同只声明 200、401、403。主线请求层把这四种结果归为 `invalid`。核对的后端 Main 仍包含相同分支。后端须使前三个响应体符合现行合同，并明确本人资料缺失的状态及语义，完成适用同步后复测。无法解码时界面只显示状态待确认。首建仍以当前家庭接口明确返回 `CURRENT_FAMILY_NOT_FOUND` 及其他适用资格为前提。[当前家庭响应](https://github.com/pyxm1618/xiaoshuyin/blob/34fda08e9a60e7150a3f9172c5ef4cd18f05bc5f/apps/server/api/src/routes/families.ts#L220-L228) · [同意管理与本人资料响应](https://github.com/pyxm1618/xiaoshuyin/blob/34fda08e9a60e7150a3f9172c5ef4cd18f05bc5f/apps/server/api/src/routes/consents.ts#L348-L385)
 
 ## Scope
 
@@ -177,7 +179,7 @@ getOwnComplianceProfile 仅读本人。listComplianceNotices 提供正式版本�
 
 ### FE-003 交接候选接口
 
-[#33 当前候选](https://github.com/pyxm1618/xiaoshuyin-frontend/blob/4e772a8d5fb5d9d0756f633aecb025e8bbd97334/specs/003-fe-current-problem-journey-entry/spec.md) 的 J01、FR-01 和 AC-01 与 FR-12/AC-17 对齐。交接所需的是经服务端确认的当前主体、当前家庭、适用且获准的 Person 关联及当前交接资格，后者须覆盖环境开放、受众和适用用途授权。优先使用稳定标识和服务端判定结果。当前候选未确立另行读取姓名、生日、花名册或其他孩子档案字段的需要；具体最小字段和合同仍须随 G02/G04 确认。
+交接所需的是经服务端确认的当前主体、当前家庭、适用且获准的 Person 关联及当前交接资格，后者须覆盖环境开放、受众和适用用途授权。优先使用稳定标识和服务端判定结果。已对照的交接候选尚未确立另行读取姓名、生日、花名册或其他孩子档案字段的需要。具体最小字段和合同仍须随 G02/G04 确认。[对齐的 FE-003 候选](https://github.com/pyxm1618/xiaoshuyin-frontend/blob/4e772a8d5fb5d9d0756f633aecb025e8bbd97334/specs/003-fe-current-problem-journey-entry/spec.md)
 
 重新打开、恢复会话、切换主体或当前家庭变化时，应重新核实当前资格，并使旧交接上下文失效。若不能确认，保留已核实且可公开的状态，提供受支持的复查或返回路径，不进入 FE-003 的正向旅程。本人资料、当前家庭摘要及同意管理投影均须按各自用途消费，不拼装为交接资格；FE-002 交接不写入 Case。
 
@@ -221,12 +223,12 @@ getOwnComplianceProfile 仅读本人。listComplianceNotices 提供正式版本�
 | 视觉保真 | 正式 Step 4 冻结后，在微信模拟器和适用设备核对指定尺寸、关键状态、设计版本及适用的触控、对比、可访问性与减动效表现，保留对照截图或录屏。 |
 | 真机 | 使用现有小程序、获准隔离后端与专用测试身份，记录真实登录、返回、失效、故障和主体隔离。T007 真实微信交换是独立证据，模拟器和既有 FE-001 探针不能替代。 |
 
-现行合同满足 `CONTRACT-LISTED`。上游 T001–T006 的执行记录证明后端有限实现；本前端候选的 `VERIFIED-IN-TEST` 与 `APPROVED-FOR-TARGET` 均待取证。FE-001 #29 的返修及 #26 的治理候选不作为 FE-002 证据。验收仅用专用测试身份和合成资料，记录候选与部署 SHA、合同及冻结设计版本、设备和工具版本、实际步骤、结果、原始媒体与未验项。最终独立 Audit 2 对当前实现 PR 的准确提交复核原始证据。 [后端既有实测与未验事项](https://github.com/pyxm1618/xiaoshuyin/blob/b3a056c19b8da28f04a4c6d726d4e433ed871929/tests/evidence/fe002-verification.md) · [前端验收规范](https://github.com/pyxm1618/xiaoshuyin-frontend/blob/c707f952ed8d4a5bfcec562d414c23145ec66bdd/Docs/frontend/engineering/V1前端开发与验收规范.md#L26-L54)
+现行合同满足 `CONTRACT-LISTED`。上游 T001–T006 记录有限实现，T007 普通登录复用已有单人真机证据。正式前端实现的 `VERIFIED-IN-TEST` 与 `APPROVED-FOR-TARGET` 待取证。正式验收使用专用测试身份和合成资料，记录候选与部署 SHA、合同及冻结设计版本、设备和工具版本、实际步骤、结果、原始媒体与未验项。最终独立 Audit 2 对当前实现 PR 的准确提交复核原始证据。[后端既有实测与未验事项](https://github.com/pyxm1618/xiaoshuyin/blob/34fda08e9a60e7150a3f9172c5ef4cd18f05bc5f/tests/evidence/fe002-verification.md) · [前端验收规范](https://github.com/pyxm1618/xiaoshuyin-frontend/blob/61818365ea3dd3a59913f2c783f1be33714cdc8f/Docs/frontend/engineering/V1前端开发与验收规范.md#L26-L54)
 
 ### 阶段准入
 
-1. **Phase A 规划草稿。** 以 Step 1–3 与现行合同审阅 FR-01～12 和 AC-01～17。可澄清现有事实、设计不可用分支并准备隔离验证。两仓当前没有适用的正式 Step 4。
+1. **Phase A 规划草稿。** 以 Step 1–3 与现行合同审阅 FR-01～12 和 AC-01～17。按 Owner 允许的范围，通过隔离环境核验已有接口的已授权分支并保留可重放证据。两仓当前没有适用的正式 Step 4。
 2. **完整范围冻结。** G02/G04 先取得足以确定本期正向或阻断结果的上游决定及适用合同，相关变更经独立同步与影响评估。局部 Step 4 只覆盖本 Slice，须包含首次进入、登录、隐私与同意、家庭和年龄、返回与异常、邀请边界和交接，明确关键状态与尺寸。设计经后端主仓批准冻结后，前端先独立登记 Authority Unit 与冻结决定，再同步并引用原文。T007 和目标真机是实测条件，需求澄清与设计可以并行。
 3. **实现和交付。** 正式 Spec 报告合同 GAP 时，治理门禁阻断整个 Slice 的实现。Spec 冻结后由 Plan AI 2 做独立的规划与 Audit 1。规划与 Ownership 合入并完成准入后，才可由 Owner 授权实现。已合入的 [#31](https://github.com/pyxm1618/xiaoshuyin-frontend/pull/31) 提供 FE-002 Vitest 入口并保留 FE-001 覆盖。正式开发阶段在该入口添加当前候选的实际场景测试，按适用范围记录执行结果。适用验收、当前 Head 的 CI 和独立 Audit 2 满足后由 Owner 决定合并。真实家庭开放另需目标环境及合规批准。 [当前测试验证入口](https://github.com/pyxm1618/xiaoshuyin-frontend/blob/71d6cbf12976640b9276d9d11dc87e639bd2472c/scripts/verify-all.mjs#L67-L105)
 
-[Step 3 屏幕架构](https://github.com/pyxm1618/xiaoshuyin/blob/b3a056c19b8da28f04a4c6d726d4e433ed871929/Docs/frontend/screens/V1页面与屏幕架构.md#L552-L578) · [Authority Registry](https://github.com/pyxm1618/xiaoshuyin-frontend/blob/c707f952ed8d4a5bfcec562d414c23145ec66bdd/.specify/authority-unit-registry.json) · [四 AI 流程](https://github.com/pyxm1618/xiaoshuyin-frontend/blob/c707f952ed8d4a5bfcec562d414c23145ec66bdd/Docs/frontend/engineering/V1前端开发与验收规范.md#L9-L24) · [当前实现门禁](https://github.com/pyxm1618/xiaoshuyin-frontend/blob/c707f952ed8d4a5bfcec562d414c23145ec66bdd/scripts/governance.mjs#L388-L400)
+[Step 3 屏幕架构](https://github.com/pyxm1618/xiaoshuyin/blob/34fda08e9a60e7150a3f9172c5ef4cd18f05bc5f/Docs/frontend/screens/V1页面与屏幕架构.md#L552-L578) · [Authority Registry](https://github.com/pyxm1618/xiaoshuyin-frontend/blob/61818365ea3dd3a59913f2c783f1be33714cdc8f/.specify/authority-unit-registry.json) · [四 AI 流程](https://github.com/pyxm1618/xiaoshuyin-frontend/blob/61818365ea3dd3a59913f2c783f1be33714cdc8f/Docs/frontend/engineering/V1前端开发与验收规范.md#L9-L24) · [当前实现门禁](https://github.com/pyxm1618/xiaoshuyin-frontend/blob/61818365ea3dd3a59913f2c783f1be33714cdc8f/scripts/governance.mjs#L623-L652)
