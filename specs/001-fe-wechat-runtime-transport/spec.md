@@ -285,4 +285,4 @@ Specify / Clarify：FR-001–FR-007、AC-01–AC-09 的原验收义务保持，�
 
 ## Digital Use 节点指引合同同步
 
-后端 #185 的正式快照 `e774699e3173e930dbd3999d73458e6009fbd536` 扩充已登记的 `GET /api/v1/cases/{id}/scene/nodes/{nodeCode}`。200 JSON 的 `content` 新增可选的 `disclosure`（`reference`、`version`、`hash`）与 `navigation`（`nodeCode`、`label`）。两个对象存在时各自成员必填，披露正文仍使用 `content.body`。通用覆盖为 58 条路径、59 个操作、322 个 JSON 响应及唯一无正文的 logout 204。
+来源清单绑定的后端正式快照 `4b3f2ad1a73f1afa46aab3944c557dc667444a2e` 扩充已登记的 `GET /api/v1/cases/{id}/scene/nodes/{nodeCode}`。200 JSON 的 `content` 增加可选的 `disclosure`、`navigation`（#185）、`explicitIntentSubmission`、`interview`（#290）和 `quiz`（#294）。其中披露正文仍使用 `content.body`，分流题的 `submissionKind` 增加 `CHOICE`。节点内容和目标清单的 `missing[].contentKind` 增加 `CLARIFICATION_STATE_UNAVAILABLE`。通用覆盖为 58 条路径、59 个操作、322 个 JSON 响应及唯一无正文的 logout 204。

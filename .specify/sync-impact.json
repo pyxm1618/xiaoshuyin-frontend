@@ -3,12 +3,12 @@
   "snapshots": {
     "contract": {
       "previous": "8f65ac7bc2b05d90bc6682af7353fae70d3cba95",
-      "next": "e774699e3173e930dbd3999d73458e6009fbd536",
+      "next": "4b3f2ad1a73f1afa46aab3944c557dc667444a2e",
       "files": [
         "packages/generated/openapi.json",
         "packages/generated/openapi.d.ts"
       ],
-      "rationale": "镜像后端 #185。仅 GET /api/v1/cases/{id}/scene/nodes/{nodeCode} 的 200 JSON content 新增可选 disclosure 与 navigation，既有状态、必填项、权限声明与其他操作一致。前端基线生成器再生 59 个操作、322 个 JSON 响应与 1 个空响应。FE-003 #33、FE-004 #34、FE-006 #40 已声明同一节点读取，各自复核同案受众及只读投影。FE-004 复核 01004 的披露身份和正文，正式决策写入仍待范围确认。FE-006 复核适用节点内容，Goal 动作资格及 A3000/A4001 所属流程遵循各自边界。",
+      "rationale": "镜像后端 #185、#290、#294 与 #307 合入后的正式源。既有节点详情 GET 的 200 JSON 中，content 增加可选 disclosure、navigation、explicitIntentSubmission、interview、quiz，question.submissionKind 增加 CHOICE；content 与 targetCatalog 的 missing 共同增加 CLARIFICATION_STATE_UNAVAILABLE。路径、59 个操作、322 个 JSON 响应及 1 个空响应数量和其他操作保持。FE-003 #33 核对只读回访投影；FE-004 #34 核对正式分流、披露与待裁决后续采集；FE-006 #40 核对其负责的节点及同案下游交接。合约准备、测验与正式决定由各自业务流程承接。",
       "changedSpecArtifacts": [
         "specs/001-fe-wechat-runtime-transport/analyze.md",
         "specs/001-fe-wechat-runtime-transport/plan.md",

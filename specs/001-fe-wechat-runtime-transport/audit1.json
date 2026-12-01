@@ -2,18 +2,18 @@
   "feature": "001-fe-wechat-runtime-transport",
   "role": "Plan AI 2",
   "decision": "PASS",
-  "evidence": "2026-12-01，独立 Plan AI 2 对前端候选 b78f335b5647d7358892318f0c31df5c68c61e56（基线 61818365ea3dd3a59913f2c783f1be33714cdc8f，后端正式源 e774699e3173e930dbd3999d73458e6009fbd536）的五份规划工件与实际同步范围审计 PASS。两份生成合同与正式 GitHub blob 一致，远端 Authority 9/9 与 Contract 2/2 均为 CURRENT。独立比对 OpenAPI 结构及基线和候选的派生索引，唯一变化是既有节点详情 200 JSON 的两个可选对象。锁定工具链下合同相关测试 72/72、类型检查通过，受控节点读取接受与拒绝对照 14/14。冻结任务 24/24 完成，拒绝和未知均为 0，T023 历史真机证据保留其原构建身份。最终候选须按当前提交核对正式 CI 和独立 Audit 2。",
+  "evidence": "2026-12-01，独立 Plan AI 2 复核 #46 的五份规划工件和续期差异，前端基线 61818365ea3dd3a59913f2c783f1be33714cdc8f，后端正式源 4b3f2ad1a73f1afa46aab3944c557dc667444a2e。两份生成件与真实 GitHub 树的 blob 及清单摘要一致。逐结构对照确认仅节点详情 GET 的 200 JSON 扩充五个可选对象和分流、澄清枚举，并由同一份基线生成器逐字节重建两端索引。正式依赖路径、计数断言、冻结的 24 项已完成任务与 T023 原构建设备证据保持。五份摘要绑定本次规划。当前结论为规划准入，交付继续按锁定工具链执行适用 verify-all、远端 Freshness 与治理，并由最终候选的正式 CI 和独立 Audit 2 收口。",
   "artifacts": {
-    "spec.md": "fe81b5ba2cb02d0fa657d690d96f24a76c1925c28fee4641235f717cc4a3aae0",
-    "plan.md": "bc1210dc0074e891ae54cde29e0749ff412f705e316c905cfe889ddbd99715b9",
+    "spec.md": "013ee5d94240d05bbb1ee7c122d65ea9ddc37589eca6ee6bfde2ae2ad52f1726",
+    "plan.md": "bf117a7d439cf5db1e82c39bbf48048c78d8eaf808d8a81682b23f6581674fe9",
     "checklist.md": "a4c8c6b09bcc697e582eead2de3a70408f61322d97e5d88c1571b352aa548249",
     "tasks.md": "b00aed227a3967fe5a96bf7972f02d564d39ee783607c2444dfc1a7d077bf5ac",
-    "analyze.md": "893a8c73c7d599c55726dd59fbd7ccefab2658a1f04c850fe8635bb14bc4c5dd"
+    "analyze.md": "8f374d5ad8e50190cb249c22ebe3e4ec08a48fd07a3c5c59d2e0c46c3cca52fd"
   },
   "authorityImpact": "09e54f326cb34929b836b8d517835afd6af8a237ff8afe253318a20aae994ade",
   "semanticAssessment": {
     "businessSemantics": "NONE",
-    "rationale": "工程交付镜像已合入的上游正式合同，并更新通用 Transport 的结构校验。业务调用、页面、路由与授权仍由各消费切片按各自准入范围承接。",
-    "evidence": "核对精确差异、登记的 Transport 所有权、原 Plan 路径约束、逐响应合同、FE-003/004/006 影响交接和既有真机证据绑定。"
+    "rationale": "工程同步只镜像正式合同并更新通用 Transport 响应校验。后端拥有节点内容、可达性、资格和授权，各业务切片按批准范围复核消费。",
+    "evidence": "对照原始基线、正式来源、唯一变化的响应槽、索引重建、FE-001 路径所有权、原冻结任务与 FE-003、FE-004、FE-006 的合同影响。"
   }
 }
