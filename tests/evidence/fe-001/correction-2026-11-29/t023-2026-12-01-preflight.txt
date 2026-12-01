@@ -1,0 +1,15 @@
+T023 physical iPhone preflight, diagnostic preview only
+Main build basis: 8c8b0db4802c7f8c2213fd47f9ce1374588e0045
+Device: iPhone 16 (iPhone17,3), iOS 27.2.1, WeChat 8.0.80, SDK 3.18.1
+Mac: source fixture over existing router LAN; iPhone USB screen and pairing capture.
+Fixture reached from diagnostic Mini Program: LAN HTTP 200 at 2026-12-01T02:04:23.783Z.
+Diagnostic page onShow: 2026-12-01T02:04:23.748Z. No onHide or new onShow displayed during observed transition.
+Observation window 1: sample #1 wifi at 02:05:19.771Z–02:05:19.772Z. Window expired while wifi remained visible. No cut requested during window 1.
+Observation window 2: sample #1 wifi at 02:07:35.809Z–02:07:35.811Z.
+wx.onNetworkStatusChange none at 02:07:41.919Z.
+Sample #14 none requested at 02:07:42.363Z and returned at 02:07:42.365Z.
+Sample #86 none requested at 02:08:18.682Z and returned at 02:08:18.683Z.
+USB DVT image has the event, both network states, sample timestamps and foreground record. No request-level acceptance is claimed from diagnostic.
+Physical image SHA-256: 1f4b283f97aa9ba043212da123cdd87bf0aa7753dd7b3f5319d95807ba6b4a91
+After instruction to restore Wi-Fi, diagnostic sample #140 returned wifi (query at 02:08:45.916Z).
+Restoration image SHA-256: e9fd5e2bc181a2f1ffabbb6e875cb38df8e9f08ede632d7bd93d4a3943b5221c

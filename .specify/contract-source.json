@@ -1,19 +1,19 @@
 {
   "sourceRepository": "pyxm1618/xiaoshuyin",
-  "sourceCommit": "41865a496bd2d1106392ca33d13c51880b9ff191",
+  "sourceCommit": "8f65ac7bc2b05d90bc6682af7353fae70d3cba95",
   "files": [
     {
       "sourcePath": "packages/generated/openapi.json",
-      "sourceBlob": "aa0ace337f09691c3c1a473b283497011f420de7",
+      "sourceBlob": "d2aa9f1ccb4407cddf0a09567206c7d98ad0714b",
       "destinationPath": "packages/generated/openapi.json",
-      "sha256": "7cf17c14eff69a33d8006c7ca6315c8b1803e1c1f21ce2d450d5f42f9c54c9ee",
+      "sha256": "c91eeff42b21d56ca19b4a0e649e0f7073cbddf96551db710061aad7f63c3d37",
       "classification": "api-contract"
     },
     {
       "sourcePath": "packages/generated/openapi.d.ts",
-      "sourceBlob": "a9a6dce1747f53260fecd9039c030b332b151bcc",
+      "sourceBlob": "5dbfdad95762c65320e5bcb8a690b95e74cd52e0",
       "destinationPath": "packages/generated/openapi.d.ts",
-      "sha256": "3f13e7271648b790f6f658f2dc6176b837686eeac149c3b86d64e1ebef393f05",
+      "sha256": "e1f5352995e0666858f00e237767dbd498281da92d52508212ddc4cbd58813da",
       "classification": "api-contract"
     }
   ],

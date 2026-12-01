@@ -77,7 +77,7 @@ Specify 基线：
 
 ### 2026-11-29 返修合同依赖
 
-通用 Transport 的请求、响应派生物依赖当前生成 OpenAPI 的全部 55 个 operation（298 个响应状态条目），因此 Freshness 审查覆盖上文已登记的 `GET /api/v1/me`、以下其余 54 个 operation 及其传递合同依赖。规划与实现准入核对清单与实际生成合同的覆盖一致性，相关漂移按既有流程处理。清单只记录合同生成依赖，不构成业务接入、联调、目标平台支持（含 PATCH）或发布批准。
+通用 Transport 的请求和响应派生物依赖同源 OpenAPI 的全部 operation、响应状态及传递依赖。Freshness 审查覆盖本 Spec 的全部合同声明。初始返修快照为 55 个 operation、298 个响应状态条目，各轮同步小节记录后续覆盖量。规划与实现准入核对清单与实际生成合同的覆盖一致性，相关漂移按既有流程处理。清单只记录合同生成依赖，不构成业务接入、联调、目标平台支持（含 PATCH）或发布批准。
 
 [CONTRACT] POST /api/v1/auth/wechat
 [CONTRACT] POST /api/v1/auth/logout
@@ -266,3 +266,19 @@ Specify / Clarify：FR-001–FR-007、AC-01–AC-09 的原验收义务保持，�
 ## 2026-11-30 生成合同同步
 
 后端 #240、#246 对应当前锁定的同源生成合同。通用 Transport 覆盖 56 条路径、57 个操作和 311 个响应槽，其中 310 个为 JSON，唯一无正文响应仍为 logout 204。新增的首份陈述回执读取也纳入完整合同闭包。已完成 T016 的历史数量和证据按当时快照保留。
+
+## 2026-11-30 干预选项目录合同同步
+
+后端 #257 新增的只读干预选项目录及 #262 的源约束修复纳入通用 Transport 的合同闭包。以 `.specify/contract-source.json` 绑定的后端 `465008fb118fe07a740733dced3321cbc9b764d9` 为本轮快照。前节 #240、#246 的数量为上一轮同步记录。
+
+[CONTRACT] GET /api/v1/cases/{id}/interventions
+
+通用覆盖为 57 条路径、58 个操作、317 个响应槽，含 316 个 JSON 响应及唯一无正文的 logout 204。新增目录的 200、401、404、409、422、500 均为 JSON。`AVAILABLE` 要求至少一个选项。`UNAVAILABLE` 和 `NONE_ELIGIBLE` 的正式 JSON 约束为空数组，生成声明以 `unknown[]` 表示两分支的选项字段，实际 Transport 按 schema 检查长度。目录、权限和资格由后端提供。本切片仅负责工程传输。
+
+## 2026-12-01 V1 Authority 与生成合同同步
+
+以来源清单绑定的后端 `8f65ac7bc2b05d90bc6682af7353fae70d3cba95` 为本轮正式快照。后端 #159、#161、#164 更新参与应答与证据恢复、情绪调节 1 的进度路径及服务端节点内容。已登记的工程 Authority 引用与 §18.4 流式验收判定继续适用。业务流程、受众、状态及内容语义由后端提供，由对应业务切片评估消费。
+
+[CONTRACT] POST /api/v1/participations/{id}/responses
+
+通用 Transport 覆盖 58 条路径、59 个操作、323 个响应槽，含 322 个 JSON 响应及唯一无正文的 logout 204。新增参与应答为 201、401、403、404、409、422。既有 assessments、scene、node read 和 node response 的响应定义按正式快照再生，不实现参与应答、情绪调节或节点渲染业务逻辑。
