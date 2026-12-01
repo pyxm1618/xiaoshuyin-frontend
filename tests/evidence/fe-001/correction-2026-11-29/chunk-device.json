@@ -1,0 +1,186 @@
+{
+  "type": "device",
+  "result": "PASS",
+  "reference": "FE-001 T023 physical iPhone Control Center router Wi-Fi run, 2026-12-01",
+  "base": "8c8b0db4802c7f8c2213fd47f9ce1374588e0045",
+  "candidateFiles": {},
+  "buildInputs": {
+    ".node-version": "6e775beae185bb3f5837d2f6d3fbe910e6f60e18fa507e661e312e84d707a92f",
+    ".specify/contract-source.json": "d4b55c0219a689f9062cb02e94f60c226649475c986b5f76a38faf13162f3ac1",
+    "apps/miniprogram/app.json": "c05bc296db42c1ec69c3531ce14b9368cfdedc62438bf5caea5f6a1426aa0d52",
+    "apps/miniprogram/app.ts": "5e47bf9e71d377293a99f2756125b091616eeae5959cef303c7235e6b9f3c959",
+    "apps/miniprogram/app.wxss": "f7f40e29fce7c8cfe1e506d0f15bfb9eaf24ca4d40c55471d924575c7a05b051",
+    "apps/miniprogram/pages/bootstrap/index.json": "e9855c008134217b13856fca019c551a06b64f00ced1a60e40de117f67f4ca8c",
+    "apps/miniprogram/pages/bootstrap/index.ts": "0608494252b5cdd2d48f5dc87f6b528afe222f4297d4187a3d1df8b5d3d7ddd2",
+    "apps/miniprogram/pages/bootstrap/index.wxml": "b5e2de0968a229f5befc117eb39fb7462099e5e64860e783d427fc0d2f95dda2",
+    "apps/miniprogram/pages/bootstrap/index.wxss": "7b538a5696b3f77c7c09ca658949b944e5cd8af4214af6b5bde67a88e9c1a7cd",
+    "apps/miniprogram/platform.d.ts": "9228177e505513857982437484448f9aaf6dce3f1433a71071b9e55eeef4d567",
+    "apps/miniprogram/probes/backend/index.json": "e9855c008134217b13856fca019c551a06b64f00ced1a60e40de117f67f4ca8c",
+    "apps/miniprogram/probes/backend/index.ts": "9254b58f13776d1914d6b41f672c9fb51a6b8926d7630616cfea461ff0b44124",
+    "apps/miniprogram/probes/backend/index.wxml": "87529166c807b784b87bd65705e780f6ef3d7033df867d53d662d00a9105f8fa",
+    "apps/miniprogram/probes/backend/index.wxss": "bc95fb08cc0f3708932feb266d3f88281ecc8b18ff6483190766bdfa6d860429",
+    "apps/miniprogram/probes/chunk.ts": "376556a6c7d098db3e225c2e9afe7e33d2c55d34618906266af3330ee540c7de",
+    "apps/miniprogram/probes/chunks/fixture.ts": "c9fda9b02138576d88e6c46ed5a10dd70c0c37f7a45105951cfaa58f1e3955a4",
+    "apps/miniprogram/probes/chunks/index.json": "e9855c008134217b13856fca019c551a06b64f00ced1a60e40de117f67f4ca8c",
+    "apps/miniprogram/probes/chunks/index.ts": "0aa90e0015a39a60869577d5540d7396881441a7ce6ff92fa753c9085e43486c",
+    "apps/miniprogram/probes/chunks/index.wxml": "18b73fda2b46d8ae1c5a06bcafaa2a09cbe4879a7c0bdeab85e05dbc3740b2b3",
+    "apps/miniprogram/probes/chunks/index.wxss": "bc95fb08cc0f3708932feb266d3f88281ecc8b18ff6483190766bdfa6d860429",
+    "apps/miniprogram/probes/chunks/stream.ts": "68c554ab6ac4dd7a74cd62c24cc89bd006e8081cc12c0b50d2ed48d9796a265f",
+    "apps/miniprogram/probes/lifecycle/index.json": "e9855c008134217b13856fca019c551a06b64f00ced1a60e40de117f67f4ca8c",
+    "apps/miniprogram/probes/lifecycle/index.ts": "09741ac276ffb515e43d4f7e84a048a0ed63ca1a95804689fa829d2c69045990",
+    "apps/miniprogram/probes/lifecycle/index.wxml": "60d57d22227f7b2f99b3defcc5d2d21aa62a8efa419b1d48a895f064b709b9d7",
+    "apps/miniprogram/probes/lifecycle/index.wxss": "bc95fb08cc0f3708932feb266d3f88281ecc8b18ff6483190766bdfa6d860429",
+    "apps/miniprogram/probes/runtime/index.json": "e9855c008134217b13856fca019c551a06b64f00ced1a60e40de117f67f4ca8c",
+    "apps/miniprogram/probes/runtime/index.ts": "ca4dfba9b619f8bac22019d48039305a933e7bc55b9438534e2f495773c8703d",
+    "apps/miniprogram/probes/runtime/index.wxml": "f9e31920b23d30881d9ef73edf5ef0c4fd393b8ac80b7a6dcd4a683ae2e2245c",
+    "apps/miniprogram/probes/runtime/index.wxss": "bc95fb08cc0f3708932feb266d3f88281ecc8b18ff6483190766bdfa6d860429",
+    "apps/miniprogram/probes/runtime/settlement.ts": "60760997614969a6c9967726f9ded512973cc33c2659884bd1c29928f8e4fd77",
+    "apps/miniprogram/transport/contract-statuses.ts": "5f89d8287e6b6779234843cf5fa13928382796eaac9a1314f57519711d3b2cae",
+    "apps/miniprogram/transport/index.ts": "da731debbc3ca0b2517cb8e57ca914368665816ea6dd255ff2cd93fb3327dbaa",
+    "apps/miniprogram/transport/lifecycle.ts": "a926b1e21f33ba1d8318898648d70d3817c688a7382a76cd19fb39bc21903678",
+    "apps/miniprogram/transport/response-contract.ts": "d6548af772c88666fdc7991f23a9faa6be230146e91608d197ee134ceccd1fa3",
+    "bun.lock": "8e29d23de8e791dd8725d03a1060cb931ffeafac0c8dec36faeead1850ab2dc2",
+    "package.json": "a82c9c1d93159bd3fedd72f7c36c7a18515407246cf80e5177f6dcd5f9fa20d0",
+    "packages/generated/openapi.d.ts": "e1f5352995e0666858f00e237767dbd498281da92d52508212ddc4cbd58813da",
+    "packages/generated/openapi.json": "c91eeff42b21d56ca19b4a0e649e0f7073cbddf96551db710061aad7f63c3d37",
+    "project.config.json": "dda7e2104ef80e20c9ee1cd2aaa37f7ea27dafc13445401d7c704f25d7126504",
+    "tests/fe-001/probe-server.mjs": "797f1c1d9bd3635f183eb4ba4c98e93644e45b39e27a919dfd5e9fc3f7e420a7",
+    "tsconfig.json": "4eb2d2e7b08260a337db38c60f73d4eed191fd1282298ec8cf2d8c24d6ce0f1c"
+  },
+  "design": [
+    {
+      "unit": "V1-TECHNICAL",
+      "selector": "18.4 微信小程序 Chunked Streaming Contract",
+      "sha256": "4043f7407efd7b11fc3de9611a22d6f65b0fbb780eafddcadbeb67434e230041"
+    }
+  ],
+  "observedAt": "2026-12-01T02:13:32.033Z",
+  "environment": "iPhone 16 (iPhone17,3) via USB, iOS 27.2.1, WeChat 8.0.80, SDK 3.18.1. WeChat DevTools 2.02.2609250 CLI clean Preview, 211867 B. Mac remained on existing router network. Cellular data was requested off for testing. Separately marked PRECHECK ONLY image is from the preflight diagnostic Preview. Supporting five cases were all rerun on the current clean build after official contract and derived index changes.",
+  "operations": [
+    {
+      "action": "Control Center preflight and Wi-Fi restoration",
+      "expected": "iPhone WeChat native wifi, then none, then wifi",
+      "actual": "Diagnostic-only screenshot and observation log show native none event 02:07:41.919Z, first none sample 02:07:42.363Z–02:07:42.365Z and subsequent wifi. No streaming verdict was taken from the diagnostic build."
+    },
+    {
+      "action": "Run incremental chunk control",
+      "expected": "Multiple valid chunks before terminal, correct complete payload",
+      "actual": "1796091164228-1: 6 chunks, 137 B exact, first 692 ms, last 2740 ms, HTTP 200 at 2743 ms."
+    },
+    {
+      "action": "Run buffered control",
+      "expected": "No incremental delivery, correct complete response",
+      "actual": "1796091166974-2: zero chunks, 137 B complete response and HTTP 200 at 2454 ms."
+    },
+    {
+      "action": "Cancel the stream after delivery",
+      "expected": "Explicit cancellation with correct received prefix",
+      "actual": "1796091169433-3: 2 chunks and 44 B, probe validated prefix and reported cancelled at 1205 ms."
+    },
+    {
+      "action": "Close the fixture connection after two writes",
+      "expected": "Correct received prefix with controlled failure",
+      "actual": "1796091170643-4: 2 chunks and 44 B, client classified failure other at 1241 ms and the prefix check passed."
+    },
+    {
+      "action": "Place WeChat in background and return",
+      "expected": "Observed hide/show after first chunk and valid delivery after resume",
+      "actual": "1796091171889-5: hide 3012 ms, show 6739 ms, valid delivery after resume; 40 chunks and 916 B with HTTP 200 at 20182 ms."
+    },
+    {
+      "action": "Disconnect and restore router Wi-Fi via iPhone Control Center after the first chunk",
+      "expected": "Native same-request change, then valid delivery or classified offline failure",
+      "actual": "1796091192077-6: first chunk 593 ms, native wifi to none 3233 ms, last chunk 20066 ms, HTTP 200 at 20068 ms, 25 chunks and 916 B exactly matched. The result object omits sampledFromMs, the locked probe adds that member only for a sample."
+    }
+  ],
+  "artifacts": [
+    {
+      "path": "tests/evidence/fe-001/correction-2026-11-29/t023-2026-12-01-iphone-formal-summary.png",
+      "sha256": "7cb7faa9358ca95e110019c332905804877ae78fd7c8982977101df08058e869"
+    },
+    {
+      "path": "tests/evidence/fe-001/correction-2026-11-29/t023-2026-12-01-iphone-preflight.png",
+      "sha256": "1f4b283f97aa9ba043212da123cdd87bf0aa7753dd7b3f5319d95807ba6b4a91"
+    },
+    {
+      "path": "tests/evidence/fe-001/correction-2026-11-29/t023-2026-12-01-client-results.log",
+      "sha256": "ff5765fef3d9a475b2ea92c9b7615f7ce056cf593cddec0ea69e6862e2dd692b"
+    },
+    {
+      "path": "tests/evidence/fe-001/correction-2026-11-29/t023-2026-12-01-fixture-timeline.log",
+      "sha256": "5bafb2648182045476c7dbdcfe1ec098a0208ff60d106f9f3b2d5e918e18ce78"
+    },
+    {
+      "path": "tests/evidence/fe-001/correction-2026-11-29/t023-2026-12-01-preflight.txt",
+      "sha256": "d4ebbdc0c316a96e9bb8109d9514d55e5e0127055207219ec55a54b253d1f0cf"
+    }
+  ],
+  "defects": [],
+  "unverified": [],
+  "deviceRun": {
+    "platform": "ios",
+    "model": "iPhone 16",
+    "os": "iOS 27.2.1",
+    "wechat": "8.0.80",
+    "sdk": "3.18.1",
+    "devTools": "WeChat DevTools 2.02.2609250",
+    "build": "clean-preview",
+    "fixture": {
+      "source": "tests/fe-001/probe-server.mjs",
+      "identity": "fe001-v3 from merged frontend 8c8b0db4802c7f8c2213fd47f9ce1374588e0045, local Mac Node 26.13.0 on approved router LAN, source SHA-256 797f1c1d9bd3635f183eb4ba4c98e93644e45b39e27a919dfd5e9fc3f7e420a7",
+      "approval": "Owner T023 FINAL DELIVERY §§6–7 authorized the existing router Wi-Fi and approved isolated fixture; frozen T023 plan and accepted bounded method in frontend PR #36."
+    },
+    "cases": {
+      "chunked": {
+        "result": "PASS",
+        "source": "current",
+        "requestId": "1796091164228-1"
+      },
+      "buffered": {
+        "result": "PASS",
+        "source": "current",
+        "requestId": "1796091166974-2"
+      },
+      "cancelled": {
+        "result": "PASS",
+        "source": "current",
+        "requestId": "1796091169433-3"
+      },
+      "background": {
+        "result": "PASS",
+        "source": "current",
+        "requestId": "1796091171889-5"
+      },
+      "disconnected": {
+        "result": "PASS",
+        "source": "current",
+        "requestId": "1796091170643-4"
+      }
+    },
+    "requestId": "1796091192077-6",
+    "initialNetwork": "wifi",
+    "firstMs": 593,
+    "lastMs": 20066,
+    "chunkCount": 25,
+    "bytes": 916,
+    "expectedBytes": 916,
+    "change": {
+      "requestId": "1796091192077-6",
+      "source": "wx.onNetworkStatusChange",
+      "atMs": 3233,
+      "from": "wifi",
+      "to": "none"
+    },
+    "terminalMs": 20068,
+    "terminal": {
+      "kind": "response",
+      "status": 200
+    },
+    "payloadMatches": true,
+    "partialMatches": false,
+    "media": [
+      "tests/evidence/fe-001/correction-2026-11-29/t023-2026-12-01-iphone-formal-summary.png",
+      "tests/evidence/fe-001/correction-2026-11-29/t023-2026-12-01-iphone-preflight.png"
+    ]
+  }
+}
