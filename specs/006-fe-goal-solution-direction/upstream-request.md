@@ -26,18 +26,18 @@ FE-006 需要用户能够回看当前要改变什么、为何先做这件事、�
 
 | 缺口及受影响权威 | 建议的最小服务端变更 | 建议责任线及眼下阻断 |
 | --- | --- | --- |
-| **G3 A2003–A2010 公共内容与方案来源** · 现有 `getDigitalUseSceneNode` / `completeDigitalUseSceneNode`，V1 产品需求 A2003–A2010、V1-D04–D07，技术 §12.3B、§12.5、§24 | 保持现有节点和路由 owner；导出适用题目、必填条件、合法选项/语义载荷、正文、版本和批准/来源；补齐 A2003 的拒答/停止追问及恢复分支；保全已合法保存的同案信息，仅在获准继续时恢复，显式表达缺项与当前状态，继续由服务端决定 A200401 及下个节点。现行 A2003 在五项结构完整提交后才写五项证据和 A200401。#179 已交付 A2004/A2005 的犹豫和拒答处理、A2007 时间校验、A2010 正文和部分历史修复。请明确生成合同中的获准字段、当前/A2007 来源及版本、当前与历史可用性、修复许可和公开原因。使用已有的同案绑定及可读正文。[现行依据与修复](https://github.com/pyxm1618/xiaoshuyin/blob/ff98983e711cf317c486c10cc388880e38e03984/apps/server/api/src/services/digital-use-case-lifecycle.ts#L183-L239)专业解释无批准时公开可显示的不可用理由。可复用 R07 内容结构。公开合同及逐受众读取职责待 Slice 12 与 Authorization 准确登记。需要说明 A2009 → 01004 何时能独立验收。 | `012-digital-use-assessment-runtime` 与 [#179](https://github.com/pyxm1618/xiaoshuyin/pull/179) 原修复 workline、[#164](https://github.com/pyxm1618/xiaoshuyin/pull/164) R07 负责人和专业内容审批者。若本期承接 A2009 → 01004，联系 [#185](https://github.com/pyxm1618/xiaoshuyin/pull/185) workline 对齐告知/同意。实现与跨设备回看验收仍待公开字段、适用内容和目标部署。 |
-| **G4 成员仅承担本人行动** · `mutateGoal`，总产品需求的参与与用途边界，V1 技术设计 §23 | 使用 [#184](https://github.com/pyxm1618/xiaoshuyin/pull/184) 已合入的 SAVE/CONFIRM 与 044。当前只接受操作者本人的同案 ACTIVE 参与及其准确行动消息，允许空成员责任。请在获准目标部署核验 044 和该保证。涉及另一成员行动的适用场景须另给授权写入路径、本人来源、具体行动和用途/受众证明。孩子未答或仅有家长转述时，保留符合条件的家长行动和空成员责任。[044 作用范围](https://github.com/pyxm1618/xiaoshuyin/blob/679fc5e9215ac07fbee71dc317dc800a2905720e/db/migrations/044_goal_responsibility_evidence.sql#L18-L80) | Common Core Goal 原负责人，协调 Slice 004 参与回复负责人。[#190](https://github.com/pyxm1618/xiaoshuyin/pull/190) 已合入 [#159](https://github.com/pyxm1618/xiaoshuyin/pull/159) 特性分支，#159 对 main 仍 OPEN；#162 的 041 已合入，按正式主线的 041/043 链复核 044。所有引用他人行动的路径目前 BLOCKED；父母本人行动仍需 G1–G3、G5 及适用授权。 |
+| **G3 A2003–A2010 公共内容与方案来源** · 现有 `getDigitalUseSceneNode` / `completeDigitalUseSceneNode`，V1 产品需求 A2003–A2010、V1-D04–D07，技术 §12.3B、§12.5、§24 | 保持现有节点和路由 owner；导出适用题目、必填条件、合法选项/语义载荷、正文、版本和批准/来源；补齐 A2003 的拒答/停止追问及恢复分支；保全已合法保存的同案信息，仅在获准继续时恢复，显式表达缺项与当前状态，继续由服务端决定 A200401 及下个节点。现行 A2003 在五项结构完整提交后才写五项证据和 A200401。#179 已交付 A2004/A2005 的犹豫和拒答处理、A2007 时间校验、A2010 正文和部分历史修复。请明确生成合同中的获准字段、当前/A2007 来源及版本、当前与历史可用性、修复许可和公开原因。使用已有的同案绑定及可读正文。[现行依据与修复](https://github.com/pyxm1618/xiaoshuyin/blob/ff98983e711cf317c486c10cc388880e38e03984/apps/server/api/src/services/digital-use-case-lifecycle.ts#L183-L239)专业解释无批准时公开可显示的不可用理由。#164 已正式提供 R07 的有类型节点内容和目标目录，前端 #44 已同步。A2003–A2010 仍缺获批内容注册和适用的契约字段。公开合同及逐受众读取职责待 Slice 12 与 Authorization 准确登记。需要说明 A2009 → 01004 何时能独立验收。 | `012-digital-use-assessment-runtime` 与 [#179](https://github.com/pyxm1618/xiaoshuyin/pull/179) 原修复 workline、[#164](https://github.com/pyxm1618/xiaoshuyin/pull/164) R07 负责人和专业内容审批者。若本期承接 A2009 → 01004，联系 [#185](https://github.com/pyxm1618/xiaoshuyin/pull/185) workline 对齐告知/同意。实现与跨设备回看验收仍待公开字段、适用内容和目标部署。 |
+| **G4 成员仅承担本人行动** · `mutateGoal`，总产品需求的参与与用途边界，V1 技术设计 §23 | 使用 [#184](https://github.com/pyxm1618/xiaoshuyin/pull/184) 已合入的 SAVE/CONFIRM 与 044。当前只接受操作者本人的同案 ACTIVE 参与及其准确行动消息，允许空成员责任。请在获准目标部署核验 044 和该保证。涉及另一成员行动的适用场景须另给授权写入路径、本人来源、具体行动和用途/受众证明。孩子未答或仅有家长转述时，保留符合条件的家长行动和空成员责任。[044 作用范围](https://github.com/pyxm1618/xiaoshuyin/blob/679fc5e9215ac07fbee71dc317dc800a2905720e/db/migrations/044_goal_responsibility_evidence.sql#L18-L80) | Common Core Goal 原负责人，协调 Slice 004 参与回复负责人。[#159](https://github.com/pyxm1618/xiaoshuyin/pull/159) 已合入并同步共享合同。涉及他人行动的场景仍待正式授权与证据合同。现有合成后端集成已验证家长仅承担本人行动的 SAVE，获准部署可先复验该写入口。 |
 | **G5 Correction 保历史且阻止继续使用** · V1 技术设计 §29.6、架构 §5.1，当前及 exact Goal 读 | 使用 [#221](https://github.com/pyxm1618/xiaoshuyin/pull/221) 已合入的 049 迁移。对 #221 的 A3000 Assertion 更正样例，复验原确认、旧源及后继，并核对该样例的 Case phase 与 Goal lifecycle 保持，实际受影响 Goal 进入 `NEEDS_REVIEW` 且只有一次匹配审计。另由 FE-005 与 Common Core Formulation owner 核查实质更正。按中央 Case owner 的适用回退，要求只对旧版真实依赖标记待复核或阻断；旧确认保留为历史。G1/G2 呈现当前状态及获准继续或复核动作。若正式复核动作归后续 Slice，本期交付获准的复核事实与服务器指定的下一步。 | Common Core Goal #221 原 workline 与 Evidence/Correction、Common Core Formulation 负责人；#219 已合并。上游已交付 48→49 项的增量记录（仅执行迁移 049）、零重放和独立有界 Audit 2。仍须核对适用部署和 G1/G2 的读与资格。[增量证据](https://github.com/pyxm1618/xiaoshuyin/pull/221#issuecomment-7274968290) |
 | **G6 两个独立下游入口** · `getDigitalUseScene` / `getDigitalUseSceneNode`，V1 产品需求双主线、技术 §12.3B，冻结 IA §9 | 由现有 Scene/Eligibility owner 明确返回 A3000 与 A4001 的当前、逐入口、当前受众资格及各自不能进入的原因；沿用当前问题理解、A2010 前置及各自门禁。历史物化节点不得静默适用。对当前用户是否有合法入口无法证明时，返回获准显示的未知/阻断事实。 | Slice 12 Scene + Slice 13 联盟/合约及其授权交叉处，协调 FE-007 负责人。FE-006 仅用于当下入口表达；U08 干预/计划进入后另由 FE-007 验证。 |
 
 如需使用当前快照中用户不可见的依赖，优先由既有服务在事务内处理，并说明依赖与同案、用途、授权的校验位置。请 Owner 和 Authorization 负责人确认是否存在真实开放的孩子本人材料用途/受众决策；未明确获准的材料维持不可消费。G1–G6 的投影选择和理由名为待决，不构成正式路径、字段或枚举。
 
-G4 的参与回复写合同由 Slice 004 收敛。Owner 已确认现有获准成人及儿童均可提交本人回复，#159 候选已吸收 #197/#259 的幂等键合同，仍待合入与正式同步。[裁决及候选回执](https://github.com/pyxm1618/xiaoshuyin/pull/159#issuecomment-7276452434)请在 G4 回传证据，分别证明回复属于当前同案成员本人、内容对应具体行动，以及当前用途和受众允许使用该来源。若来源只是睡眠观察或只允许在理解中展示，按 G4 核对家长仍可承担自己的获准行动，Goal 上不登记该成员的承诺。[V1 总产品需求的用途约束](../../Docs/总产品需求.md#162-个人私人空间) · [#259 候选](https://github.com/pyxm1618/xiaoshuyin/pull/259) · [#184 行动依据候选](https://github.com/pyxm1618/xiaoshuyin/pull/184)
+G4 的参与回复写合同随 #159 合入，并随前端 #44 同步。Owner 允许获准成人及儿童各自提交本人的回复。Goal 依然要核对当前同案、成员本人、具体行动及当前用途。只批准用于理解的睡眠观察可以保留在理解里。参与者未就具体 Goal 表态、未明确承诺或无可用授权时，家长仍可提交自己获准的行动，成员责任可为空。后端 #265 暂为 O1 规划草稿，涉及 14–17 岁成员自我确认能力。[Owner 裁决](https://github.com/pyxm1618/xiaoshuyin/pull/159#issuecomment-7276452434) · [#184](https://github.com/pyxm1618/xiaoshuyin/pull/184) · [O1 草稿 #265](https://github.com/pyxm1618/xiaoshuyin/pull/265) · [前端同步 #44](https://github.com/pyxm1618/xiaoshuyin-frontend/pull/44)
 
 ## 请回传的隔离验收样例
 
-使用合成家庭、已准入隔离环境和真实 owner 写命令。在固定的生成件、迁移后的后端部署与前端构建上执行。可使用系统授权方式建夹具，动作是否可达和业务结果通过正常路由与源持久化核对。
+使用合成家庭和获准隔离环境的正式路由，以合成身份发出真实读写并核对持久化。接口取证绑定实际部署与生成件，家长正常入口、视觉和微信真机验收再绑定前端构建。
 
 | 样例 | 输入与可观察的结果 |
 | --- | --- |
@@ -51,8 +51,10 @@ G4 的参与回复写合同由 Slice 004 收敛。Owner 已确认现有获准成
 
 ## 请求的回执与准入
 
-共享生成件同步依赖 #257 负责人修正源合同的空数组表达并正式再生成。对 `UNAVAILABLE`、`NONE_ELIGIBLE` 分别证明 `options: []` 合法、任一非空列表被拒绝，并保留 `AVAILABLE` 的非空正例。回传实际合入提交、两份生成件 blob/hash 及源和生成合同验证。前端同步线再用批准生成器重建派生索引、核对覆盖范围并跑远端门禁。[源问题取证](contract.md#待独立同步的共享生成合同)
+前次共享合同阻断已关闭。后端 #262 修正空数组表达，前端 #42 与 #44 已完成独立同步。现有合同可以用于已获准的 U07 接口取证。[当前合同及精确生成件](contract.md#共享生成合同)
 
-请回传各缺口的实际接手人或负责线程、上游选定的 DTO/错误与审批依据、PR 和 exact head、合入来源、生成合同 JSON/d.ts 的 blob 与内容摘要。同步 PR 须按工程规范做影响评估和真实来源绑定。验收回执记录用例 ID、隔离环境部署 SHA、生成件身份、脱敏输入与请求-响应/错误/审计事实；设备验收另绑定构建、版本和实际观察。
+- **Common Core Goal/ConfirmGoal 负责人** · 请接收 G1/G2。交付受当前会话约束的 Goal 读取和独立 SAVE/CONFIRM 资格。核对无当前 Goal、已存未确认、已确认并待复核、受众无权或事实未知各自可观察。只读复用服务端授权及现行规则，照现有写接口的版本和幂等边界保留最终校验。请回传接手人、选定 DTO/错误、审批依据、PR 与准确提交。验收可复用 U07-04/05/06。
+- **后端部署负责人和 Owner** · 请提供一个获准执行 U07 合成场景的隔离环境、部署 SHA、044/049 施用和正式合同记录。通过获准渠道交接测试身份和 Case 范围，至少包含有权操作的管理家长、无写权限或无 Case 权限的受众、精确 `CONFIRMED/CURRENT` 理解，以及 A2010 未完成、具备全部条件和成功准备后仍缺另一门槛的同案场景。明确可用的测试入口、写入范围和脱敏观测来源。可先按 U07-01/02 复验现有接口的 SAVE、精确 CONFIRM、阶段、旧版本及拒绝。若预置 A2010，执行记录注明预置来源，节点准备本身另取证。回访 Goal 等待 G1，当前资格对应 G2。
+- **Digital Use Scene / 内容负责人** · 请回传 A2003–A2010 已批准内容、正式节点投影及生成合同，包含公开的 A2007/A2010 时间、总结与合法修复。复用已合入的 #164 内容机制，按 U07-03 核对来源、当前受众和批准的返回路径。
 
-等正式上游来源、独立同步与影响收敛、适用 Step 4 冻结及 Slice ownership/实现授权齐全后推进业务。先行交付局部合同可减少待办；完整 U07 继续以 G1–G6 的实际可用性、授权和对应验收结论为准。
+前端同步流程绑定正式生成件的 blob、内容摘要和影响范围。联调留证包含用例 ID、准确后端部署 SHA、脱敏请求与响应、可核对的持久化事实及环境批准。正式页面和设备验收继续等待 Step 4、Slice ownership、实现准入和正常家长入口。现有接口可在获准后先行验证。
