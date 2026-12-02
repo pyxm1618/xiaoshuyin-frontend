@@ -2,18 +2,16 @@
   "repository": "pyxm1618/xiaoshuyin-frontend",
   "snapshots": {
     "contract": {
-      "previous": "4b3f2ad1a73f1afa46aab3944c557dc667444a2e",
-      "next": "f44ba73d7e8565539dd91171647f5caa0fc088bd",
+      "previous": "f44ba73d7e8565539dd91171647f5caa0fc088bd",
+      "next": "597d7408c9f7863f277c1d4d39611efd6e05a089",
       "files": [
         "packages/generated/openapi.json",
         "packages/generated/openapi.d.ts"
       ],
-      "rationale": "镜像已合入的后端 #310、#298 和 #326。场景答复请求声明初次修订号 0 及命令版本字段，响应槽一致。参与应答新增本人 Goal 责任确认与撤回，责任回执排除对话与行动正文，原私密应答分支一致。消息提交新增 DIALOGUE 及持久化失败终态，回读新增 GET，仅 DIALOGUE 声明 Location，状态回读使用正文的 run_id。通用 Transport 再生索引，覆盖 60 个操作、327 个 JSON 响应及 1 个空响应。既有消费者按获准范围核对版本来源、回执和下游流程。",
+      "rationale": "镜像后端 #247 合入后的正式源。既有 60 项操作、传递引用及原组件一致。新增 U08/U09（FE-007）照护者干预选择、DRAFT 提议及按准确计划版本 ID 的回读。当前或历史索引、确认、激活、FE-009 任务和 Checkin、FE-013 复盘、FE-014 随访，以及专业正式发布和目标环境继续各自待证。通用索引覆盖 62 路径、63 操作、345 JSON 和 1 无正文响应，派生 schema 414→428。",
       "changedSpecArtifacts": [
         "specs/001-fe-wechat-runtime-transport/analyze.md",
-        "specs/001-fe-wechat-runtime-transport/plan.md",
-        "specs/001-fe-wechat-runtime-transport/spec.md",
-        "specs/001-fe-wechat-runtime-transport/audit1.json"
+        "specs/001-fe-wechat-runtime-transport/spec.md"
       ]
     }
   }
