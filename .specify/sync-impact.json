@@ -3,12 +3,12 @@
   "snapshots": {
     "contract": {
       "previous": "499cf1bfef3a9ee5156975c2fe5e542ba2691f50",
-      "next": "3a1f3b33290658e95ca594026caec4fbd9d2bd9a",
+      "next": "d49697143a4e5104e5998a5e486fbca4faa2ef1e",
       "files": [
         "packages/generated/openapi.json",
         "packages/generated/openapi.d.ts"
       ],
-      "rationale": "镜像后端 #332 合入后的正式源；63 项既有操作及其传递组件不变，新增 GET /api/v1/cases/{id}/digital-use/contract/current/versions。200 提供有权受众的 activeVersion（含 execution 资格）与 openRevision 两个可空字段；旧 current 单 DTO、FAQ 和写操作保持。FE-012 消费并列事实，FE-011 的准备与 FE-013 独立复盘保持既有范围，无共享客户端业务推断。状态 200/401/403/404/409/422/500 均为 JSON。通用 Transport 覆盖 63 路径、64 操作、352 JSON、1 无正文，派生 schema 431→441。真实双签、受众执行资格与设备验收由各正式联验取证。",
+      "rationale": "累计镜像后端 #332 与 #333 的正式生成合同。相对已合入前端基线，新增手机约定并列读取、照护计划可行性和确认共三项操作。既有 63 项中仅 getCaregiverActionPlanVersion 的 200 和传递闭包扩展，其他 62 项及传递闭包不变。相对 #332，手机并列读取及含 bearer 的五项引用完全一致。新增 POST 绑定明确计划版本和内容哈希，继续使用 If-Match、Idempotency-Key 和 bearer。指定版本 GET 保留原 200 必填字段，扩展计划及复核状态、可空跟进与确认事实，并增加可选 feasibility。累计 Transport 覆盖 65 路径、66 操作、364 个 JSON 响应槽与 1 个无正文槽，派生 schema 431→454。FE-001 仅同步生成件和通用解码，FE-007、FE-012 的业务取证和正式审批另行完成。",
       "changedSpecArtifacts": [
         "specs/001-fe-wechat-runtime-transport/analyze.md",
         "specs/001-fe-wechat-runtime-transport/audit1.json",
