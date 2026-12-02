@@ -887,6 +887,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/cases/{id}/interventions/{code}/select": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["selectCaregiverIntervention"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cases/{id}/plans/propose": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["proposeCaregiverActionPlan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/plans/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getCaregiverActionPlanVersion"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/cases/{id}/problem-formulations/current": {
         parameters: {
             query?: never;
@@ -4944,6 +4992,14 @@ export interface operations {
                     /** Format: uuid */
                     targetPersonId: string;
                     expectedCaseVersion: number;
+                } | {
+                    /** Format: uuid */
+                    targetPersonId: string;
+                    expectedCaseVersion: number;
+                    /** @constant */
+                    mode: "INITIAL_PROBLEM_STATEMENT";
+                    /** Format: uuid */
+                    initialStatementId: string;
                 };
             };
         };
@@ -5905,7 +5961,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description Strict request or Scene validation failure */
+            /** @description Strict request validation or `TRACEABLE_PROBLEM_STATEMENT_REQUIRED` */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -5937,6 +5993,10 @@ export interface operations {
                     } | {
                         /** @enum {string} */
                         code: "CASE_NOT_FOUND" | "CASE_NOT_PRIMARY" | "CASE_PHASE_CONFLICT" | "CASE_NOT_OPEN" | "STALE_CASE_VERSION" | "SAFETY_HOLD_BLOCKED" | "SCENE_NODE_NOT_FOUND" | "SCENE_NODE_UNREACHABLE" | "SCENE_PACKAGE_MISMATCH" | "STALE_SCENE_PACKAGE" | "STALE_NODE_REVISION" | "STALE_SELECTION_REVISION" | "STALE_TARGET_REVISION" | "TARGET_SELECTION_INVALID" | "TARGET_CODE_INVALID" | "TARGET_NOT_SELECTED" | "TARGET_SCOPE_INVALID" | "TARGET_SELECTION_STATE_INVALID" | "FAMILY_ALLIANCE_ENTRY_BLOCKED" | "FEASIBILITY_NOT_APPLICABLE" | "PROBLEM_FORMULATION_REQUIRED" | "CONSENT_BLOCKED" | "DEPENDENCY_UNAVAILABLE" | "SCENE_RESPONSE_INVALID" | "SCENE_ROUTE_BLOCKED" | "SCENE_ROUTE_UNRESOLVED" | "IDEMPOTENCY_PAYLOAD_MISMATCH" | "INTEGRATED_TRIAGE_INSUFFICIENT" | "INTEGRATED_TRIAGE_BLOCKED" | "SUPPLEMENTAL_ASSESSMENT_CONSENT_REQUIRED" | "SUPPLEMENTAL_ASSESSMENT_CONSENT_DECLINED" | "APPROVED_INSTRUMENT_UNAVAILABLE" | "DOWNSTREAM_RUNTIME_UNAVAILABLE" | "COMPLIANCE_BLOCKED" | "PHONE_USE_CONTRACT_NOT_FOUND" | "PHONE_USE_CONTRACT_STALE_REVISION" | "PHONE_USE_CONTRACT_CONSENT_BLOCKED" | "DOWNSTREAM_AI_UNAVAILABLE" | "PHONE_USE_FOLLOWUP_DOWNSTREAM_UNAVAILABLE" | "VALIDATION_ERROR" | "INTERNAL_ERROR";
+                        message: string;
+                    } | {
+                        /** @constant */
+                        code: "TRACEABLE_PROBLEM_STATEMENT_REQUIRED";
                         message: string;
                     };
                 };
@@ -10448,6 +10508,437 @@ export interface operations {
                 };
             };
             /** @description Current Family or Case unavailable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Current Family is ambiguous */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Strict request validation failure */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description `INTERNAL_ERROR` */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalError"];
+                };
+            };
+        };
+    };
+    selectCaregiverIntervention: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Transport representation of the existing cases.version optimistic-concurrency token. It is not a second business version. Runtime must parse the decimal payload and reject values outside 1..2147483647 before repository/SQL access; the regex is only a lexical gate. */
+                "If-Match": components["parameters"]["IfMatchCaseVersionHeader"];
+                /** @description 关键命令幂等键（§8.5）。同 key 不同 payload → 409。 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKeyHeader"];
+            };
+            path: {
+                id: components["parameters"]["CaseId"];
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    release: {
+                        /** Format: uuid */
+                        definitionId: string;
+                        definitionVersion: number;
+                        contentHash: string;
+                    };
+                    goal: {
+                        /** Format: uuid */
+                        id: string;
+                        version: number;
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description Exact authorized Intervention selection */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        caseId: string;
+                        caseVersion: number;
+                        /** Format: uuid */
+                        interventionInstanceId: string;
+                        release: {
+                            /** Format: uuid */
+                            definitionId: string;
+                            definitionVersion: number;
+                            contentHash: string;
+                        };
+                        goal: {
+                            /** Format: uuid */
+                            id: string;
+                            version: number;
+                        };
+                        rationale: string;
+                        /** @constant */
+                        reviewState: "NEEDS_REVIEW";
+                    };
+                };
+            };
+            /** @description Unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthenticatedError"];
+                };
+            };
+            /** @description Current Family or Case unavailable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Case, Goal, release eligibility or idempotency conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Strict request validation failure */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Internal error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalError"];
+                };
+            };
+        };
+    };
+    proposeCaregiverActionPlan: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Transport representation of the existing cases.version optimistic-concurrency token. It is not a second business version. Runtime must parse the decimal payload and reject values outside 1..2147483647 before repository/SQL access; the regex is only a lexical gate. */
+                "If-Match": components["parameters"]["IfMatchCaseVersionHeader"];
+                /** @description 关键命令幂等键（§8.5）。同 key 不同 payload → 409。 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKeyHeader"];
+            };
+            path: {
+                id: components["parameters"]["CaseId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    interventionInstanceId: string;
+                    goal: {
+                        /** Format: uuid */
+                        id: string;
+                        version: number;
+                    };
+                    /** Format: uuid */
+                    predecessorPlanVersionId?: string;
+                    caregiverExecution: {
+                        triggerOrCadence: string;
+                        burden: string;
+                        barrierPlan: string;
+                    };
+                    /** Format: date-time */
+                    reviewAt: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Exact immutable caregiver Plan draft */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        caseId: string;
+                        caseVersion: number;
+                        /** Format: uuid */
+                        id: string;
+                        version: number;
+                        contentHash: string;
+                        predecessorPlanVersionId: string | null;
+                        /** @constant */
+                        planFormat: "ACTION_PLAN";
+                        /** @constant */
+                        status: "DRAFT";
+                        /** @constant */
+                        reviewState: "NEEDS_REVIEW";
+                        /** Format: uuid */
+                        ownerPersonId: string;
+                        intervention: {
+                            /** Format: uuid */
+                            caseId: string;
+                            caseVersion: number;
+                            /** Format: uuid */
+                            interventionInstanceId: string;
+                            release: {
+                                /** Format: uuid */
+                                definitionId: string;
+                                definitionVersion: number;
+                                contentHash: string;
+                            };
+                            goal: {
+                                /** Format: uuid */
+                                id: string;
+                                version: number;
+                            };
+                            rationale: string;
+                            /** @constant */
+                            reviewState: "NEEDS_REVIEW";
+                        };
+                        goal: {
+                            goal: {
+                                /** Format: uuid */
+                                id: string;
+                                version: number;
+                            };
+                            formulation: {
+                                /** Format: uuid */
+                                id: string;
+                                version: number;
+                            };
+                            baselineRefs: {
+                                /** @enum {string} */
+                                type: "ASSERTION" | "OBSERVATION" | "DIALOGUE_MESSAGE";
+                                /** Format: uuid */
+                                id: string;
+                            }[];
+                            targetDescription: string;
+                            observationMethod: string;
+                            observationWindow: string;
+                            protectiveConditions: string[];
+                            reviewPoint: string;
+                            /** @enum {string} */
+                            reviewState: "CURRENT" | "NEEDS_REVIEW";
+                        };
+                        rationale: string;
+                        /** Format: date-time */
+                        reviewAt: string;
+                        tasks: {
+                            /** Format: uuid */
+                            ownerPersonId: string;
+                            action: string;
+                            triggerOrCadence: string;
+                            observationMethod: string;
+                            supportOrBarrierPlan: string;
+                            requiredCollaboratorPersonIds: unknown[];
+                        }[];
+                        followup: null;
+                        reviewConditions: string[];
+                        adjustConditions: string[];
+                        pauseConditions: string[];
+                        safetyConditions: string[];
+                        confirmation: null;
+                    };
+                };
+            };
+            /** @description Unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthenticatedError"];
+                };
+            };
+            /** @description Current Family, Case or selection unavailable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description State, authority, eligibility, version or idempotency conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Strict request validation failure */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Internal error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalError"];
+                };
+            };
+        };
+    };
+    getCaregiverActionPlanVersion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Exact authorized caregiver Plan draft version */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        caseId: string;
+                        caseVersion: number;
+                        /** Format: uuid */
+                        id: string;
+                        version: number;
+                        contentHash: string;
+                        predecessorPlanVersionId: string | null;
+                        /** @constant */
+                        planFormat: "ACTION_PLAN";
+                        /** @constant */
+                        status: "DRAFT";
+                        /** @constant */
+                        reviewState: "NEEDS_REVIEW";
+                        /** Format: uuid */
+                        ownerPersonId: string;
+                        intervention: {
+                            /** Format: uuid */
+                            caseId: string;
+                            caseVersion: number;
+                            /** Format: uuid */
+                            interventionInstanceId: string;
+                            release: {
+                                /** Format: uuid */
+                                definitionId: string;
+                                definitionVersion: number;
+                                contentHash: string;
+                            };
+                            goal: {
+                                /** Format: uuid */
+                                id: string;
+                                version: number;
+                            };
+                            rationale: string;
+                            /** @constant */
+                            reviewState: "NEEDS_REVIEW";
+                        };
+                        goal: {
+                            goal: {
+                                /** Format: uuid */
+                                id: string;
+                                version: number;
+                            };
+                            formulation: {
+                                /** Format: uuid */
+                                id: string;
+                                version: number;
+                            };
+                            baselineRefs: {
+                                /** @enum {string} */
+                                type: "ASSERTION" | "OBSERVATION" | "DIALOGUE_MESSAGE";
+                                /** Format: uuid */
+                                id: string;
+                            }[];
+                            targetDescription: string;
+                            observationMethod: string;
+                            observationWindow: string;
+                            protectiveConditions: string[];
+                            reviewPoint: string;
+                            /** @enum {string} */
+                            reviewState: "CURRENT" | "NEEDS_REVIEW";
+                        };
+                        rationale: string;
+                        /** Format: date-time */
+                        reviewAt: string;
+                        tasks: {
+                            /** Format: uuid */
+                            ownerPersonId: string;
+                            action: string;
+                            triggerOrCadence: string;
+                            observationMethod: string;
+                            supportOrBarrierPlan: string;
+                            requiredCollaboratorPersonIds: unknown[];
+                        }[];
+                        followup: null;
+                        reviewConditions: string[];
+                        adjustConditions: string[];
+                        pauseConditions: string[];
+                        safetyConditions: string[];
+                        confirmation: null;
+                    };
+                };
+            };
+            /** @description `UNAUTHENTICATED` */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthenticatedError"];
+                };
+            };
+            /** @description Current Family, Case or Plan version unavailable */
             404: {
                 headers: {
                     [name: string]: unknown;

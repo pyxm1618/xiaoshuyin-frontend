@@ -298,3 +298,15 @@ Specify / Clarify：FR-001–FR-007、AC-01–AC-09 的原验收义务保持，�
 
 - `POST /api/v1/cases/{id}/messages` 保留既有普通消息与首份问题陈述请求，新增 `mode: "DIALOGUE"`。201 响应为原有消息回执或已持久化的对话终态回执 `persisted: true`、`state: "FAILED"`、`error_code: "DIALOGUE_RUNTIME_UNAVAILABLE"`。只有 DIALOGUE 返回指向运行资源的 `Location`，当前通用 Transport 读回执正文中的 `run_id` 作为回读路径参数。
 - `GET /api/v1/ai-runs/{id}` 的获准回读返回同一终态形状，HTTP 响应覆盖 200、401、404、409、500。客户端保留正文终态，HTTP 201 或 200 表示回执传输成功。助手回复、生产流与完整 AI 恢复仍待相应合同及验收。
+
+## 照护者干预与行动计划草案合同同步
+
+三条操作最初随 #247 合入 `597d7408c9f7863f277c1d4d39611efd6e05a089`，在当前同步源 `499cf1bfef3a9ee5156975c2fe5e542ba2691f50` 中逐项一致。涵盖当前获准的干预选择回执、照护者 `ACTION_PLAN` 草案提议及按已知版本 ID 的准确读取。两个 POST 要求正式 `If-Match` 和 `Idempotency-Key`，成功响应均为 201；准确读取为 200。选择回执为 `NEEDS_REVIEW`，提议和读取的计划为 `DRAFT / NEEDS_REVIEW`，`confirmation` 与 `followup` 均为 null。通用 Transport 覆盖 62 路径、63 操作、345 个 JSON 响应和 1 个无正文响应。相应当前权限及实际可用性由后端决定。[后端 #247](https://github.com/pyxm1618/xiaoshuyin/pull/247)
+
+[CONTRACT] POST /api/v1/cases/{id}/interventions/{code}/select
+[CONTRACT] POST /api/v1/cases/{id}/plans/propose
+[CONTRACT] GET /api/v1/plans/{id}
+
+## 首份问题陈述与 Assessment 启动合同同步
+
+- 正式后端快照 `499cf1bfef3a9ee5156975c2fe5e542ba2691f50` 保留只含 `targetPersonId`、`expectedCaseVersion` 的原请求分支，并新增显式 `mode: "INITIAL_PROBLEM_STATEMENT"` 分支。该分支须带真实的 `initialStatementId`。两分支均限制顶层附加字段，使用同一公开路径和既有响应状态。422 保留前一版本的响应分支，并新增 `TRACEABLE_PROBLEM_STATEMENT_REQUIRED` 错误形状。FE-001 只同步生成类型和通用响应校验。陈述来源、Case 绑定、适用分支与 W2/W3 消费和验收，继续由 FE-004 #34 与其后端 Owner 负责。 [后端 #308](https://github.com/pyxm1618/xiaoshuyin/pull/308)
