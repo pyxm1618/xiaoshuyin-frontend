@@ -2,18 +2,18 @@
   "feature": "001-fe-wechat-runtime-transport",
   "role": "Plan AI 2",
   "decision": "PASS",
-  "evidence": "2026-12-02，独立 Plan AI 2 审核 Developer 提交 1d8df71548c10dc859b2a091e45ebc8dc1492173，前端正式基线 08ec33c040dcdcb9d7240d1a77056a26e870fe2a。GitHub 确认后端 #247 合入 main 597d7408c9f7863f277c1d4d39611efd6e05a089。官方 JSON 与 TypeScript 原始字节均与候选一致，Git blob 分别为 c89fbe8d52abbb5655082ce31e32e082c3fcc0f6 和 a0e7d670491ca35093026dd519c2a3f3788b37ff，SHA-256 分别为 82951678a5e4cd87faffc448bf06624f3bab95e19d9cc880591b780482a2cd38 和 4fafeb4a59b1a24429cd40862422885cd9efc9c6e82fbf7b55801e2cef15605c。认证远端检查 9 份 Authority 及 2 份 Contract 均 CURRENT。逐项比对既有 60 个 operation 及所有原组件，无变化。基线生成器重建前后索引均逐字节一致，候选覆盖 62 路径、63 operation、345 JSON、1 无正文响应，派生 schema 414→428。使用 Node 26.13.0 和 Bun 1.4.4，定向合同测试 35/35。五个摘要绑定实际规划工件，Plan 路径上限、Checklist、全部 24 项历史任务及证据保持原字节。",
+  "evidence": "2026-12-02，独立 Plan AI 2 审查 Developer 提交 bf5fda702338578d8562ebf2af0dd51ed5c2850b。前端正式基线 08ec33c040dcdcb9d7240d1a77056a26e870fe2a，#49 上一候选 b5fccd39d878eab2cbf59035c01ba73f9306d446，正式后端主线 499cf1bfef3a9ee5156975c2fe5e542ba2691f50。GitHub 官方 JSON 与 TypeScript 原始字节均与候选一致，blob 分别为 cf6a70e0bb1836cee0c8dcde86ddde5834787622 和 e0e426c21c6b5f00758a7936c5fb4284c7eff8ca，SHA-256 分别为 8cb2367645c733bb62c2d8b2488378a468f8fad92c487b0e5189dbce58e13b64 和 3afc34b40cd7d77f501928f7c2328cef3c3432857a6b1e0da8125735b607b9ce。认证远端 9 份 Authority 和 2 份 Contract 均 CURRENT。相对 #49 上一候选仅 Assessment 操作改变，其余 62 项及原组件逐项相等。基线生成器重建三个版本的索引均逐字节一致，schema 数 414、428、431，当前 62 路径、63 项操作、345 个 JSON 响应和 1 个无正文响应。锁定 Node 26.13.0、Bun 1.4.4，定向合同测试 35/35。原 Plan 路径、Checklist、全部任务、所有权和历史验收证据与正式基线一致，五份规划按实际摘要绑定。",
   "artifacts": {
-    "spec.md": "38ae91102a2b3113d52cf30515452ba59db952896cb13b066512446dae534c54",
+    "spec.md": "03521c71f99576e381dada935c34aaa7cad5cd89547450226d615bf408e1c4d5",
     "plan.md": "a65b1fda93413b43bb54670eeb9301a950820610f57a4e30e7b860be8a0db8f0",
     "checklist.md": "a4c8c6b09bcc697e582eead2de3a70408f61322d97e5d88c1571b352aa548249",
     "tasks.md": "b00aed227a3967fe5a96bf7972f02d564d39ee783607c2444dfc1a7d077bf5ac",
-    "analyze.md": "7fc46b2c772da986028e56027be2aaf3686d50dcb1caa6df3dca3263061daa24"
+    "analyze.md": "8b43c8bbec5c081786ffd131785accf30c1320c2436a991860453e6f83b8265c"
   },
   "authorityImpact": "09e54f326cb34929b836b8d517835afd6af8a237ff8afe253318a20aae994ade",
   "semanticAssessment": {
     "businessSemantics": "NONE",
-    "rationale": "FE-001 仅同步正式合同、通用响应索引及其覆盖断言。新增合同对应 U08/U09 照护者选择、ACTION_PLAN 草案和按已知版本 ID 的回读。两个 POST 要求正式 If-Match、Idempotency-Key 和确切 Goal 版本。选择还要求发布定义版本及内容哈希，草案提议引用已选干预实例。服务端保留 Case、受众、陈旧条件与写入权。精确回读绑定当前家庭、草案所有者、父 Case 授权及准确计划版本 ID。",
-    "evidence": "选择回执为 NEEDS_REVIEW。提议与回读均为 DRAFT / NEEDS_REVIEW，confirmation 与 followup 为 null，草案候选动作的必需协作者数组为空。当前或历史发现、确认、激活、专业内容正式发布、已生效任务与 Checkin 继续依赖各自证据。此次仅判定工程合同同步，业务联调、目标环境、微信页面和真机须按各消费切片另行验收。"
+    "rationale": "FE-001 同步正式生成合同、通用响应索引和实际覆盖计数。U08/U09 原三条照护接口及传递闭包保持一致，两个 POST 的 If-Match 和 Idempotency-Key 继续有效，草案按已知版本 ID 和父 Case 授权读取。Assessment 保留原严格请求，新增 INITIAL_PROBLEM_STATEMENT 分支及其必填 initialStatementId，仅扩充 422 的 TRACEABLE_PROBLEM_STATEMENT_REQUIRED 分支。",
+    "evidence": "对照两个官方生成文件、各操作、请求响应和原基线派生文件核验。照护者计划仍为 DRAFT / NEEDS_REVIEW，confirmation 与 followup 仍为空。首份陈述来源、Case 绑定、适用分支及 W2/W3 验收由 FE-004 #34 与后端 Owner 承接。依原门禁继续核对实际业务、目标环境、适用 Step 4、正式 CI 与独立 Audit 2。"
   }
 }
