@@ -2,18 +2,18 @@
   "feature": "001-fe-wechat-runtime-transport",
   "role": "Plan AI 2",
   "decision": "PASS",
-  "evidence": "2026-12-01，独立 Plan AI 2 复核 #46 的五份规划工件和续期差异，前端基线 61818365ea3dd3a59913f2c783f1be33714cdc8f，后端正式源 4b3f2ad1a73f1afa46aab3944c557dc667444a2e。两份生成件与真实 GitHub 树的 blob 及清单摘要一致。逐结构对照确认仅节点详情 GET 的 200 JSON 扩充五个可选对象和分流、澄清枚举，并由同一份基线生成器逐字节重建两端索引。正式依赖路径、计数断言、冻结的 24 项已完成任务与 T023 原构建设备证据保持。五份摘要绑定本次规划。当前结论为规划准入，交付继续按锁定工具链执行适用 verify-all、远端 Freshness 与治理，并由最终候选的正式 CI 和独立 Audit 2 收口。",
+  "evidence": "2026-12-02，独立 Plan AI 2 对九路径候选 ae56a0fbf7dd29bb2d15914342d90f9564d09c6f 复核 PASS。前端基线 7827efb0a0e0b35248002e170aeee4ae4d97afa4，后端正式主线 f44ba73d7e8565539dd91171647f5caa0fc088bd，核对两个生成件 blob c3ed52ae73c83556bf3332a5ecc8fb5a73468037 和 f952af1ce0cc67c0f82a936a1ce4bc08cb0e5617 及其 SHA-256。远端 9 份 Authority、2 份 Contract 均 CURRENT。逐操作核对原 59 个操作的状态和媒体、三个请求变化、两种 201 原有分支、唯一新增的授权 GET 和 60 个操作、327 个 JSON、1 个空响应的覆盖。受控 Transport 定向验证 34/34，通过 DIALOGUE 回执的 run_id 回读并保留失败终态。五份摘要绑定当前规划，冻结任务和历史验收证据沿用各自范围。正式 CI 与独立 Audit 2 随最终候选核对。",
   "artifacts": {
-    "spec.md": "013ee5d94240d05bbb1ee7c122d65ea9ddc37589eca6ee6bfde2ae2ad52f1726",
-    "plan.md": "bf117a7d439cf5db1e82c39bbf48048c78d8eaf808d8a81682b23f6581674fe9",
+    "spec.md": "454f36f6f4405587881d159d1c9da5fbdc79b4c748d2f9bf80c09975c6a28f90",
+    "plan.md": "a65b1fda93413b43bb54670eeb9301a950820610f57a4e30e7b860be8a0db8f0",
     "checklist.md": "a4c8c6b09bcc697e582eead2de3a70408f61322d97e5d88c1571b352aa548249",
     "tasks.md": "b00aed227a3967fe5a96bf7972f02d564d39ee783607c2444dfc1a7d077bf5ac",
-    "analyze.md": "8f374d5ad8e50190cb249c22ebe3e4ec08a48fd07a3c5c59d2e0c46c3cca52fd"
+    "analyze.md": "9218d66e63a6f7f750ed56f5487f195850aaca41aa32eb8da43a869db63c463b"
   },
   "authorityImpact": "09e54f326cb34929b836b8d517835afd6af8a237ff8afe253318a20aae994ade",
   "semanticAssessment": {
     "businessSemantics": "NONE",
-    "rationale": "工程同步只镜像正式合同并更新通用 Transport 响应校验。后端拥有节点内容、可达性、资格和授权，各业务切片按批准范围复核消费。",
-    "evidence": "对照原始基线、正式来源、唯一变化的响应槽、索引重建、FE-001 路径所有权、原冻结任务与 FE-003、FE-004、FE-006 的合同影响。"
+    "rationale": "本次工程同步镜像正式合同，按已准入的生成器刷新通用 Transport 索引。后端确定节点命令版本、参与资格、对话终态及授权回读；客户端接收回执并按 run_id 传输指定读取。",
+    "evidence": "对照正式快照、完整操作与响应闭包、原消息和参与回执、定向 Transport、冻结计划权限与任务证据。此次适用验收为工程合同，业务联调和设备仍沿用相应切片的独立验收。"
   }
 }
