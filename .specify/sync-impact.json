@@ -2,13 +2,13 @@
   "repository": "pyxm1618/xiaoshuyin-frontend",
   "snapshots": {
     "contract": {
-      "previous": "8f65ac7bc2b05d90bc6682af7353fae70d3cba95",
-      "next": "4b3f2ad1a73f1afa46aab3944c557dc667444a2e",
+      "previous": "4b3f2ad1a73f1afa46aab3944c557dc667444a2e",
+      "next": "f44ba73d7e8565539dd91171647f5caa0fc088bd",
       "files": [
         "packages/generated/openapi.json",
         "packages/generated/openapi.d.ts"
       ],
-      "rationale": "镜像后端 #185、#290、#294 与 #307 合入后的正式源。既有节点详情 GET 的 200 JSON 中，content 增加可选 disclosure、navigation、explicitIntentSubmission、interview、quiz，question.submissionKind 增加 CHOICE；content 与 targetCatalog 的 missing 共同增加 CLARIFICATION_STATE_UNAVAILABLE。路径、59 个操作、322 个 JSON 响应及 1 个空响应数量和其他操作保持。FE-003 #33 核对只读回访投影；FE-004 #34 核对正式分流、披露与待裁决后续采集；FE-006 #40 核对其负责的节点及同案下游交接。合约准备、测验与正式决定由各自业务流程承接。",
+      "rationale": "镜像已合入的后端 #310、#298 和 #326。场景答复请求声明初次修订号 0 及命令版本字段，响应槽一致。参与应答新增本人 Goal 责任确认与撤回，责任回执排除对话与行动正文，原私密应答分支一致。消息提交新增 DIALOGUE 及持久化失败终态，回读新增 GET，仅 DIALOGUE 声明 Location，状态回读使用正文的 run_id。通用 Transport 再生索引，覆盖 60 个操作、327 个 JSON 响应及 1 个空响应。既有消费者按获准范围核对版本来源、回执和下游流程。",
       "changedSpecArtifacts": [
         "specs/001-fe-wechat-runtime-transport/analyze.md",
         "specs/001-fe-wechat-runtime-transport/plan.md",

@@ -120,7 +120,7 @@ ENGINEERING / Business Semantics NONE / Phase NOT APPLICABLE / Step 4 NONE。读
 
 锁定工具链：Node `26.13.0`、Bun `1.4.4`、TypeScript `5.9.3`、Vitest `3.2.7`、`miniprogram-api-typings` `5.3.1`（精确版本与 `bun.lock` 可复现；`bun install --frozen-lockfile`）。不安装 `openapi-fetch`、Fetch Polyfill 或任何网络框架；不使用 DevTools npm 打包链路。
 
-`GET /api/v1/me` — `operationId: getMe`，`bearerAuth`，无 request body 或 path/query/header/cookie parameters（Bearer 通过 Header 传输，不伪造操作参数）。200 `application/json` `MeResponse` 包含 `account`（`id`/`createdAt`/`status: ACTIVE|DISABLED`）、`person`（`id`/`createdAt` 及可选字段）；401 `Error`（`code`/`message` 必填，`details` 可选），`UNAUTHENTICATED`。后端源码 `apps/server/api/src/routes/me.ts` blob `520ed19156bf2ec2c30addc057c66dd253297c7f`，`plugins/auth.ts` 校验 Bearer/有效账户/epoch/person 与 `SELF_IDENTITY`。`VERIFIED-IN-TEST` / `APPROVED-FOR-TARGET` 均为 NOT VERIFIED；联调须由后端操作人带外提供合成绑定身份与临时凭证，记录部署 SHA、合同身份、非生产地址及脱敏结果，不写入代码/日志/URL/fixture。隔离 Chunked 流源须为经批准的非生产定时分块端点，不得新增虚假 AI Run API；`GET /api/v1/ai-runs/{id}/stream` 与 `GET /api/v1/ai-runs/{id}` 缺失且明确 DEFERRED。
+`GET /api/v1/me` — `operationId: getMe`，`bearerAuth`，无 request body 或 path/query/header/cookie parameters（Bearer 通过 Header 传输，不伪造操作参数）。200 `application/json` `MeResponse` 包含 `account`（`id`/`createdAt`/`status: ACTIVE|DISABLED`）、`person`（`id`/`createdAt` 及可选字段）；401 `Error`（`code`/`message` 必填，`details` 可选），`UNAUTHENTICATED`。后端源码 `apps/server/api/src/routes/me.ts` blob `520ed19156bf2ec2c30addc057c66dd253297c7f`，`plugins/auth.ts` 校验 Bearer/有效账户/epoch/person 与 `SELF_IDENTITY`。`VERIFIED-IN-TEST` / `APPROVED-FOR-TARGET` 均为 NOT VERIFIED；联调须由后端操作人带外提供合成绑定身份与临时凭证，记录部署 SHA、合同身份、非生产地址及脱敏结果，不写入代码/日志/URL/fixture。隔离 Chunked 流源须为经批准的非生产定时分块端点，不得新增虚假 AI Run API；生产 `GET /api/v1/ai-runs/{id}/stream` 和完整恢复 DEFERRED。`GET /api/v1/ai-runs/{id}` 已导出获准对话运行的失败终态回读。
 
 ### Implementation sequence — TEST-FIRST
 
@@ -215,3 +215,9 @@ T015/T016/T017 可分别交付，T018 依赖 T016，T019、T020 可独立推进�
 ## Digital Use 节点指引合同同步
 
 用基线已准入的生成器直接从正式 OpenAPI 再生 Transport 索引，验证逐响应闭包、锁定类型及原计数断言。受控节点响应对照覆盖原有形状、披露与导航、分流题、确认明确意图提交字段、访谈元数据、合约测题和澄清不可用原因，并检查对象成员及数组长度约束。合同与规划记录交独立 Audit 1。正式 CI 和独立 Audit 2 随最终候选核对。
+
+## 节点答复、参与应答与对话合同同步
+
+从正式后端快照复制逐字节一致的 OpenAPI、TypeScript 类型和来源清单，用前端基线已准入的生成器重建索引。逐操作比较请求、响应及传递 schema，以全量闭包、媒体、空响应、类型检查和远端来源门禁验证正式快照。既有闭包测试仅按实际生成件刷新计数，校验方式沿用当前门禁。
+
+受控验证覆盖场景请求的版本边界和原样转发、原私密应答、两种责任回执、原消息回执、对话失败和按 `run_id` 回读，检查缺字段、错误状态及私密字段混入。核对仅 DIALOGUE 声明 `Location` 以及回读的各个 JSON 状态。相关业务切片在各自获准范围内核对命令版本、受众及读写消费。这个同步沿用冻结任务和 #45 原构建的真机证据，交付验收为正式 CI 与独立 Audit 2。

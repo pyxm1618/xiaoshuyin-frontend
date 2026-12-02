@@ -73,7 +73,7 @@ Specify 基线：
 
 联调依赖实际指定的隔离测试 Backend、部署 SHA、合同身份、合法最小权限预置凭证和合成测试数据。当前 VERIFIED-IN-TEST / APPROVED-FOR-TARGET 均 NOT VERIFIED；实际联调条件未满足时阻断 AC-05 和依赖该证据的交付，不用 mock 或 healthz 替代。
 
-延期边界（不属于 FE-001 必需 operation）：当前生成合同未公开 GET /api/v1/ai-runs/{id}/stream 与 GET /api/v1/ai-runs/{id}。生产 AI Run 流式交付、恢复和相关网关/授权端到端验收 DEFERRED，直到正式合同同步、真实部署及相应证据具备；该缺口阻断依赖它的后续 Slice，而不阻断 FE-001 的隔离平台 chunk probe。不得创建虚假 AI Run API 或将技术探针作为业务合同。
+对话回读与延期边界：当前生成合同公开 `GET /api/v1/ai-runs/{id}`，仅回读获准对话运行的已持久化失败终态。`GET /api/v1/ai-runs/{id}/stream` 及生产 AI Run 流式交付、完整恢复和相关网关/授权端到端验收 DEFERRED，待正式合同和真实环境证据。FE-001 的隔离平台 chunk probe 按原批准范围执行。
 
 ### 2026-11-29 返修合同依赖
 
@@ -286,3 +286,15 @@ Specify / Clarify：FR-001–FR-007、AC-01–AC-09 的原验收义务保持，�
 ## Digital Use 节点指引合同同步
 
 来源清单绑定的后端正式快照 `4b3f2ad1a73f1afa46aab3944c557dc667444a2e` 扩充已登记的 `GET /api/v1/cases/{id}/scene/nodes/{nodeCode}`。200 JSON 的 `content` 增加可选的 `disclosure`、`navigation`（#185）、`explicitIntentSubmission`、`interview`（#290）和 `quiz`（#294）。其中披露正文仍使用 `content.body`，分流题的 `submissionKind` 增加 `CHOICE`。节点内容和目标清单的 `missing[].contentKind` 增加 `CLARIFICATION_STATE_UNAVAILABLE`。通用覆盖为 58 条路径、59 个操作、322 个 JSON 响应及唯一无正文的 logout 204。
+
+## 节点答复、参与应答与对话合同同步
+
+后端正式快照 `f44ba73d7e8565539dd91171647f5caa0fc088bd` 纳入 #310、#298 和 #326。通用 Transport 覆盖 59 条路径、60 个操作、327 个 JSON 响应及 logout 204 空响应。
+
+- `POST /api/v1/cases/{id}/scene/nodes/{nodeCode}/responses` 的既有请求支持初次节点修订号 0，并声明三个可按命令提供的字段 `expectedScenePackageVersion: "v1"`、`expectedSelectionRevision` 和 `expectedTargetRevision`。服务端按节点和命令确定所需版本，客户端按获准事实提供版本，不推断可达性或填补缺失值。该操作各响应槽保持原合同。
+- `POST /api/v1/participations/{id}/responses` 保留原私密对话请求与 201 响应。同时支持本人确认、撤回 Goal 责任，201 由原应答 DTO 或按 `operation` 区分的两种受限回执组成。两种责任回执均不含私密对话或行动正文，撤回回执必有 `retractedAssertionId`。FE-001 只负责类型与通用 Transport；参与资格和对 Goal 的影响由后端确定。
+
+[CONTRACT] GET /api/v1/ai-runs/{id}
+
+- `POST /api/v1/cases/{id}/messages` 保留既有普通消息与首份问题陈述请求，新增 `mode: "DIALOGUE"`。201 响应为原有消息回执或已持久化的对话终态回执 `persisted: true`、`state: "FAILED"`、`error_code: "DIALOGUE_RUNTIME_UNAVAILABLE"`。只有 DIALOGUE 返回指向运行资源的 `Location`，当前通用 Transport 读回执正文中的 `run_id` 作为回读路径参数。
+- `GET /api/v1/ai-runs/{id}` 的获准回读返回同一终态形状，HTTP 响应覆盖 200、401、404、409、500。客户端保留正文终态，HTTP 201 或 200 表示回执传输成功。助手回复、生产流与完整 AI 恢复仍待相应合同及验收。
