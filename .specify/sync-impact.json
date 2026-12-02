@@ -11,7 +11,8 @@
       "rationale": "同源镜像后端 #310（050f21cb563846d4c25762349cc87d8f75629a61）及 #298（3e9fc6ab5eb8aec1453b7a48160ff994ee1ce86c）合入后的 GitHub 正式快照。既有 generic Scene 写入请求对齐节点初始版本及可选包/选择/目标版本，FE-004、FE-008/009（A3000/A3002）、FE-013（A5001/A5002 写入外层）按合法节点和同案版本复核。既有参与 POST 保留私有对话并增加本人 Goal 责任确认/撤回及独立 201 回执，FE-006 与 FE-010 按操作、来源和受众复核。58 路径、59 操作、322 JSON 和 1 无正文响应保持，派生响应 schema 404→410。覆盖通用工程镜像及 FE-001 规划影响，业务验收单独取证。",
       "changedSpecArtifacts": [
         "specs/001-fe-wechat-runtime-transport/analyze.md",
-        "specs/001-fe-wechat-runtime-transport/spec.md"
+        "specs/001-fe-wechat-runtime-transport/spec.md",
+        "specs/001-fe-wechat-runtime-transport/audit1.json"
       ]
     }
   }
