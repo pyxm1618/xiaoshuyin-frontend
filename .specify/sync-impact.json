@@ -11,6 +11,7 @@
       "rationale": "镜像后端 #247 合入后的正式源。既有 60 项操作、传递引用及原组件一致。新增 U08/U09（FE-007）照护者干预选择、DRAFT 提议及按准确计划版本 ID 的回读。当前或历史索引、确认、激活、FE-009 任务和 Checkin、FE-013 复盘、FE-014 随访，以及专业正式发布和目标环境继续各自待证。通用索引覆盖 62 路径、63 操作、345 JSON 和 1 无正文响应，派生 schema 414→428。",
       "changedSpecArtifacts": [
         "specs/001-fe-wechat-runtime-transport/analyze.md",
+        "specs/001-fe-wechat-runtime-transport/audit1.json",
         "specs/001-fe-wechat-runtime-transport/spec.md"
       ]
     }
