@@ -3,12 +3,12 @@
   "snapshots": {
     "contract": {
       "previous": "f44ba73d7e8565539dd91171647f5caa0fc088bd",
-      "next": "597d7408c9f7863f277c1d4d39611efd6e05a089",
+      "next": "499cf1bfef3a9ee5156975c2fe5e542ba2691f50",
       "files": [
         "packages/generated/openapi.json",
         "packages/generated/openapi.d.ts"
       ],
-      "rationale": "镜像后端 #247 合入后的正式源。既有 60 项操作、传递引用及原组件一致。新增 U08/U09（FE-007）照护者干预选择、DRAFT 提议及按准确计划版本 ID 的回读。当前或历史索引、确认、激活、FE-009 任务和 Checkin、FE-013 复盘、FE-014 随访，以及专业正式发布和目标环境继续各自待证。通用索引覆盖 62 路径、63 操作、345 JSON 和 1 无正文响应，派生 schema 414→428。",
+      "rationale": "镜像后端 #247、#308 合入后的正式源。相对 FE 主线新增 U08/U09（FE-007）的干预选择、DRAFT 提议和按准确计划版本 ID 回读。60 项既有操作中，仅 POST /api/v1/cases/{id}/assessments 的请求分支和 422 响应扩充，其余 59 项既有操作及传递闭包一致。相对前端 #49 前一候选，只有这一个 Assessment 操作变化；三项照护合同保持一致。Assessment 保留普通分支，新增 INITIAL_PROBLEM_STATEMENT 与必填 initialStatementId，并增加 422 TRACEABLE_PROBLEM_STATEMENT_REQUIRED。FE-004 #34 原工作线负责 W2/W3 使用正式来源及验收。共享 Transport 仍覆盖 62 路径、63 操作、345 JSON 和 1 无正文响应，派生 schema 414→431。计划发现、确认与激活、后续任务与复盘、随访、真实专业发布和设备验收仍按原边界。",
       "changedSpecArtifacts": [
         "specs/001-fe-wechat-runtime-transport/analyze.md",
         "specs/001-fe-wechat-runtime-transport/audit1.json",
