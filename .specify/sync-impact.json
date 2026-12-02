@@ -2,18 +2,16 @@
   "repository": "pyxm1618/xiaoshuyin-frontend",
   "snapshots": {
     "contract": {
-      "previous": "8f65ac7bc2b05d90bc6682af7353fae70d3cba95",
-      "next": "4b3f2ad1a73f1afa46aab3944c557dc667444a2e",
+      "previous": "4b3f2ad1a73f1afa46aab3944c557dc667444a2e",
+      "next": "2ba1ba4ea58e8b13ca3cacfd472d2f5b0ed44f91",
       "files": [
         "packages/generated/openapi.json",
         "packages/generated/openapi.d.ts"
       ],
-      "rationale": "镜像后端 #185、#290、#294 与 #307 合入后的正式源。既有节点详情 GET 的 200 JSON 中，content 增加可选 disclosure、navigation、explicitIntentSubmission、interview、quiz，question.submissionKind 增加 CHOICE；content 与 targetCatalog 的 missing 共同增加 CLARIFICATION_STATE_UNAVAILABLE。路径、59 个操作、322 个 JSON 响应及 1 个空响应数量和其他操作保持。FE-003 #33 核对只读回访投影；FE-004 #34 核对正式分流、披露与待裁决后续采集；FE-006 #40 核对其负责的节点及同案下游交接。合约准备、测验与正式决定由各自业务流程承接。",
+      "rationale": "同源镜像后端 #310（050f21cb563846d4c25762349cc87d8f75629a61）及 #298（3e9fc6ab5eb8aec1453b7a48160ff994ee1ce86c）合入后的 GitHub 正式快照。既有 generic Scene 写入请求对齐节点初始版本及可选包/选择/目标版本，FE-004、FE-008/009（A3000/A3002）、FE-013（A5001/A5002 写入外层）按合法节点和同案版本复核。既有参与 POST 保留私有对话并增加本人 Goal 责任确认/撤回及独立 201 回执，FE-006 与 FE-010 按操作、来源和受众复核。58 路径、59 操作、322 JSON 和 1 无正文响应保持，派生响应 schema 404→410。覆盖通用工程镜像及 FE-001 规划影响，业务验收单独取证。",
       "changedSpecArtifacts": [
         "specs/001-fe-wechat-runtime-transport/analyze.md",
-        "specs/001-fe-wechat-runtime-transport/plan.md",
-        "specs/001-fe-wechat-runtime-transport/spec.md",
-        "specs/001-fe-wechat-runtime-transport/audit1.json"
+        "specs/001-fe-wechat-runtime-transport/spec.md"
       ]
     }
   }

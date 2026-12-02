@@ -286,3 +286,7 @@ Specify / Clarify：FR-001–FR-007、AC-01–AC-09 的原验收义务保持，�
 ## Digital Use 节点指引合同同步
 
 来源清单绑定的后端正式快照 `4b3f2ad1a73f1afa46aab3944c557dc667444a2e` 扩充已登记的 `GET /api/v1/cases/{id}/scene/nodes/{nodeCode}`。200 JSON 的 `content` 增加可选的 `disclosure`、`navigation`（#185）、`explicitIntentSubmission`、`interview`（#290）和 `quiz`（#294）。其中披露正文仍使用 `content.body`，分流题的 `submissionKind` 增加 `CHOICE`。节点内容和目标清单的 `missing[].contentKind` 增加 `CLARIFICATION_STATE_UNAVAILABLE`。通用覆盖为 58 条路径、59 个操作、322 个 JSON 响应及唯一无正文的 logout 204。
+
+## Scene 与参与写入合同同步
+
+正式后端快照 `2ba1ba4ea58e8b13ca3cacfd472d2f5b0ed44f91` 更新两个既有 POST。节点应答的 `expectedNodeRevision` 可为 0。请求新增可选的 `expectedScenePackageVersion`（当前常量 `v1`）、`expectedSelectionRevision`（最小 0）及 `expectedTargetRevision`（最小 1）；应答 HTTP 状态及闭包保持。参与应答保留原无 `operation` 的私有对话形状，增列 `CONFIRM_GOAL_RESPONSIBILITY`、`RETRACT_GOAL_RESPONSIBILITY` 及其 201 责任回执。回执按操作区分且不含对话或行动正文。通用传输覆盖 58 条路径、59 个操作、322 个 JSON 响应及唯一无正文的 logout 204。客户端按生成合同处理数据，业务资格及命令语义仍由服务端及对应切片承接。 [Scene 导出](https://github.com/pyxm1618/xiaoshuyin/pull/310) · [本人 Goal 责任](https://github.com/pyxm1618/xiaoshuyin/pull/298)
