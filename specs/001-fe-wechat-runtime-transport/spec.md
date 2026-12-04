@@ -119,6 +119,7 @@ Specify 基线：
 [CONTRACT] GET /api/v1/cases/{id}/digital-use/contract/template
 [CONTRACT] GET /api/v1/cases/{id}/digital-use/contract/examples
 [CONTRACT] GET /api/v1/cases/{id}/digital-use/contract/current
+[CONTRACT] GET /api/v1/cases/{id}/digital-use/contract/current/versions
 [CONTRACT] POST /api/v1/cases/{id}/digital-use/contract/drafts
 [CONTRACT] PATCH /api/v1/cases/{id}/digital-use/contract/drafts/{version}
 [CONTRACT] POST /api/v1/cases/{id}/digital-use/contract/{version}/confirm
@@ -301,7 +302,7 @@ Specify / Clarify：FR-001–FR-007、AC-01–AC-09 的原验收义务保持，�
 
 ## 照护者干预与行动计划草案合同同步
 
-三条操作最初随 #247 合入 `597d7408c9f7863f277c1d4d39611efd6e05a089`，在当前同步源 `499cf1bfef3a9ee5156975c2fe5e542ba2691f50` 中逐项一致。涵盖当前获准的干预选择回执、照护者 `ACTION_PLAN` 草案提议及按已知版本 ID 的准确读取。两个 POST 要求正式 `If-Match` 和 `Idempotency-Key`，成功响应均为 201；准确读取为 200。选择回执为 `NEEDS_REVIEW`，提议和读取的计划为 `DRAFT / NEEDS_REVIEW`，`confirmation` 与 `followup` 均为 null。通用 Transport 覆盖 62 路径、63 操作、345 个 JSON 响应和 1 个无正文响应。相应当前权限及实际可用性由后端决定。[后端 #247](https://github.com/pyxm1618/xiaoshuyin/pull/247)
+三条操作最初随 #247 合入 `597d7408c9f7863f277c1d4d39611efd6e05a089`，在 #49 同步源 `499cf1bfef3a9ee5156975c2fe5e542ba2691f50` 中逐项一致。涵盖当前获准的干预选择回执、照护者 `ACTION_PLAN` 草案提议及按已知版本 ID 的准确读取。两个 POST 要求正式 `If-Match` 和 `Idempotency-Key`，成功响应均为 201；准确读取为 200。选择回执为 `NEEDS_REVIEW`，提议和读取的计划为 `DRAFT / NEEDS_REVIEW`，`confirmation` 与 `followup` 均为 null。通用 Transport 覆盖 62 路径、63 操作、345 个 JSON 响应和 1 个无正文响应。相应当前权限及实际可用性由后端决定。[后端 #247](https://github.com/pyxm1618/xiaoshuyin/pull/247)
 
 [CONTRACT] POST /api/v1/cases/{id}/interventions/{code}/select
 [CONTRACT] POST /api/v1/cases/{id}/plans/propose
@@ -310,3 +311,18 @@ Specify / Clarify：FR-001–FR-007、AC-01–AC-09 的原验收义务保持，�
 ## 首份问题陈述与 Assessment 启动合同同步
 
 - 正式后端快照 `499cf1bfef3a9ee5156975c2fe5e542ba2691f50` 保留只含 `targetPersonId`、`expectedCaseVersion` 的原请求分支，并新增显式 `mode: "INITIAL_PROBLEM_STATEMENT"` 分支。该分支须带真实的 `initialStatementId`。两分支均限制顶层附加字段，使用同一公开路径和既有响应状态。422 保留前一版本的响应分支，并新增 `TRACEABLE_PROBLEM_STATEMENT_REQUIRED` 错误形状。FE-001 只同步生成类型和通用响应校验。陈述来源、Case 绑定、适用分支与 W2/W3 消费和验收，继续由 FE-004 #34 与其后端 Owner 负责。 [后端 #308](https://github.com/pyxm1618/xiaoshuyin/pull/308)
+
+## 手机合约生效版与待签修订的并列读取合同同步
+
+后端 #332 正式发布源 `3a1f3b33290658e95ca594026caec4fbd9d2bd9a` 新增 `getCurrentPhoneUseContractVersions`。该 bearer GET 以 Case ID 定位，200 返回两个必有且分别可以为空的字段。 `activeVersion` 存在时包含准确的合约 DTO 与服务端当前 `execution` 结果，状态为 `EXECUTABLE` 或带 `reasonCode` 的 `BLOCKED`；`openRevision` 返回开放修订的准确 DTO。旧 `current` 仍是单份 DTO。FE-001 镜像类型与通用响应校验。FE-012 按服务端受众与执行结果消费，在真实同案签署、失权、回访和目标设备中取证。前端不从草稿存在、Case 状态或 FAQ 自行判断执行资格。 [后端 #332](https://github.com/pyxm1618/xiaoshuyin/pull/332)
+
+## 照护者行动计划可行性及确认合同同步
+
+后端 #333 正式生成源 `d49697143a4e5104e5998a5e486fbca4faa2ef1e` 增加 `recordCaregiverPlanFeasibility` 和 `confirmCaregiverActionPlan`。两个写操作均使用 bearer、`If-Match` 和 `Idempotency-Key`，请求必须绑定准确的 `version` 和 `contentHash`。可行性写入接受 `CAN_EXECUTE`、`NEEDS_ADJUSTMENT` 或 `UNSURE` 及可选 `constraintNote`，200 返回原答复、服务端结果及原因和评估时间。确认请求明确提交 `decision: CONFIRM`，200 返回激活后的指定版本。两个写操作的响应均为 JSON（200／401／404／409／422／500）。[后端 #333](https://github.com/pyxm1618/xiaoshuyin/pull/333)
+
+[CONTRACT] POST /api/v1/plans/{id}/feasibility
+[CONTRACT] POST /api/v1/plans/{id}/confirm
+
+既有 `getCaregiverActionPlanVersion` 的 200 与确认 200 共同采用 `CaregiverPlanVersion`。指定版本读取保留原必填字段并增加可选 `feasibility`，同时扩展 `status`、计划及干预回执的 `reviewState`，允许返回当前确认和跟进事实。读路径、方法和错误响应继续沿用。草案提议的响应形状与 #332 手机约定并列读取的完整合同均保持一致。
+
+FE-001 通用 Transport 覆盖 65 路径、66 操作、364 个 JSON 响应与 1 个无正文响应。FE-007 负责真实照护者答复、精确版本回读、确认和权限的产品联验。生效任务、实际触达、目标环境与微信设备仍依各自的合同和实际取证。

@@ -2,13 +2,13 @@
   "repository": "pyxm1618/xiaoshuyin-frontend",
   "snapshots": {
     "contract": {
-      "previous": "f44ba73d7e8565539dd91171647f5caa0fc088bd",
-      "next": "499cf1bfef3a9ee5156975c2fe5e542ba2691f50",
+      "previous": "499cf1bfef3a9ee5156975c2fe5e542ba2691f50",
+      "next": "d49697143a4e5104e5998a5e486fbca4faa2ef1e",
       "files": [
         "packages/generated/openapi.json",
         "packages/generated/openapi.d.ts"
       ],
-      "rationale": "镜像后端 #247、#308 合入后的正式源。相对 FE 主线新增 U08/U09（FE-007）的干预选择、DRAFT 提议和按准确计划版本 ID 回读。60 项既有操作中，仅 POST /api/v1/cases/{id}/assessments 的请求分支和 422 响应扩充，其余 59 项既有操作及传递闭包一致。相对前端 #49 前一候选，只有这一个 Assessment 操作变化；三项照护合同保持一致。Assessment 保留普通分支，新增 INITIAL_PROBLEM_STATEMENT 与必填 initialStatementId，并增加 422 TRACEABLE_PROBLEM_STATEMENT_REQUIRED。FE-004 #34 原工作线负责 W2/W3 使用正式来源及验收。共享 Transport 仍覆盖 62 路径、63 操作、345 JSON 和 1 无正文响应，派生 schema 414→431。计划发现、确认与激活、后续任务与复盘、随访、真实专业发布和设备验收仍按原边界。",
+      "rationale": "累计镜像后端 #332 与 #333 的正式生成合同。相对已合入前端基线，新增手机约定并列读取、照护计划可行性和确认共三项操作。既有 63 项中仅 getCaregiverActionPlanVersion 的 200 和传递闭包扩展，其他 62 项及传递闭包不变。相对 #332，手机并列读取及含 bearer 的五项引用完全一致。新增 POST 绑定明确计划版本和内容哈希，继续使用 If-Match、Idempotency-Key 和 bearer。指定版本 GET 保留原 200 必填字段，扩展计划及复核状态、可空跟进与确认事实，并增加可选 feasibility。累计 Transport 覆盖 65 路径、66 操作、364 个 JSON 响应槽与 1 个无正文槽，派生 schema 431→454。FE-001 仅同步生成件和通用解码，FE-007、FE-012 的业务取证和正式审批另行完成。",
       "changedSpecArtifacts": [
         "specs/001-fe-wechat-runtime-transport/analyze.md",
         "specs/001-fe-wechat-runtime-transport/audit1.json",

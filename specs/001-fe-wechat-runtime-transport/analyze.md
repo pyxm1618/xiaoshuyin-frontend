@@ -168,3 +168,27 @@ U08/U09 的 FE-007 可对照生成合同准备获准干预选择、同案草案�
 相对 FE main，新增上节三条照护操作，60 条已有操作中只有 `POST /api/v1/cases/{id}/assessments` 的请求与 422 扩充。相对 #49 前一候选 `b5fccd39d878eab2cbf59035c01ba73f9306d446`，没有新增或移除操作，Assessment 是唯一变化，其他 62 项及传递引用一致，三条照护操作保留。该 POST 保留原普通分支，增加 `INITIAL_PROBLEM_STATEMENT` 与必填 UUID `initialStatementId`。422 增加独立 `TRACEABLE_PROBLEM_STATEMENT_REQUIRED` 错误分支，原错误分支、其余五个响应槽、参数及 bearer 授权保持。通用 Transport 仍为 62 路径、63 操作、345 个 JSON 响应及 1 个空响应。原生成器派生 schema 从前一候选的 428 增至 431，原覆盖计数和语义断言继续适用。 [后端 #308](https://github.com/pyxm1618/xiaoshuyin/pull/308)
 
 共享同步只覆盖正式生成件、来源与影响以及通用解码。FE-004 #34 继续负责 W2 的首份陈述与 W3 的准确评估启动、错误后的现况复核及合成与目标环境验收。调用方使用已授权的真实陈述和 Case 版本。该同步未改变 FE-004 实现、规划或治理，也不登记 #332 的并列读取。原五份规划工件与独立 Audit 1 按现行流程重核，原测试与设备历史证据保留。
+
+## #332 手机合约并列读取同步影响
+
+前端基线 `3094666b02e867ab5fd4c5b454e73e2c947ac903` 对应旧后端生成源 `499cf1bfef3a9ee5156975c2fe5e542ba2691f50`。正式后端 main `3a1f3b33290658e95ca594026caec4fbd9d2bd9a` 是 #332 合并提交。生成 JSON blob `f77617706f9a6424c62fa6d2f3380143d2478e60`，SHA-256 `1c6c19b3d51b030cce6764ad55a2fcc6d85119740b3802f07b91b65d3adaa7ad`；d.ts blob `4f5921640d62a885b7b6f9132dda6753492c6b3e`，SHA-256 `44bdf14f01df5b14473515d0bfcead9d1b7b1eca7bed351516eacb99b8e44710`。
+
+全量逐项比较 63 个既有操作及其传递引用与 bearer 方案，均保持一致。旧 `getCurrentPhoneUseContract`、FAQ、写操作、#49 的三条照护操作及 `startDigitalUseAssessment` 均保留；既有组件不变。唯一新增 GET `/api/v1/cases/{id}/digital-use/contract/current/versions`，操作 ID `getCurrentPhoneUseContractVersions`，声明 200／401／403／404／409／422／500，媒体均为 `application/json`。新增组件为 `PhoneUseContractCurrentVersionsResponse`，该操作总计 5 项传递引用（含 bearer 方案）。原生成器输出 63 路径、64 操作、352 个 JSON 槽与 1 个空槽，派生 schema 由 431 增至 441。既有全量响应语义、媒体和空正文断言保持，仅更新测得的覆盖计数。 [正式生成合同](https://github.com/pyxm1618/xiaoshuyin/blob/3a1f3b33290658e95ca594026caec4fbd9d2bd9a/packages/generated/openapi.json)
+
+FE-012 取得有权受众的执行版与开放修订并列投影，实际合法资格、双方签署、换版和退出重进依独立运行证据。FE-011 准备、FE-013 独立复盘和其他共享操作继续沿用原合同。此同步不实现页面、运行时业务状态或规则，也不作目标环境、业务或真机验收。保留冻结 Plan、Checklist、Tasks、原任务和证据，交独立 Plan AI 2 续期 Audit 1。
+
+## #333 照护者行动计划可行性及确认同步影响
+
+本次在 #50 的既有候选 `bdfef7315e6b655de1a2e569b3292451bb992bb5` 上继续。累计影响从前端基线 `3094666b02e867ab5fd4c5b454e73e2c947ac903` 的正式 pin `499cf1bfef3a9ee5156975c2fe5e542ba2691f50` 开始。新来源为后端 #333 的正式合入提交 `d49697143a4e5104e5998a5e486fbca4faa2ef1e`。JSON blob 为 `9a51761fbe6693edc422c66b29b9cbd274cb669a`，SHA-256 为 `26e5452a98be512905b73c2e041d6da5bf64c3ff8730ff60bd752708d4732143`。d.ts blob 为 `359fadd598ef6fde25c65c20782e010f07b94bb8`，SHA-256 为 `1e146ef695b96e4a902a458790e0598e51450f9d36548dfb7ee0654a04d242ea`。[正式生成合同](https://github.com/pyxm1618/xiaoshuyin/blob/d49697143a4e5104e5998a5e486fbca4faa2ef1e/packages/generated/openapi.json)
+
+逐项比较操作原始定义与传递引用，并纳入各操作 bearer 方案。相对累计基线，新增 #332 的一个 GET 和 #333 的两个 POST，63 个既有操作中 62 个定义和闭包一致。相对 #332 的后端源 `3a1f3b33290658e95ca594026caec4fbd9d2bd9a`，仅新增两个 POST，64 个既有操作中 63 个定义和闭包一致，包括 `getCurrentPhoneUseContractVersions` 和它的五项传递引用。两组比较均无操作删除或旧组件改写，唯一变化的旧操作是 `getCaregiverActionPlanVersion` 的 200 及其闭包。相对 #332 新增两个 schema 组件 `CaregiverPlanVersion` 与 `CaregiverPlanFeasibility`。
+
+| 操作 | 200 及影响 |
+| --- | --- |
+| `recordCaregiverPlanFeasibility` | 指定版本的答复与可行性结果。请求新增三种正式答复和可选约束说明。回复包括 `outcome`（`READY_TO_CONFIRM`、`NEEDS_ADJUSTMENT`、`UNVERIFIED`）、`reasonCodes` 和 `checkedAt`。 |
+| `confirmCaregiverActionPlan` | 精确确认请求指定 `decision: CONFIRM`。200 采用同一 `CaregiverPlanVersion`，从服务端回执读取激活结果。 |
+| `getCaregiverActionPlanVersion` | 200 从原草案形状换为 `CaregiverPlanVersion`。保留原 21 个必填字段，增加可选 `feasibility`，计划状态扩为 `DRAFT/PENDING_CONFIRMATION/ACTIVE/SUPERSEDED/PAUSED`，计划和干预的复核状态允许 `CURRENT/NEEDS_REVIEW`，`followup`、`confirmation` 接受各自的实值对象或 null。旧严格解码器遇到扩展形状可能拒绝，消费者需锁定部署与合同版本。其余五个状态的响应、参数和授权声明保持一致。 |
+
+新 POST 使用同一计划版本 ID 路径参数、bearer、`If-Match` 与 `Idempotency-Key`，请求体都带 `version`、`contentHash`。均声明 200／401／404／409／422／500 JSON，409 覆盖当前权限、精确版本或可行性冲突。旧草案提议及干预选择的操作和闭包一致。
+
+正式基线 → #332 → #333 的通用 Transport 覆盖是路径 62 → 63 → 65、操作 63 → 64 → 66、JSON 响应槽 345 → 352 → 364、派生 schema 431 → 441 → 454。唯一空响应槽为 logout 204。同步只重建原通用索引并按实更新全量计数，增加业务实现、页面、设备及目标环境验收义务为零。FE-007 的真实隔离联验继续独立取证。冻结 Plan、Checklist、Tasks、原任务和证据继续适用，规划工件交独立 Plan AI 2 续期 Audit 1。

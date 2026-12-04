@@ -2,18 +2,18 @@
   "feature": "001-fe-wechat-runtime-transport",
   "role": "Plan AI 2",
   "decision": "PASS",
-  "evidence": "2026-12-02，独立 Plan AI 2 审查 Developer 提交 bf5fda702338578d8562ebf2af0dd51ed5c2850b。前端正式基线 08ec33c040dcdcb9d7240d1a77056a26e870fe2a，#49 上一候选 b5fccd39d878eab2cbf59035c01ba73f9306d446，正式后端主线 499cf1bfef3a9ee5156975c2fe5e542ba2691f50。GitHub 官方 JSON 与 TypeScript 原始字节均与候选一致，blob 分别为 cf6a70e0bb1836cee0c8dcde86ddde5834787622 和 e0e426c21c6b5f00758a7936c5fb4284c7eff8ca，SHA-256 分别为 8cb2367645c733bb62c2d8b2488378a468f8fad92c487b0e5189dbce58e13b64 和 3afc34b40cd7d77f501928f7c2328cef3c3432857a6b1e0da8125735b607b9ce。认证远端 9 份 Authority 和 2 份 Contract 均 CURRENT。相对 #49 上一候选仅 Assessment 操作改变，其余 62 项及原组件逐项相等。基线生成器重建三个版本的索引均逐字节一致，schema 数 414、428、431，当前 62 路径、63 项操作、345 个 JSON 响应和 1 个无正文响应。锁定 Node 26.13.0、Bun 1.4.4，定向合同测试 35/35。原 Plan 路径、Checklist、全部任务、所有权和历史验收证据与正式基线一致，五份规划按实际摘要绑定。",
+  "evidence": "2026-12-02，独立 Plan AI 2 审查 Developer 提交 0a9824ece40685ed74d6d84c1117a52a97afd1f9。前端正式基线 3094666b02e867ab5fd4c5b454e73e2c947ac903，#50 前一候选 bdfef7315e6b655de1a2e569b3292451bb992bb5，后端 #333 正式主线 d49697143a4e5104e5998a5e486fbca4faa2ef1e。GitHub 官方 JSON 和 TypeScript 原始字节分别一致，blob 为 9a51761fbe6693edc422c66b29b9cbd274cb669a 和 359fadd598ef6fde25c65c20782e010f07b94bb8，SHA-256 为 26e5452a98be512905b73c2e041d6da5bf64c3ff8730ff60bd752708d4732143 和 1e146ef695b96e4a902a458790e0598e51450f9d36548dfb7ee0654a04d242ea。认证命令核对九份 Authority 和两份 Contract 均 CURRENT。相对 FE main 共新增三条操作，63 个既有操作中 62 项与传递组件一致；相对前一候选新增两条照护写入，64 个既有操作中 63 项与传递组件一致。#332 并列读取及五项引用保持。唯一修改的既有操作是 getCaregiverActionPlanVersion 的 200。基线生成器重建三个索引均逐字节相同，派生 schema 431→441→454，当前覆盖 65 路径、66 项操作、364 个 JSON 及 1 个无正文响应。锁定 Node 26.13.0 和 Bun 1.4.4，定向合同测试 35/35。冻结 Plan、Checklist、全部 Tasks、所有权与历史验收证据保持原字节，五份规划按实算摘要绑定。",
   "artifacts": {
-    "spec.md": "03521c71f99576e381dada935c34aaa7cad5cd89547450226d615bf408e1c4d5",
+    "spec.md": "0f690aad075a054955b1bed9219aa0b1812712f2fd447303785097aaefecdac1",
     "plan.md": "a65b1fda93413b43bb54670eeb9301a950820610f57a4e30e7b860be8a0db8f0",
     "checklist.md": "a4c8c6b09bcc697e582eead2de3a70408f61322d97e5d88c1571b352aa548249",
     "tasks.md": "b00aed227a3967fe5a96bf7972f02d564d39ee783607c2444dfc1a7d077bf5ac",
-    "analyze.md": "8b43c8bbec5c081786ffd131785accf30c1320c2436a991860453e6f83b8265c"
+    "analyze.md": "82afb69ef0a22ff6611482b7176fb4f577e9e4b7f9918943b49b8c7422b721a1"
   },
   "authorityImpact": "09e54f326cb34929b836b8d517835afd6af8a237ff8afe253318a20aae994ade",
   "semanticAssessment": {
     "businessSemantics": "NONE",
-    "rationale": "FE-001 同步正式生成合同、通用响应索引和实际覆盖计数。U08/U09 原三条照护接口及传递闭包保持一致，两个 POST 的 If-Match 和 Idempotency-Key 继续有效，草案按已知版本 ID 和父 Case 授权读取。Assessment 保留原严格请求，新增 INITIAL_PROBLEM_STATEMENT 分支及其必填 initialStatementId，仅扩充 422 的 TRACEABLE_PROBLEM_STATEMENT_REQUIRED 分支。",
-    "evidence": "对照两个官方生成文件、各操作、请求响应和原基线派生文件核验。照护者计划仍为 DRAFT / NEEDS_REVIEW，confirmation 与 followup 仍为空。首份陈述来源、Case 绑定、适用分支及 W2/W3 验收由 FE-004 #34 与后端 Owner 承接。依原门禁继续核对实际业务、目标环境、适用 Step 4、正式 CI 与独立 Audit 2。"
+    "rationale": "FE-001 累计镜像正式合同并重建原通用索引。#333 两个 POST 均带 Bearer、If-Match、Idempotency-Key 和明确版本及内容哈希。指定计划版本 GET 保留旧路径、参数、授权和错误分支，200 共享 CaregiverPlanVersion，涵盖扩展状态、可选可行性及各自可空的确认与跟进对象。旧严格解码器需与部署合同同步。#332 的独立并列读取继续消费服务端受众范围与执行结果。",
+    "evidence": "原始字节、全量操作与闭包、三代基线生成输出、定向 Transport、旧验收记录与冻结范围均已核验。FE-007 负责服务端版本、可行性、确认和权限的实际联验。已知 ID 读取不提供当前或历史搜索，跟进对象不证明实际投递。FE-012、FE-009、FE-013、FE-014 的业务证据、适用 Step 4、目标环境、真机、正式 CI 和独立 Audit 2 保持各自流程。"
   }
 }
