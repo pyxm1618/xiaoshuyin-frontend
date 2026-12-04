@@ -264,9 +264,9 @@ function contractDrift(pinned, upstream, operations) {
   return [...relevant];
 }
 
-// For whole-contract checks, only additions backed by OpenAPI can be unrelated.
-// Frozen task scopes may also prove the unchanged type closure of their operations.
-async function generatedTypesUnchanged(before, after, pinned, upstream, taskOperations) {
+// Whole-contract checks include every generated member. Frozen task scopes
+// may prove the unchanged type closure of their particular operations.
+async function generatedTypesUnchanged(before, after, pinned, taskOperations) {
   const ts = (await import('typescript')).default;
   const printer = ts.createPrinter({removeComments: true});
   function projection(bytes) {
@@ -373,24 +373,8 @@ async function generatedTypesUnchanged(before, after, pinned, upstream, taskOper
     return true;
   }
 
-  if ([...previous.shapes].some(([key, shape]) => current.shapes.get(key)?.signature !== shape.signature)) return false;
-
-  const addedOperations = new Set();
-  for (const [path, methods] of Object.entries(upstream.paths)) {
-    for (const [method, operation] of Object.entries(methods)) {
-      if (operation?.operationId && !Object.hasOwn(pinned.paths[path] ?? {}, method)) {
-        addedOperations.add(operation.operationId);
-      }
-    }
-  }
-  return [...current.shapes.keys()].filter((key) => !previous.shapes.has(key)).every((key) => {
-    const [scope, name, component] = JSON.parse(key);
-    if (scope === 'paths') return !Object.hasOwn(pinned.paths, name) && Object.hasOwn(upstream.paths, name);
-    if (scope === 'operations') return addedOperations.has(name);
-    return component !== undefined &&
-      !Object.hasOwn(pinned.components?.[name] ?? {}, component) &&
-      Object.hasOwn(upstream.components?.[name] ?? {}, component);
-  });
+  return previous.shapes.size === current.shapes.size &&
+    [...previous.shapes].every(([key, shape]) => current.shapes.get(key)?.signature === shape.signature);
 }
 
 async function rawSnapshot(main, sourcePath, get) {
@@ -407,10 +391,9 @@ const stale = (kind, main, manifest, paths) => new Error(
   'impact assessment and controlled sync required');
 
 // Integrity establishes the pinned source; freshness compares imported files with
-// one resolved main commit. Relevance is declaration-scoped and deliberately
-// conservative: imported Authority files cited by repo Specs, and declared contract
-// operations plus their transitive component closure. This is not Slice-wide or
-// clause-level impact isolation; undeclared or unprovable surfaces fail closed.
+// one resolved main commit. Authority relevance follows cited files. Contract
+// relevance defaults to the whole surface and narrows only for reviewed tasks
+// with a proven partial operation and type dependency closure.
 export async function verifyFreshness(manifest, kind, {
   get = githubGet,
   root = process.cwd(),
@@ -495,11 +478,21 @@ export async function verifyFreshness(manifest, kind, {
     throw undecidable(kind, main, manifest, changed, error.message);
   }
   if (relevant.length) throw stale(kind, main, manifest, relevant);
+  const pinnedOperations = operationKeys(pinned);
+  const reviewedOperations = new Set(operations);
+  // A list of every pinned operation is a full index, even if marked task-scoped.
+  const taskScoped = dependencies.taskScoped === true &&
+    [...pinnedOperations].some((operation) => !reviewedOperations.has(operation));
+  if (!taskScoped && canonical(pinned) !== canonical(upstream)) {
+    const upstreamOperations = operationKeys(upstream);
+    const added = [...upstreamOperations].filter((operation) => !pinnedOperations.has(operation));
+    throw stale(kind, main, manifest, [`whole OpenAPI contract (${pinnedOperations.size} → ${upstreamOperations.size} operations)`, ...added]);
+  }
   if (upstreamDeclarations) {
     try {
-      if (!await generatedTypesUnchanged(pinnedDeclarations, upstreamDeclarations, pinned, upstream,
-        dependencies.taskScoped ? operations : undefined)) {
-        throw new Error('the required type surface differs or an addition lacks an OpenAPI source');
+      if (!await generatedTypesUnchanged(pinnedDeclarations, upstreamDeclarations, pinned,
+        taskScoped ? operations : undefined)) {
+        throw new Error('the required type surface differs');
       }
     } catch (error) {
       throw undecidable(kind, main, manifest, changed, `generated declarations changed: ${error.message}`);
@@ -509,8 +502,7 @@ export async function verifyFreshness(manifest, kind, {
     files: manifest.files.length, unrelated: changed };
 }
 
-function operations(bytes) {
-  const spec = JSON.parse(bytes);
+function operationKeys(spec) {
   return new Set(Object.entries(spec.paths).flatMap(([path, item]) =>
     ['get', 'put', 'post', 'delete', 'options', 'head', 'patch', 'trace']
       .filter((verb) => Object.hasOwn(item, verb)).map((verb) => `${verb.toUpperCase()} ${path}`)));
@@ -530,8 +522,8 @@ async function preview(root, kind, commit, destination) {
   if (kind === 'contract') {
     const next = files.find(({ entry }) => entry.sourcePath.endsWith('/openapi.json')).bytes;
     manifest.version = contractVersion(next);
-    const before = operations(readFileSync(join(root, 'packages/generated/openapi.json')));
-    const after = operations(next);
+    const before = operationKeys(JSON.parse(readFileSync(join(root, 'packages/generated/openapi.json'))));
+    const after = operationKeys(JSON.parse(next));
     diff.removedOperations = [...before].filter((operation) => !after.has(operation));
     diff.addedOperations = [...after].filter((operation) => !before.has(operation));
     if (diff.removedOperations.length) diff.classification = 'BREAKING_OPERATION_REMOVAL';

@@ -1773,7 +1773,7 @@ test('freshness classifies contract drift across referenced schemas, auth, error
   doc.components.schemas.Unrelated = {type: 'string'};
   const unrelated = contractFreshnessFixture(t, doc);
   const result = await verifyFreshness(unrelated.manifest, 'contract',
-    {get: unrelated.get, root: unrelated.root, dependencies: unrelated.dependencies});
+    {get: unrelated.get, root: unrelated.root, dependencies: {...unrelated.dependencies, taskScoped: true}});
   assert.equal(result.status, 'CURRENT_WITH_UNRELATED_DRIFT');
   assert.deepEqual(result.unrelated, ['packages/generated/openapi.json']);
 
@@ -1847,7 +1847,7 @@ test('freshness resolves named security schemes through the component closure', 
   unrelatedOnly.paths['/api/v1/other'].get.responses['200'].description = 'changed';
   const unchanged = contractFreshnessFixture(t, unrelatedOnly, {pinnedDocument: aliasedAuthDocument()});
   const result = await verifyFreshness(unchanged.manifest, 'contract',
-    {get: unchanged.get, root: unchanged.root, dependencies: unchanged.dependencies});
+    {get: unchanged.get, root: unchanged.root, dependencies: {...unchanged.dependencies, taskScoped: true}});
   assert.equal(result.status, 'CURRENT_WITH_UNRELATED_DRIFT');
   assert.deepEqual(result.unrelated, ['packages/generated/openapi.json']);
 
@@ -1905,7 +1905,7 @@ test('unproved generated declarations drift is never classified as unrelated', a
     const f = contractFreshnessFixture(t, upstreamDocument, {declarationsChanged});
     await assert.rejects(verifyFreshness(f.manifest, 'contract',
       {get: f.get, root: f.root, dependencies: f.dependencies}),
-    /cannot reliably determine relevance.*generated declarations changed/);
+    /STALE contract.*(?:whole OpenAPI contract|generated declarations changed)/);
   }
 
   for (const options of [{omitDeclarations: true}, {declarationsMode: '120000'}]) {
@@ -2112,6 +2112,9 @@ test('P0 verifies a new FE-019 suite without a hardcoded test directory', (t) =>
   f.write('.git/info/exclude', '/node_modules\n');
   symlinkSync(join(process.cwd(), 'node_modules'), join(f.root, 'node_modules'), 'dir');
   assert.equal(verifyApplicationTests(f.root, {base: f.base}), true);
+  f.write(path, 'import {test} from "vitest"; test("registered but empty", () => {});\n');
+  f.commit();
+  assert.throws(() => verifyApplicationTests(f.root, {base: f.base}), /did not pass/);
   f.write(path, 'import {test} from "vitest"; test.skip("does not run", () => {});\n');
   f.commit();
   assert.throws(() => verifyApplicationTests(f.root, {base: f.base}), /did not run|did not pass/);
@@ -2129,22 +2132,33 @@ test('P0 verifies a new FE-019 suite without a hardcoded test directory', (t) =>
   assert.throws(() => verifyApplicationTests(f.root, {base: f.base}), /Invalid application test path/);
 });
 
-test('P0 accepts verified generated declaration additions outside the declared operation', async (t) => {
-  const before = 'export interface paths { "/api/v1/me": { get: operations["me"]; }; }\n' +
-    'export interface operations { me: { responses: { 200: string } }; }\n' +
+test('A2-52-03 accepts generated additions only for a reviewed local contract scope', async (t) => {
+  const before = 'export interface paths { "/api/v1/me": { get: operations["getMe"]; }; }\n' +
+    'export interface operations { getMe: { responses: { 200: string } }; }\n' +
     'export interface components { schemas: { Me: string }; }\n';
   const added = before.replace('}; }\n', '}; "/unrelated": { get: operations["extra"]; }; }\n')
-    .replace('me: { responses:', 'extra: { responses: { 200: number } }; me: { responses:');
+    .replace('getMe: { responses:', 'extra: { responses: { 200: number } }; getMe: { responses:');
   const upstream = baseContractDocument();
   upstream.paths['/unrelated'] = {get: {operationId: 'extra'}};
   const f = contractFreshnessFixture(t, upstream, {
     declarationsChanged: true, typeSource: before, nextTypeSource: added,
   });
-  assert.equal((await verifyFreshness(f.manifest, 'contract', f)).status, 'CURRENT_WITH_UNRELATED_DRIFT');
+  const full = new Set(['GET /api/v1/me', 'GET /api/v1/other']);
+  for (const dependencies of [f.dependencies, {operations: full}, {operations: full, taskScoped: true}]) {
+    await assert.rejects(verifyFreshness(f.manifest, 'contract', {...f, dependencies}), /STALE contract/);
+  }
+  const scoped = {...f.dependencies, taskScoped: true};
+  assert.equal((await verifyFreshness(f.manifest, 'contract', {...f, dependencies: scoped})).status,
+    'CURRENT_WITH_UNRELATED_DRIFT');
+  const typesOnly = contractFreshnessFixture(t, baseContractDocument(), {
+    declarationsChanged: true, typeSource: before, nextTypeSource: before.replace('Me: string', 'Me: string; Extra: number'),
+  });
+  await assert.rejects(verifyFreshness(typesOnly.manifest, 'contract', typesOnly), /generated declarations changed/);
+
   const changed = contractFreshnessFixture(t, upstream, {
     declarationsChanged: true, typeSource: before, nextTypeSource: added.replace('200: string', '200: boolean'),
   });
-  await assert.rejects(verifyFreshness(changed.manifest, 'contract', changed), /generated declarations changed/);
+  await assert.rejects(verifyFreshness(changed.manifest, 'contract', {...changed, dependencies: scoped}), /generated declarations changed/);
 });
 
 test('P0 scopes generated type changes to a reviewed operation and its reachable types', async (t) => {
@@ -2158,7 +2172,7 @@ test('P0 scopes generated type changes to a reviewed operation and its reachable
   upstream.paths['/api/v1/other'].get.responses['200'].description = 'changed elsewhere';
   const outside = before.replace('Other: number', 'Other: boolean');
   const f = contractFreshnessFixture(t, upstream, {declarationsChanged: true, typeSource: before, nextTypeSource: outside});
-  await assert.rejects(verifyFreshness(f.manifest, 'contract', f), /generated declarations changed/);
+  await assert.rejects(verifyFreshness(f.manifest, 'contract', f), /whole OpenAPI contract/);
   const scoped = {...f, dependencies: {...f.dependencies, taskScoped: true}};
   assert.equal((await verifyFreshness(f.manifest, 'contract', scoped)).status, 'CURRENT_WITH_UNRELATED_DRIFT');
   const direct = contractFreshnessFixture(t, upstream, {
@@ -2172,4 +2186,33 @@ test('P0 scopes generated type changes to a reviewed operation and its reachable
   });
   await assert.rejects(verifyFreshness(whole.manifest, 'contract',
     {...whole, dependencies: {...whole.dependencies, taskScoped: true}}), /generated declarations changed/);
+});
+
+test('A2-52-02 checks grouped device video above 16 MiB against its tracked Git blob', async (t) => {
+  const media = 'tests/evidence/synthetic-video.mp4';
+  const padding = Buffer.alloc(17 * 1024 * 1024);
+  padding.writeUInt32BE(padding.length);
+  padding.write('free', 4);
+  const bytes = Buffer.concat([fixtureVideo, padding]);
+  const f = fixture(t, {verificationType: 'device', acceptanceArtifacts: {[media]: bytes}});
+  const planPath = `${folder}/plan.md`;
+  const group = {tasks: ['T001'], paths: [applicationPath, f.verificationPath, media],
+    operations: ['GET /fixture'], gaps: []};
+  f.write(planPath, f.read(planPath) + `\n[ADMISSION] ${JSON.stringify(group)}\n`);
+  renewAudit(f, f.base, []);
+  const base = f.commit();
+  f.delivery(true, base);
+  f.commit();
+  assert.equal(await f.validate({base}), 1);
+
+  f.write(media, fixtureVideo);
+  await assert.rejects(f.validate({base}), /checkout differs/);
+
+  rmSync(join(f.root, media));
+  symlinkSync('device.json', join(f.root, media));
+  f.commit();
+  await assert.rejects(f.validate({base}), /regular committed file/);
+
+  f.write(planPath, f.read(planPath).toString().replace(JSON.stringify(media), '"tests/evidence/../escaped.mp4"'));
+  await assert.rejects(f.validate({base}), /unauthorized task group path/);
 });

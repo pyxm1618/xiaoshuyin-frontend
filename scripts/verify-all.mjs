@@ -36,7 +36,7 @@ export function verifyApplicationTests(root, {base} = {}) {
     const relativePath = ({ moduleId }) => relative(root, moduleId);
     const vitest = await createVitest('test', {
       root, config: false, include: ['tests/**/*.test.mjs'], watch: false,
-      passWithNoTests: false, allowOnly: false,
+      passWithNoTests: false, allowOnly: false, expect: {requireAssertions: true},
     });
     try {
       await vitest.init();

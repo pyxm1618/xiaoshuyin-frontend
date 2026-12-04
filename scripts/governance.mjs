@@ -531,7 +531,7 @@ function exactCheckoutFile(root, revision, path) {
 function exactMediaBlob(root, revision, path) {
   const checkout = join(root, path);
   check(committedMode(root, revision, path) === '100644' && lstatSync(checkout).isFile() &&
-    realpathSync(checkout) === join(realpathSync(root), path), `T023 media must be a regular committed file: ${path}`);
+    realpathSync(checkout) === join(realpathSync(root), path), `Evidence media must be a regular committed file: ${path}`);
   const blob = git(root, 'rev-parse', `${revision}:${path}`).trim();
   // Compare the Git blob without returning movie payloads over the subprocess pipe.
   check(git(root, 'hash-object', '--no-filters', '--', path).trim() === blob,
@@ -778,7 +778,10 @@ function validateDelivery(root, base, changed, features, ownership, validatedSyn
     check(owner && ownership.owners[owner].includes(binding.feature), `Unauthorized implementation path: ${path}`);
     check(feature.allowed.some((prefix) => pathMatches(path, prefix)) &&
       !feature.forbidden.some((prefix) => pathMatches(path, prefix)), `Path outside the frozen Plan: ${path}`);
-    if (feature.groups.size) exactCheckoutFile(root, 'HEAD', path);
+    if (feature.groups.size) {
+      if (path.startsWith('tests/evidence/') && evidenceMedia.test(path)) exactMediaBlob(root, 'HEAD', path);
+      else exactCheckoutFile(root, 'HEAD', path);
+    }
     check(existsSync(join(root, path)) && binding.files[path] === sha256(readFileSync(join(root, path))), `Change Binding content mismatch: ${path}`);
   }
   check(evidence.repository === REPOSITORY && evidence.feature === binding.feature &&
@@ -814,7 +817,7 @@ function validateDelivery(root, base, changed, features, ownership, validatedSyn
     for (const path of proof.files) evidencedPaths.add(path);
   }
   check(sameSet([...evidencedPaths], paths), 'Uncovered implementation changes');
-  if (activeOperations.size && paths.every((path) =>
+  if (binding.feature !== streamFeature && activeOperations.size && paths.every((path) =>
     !['shared', 'governance'].includes(pathClass(path)) &&
     !path.startsWith('packages/') && !path.startsWith('apps/miniprogram/transport/') &&
     !/^apps\/miniprogram\/app\./.test(path) && !path.endsWith('.d.ts') &&
