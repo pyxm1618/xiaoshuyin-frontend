@@ -2,6 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import ts from 'typescript';
 import { discoverApplicationTests } from './governance.mjs';
 
 const readJson = (path) => JSON.parse(readFileSync(path, 'utf8'));
@@ -9,6 +10,38 @@ const readJson = (path) => JSON.parse(readFileSync(path, 'utf8'));
 function runCommand(command, root = process.cwd()) {
   const result = spawnSync('bun', ['run', command], { cwd: root, stdio: 'inherit' });
   if (result.status !== 0) throw new Error(`${command} failed: ${result.error?.message ?? result.signal ?? result.status}`);
+}
+
+function rejectBareExpectations(root, files) {
+  // Only inspect discarded direct expect() calls. Vitest still runs and judges matchers.
+  const paths = files.map((file) => resolve(root, file));
+  const program = ts.createProgram(paths, {allowJs: true, noResolve: true, noLib: true, types: []});
+  const checker = program.getTypeChecker();
+  const vitestImport = (node) => {
+    if (!ts.isIdentifier(node)) return;
+    const declaration = checker.getSymbolAtLocation(node)?.declarations?.[0];
+    if (!declaration || !ts.isImportSpecifier(declaration)) return;
+    const {moduleSpecifier} = declaration.parent.parent.parent;
+    if (ts.isStringLiteral(moduleSpecifier) && moduleSpecifier.text === 'vitest') {
+      return (declaration.propertyName ?? declaration.name).text;
+    }
+  };
+  for (const [index, path] of paths.entries()) {
+    const source = program.getSourceFile(path);
+    if (!source) throw new Error(`Cannot check application test: ${files[index]}`);
+    function visit(node) {
+      const inlineTest = ts.isArrowFunction(node) && ts.isCallExpression(node.parent) &&
+        ['test', 'it'].includes(vitestImport(node.parent.expression)) && node.parent.arguments[1] === node;
+      let expression = ts.isExpressionStatement(node) ? node.expression : inlineTest ? node.body : undefined;
+      while (expression && ts.isParenthesizedExpression(expression)) expression = expression.expression;
+      if (expression && ts.isCallExpression(expression) && vitestImport(expression.expression) === 'expect') {
+        const {line, character} = source.getLineAndCharacterOfPosition(expression.getStart(source));
+        throw new Error(`${files[index]}:${line + 1}:${character + 1}: Vitest expect() without a matcher`);
+      }
+      ts.forEachChild(node, visit);
+    }
+    visit(source);
+  }
 }
 
 export function verifyApplicationTests(root, {base} = {}) {
@@ -25,6 +58,7 @@ export function verifyApplicationTests(root, {base} = {}) {
       !existsSync(installed) || readJson(installed).version !== '3.2.7') {
     throw new Error('Required exact installed Vitest 3.2.7');
   }
+  rejectBareExpectations(root, files);
 
   const result = spawnSync(process.execPath, ['--input-type=module', '--eval', `
     import { readFileSync } from 'node:fs';

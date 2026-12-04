@@ -2112,6 +2112,16 @@ test('P0 verifies a new FE-019 suite without a hardcoded test directory', (t) =>
   f.write('.git/info/exclude', '/node_modules\n');
   symlinkSync(join(process.cwd(), 'node_modules'), join(f.root, 'node_modules'), 'dir');
   assert.equal(verifyApplicationTests(f.root, {base: f.base}), true);
+  f.write(path, 'import {expect, test} from "vitest"; test("missing matcher", () => { expect(2 + 2); });\n');
+  f.commit();
+  assert.throws(() => verifyApplicationTests(f.root, {base: f.base}), /family\.test\.mjs:1:\d+:.*without a matcher/);
+  f.write(path, 'import {expect as check, it} from "vitest"; it("missing matcher", () => (check(4)));\n');
+  f.commit();
+  assert.throws(() => verifyApplicationTests(f.root, {base: f.base}), /without a matcher/);
+  f.write(path, 'import {expect as check, test} from "vitest"; test("uses and checks a value", () => {\n' +
+    'const assertion = check(4); assertion.toBe(4); const {check: localCheck} = {check: () => 4}; localCheck();\n});\n');
+  f.commit();
+  assert.equal(verifyApplicationTests(f.root, {base: f.base}), true);
   f.write(path, 'import {test} from "vitest"; test("registered but empty", () => {});\n');
   f.commit();
   assert.throws(() => verifyApplicationTests(f.root, {base: f.base}), /did not pass/);
