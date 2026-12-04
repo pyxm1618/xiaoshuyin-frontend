@@ -264,6 +264,85 @@ function contractDrift(pinned, upstream, operations) {
   return [...relevant];
 }
 
+// Existing generated paths, operations and component shapes must remain intact.
+// A new declaration must correspond to a new entry in the official OpenAPI.
+async function additiveGeneratedTypes(before, after, pinned, upstream) {
+  const ts = (await import('typescript')).default;
+  const printer = ts.createPrinter({removeComments: true});
+  function projection(bytes) {
+    const source = ts.createSourceFile('openapi.d.ts', bytes.toString(), ts.ScriptTarget.Latest, true);
+    if (source.parseDiagnostics.length || source.referencedFiles.length ||
+        source.typeReferenceDirectives.length || source.libReferenceDirectives.length || source.hasNoDefaultLib) {
+      throw new Error('unsupported generated declaration source');
+    }
+    const ordinary = new Map();
+    const shapes = new Map();
+    const printable = (node) => printer.printNode(ts.EmitHint.Unspecified, node, source);
+    const record = (target, key, value) => {
+      if (target.has(key)) throw new Error('duplicate generated declaration');
+      target.set(key, value);
+    };
+    function nameOf(node) {
+      if (!node.name || (!ts.isIdentifier(node.name) && !ts.isStringLiteral(node.name))) {
+        throw new Error('unsupported generated declaration name');
+      }
+      return node.name.text;
+    }
+    function addMember(prefix, node) {
+      if (!ts.isPropertySignature(node) || !node.type) throw new Error('unsupported generated member');
+      record(shapes, JSON.stringify([...prefix, nameOf(node)]), printable(node));
+    }
+    const interfaces = new Set(['paths', 'operations', 'components']);
+    for (const statement of source.statements) {
+      const name = nameOf(statement);
+      if (ts.isTypeAliasDeclaration(statement) && ['webhooks', '$defs'].includes(name)) {
+        record(ordinary, name, printable(statement));
+        continue;
+      }
+      if (!interfaces.delete(name) || !ts.isInterfaceDeclaration(statement) ||
+          statement.typeParameters || statement.heritageClauses || statement.modifiers?.length !== 1 ||
+          statement.modifiers[0].kind !== ts.SyntaxKind.ExportKeyword) {
+        throw new Error('unsupported generated interface');
+      }
+      for (const node of statement.members) {
+        if (name === 'components' && ts.isPropertySignature(node) && node.type && ts.isTypeLiteralNode(node.type)) {
+          const key = nameOf(node);
+          const header = ts.factory.updatePropertySignature(node, node.modifiers, node.name,
+            node.questionToken, ts.factory.createTypeLiteralNode([]));
+          record(ordinary, `components/${key}`, printable(header));
+          for (const component of node.type.members) addMember([name, key], component);
+        } else {
+          addMember([name], node);
+        }
+      }
+    }
+    if (interfaces.size) throw new Error('missing generated interfaces');
+    return {ordinary, shapes};
+  }
+  const previous = projection(before);
+  const current = projection(after);
+  const preserves = (old, next) => [...old].every(([key, shape]) => next.get(key) === shape);
+  if (previous.ordinary.size !== current.ordinary.size || !preserves(previous.ordinary, current.ordinary) ||
+      !preserves(previous.shapes, current.shapes)) return false;
+
+  const addedOperations = new Set();
+  for (const [path, methods] of Object.entries(upstream.paths)) {
+    for (const [method, operation] of Object.entries(methods)) {
+      if (operation?.operationId && !Object.hasOwn(pinned.paths[path] ?? {}, method)) {
+        addedOperations.add(operation.operationId);
+      }
+    }
+  }
+  return [...current.shapes.keys()].filter((key) => !previous.shapes.has(key)).every((key) => {
+    const [scope, name, component] = JSON.parse(key);
+    if (scope === 'paths') return !Object.hasOwn(pinned.paths, name) && Object.hasOwn(upstream.paths, name);
+    if (scope === 'operations') return addedOperations.has(name);
+    return component !== undefined &&
+      !Object.hasOwn(pinned.components?.[name] ?? {}, component) &&
+      Object.hasOwn(upstream.components?.[name] ?? {}, component);
+  });
+}
+
 async function rawSnapshot(main, sourcePath, get) {
   const encoded = sourcePath.split('/').map(encodeURIComponent).join('/');
   return Buffer.from(await (await get(`https://raw.githubusercontent.com/${SOURCE}/${main}/${encoded}`)).arrayBuffer());
@@ -342,28 +421,38 @@ export async function verifyFreshness(manifest, kind, {
     return bytes;
   };
   const localDocument = localContract(documentPath);
-  localContract(declarationsPath);
+  const pinnedDeclarations = localContract(declarationsPath);
   const upstreamDocument = entries.get(documentPath);
   const upstreamBytes = await rawSnapshot(main, documentPath, get);
   if (blob(upstreamBytes) !== upstreamDocument.sha) {
     throw new Error(`INTEGRITY: upstream blob mismatch: ${documentPath}`);
   }
+  let upstreamDeclarations;
   if (changed.includes(declarationsPath)) {
-    const declarationsBytes = await rawSnapshot(main, declarationsPath, get);
-    if (blob(declarationsBytes) !== entries.get(declarationsPath).sha) {
+    upstreamDeclarations = await rawSnapshot(main, declarationsPath, get);
+    if (blob(upstreamDeclarations) !== entries.get(declarationsPath).sha) {
       throw new Error(`INTEGRITY: upstream blob mismatch: ${declarationsPath}`);
     }
   }
   let relevant;
+  let pinned;
+  let upstream;
   try {
-    relevant = contractDrift(JSON.parse(localDocument), JSON.parse(upstreamBytes), operations);
+    pinned = JSON.parse(localDocument);
+    upstream = JSON.parse(upstreamBytes);
+    relevant = contractDrift(pinned, upstream, operations);
   } catch (error) {
     throw undecidable(kind, main, manifest, changed, error.message);
   }
   if (relevant.length) throw stale(kind, main, manifest, relevant);
-  if (changed.includes(declarationsPath)) {
-    throw undecidable(kind, main, manifest, changed,
-      'generated declarations changed and relevance cannot be proven from the declared contract surface');
+  if (upstreamDeclarations) {
+    try {
+      if (!await additiveGeneratedTypes(pinnedDeclarations, upstreamDeclarations, pinned, upstream)) {
+        throw new Error('existing type surface differs or an addition lacks an OpenAPI source');
+      }
+    } catch (error) {
+      throw undecidable(kind, main, manifest, changed, `generated declarations changed: ${error.message}`);
+    }
   }
   return { kind, sourceCommit: manifest.sourceCommit, main, status: 'CURRENT_WITH_UNRELATED_DRIFT',
     files: manifest.files.length, unrelated: changed };

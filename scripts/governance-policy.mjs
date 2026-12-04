@@ -116,7 +116,8 @@ export function pathClass(path) {
   return 'unknown';
 }
 
-export function validateAuditAdmission(root, feature, readBase, expectedImpact) {
+export function validateAuditAdmission(root, feature, readBase, expectedImpact,
+  readCandidate = (path) => readFileSync(join(root, path), 'utf8')) {
   const prefix = `specs/${feature}/`;
   const record = JSON.parse(readBase(prefix + 'audit1.json'));
   if (record.feature !== feature || record.role !== 'Plan AI 2' || record.decision !== 'PASS' ||
@@ -137,7 +138,7 @@ export function validateAuditAdmission(root, feature, readBase, expectedImpact) 
   }
   for (const name of planningFiles) {
     const committed = readBase(prefix + name);
-    const current = readFileSync(join(root, prefix, name), 'utf8');
+    const current = readCandidate(prefix + name);
     const hash = planDigest(name, committed);
     if (!committed.trim() || record.artifacts[name] !== hash || planDigest(name, current) !== hash) {
       throw new Error(`Audit 1 planning artifact mismatch: ${prefix + name}`);

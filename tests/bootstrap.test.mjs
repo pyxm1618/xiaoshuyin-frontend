@@ -111,9 +111,10 @@ function fixture(t, {
   verificationType = 'test',
   verificationPath = verificationType === 'test' ? testPath : `tests/evidence/${verificationType}.json`,
   t023 = false,
+  sliceNumber = '001',
   acceptanceArtifacts = verificationType === 'test' ? {} : {'tests/evidence/capture.png': fixtureImage},
 } = {}) {
-  const feature = t023 ? fe001Feature : '001-fe-fixture';
+  const feature = t023 ? fe001Feature : `${sliceNumber}-fe-fixture`;
   const folder = `specs/${feature}`;
   const artifactPaths = Object.keys(acceptanceArtifacts);
   const root = mkdtempSync(join(tmpdir(), 'xiaoshuyin-fe-governance-'));
@@ -175,7 +176,7 @@ function fixture(t, {
   const upstream = t023 ? `[AUTH:V1-TECHNICAL] ${chunkSelector}\n` :
     canonicalBusinessRef ? `[AUTH:${businessAuthorityUnit}] ${businessSelector}\n` : '';
   const activeTaskLine = `${t023 ? 'T023' : 'T001'} Exercised declaration [REQ:${requirement}] [VERIFY:${verificationType}:${verificationPath}]`;
-  const spec = `**Slice**: FE-001
+  const spec = `**Slice**: FE-${sliceNumber}
 **Kind**: ${sliceKind}
 **Business Semantics**: ${semantics}
 ${semantics === 'NONE' ? '**Phase**: NOT APPLICABLE' : ''}
@@ -1727,19 +1728,20 @@ const baseContractDocument = () => structuredClone({
 function contractFreshnessFixture(t, upstreamDocument, {
   declarationsChanged = false, corrupt = false, corruptDeclarations = false,
   omitDeclarations = false, declarationsMode = '100644', pinnedDocument = baseContractDocument(),
+  typeSource = 'export interface paths {}\n', nextTypeSource,
 } = {}) {
   const root = mkdtempSync(join(tmpdir(), 'xsy-freshness-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   mkdirSync(join(root, 'packages/generated'), { recursive: true });
   const pinnedBytes = Buffer.from(typeof pinnedDocument === 'string'
     ? pinnedDocument : JSON.stringify(pinnedDocument, null, 2));
-  const pinnedDeclarations = Buffer.from('export interface paths {}\n');
+  const pinnedDeclarations = Buffer.from(typeSource);
   writeFileSync(join(root, 'packages/generated/openapi.json'), pinnedBytes);
   writeFileSync(join(root, 'packages/generated/openapi.d.ts'), pinnedDeclarations);
   const document = Buffer.from(typeof upstreamDocument === 'string'
     ? upstreamDocument : JSON.stringify(upstreamDocument, null, 2));
   const declarations = Buffer.from(declarationsChanged
-    ? 'export interface paths { fixture: true }\n' : pinnedDeclarations);
+    ? nextTypeSource ?? 'export interface paths { fixture: true }\n' : pinnedDeclarations);
   const main = '2'.repeat(40);
   const tree = [
     {path: 'packages/generated/openapi.json', type: 'blob', mode: '100644', sha: gitBlob(document)},
@@ -1889,7 +1891,7 @@ test('freshness fails closed on unresolvable and unsupported security schemes', 
   /cannot reliably determine relevance.*undecidable component reference/);
 });
 
-test('generated declarations drift is never classified as unrelated', async (t) => {
+test('unproved generated declarations drift is never classified as unrelated', async (t) => {
   const unrelatedDocument = () => {
     const doc = baseContractDocument();
     doc.info.version = '0.1.1-plan';
@@ -1998,38 +2000,149 @@ test('application verification is not applicable only on the empty bootstrap', (
   assert.throws(() => verifyApplicationTests(root), /Applicable application tests missing/);
 });
 
-test('application or fixture candidate fails closed until a real test command and exact dependency exist', (t) => {
-  const root = mkdtempSync(join(tmpdir(), 'fe-app-guard-'));
-  t.after(() => rmSync(root, { recursive: true, force: true }));
-  mkdirSync(join(root, 'apps/miniprogram'), { recursive: true });
-  writeFileSync(join(root, 'apps/miniprogram/app.ts'), 'export {};');
-  assert.throws(() => verifyApplicationTests(root), /Applicable application tests missing/);
-  rmSync(join(root, 'apps'), { recursive: true });
-  mkdirSync(join(root, 'tests/fe-001'), { recursive: true });
-  writeFileSync(join(root, 'tests/fe-001/contract.types.ts'), 'export {};');
-  assert.throws(() => verifyApplicationTests(root), /Applicable application tests missing/);
-  writeFileSync(join(root, 'tests/fe-001/contract.test.mjs'), '// synthetic guard fixture, not a real application test');
-  const manifest = (scripts, vitest = '3.2.7') => writeFileSync(join(root, 'package.json'),
-    JSON.stringify({ scripts, devDependencies: { vitest } }));
+test('application verification rejects unapproved areas and test entry or tool drift', (t) => {
+  const path = 'tests/fe-019/family.test.mjs';
+  const f = fixture(t, {sliceNumber: '019', verificationPath: path});
+  assert.throws(() => verifyApplicationTests(f.root), /Applicable application tests missing/);
+  f.delivery();
+  f.commit();
+  const manifest = (scripts, vitest = '3.2.7') => f.json('package.json', {
+    scripts, devDependencies: { vitest },
+  });
   manifest({});
-  assert.throws(() => verifyApplicationTests(root), /Required test:app command/);
+  assert.throws(() => verifyApplicationTests(f.root), /Required test:app command/);
   manifest({ 'test:app': 'vitest run tests/fe-001 --passWithNoTests' });
-  assert.throws(() => verifyApplicationTests(root), /Required test:app command/);
+  assert.throws(() => verifyApplicationTests(f.root), /Required test:app command/);
   const command = { 'test:app': 'vitest run tests/fe-001' };
   manifest(command);
-  assert.throws(() => verifyApplicationTests(root), /Required exact installed Vitest/);
-  mkdirSync(join(root, 'node_modules/vitest'), { recursive: true });
-  const installed = (version) => writeFileSync(join(root, 'node_modules/vitest/package.json'), JSON.stringify({version}));
-  installed('3.2.6');
-  assert.throws(() => verifyApplicationTests(root), /Required exact installed Vitest/);
-  installed('3.2.7');
+  assert.throws(() => verifyApplicationTests(f.root), /Required exact installed Vitest/);
+  mkdirSync(join(f.root, 'node_modules/vitest'), {recursive: true});
+  f.json('node_modules/vitest/package.json', {version: '3.2.6'});
+  assert.throws(() => verifyApplicationTests(f.root), /Required exact installed Vitest/);
+  f.json('node_modules/vitest/package.json', {version: '3.2.7'});
   manifest(command, '^3.2.7');
-  assert.throws(() => verifyApplicationTests(root), /Required exact installed Vitest/);
+  assert.throws(() => verifyApplicationTests(f.root), /Required exact installed Vitest/);
   manifest(command);
-  const calls = [];
-  assert.equal(verifyApplicationTests(root, (...args) => calls.push(args)), true);
-  assert.deepEqual(calls, [['test:app', root]]);
-  assert.throws(() => verifyApplicationTests(root, () => { throw new Error('test:app failed'); }), /test:app failed/);
-  writeFileSync(join(root, 'tests/other.test.mjs'), '');
-  assert.throws(() => verifyApplicationTests(root), /outside FE-001/);
+  f.write('tests/unapproved.test.mjs', '');
+  f.commit();
+  assert.throws(() => verifyApplicationTests(f.root, {base: f.base}), /Unauthorized application test path/);
+  mkdirSync(join(f.root, 'tests/evidence'));
+  f.write('tests/evidence/unapproved.test.mjs', '');
+  assert.throws(() => verifyApplicationTests(f.root, {base: f.base}), /Invalid application test path in acceptance evidence/);
+});
+
+async function checkP0TaskGroup(t, {commonGap = false} = {}) {
+  const f = fixture(t);
+  const blockedTest = 'tests/fixture-blocked.test.mjs';
+  const blockedCode = 'apps/miniprogram/blocked.ts';
+  const [openapiPath] = PATHS.contract;
+  const pinnedContract = JSON.parse(f.read(openapiPath));
+  pinnedContract.paths['/blocked'] = {get: {operationId: 'blocked', responses: {'200': {description: 'initial'}}}};
+  f.write(openapiPath, JSON.stringify(pinnedContract));
+  const contract = JSON.parse(f.read('.specify/contract-source.json'));
+  contract.files[0].sourceBlob = gitBlob(f.read(openapiPath));
+  contract.files[0].sha256 = digest(f.read(openapiPath));
+  f.json('.specify/contract-source.json', contract);
+  const common = commonGap ? '[CONTRACT] GAP: required common consent and identity missing\n' : '';
+  f.write(`${folder}/spec.md`, f.spec + '\n[CONTRACT] GET /blocked\n' +
+    '[CONTRACT] GAP: local:future missing optional endpoint\n' + common);
+  const plan = `${folder}/plan.md`;
+  const ownershipRecord = JSON.parse(f.read(ownership));
+  ownershipRecord.owners[blockedTest] = [feature];
+  ownershipRecord.owners[blockedCode] = [feature];
+  f.json(ownership, ownershipRecord);
+  const ready = {tasks: ['T001'], paths: [applicationPath, testPath], operations: ['GET /fixture'], gaps: []};
+  const blocked = {tasks: ['T002'], paths: [blockedCode, blockedTest], operations: ['GET /blocked'], gaps: ['future']};
+  f.write(plan, f.read(plan) + `\n[ALLOW] ${blockedTest}\n[ADMISSION] ${JSON.stringify(ready)}\n[ADMISSION] ${JSON.stringify(blocked)}\n`);
+  const taskFile = `${folder}/tasks.md`;
+  f.write(taskFile, f.read(taskFile) + `- [ ] T002 Finish later [REQ:V1-C36] [VERIFY:test:${blockedTest}]\n`);
+  renewAudit(f, f.base, []);
+  const base = f.commit();
+  f.delivery(true, base);
+  f.commit();
+  if (commonGap) {
+    await assert.rejects(f.validate({base}), /Contract gap blocks implementation/);
+    return;
+  }
+  assert.equal(await f.validate({base}), 1);
+  const latest = structuredClone(pinnedContract);
+  latest.paths['/blocked'].get.responses['200'].description = 'new elsewhere';
+  const upstream = 'f'.repeat(40);
+  const imported = JSON.parse(f.read('.specify/authority-source.json'));
+  t.mock.method(globalThis, 'fetch', async (url) => {
+    if (url.endsWith('/git/ref/heads/main')) {
+      return Response.json({ref: 'refs/heads/main', object: {type: 'commit', sha: upstream}});
+    }
+    if (url.endsWith(`/${upstream}?recursive=1`)) {
+      return Response.json({tree: [...imported.files, ...contract.files].map(({sourcePath, sourceBlob}) => ({
+        path: sourcePath, mode: '100644', type: 'blob',
+        sha: sourcePath === openapiPath ? gitBlob(Buffer.from(JSON.stringify(latest))) : sourceBlob,
+      }))});
+    }
+    if (url.endsWith(`/${upstream}/${openapiPath}`)) return new Response(JSON.stringify(latest));
+    throw new Error(`Unexpected fixture request: ${url}`);
+  });
+  assert.equal(await f.validate({base, remote: true}), 1);
+  latest.paths['/fixture'].get.security = [{reviewedAuthorizationChanged: []}];
+  await assert.rejects(f.validate({base, remote: true}), /STALE contract|unresolvable component reference/);
+
+  const binding = JSON.parse(f.read(bindingPath));
+  const evidence = JSON.parse(f.read(evidencePath));
+  f.write(blockedCode, 'export {};\n');
+  binding.files[blockedCode] = digest(f.read(blockedCode));
+  f.json(bindingPath, binding);
+  evidence.binding = digest(f.read(bindingPath));
+  evidence.tasks.T001.files.push(blockedCode);
+  f.json(evidencePath, evidence);
+  f.commit();
+  await assert.rejects(f.validate({base}), /outside the admitted task group|blocked task group/);
+}
+
+test('P0 admits an independent task and locks its actual freshness scope', async (t) => checkP0TaskGroup(t));
+
+test('P0 blocks otherwise admitted groups when common consent and identity are missing',
+  async (t) => checkP0TaskGroup(t, {commonGap: true}));
+
+test('P0 verifies a new FE-019 suite without a hardcoded test directory', (t) => {
+  const path = 'tests/fe-019/family.test.mjs';
+  const f = fixture(t, {sliceNumber: '019', verificationPath: path});
+  f.delivery();
+  f.write(path, 'import {expect, test} from "vitest"; test("actually runs", () => expect(9).toBe(9));\n');
+  f.commit();
+  f.write('.git/info/exclude', '/node_modules\n');
+  symlinkSync(join(process.cwd(), 'node_modules'), join(f.root, 'node_modules'), 'dir');
+  assert.equal(verifyApplicationTests(f.root, {base: f.base}), true);
+  f.write(path, 'import {test} from "vitest"; test.skip("does not run", () => {});\n');
+  f.commit();
+  assert.throws(() => verifyApplicationTests(f.root, {base: f.base}), /did not run|did not pass/);
+  f.write(path, 'import {expect, test} from "vitest"; test.only("selector", () => expect(9).toBe(9));\n');
+  f.commit();
+  assert.throws(() => verifyApplicationTests(f.root, {base: f.base}), /did not pass/);
+  f.write(path, 'import {expect, test} from "vitest"; test("fails", () => expect(9).toBe(0));\n');
+  f.commit();
+  assert.throws(() => verifyApplicationTests(f.root, {base: f.base}), /did not pass/);
+  rmSync(join(f.root, path));
+  f.commit();
+  assert.throws(() => verifyApplicationTests(f.root, {base: f.base}), /Applicable application tests missing/);
+  symlinkSync('../bootstrap.test.mjs', join(f.root, path));
+  f.commit();
+  assert.throws(() => verifyApplicationTests(f.root, {base: f.base}), /Invalid application test path/);
+});
+
+test('P0 accepts verified generated declaration additions outside the declared operation', async (t) => {
+  const before = 'export interface paths { "/api/v1/me": { get: operations["me"]; }; }\n' +
+    'export interface operations { me: { responses: { 200: string } }; }\n' +
+    'export interface components { schemas: { Me: string }; }\n';
+  const added = before.replace('}; }\n', '}; "/unrelated": { get: operations["extra"]; }; }\n')
+    .replace('me: { responses:', 'extra: { responses: { 200: number } }; me: { responses:');
+  const upstream = baseContractDocument();
+  upstream.paths['/unrelated'] = {get: {operationId: 'extra'}};
+  const f = contractFreshnessFixture(t, upstream, {
+    declarationsChanged: true, typeSource: before, nextTypeSource: added,
+  });
+  assert.equal((await verifyFreshness(f.manifest, 'contract', f)).status, 'CURRENT_WITH_UNRELATED_DRIFT');
+  const changed = contractFreshnessFixture(t, upstream, {
+    declarationsChanged: true, typeSource: before, nextTypeSource: added.replace('200: string', '200: boolean'),
+  });
+  await assert.rejects(verifyFreshness(changed.manifest, 'contract', changed), /generated declarations changed/);
 });

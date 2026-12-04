@@ -170,12 +170,14 @@ export function validateSpecs(root, units) {
     const plan = join(root, folder, 'plan.md');
     let allowed = [];
     let forbidden = [];
+    let admissionRows = [];
     const taskPath = join(root, folder, 'tasks.md');
     if (existsSync(plan)) {
       const planText = readFileSync(plan, 'utf8');
       sections(planText, ['Upstream Traceability', 'Constitution Check', 'Scope Contract', 'Verification Plan', 'STOP Conditions'], plan);
       allowed = planPaths(planText, 'ALLOW');
       forbidden = planPaths(planText, 'FORBID');
+      admissionRows = planPaths(planText, 'ADMISSION');
       check(allowed.length && allowed.every(isImplementation), `${plan}: missing valid Allowed Paths`);
     }
     let records = new Map();
@@ -184,10 +186,135 @@ export function validateSpecs(root, units) {
       records = tasks(readFileSync(taskPath, 'utf8'), taskPath);
       for (const task of records.values()) check(refs.some(([, , selector]) => selector.trim() === task.req), `${folder}: unbound task requirement ${task.req}`);
     }
-    features.set(name, { id, kind, businessSemantics, contractGap: /^\[CONTRACT\] GAP:/m.test(spec),
-      records, allowed, forbidden, refs, operations });
+    const gaps = [...spec.matchAll(/^\[CONTRACT\] GAP:(.*)$/gm)].map((match) => match[1]);
+    const localGaps = gaps.map((gap) => /^ local:([a-z][a-z0-9-]*) \S/.exec(gap)?.[1]);
+    const groups = validateTaskGroups(folder, admissionRows, {
+      localGaps: localGaps.filter(Boolean), records, allowed, forbidden, operations,
+    });
+    features.set(name, { id, kind, businessSemantics, contractGap: gaps.length > 0,
+      commonGap: localGaps.some((gap) => gap === undefined),
+      groups, records, allowed, forbidden, refs, operations });
   }
   return features;
+}
+
+function validateTaskGroups(folder, rows, { localGaps, records, allowed, forbidden, operations }) {
+  if (!rows.length) return new Map();
+  check(new Set(localGaps).size === localGaps.length, `${folder}: duplicate local contract gap`);
+  const listOfStrings = (values) => Array.isArray(values) && values.every(nonemptyText) &&
+    new Set(values).size === values.length;
+  const groups = new Map();
+  const usedPaths = [];
+  const mappedGaps = new Set();
+  const mappedOperations = new Set();
+  for (const row of rows) {
+    let group;
+    try {
+      group = JSON.parse(row);
+    } catch (error) {
+      throw new Error(`${folder}: malformed task admission group`, {cause: error});
+    }
+    check(group && sameSet(Object.keys(group), ['tasks', 'paths', 'operations', 'gaps']) &&
+      Object.values(group).every(listOfStrings) && group.tasks.length && group.paths.length &&
+      group.operations.every((op) => operations.has(op)) &&
+      group.gaps.every((gap) => localGaps.includes(gap)), `${folder}: invalid task admission group`);
+    for (const path of group.paths) {
+      const segments = path.replace(/\/$/, '').split('/');
+      check(isImplementation(path) && segments.every((part) => /^[A-Za-z0-9._-]+$/.test(part) &&
+        part !== '.' && part !== '..') &&
+        allowed.some((prefix) => pathMatches(path, prefix)) &&
+        !forbidden.some((prefix) => pathMatches(path, prefix) || pathMatches(prefix, path)) &&
+        !usedPaths.some((prefix) => pathMatches(path, prefix) || pathMatches(prefix, path)),
+      `${folder}: overlapping or unauthorized task group path: ${path}`);
+      usedPaths.push(path);
+    }
+    for (const id of group.tasks) {
+      const task = records.get(id);
+      check(task && !groups.has(id) && group.paths.some((prefix) => pathMatches(task.verify, prefix)),
+        `${folder}: unmapped, duplicated or out-of-group verification for task ${id}`);
+      groups.set(id, group);
+    }
+    for (const gap of group.gaps) mappedGaps.add(gap);
+    for (const operation of group.operations) mappedOperations.add(operation);
+  }
+  check(groups.size === records.size && sameSet([...mappedGaps], localGaps) &&
+    sameSet([...mappedOperations], [...operations]), `${folder}: incomplete task, contract or gap admission coverage`);
+  return groups;
+}
+
+// Application suites use the same path resolution and frozen admission as delivery.
+export function discoverApplicationTests(root, base) {
+  const available = [];
+  const testRoot = join(root, 'tests');
+  const testFileName = /\.(?:spec|test)\.[^.]+$/;
+  function visit(path, evidence = false) {
+    const entries = readdirSync(join(root, path), { withFileTypes: true });
+    for (const entry of entries) {
+      const child = `${path}/${entry.name}`;
+      if (child === 'tests/bootstrap.test.mjs') continue;
+      if (evidence || child === 'tests/evidence') {
+        check(!testFileName.test(child) && !entry.isSymbolicLink(),
+          `Invalid application test path in acceptance evidence: ${child}`);
+        if (entry.isDirectory()) visit(child, true);
+        continue;
+      }
+      check(/^[A-Za-z0-9._-]+$/.test(entry.name) && !entry.name.startsWith('.') &&
+        (entry.isFile() || entry.isDirectory()), `Invalid application test path: ${child}`);
+      if (entry.isDirectory()) visit(child);
+      else {
+        check(!testFileName.test(child) || child.endsWith('.test.mjs'),
+          `Unsupported application test format: ${child}`);
+        available.push(child);
+      }
+    }
+  }
+  if (existsSync(testRoot)) {
+    check(lstatSync(testRoot).isDirectory(), 'Invalid application test root');
+    visit('tests');
+  }
+  if (!available.length && !existsSync(join(root, nativeApp)) && !existsSync(join(root, 'project.config.json'))) {
+    return [];
+  }
+  check(existsSync(join(root, unitPath)) && existsSync(join(root, ownershipPath)),
+    'Applicable application tests missing: no admitted test scope');
+  const units = new Map(readJson(root, unitPath).units.map(({id, path}) => [id, path]));
+  const features = validateSpecs(root, units);
+  const revision = base ?? 'HEAD';
+  const ownership = JSON.parse(committedFile(root, revision, ownershipPath));
+  const admitted = new Map();
+  for (const path of available) {
+    exactCheckoutFile(root, 'HEAD', path);
+    const rule = registeredOwner(ownership, path);
+    const owners = ownership.owners[rule] ?? [];
+    for (const owner of owners) {
+      if (!admitted.has(owner)) {
+        check(features.has(owner), `Unauthorized application test owner: ${owner}`);
+        const readAdmitted = (file) => committedFile(root, revision, file).toString('utf8');
+        validateAuditAdmission(root, owner, readAdmitted, undefined, readAdmitted);
+        const plan = readAdmitted(`specs/${owner}/plan.md`);
+        admitted.set(owner, {allowed: planPaths(plan, 'ALLOW'), forbidden: planPaths(plan, 'FORBID')});
+      }
+    }
+    check(owners.some((owner) => {
+      const {allowed, forbidden} = admitted.get(owner);
+      return allowed.some((prefix) => pathMatches(path, prefix)) &&
+        !forbidden.some((prefix) => pathMatches(path, prefix));
+    }), `Unauthorized application test path: ${path}`);
+  }
+  const files = available.filter((path) => path.endsWith('.test.mjs')).sort();
+  const selected = new Set(files);
+  for (const [owner, feature] of features) {
+    for (const task of feature.records.values()) {
+      if (!task.complete || task.verifyType !== 'test') continue;
+      check(selected.has(task.verify) &&
+        ownership.owners[registeredOwner(ownership, task.verify)]?.includes(owner) &&
+        feature.allowed.some((prefix) => pathMatches(task.verify, prefix)) &&
+        !feature.forbidden.some((prefix) => pathMatches(task.verify, prefix)),
+      `Applicable application tests missing or unauthorized: ${owner} ${task.verify}`);
+    }
+  }
+  check(files.length, 'Applicable application tests missing: no executable suite');
+  return files;
 }
 
 function validateSync(root, base, changed, authorityPaths) {
@@ -636,7 +763,9 @@ function validateDelivery(root, base, changed, features, ownership, validatedSyn
     return git(root, 'show', `${base}:${path}`);
   });
   const feature = features.get(binding.feature);
-  check(!feature.contractGap, `Contract gap blocks implementation: ${binding.feature}`);
+  check(!feature.commonGap && (!feature.contractGap || feature.groups.size),
+    `Contract gap blocks implementation: ${binding.feature}`);
+  const activeOperations = new Set();
   const featurePath = `specs/${binding.feature}/`;
   const protectedPaths = changed.filter((path) => !isImplementation(path) && !evidenceFiles.includes(path));
   check(protectedPaths.every((path) => path === featurePath + 'tasks.md'),
@@ -649,6 +778,7 @@ function validateDelivery(root, base, changed, features, ownership, validatedSyn
     check(owner && ownership.owners[owner].includes(binding.feature), `Unauthorized implementation path: ${path}`);
     check(feature.allowed.some((prefix) => pathMatches(path, prefix)) &&
       !feature.forbidden.some((prefix) => pathMatches(path, prefix)), `Path outside the frozen Plan: ${path}`);
+    if (feature.groups.size) exactCheckoutFile(root, 'HEAD', path);
     check(existsSync(join(root, path)) && binding.files[path] === sha256(readFileSync(join(root, path))), `Change Binding content mismatch: ${path}`);
   }
   check(evidence.repository === REPOSITORY && evidence.feature === binding.feature &&
@@ -658,6 +788,13 @@ function validateDelivery(root, base, changed, features, ownership, validatedSyn
   const evidencedPaths = new Set();
   for (const { id, digest, verifyType, verify } of completed) {
     const proof = evidence.tasks[id];
+    const group = feature.groups.get(id);
+    if (group) {
+      check(!group.gaps.length, `Contract gap blocks implementation of blocked task group: ${id} ${group.gaps.join(', ')}`);
+      check(proof.files.every((path) => group.paths.some((prefix) => pathMatches(path, prefix))),
+        `Task Evidence outside the admitted task group: ${id}`);
+      for (const operation of group.operations) activeOperations.add(operation);
+    }
     check(proof.taskDigest === digest && paths.includes(verify) && proof.files.includes(verify) &&
       proof.files.every((path) => paths.includes(path)), `Invalid or historical Task Evidence: ${id}`);
     if (verifyType !== 'test') {
@@ -677,6 +814,12 @@ function validateDelivery(root, base, changed, features, ownership, validatedSyn
     for (const path of proof.files) evidencedPaths.add(path);
   }
   check(sameSet([...evidencedPaths], paths), 'Uncovered implementation changes');
+  if (activeOperations.size && paths.every((path) =>
+    !['shared', 'governance'].includes(pathClass(path)) &&
+    !path.startsWith('packages/') && !path.startsWith('apps/miniprogram/transport/') &&
+    ownership.owners[registeredOwner(ownership, path)].length === 1)) {
+    return activeOperations;
+  }
 }
 
 export async function validateGovernance(root, { base, repository, remote = false } = {}) {
@@ -709,10 +852,12 @@ export async function validateGovernance(root, { base, repository, remote = fals
       .map(({path}) => path)),
     operations: new Set([...features.values()].flatMap((feature) => [...feature.operations])),
   };
-  const verifyPairFreshness = async () => {
+  const verifyPairFreshness = async (contractOperations) => {
     const results = await Promise.all([
       verifyFreshness(authority, 'authority', { root, dependencies }),
-      verifyFreshness(contract, 'contract', { root, dependencies }),
+      verifyFreshness(contract, 'contract', {
+        root, dependencies: contractOperations ? {...dependencies, operations: contractOperations} : dependencies,
+      }),
     ]);
     for (const result of results) {
       if (result.status === 'CURRENT_WITH_UNRELATED_DRIFT') {
@@ -822,13 +967,13 @@ export async function validateGovernance(root, { base, repository, remote = fals
       const baseOwnership = JSON.parse(git(root, 'show', `${base}:${ownershipPath}`));
       const validatedSyncPaths = await validateContractIndexSync(root, base, changed, sync, baseOwnership);
       validateAuthorityDownstream(root, base, changed);
+      const activeOperations = validateDelivery(root, base, changed, features, baseOwnership, validatedSyncPaths, remote);
       if (remote) {
         await Promise.all(sync.map((kind) => verifyRemote(kind === 'authority' ? authority : contract, kind)));
         if (sync.length || changed.some((path) => isImplementation(path) || pathClass(path) === 'planning')) {
-          await verifyPairFreshness();
+          await verifyPairFreshness(sync.length ? undefined : activeOperations);
         }
       }
-      validateDelivery(root, base, changed, features, baseOwnership, validatedSyncPaths, remote);
     }
   }
   if (remote && !base) {
