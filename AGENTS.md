@@ -23,11 +23,13 @@
 
 需要修改后端拥有的产品需求、总体/技术架构、冻结体验或 API 合同时，Developer AI 必须停在最小安全点，向 Owner 提交“上游变更请求”，至少说明：所需变更、原因与证据、受影响 Authority 选择器或合同 operation、当前暂缓或阻断范围、建议方案与待决决策。只有 Owner 促成上游权威文档或合同变更，并完成独立同步与影响收敛后，前端才可继续。禁止直接修改上游 Authority、静默同步、用旧合同准入或绕过同步影响评估。
 
-Freshness 依赖判断仅覆盖仓库 Spec 已声明的 imported Authority 文件与合同 operation 及其传递组件闭包，不构成 Slice 级或条款级影响隔离；无法解析或无法证明相关性时按阻断处理。工程 Authority 变更按 [集成规范的审批流程](Docs/frontend/engineering/前后端合同与集成规范.md#authority-变更准入) 执行。上游待办与受阻范围见 [规格索引](specs/README.md#上游依赖与开发阻断)。
+Freshness 按仓库已有引用检查整个 imported Authority 文件。合格的候选实现可使用基线冻结、通过 Audit 1 且覆盖全部候选改动与共同及传递依赖的任务组 operation 范围。规划、独立同步、公开核对、共享 Transport 及无法证明局部范围的候选继续按仓库 Spec 的合同 operation 并集和传递组件闭包检查。相关性无法证明时阻断。工程 Authority 变更按 [集成规范的审批流程](Docs/frontend/engineering/前后端合同与集成规范.md#authority-变更准入) 执行。上游待办与受阻范围见 [规格索引](specs/README.md#上游依赖与开发阻断)。
 
 ## 交付与 STOP
 
 遵循 [四 AI 流程](Docs/frontend/engineering/V1前端开发与验收规范.md)。Plan AI 1 Specify / Clarify / 冻结，Plan AI 2 Plan / Checklist / Tasks / Analyze / Audit 1，Developer AI Implement / Test / Converge，独立 Audit 2 对抗性只读审计当前 Exact Head。独立审计由不同 AI 完成，CI 和 GitHub human approval 均不能代替。只有 Owner 在审计与门禁通过后决定合并。
+
+按[规格交付流程](specs/README.md#交付流程)使用原规划 PR 和交付 PR 记录阶段、授予的范围、审计、交接与验收。基线已完整准入时可直接使用一个交付 PR。仅记录阶段或同期 Main 的无实质漂移无需新开 PR。
 
 按 FE-Slice 的范围、非目标、明确依赖、Allowed / Forbidden Paths 和真实验收执行。不扩大任务、绕过保护、降低断言、套用历史 PASS 或生成虚假结果。不要复制真实家庭数据或凭证；避免敏感日志，测试用合成数据和隔离环境。按实际范围执行工程、合同、体验、视觉、真机验收。证据随 head 变化需要重新复核。遇到未知仓库、上游冲突、缺失真实依赖、越权或无法验证时停止并报告。
 

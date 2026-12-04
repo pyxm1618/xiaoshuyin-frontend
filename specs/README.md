@@ -21,11 +21,29 @@ Authority 同步的 `.specify/sync-impact.json` 包含 `repository` 和 `snapsho
 
 Authority 与合同可在同一受控同步 PR 更新并刷新派生索引。两份快照须来自同一个正式上游提交，额外路径仅限本次变化的已登记上游 Authority 文件、Authority 来源清单和 Authority 下游影响记录。两类快照各自核验正式来源、变更范围与影响，并同时通过 freshness。索引、计数、规划及下游审核仍执行各自的完整门禁。
 
+## 交付流程
+
+常规 Slice 使用两个 PR。规划与开发准入 PR 收口 Spec Freeze、Plan、Checklist、Tasks、Analyze、Audit 1、有限 Ownership 及 Owner 开发授权。合入后，实际开发与交付 PR 消费相同的受审规划与已生效路径登记。基线已具备所有适用准入且有实际交付价值时，使用一个交付 PR。只有实际依赖、Authority 同步、冲突或机器门禁要求时才拆分。阶段登记、审计报告和交接留在对应 PR，记录范围、审查时的提交及工件、授权和真实验证。技术交付、机器任务登记及产品开放资格分别按其适用证据判定。
+
+保持四类 AI 的独立职责。Plan AI 1 冻结 Spec，Plan AI 2 完成规划和 Audit 1。Developer AI 在 Owner 授权范围内实施、测试和收敛。新加入的独立 Audit 2 审查最终 Exact Head。正式 CI、实际要求的合并基线、review thread 解决及 Owner 最终合并决定继续适用。
+
+无实质 Main Drift 时沿用同一规划和既有证据。最终独立审查记录原证据身份、基线及候选提交和树、冻结工件与相关 Authority、实现及合同增量、环境差异、有效范围及补跑结果。只有比较证据成立时才继承对应部分。实质差异回到受影响的规划、验证和审查，最终候选仍须取得独立 Audit 2 与正式检查。
+
 ## Audit 1 实现准入
 
 规划 PR 在 `specs/<feature>/` 合入冻结的 `spec.md`、`plan.md`、`checklist.md`、`tasks.md`、`analyze.md` 和 Plan AI 2 的 `audit1.json`。运行工作流前显式设置 `SPECIFY_FEATURE_DIRECTORY`。工作流检查文件与治理后停在审查门，由 Plan AI 2 提供实际审核记录。通过的记录包含 `feature`、`role: "Plan AI 2"`、`decision: "PASS"`、可追溯 `evidence` 及 `artifacts`，后者将上述五个文件名映射到 UTF-8 SHA-256。另需 `semanticAssessment: {businessSemantics, rationale, evidence}`，由 Plan AI 2 对声明与实际行为进行审查；不得仅凭 Kind 字段批准免除业务 Authority。计算 tasks 摘要时仅将任务完成框规范化为 `[ ]`。实现门禁从目标基线读取准入记录，并比对实际规划内容；CI 核验版本绑定，审核人身份和判断由正式评审确认。
 
 Change Binding 的 `kind` 使用 `implementation`，若涉及共享工程文件则使用 `shared-engineering`。两类实现均需要同一冻结计划的路径允许、已先行登记的所有权和当前 Task Evidence。普通实现包括小程序 `apps/miniprogram/` 和相应测试。根目录共享工程配置为有限名单，应用构建脚本可在 `scripts/build/`，通用工程工具可在 `scripts/engineering/`。可在正常规划 PR 中登记所需共享路径，再随实现一并交付其变更。治理规则、CI 和验证入口属于治理变更，未知路径直接失败。新增路径类别经治理评审。
+
+### 通用应用测试
+
+`verify-all` 执行所有正式应用套件。测试及支持文件须在有效 Ownership 和对应冻结 Plan 路径内。完成的任务引用必须是当前提交中的普通 `tests/**/*.test.mjs` 文件。纯规划的未完成任务可以先写预期引用，已提交的额外回归测试仍全部执行。Vitest 使用锁定版本，核对真实发现、运行文件及用例终态。每个用例须通过 Vitest 原生断言要求。根目录 `tests/bootstrap.test.mjs` 继续用 Node 做治理自测。`test:app` 保留为 FE-001 单独执行入口。
+
+### 局部合同阻断
+
+在现有冻结 Spec 的 `Backend and Contract Dependencies` 可用 `[CONTRACT] GAP: local:<id> <原因>` 标明可证明局部的缺口。普通 Gap、范围未知及共同身份、授权、安全或合规前提仍阻断整个适用 Slice。Plan 以 `[ADMISSION] {"tasks":["T001"],"paths":["apps/miniprogram/feature/","tests/fe-019/"],"operations":["GET /api/v1/example"],"gaps":[]}` 记录每个有交付价值的任务组，样例 operation 须替换成 Spec 已声明的真实能力。每个任务恰由一组覆盖，每项声明的合同和局部缺口至少映射一组。路径必须互斥，任务的验证引用也在组内。对组间共享且无法证明可分离的路径维持原阻断。
+
+Plan AI 2 在原 Audit 1 中核查所有路径和显式及传递依赖，包括共有前提、不可见的后台调用以及测试或支持文件。经同一冻结记录和 Owner 授权，候选可以交付无 Gap 的完整任务组范围。当前 Task Evidence 的每个文件须属于对应组。缺口未解决时保留依赖组的阻断，技术开发资格和真实开放资格按各自条件核验。
 
 ## 静态验收配置
 
@@ -79,4 +97,6 @@ TypeScript 从仓库根 `tsconfig.json` 执行检查。配置直接声明检查�
 
 ## Upstream freshness
 
-本地 integrity 重算 pinned 字节；`authority:check --remote` / `contract:check --remote` 同时验证 pinned 来源和真实上游 main 的相关 blob。完整性错误与 `STALE` 漂移区分；无关 main 提交不阻断。受影响的规划/开发准入及同步在 remote governance 中必须通过 freshness；纯治理修复可先提交，不能据此授权业务实现。相关变更先完成完整影响评估和独立同步 PR，不自动覆盖 Authority。Step 4 路径以正式主仓 `Docs/frontend/design-system/` 与 `Docs/frontend/screens/` 为准，仍需独立 Registry 准入与已批准来源；现有 Step 3 screens 文件不重新分类。
+本地 integrity 重算 pinned 字节。`authority:check --remote` / `contract:check --remote` 同时验证 pinned 来源和真实上游 Main 的相关 blob。后端内部变化若受控 blob 一致，继续为 `CURRENT`。只有已受审的局部任务能证明 operation 的响应、请求、权限、协议、错误、传递组件及实际引用的生成类型等价时，才可将合同增量判为 `CURRENT_WITH_UNRELATED_DRIFT`。无法证明等价的生成类型变化继续要求影响评估。Transport 索引和计数仍从正式来源重新生成并校验字节。纯派生更新且冻结义务未变时，在原同步 PR 记录影响和验证，沿用有效的规划与 Audit 1。
+
+远端实现准入仅在本次完成任务和全量改动均能按已冻结的审查范围绑定时，采用该任务组的 operation 及组件闭包。Audit 1 须确认该组的共享与传递依赖已完整声明，完整类型面或泛型消费纳入其实际依赖。共享工程、全量索引或泛型消费者、规划、同步、公开检查和无法证明局部范围的候选执行全量合同比较。FE-001 按其冻结 Spec 作为全量 Transport 消费者，新增 operation 或生成类型成员也须评估。Imported Authority 保持完整已引用文件的 blob 比较。实际相关漂移须完成适用的影响评估、受控同步和复核。纯治理修复的受控范围不授予业务准入。Step 4 路径沿用正式主仓 `Docs/frontend/design-system/` 与 `Docs/frontend/screens/` 的独立 Registry 准入及已批准来源。

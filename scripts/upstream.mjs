@@ -264,6 +264,119 @@ function contractDrift(pinned, upstream, operations) {
   return [...relevant];
 }
 
+// Whole-contract checks include every generated member. Frozen task scopes
+// may prove the unchanged type closure of their particular operations.
+async function generatedTypesUnchanged(before, after, pinned, taskOperations) {
+  const ts = (await import('typescript')).default;
+  const printer = ts.createPrinter({removeComments: true});
+  function projection(bytes) {
+    const source = ts.createSourceFile('openapi.d.ts', bytes.toString(), ts.ScriptTarget.Latest, true);
+    if (source.parseDiagnostics.length || source.referencedFiles.length ||
+        source.typeReferenceDirectives.length || source.libReferenceDirectives.length || source.hasNoDefaultLib) {
+      throw new Error('unsupported generated declaration source');
+    }
+    const ordinary = new Map();
+    const shapes = new Map();
+    const printable = (node) => printer.printNode(ts.EmitHint.Unspecified, node, source);
+    const record = (target, key, value) => {
+      if (target.has(key)) throw new Error('duplicate generated declaration');
+      target.set(key, value);
+    };
+    function nameOf(node) {
+      if (!node.name || (!ts.isIdentifier(node.name) && !ts.isStringLiteral(node.name))) {
+        throw new Error('unsupported generated declaration name');
+      }
+      return node.name.text;
+    }
+    function addMember(prefix, node) {
+      if (!ts.isPropertySignature(node) || !node.type) throw new Error('unsupported generated member');
+      record(shapes, JSON.stringify([...prefix, nameOf(node)]), {node, signature: printable(node)});
+    }
+    const interfaces = new Set(['paths', 'operations', 'components']);
+    for (const statement of source.statements) {
+      const name = nameOf(statement);
+      if (ts.isTypeAliasDeclaration(statement) && ['webhooks', '$defs'].includes(name)) {
+        record(ordinary, name, printable(statement));
+        continue;
+      }
+      if (!interfaces.delete(name) || !ts.isInterfaceDeclaration(statement) ||
+          statement.typeParameters || statement.heritageClauses || statement.modifiers?.length !== 1 ||
+          statement.modifiers[0].kind !== ts.SyntaxKind.ExportKeyword) {
+        throw new Error('unsupported generated interface');
+      }
+      for (const node of statement.members) {
+        if (name === 'components' && ts.isPropertySignature(node) && node.type && ts.isTypeLiteralNode(node.type)) {
+          const key = nameOf(node);
+          const header = ts.factory.updatePropertySignature(node, node.modifiers, node.name,
+            node.questionToken, ts.factory.createTypeLiteralNode([]));
+          record(ordinary, `components/${key}`, printable(header));
+          for (const component of node.type.members) addMember([name, key], component);
+        } else {
+          addMember([name], node);
+        }
+      }
+    }
+    if (interfaces.size) throw new Error('missing generated interfaces');
+    return {ordinary, shapes};
+  }
+  const previous = projection(before);
+  const current = projection(after);
+  const preserves = (old, next) => [...old].every(([key, shape]) => next.get(key) === shape);
+  if (previous.ordinary.size !== current.ordinary.size || !preserves(previous.ordinary, current.ordinary)) return false;
+
+  if (taskOperations) {
+    const depth = new Map([['paths', 1], ['operations', 1], ['components', 2]]);
+    const queue = [];
+    for (const operation of taskOperations) {
+      const {path, node} = operationSurface(pinned, operation);
+      if (!node?.operationId) return false;
+      queue.push(JSON.stringify(['paths', path]), JSON.stringify(['operations', node.operationId]));
+    }
+    const seen = new Set();
+    function collectTypeReferences(node) {
+      if (ts.isImportTypeNode(node) || ts.isTypeQueryNode(node)) {
+        throw new Error('type uses an indirect generated declaration reference');
+      }
+      if (ts.isIndexedAccessTypeNode(node)) {
+        const indices = [];
+        let container = node;
+        while (ts.isIndexedAccessTypeNode(container)) {
+          indices.unshift(container.indexType);
+          container = container.objectType;
+        }
+        if (ts.isTypeReferenceNode(container) && ts.isIdentifier(container.typeName) &&
+            depth.has(container.typeName.text)) {
+          const name = container.typeName.text;
+          const count = depth.get(name);
+          if (container.typeArguments || indices.length < count ||
+              indices.slice(0, count).some((index) =>
+                !ts.isLiteralTypeNode(index) || !ts.isStringLiteral(index.literal))) {
+            throw new Error('type uses a non-concrete contract map reference');
+          }
+          queue.push(JSON.stringify([name, ...indices.slice(0, count).map((index) => index.literal.text)]));
+          for (const index of indices.slice(count)) collectTypeReferences(index);
+          return;
+        }
+      }
+      if (ts.isTypeReferenceNode(node) && ts.isIdentifier(node.typeName) && depth.has(node.typeName.text)) {
+        throw new Error('type uses a whole contract map');
+      }
+      ts.forEachChild(node, collectTypeReferences);
+    }
+    for (const key of queue) {
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const shape = previous.shapes.get(key);
+      if (!shape || current.shapes.get(key)?.signature !== shape.signature) return false;
+      collectTypeReferences(shape.node.type);
+    }
+    return true;
+  }
+
+  return previous.shapes.size === current.shapes.size &&
+    [...previous.shapes].every(([key, shape]) => current.shapes.get(key)?.signature === shape.signature);
+}
+
 async function rawSnapshot(main, sourcePath, get) {
   const encoded = sourcePath.split('/').map(encodeURIComponent).join('/');
   return Buffer.from(await (await get(`https://raw.githubusercontent.com/${SOURCE}/${main}/${encoded}`)).arrayBuffer());
@@ -278,10 +391,9 @@ const stale = (kind, main, manifest, paths) => new Error(
   'impact assessment and controlled sync required');
 
 // Integrity establishes the pinned source; freshness compares imported files with
-// one resolved main commit. Relevance is declaration-scoped and deliberately
-// conservative: imported Authority files cited by repo Specs, and declared contract
-// operations plus their transitive component closure. This is not Slice-wide or
-// clause-level impact isolation; undeclared or unprovable surfaces fail closed.
+// one resolved main commit. Authority relevance follows cited files. Contract
+// relevance defaults to the whole surface and narrows only for reviewed tasks
+// with a proven partial operation and type dependency closure.
 export async function verifyFreshness(manifest, kind, {
   get = githubGet,
   root = process.cwd(),
@@ -342,35 +454,55 @@ export async function verifyFreshness(manifest, kind, {
     return bytes;
   };
   const localDocument = localContract(documentPath);
-  localContract(declarationsPath);
+  const pinnedDeclarations = localContract(declarationsPath);
   const upstreamDocument = entries.get(documentPath);
   const upstreamBytes = await rawSnapshot(main, documentPath, get);
   if (blob(upstreamBytes) !== upstreamDocument.sha) {
     throw new Error(`INTEGRITY: upstream blob mismatch: ${documentPath}`);
   }
+  let upstreamDeclarations;
   if (changed.includes(declarationsPath)) {
-    const declarationsBytes = await rawSnapshot(main, declarationsPath, get);
-    if (blob(declarationsBytes) !== entries.get(declarationsPath).sha) {
+    upstreamDeclarations = await rawSnapshot(main, declarationsPath, get);
+    if (blob(upstreamDeclarations) !== entries.get(declarationsPath).sha) {
       throw new Error(`INTEGRITY: upstream blob mismatch: ${declarationsPath}`);
     }
   }
   let relevant;
+  let pinned;
+  let upstream;
   try {
-    relevant = contractDrift(JSON.parse(localDocument), JSON.parse(upstreamBytes), operations);
+    pinned = JSON.parse(localDocument);
+    upstream = JSON.parse(upstreamBytes);
+    relevant = contractDrift(pinned, upstream, operations);
   } catch (error) {
     throw undecidable(kind, main, manifest, changed, error.message);
   }
   if (relevant.length) throw stale(kind, main, manifest, relevant);
-  if (changed.includes(declarationsPath)) {
-    throw undecidable(kind, main, manifest, changed,
-      'generated declarations changed and relevance cannot be proven from the declared contract surface');
+  const pinnedOperations = operationKeys(pinned);
+  const reviewedOperations = new Set(operations);
+  // A list of every pinned operation is a full index, even if marked task-scoped.
+  const taskScoped = dependencies.taskScoped === true &&
+    [...pinnedOperations].some((operation) => !reviewedOperations.has(operation));
+  if (!taskScoped && canonical(pinned) !== canonical(upstream)) {
+    const upstreamOperations = operationKeys(upstream);
+    const added = [...upstreamOperations].filter((operation) => !pinnedOperations.has(operation));
+    throw stale(kind, main, manifest, [`whole OpenAPI contract (${pinnedOperations.size} → ${upstreamOperations.size} operations)`, ...added]);
+  }
+  if (upstreamDeclarations) {
+    try {
+      if (!await generatedTypesUnchanged(pinnedDeclarations, upstreamDeclarations, pinned,
+        taskScoped ? operations : undefined)) {
+        throw new Error('the required type surface differs');
+      }
+    } catch (error) {
+      throw undecidable(kind, main, manifest, changed, `generated declarations changed: ${error.message}`);
+    }
   }
   return { kind, sourceCommit: manifest.sourceCommit, main, status: 'CURRENT_WITH_UNRELATED_DRIFT',
     files: manifest.files.length, unrelated: changed };
 }
 
-function operations(bytes) {
-  const spec = JSON.parse(bytes);
+function operationKeys(spec) {
   return new Set(Object.entries(spec.paths).flatMap(([path, item]) =>
     ['get', 'put', 'post', 'delete', 'options', 'head', 'patch', 'trace']
       .filter((verb) => Object.hasOwn(item, verb)).map((verb) => `${verb.toUpperCase()} ${path}`)));
@@ -390,8 +522,8 @@ async function preview(root, kind, commit, destination) {
   if (kind === 'contract') {
     const next = files.find(({ entry }) => entry.sourcePath.endsWith('/openapi.json')).bytes;
     manifest.version = contractVersion(next);
-    const before = operations(readFileSync(join(root, 'packages/generated/openapi.json')));
-    const after = operations(next);
+    const before = operationKeys(JSON.parse(readFileSync(join(root, 'packages/generated/openapi.json'))));
+    const after = operationKeys(JSON.parse(next));
     diff.removedOperations = [...before].filter((operation) => !after.has(operation));
     diff.addedOperations = [...after].filter((operation) => !before.has(operation));
     if (diff.removedOperations.length) diff.classification = 'BREAKING_OPERATION_REMOVAL';
