@@ -2146,3 +2146,30 @@ test('P0 accepts verified generated declaration additions outside the declared o
   });
   await assert.rejects(verifyFreshness(changed.manifest, 'contract', changed), /generated declarations changed/);
 });
+
+test('P0 scopes generated type changes to a reviewed operation and its reachable types', async (t) => {
+  const before = 'export interface paths { "/api/v1/me": { get: operations["getMe"]; }; ' +
+    '"/api/v1/other": { get: operations["getOther"]; }; }\n' +
+    'export interface operations { getMe: { body: components["schemas"]["Me"] }; ' +
+    'getOther: { body: components["schemas"]["Other"] }; }\n' +
+    'export interface components { schemas: { Me: { profile: components["schemas"]["Profile"] }; ' +
+    'Profile: { name: string }; Other: number; }; }\n';
+  const upstream = baseContractDocument();
+  upstream.paths['/api/v1/other'].get.responses['200'].description = 'changed elsewhere';
+  const outside = before.replace('Other: number', 'Other: boolean');
+  const f = contractFreshnessFixture(t, upstream, {declarationsChanged: true, typeSource: before, nextTypeSource: outside});
+  await assert.rejects(verifyFreshness(f.manifest, 'contract', f), /generated declarations changed/);
+  const scoped = {...f, dependencies: {...f.dependencies, taskScoped: true}};
+  assert.equal((await verifyFreshness(f.manifest, 'contract', scoped)).status, 'CURRENT_WITH_UNRELATED_DRIFT');
+  const direct = contractFreshnessFixture(t, upstream, {
+    declarationsChanged: true, typeSource: before, nextTypeSource: outside.replace('name: string', 'name: number'),
+  });
+  await assert.rejects(verifyFreshness(direct.manifest, 'contract',
+    {...direct, dependencies: {...direct.dependencies, taskScoped: true}}), /generated declarations changed/);
+  const generic = before.replace('body: components["schemas"]["Me"]', 'body: keyof components["schemas"]');
+  const whole = contractFreshnessFixture(t, upstream, {
+    declarationsChanged: true, typeSource: generic, nextTypeSource: generic.replace('Other: number', 'Other: boolean'),
+  });
+  await assert.rejects(verifyFreshness(whole.manifest, 'contract',
+    {...whole, dependencies: {...whole.dependencies, taskScoped: true}}), /generated declarations changed/);
+});

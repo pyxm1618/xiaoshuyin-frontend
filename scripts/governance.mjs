@@ -817,6 +817,7 @@ function validateDelivery(root, base, changed, features, ownership, validatedSyn
   if (activeOperations.size && paths.every((path) =>
     !['shared', 'governance'].includes(pathClass(path)) &&
     !path.startsWith('packages/') && !path.startsWith('apps/miniprogram/transport/') &&
+    !/^apps\/miniprogram\/app\./.test(path) && !path.endsWith('.d.ts') &&
     ownership.owners[registeredOwner(ownership, path)].length === 1)) {
     return activeOperations;
   }
@@ -856,7 +857,9 @@ export async function validateGovernance(root, { base, repository, remote = fals
     const results = await Promise.all([
       verifyFreshness(authority, 'authority', { root, dependencies }),
       verifyFreshness(contract, 'contract', {
-        root, dependencies: contractOperations ? {...dependencies, operations: contractOperations} : dependencies,
+        root, dependencies: contractOperations
+          ? {...dependencies, operations: contractOperations, taskScoped: true}
+          : dependencies,
       }),
     ]);
     for (const result of results) {

@@ -97,6 +97,6 @@ TypeScript 从仓库根 `tsconfig.json` 执行检查。配置直接声明检查�
 
 ## Upstream freshness
 
-本地 integrity 重算 pinned 字节。`authority:check --remote` / `contract:check --remote` 同时验证 pinned 来源和真实上游 Main 的相关 blob。后端内部变化若受控 blob 一致，继续为 `CURRENT`。已声明 operation 的响应、请求、权限、协议、错误或传递组件不变，并能核实生成类型只增加有正式 OpenAPI 来源的声明项时，可为 `CURRENT_WITH_UNRELATED_DRIFT`。无法证明等价的生成类型变化继续要求影响评估。Transport 索引和计数仍从正式来源重新生成并校验字节。纯派生更新且冻结义务未变时，在原同步 PR 记录影响和验证，沿用有效的规划与 Audit 1。
+本地 integrity 重算 pinned 字节。`authority:check --remote` / `contract:check --remote` 同时验证 pinned 来源和真实上游 Main 的相关 blob。后端内部变化若受控 blob 一致，继续为 `CURRENT`。已声明 operation 的响应、请求、权限、协议、错误或传递组件不变，并能核实生成类型只增加有正式 OpenAPI 来源的声明项，或已受审任务范围可证明其 operation 及实际引用类型完全等价时，可为 `CURRENT_WITH_UNRELATED_DRIFT`。无法证明等价的生成类型变化继续要求影响评估。Transport 索引和计数仍从正式来源重新生成并校验字节。纯派生更新且冻结义务未变时，在原同步 PR 记录影响和验证，沿用有效的规划与 Audit 1。
 
 远端实现准入仅在本次完成任务和全量改动均能按已冻结的审查范围绑定时，采用该任务组的 operation 及组件闭包。Audit 1 须确认该组的共享与传递依赖已完整声明，完整类型面或泛型消费纳入其实际依赖。共享工程、全量 Transport、规划、同步、公开检查和无法证明局部范围的候选使用仓库并集。Imported Authority 保持完整已引用文件的 blob 比较。实际相关漂移须完成适用的影响评估、受控同步和复核。纯治理修复的受控范围不授予业务准入。Step 4 路径沿用正式主仓 `Docs/frontend/design-system/` 与 `Docs/frontend/screens/` 的独立 Registry 准入及已批准来源。

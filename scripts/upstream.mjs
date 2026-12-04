@@ -264,9 +264,9 @@ function contractDrift(pinned, upstream, operations) {
   return [...relevant];
 }
 
-// Existing generated paths, operations and component shapes must remain intact.
-// A new declaration must correspond to a new entry in the official OpenAPI.
-async function additiveGeneratedTypes(before, after, pinned, upstream) {
+// For whole-contract checks, only additions backed by OpenAPI can be unrelated.
+// Frozen task scopes may also prove the unchanged type closure of their operations.
+async function generatedTypesUnchanged(before, after, pinned, upstream, taskOperations) {
   const ts = (await import('typescript')).default;
   const printer = ts.createPrinter({removeComments: true});
   function projection(bytes) {
@@ -290,7 +290,7 @@ async function additiveGeneratedTypes(before, after, pinned, upstream) {
     }
     function addMember(prefix, node) {
       if (!ts.isPropertySignature(node) || !node.type) throw new Error('unsupported generated member');
-      record(shapes, JSON.stringify([...prefix, nameOf(node)]), printable(node));
+      record(shapes, JSON.stringify([...prefix, nameOf(node)]), {node, signature: printable(node)});
     }
     const interfaces = new Set(['paths', 'operations', 'components']);
     for (const statement of source.statements) {
@@ -322,8 +322,58 @@ async function additiveGeneratedTypes(before, after, pinned, upstream) {
   const previous = projection(before);
   const current = projection(after);
   const preserves = (old, next) => [...old].every(([key, shape]) => next.get(key) === shape);
-  if (previous.ordinary.size !== current.ordinary.size || !preserves(previous.ordinary, current.ordinary) ||
-      !preserves(previous.shapes, current.shapes)) return false;
+  if (previous.ordinary.size !== current.ordinary.size || !preserves(previous.ordinary, current.ordinary)) return false;
+
+  if (taskOperations) {
+    const depth = new Map([['paths', 1], ['operations', 1], ['components', 2]]);
+    const queue = [];
+    for (const operation of taskOperations) {
+      const {path, node} = operationSurface(pinned, operation);
+      if (!node?.operationId) return false;
+      queue.push(JSON.stringify(['paths', path]), JSON.stringify(['operations', node.operationId]));
+    }
+    const seen = new Set();
+    function collectTypeReferences(node) {
+      if (ts.isImportTypeNode(node) || ts.isTypeQueryNode(node)) {
+        throw new Error('type uses an indirect generated declaration reference');
+      }
+      if (ts.isIndexedAccessTypeNode(node)) {
+        const indices = [];
+        let container = node;
+        while (ts.isIndexedAccessTypeNode(container)) {
+          indices.unshift(container.indexType);
+          container = container.objectType;
+        }
+        if (ts.isTypeReferenceNode(container) && ts.isIdentifier(container.typeName) &&
+            depth.has(container.typeName.text)) {
+          const name = container.typeName.text;
+          const count = depth.get(name);
+          if (container.typeArguments || indices.length < count ||
+              indices.slice(0, count).some((index) =>
+                !ts.isLiteralTypeNode(index) || !ts.isStringLiteral(index.literal))) {
+            throw new Error('type uses a non-concrete contract map reference');
+          }
+          queue.push(JSON.stringify([name, ...indices.slice(0, count).map((index) => index.literal.text)]));
+          for (const index of indices.slice(count)) collectTypeReferences(index);
+          return;
+        }
+      }
+      if (ts.isTypeReferenceNode(node) && ts.isIdentifier(node.typeName) && depth.has(node.typeName.text)) {
+        throw new Error('type uses a whole contract map');
+      }
+      ts.forEachChild(node, collectTypeReferences);
+    }
+    for (const key of queue) {
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const shape = previous.shapes.get(key);
+      if (!shape || current.shapes.get(key)?.signature !== shape.signature) return false;
+      collectTypeReferences(shape.node.type);
+    }
+    return true;
+  }
+
+  if ([...previous.shapes].some(([key, shape]) => current.shapes.get(key)?.signature !== shape.signature)) return false;
 
   const addedOperations = new Set();
   for (const [path, methods] of Object.entries(upstream.paths)) {
@@ -447,8 +497,9 @@ export async function verifyFreshness(manifest, kind, {
   if (relevant.length) throw stale(kind, main, manifest, relevant);
   if (upstreamDeclarations) {
     try {
-      if (!await additiveGeneratedTypes(pinnedDeclarations, upstreamDeclarations, pinned, upstream)) {
-        throw new Error('existing type surface differs or an addition lacks an OpenAPI source');
+      if (!await generatedTypesUnchanged(pinnedDeclarations, upstreamDeclarations, pinned, upstream,
+        dependencies.taskScoped ? operations : undefined)) {
+        throw new Error('the required type surface differs or an addition lacks an OpenAPI source');
       }
     } catch (error) {
       throw undecidable(kind, main, manifest, changed, `generated declarations changed: ${error.message}`);
