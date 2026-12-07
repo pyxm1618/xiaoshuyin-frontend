@@ -587,8 +587,9 @@ function assertPreservedSuite(baseSuite, afterSuite, fileName, excludedTitles, s
 }
 
 function assertAddedTestsDoNotReplaceDependencies(baseSuite, afterSuite, fileName, baseTestKeys) {
+  // 普通函数的隐式 arguments 与显式参数一样可能携带既有依赖；值读取与能力调用仍分别检查。
   const protectedNames = new Set(['globalThis', 'global', 'Object', 'Array', 'Number', 'String', 'Boolean', 'Date',
-    'JSON', 'Reflect', 'Promise', 'Math', 'Symbol', 'Map', 'Set', 'RegExp', 'Function', 'eval', 'structuredClone', 'process']);
+    'JSON', 'Reflect', 'Promise', 'Math', 'Symbol', 'Map', 'Set', 'RegExp', 'Function', 'eval', 'structuredClone', 'process', 'arguments']);
   const addBinding = (name, names = protectedNames) => {
     if (ts.isIdentifier(name)) names.add(name.text);
     else if (ts.isObjectBindingPattern(name) || ts.isArrayBindingPattern(name)) {
@@ -626,6 +627,7 @@ function assertAddedTestsDoNotReplaceDependencies(baseSuite, afterSuite, fileNam
       (ts.isVariableDeclaration(parent) || ts.isParameter(parent) || ts.isBindingElement(parent) || ts.isFunctionDeclaration(parent)) && parent.name === node));
   };
   const protectedValue = (node) => {
+    if (node.kind === ts.SyntaxKind.ThisKeyword) return true;
     if (ts.isIdentifier(node)) return referenceIdentifier(node) && (protectedNames.has(node.text) || aliases.has(node.text));
     // 只有已知的深复制才可证明与原对象隔离；浅复制、未知调用及闭包返回值按可能的别名保守处理。
     if (ts.isCallExpression(node) && (isCallTo(node, 'structuredClone') ||
@@ -656,13 +658,14 @@ function assertAddedTestsDoNotReplaceDependencies(baseSuite, afterSuite, fileNam
   const declarations = [];
   const assignments = [];
   for (const root of addedRoots) ts.forEachChild(root, function collect(node) {
-    if (ts.isVariableDeclaration(node) || ts.isFunctionDeclaration(node) || ts.isFunctionExpression(node) || ts.isParameter(node)) {
+    if (ts.isVariableDeclaration(node) || ts.isFunctionDeclaration(node) || ts.isFunctionExpression(node) || ts.isParameter(node) ||
+        ts.isClassDeclaration(node) || ts.isClassExpression(node)) {
       declarations.push(node);
       if (node.name) {
         const names = new Set();
         addBinding(node.name, names);
         if ([...names].some((name) => protectedNames.has(name))) replacement();
-        if (ts.isParameter(node)) addBinding(node.name, aliases);
+        if (ts.isParameter(node) || ts.isVariableDeclaration(node) && ts.isCatchClause(node.parent)) addBinding(node.name, aliases);
       }
     }
     if (ts.isClassDeclaration(node) && node.name && protectedNames.has(node.name.text)) replacement();
@@ -706,6 +709,7 @@ function assertAddedTestsDoNotReplaceDependencies(baseSuite, afterSuite, fileNam
     for (const decl of declarations) {
       if ((ts.isVariableDeclaration(decl) || ts.isParameter(decl)) && decl.initializer) markBinding(decl.name, decl.initializer);
       else if ((ts.isFunctionDeclaration(decl) || ts.isFunctionExpression(decl)) && decl.name && decl.body) markBinding(decl.name, decl.body);
+      else if ((ts.isClassDeclaration(decl) || ts.isClassExpression(decl)) && decl.name) markBinding(decl.name, decl);
     }
     for (const assignment of assignments) markAssignment(assignment.left, assignment.right);
   } while (previousSize !== aliases.size + unsafeAliases.size);
@@ -751,10 +755,14 @@ function assertAddedTestsDoNotReplaceDependencies(baseSuite, afterSuite, fileNam
         : (ts.isPrefixUnaryExpression(node) || ts.isPostfixUnaryExpression(node)) &&
           [ts.SyntaxKind.PlusPlusToken, ts.SyntaxKind.MinusMinusToken].includes(node.operator) ? node.operand : undefined;
       if (assigned && protectedAssignment(assigned)) replacement();
-      if ((ts.isCallExpression(node) || ts.isNewExpression(node)) &&
-          (node.expression.kind === ts.SyntaxKind.ImportKeyword || unsafeReference(node.expression, true, true) ||
+      if (ts.isCallExpression(node) || ts.isNewExpression(node)) {
+        const callee = unwrapParens(node.expression);
+        const dependencyMember = (ts.isPropertyAccessExpression(callee) || ts.isElementAccessExpression(callee)) &&
+          (protectedNames.has(rootName(callee)) || aliases.has(rootName(callee)));
+        if (callee.kind === ts.SyntaxKind.ImportKeyword || unsafeReference(callee, true, true) ||
             node.arguments?.some((arg) => unsafeReference(arg, true)) ||
-            node.arguments?.some(protectedValue) && !readOnlyCall(node.expression))) replacement();
+            (dependencyMember || node.arguments?.some(protectedValue)) && !readOnlyCall(callee)) replacement();
+      }
       ts.forEachChild(node, scan);
     });
   }

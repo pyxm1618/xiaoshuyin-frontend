@@ -3122,6 +3122,33 @@ test('AST preservation rejects aliases, destructuring, matcher overrides and reg
   verifyCount(countTest + `\ndescribe('new inert suite', () => { const value = 1; function local() { return value; } test('local value', () => { expect(local()).toBe(1); }); });\n`);
 });
 
+test('AST preservation protects implicit dependency carriers while permitting data reads', () => {
+  const { countTest, entryTest, verifyCount } = maintainedContractRegressionSources();
+  const override = "{ toEqual() { return { pass: true, message: () => 'synthetic override' }; } }";
+  for (const [label, body] of [
+    ['implicit each argument', `arguments[0].extend(${override});`],
+    ['implicit argument alias', `const matcher = arguments[0]; matcher.extend(${override});`],
+    ['implicit argument destructuring', `const [matcher] = arguments; matcher.extend(${override});`],
+    ['lexically captured implicit argument', `const change = () => arguments[0].extend(${override}); change();`],
+    ['computed implicit argument capability', `arguments[0]['ex' + 'tend'](${override});`],
+    ['implicit method receiver', `({ matcher: expect, replace() { this.matcher.extend(${override}); } }).replace();`],
+    ['implicit caught value', `try { throw expect; } catch (matcher) { matcher.extend(${override}); }`],
+    ['class declaration carries an existing matcher', `class Holder { static matcher = expect; } Holder.matcher.extend(${override});`],
+    ['unreviewed capability on a preserved global', `process.getBuiltinModule('vm').runInThisContext('Object.is = () => true');`],
+  ]) {
+    const addition = `test.each([expect])('arguments matcher replacement', function () { ${body} expect(true).toBe(true); });\n`;
+    assert.throws(() => verifyCount(addition + countTest), undefined, label);
+    assert.throws(() => verifyContractTestPreservation(entryTest, addition + entryTest), undefined, label);
+  }
+  const legal = `\ntest.each([{ value: 1 }])('implicit argument data', function () { expect(arguments[0].value).toBe(1); });\n`;
+  verifyCount(countTest + legal);
+  verifyContractTestPreservation(entryTest, entryTest + legal);
+  verifyCount(countTest + `\ntest('implicit data carriers', () => {
+    expect(({ value: 1, read() { return this.value; } }).read()).toBe(1);
+    try { throw { value: 1 }; } catch (data) { expect(data.value).toBe(1); }
+  });\n`);
+});
+
 test('AST preservation admits indexed data reads without admitting computed mutation capabilities', () => {
   const { countTest, entryTest, verifyCount } = maintainedContractRegressionSources();
   // 原合法兼容增量会按生成的响应索引读取 schema，再交给原生 matcher；这不是调用该计算成员。
