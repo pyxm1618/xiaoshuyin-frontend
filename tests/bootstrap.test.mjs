@@ -3094,6 +3094,34 @@ test('AST preservation tracks effective TypeScript directives and their original
       "  // @ts-expect-error do not hide an existing positive check\n  const result = await transport.request('/api/v1/me', 'get');"), path));
 });
 
+test('AST preservation rejects aliases, destructuring, matcher overrides and registration effects in additions', () => {
+  const { countTest, entryTest, verifyCount } = maintainedContractRegressionSources();
+  const marker = "expect(true).toBe(true);";
+  for (const [kind, label, addition] of [
+    ['count', 'destructured helper replacement', `test('injected', () => { ({expandMetadata, dereference} = {expandMetadata: () => ({}), dereference: () => ({})}); ${marker} });`],
+    ['count', 'aliased global object write', `test('injected', () => { const alias = Object; alias.entries = () => []; ${marker} });`],
+    ['count', 'native matcher replacement', `test('injected', () => { expect.extend({ toEqual() { return { pass: true, message: () => 'override' }; } }); ${marker} });`],
+    ['count', 'suite parameter effect', `describe('injected', (unused = (expandMetadata = () => ({}))) => { test('marker', () => { ${marker} }); });`],
+    ['count', 'suite each table effect', `describe.each([Object.entries = () => []])('injected', () => { test('marker', () => { ${marker} }); });`],
+    ['entry', 'computed runtime mock', `test('injected', () => { vi['mock']('../../apps/miniprogram/transport/response-contract', () => ({})); ${marker} });`],
+    ['entry', 'runtime mock in registration header', `describe.each([vi.mock('../../apps/miniprogram/transport/response-contract', () => ({}))])('injected', () => { test('marker', () => { ${marker} }); });`],
+    ['count', 'indirect mutation with call', `test('injected', () => { Object.defineProperty.call(null, Object, 'entries', { value: () => [], configurable: true }); ${marker} });`],
+    ['count', 'aliased matcher capability', `test('injected', () => { const override = expect.extend; override({ toEqual() { return { pass: true, message: () => '' }; } }); ${marker} });`],
+    ['count', 'destructured mutation capability', `test('injected', () => { const { defineProperty } = Object; defineProperty(Object, 'entries', { value: () => [] }); ${marker} });`],
+    ['entry', 'dynamic property on runtime mock namespace', `test('injected', () => { const method = 'mock'; vi[method]('../../apps/miniprogram/transport/response-contract', () => ({})); ${marker} });`],
+    ['count', 'mutation capability passed to Reflect', `test('injected', () => { Reflect.apply(Object.defineProperty, null, [Object, 'entries', { value: () => [] }]); ${marker} });`],
+    ['count', 'protected object returned through a local helper', `test('injected', () => { function existingObject() { return Object; } const alias = existingObject(); alias.entries = () => []; ${marker} });`],
+    ['count', 'alias assigned after declaration', `test('injected', () => { let alias; alias = Object; alias.entries = () => []; ${marker} });`],
+    ['count', 'reviver returns a protected object', `test('injected', () => { const alias = JSON.parse('{}', () => Object); alias.entries = () => []; ${marker} });`],
+    ['count', 'shadowed deep-copy function', `test('injected', () => { function structuredClone(value) { return value; } const alias = structuredClone(Object); alias.entries = () => []; ${marker} });`],
+    ['count', 'protected argument passed to an unknown mutator', `test('injected', () => { function change(value) { value.entries = () => []; } change(Object); ${marker} });`],
+  ]) {
+    const verify = kind === 'count' ? verifyCount : (text) => verifyContractTestPreservation(entryTest, text);
+    assert.throws(() => verify(`${addition}\n${kind === 'count' ? countTest : entryTest}`), undefined, label);
+  }
+  verifyCount(countTest + `\ndescribe('new inert suite', () => { const value = 1; function local() { return value; } test('local value', () => { expect(local()).toBe(1); }); });\n`);
+});
+
 test('AST preservation admits only metadata iteration changes, additive schema recursion and new tests', () => {
   const { countTest, entryTest, verifyCount, counts } = maintainedContractRegressionSources();
   const guard = "if (['parameters', 'summary', 'description', 'servers'].includes(method)) continue;";

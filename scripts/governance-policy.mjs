@@ -516,7 +516,7 @@ function extractVitestSuiteStructure(sourceText, fileName) {
                 parsed.fn.name, parsed.fn.typeParameters, parsed.fn.parameters, parsed.fn.type, ts.factory.createBlock([]));
           const header = ts.factory.updateCallExpression(statement.expression, statement.expression.expression,
             statement.expression.typeArguments, statement.expression.arguments.map((arg, i) => i === 1 ? emptyFn : arg));
-          sequence.push({ kind: 'suite', key, scope, normalized: normalizeAst(header, sourceFile) });
+          sequence.push({ kind: 'suite', key, scope, statement, normalized: normalizeAst(header, sourceFile) });
           walkStatements(parsed.fn.body.statements, [...suitePath, parsed.title], key);
           sequence.push({ kind: 'end', key, scope, normalized: '' });
           continue;
@@ -587,11 +587,12 @@ function assertPreservedSuite(baseSuite, afterSuite, fileName, excludedTitles, s
 }
 
 function assertAddedTestsDoNotReplaceDependencies(baseSuite, afterSuite, fileName, baseTestKeys) {
-  const protectedNames = new Set(['globalThis', 'global', 'Object', 'Array', 'Number', 'JSON', 'Reflect', 'Promise', 'process']);
-  const addBinding = (name) => {
-    if (ts.isIdentifier(name)) protectedNames.add(name.text);
+  const protectedNames = new Set(['globalThis', 'global', 'Object', 'Array', 'Number', 'String', 'Boolean', 'Date',
+    'JSON', 'Reflect', 'Promise', 'Math', 'Symbol', 'Map', 'Set', 'RegExp', 'Function', 'eval', 'structuredClone', 'process']);
+  const addBinding = (name, names = protectedNames) => {
+    if (ts.isIdentifier(name)) names.add(name.text);
     else if (ts.isObjectBindingPattern(name) || ts.isArrayBindingPattern(name)) {
-      for (const item of name.elements) if (ts.isBindingElement(item)) addBinding(item.name);
+      for (const item of name.elements) if (ts.isBindingElement(item)) addBinding(item.name, names);
     }
   };
   for (const statement of baseSuite.sourceFile.statements) {
@@ -609,34 +610,152 @@ function assertAddedTestsDoNotReplaceDependencies(baseSuite, afterSuite, fileNam
     return node && ts.isIdentifier(node) ? node.text : undefined;
   };
   const replacement = () => { throw new Error(`${fileName}: added test/setup cannot replace preserved runtime dependencies`); };
-  const scanEffects = (root) => {
+  const addedRoots = afterSuite.sequence.filter((item) =>
+    item.kind === 'test' && !baseTestKeys.has(item.key) || item.kind === 'suite' && !baseSuite.scopes.has(item.key))
+    .map((item) => item.statement);
+  const aliases = new Set();
+  const unsafeAliases = new Set(['Function', 'eval']);
+  const unsafeMembers = new Set(['mock', 'doMock', 'spyOn', 'stubGlobal', 'stubEnv', 'resetModules',
+    'extend', 'addEqualityTesters', 'setState', 'assign', 'defineProperty', 'defineProperties', 'setPrototypeOf',
+    'push', 'pop', 'shift', 'unshift', 'splice', 'sort', 'reverse', 'fill', 'set', 'only', 'skip', 'todo', 'fails']);
+  const memberName = (node) => ts.isPropertyAccessExpression(node) ? node.name.text : stringLiteralText(node.argumentExpression);
+  const referenceIdentifier = (node) => {
+    const parent = node.parent;
+    return !(parent && (ts.isPropertyAccessExpression(parent) && parent.name === node ||
+      ts.isPropertyAssignment(parent) && parent.name === node ||
+      (ts.isVariableDeclaration(parent) || ts.isParameter(parent) || ts.isBindingElement(parent) || ts.isFunctionDeclaration(parent)) && parent.name === node));
+  };
+  const protectedValue = (node) => {
+    if (ts.isIdentifier(node)) return referenceIdentifier(node) && (protectedNames.has(node.text) || aliases.has(node.text));
+    // 只有已知的深复制才可证明与原对象隔离；浅复制、未知调用及闭包返回值按可能的别名保守处理。
+    if (ts.isCallExpression(node) && (isCallTo(node, 'structuredClone') ||
+        ts.isPropertyAccessExpression(node.expression) && ts.isIdentifier(node.expression.expression) &&
+        node.expression.expression.text === 'JSON' && node.expression.name.text === 'parse' && node.arguments.length === 1)) return false;
+    let related = false;
+    ts.forEachChild(node, (child) => { related ||= protectedValue(child); });
+    return related;
+  };
+  const protectedRoot = (node) => protectedNames.has(rootName(node)) || aliases.has(rootName(node)) || protectedValue(node);
+  const unsafeReference = (node) => {
+    if (ts.isIdentifier(node)) return referenceIdentifier(node) && unsafeAliases.has(node.text);
+    if (ts.isPropertyAccessExpression(node) || ts.isElementAccessExpression(node)) {
+      const member = memberName(node);
+      return unsafeReference(node.expression) || member === 'constructor' ||
+        protectedRoot(node.expression) && (member === undefined || unsafeMembers.has(member) || ['Function', 'eval'].includes(member));
+    }
+    let unsafe = false;
+    ts.forEachChild(node, (child) => { unsafe ||= unsafeReference(child); });
+    return unsafe;
+  };
+  const declarations = [];
+  const assignments = [];
+  for (const root of addedRoots) ts.forEachChild(root, function collect(node) {
+    if (ts.isVariableDeclaration(node) || ts.isFunctionDeclaration(node) || ts.isFunctionExpression(node) || ts.isParameter(node)) {
+      declarations.push(node);
+      if (node.name) {
+        const names = new Set();
+        addBinding(node.name, names);
+        if ([...names].some((name) => protectedNames.has(name))) replacement();
+        if (ts.isParameter(node)) addBinding(node.name, aliases);
+      }
+    }
+    if (ts.isClassDeclaration(node) && node.name && protectedNames.has(node.name.text)) replacement();
+    if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.EqualsToken) assignments.push(node);
+    ts.forEachChild(node, collect);
+  });
+  const markBinding = (name, value) => {
+    if (protectedValue(value)) addBinding(name, aliases);
+    if (unsafeReference(value)) addBinding(name, unsafeAliases);
+    if (ts.isObjectBindingPattern(name)) {
+      for (const binding of name.elements) {
+        const key = binding.propertyName ?? binding.name;
+        if (ts.isIdentifier(key) || ts.isStringLiteral(key)) {
+          markBinding(binding.name, ts.factory.createElementAccessExpression(value, ts.factory.createStringLiteral(key.text)));
+        }
+      }
+    }
+  };
+  const markAssignment = (target, value) => {
+    const node = unwrapParens(target);
+    if (ts.isIdentifier(node)) { markBinding(node, value); return; }
+    if (ts.isPropertyAccessExpression(node) || ts.isElementAccessExpression(node)) {
+      const name = rootName(node);
+      if (name && protectedValue(value)) aliases.add(name);
+      if (name && unsafeReference(value)) unsafeAliases.add(name);
+    } else if (ts.isArrayLiteralExpression(node)) {
+      for (const element of node.elements) if (!ts.isOmittedExpression(element)) {
+        markAssignment(ts.isSpreadElement(element) ? element.expression : element, value);
+      }
+    } else if (ts.isObjectLiteralExpression(node)) {
+      for (const property of node.properties) {
+        if (ts.isShorthandPropertyAssignment(property)) markAssignment(property.name, value);
+        else if (ts.isPropertyAssignment(property)) markAssignment(property.initializer, value);
+        else if (ts.isSpreadAssignment(property)) markAssignment(property.expression, value);
+      }
+    }
+  };
+  let previousSize;
+  do {
+    previousSize = aliases.size + unsafeAliases.size;
+    for (const decl of declarations) {
+      if ((ts.isVariableDeclaration(decl) || ts.isParameter(decl)) && decl.initializer) markBinding(decl.name, decl.initializer);
+      else if ((ts.isFunctionDeclaration(decl) || ts.isFunctionExpression(decl)) && decl.name && decl.body) markBinding(decl.name, decl.body);
+    }
+    for (const assignment of assignments) markAssignment(assignment.left, assignment.right);
+  } while (previousSize !== aliases.size + unsafeAliases.size);
+  const protectedAssignment = (expr) => {
+    const node = unwrapParens(expr);
+    if (ts.isIdentifier(node)) return protectedNames.has(node.text);
+    if (ts.isPropertyAccessExpression(node) || ts.isElementAccessExpression(node)) return protectedRoot(node.expression);
+    if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.EqualsToken) return protectedAssignment(node.left);
+    if (ts.isArrayLiteralExpression(node)) return node.elements.some((element) =>
+      !ts.isOmittedExpression(element) && protectedAssignment(ts.isSpreadElement(element) ? element.expression : element));
+    if (ts.isObjectLiteralExpression(node)) return node.properties.some((property) =>
+      ts.isShorthandPropertyAssignment(property) ? protectedAssignment(property.name)
+        : ts.isPropertyAssignment(property) ? protectedAssignment(property.initializer)
+        : ts.isSpreadAssignment(property) && protectedAssignment(property.expression));
+    return false;
+  };
+  const readOnlyFunctions = new Set(['expect', 'test', 'it', 'describe', 'structuredClone', 'Number', 'String', 'Boolean',
+    'decodeResponse', 'generateTransportContract', 'renderTransportContract', 'expandMetadata', 'dereference',
+    'readFileSync', 'readJson', 'compilerOptions', 'diagnosticsFor']);
+  const readOnlyMembers = {
+    Object: new Set(['keys', 'entries', 'values', 'fromEntries', 'is', 'hasOwn']),
+    Array: new Set(['isArray']),
+    JSON: new Set(['parse', 'stringify']),
+    Number: new Set(['isInteger', 'isFinite', 'isNaN', 'parseInt', 'parseFloat']),
+  };
+  const readOnlyCall = (expr) => {
+    const node = unwrapParens(expr);
+    if (ts.isIdentifier(node)) return protectedNames.has(node.text) && readOnlyFunctions.has(node.text);
+    if (ts.isCallExpression(node)) return readOnlyCall(node.expression);
+    if (ts.isPropertyAccessExpression(node) || ts.isElementAccessExpression(node)) {
+      const receiver = unwrapParens(node.expression);
+      if (ts.isCallExpression(receiver)) return readOnlyCall(receiver.expression);
+      return ts.isIdentifier(receiver) &&
+        (readOnlyMembers[receiver.text]?.has(memberName(node)) || ['expect', 'test', 'it', 'describe'].includes(receiver.text));
+    }
+    return false;
+  };
+  for (const root of addedRoots) {
     ts.forEachChild(root, function scan(node) {
       const assigned = ts.isBinaryExpression(node) && (node.operatorToken.kind === ts.SyntaxKind.EqualsToken ||
         (node.operatorToken.kind >= ts.SyntaxKind.FirstCompoundAssignment && node.operatorToken.kind <= ts.SyntaxKind.LastCompoundAssignment))
         ? node.left : ts.isDeleteExpression(node) ? node.expression
         : (ts.isPrefixUnaryExpression(node) || ts.isPostfixUnaryExpression(node)) &&
           [ts.SyntaxKind.PlusPlusToken, ts.SyntaxKind.MinusMinusToken].includes(node.operator) ? node.operand : undefined;
-      if (assigned && protectedNames.has(rootName(assigned))) replacement();
-      if (ts.isCallExpression(node) || ts.isNewExpression(node)) {
-        if (ts.isIdentifier(node.expression) && ['eval', 'Function'].includes(node.expression.text) ||
-            node.expression.kind === ts.SyntaxKind.ImportKeyword) replacement();
-        if (ts.isPropertyAccessExpression(node.expression)) {
-          const method = node.expression.name.text;
-          if (['mock', 'doMock', 'spyOn', 'stubGlobal', 'stubEnv', 'resetModules'].includes(method)) replacement();
-          if (protectedNames.has(rootName(node.expression.expression)) &&
-              ['push', 'pop', 'shift', 'unshift', 'splice', 'sort', 'reverse', 'fill', 'set'].includes(method)) replacement();
-          if (['assign', 'defineProperty', 'defineProperties', 'setPrototypeOf'].includes(method) &&
-              node.arguments?.some((arg) => protectedNames.has(rootName(arg)))) replacement();
-        }
-      }
+      if (assigned && protectedAssignment(assigned)) replacement();
+      if ((ts.isCallExpression(node) || ts.isNewExpression(node)) &&
+          (node.expression.kind === ts.SyntaxKind.ImportKeyword || unsafeReference(node.expression) ||
+            node.arguments?.some(unsafeReference) ||
+            node.arguments?.some(protectedValue) && !readOnlyCall(node.expression))) replacement();
       ts.forEachChild(node, scan);
     });
-  };
+  }
   for (const item of afterSuite.sequence) {
-    if (item.kind === 'test' && !baseTestKeys.has(item.key)) scanEffects(item.statement);
     if (item.kind !== 'setup' || baseSuite.scopes.has(item.scope)) continue;
     const statement = item.statement;
-    if (ts.isFunctionDeclaration(statement)) { scanEffects(statement); continue; }
+    if (ts.isFunctionDeclaration(statement)) continue;
     if (!ts.isVariableStatement(statement) || (statement.declarationList.flags & ts.NodeFlags.Const) === 0) replacement();
     for (const decl of statement.declarationList.declarations) {
       if (!ts.isIdentifier(decl.name) || !decl.initializer) replacement();
