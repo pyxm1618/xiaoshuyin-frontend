@@ -19,7 +19,7 @@ import {
   githubHeaders as rulesetGithubHeaders,
 } from '../scripts/check-ruleset.mjs';
 import { engineeringApproval, planDigest, planningFiles, renderLegacyContractStatuses } from '../scripts/governance-policy.mjs';
-import { REPOSITORY, validateGovernance } from '../scripts/governance.mjs';
+import { REPOSITORY, resolveGovernanceBase, validateGovernance } from '../scripts/governance.mjs';
 import { verifyApplicationTests } from '../scripts/verify-all.mjs';
 
 const digest = (bytes) => createHash('sha256').update(bytes).digest('hex');
@@ -2225,4 +2225,491 @@ test('A2-52-02 checks grouped device video above 16 MiB against its tracked Git 
 
   f.write(planPath, f.read(planPath).toString().replace(JSON.stringify(media), '"tests/evidence/../escaped.mp4"'));
   await assert.rejects(f.validate({base}), /unauthorized task group path/);
+});
+
+function buildMaintenanceTestHelper(extraTransform = '') {
+  return `import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { expect, test } from 'vitest';
+import { metadata } from '../../apps/miniprogram/transport/contract-statuses.ts';
+import { decodeResponse } from '../../apps/miniprogram/transport/response-contract.ts';
+import { generateTransportContract, renderTransportContract } from './generate-transport-contract.mjs';
+
+function expandMetadata(index) {
+  return metadata.responseSchemas[index];
+}
+
+const original = {};
+const label = 'fixture';
+
+test('响应合同', () => {
+  expect(expandMetadata(metadata), label).toEqual(original);
+  const root = process.cwd();
+  const rebuilt = renderTransportContract(generateTransportContract(JSON.parse(readFileSync(join(root, 'packages/generated/openapi.json'), 'utf8'))));
+  expect(readFileSync(join(root, 'apps/miniprogram/transport/contract-statuses.ts'), 'utf8')).toBe(rebuilt);
+  expect(typeof decodeResponse).toBe('function');
+  const operationCount = 1;
+  const jsonCount = 0;
+  const contentlessCount = 1;
+  expect({ operationCount, jsonCount, contentlessCount }).toEqual({
+    operationCount: 1, jsonCount: 0, contentlessCount: 1,
+  });${extraTransform}
+});
+`;
+}
+
+function buildTransportGeneratorSource({ dropContains = false, dropStatus = false, mutateCode = '', suffix = '' } = {}) {
+  return `const methods = new Set(['get', 'post', 'patch', 'put', 'delete', 'head', 'options']);
+const pathMetadata = new Set(['parameters', 'summary', 'description', 'servers']);
+const ignored = new Set(${dropContains ? "['title', 'contains']" : "['title']"});
+
+export function generateTransportContract(document) {
+  const responseSchemas = [];
+  const indexByKey = new Map();
+  function deref(schema) {
+    if (!schema || typeof schema !== 'object') return schema;
+    if ('$ref' in schema) return deref(document.components.schemas[schema.$ref.split('/').pop()]);
+    return schema;
+  }
+  function intern(raw) {
+    const schema = deref(raw);
+    const out = {};
+    for (const [k, v] of Object.entries(schema)) {
+      if (ignored.has(k)) continue;
+      if (k === 'properties') out[k] = Object.fromEntries(Object.entries(v).map(([p, c]) => [p, intern(c)]));
+      else if (k === 'items' || k === 'propertyNames' || k === 'contains' || (k === 'additionalProperties' && typeof v === 'object')) {
+        out[k] = intern(v);
+      } else if (k === 'anyOf' || k === 'allOf' || k === 'oneOf') out[k] = v.map(intern);
+      else out[k] = v;
+    }
+    const key = JSON.stringify(out);
+    if (!indexByKey.has(key)) {
+      indexByKey.set(key, responseSchemas.length);
+      responseSchemas.push(out);
+    }
+    return indexByKey.get(key);
+  }
+  const operationResponses = {};
+  for (const [path, item] of Object.entries(document.paths)) {
+    operationResponses[path] = {};
+    for (const [method, op] of Object.entries(item)) {
+      if (pathMetadata.has(method)) continue;
+      if (!methods.has(method)) throw new Error('Unsupported path item: ' + path + ' ' + method);
+      operationResponses[path][method] = {};
+      for (const [status, res] of Object.entries(op.responses)) {
+        operationResponses[path][method][status] = res.content === undefined${dropStatus ? ' || true' : ''}
+          ? null
+          : intern(res.content['application/json'].schema);
+      }
+    }
+  }
+  return { operationResponses, responseSchemas };
+}
+
+export function renderTransportContract({ operationResponses, responseSchemas }) {
+  return ('export const operationResponses: Record<string, Record<string, Record<number, number | null>>> = ' +
+    JSON.stringify(operationResponses, null, 2) + '${suffix};\\n\\n' +
+    'export const responseSchemas: readonly Record<string, unknown>[] = ' +
+    JSON.stringify(responseSchemas, null, 2) + '${suffix};\\n')${mutateCode};
+}
+`;
+}
+
+function transportMaintenanceFixture(t, { withCounts = 'operationCount: 1, jsonCount: 0, contentlessCount: 1,' } = {}) {
+  const f = fixture(t);
+  const [openapiPath] = PATHS.contract;
+  const contractManifestPath = '.specify/contract-source.json';
+  const impactPath = '.specify/sync-impact.json';
+  const responseContractPath = 'apps/miniprogram/transport/response-contract.ts';
+  const analyzePath = `${folder}/analyze.md`;
+  const planPath = `${folder}/plan.md`;
+  const contract = JSON.parse(f.read(openapiPath));
+  contract.paths['/fixture'].get.responses = {'200': {description: 'ok'}};
+  const contractManifest = JSON.parse(f.read(contractManifestPath));
+  const previous = contractManifest.sourceCommit;
+  const refreshManifest = (commit) => {
+    contractManifest.sourceCommit = commit;
+    f.json(openapiPath, contract);
+    const entry = contractManifest.files.find(({sourcePath}) => sourcePath === openapiPath);
+    entry.sha256 = digest(f.read(openapiPath));
+    entry.sourceBlob = gitBlob(f.read(openapiPath));
+    f.json(contractManifestPath, contractManifest);
+  };
+  refreshManifest(previous);
+
+  f.write(planPath, f.read(planPath).toString() + '[ALLOW] tests/fe-001/\n');
+  const registry = JSON.parse(f.read(ownership));
+  registry.owners['apps/miniprogram/transport/'] = [feature];
+  registry.owners['tests/fe-001/'] = [feature];
+  f.json(ownership, registry);
+
+  mkdirSync(join(f.root, indexPath, '..'), {recursive: true});
+  mkdirSync(join(f.root, generatorPath, '..'), {recursive: true});
+  const baseGeneratorSource = buildTransportGeneratorSource();
+  f.write(generatorPath, baseGeneratorSource);
+  f.write(responseContractPath, 'export function decodeResponse(v: unknown) { return v; }\n');
+  const baseCountTest = buildMaintenanceTestHelper().replace(/operationCount: 1, jsonCount: 0, contentlessCount: 1,/g, withCounts);
+  f.write(countTestPath, baseCountTest);
+
+  const runLocalGen = (src, doc) => {
+    const fn = new Function('document', src.replace(/^export /gm, '') + '\nreturn renderTransportContract(generateTransportContract(document));');
+    return fn(doc);
+  };
+  const writeDerivedIndex = (src = f.read(generatorPath).toString(), doc = contract) => {
+    f.write(indexPath, runLocalGen(src, doc));
+  };
+  writeDerivedIndex(baseGeneratorSource, contract);
+  f.json(auditPath, {
+    ...JSON.parse(f.read(auditPath)),
+    artifacts: Object.fromEntries(planningFiles.map((name) => [name, planDigest(name, f.read(`${folder}/${name}`).toString())])),
+  });
+  const base = f.commit();
+
+  const syncWithParametersAndContains = ({ includeMaintenance = true, pairedAuthority = false, extraArtifacts = [] } = {}) => {
+    contract.paths['/fixture'].parameters = [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }];
+    contract.paths['/fixture'].summary = 'Fixture path summary';
+    contract.paths['/new-contains'] = {
+      post: {
+        parameters: [{ name: 'scope', in: 'path', required: true, schema: { type: 'integer', const: 1 } }],
+        responses: {
+          '200': {
+            description: 'ok',
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  required: ['score', 'flags'],
+                  properties: {
+                    score: { type: 'number', enum: [1, 2.5] },
+                    flags: { type: 'array', contains: { type: 'string', const: 'NOT_ASSESSED' } },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    };
+    const next = '2'.repeat(40);
+    refreshManifest(next);
+    const impact = {
+      repository: REPOSITORY,
+      snapshots: {
+        contract: {
+          previous, next, files: [openapiPath], rationale: 'Sync OpenAPI with path parameters and contains constraint',
+          changedSpecArtifacts: pairedAuthority ? [...extraArtifacts, auditPath] : extraArtifacts,
+        },
+      },
+    };
+    if (pairedAuthority) {
+      const authorityChanges = modifyAuthority(f);
+      const authManifestPath = '.specify/authority-source.json';
+      const authManifest = JSON.parse(f.read(authManifestPath));
+      authManifest.sourceCommit = next;
+      f.json(authManifestPath, authManifest);
+      const authSync = JSON.parse(f.read(impactPath)).snapshots.authority;
+      authSync.next = next;
+      authSync.changedSpecArtifacts = extraArtifacts.filter((p) => p.endsWith('.md'));
+      impact.snapshots.authority = authSync;
+      writeImpact(f, base, authorityChanges, {
+        [specPath]: {
+          disposition: 'converged',
+          rationale: 'Converge Spec and cross-artifact analysis for newly added contract operations.',
+          evidence: 'Synthetic Plan AI 2 convergence review',
+          changedArtifacts: authSync.changedSpecArtifacts,
+        },
+      });
+      if (extraArtifacts.includes(specPath)) {
+        f.write(specPath, f.spec.replace('[CONTRACT] GET /fixture', '[CONTRACT] GET /fixture\n[CONTRACT] POST /new-contains'));
+      }
+      f.write(analyzePath, '# Updated analysis\nConverged GET /fixture and POST /new-contains.\n');
+      renewAudit(f, base, authorityChanges);
+    }
+    if (includeMaintenance) {
+      f.write(responseContractPath, 'export function decodeResponse(v: unknown, hasContains = true) { return hasContains ? v : null; }\n');
+      f.write(countTestPath, buildMaintenanceTestHelper()
+        .replace(/operationCount: 1, jsonCount: 0, contentlessCount: 1,/g, 'operationCount: 2, jsonCount: 1, contentlessCount: 1,'));
+      writeDerivedIndex(f.read(generatorPath).toString(), contract);
+      impact.snapshots.contract.maintenance = {
+        feature,
+        rationale: 'Upgrade transport validator and test suite for number and contains support',
+        files: {
+          [responseContractPath]: digest(f.read(responseContractPath)),
+          [countTestPath]: digest(f.read(countTestPath)),
+        },
+      };
+    }
+    f.json(impactPath, impact);
+  };
+
+  return {
+    ...f, base, contract, responseContractPath, analyzePath, planPath, runLocalGen, writeDerivedIndex,
+    syncWithParametersAndContains, validate: (options) => f.validate({base, ...options}),
+  };
+}
+
+test('contract sync handles OpenAPI path-item metadata and rejects unknown path keys', async (t) => {
+  const f = contractIndexFixture(t, {countTest: fixtureCountTest});
+  const [openapiPath] = PATHS.contract;
+  const manifestPath = '.specify/contract-source.json';
+  const manifest = JSON.parse(f.read(manifestPath));
+  const doc = JSON.parse(f.read(openapiPath));
+  doc.paths['/fixture'].parameters = [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }];
+  doc.paths['/fixture'].summary = 'Fixture summary';
+  doc.paths['/fixture'].description = 'Fixture description';
+  doc.paths['/fixture'].servers = [{ url: 'https://api.example.test' }];
+  f.json(openapiPath, doc);
+  manifest.files[0].sha256 = digest(f.read(openapiPath));
+  manifest.files[0].sourceBlob = gitBlob(f.read(openapiPath));
+  f.json(manifestPath, manifest);
+  const baseWithParams = f.commit();
+
+  const nextDoc = structuredClone(doc);
+  nextDoc.paths['/fixture'].get.responses['503'] = {description: 'unavailable'};
+  nextDoc.paths['/new-operation'] = {
+    parameters: [{ name: 'caseId', in: 'path', required: true, schema: { type: 'string' } }],
+    post: { responses: { '201': { description: 'created', content: { 'application/json': { schema: { type: 'object' } } } } } },
+  };
+  const nextCommit = '4'.repeat(40);
+  manifest.sourceCommit = nextCommit;
+  f.json(openapiPath, nextDoc);
+  manifest.files[0].sha256 = digest(f.read(openapiPath));
+  manifest.files[0].sourceBlob = gitBlob(f.read(openapiPath));
+  f.json(manifestPath, manifest);
+  f.json('.specify/sync-impact.json', {
+    repository: REPOSITORY,
+    snapshots: {
+      contract: {
+        previous: manifest.sourceCommit === nextCommit ? JSON.parse(f.git('show', `${baseWithParams}:${manifestPath}`)).sourceCommit : '',
+        next: nextCommit,
+        files: [openapiPath],
+        rationale: 'Verify path-level metadata handling',
+        changedSpecArtifacts: [],
+      },
+    },
+  });
+  f.write(indexPath, renderLegacyContractStatuses(nextDoc));
+  f.write(countTestPath, fixtureCountTest.replace(fixtureBaseCounts, fixtureNextCounts));
+  f.commit();
+  assert.equal(await f.validate({base: baseWithParams}), 1);
+
+  nextDoc.paths['/new-operation']['x-vendor-unknown'] = true;
+  f.json(openapiPath, nextDoc);
+  manifest.files[0].sha256 = digest(f.read(openapiPath));
+  manifest.files[0].sourceBlob = gitBlob(f.read(openapiPath));
+  f.json(manifestPath, manifest);
+  f.commit();
+  await assert.rejects(f.validate({base: baseWithParams}), /Unsupported OpenAPI path item key/);
+});
+
+test('controlled contract sync maintenance supports paired Authority sync and blocks bypasses or downgrades', async (t) => {
+  const f = transportMaintenanceFixture(t);
+  f.syncWithParametersAndContains({ includeMaintenance: true, pairedAuthority: false });
+  f.commit();
+  assert.equal(await f.validate(), 1);
+
+  const paired = transportMaintenanceFixture(t);
+  paired.syncWithParametersAndContains({ includeMaintenance: true, pairedAuthority: true, extraArtifacts: [specPath, paired.analyzePath] });
+  paired.commit();
+  assert.equal(await paired.validate(), 1);
+
+  // 负例 1：修改 spec.md / analyze.md 但未续期 audit1.json
+  const unrenewedHead = paired.git('rev-parse', 'HEAD');
+  const impact = JSON.parse(paired.read('.specify/sync-impact.json'));
+  const oldAnalyze = paired.read(paired.analyzePath);
+  paired.write(paired.analyzePath, oldAnalyze.toString() + 'extra');
+  paired.git('checkout', paired.base, '--', `${folder}/audit1.json`);
+  impact.snapshots.contract.changedSpecArtifacts = [specPath, paired.analyzePath];
+  paired.json('.specify/sync-impact.json', impact);
+  paired.commit();
+  await assert.rejects(paired.validate(), /Audit 1 (?:must be renewed|renewal)/);
+
+  // 负例 2：禁止通过 maintenance 渠道顺手修改非传输层路径（如 probe 或 governance）
+  paired.git('reset', '--hard', unrenewedHead);
+  const bad = transportMaintenanceFixture(t);
+  bad.syncWithParametersAndContains({ includeMaintenance: true });
+  const badSync = JSON.parse(bad.read('.specify/sync-impact.json'));
+  const probePath = 'apps/miniprogram/probes/backend/index.ts';
+  mkdirSync(join(bad.root, probePath, '..'), {recursive: true});
+  bad.write(probePath, 'export const leaked = true;\n');
+  badSync.snapshots.contract.maintenance.files[probePath] = digest(bad.read(probePath));
+  bad.json('.specify/sync-impact.json', badSync);
+  bad.commit();
+  await assert.rejects(bad.validate(), /Path outside transport maintenance scope/);
+
+  // 负例 3：禁止把 contract-statuses.ts 错放进 maintenance.files，也禁止删除必需测试断言
+  const bad2 = transportMaintenanceFixture(t);
+  bad2.syncWithParametersAndContains({ includeMaintenance: true });
+  const bad2Sync = JSON.parse(bad2.read('.specify/sync-impact.json'));
+  bad2Sync.snapshots.contract.maintenance.files[indexPath] = digest(bad2.read(indexPath));
+  bad2.json('.specify/sync-impact.json', bad2Sync);
+  bad2.commit();
+  await assert.rejects(bad2.validate(), /must cover exactly the changed transport maintenance files|outside transport maintenance scope/);
+
+  const bad3 = transportMaintenanceFixture(t);
+  bad3.syncWithParametersAndContains({ includeMaintenance: true });
+  bad3.write(countTestPath, bad3.read(countTestPath).toString().replace('expect(expandMetadata(metadata), label).toEqual(original);\n', ''));
+  const bad3Sync = JSON.parse(bad3.read('.specify/sync-impact.json'));
+  bad3Sync.snapshots.contract.maintenance.files[countTestPath] = digest(bad3.read(countTestPath));
+  bad3.json('.specify/sync-impact.json', bad3Sync);
+  bad3.commit();
+  await assert.rejects(bad3.validate(), /dropped required check/);
+
+  // 负例 4：通过修改生成器丢弃 contains 或注入运行时表达式来伪造“自洽”索引会被 AST 与 schema 等价检查拦截
+  for (const genOptions of [
+    { dropContains: true },
+    { dropStatus: true },
+    { mutateCode: " + '\\nexport const evil = Math.random();\\n'" },
+    { suffix: ' as any' },
+  ]) {
+    const fAst = transportMaintenanceFixture(t);
+    fAst.syncWithParametersAndContains({ includeMaintenance: true });
+    const badGen = buildTransportGeneratorSource(genOptions);
+    fAst.write(generatorPath, badGen);
+    fAst.writeDerivedIndex(badGen, fAst.contract);
+    const s = JSON.parse(fAst.read('.specify/sync-impact.json'));
+    s.snapshots.contract.maintenance.files[generatorPath] = digest(fAst.read(generatorPath));
+    fAst.json('.specify/sync-impact.json', s);
+    fAst.commit();
+    await assert.rejects(fAst.validate(), /differs from OpenAPI schema|statuses differ from OpenAPI|invalid or cyclic response schema index|Unexpected export in transport contract metadata|Unsupported expression in transport metadata/);
+  }
+});
+
+test('standalone transport-maintenance binding passes without contract sync and blocks abuse or stale remote', async (t) => {
+  const f = transportMaintenanceFixture(t);
+  const newGen = buildTransportGeneratorSource({ suffix: ' as const', mutateCode: " + '\\n// maintained formatting\\n'" });
+  f.write(generatorPath, newGen);
+  f.write(f.responseContractPath, 'export function decodeResponse(v: unknown) { return v ?? null; }\n');
+  f.writeDerivedIndex(newGen, f.contract);
+  f.json(bindingPath, {
+    repository: REPOSITORY,
+    feature,
+    kind: 'transport-maintenance',
+    rationale: 'Harden response validator and generator output without changing OpenAPI',
+    files: {
+      [generatorPath]: digest(f.read(generatorPath)),
+      [f.responseContractPath]: digest(f.read(f.responseContractPath)),
+      [indexPath]: digest(f.read(indexPath)),
+    },
+  });
+  f.commit();
+  assert.equal(await f.validate(), 1);
+
+  // 负例：同时改 tasks.md 或 plan.md 均会拒绝
+  const validHead = f.git('rev-parse', 'HEAD');
+  f.write(`${folder}/tasks.md`, f.read(`${folder}/tasks.md`).toString().replace('- [ ]', '- [x]'));
+  f.commit();
+  await assert.rejects(f.validate(), /Missing current Change Binding or Task Evidence/);
+
+  f.git('reset', '--hard', validHead);
+  f.write(f.planPath, f.read(f.planPath).toString() + '\n<!-- edit -->\n');
+  f.commit();
+  await assert.rejects(f.validate(), /cannot change frozen Spec, plan, governance, CI or unrelated files/);
+
+  // 负例：同时修改非传输层文件或删除 count test 关键断言会拒绝
+  f.git('reset', '--hard', validHead);
+  f.write(countTestPath, f.read(countTestPath).toString().replace(/decodeResponse/g, 'noopFn'));
+  const b = JSON.parse(f.read(bindingPath));
+  b.files[countTestPath] = digest(f.read(countTestPath));
+  f.json(bindingPath, b);
+  f.commit();
+  await assert.rejects(f.validate(), /dropped required check: decodeResponse/);
+
+  // 负例：在 --remote 模式下若远端 OpenAPI 已 STALE，独立维护 PR 必须被拒（须先走合同同步）
+  f.git('reset', '--hard', validHead);
+  const authManifest = JSON.parse(f.read('.specify/authority-source.json'));
+  const contractManifest = JSON.parse(f.read('.specify/contract-source.json'));
+  const nextContract = structuredClone(f.contract);
+  nextContract.paths['/fixture'].get.responses['502'] = { description: 'bad gateway' };
+  const nextBytes = Buffer.from(JSON.stringify(nextContract));
+  const remoteCommit = '9'.repeat(40);
+  t.mock.method(globalThis, 'fetch', async (url) => {
+    if (url.endsWith('/git/ref/heads/main')) return Response.json({ref: 'refs/heads/main', object: {type: 'commit', sha: remoteCommit}});
+    if (url.includes('/git/trees/')) {
+      return Response.json({truncated: false, tree: [...authManifest.files, ...contractManifest.files].map((file) => ({
+        path: file.sourcePath, type: 'blob', mode: '100644',
+        sha: file.sourcePath === PATHS.contract[0] && url.includes(remoteCommit) ? gitBlob(nextBytes) : file.sourceBlob,
+      }))});
+    }
+    if (url.endsWith(`/${remoteCommit}/${PATHS.contract[0]}`)) return new Response(nextBytes);
+    const filePath = decodeURIComponent(url.split(/\/[a-f0-9]{40}\//)[1]);
+    return new Response(f.read(filePath));
+  });
+  await assert.rejects(f.validate({ remote: true }), /STALE contract/);
+});
+
+test('resolveGovernanceBase accepts verified main push events, rejects spoofed payloads, and unblocks governance-only merges', async (t) => {
+  const f = fixture(t);
+  f.write('specs/README.md', f.read('specs/README.md').toString() + '\n<!-- pure governance documentation update -->\n');
+  const mergeHead = f.commit();
+  const eventPath = join(f.root, '.git', 'push-event.json');
+  writeFileSync(eventPath, JSON.stringify({ ref: 'refs/heads/main', before: f.base, after: mergeHead }));
+
+  assert.equal(resolveGovernanceBase(f.root, {
+    GOVERNANCE_BASE: 'a'.repeat(40),
+    GITHUB_EVENT_NAME: 'push',
+    GITHUB_REF: 'refs/heads/main',
+    GITHUB_EVENT_PATH: eventPath,
+  }), 'a'.repeat(40));
+  assert.equal(resolveGovernanceBase(f.root, {
+    GITHUB_EVENT_NAME: 'push',
+    GITHUB_REF: 'refs/heads/main',
+    GITHUB_EVENT_PATH: eventPath,
+  }), f.base);
+  assert.equal(resolveGovernanceBase(f.root, { GITHUB_EVENT_NAME: 'pull_request', GITHUB_REF: 'refs/heads/feature' }), undefined);
+
+  for (const badEvent of [
+    { ref: 'refs/heads/dev', before: f.base, after: mergeHead },
+    { ref: 'refs/heads/main', before: '0'.repeat(40), after: mergeHead },
+    { ref: 'refs/heads/main', before: 'f'.repeat(40), after: mergeHead },
+    { ref: 'refs/heads/main', before: f.base, after: f.base },
+  ]) {
+    writeFileSync(eventPath, JSON.stringify(badEvent));
+    assert.throws(() => resolveGovernanceBase(f.root, {
+      GITHUB_EVENT_NAME: 'push',
+      GITHUB_REF: 'refs/heads/main',
+      GITHUB_EVENT_PATH: eventPath,
+    }), /Invalid GitHub push governance event payload|ancestor of HEAD/);
+  }
+
+  // 在远端 OpenAPI 已有漂移时：纯治理合并后的 push CI（带 base + verifyPinnedRemote）应通过；
+  // 而无 base 的独立 --remote 仍报 STALE；且含规划/实现改动时仍拦截 STALE。
+  const authManifest = JSON.parse(f.read('.specify/authority-source.json'));
+  const contractManifest = JSON.parse(f.read('.specify/contract-source.json'));
+  const [openapiPath] = PATHS.contract;
+  const drifted = JSON.parse(f.read(openapiPath));
+  drifted.paths['/fixture'].get.responses = { '504': { description: 'gateway timeout' } };
+  const driftedBytes = Buffer.from(JSON.stringify(drifted));
+  const remoteCommit = '8'.repeat(40);
+  t.mock.method(globalThis, 'fetch', async (url) => {
+    if (url.endsWith('/git/ref/heads/main')) return Response.json({ref: 'refs/heads/main', object: {type: 'commit', sha: remoteCommit}});
+    if (url.includes('/git/trees/')) {
+      return Response.json({truncated: false, tree: [...authManifest.files, ...contractManifest.files].map((file) => ({
+        path: file.sourcePath, type: 'blob', mode: '100644',
+        sha: file.sourcePath === openapiPath && url.includes(remoteCommit) ? gitBlob(driftedBytes) : file.sourceBlob,
+      }))});
+    }
+    if (url.endsWith(`/${remoteCommit}/${openapiPath}`)) return new Response(driftedBytes);
+    const filePath = decodeURIComponent(url.split(/\/[a-f0-9]{40}\//)[1]);
+    return new Response(f.read(filePath));
+  });
+
+  writeFileSync(eventPath, JSON.stringify({ ref: 'refs/heads/main', before: f.base, after: mergeHead }));
+  const resolvedBase = resolveGovernanceBase(f.root, {
+    GITHUB_EVENT_NAME: 'push',
+    GITHUB_REF: 'refs/heads/main',
+    GITHUB_EVENT_PATH: eventPath,
+  });
+  assert.equal(await validateGovernance(f.root, { base: resolvedBase, repository: REPOSITORY, remote: true, verifyPinnedRemote: true }), 1);
+  await assert.rejects(validateGovernance(f.root, { repository: REPOSITORY, remote: true, verifyPinnedRemote: true }), /STALE contract/);
+
+  f.delivery(true, mergeHead);
+  const deliveryHead = f.commit();
+  writeFileSync(eventPath, JSON.stringify({ ref: 'refs/heads/main', before: mergeHead, after: deliveryHead }));
+  await assert.rejects(validateGovernance(f.root, {
+    base: resolveGovernanceBase(f.root, { GITHUB_EVENT_NAME: 'push', GITHUB_REF: 'refs/heads/main', GITHUB_EVENT_PATH: eventPath }),
+    repository: REPOSITORY,
+    remote: true,
+    verifyPinnedRemote: true,
+  }), /STALE contract/);
 });

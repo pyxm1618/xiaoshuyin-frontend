@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { closeSync, fstatSync, lstatSync, openSync, readFileSync, readSync } from 'node:fs';
 import { extname, join } from 'node:path';
+import ts from 'typescript';
 
 const legacyStatusHeader = `// Generated index of declared HTTP status codes per operation, from
 // packages/generated/openapi.json (the same-source OpenAPI contract). It lets the
@@ -142,6 +143,223 @@ export function validateAuditAdmission(root, feature, readBase, expectedImpact,
     const hash = planDigest(name, committed);
     if (!committed.trim() || record.artifacts[name] !== hash || planDigest(name, current) !== hash) {
       throw new Error(`Audit 1 planning artifact mismatch: ${prefix + name}`);
+    }
+  }
+}
+
+const openApiPathItemMetadata = new Set(['parameters', 'summary', 'description', 'servers']);
+const openApiOperationMethods = new Set(['get', 'put', 'post', 'delete', 'options', 'head', 'patch', 'trace']);
+
+export function contractPathOperations(path, item) {
+  if (!item || typeof item !== 'object' || Array.isArray(item)) {
+    throw new Error(`Invalid OpenAPI path item: ${path}`);
+  }
+  const operations = [];
+  for (const [key, value] of Object.entries(item)) {
+    if (openApiPathItemMetadata.has(key)) continue;
+    if (!openApiOperationMethods.has(key)) {
+      throw new Error(`Unsupported OpenAPI path item key: ${path} ${key}`);
+    }
+    operations.push([key, value]);
+  }
+  return operations;
+}
+
+export function canonicalJson(value) {
+  if (value === undefined) return 'undefined';
+  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(',')}]`;
+  if (value && typeof value === 'object') {
+    return `{${Object.keys(value).sort().map((key) => `${JSON.stringify(key)}:${canonicalJson(value[key])}`).join(',')}}`;
+  }
+  return JSON.stringify(value);
+}
+
+function astLiteralValue(node) {
+  if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) return node.text;
+  if (ts.isNumericLiteral(node)) return Number(node.text);
+  if (node.kind === ts.SyntaxKind.TrueKeyword) return true;
+  if (node.kind === ts.SyntaxKind.FalseKeyword) return false;
+  if (node.kind === ts.SyntaxKind.NullKeyword) return null;
+  if (ts.isPrefixUnaryExpression(node) && node.operator === ts.SyntaxKind.MinusToken && ts.isNumericLiteral(node.operand)) {
+    return -Number(node.operand.text);
+  }
+  if (ts.isArrayLiteralExpression(node)) {
+    return node.elements.map((element) => {
+      if (ts.isOmittedExpression(element) || ts.isSpreadElement(element)) {
+        throw new Error('Unsupported array literal element in transport metadata');
+      }
+      return astLiteralValue(element);
+    });
+  }
+  if (ts.isObjectLiteralExpression(node)) {
+    const object = Object.create(null);
+    for (const property of node.properties) {
+      if (!ts.isPropertyAssignment(property)) {
+        throw new Error('Unsupported object property in transport metadata');
+      }
+      const key = ts.isIdentifier(property.name) || ts.isStringLiteral(property.name) || ts.isNumericLiteral(property.name)
+        ? property.name.text
+        : undefined;
+      if (key === undefined || key === '__proto__' || Object.hasOwn(object, key)) {
+        throw new Error(`Invalid object property key in transport metadata: ${String(key)}`);
+      }
+      object[key] = astLiteralValue(property.initializer);
+    }
+    return object;
+  }
+  if (ts.isAsExpression(node) && ts.isTypeReferenceNode(node.type) &&
+      ts.isIdentifier(node.type.typeName) && node.type.typeName.text === 'const') {
+    return astLiteralValue(node.expression);
+  }
+  throw new Error('Unsupported expression in transport metadata');
+}
+
+export function extractTransportContractMetadata(sourceText) {
+  const source = ts.createSourceFile('contract-statuses.ts', sourceText, ts.ScriptTarget.Latest, true);
+  if (source.parseDiagnostics.length) {
+    throw new Error('Syntax error in transport contract metadata');
+  }
+  let operationResponses;
+  let responseSchemas;
+  for (const statement of source.statements) {
+    if (ts.isImportDeclaration(statement)) {
+      if (!statement.importClause?.isTypeOnly) {
+        throw new Error('Runtime imports are not allowed in transport contract metadata');
+      }
+      continue;
+    }
+    if (!ts.isVariableStatement(statement) ||
+        (statement.declarationList.flags & ts.NodeFlags.Const) === 0 ||
+        statement.modifiers?.some((modifier) => modifier.kind !== ts.SyntaxKind.ExportKeyword) ||
+        !statement.modifiers?.some((modifier) => modifier.kind === ts.SyntaxKind.ExportKeyword) ||
+        statement.declarationList.declarations.length !== 1) {
+      throw new Error('Unsupported statement in transport contract metadata');
+    }
+    const [declaration] = statement.declarationList.declarations;
+    if (!ts.isIdentifier(declaration.name) || !declaration.initializer) {
+      throw new Error('Unsupported declaration in transport contract metadata');
+    }
+    const name = declaration.name.text;
+    const value = astLiteralValue(declaration.initializer);
+    if (name === 'operationResponses') {
+      if (operationResponses !== undefined || !value || typeof value !== 'object' || Array.isArray(value)) {
+        throw new Error('Invalid operationResponses metadata');
+      }
+      operationResponses = value;
+    } else if (name === 'responseSchemas') {
+      if (responseSchemas !== undefined || !Array.isArray(value)) {
+        throw new Error('Invalid responseSchemas metadata');
+      }
+      responseSchemas = value;
+    } else {
+      throw new Error(`Unexpected export in transport contract metadata: ${name}`);
+    }
+  }
+  if (!operationResponses || !responseSchemas) {
+    throw new Error('Missing operationResponses or responseSchemas export');
+  }
+  return { operationResponses, responseSchemas };
+}
+
+export function verifyTransportMetadataEquivalence(document, { operationResponses, responseSchemas }) {
+  const sameKeys = (left, right) => left.length === right.length && new Set(left).size === left.length &&
+    right.every((key) => left.includes(key));
+  const pathKeys = Object.keys(document.paths ?? {});
+  if (!sameKeys(Object.keys(operationResponses), pathKeys)) {
+    throw new Error('Transport metadata paths differ from OpenAPI');
+  }
+
+  const activeRefs = new Set();
+  const dereference = (schema, location) => {
+    if (Array.isArray(schema)) return schema.map((item, idx) => dereference(item, `${location}[${idx}]`));
+    if (schema === null || typeof schema !== 'object') return schema;
+    if ('$ref' in schema) {
+      const match = /^#\/components\/schemas\/([^/]+)$/.exec(schema.$ref);
+      if (!match || Object.keys(schema).length !== 1 || activeRefs.has(match[1])) {
+        throw new Error(`${location}: unsupported OpenAPI schema reference ${schema.$ref}`);
+      }
+      const target = document.components?.schemas?.[match[1]];
+      if (!target || typeof target !== 'object') {
+        throw new Error(`${location}: missing OpenAPI schema component ${match[1]}`);
+      }
+      activeRefs.add(match[1]);
+      const resolved = dereference(target, `${location} -> ${match[1]}`);
+      activeRefs.delete(match[1]);
+      return resolved;
+    }
+    return Object.fromEntries(Object.entries(schema).map(([key, child]) => [key, dereference(child, `${location}.${key}`)]));
+  };
+
+  const activeIndices = new Set();
+  const expand = (index, location) => {
+    if (!Number.isInteger(index) || index < 0 || index >= responseSchemas.length || activeIndices.has(index)) {
+      throw new Error(`${location}: invalid or cyclic response schema index ${index}`);
+    }
+    const schema = responseSchemas[index];
+    if (!schema || typeof schema !== 'object' || Array.isArray(schema)) {
+      throw new Error(`${location}: invalid response schema entry ${index}`);
+    }
+    activeIndices.add(index);
+    const expanded = Object.fromEntries(Object.entries(schema).map(([keyword, value]) => {
+      if (keyword === 'properties') {
+        if (!value || typeof value !== 'object' || Array.isArray(value)) {
+          throw new Error(`${location}.properties: invalid properties map`);
+        }
+        return [keyword, Object.fromEntries(Object.entries(value).map(([key, child]) =>
+          [key, expand(child, `${location}.properties.${key}`)]))];
+      }
+      if (keyword === 'items' || keyword === 'propertyNames' || keyword === 'contains' ||
+          (keyword === 'additionalProperties' && typeof value === 'number')) {
+        return [keyword, expand(value, `${location}.${keyword}`)];
+      }
+      if (keyword === 'anyOf' || keyword === 'allOf' || keyword === 'oneOf') {
+        if (!Array.isArray(value)) {
+          throw new Error(`${location}.${keyword}: expected array of schema indices`);
+        }
+        return [keyword, value.map((child, idx) => expand(child, `${location}.${keyword}[${idx}]`))];
+      }
+      return [keyword, value];
+    }));
+    activeIndices.delete(index);
+    return expanded;
+  };
+
+  for (const [path, item] of Object.entries(document.paths)) {
+    const operations = contractPathOperations(path, item);
+    const recordedMethods = operationResponses[path];
+    if (!recordedMethods || typeof recordedMethods !== 'object' || Array.isArray(recordedMethods)) {
+      throw new Error(`Invalid metadata operations for ${path}`);
+    }
+    if (!sameKeys(Object.keys(recordedMethods), operations.map(([method]) => method))) {
+      throw new Error(`Transport metadata methods differ from OpenAPI for ${path}`);
+    }
+    for (const [method, operation] of operations) {
+      const statuses = recordedMethods[method];
+      const expectedStatuses = Object.keys(operation.responses ?? {});
+      if (!statuses || typeof statuses !== 'object' || Array.isArray(statuses) ||
+          !sameKeys(Object.keys(statuses), expectedStatuses)) {
+        throw new Error(`Transport metadata statuses differ from OpenAPI for ${method.toUpperCase()} ${path}`);
+      }
+      for (const [statusText, response] of Object.entries(operation.responses)) {
+        const location = `${method.toUpperCase()} ${path} ${statusText}`;
+        if (!/^[1-5][0-9]{2}$/.test(statusText) || !response || typeof response !== 'object' || '$ref' in response) {
+          throw new Error(`${location}: unsupported OpenAPI response declaration`);
+        }
+        const index = statuses[statusText];
+        if (response.content === undefined) {
+          if (index !== null) throw new Error(`${location}: expected null metadata for contentless response`);
+          continue;
+        }
+        const media = Object.keys(response.content);
+        if (media.length !== 1 || media[0] !== 'application/json') {
+          throw new Error(`${location}: unsupported OpenAPI response media ${media.join(', ')}`);
+        }
+        const original = dereference(response.content['application/json'].schema, location);
+        const metadataSchema = expand(index, location);
+        if (canonicalJson(metadataSchema) !== canonicalJson(original)) {
+          throw new Error(`${location}: transport metadata differs from OpenAPI schema`);
+        }
+      }
     }
   }
 }
