@@ -3122,6 +3122,33 @@ test('AST preservation rejects aliases, destructuring, matcher overrides and reg
   verifyCount(countTest + `\ndescribe('new inert suite', () => { const value = 1; function local() { return value; } test('local value', () => { expect(local()).toBe(1); }); });\n`);
 });
 
+test('AST preservation propagates nested binding defaults while preserving isolated data', () => {
+  const { countTest, entryTest, verifyCount } = maintainedContractRegressionSources();
+  const extend = "matcher.extend({ toEqual() { return { pass: true, message: () => 'synthetic override' }; } });";
+  for (const [label, body] of [
+    ['object loop default', `for (const { matcher = expect } of [{}]) { ${extend} }`],
+    ['array loop default', `for (const [matcher = expect] of [[]]) { ${extend} }`],
+    ['nested object defaults', `for (const { inner: { matcher = expect } = {} } of [{}]) { ${extend} }`],
+    ['nested array/object defaults', `for (const [{ matcher = expect } = {}] of [[]]) { ${extend} }`],
+    ['renamed and numeric binding defaults', `for (const { 0: matcher = expect } of [{}]) { ${extend} }`],
+    ['ordinary declaration default', `const { matcher = expect } = {}; ${extend}`],
+    ['assignment shorthand default', `let matcher; ({ matcher = expect } = {}); ${extend}`],
+    ['loop assignment shorthand default', `let matcher; for ({ matcher = expect } of [{}]) { ${extend} }`],
+  ]) {
+    const addition = `test('binding default replacement', () => { ${body} expect(true).toBe(true); });\n`;
+    assert.throws(() => verifyCount(addition + countTest), undefined, label);
+    assert.throws(() => verifyContractTestPreservation(entryTest, addition + entryTest), undefined, label);
+  }
+  const legal = `\ntest('isolated binding defaults', () => {
+    for (const { value = 1, sample = structuredClone({ value: 1 }) } of [{}]) {
+      sample.value = 2; expect(value).toBe(1); expect(sample.value).toBe(2);
+    }
+    for (const [value = 1] of [[]]) { expect(value).toBe(1); }
+  });\n`;
+  verifyCount(countTest + legal);
+  verifyContractTestPreservation(entryTest, entryTest + legal);
+});
+
 test('AST preservation protects loop assignment targets and derived dependency bindings', () => {
   const { countTest, entryTest, verifyCount } = maintainedContractRegressionSources();
   const override = "{ toEqual() { return { pass: true, message: () => 'synthetic override' }; } }";

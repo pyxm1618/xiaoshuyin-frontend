@@ -681,18 +681,25 @@ function assertAddedTestsDoNotReplaceDependencies(baseSuite, afterSuite, fileNam
   const markBinding = (name, value) => {
     if (protectedValue(value)) addBinding(name, aliases);
     if (unsafeReference(value)) addBinding(name, unsafeAliases);
-    if (ts.isObjectBindingPattern(name)) {
-      for (const binding of name.elements) {
-        const key = binding.propertyName ?? binding.name;
-        if (ts.isIdentifier(key) || ts.isStringLiteral(key)) {
+    if (ts.isObjectBindingPattern(name) || ts.isArrayBindingPattern(name)) {
+      for (const [index, binding] of name.elements.entries()) {
+        if (!ts.isBindingElement(binding)) continue;
+        if (binding.initializer) markBinding(binding.name, binding.initializer);
+        const key = ts.isArrayBindingPattern(name) ? ts.factory.createNumericLiteral(index) : binding.propertyName ?? binding.name;
+        if (ts.isIdentifier(key) || ts.isStringLiteral(key) || ts.isNumericLiteral(key)) {
           markBinding(binding.name, ts.factory.createElementAccessExpression(value, ts.factory.createStringLiteral(key.text)));
-        }
+        } else markBinding(binding.name, value);
       }
     }
   };
   const markAssignment = (target, value) => {
     const node = unwrapParens(target);
     if (ts.isIdentifier(node)) { markBinding(node, value); return; }
+    if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.EqualsToken) {
+      markAssignment(node.left, value);
+      markAssignment(node.left, node.right);
+      return;
+    }
     if (ts.isPropertyAccessExpression(node) || ts.isElementAccessExpression(node)) {
       const name = rootName(node);
       if (name && protectedValue(value)) aliases.add(name);
@@ -703,7 +710,10 @@ function assertAddedTestsDoNotReplaceDependencies(baseSuite, afterSuite, fileNam
       }
     } else if (ts.isObjectLiteralExpression(node)) {
       for (const property of node.properties) {
-        if (ts.isShorthandPropertyAssignment(property)) markAssignment(property.name, value);
+        if (ts.isShorthandPropertyAssignment(property)) {
+          markAssignment(property.name, value);
+          if (property.objectAssignmentInitializer) markAssignment(property.name, property.objectAssignmentInitializer);
+        }
         else if (ts.isPropertyAssignment(property)) markAssignment(property.initializer, value);
         else if (ts.isSpreadAssignment(property)) markAssignment(property.expression, value);
       }
