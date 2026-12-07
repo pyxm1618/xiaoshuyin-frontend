@@ -20,10 +20,14 @@ import {
 } from '../scripts/check-ruleset.mjs';
 import {
   engineeringApproval,
+  contractPathOperations,
   planDigest,
   planningFiles,
   renderLegacyContractStatuses,
+  verifyContractTestPreservation,
+  verifyTransportCountTestAst,
   verifyTransportMetadataEquivalence,
+  verifyTypeFixturePreservation,
 } from '../scripts/governance-policy.mjs';
 import { REPOSITORY, resolveGovernanceBase, validateGovernance } from '../scripts/governance.mjs';
 import { verifyApplicationTests } from '../scripts/verify-all.mjs';
@@ -2805,6 +2809,17 @@ ${siblingPreserved}
     'expect(expandMetadata(metadata), label).toEqual(original);',
     'expect(expandMetadata(metadata), label).toEqual(metadata);',
   );
+  const ternarySchemaBypass = originalTest.replace(
+    'expect(expandMetadata(metadata), label).toEqual(original);',
+    'expect(false ? expandMetadata(metadata) : original, label).toEqual(original);',
+  );
+  const dereferenceEarlyReturn = originalTest.replace(
+    'function dereference(value) {', 'function dereference(value) {\n  return value;',
+  );
+  const replacedImportedDecoder = originalTest.replace(
+    "import { decodeResponse } from '../../apps/miniprogram/transport/response-contract';",
+    "import { decodeResponse as realDecodeResponse } from '../../apps/miniprogram/transport/response-contract';\nconst decodeResponse = () => ({ kind: 'invalid' });",
+  );
 
   const commentWithHelpersSpoof = originalTest.replace(
     /test\('every declared response[\s\S]*?\n\}\);/,
@@ -2829,6 +2844,9 @@ ${siblingPreserved}
     deletedSiblingBypass,
     guttedExpandMetadata,
     toEqualMetadataSelfBypass,
+    ternarySchemaBypass,
+    dereferenceEarlyReturn,
+    replacedImportedDecoder,
   ]) {
     f.write(countTestPath, spoofedTest);
     const sync = JSON.parse(f.read('.specify/sync-impact.json'));
@@ -2836,7 +2854,7 @@ ${siblingPreserved}
     f.json('.specify/sync-impact.json', sync);
     f.commit();
     await assert.rejects(f.validate(),
-      /zero-initialize|unconditional loop|dropped required traversal checks|disabled or focused Vitest modifier|dropped or altered existing test|weakened (?:dereference|expandMetadata) helper/);
+      /zero-initialize|unconditional loop|dropped required traversal checks|disabled or focused Vitest modifier|dropped or altered existing test|weakened (?:dereference|expandMetadata) helper|dropped required runtime imports|module\/shared setup/);
   }
 
   // 2. 验证 tests/fe-001/contract.test.mjs 与 tests/fe-001/pathparams.types.ts 维护保全（支持新增，阻止删减）
@@ -2931,6 +2949,14 @@ void existingParamCheck;
   await assert.rejects(baseWithSupport.validate({ base: bBase }), /altered or dropped existing type assertion declaration/);
 
   baseWithSupport.git('reset', '--hard', goodSupportHead);
+  baseWithSupport.write(pTypePath, basePathParamTypes.replace('@ts-expect-error required param', '@ts-ignore @ts-expect-error required param'));
+  bJson = JSON.parse(baseWithSupport.read(bindingPath));
+  bJson.files[pTypePath] = digest(baseWithSupport.read(pTypePath));
+  baseWithSupport.json(bindingPath, bJson);
+  baseWithSupport.commit();
+  await assert.rejects(baseWithSupport.validate({ base: bBase }), /cannot disable compiler checks/);
+
+  baseWithSupport.git('reset', '--hard', goodSupportHead);
   baseWithSupport.write(cTestPath, baseContractTest.replace("expect(responseSchemas[statuses[status]]).toBeDefined();", "// removed"));
   bJson = JSON.parse(baseWithSupport.read(bindingPath));
   bJson.files[cTestPath] = digest(baseWithSupport.read(cTestPath));
@@ -2955,4 +2981,153 @@ void existingParamCheck;
   assert.throws(() => verifyTransportMetadataEquivalence({
     paths: { '/p': { get: { responses: { '200': { content: { 'application/json': { schema: { type: 'object', additionalProperties: { type: 'string' } } } } } } } } },
   }, { operationResponses: { '/p': { get: { '200': 0 } } }, responseSchemas: [{ type: 'object', additionalProperties: { type: 'string' } }] }), /expected boolean or schema index/);
+});
+
+function maintainedContractRegressionSources() {
+  const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
+  const document = JSON.parse(read('packages/generated/openapi.json'));
+  const counts = { operationCount: 0, jsonCount: 0, contentlessCount: 0 };
+  for (const [path, item] of Object.entries(document.paths)) {
+    for (const [, operation] of contractPathOperations(path, item)) {
+      counts.operationCount += 1;
+      for (const response of Object.values(operation.responses)) {
+        counts[response.content === undefined ? 'contentlessCount' : 'jsonCount'] += 1;
+      }
+    }
+  }
+  const countTest = read('tests/fe-001/transport-contract.test.mjs');
+  return {
+    countTest,
+    counts,
+    entryTest: read('tests/fe-001/contract.test.mjs'),
+    read,
+    verifyCount: (text) => verifyTransportCountTestAst(text, { base: counts, candidate: counts }, {
+      hasBaseTest: true, baseText: countTest,
+    }),
+  };
+}
+
+function replaceMaintenanceRegressionTarget(text, before, after) {
+  assert.equal(text.split(before).length, 2, `Regression target must be unique: ${before}`);
+  return text.replace(before, after);
+}
+
+test('AST preservation rejects disconnected matcher operands, helper returns and replaced runtime imports', () => {
+  const { countTest, verifyCount } = maintainedContractRegressionSources();
+  verifyCount(countTest);
+  const wrongMediaCall = "decodeResponse(path, method, status, '{}', { 'Content-Type': 'text/plain' })";
+  const wrongMediaAssertion = `expect(${wrongMediaCall}, label)\n            .toEqual({ kind: 'invalid' });`;
+  const attacks = [
+    ['schema operand dead ternary', 'expect(expandMetadata(metadata), label).toEqual(original);',
+      'expect(false ? expandMetadata(metadata) : original, label).toEqual(original);'],
+    ['decode operand dead ternary', wrongMediaAssertion,
+      `expect(false ? ${wrongMediaCall} : { kind: 'invalid' }, label).toEqual({ kind: 'invalid' });`],
+    ['decode expected self comparison', wrongMediaAssertion,
+      `expect(${wrongMediaCall}, label).toEqual(${wrongMediaCall});`],
+    ['contentless metadata disconnected', 'expect(metadata, label).toBeNull();', 'expect(null, label).toBeNull();'],
+    ['contentless present-body assertion deleted',
+      "          expect(decodeResponse(path, method, status, '{}'), label).toEqual({ kind: 'invalid' });\n", ''],
+    ['dereference early return', 'function dereference(value) {', 'function dereference(value) {\n  return value;'],
+    ['expandMetadata early return', 'function expandMetadata(index) {', 'function expandMetadata(index) {\n  if (true) return {};'],
+    ['decode imported binding replaced',
+      "import { decodeResponse } from '../../apps/miniprogram/transport/response-contract';",
+      "import { decodeResponse as realDecodeResponse } from '../../apps/miniprogram/transport/response-contract';\nconst decodeResponse = () => ({ kind: 'invalid' });"],
+    ['schema import path replaced', "'../../apps/miniprogram/transport/contract-statuses'",
+      "'./unrelated-apps/miniprogram/transport/contract-statuses'"],
+    ['additional module setup', 'const document = JSON.parse(', 'Object.entries = () => [];\nconst document = JSON.parse('],
+    ['describe wrapper disabled', "describe('synchronized entry and compliance responses'",
+      "describe.skipIf(true)('synchronized entry and compliance responses'"],
+  ];
+  for (const [label, before, after] of attacks) {
+    assert.throws(() => verifyCount(replaceMaintenanceRegressionTarget(countTest, before, after)), undefined, label);
+  }
+});
+
+test('AST preservation retains exact runtime status, media, contentless and compiler helper checks', () => {
+  const { entryTest } = maintainedContractRegressionSources();
+  const verify = (text) => verifyContractTestPreservation(entryTest, text);
+  verify(entryTest);
+  for (const [label, before, after] of [
+    ['status expected self comparison', 'expect(Object.keys(statuses)).toEqual(Object.keys(operation.responses));',
+      'expect(Object.keys(statuses)).toEqual(Object.keys(statuses));'],
+    ['contentless target disconnected', 'expect(statuses[status]).toBeNull();', 'expect(null).toBeNull();'],
+    ['media assertion deleted', "            expect(Object.keys(response.content)).toEqual(['application/json']);\n", ''],
+    ['compiler diagnostics fabricated', 'async function diagnosticsFor(rootNames, negativeFixtureSource) {',
+      "async function diagnosticsFor(rootNames, negativeFixtureSource) {\n  if (true) return '';"],
+    ['imported compiler replaced', "import ts from 'typescript';", "import ts from './fake-typescript';"],
+    ['module hook replaced', 'afterEach(() => vi.useRealTimers());', 'afterEach(() => {});'],
+  ]) {
+    assert.throws(() => verify(replaceMaintenanceRegressionTarget(entryTest, before, after)), undefined, label);
+  }
+  for (const [label, addition] of [
+    ['new suite replaces an existing dependency at registration',
+      "describe('injected dependency replacement', () => { diagnosticsFor = async () => ''; test('marker', () => { expect(true).toBe(true); }); });"],
+    ['new test replaces an existing dependency',
+      "test('injected dependency replacement', () => { diagnosticsFor = async () => ''; expect(true).toBe(true); });"],
+    ['new suite hoists a runtime module mock',
+      "describe('injected runtime mock', () => { vi.mock('../../apps/miniprogram/transport/index', () => ({})); test('marker', () => { expect(true).toBe(true); }); });"],
+  ]) {
+    assert.throws(() => verify(`${addition}\n${entryTest}`), undefined, label);
+  }
+});
+
+test('AST preservation tracks effective TypeScript directives and their original assertion targets', () => {
+  const { read } = maintainedContractRegressionSources();
+  for (const [path, directive] of [
+    ['tests/fe-001/contract.types.ts', '// @ts-expect-error wechat login requires a body and therefore an options argument'],
+    ['tests/fe-001/pathparams.types.ts', '// @ts-expect-error a parameterized operation requires pathParams'],
+  ]) {
+    const before = read(path);
+    const verify = (after) => verifyTypeFixturePreservation(before, after, path);
+    verify(before);
+    verify(replaceMaintenanceRegressionTarget(before, directive, '// @ts-expect-error revised explanation of the same assertion'));
+    assert.throws(() => verify(replaceMaintenanceRegressionTarget(before, directive,
+      directive.replace('@ts-expect-error', '@ts-ignore @ts-expect-error'))), undefined, path);
+    assert.throws(() => verify(`// @ts-nocheck\n${before}`), undefined, path);
+    assert.throws(() => verify(replaceMaintenanceRegressionTarget(before, directive, '// explanation only') +
+      '\n// @ts-expect-error displaced original assertion\nvoid transport;\n'), undefined, path);
+  }
+  const path = 'tests/fe-001/contract.types.ts';
+  const before = read(path);
+  assert.throws(() => verifyTypeFixturePreservation(before,
+    before.replace("  const result = await transport.request('/api/v1/me', 'get');",
+      "  // @ts-expect-error do not hide an existing positive check\n  const result = await transport.request('/api/v1/me', 'get');"), path));
+});
+
+test('AST preservation admits only metadata iteration changes, additive schema recursion and new tests', () => {
+  const { countTest, entryTest, verifyCount, counts } = maintainedContractRegressionSources();
+  const guard = "if (['parameters', 'summary', 'description', 'servers'].includes(method)) continue;";
+  let countCompatible = countTest;
+  if (!countCompatible.includes("keyword === 'contains'")) {
+    countCompatible = countCompatible.replace("keyword === 'propertyNames' ||", "keyword === 'propertyNames' || keyword === 'contains' ||");
+  }
+  if (!countCompatible.includes(guard)) {
+    countCompatible = countCompatible.replace('for (const [method, operation] of Object.entries(operations)) {',
+      `for (const [method, operation] of Object.entries(operations)) {\n      ${guard}`);
+  }
+  verifyCount(countCompatible);
+  verifyCount(countCompatible + "\ntest('additional compatibility check', () => { expect(true).toBe(true); });\n");
+  const filtered = "Object.entries(operations).filter(([key]) => !['parameters', 'summary', 'description', 'servers'].includes(key))";
+  const entryCompatible = entryTest
+    .replace('expect(Object.keys(operationResponses[path])).toEqual(Object.keys(operations));',
+      `const methodsOnly = ${filtered};\n      expect(Object.keys(operationResponses[path])).toEqual(methodsOnly.map(([key]) => key));`)
+    .replace('for (const [method, operation] of Object.entries(operations)) {',
+      'for (const [method, operation] of methodsOnly) {');
+  verifyContractTestPreservation(entryTest, entryCompatible);
+  verifyCount(countTest.replace('for (const [method, operation] of Object.entries(operations)) {',
+    `for (const [method, operation] of ${filtered}) {`));
+  for (const [label, text] of [
+    ['filter deletes a real method', entryCompatible.replace("'parameters', 'summary'", "'get', 'summary'")],
+    ['traversal alias is emptied', entryCompatible.replace('for (const [method, operation] of methodsOnly)',
+      'methodsOnly.length = 0;\n      for (const [method, operation] of methodsOnly)')],
+    ['keys are disconnected from traversal', entryCompatible.replace('methodsOnly.map(([key]) => key)', "['get']")],
+    ['filter uses a different path item', entryCompatible.replace('Object.entries(operations).filter', 'Object.entries({}).filter')],
+  ]) {
+    assert.throws(() => verifyContractTestPreservation(entryTest, text), undefined, label);
+  }
+  assert.throws(() => verifyCount(countCompatible.replace("keyword === 'contains'", "keyword === 'type'")));
+  assert.throws(() => verifyCount(countCompatible.replace("keyword === 'items' || ", '')));
+  // 后续维护不得删除已获准的递归分支，即使只改注释或沿用计数。
+  assert.throws(() => verifyTransportCountTestAst(countCompatible.replace("keyword === 'contains' || ", ''),
+    { base: counts, candidate: counts }, { hasBaseTest: true, baseText: countCompatible }));
 });
