@@ -636,15 +636,21 @@ function assertAddedTestsDoNotReplaceDependencies(baseSuite, afterSuite, fileNam
     return related;
   };
   const protectedRoot = (node) => protectedNames.has(rootName(node)) || aliases.has(rootName(node)) || protectedValue(node);
-  const unsafeReference = (node) => {
+  const unsafeReference = (node, dataRead = false, invoked = false) => {
     if (ts.isIdentifier(node)) return referenceIdentifier(node) && unsafeAliases.has(node.text);
+    if (dataRead && (ts.isCallExpression(node) || ts.isNewExpression(node))) {
+      return unsafeReference(node.expression, true, true) ||
+        node.arguments?.some((arg) => unsafeReference(arg, true));
+    }
     if (ts.isPropertyAccessExpression(node) || ts.isElementAccessExpression(node)) {
       const member = memberName(node);
-      return unsafeReference(node.expression) || member === 'constructor' ||
-        protectedRoot(node.expression) && (member === undefined || unsafeMembers.has(member) || ['Function', 'eval'].includes(member));
+      // 计算索引的值读取不是能力调用；调用/写入仍检查，存入别名的未知成员仍保守传播。
+      return unsafeReference(node.expression, dataRead, invoked) || member === 'constructor' ||
+        protectedRoot(node.expression) && (member === undefined && (!dataRead || invoked) ||
+          unsafeMembers.has(member) || ['Function', 'eval'].includes(member));
     }
     let unsafe = false;
-    ts.forEachChild(node, (child) => { unsafe ||= unsafeReference(child); });
+    ts.forEachChild(node, (child) => { unsafe ||= unsafeReference(child, dataRead); });
     return unsafe;
   };
   const declarations = [];
@@ -746,8 +752,8 @@ function assertAddedTestsDoNotReplaceDependencies(baseSuite, afterSuite, fileNam
           [ts.SyntaxKind.PlusPlusToken, ts.SyntaxKind.MinusMinusToken].includes(node.operator) ? node.operand : undefined;
       if (assigned && protectedAssignment(assigned)) replacement();
       if ((ts.isCallExpression(node) || ts.isNewExpression(node)) &&
-          (node.expression.kind === ts.SyntaxKind.ImportKeyword || unsafeReference(node.expression) ||
-            node.arguments?.some(unsafeReference) ||
+          (node.expression.kind === ts.SyntaxKind.ImportKeyword || unsafeReference(node.expression, true, true) ||
+            node.arguments?.some((arg) => unsafeReference(arg, true)) ||
             node.arguments?.some(protectedValue) && !readOnlyCall(node.expression))) replacement();
       ts.forEachChild(node, scan);
     });

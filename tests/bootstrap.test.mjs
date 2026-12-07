@@ -3122,6 +3122,27 @@ test('AST preservation rejects aliases, destructuring, matcher overrides and reg
   verifyCount(countTest + `\ndescribe('new inert suite', () => { const value = 1; function local() { return value; } test('local value', () => { expect(local()).toBe(1); }); });\n`);
 });
 
+test('AST preservation admits indexed data reads without admitting computed mutation capabilities', () => {
+  const { countTest, entryTest, verifyCount } = maintainedContractRegressionSources();
+  // 原合法兼容增量会按生成的响应索引读取 schema，再交给原生 matcher；这不是调用该计算成员。
+  verifyCount(countTest + `
+describe('indexed compatibility metadata', () => {
+  test('reads generated schema data', () => {
+    const generated = generateTransportContract(structuredClone(document));
+    expect(generated.schemas[generated.responses['/api/v1/me'].get['200']]).toContain('"account":');
+  });
+});
+`);
+  for (const [kind, label, addition] of [
+    ['count', 'computed matcher capability remains protected', `test('injected', () => { const override = expect['ex' + 'tend']; override({ toEqual() { return { pass: true, message: () => '' }; } }); expect(true).toBe(true); });`],
+    ['count', 'computed capability returned through a read call', `test('injected', () => { const override = JSON.parse('{}', () => expect['ex' + 'tend']); override({ toEqual() { return { pass: true, message: () => '' }; } }); expect(true).toBe(true); });`],
+    ['entry', 'computed invocation inside a registration callback', `describe('injected', () => { test('marker', () => { vi['mo' + 'ck']('../../apps/miniprogram/transport/response-contract', () => ({})); expect(true).toBe(true); }); });`],
+  ]) {
+    const verify = kind === 'count' ? verifyCount : (text) => verifyContractTestPreservation(entryTest, text);
+    assert.throws(() => verify(`${addition}\n${kind === 'count' ? countTest : entryTest}`), undefined, label);
+  }
+});
+
 test('AST preservation admits only metadata iteration changes, additive schema recursion and new tests', () => {
   const { countTest, entryTest, verifyCount, counts } = maintainedContractRegressionSources();
   const guard = "if (['parameters', 'summary', 'description', 'servers'].includes(method)) continue;";
