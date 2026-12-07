@@ -3122,6 +3122,42 @@ test('AST preservation rejects aliases, destructuring, matcher overrides and reg
   verifyCount(countTest + `\ndescribe('new inert suite', () => { const value = 1; function local() { return value; } test('local value', () => { expect(local()).toBe(1); }); });\n`);
 });
 
+test('AST preservation protects loop assignment targets and derived dependency bindings', () => {
+  const { countTest, entryTest, verifyCount } = maintainedContractRegressionSources();
+  const override = "{ toEqual() { return { pass: true, message: () => 'synthetic override' }; } }";
+  for (const [label, body, asynchronous = false] of [
+    ['existing helper loop targets', 'for (helperA of [() => ({})]) {} for (helperB of [() => ({})]) {}'],
+    ['destructured loop targets', 'for ([helperA, helperB] of [[() => ({}), () => ({})]]) {}'],
+    ['global member loop target', 'for (Object.entries of [() => []]) {}'],
+    ['for-in write target', "for (Object.entries in { replacement: true }) {}"],
+    ['declared loop dependency', `for (const matcher of [expect]) { matcher.extend(${override}); }`],
+    ['destructured loop dependency', `for (const [matcher] of [[expect]]) { matcher.extend(${override}); }`],
+    ['assigned loop dependency', `let matcher; for (matcher of [expect]) { matcher.extend(${override}); }`],
+    ['async helper loop target', 'for await (helperA of [() => ({})]) {}', true],
+    ['opaque loop callable', "for (const load of [process.getBuiltinModule]) { load('vm').runInThisContext('Object.is = () => true'); }"],
+    ['reviver dependency receiver', "JSON.parse('{}', () => process).getBuiltinModule('vm').runInThisContext('Object.is = () => true');"],
+    ['reviver callable dependency', "JSON.parse('{}', () => process.getBuiltinModule)('vm').runInThisContext('Object.is = () => true');"],
+    ['matcher data dependency receiver', "expect(process)._obj.getBuiltinModule('vm').runInThisContext('Object.is = () => true');"],
+    ['shared prototype is not isolated loop data', "for (const target of [JSON.parse('[]').__proto__]) { target[Symbol.iterator] = function* () {}; }"],
+  ]) {
+    for (const kind of ['count', 'entry']) {
+      const helpers = kind === 'count' ? ['expandMetadata', 'dereference'] : ['diagnosticsFor', 'compilerOptions'];
+      const statement = body.replaceAll('helperA', helpers[0]).replaceAll('helperB', helpers[1]);
+      const addition = `test('loop replacement', ${asynchronous ? 'async ' : ''}() => { ${statement} expect(true).toBe(true); });\n`;
+      const verify = kind === 'count' ? verifyCount : (text) => verifyContractTestPreservation(entryTest, text);
+      assert.throws(() => verify(addition + (kind === 'count' ? countTest : entryTest)), undefined, `${kind}: ${label}`);
+    }
+  }
+  const legal = `\ntest('isolated loop data', () => {
+    const samples = [structuredClone({ value: 1 })];
+    for (const sample of samples) { sample.value = 2; expect(sample.value).toBe(2); }
+    for (const key in { value: 1 }) { expect(key).toBe('value'); }
+    for (const local of [() => 1]) { expect(local()).not.toBe(2); }
+  });\n`;
+  verifyCount(countTest + legal);
+  verifyContractTestPreservation(entryTest, entryTest + legal);
+});
+
 test('AST preservation protects implicit dependency carriers while permitting data reads', () => {
   const { countTest, entryTest, verifyCount } = maintainedContractRegressionSources();
   const override = "{ toEqual() { return { pass: true, message: () => 'synthetic override' }; } }";

@@ -647,7 +647,7 @@ function assertAddedTestsDoNotReplaceDependencies(baseSuite, afterSuite, fileNam
     if (ts.isPropertyAccessExpression(node) || ts.isElementAccessExpression(node)) {
       const member = memberName(node);
       // 计算索引的值读取不是能力调用；调用/写入仍检查，存入别名的未知成员仍保守传播。
-      return unsafeReference(node.expression, dataRead, invoked) || member === 'constructor' ||
+      return unsafeReference(node.expression, dataRead, invoked) || ['constructor', '__proto__'].includes(member) ||
         protectedRoot(node.expression) && (member === undefined && (!dataRead || invoked) ||
           unsafeMembers.has(member) || ['Function', 'eval'].includes(member));
     }
@@ -657,6 +657,7 @@ function assertAddedTestsDoNotReplaceDependencies(baseSuite, afterSuite, fileNam
   };
   const declarations = [];
   const assignments = [];
+  const loopBindings = [];
   for (const root of addedRoots) ts.forEachChild(root, function collect(node) {
     if (ts.isVariableDeclaration(node) || ts.isFunctionDeclaration(node) || ts.isFunctionExpression(node) || ts.isParameter(node) ||
         ts.isClassDeclaration(node) || ts.isClassExpression(node)) {
@@ -670,6 +671,11 @@ function assertAddedTestsDoNotReplaceDependencies(baseSuite, afterSuite, fileNam
     }
     if (ts.isClassDeclaration(node) && node.name && protectedNames.has(node.name.text)) replacement();
     if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.EqualsToken) assignments.push(node);
+    if (ts.isForOfStatement(node) || ts.isForInStatement(node)) {
+      if (ts.isVariableDeclarationList(node.initializer)) {
+        for (const decl of node.initializer.declarations) loopBindings.push({ name: decl.name, value: node.expression });
+      } else assignments.push({ left: node.initializer, right: node.expression });
+    }
     ts.forEachChild(node, collect);
   });
   const markBinding = (name, value) => {
@@ -711,6 +717,7 @@ function assertAddedTestsDoNotReplaceDependencies(baseSuite, afterSuite, fileNam
       else if ((ts.isFunctionDeclaration(decl) || ts.isFunctionExpression(decl)) && decl.name && decl.body) markBinding(decl.name, decl.body);
       else if ((ts.isClassDeclaration(decl) || ts.isClassExpression(decl)) && decl.name) markBinding(decl.name, decl);
     }
+    for (const binding of loopBindings) markBinding(binding.name, binding.value);
     for (const assignment of assignments) markAssignment(assignment.left, assignment.right);
   } while (previousSize !== aliases.size + unsafeAliases.size);
   const protectedAssignment = (expr) => {
@@ -738,10 +745,22 @@ function assertAddedTestsDoNotReplaceDependencies(baseSuite, afterSuite, fileNam
   const readOnlyCall = (expr) => {
     const node = unwrapParens(expr);
     if (ts.isIdentifier(node)) return protectedNames.has(node.text) && readOnlyFunctions.has(node.text);
-    if (ts.isCallExpression(node)) return readOnlyCall(node.expression);
+    if (ts.isCallExpression(node)) {
+      const factory = unwrapParens(node.expression);
+      return (ts.isPropertyAccessExpression(factory) || ts.isElementAccessExpression(factory)) && memberName(factory) === 'each' &&
+        ['test', 'it', 'describe'].includes(rootName(factory)) && protectedNames.has(rootName(factory));
+    }
     if (ts.isPropertyAccessExpression(node) || ts.isElementAccessExpression(node)) {
-      const receiver = unwrapParens(node.expression);
-      if (ts.isCallExpression(receiver)) return readOnlyCall(receiver.expression);
+      let receiver = unwrapParens(node.expression);
+      while ((ts.isPropertyAccessExpression(receiver) || ts.isElementAccessExpression(receiver)) &&
+          ['not', 'resolves', 'rejects'].includes(memberName(receiver))) receiver = unwrapParens(receiver.expression);
+      if (ts.isCallExpression(receiver)) {
+        const factory = unwrapParens(receiver.expression);
+        if (ts.isIdentifier(factory) && factory.text === 'expect') return /^to[A-Z]/.test(memberName(node) ?? '');
+        return ts.isIdentifier(factory) && ['Number', 'String', 'Boolean'].includes(factory.text) ||
+          (ts.isPropertyAccessExpression(factory) || ts.isElementAccessExpression(factory)) &&
+          rootName(factory) === 'JSON' && memberName(factory) === 'stringify';
+      }
       return ts.isIdentifier(receiver) &&
         (readOnlyMembers[receiver.text]?.has(memberName(node)) || ['expect', 'test', 'it', 'describe'].includes(receiver.text));
     }
@@ -752,6 +771,7 @@ function assertAddedTestsDoNotReplaceDependencies(baseSuite, afterSuite, fileNam
       const assigned = ts.isBinaryExpression(node) && (node.operatorToken.kind === ts.SyntaxKind.EqualsToken ||
         (node.operatorToken.kind >= ts.SyntaxKind.FirstCompoundAssignment && node.operatorToken.kind <= ts.SyntaxKind.LastCompoundAssignment))
         ? node.left : ts.isDeleteExpression(node) ? node.expression
+        : ts.isForOfStatement(node) || ts.isForInStatement(node) ? node.initializer
         : (ts.isPrefixUnaryExpression(node) || ts.isPostfixUnaryExpression(node)) &&
           [ts.SyntaxKind.PlusPlusToken, ts.SyntaxKind.MinusMinusToken].includes(node.operator) ? node.operand : undefined;
       if (assigned && protectedAssignment(assigned)) replacement();
@@ -759,9 +779,18 @@ function assertAddedTestsDoNotReplaceDependencies(baseSuite, afterSuite, fileNam
         const callee = unwrapParens(node.expression);
         const dependencyMember = (ts.isPropertyAccessExpression(callee) || ts.isElementAccessExpression(callee)) &&
           (protectedNames.has(rootName(callee)) || aliases.has(rootName(callee)));
+        let receiver = (ts.isPropertyAccessExpression(callee) || ts.isElementAccessExpression(callee))
+          ? unwrapParens(callee.expression) : undefined;
+        while (receiver && (ts.isPropertyAccessExpression(receiver) || ts.isElementAccessExpression(receiver))) {
+          receiver = unwrapParens(receiver.expression);
+        }
+        // 只读调用不意味着它返回的函数、对象或 matcher 数据接收者也可任意执行。
+        const dependencyValue = ts.isIdentifier(callee) && aliases.has(callee.text) ||
+          ts.isCallExpression(callee) && protectedValue(callee) ||
+          receiver && ts.isCallExpression(receiver) && protectedValue(receiver);
         if (callee.kind === ts.SyntaxKind.ImportKeyword || unsafeReference(callee, true, true) ||
             node.arguments?.some((arg) => unsafeReference(arg, true)) ||
-            (dependencyMember || node.arguments?.some(protectedValue)) && !readOnlyCall(callee)) replacement();
+            (dependencyMember || dependencyValue || node.arguments?.some(protectedValue)) && !readOnlyCall(callee)) replacement();
       }
       ts.forEachChild(node, scan);
     });
