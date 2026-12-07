@@ -278,7 +278,10 @@ export function verifyTransportMetadataEquivalence(document, { operationResponse
       if (!match || Object.keys(schema).length !== 1 || activeRefs.has(match[1])) {
         throw new Error(`${location}: unsupported OpenAPI schema reference ${schema.$ref}`);
       }
-      const target = document.components?.schemas?.[match[1]];
+      const targetSchemas = document.components?.schemas;
+      const target = targetSchemas && typeof targetSchemas === 'object' && Object.hasOwn(targetSchemas, match[1])
+        ? targetSchemas[match[1]]
+        : undefined;
       if (!target || typeof target !== 'object') {
         throw new Error(`${location}: missing OpenAPI schema component ${match[1]}`);
       }
@@ -311,6 +314,9 @@ export function verifyTransportMetadataEquivalence(document, { operationResponse
       if (keyword === 'items' || keyword === 'propertyNames' || keyword === 'contains' ||
           (keyword === 'additionalProperties' && typeof value === 'number')) {
         return [keyword, expand(value, `${location}.${keyword}`)];
+      }
+      if (keyword === 'additionalProperties' && typeof value !== 'boolean') {
+        throw new Error(`${location}.additionalProperties: expected boolean or schema index`);
       }
       if (keyword === 'anyOf' || keyword === 'allOf' || keyword === 'oneOf') {
         if (!Array.isArray(value)) {
@@ -360,6 +366,498 @@ export function verifyTransportMetadataEquivalence(document, { operationResponse
           throw new Error(`${location}: transport metadata differs from OpenAPI schema`);
         }
       }
+    }
+  }
+}
+
+const astPrinter = ts.createPrinter({ removeComments: true });
+const normalizeAst = (node, sourceFile) => astPrinter.printNode(ts.EmitHint.Unspecified, node, sourceFile).trim();
+
+function parseTypeScriptAst(sourceText, fileName) {
+  const sourceFile = ts.createSourceFile(fileName, sourceText, ts.ScriptTarget.Latest, true);
+  if (sourceFile.parseDiagnostics.length) {
+    throw new Error(`Syntax error in maintained file: ${fileName}`);
+  }
+  return sourceFile;
+}
+
+function stringLiteralText(node) {
+  if (!node) return undefined;
+  if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) return node.text;
+  return undefined;
+}
+
+function unwrapParens(node) {
+  let current = node;
+  while (current && ts.isParenthesizedExpression(current)) current = current.expression;
+  return current;
+}
+
+function isConstantFalsyExpression(expr) {
+  const node = unwrapParens(expr);
+  if (!node) return false;
+  if (node.kind === ts.SyntaxKind.FalseKeyword || node.kind === ts.SyntaxKind.NullKeyword) return true;
+  if (ts.isIdentifier(node) && node.text === 'undefined') return true;
+  if (ts.isNumericLiteral(node) && Number(node.text) === 0) return true;
+  if ((ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) && node.text === '') return true;
+  if (ts.isPrefixUnaryExpression(node) && node.operator === ts.SyntaxKind.ExclamationToken) {
+    const inner = unwrapParens(node.operand);
+    return inner?.kind === ts.SyntaxKind.TrueKeyword || (ts.isNumericLiteral(inner) && Number(inner.text) !== 0);
+  }
+  return false;
+}
+
+function visitLiveAst(node, callback) {
+  if (!node) return;
+  if (ts.isBlock(node) || ts.isSourceFile(node)) {
+    for (const statement of node.statements) {
+      if (visitLiveAst(statement, callback) === 'terminated') return;
+    }
+    return;
+  }
+  if (ts.isReturnStatement(node) || ts.isThrowStatement(node)) {
+    if (ts.isReturnStatement(node) && node.expression) visitLiveAst(node.expression, callback);
+    callback(node);
+    return 'terminated';
+  }
+  if (ts.isBreakStatement(node) || ts.isContinueStatement(node)) {
+    callback(node);
+    return 'terminated';
+  }
+  if (ts.isIfStatement(node)) {
+    visitLiveAst(node.expression, callback);
+    callback(node);
+    if (isConstantFalsyExpression(node.expression)) {
+      if (node.elseStatement) return visitLiveAst(node.elseStatement, callback);
+      return;
+    }
+    visitLiveAst(node.thenStatement, callback);
+    if (node.elseStatement) visitLiveAst(node.elseStatement, callback);
+    return;
+  }
+  callback(node);
+  ts.forEachChild(node, (child) => visitLiveAst(child, callback));
+}
+
+function collectLiveNodes(rootNode, predicate = () => true) {
+  const matches = [];
+  visitLiveAst(rootNode, (node) => {
+    if (predicate(node)) matches.push(node);
+  });
+  return matches;
+}
+
+function parseVitestCall(call) {
+  let rootExpr = call.expression;
+  let viaEach = false;
+  if (ts.isCallExpression(rootExpr) && ts.isPropertyAccessExpression(rootExpr.expression) &&
+      rootExpr.expression.name.text === 'each') {
+    viaEach = true;
+    rootExpr = rootExpr.expression.expression;
+  }
+  const modifiers = [];
+  while (ts.isPropertyAccessExpression(rootExpr)) {
+    modifiers.unshift(rootExpr.name.text);
+    rootExpr = rootExpr.expression;
+  }
+  if (!ts.isIdentifier(rootExpr) || !['describe', 'test', 'it'].includes(rootExpr.text)) return undefined;
+  return {
+    baseName: rootExpr.text,
+    viaEach,
+    modifiers,
+    title: stringLiteralText(call.arguments[0]),
+    fn: call.arguments[1],
+  };
+}
+
+function assertNoDisabledTests(rootNode, fileName) {
+  ts.forEachChild(rootNode, function scan(node) {
+    if (ts.isCallExpression(node)) {
+      const parsed = parseVitestCall(node);
+      if (parsed && parsed.modifiers.some((mod) => ['skip', 'only', 'todo', 'fails'].includes(mod))) {
+        throw new Error(`${fileName}: disabled or focused Vitest modifier (.${parsed.modifiers.join('.')}) is not allowed`);
+      }
+    }
+    ts.forEachChild(node, scan);
+  });
+}
+
+function extractVitestSuiteStructure(sourceText, fileName) {
+  const sourceFile = parseTypeScriptAst(sourceText, fileName);
+  assertNoDisabledTests(sourceFile, fileName);
+  const leafTests = [];
+  const suiteSetups = [];
+  const functions = new Map();
+  const seenKeys = new Map();
+
+  function walkStatements(statements, suitePath) {
+    for (const statement of statements) {
+      if (ts.isFunctionDeclaration(statement) && statement.name && !suitePath.length) {
+        functions.set(statement.name.text, statement);
+      }
+      if (ts.isExpressionStatement(statement) && ts.isCallExpression(statement.expression)) {
+        const parsed = parseVitestCall(statement.expression);
+        if (parsed?.baseName === 'describe' && parsed.title !== undefined &&
+            parsed.fn && (ts.isArrowFunction(parsed.fn) || ts.isFunctionExpression(parsed.fn)) &&
+            ts.isBlock(parsed.fn.body)) {
+          walkStatements(parsed.fn.body.statements, [...suitePath, parsed.title]);
+          continue;
+        }
+        if (parsed && ['test', 'it'].includes(parsed.baseName) && parsed.title !== undefined) {
+          const baseKey = `${suitePath.join(' > ')} :: ${parsed.baseName}${parsed.viaEach ? '.each' : ''} :: ${parsed.title}`;
+          const index = seenKeys.get(baseKey) ?? 0;
+          seenKeys.set(baseKey, index + 1);
+          leafTests.push({
+            key: `${baseKey}#${index}`,
+            title: parsed.title,
+            statement,
+            fn: parsed.fn,
+            normalized: normalizeAst(statement, sourceFile),
+          });
+          continue;
+        }
+      }
+      if (suitePath.length > 0) {
+        suiteSetups.push({
+          suite: suitePath.join(' > '),
+          normalized: normalizeAst(statement, sourceFile),
+        });
+      }
+    }
+  }
+
+  walkStatements(sourceFile.statements, []);
+  return { sourceFile, leafTests, suiteSetups, functions };
+}
+
+function assertPreservedSuite(baseSuite, afterSuite, fileName, excludedTitles) {
+  const afterByKey = new Map(afterSuite.leafTests.map((item) => [item.key, item]));
+  for (const baseTest of baseSuite.leafTests) {
+    if (excludedTitles.has(baseTest.title)) continue;
+    const match = afterByKey.get(baseTest.key);
+    if (!match || match.normalized !== baseTest.normalized) {
+      throw new Error(`${fileName}: maintained test dropped or altered existing test "${baseTest.title}"`);
+    }
+  }
+  const afterSetupSet = new Set(afterSuite.suiteSetups.map((item) => `${item.suite}::${item.normalized}`));
+  for (const setup of baseSuite.suiteSetups) {
+    if (!afterSetupSet.has(`${setup.suite}::${setup.normalized}`)) {
+      throw new Error(`${fileName}: maintained test altered shared setup in describe("${setup.suite}")`);
+    }
+  }
+}
+
+function isCallTo(node, targetName) {
+  return ts.isCallExpression(node) && ts.isIdentifier(node.expression) && node.expression.text === targetName;
+}
+
+function isExpectChainCall(node, matcherName) {
+  return ts.isCallExpression(node) &&
+    ts.isPropertyAccessExpression(node.expression) &&
+    node.expression.name.text === matcherName &&
+    ts.isCallExpression(node.expression.expression) &&
+    ts.isIdentifier(node.expression.expression.expression) &&
+    node.expression.expression.expression.text === 'expect';
+}
+
+function expectTargetArgs(node) {
+  return node.expression.expression.arguments;
+}
+
+function isEntriesOf(expr, expectedObjectAst, sourceFile) {
+  return ts.isCallExpression(expr) &&
+    ts.isPropertyAccessExpression(expr.expression) &&
+    ts.isIdentifier(expr.expression.expression) &&
+    expr.expression.expression.text === 'Object' &&
+    expr.expression.name.text === 'entries' &&
+    expr.arguments.length === 1 &&
+    normalizeAst(expr.arguments[0], sourceFile) === expectedObjectAst;
+}
+
+function verifyZeroInitializedCounterLoopSafe(fnBody, names, sourceFile) {
+  const zeroInits = new Set();
+  for (const stmt of fnBody.statements) {
+    if (!ts.isVariableStatement(stmt)) continue;
+    if ((stmt.declarationList.flags & ts.NodeFlags.Const) !== 0) continue;
+    for (const decl of stmt.declarationList.declarations) {
+      if (ts.isIdentifier(decl.name) && names.includes(decl.name.text) &&
+          decl.initializer && ts.isNumericLiteral(decl.initializer) && Number(decl.initializer.text) === 0) {
+        zeroInits.add(decl.name.text);
+      }
+    }
+  }
+  if (zeroInits.size !== names.length) {
+    throw new Error('Maintained transport count test must zero-initialize all counter variables with let');
+  }
+  ts.forEachChild(fnBody, function scanAssignments(node) {
+    if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && names.includes(node.name.text) &&
+        !fnBody.statements.includes(node.parent?.parent)) {
+      throw new Error(`Maintained transport count test cannot shadow counter ${node.name.text}`);
+    }
+    if (ts.isBinaryExpression(node)) {
+      const left = unwrapParens(node.left);
+      if (left && ts.isIdentifier(left) && names.includes(left.text)) {
+        const op = node.operatorToken.kind;
+        const isAssignment = op === ts.SyntaxKind.EqualsToken ||
+          (op >= ts.SyntaxKind.FirstCompoundAssignment && op <= ts.SyntaxKind.LastCompoundAssignment);
+        if (op === ts.SyntaxKind.EqualsToken) {
+          throw new Error(`Maintained transport count test cannot assign directly to ${left.text}`);
+        }
+        if (isAssignment && (op !== ts.SyntaxKind.PlusEqualsToken || !ts.isNumericLiteral(node.right) || Number(node.right.text) !== 1)) {
+          throw new Error(`Maintained transport count test may only increment ${left.text} by 1`);
+        }
+      }
+    }
+    if ((ts.isPostfixUnaryExpression(node) || ts.isPrefixUnaryExpression(node)) &&
+        node.operator === ts.SyntaxKind.MinusMinusToken &&
+        ts.isIdentifier(unwrapParens(node.operand)) && names.includes(unwrapParens(node.operand).text)) {
+      throw new Error(`Maintained transport count test cannot decrement ${unwrapParens(node.operand).text}`);
+    }
+    ts.forEachChild(node, scanAssignments);
+  });
+}
+
+function hasIncrementByOne(rootNode, varName) {
+  return collectLiveNodes(rootNode, (node) =>
+    (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.PlusEqualsToken &&
+      ts.isIdentifier(node.left) && node.left.text === varName &&
+      ts.isNumericLiteral(node.right) && Number(node.right.text) === 1) ||
+    ((ts.isPostfixUnaryExpression(node) || ts.isPrefixUnaryExpression(node)) &&
+      node.operator === ts.SyntaxKind.PlusPlusToken &&
+      ts.isIdentifier(node.operand) && node.operand.text === varName)
+  ).length > 0;
+}
+
+function extractEqualCountAssertion(fnBody, sourceFile) {
+  const countMatches = [];
+  for (const stmt of fnBody.statements) {
+    if (ts.isReturnStatement(stmt) || ts.isThrowStatement(stmt)) break;
+    if (!ts.isExpressionStatement(stmt) || !isExpectChainCall(stmt.expression, 'toEqual')) continue;
+    const targetArg = expectTargetArgs(stmt.expression)[0];
+    const matcherArg = stmt.expression.arguments[0];
+    if (!targetArg || !ts.isObjectLiteralExpression(targetArg) || !matcherArg || !ts.isObjectLiteralExpression(matcherArg)) {
+      continue;
+    }
+    const targetNames = targetArg.properties.map((prop) =>
+      ts.isShorthandPropertyAssignment(prop) ? prop.name.text : undefined);
+    if (!['operationCount', 'jsonCount', 'contentlessCount'].every((name) => targetNames.includes(name)) ||
+        targetNames.length !== 3) {
+      continue;
+    }
+    const actual = {};
+    for (const prop of matcherArg.properties) {
+      if (!ts.isPropertyAssignment(prop) || !ts.isIdentifier(prop.name) || !ts.isNumericLiteral(prop.initializer)) {
+        throw new Error('Maintained transport count assertion must use integer literals');
+      }
+      actual[prop.name.text] = Number(prop.initializer.text);
+    }
+    countMatches.push(actual);
+  }
+  return countMatches;
+}
+
+export function verifyTransportCountTestAst(afterText, expectedCounts, { hasBaseTest = false, baseText = '' } = {}) {
+  const afterSuite = extractVitestSuiteStructure(afterText, 'tests/fe-001/transport-contract.test.mjs');
+  const { sourceFile, leafTests, functions } = afterSuite;
+
+  const hasImportFrom = (suffix, names) => sourceFile.statements.some((stmt) =>
+    ts.isImportDeclaration(stmt) && !stmt.importClause?.isTypeOnly &&
+    ts.isStringLiteral(stmt.moduleSpecifier) && stmt.moduleSpecifier.text.endsWith(suffix) &&
+    stmt.importClause?.namedBindings && ts.isNamedImports(stmt.importClause.namedBindings) &&
+    names.every((name) => stmt.importClause.namedBindings.elements.some((el) => (el.propertyName ?? el.name).text === name))
+  );
+  if (!hasImportFrom('apps/miniprogram/transport/contract-statuses', ['operationResponses', 'responseSchemas']) ||
+      !hasImportFrom('apps/miniprogram/transport/response-contract', ['decodeResponse']) ||
+      !hasImportFrom('generate-transport-contract.mjs', ['generateTransportContract'])) {
+    throw new Error('Maintained transport count test dropped required runtime imports');
+  }
+
+  let targetTitle = 'every declared response preserves the full reachable OpenAPI schema and rejects the wrong media';
+  if (hasBaseTest) {
+    const baseSuite = extractVitestSuiteStructure(baseText, 'tests/fe-001/transport-contract.test.mjs');
+    const baseCountTests = baseSuite.leafTests.filter((item) =>
+      item.fn && ts.isBlock(item.fn.body) && extractEqualCountAssertion(item.fn.body, baseSuite.sourceFile).length > 0);
+    if (baseCountTests.length !== 1) {
+      throw new Error('Base transport count assertion differs from OpenAPI');
+    }
+    targetTitle = baseCountTests[0].title;
+    const baseAssertion = extractEqualCountAssertion(baseCountTests[0].fn.body, baseSuite.sourceFile)[0];
+    if (!baseAssertion ||
+        baseAssertion.operationCount !== expectedCounts.base.operationCount ||
+        baseAssertion.jsonCount !== expectedCounts.base.jsonCount ||
+        baseAssertion.contentlessCount !== expectedCounts.base.contentlessCount) {
+      throw new Error('Base transport count assertion differs from OpenAPI');
+    }
+    assertPreservedSuite(baseSuite, afterSuite, 'tests/fe-001/transport-contract.test.mjs', new Set([targetTitle]));
+
+    if (baseSuite.functions.has('dereference')) {
+      const derefFn = functions.get('dereference');
+      const derefText = derefFn ? normalizeAst(derefFn, sourceFile) : '';
+      if (!derefFn || !derefText.includes('components.schemas') || !derefText.includes('dereference(')) {
+        throw new Error('Maintained transport count test weakened dereference helper');
+      }
+    }
+    if (baseSuite.functions.has('expandMetadata')) {
+      const expandFn = functions.get('expandMetadata');
+      const recursiveRefs = expandFn
+        ? collectLiveNodes(expandFn.body, (node) =>
+            isCallTo(node, 'expandMetadata') ||
+            (ts.isIdentifier(node) && node.text === 'expandMetadata' &&
+              ts.isCallExpression(node.parent) && node.parent.arguments.includes(node))).length
+        : 0;
+      const expandText = expandFn ? normalizeAst(expandFn, sourceFile) : '';
+      if (!expandFn || !expandText.includes('responseSchemas[') || recursiveRefs < 3 ||
+          !['properties', 'items', 'propertyNames', 'additionalProperties', 'anyOf', 'allOf', 'oneOf'].every((k) => expandText.includes(k))) {
+        throw new Error('Maintained transport count test weakened expandMetadata helper');
+      }
+    }
+  }
+
+  const countTest = leafTests.find((item) => item.title === targetTitle && item.fn && ts.isBlock(item.fn.body));
+  const candidateAssertion = countTest ? extractEqualCountAssertion(countTest.fn.body, sourceFile) : [];
+  if (!countTest || candidateAssertion.length !== 1) {
+    throw new Error('Maintained transport count test differs from OpenAPI counts');
+  }
+  const counts = candidateAssertion[0];
+  if (counts.operationCount !== expectedCounts.candidate.operationCount ||
+      counts.jsonCount !== expectedCounts.candidate.jsonCount ||
+      counts.contentlessCount !== expectedCounts.candidate.contentlessCount) {
+    throw new Error('Maintained transport count test differs from OpenAPI counts');
+  }
+
+  const fnBody = countTest.fn.body;
+  verifyZeroInitializedCounterLoopSafe(fnBody, ['operationCount', 'jsonCount', 'contentlessCount'], sourceFile);
+
+  const directLiveStatements = (node) => {
+    const out = [];
+    const list = ts.isBlock(node) ? node.statements : [node];
+    for (const stmt of list) {
+      if (ts.isReturnStatement(stmt) || ts.isThrowStatement(stmt) || ts.isContinueStatement(stmt) || ts.isBreakStatement(stmt)) {
+        break;
+      }
+      out.push(stmt);
+    }
+    return out;
+  };
+  const outerLoops = directLiveStatements(fnBody).filter((stmt) =>
+    ts.isForOfStatement(stmt) && isEntriesOf(stmt.expression, 'document.paths', sourceFile));
+  if (outerLoops.length !== 1) {
+    throw new Error('Maintained transport count test must traverse document.paths in an unconditional loop');
+  }
+  const outerLoop = outerLoops[0];
+  const methodLoops = directLiveStatements(outerLoop.statement).filter((node) => ts.isForOfStatement(node));
+  const validMethodLoop = methodLoops.find((methodLoop) => {
+    const methodStmts = directLiveStatements(methodLoop.statement);
+    const hasOpInc = methodStmts.some((stmt) => ts.isExpressionStatement(stmt) && hasIncrementByOne(stmt, 'operationCount'));
+    const respLoops = methodStmts.filter((stmt) =>
+      ts.isForOfStatement(stmt) && isEntriesOf(stmt.expression, 'operation.responses', sourceFile));
+    if (!hasOpInc || !respLoops.length) return false;
+    return respLoops.some((respLoop) => {
+      const contentIfs = directLiveStatements(respLoop.statement).filter((stmt) =>
+        ts.isIfStatement(stmt) && normalizeAst(stmt.expression, sourceFile) === 'response.content === undefined');
+      return contentIfs.some((ifStmt) => {
+        const thenStmts = directLiveStatements(ifStmt.thenStatement);
+        const elseStmts = ifStmt.elseStatement ? directLiveStatements(ifStmt.elseStatement) : [];
+        const hasContentless = thenStmts.some((s) => ts.isExpressionStatement(s) && hasIncrementByOne(s, 'contentlessCount')) &&
+          thenStmts.some((s) => ts.isExpressionStatement(s) && isExpectChainCall(s.expression, 'toBeNull')) &&
+          thenStmts.some((s) => ts.isExpressionStatement(s) && isExpectChainCall(s.expression, 'toEqual') &&
+            collectLiveNodes(expectTargetArgs(s.expression)[0], (c) => isCallTo(c, 'decodeResponse')).length > 0);
+        const derefVars = new Set(elseStmts.flatMap((s) => ts.isVariableStatement(s)
+          ? s.declarationList.declarations
+            .filter((d) => ts.isIdentifier(d.name) && d.initializer && collectLiveNodes(d.initializer, (c) => isCallTo(c, 'dereference')).length > 0)
+            .map((d) => d.name.text)
+          : []));
+        const hasJson = elseStmts.some((s) => ts.isExpressionStatement(s) && hasIncrementByOne(s, 'jsonCount')) &&
+          derefVars.size > 0 &&
+          elseStmts.some((s) => ts.isExpressionStatement(s) && isExpectChainCall(s.expression, 'toEqual') &&
+            collectLiveNodes(expectTargetArgs(s.expression)[0], (c) => isCallTo(c, 'expandMetadata')).length > 0 &&
+            ts.isIdentifier(s.expression.arguments[0]) && derefVars.has(s.expression.arguments[0].text)) &&
+          elseStmts.some((s) => ts.isExpressionStatement(s) && isExpectChainCall(s.expression, 'toEqual') &&
+            collectLiveNodes(expectTargetArgs(s.expression)[0], (c) => isCallTo(c, 'decodeResponse')).length > 0);
+        return hasContentless && hasJson;
+      });
+    });
+  });
+  if (!validMethodLoop) {
+    throw new Error('Maintained transport count test dropped required traversal checks (expandMetadata/decodeResponse)');
+  }
+}
+
+export function verifyContractTestPreservation(baseText, afterText) {
+  const fileName = 'tests/fe-001/contract.test.mjs';
+  const entryTestTitle = 'every declared operation, status and media has an exact runtime entry';
+  const baseSuite = extractVitestSuiteStructure(baseText, fileName);
+  const afterSuite = extractVitestSuiteStructure(afterText, fileName);
+  assertPreservedSuite(baseSuite, afterSuite, fileName, new Set([entryTestTitle]));
+
+  const entryTest = afterSuite.leafTests.find((item) => item.title === entryTestTitle && item.fn && ts.isBlock(item.fn.body));
+  if (!entryTest) {
+    throw new Error(`${fileName}: dropped runtime entry traversal test`);
+  }
+  const directLiveStatements = (node) => {
+    const out = [];
+    const list = ts.isBlock(node) ? node.statements : [node];
+    for (const stmt of list) {
+      if (ts.isReturnStatement(stmt) || ts.isThrowStatement(stmt) || ts.isContinueStatement(stmt) || ts.isBreakStatement(stmt)) break;
+      out.push(stmt);
+    }
+    return out;
+  };
+  const bodyStmts = directLiveStatements(entryTest.fn.body);
+  const hasPathKeyCheck = bodyStmts.some((stmt) =>
+    ts.isExpressionStatement(stmt) && isExpectChainCall(stmt.expression, 'toEqual') &&
+    normalizeAst(expectTargetArgs(stmt.expression)[0], afterSuite.sourceFile) === 'Object.keys(operationResponses)' &&
+    normalizeAst(stmt.expression.arguments[0], afterSuite.sourceFile) === 'Object.keys(document.paths)');
+  const outerLoops = bodyStmts.filter((stmt) =>
+    ts.isForOfStatement(stmt) && isEntriesOf(stmt.expression, 'document.paths', afterSuite.sourceFile));
+  const hasInnerAssertions = outerLoops.length === 1 &&
+    directLiveStatements(outerLoops[0].statement).some((methodLoop) => {
+      if (!ts.isForOfStatement(methodLoop)) return false;
+      const methodStmts = directLiveStatements(methodLoop.statement);
+      const hasStatusKeysCheck = methodStmts.some((s) =>
+        ts.isExpressionStatement(s) && isExpectChainCall(s.expression, 'toEqual') &&
+        normalizeAst(expectTargetArgs(s.expression)[0], afterSuite.sourceFile) === 'Object.keys(statuses)');
+      const respLoops = methodStmts.filter((s) =>
+        ts.isForOfStatement(s) && isEntriesOf(s.expression, 'operation.responses', afterSuite.sourceFile));
+      return hasStatusKeysCheck && respLoops.some((respLoop) =>
+        directLiveStatements(respLoop.statement).some((ifStmt) =>
+          ts.isIfStatement(ifStmt) &&
+          normalizeAst(ifStmt.expression, afterSuite.sourceFile) === 'response.content === undefined' &&
+          directLiveStatements(ifStmt.thenStatement).some((s) => ts.isExpressionStatement(s) && isExpectChainCall(s.expression, 'toBeNull')) &&
+          ifStmt.elseStatement &&
+          directLiveStatements(ifStmt.elseStatement).some((s) => ts.isExpressionStatement(s) && isExpectChainCall(s.expression, 'toBeDefined') &&
+            normalizeAst(expectTargetArgs(s.expression)[0], afterSuite.sourceFile) === 'responseSchemas[statuses[status]]')));
+    });
+  if (!hasPathKeyCheck || !hasInnerAssertions) {
+    throw new Error(`${fileName}: weakened runtime entry traversal assertions`);
+  }
+}
+
+export function verifyTypeFixturePreservation(baseText, afterText, fileName) {
+  const baseSource = parseTypeScriptAst(baseText, fileName);
+  const afterSource = parseTypeScriptAst(afterText, fileName);
+  const extractDecls = (source, text) => {
+    const decls = [];
+    for (const stmt of source.statements) {
+      if (ts.isExpressionStatement(stmt) && ts.isPrefixUnaryExpression(stmt.expression) &&
+          stmt.expression.operator === ts.SyntaxKind.VoidKeyword) {
+        continue;
+      }
+      const key = ts.isFunctionDeclaration(stmt) && stmt.name ? `fn:${stmt.name.text}`
+        : `stmt:${normalizeAst(stmt, source)}`;
+      const spanText = text.slice(stmt.getFullStart(), stmt.getEnd());
+      const expectErrors = (spanText.match(/@ts-expect-error/g) ?? []).length;
+      decls.push({ key, normalized: normalizeAst(stmt, source), expectErrors });
+    }
+    return decls;
+  };
+  const baseDecls = extractDecls(baseSource, baseText);
+  const afterDecls = extractDecls(afterSource, afterText);
+  const afterByKey = new Map(afterDecls.map((d) => [d.key, d]));
+  for (const baseDecl of baseDecls) {
+    const match = afterByKey.get(baseDecl.key);
+    if (!match || match.normalized !== baseDecl.normalized || match.expectErrors < baseDecl.expectErrors) {
+      throw new Error(`${fileName}: altered or dropped existing type assertion declaration (${baseDecl.key})`);
     }
   }
 }

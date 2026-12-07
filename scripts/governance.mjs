@@ -15,7 +15,10 @@ import {
   planningFiles,
   renderLegacyContractStatuses,
   validateAuditAdmission,
+  verifyContractTestPreservation,
+  verifyTransportCountTestAst,
   verifyTransportMetadataEquivalence,
+  verifyTypeFixturePreservation,
 } from './governance-policy.mjs';
 
 export const REPOSITORY = 'pyxm1618/xiaoshuyin-frontend';
@@ -432,9 +435,15 @@ function validateContractIndexScope(root, base, changed, kinds, owners, contract
       validateAuditAdmission(root, feature, (path) => committedFile(root, base, path).toString('utf8'));
     }
   }
+  if (contractMaintenance && !downstream.includes(`specs/${contractMaintenance.feature}/audit1.json`)) {
+    validateAuditAdmission(root, contractMaintenance.feature, (path) => {
+      check(committedMode(root, base, path) === '100644', `Missing Audit 1 base artifact: ${path}`);
+      return committedFile(root, base, path).toString('utf8');
+    });
+  }
 }
 
-function contractCountLiterals(document) {
+function contractCounts(document) {
   let operationCount = 0;
   let jsonCount = 0;
   let contentlessCount = 0;
@@ -452,6 +461,11 @@ function contractCountLiterals(document) {
       }
     }
   }
+  return { operationCount, jsonCount, contentlessCount };
+}
+
+function contractCountLiterals(document) {
+  const { operationCount, jsonCount, contentlessCount } = contractCounts(document);
   return `operationCount: ${operationCount}, jsonCount: ${jsonCount}, contentlessCount: ${contentlessCount},`;
 }
 
@@ -470,26 +484,34 @@ function validateContractCountTest(root, base, baseDocument, candidateDocument) 
 }
 
 function validateMaintenanceCountTest(root, base, baseDocument, candidateDocument, { hasBaseTest }) {
-  const candidateCounts = contractCountLiterals(candidateDocument);
-  let beforeText = '';
-  if (hasBaseTest) {
-    beforeText = committedFile(root, base, contractCountTestPath).toString('utf8');
-    const baseCounts = contractCountLiterals(baseDocument);
-    const baseMatches = [...beforeText.matchAll(countAssertionPattern)];
-    check(baseMatches.length === 1 && baseMatches[0][1] === baseCounts, 'Base transport count assertion differs from OpenAPI');
+  const baseText = hasBaseTest ? committedFile(root, base, contractCountTestPath).toString('utf8') : '';
+  const afterText = exactCheckoutFile(root, 'HEAD', contractCountTestPath).toString('utf8');
+  verifyTransportCountTestAst(
+    afterText,
+    { base: contractCounts(baseDocument), candidate: contractCounts(candidateDocument) },
+    { hasBaseTest, baseText },
+  );
+}
+
+function validateMaintainedSupportFiles(root, base, paths) {
+  const contractTestPath = 'tests/fe-001/contract.test.mjs';
+  if (paths.includes(contractTestPath) && committedMode(root, base, contractTestPath)) {
+    verifyContractTestPreservation(
+      committedFile(root, base, contractTestPath).toString('utf8'),
+      exactCheckoutFile(root, 'HEAD', contractTestPath).toString('utf8'),
+    );
   }
-  const afterText = committedFile(root, 'HEAD', contractCountTestPath).toString('utf8');
-  const afterMatches = [...afterText.matchAll(countAssertionPattern)];
-  check(afterMatches.length === 1 && afterMatches[0][1] === candidateCounts,
-    'Maintained transport count test differs from OpenAPI counts');
-  for (const marker of [
-    'expect(expandMetadata(metadata), label).toEqual(original);',
-    'decodeResponse',
-    'generateTransportContract',
-    "expect(readFileSync(join(root, 'apps/miniprogram/transport/contract-statuses.ts'), 'utf8')).toBe(rebuilt);",
+  for (const typesPath of [
+    'tests/fe-001/pathparams.types.ts',
+    'tests/fe-001/contract.types.ts',
+    'tests/fe-001/transport-contract.types.ts',
   ]) {
-    if (!hasBaseTest || beforeText.includes(marker)) {
-      check(afterText.includes(marker), `Maintained transport count test dropped required check: ${marker}`);
+    if (paths.includes(typesPath) && committedMode(root, base, typesPath)) {
+      verifyTypeFixturePreservation(
+        committedFile(root, base, typesPath).toString('utf8'),
+        exactCheckoutFile(root, 'HEAD', typesPath).toString('utf8'),
+        typesPath,
+      );
     }
   }
 }
@@ -563,6 +585,9 @@ async function validateContractIndexSync(root, base, changed, { kinds, contractM
     validateMaintenanceCountTest(root, base, baseDocument, candidateDocument, { hasBaseTest: hasCountTest });
   } else if (hasCountTest || changed.includes(contractCountTestPath)) {
     validateContractCountTest(root, base, baseDocument, candidateDocument);
+  }
+  if (contractMaintenance) {
+    validateMaintainedSupportFiles(root, base, Object.keys(contractMaintenance.files));
   }
   return [
     contractIndexPath,
@@ -892,6 +917,7 @@ async function validateDelivery(root, base, changed, features, ownership, valida
           });
         }
       }
+      validateMaintainedSupportFiles(root, base, changed);
       return;
     }
   }
@@ -1143,7 +1169,7 @@ export function resolveGovernanceBase(root, env = process.env) {
   const event = JSON.parse(readFileSync(env.GITHUB_EVENT_PATH, 'utf8'));
   const head = git(root, 'rev-parse', 'HEAD').trim();
   check(event?.ref === 'refs/heads/main' && /^[a-f0-9]{40}$/.test(event?.before ?? '') &&
-    !/^0{40}$/.test(event.before) && event?.after === head,
+    !/^0{40}$/.test(event.before) && event?.after === head && event.before !== head,
   'Invalid GitHub push governance event payload');
   check(spawnSync('git', ['merge-base', '--is-ancestor', event.before, head], { cwd: root }).status === 0,
   'GitHub push governance base must be an ancestor of HEAD');

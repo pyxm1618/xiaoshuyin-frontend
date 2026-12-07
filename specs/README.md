@@ -17,9 +17,9 @@ Authority 同步的 `.specify/sync-impact.json` 包含 `repository` 和 `snapsho
 
 合同独立同步刷新索引时，可同步更新既有 `tests/fe-001/transport-contract.test.mjs` 全量断言中的 `operationCount`、`jsonCount`、`contentlessCount` 三个数字。无受控维护时，门禁各自从基线和候选提交的 OpenAPI 计算计数，核对基线固定断言，从基线文件生成预期候选并比对整份测试文件的字节。
 
-当上游 OpenAPI 出现既定生成器、响应校验器或合同测试尚不支持的新结构时，可在 `.specify/sync-impact.json` 的 `snapshots.contract.maintenance` 声明受控传输层维护（`feature`、`rationale`、`files`），仅限在目标基线已登记所有权且受冻结 `plan.md` `[ALLOW]` 授权的 `apps/miniprogram/transport/` 与 `tests/fe-001/` 合同生成器/测试/类型夹具；不得更改 `plan.md` 权限、已完成任务、所有权或非传输路径。启用该通道时，门禁使用候选提交生成器再生索引，通过 TypeScript AST 提取 `contract-statuses.ts` 元数据并独立核对与 `openapi.json` 全量操作、状态、媒体及传递 schema 闭包等价，并校验 `transport-contract.test.mjs` 保持准确的 OpenAPI 派生计数与全量闭合断言。
+当上游 OpenAPI 出现既定生成器、响应校验器或合同测试尚不支持的新结构时，可在 `.specify/sync-impact.json` 的 `snapshots.contract.maintenance` 声明受控传输层维护（`feature`、`rationale`、`files`），仅限在目标基线已登记所有权且受冻结 `plan.md` `[ALLOW]` 授权的 `apps/miniprogram/transport/` 与 `tests/fe-001/` 合同生成器/测试/类型夹具；不得更改 `plan.md` 权限、已完成任务、所有权或非传输路径。启用该通道时，门禁使用候选提交生成器再生索引，通过 TypeScript AST 提取 `contract-statuses.ts` 元数据并独立核对与 `openapi.json` 全量操作、状态、媒体及传递 schema 闭包等价；同时通过 TypeScript AST（忽略注释）核验受维护的 `transport-contract.test.mjs`、`contract.test.mjs` 与类型夹具无条件保留全部既有测试用例、`@ts-expect-error` 指令、零初值真实 OpenAPI 遍历累加及可执行 `expandMetadata`/`decodeResponse` 断言。
 
-索引刷新 PR 范围限于官方合同快照、来源与同步影响记录、该索引、上述按实计算的测试计数或经 `maintenance` 声明的传输层兼容性文件，以及索引已登记所有者受到本次同步影响的现有标准规划工件。Plan 的允许与禁止路径以及已完成任务保持原有约束。续期 Audit 1 须绑定候选五份规划工件，`changedSpecArtifacts` 须列出实际改动的规划文件及续期的 `audit1.json`（若规划文件有变更则须同步续期 Audit 1）。同步仍执行正式来源核验、freshness 和独立审核。应在其他实现或治理 PR 中交付非传输应用、门禁或授权记录的变更。
+索引刷新 PR 范围限于官方合同快照、来源与同步影响记录、该索引、上述按实计算的测试计数或经 `maintenance` 声明的传输层兼容性文件，以及索引已登记所有者受到本次同步影响的现有标准规划工件。Plan 的允许与禁止路径以及已完成任务保持原有约束。续期 Audit 1 须绑定候选五份规划工件，`changedSpecArtifacts` 须列出实际改动的规划文件及续期的 `audit1.json`（若除 `tasks.md` 外的规划文件有变更则须同步续期 Audit 1）。同步仍执行正式来源核验、freshness 和独立审核。应在其他实现或治理 PR 中交付非传输应用、门禁或授权记录的变更。
 
 Authority 与合同可在同一受控同步 PR 更新并刷新派生索引。两份快照须来自同一个正式上游提交，额外路径仅限本次变化的已登记上游 Authority 文件、Authority 来源清单和 Authority 下游影响记录。两类快照各自核验正式来源、变更范围与影响，并同时通过 freshness。索引、计数、规划及下游审核仍执行各自的完整门禁。
 
