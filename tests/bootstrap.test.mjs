@@ -18,8 +18,18 @@ import {
   githubGet as rulesetGithubGet,
   githubHeaders as rulesetGithubHeaders,
 } from '../scripts/check-ruleset.mjs';
-import { engineeringApproval, planDigest, planningFiles, renderLegacyContractStatuses } from '../scripts/governance-policy.mjs';
-import { REPOSITORY, validateGovernance } from '../scripts/governance.mjs';
+import {
+  engineeringApproval,
+  contractPathOperations,
+  planDigest,
+  planningFiles,
+  renderLegacyContractStatuses,
+  verifyContractTestPreservation,
+  verifyTransportCountTestAst,
+  verifyTransportMetadataEquivalence,
+  verifyTypeFixturePreservation,
+} from '../scripts/governance-policy.mjs';
+import { REPOSITORY, resolveGovernanceBase, validateGovernance } from '../scripts/governance.mjs';
 import { verifyApplicationTests } from '../scripts/verify-all.mjs';
 
 const digest = (bytes) => createHash('sha256').update(bytes).digest('hex');
@@ -2225,4 +2235,1038 @@ test('A2-52-02 checks grouped device video above 16 MiB against its tracked Git 
 
   f.write(planPath, f.read(planPath).toString().replace(JSON.stringify(media), '"tests/evidence/../escaped.mp4"'));
   await assert.rejects(f.validate({base}), /unauthorized task group path/);
+});
+
+function buildMaintenanceTestHelper({ includePathFilter = false, includeContains = false, counts = 'operationCount: 1, jsonCount: 0, contentlessCount: 1,' } = {}) {
+  return `import { readFileSync } from 'node:fs';
+import { expect, test } from 'vitest';
+import { operationResponses, responseSchemas } from '../../apps/miniprogram/transport/contract-statuses';
+import { decodeResponse } from '../../apps/miniprogram/transport/response-contract';
+import { generateTransportContract } from './generate-transport-contract.mjs';
+
+const document = JSON.parse(readFileSync(new URL('../../packages/generated/openapi.json', import.meta.url), 'utf8'));
+
+function dereference(value) {
+  if (Array.isArray(value)) return value.map(dereference);
+  if (value === null || typeof value !== 'object') return value;
+  if ('$ref' in value) return dereference(document.components.schemas[value.$ref.split('/').at(-1)]);
+  return Object.fromEntries(Object.entries(value).map(([key, child]) => [key, dereference(child)]));
+}
+
+function expandMetadata(index) {
+  const schema = responseSchemas[index];
+  return Object.fromEntries(Object.entries(schema).map(([keyword, value]) => {
+    if (keyword === 'properties') {
+      return [keyword, Object.fromEntries(Object.entries(value).map(([key, child]) => [key, expandMetadata(child)]))];
+    }
+    if (keyword === 'items' || keyword === 'propertyNames' || ${includeContains ? "keyword === 'contains' || " : ''}(keyword === 'additionalProperties' && typeof value === 'number')) {
+      return [keyword, expandMetadata(value)];
+    }
+    if (['anyOf', 'allOf', 'oneOf'].includes(keyword)) return [keyword, value.map(expandMetadata)];
+    return [keyword, value];
+  }));
+}
+
+test('every declared response preserves the full reachable OpenAPI schema and rejects the wrong media', () => {
+  let operationCount = 0;
+  let jsonCount = 0;
+  let contentlessCount = 0;
+  for (const [path, operations] of Object.entries(document.paths)) {
+    for (const [method, operation] of Object.entries(operations)) {
+      ${includePathFilter ? "if (['parameters', 'summary', 'description', 'servers'].includes(method)) continue;\n      " : ''}operationCount += 1;
+      for (const [statusText, response] of Object.entries(operation.responses)) {
+        const status = Number(statusText);
+        const label = \`\${method.toUpperCase()} \${path} \${status}\`;
+        const metadata = operationResponses[path][method][status];
+        if (response.content === undefined) {
+          contentlessCount += 1;
+          expect(metadata, label).toBeNull();
+          expect(decodeResponse(path, method, status, ''), label).toEqual({ kind: 'data', status, data: undefined, error: undefined });
+        } else {
+          jsonCount += 1;
+          const original = dereference(response.content['application/json'].schema);
+          expect(expandMetadata(metadata), label).toEqual(original);
+          expect(decodeResponse(path, method, status, '{}', { 'Content-Type': 'text/plain' }), label).toEqual({ kind: 'invalid' });
+        }
+      }
+    }
+  }
+  expect({ operationCount, jsonCount, contentlessCount }).toEqual({
+    ${counts}
+  });
+});
+
+test('preserves sibling regression check', () => {
+  expect(decodeResponse('/fixture', 'get', 200, '')).toEqual({ kind: 'data', status: 200, data: undefined, error: undefined });
+  expect(typeof generateTransportContract).toBe('function');
+});
+`;
+}
+
+function buildTransportGeneratorSource({ dropContains = false, dropStatus = false, mutateCode = '', suffix = '' } = {}) {
+  return `const methods = new Set(['get', 'post', 'patch', 'put', 'delete', 'head', 'options']);
+const pathMetadata = new Set(['parameters', 'summary', 'description', 'servers']);
+const ignored = new Set(${dropContains ? "['title', 'contains']" : "['title']"});
+
+export function generateTransportContract(document) {
+  const responseSchemas = [];
+  const indexByKey = new Map();
+  function deref(schema) {
+    if (!schema || typeof schema !== 'object') return schema;
+    if ('$ref' in schema) return deref(document.components.schemas[schema.$ref.split('/').pop()]);
+    return schema;
+  }
+  function intern(raw) {
+    const schema = deref(raw);
+    const out = {};
+    for (const [k, v] of Object.entries(schema)) {
+      if (ignored.has(k)) continue;
+      if (k === 'properties') out[k] = Object.fromEntries(Object.entries(v).map(([p, c]) => [p, intern(c)]));
+      else if (k === 'items' || k === 'propertyNames' || k === 'contains' || (k === 'additionalProperties' && typeof v === 'object')) {
+        out[k] = intern(v);
+      } else if (k === 'anyOf' || k === 'allOf' || k === 'oneOf') out[k] = v.map(intern);
+      else out[k] = v;
+    }
+    const key = JSON.stringify(out);
+    if (!indexByKey.has(key)) {
+      indexByKey.set(key, responseSchemas.length);
+      responseSchemas.push(out);
+    }
+    return indexByKey.get(key);
+  }
+  const operationResponses = {};
+  for (const [path, item] of Object.entries(document.paths)) {
+    operationResponses[path] = {};
+    for (const [method, op] of Object.entries(item)) {
+      if (pathMetadata.has(method)) continue;
+      if (!methods.has(method)) throw new Error('Unsupported path item: ' + path + ' ' + method);
+      operationResponses[path][method] = {};
+      for (const [status, res] of Object.entries(op.responses)) {
+        operationResponses[path][method][status] = res.content === undefined${dropStatus ? ' || true' : ''}
+          ? null
+          : intern(res.content['application/json'].schema);
+      }
+    }
+  }
+  return { operationResponses, responseSchemas };
+}
+
+export function renderTransportContract({ operationResponses, responseSchemas }) {
+  return ('export const operationResponses: Record<string, Record<string, Record<number, number | null>>> = ' +
+    JSON.stringify(operationResponses, null, 2) + '${suffix};\\n\\n' +
+    'export const responseSchemas: readonly Record<string, unknown>[] = ' +
+    JSON.stringify(responseSchemas, null, 2) + '${suffix};\\n')${mutateCode};
+}
+`;
+}
+
+function transportMaintenanceFixture(t, { withCounts = 'operationCount: 1, jsonCount: 0, contentlessCount: 1,' } = {}) {
+  const f = fixture(t);
+  const [openapiPath] = PATHS.contract;
+  const contractManifestPath = '.specify/contract-source.json';
+  const impactPath = '.specify/sync-impact.json';
+  const responseContractPath = 'apps/miniprogram/transport/response-contract.ts';
+  const analyzePath = `${folder}/analyze.md`;
+  const planPath = `${folder}/plan.md`;
+  const contract = JSON.parse(f.read(openapiPath));
+  contract.paths['/fixture'].get.responses = {'200': {description: 'ok'}};
+  const contractManifest = JSON.parse(f.read(contractManifestPath));
+  const previous = contractManifest.sourceCommit;
+  const refreshManifest = (commit) => {
+    contractManifest.sourceCommit = commit;
+    f.json(openapiPath, contract);
+    const entry = contractManifest.files.find(({sourcePath}) => sourcePath === openapiPath);
+    entry.sha256 = digest(f.read(openapiPath));
+    entry.sourceBlob = gitBlob(f.read(openapiPath));
+    f.json(contractManifestPath, contractManifest);
+  };
+  refreshManifest(previous);
+
+  f.write(planPath, f.read(planPath).toString() + '[ALLOW] tests/fe-001/\n');
+  const registry = JSON.parse(f.read(ownership));
+  registry.owners['apps/miniprogram/transport/'] = [feature];
+  registry.owners['tests/fe-001/'] = [feature];
+  f.json(ownership, registry);
+
+  mkdirSync(join(f.root, indexPath, '..'), {recursive: true});
+  mkdirSync(join(f.root, generatorPath, '..'), {recursive: true});
+  const baseGeneratorSource = buildTransportGeneratorSource();
+  f.write(generatorPath, baseGeneratorSource);
+  f.write(responseContractPath, 'export function decodeResponse(v: unknown) { return v; }\n');
+  const baseCountTest = buildMaintenanceTestHelper({ counts: withCounts });
+  f.write(countTestPath, baseCountTest);
+
+  const runLocalGen = (src, doc) => {
+    const fn = new Function('document', src.replace(/^export /gm, '') + '\nreturn renderTransportContract(generateTransportContract(document));');
+    return fn(doc);
+  };
+  const writeDerivedIndex = (src = f.read(generatorPath).toString(), doc = contract) => {
+    f.write(indexPath, runLocalGen(src, doc));
+  };
+  writeDerivedIndex(baseGeneratorSource, contract);
+  f.json(auditPath, {
+    ...JSON.parse(f.read(auditPath)),
+    artifacts: Object.fromEntries(planningFiles.map((name) => [name, planDigest(name, f.read(`${folder}/${name}`).toString())])),
+  });
+  const base = f.commit();
+
+  const syncWithParametersAndContains = ({ includeMaintenance = true, pairedAuthority = false, extraArtifacts = [] } = {}) => {
+    contract.paths['/fixture'].parameters = [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }];
+    contract.paths['/fixture'].summary = 'Fixture path summary';
+    contract.paths['/new-contains'] = {
+      post: {
+        parameters: [{ name: 'scope', in: 'path', required: true, schema: { type: 'integer', const: 1 } }],
+        responses: {
+          '200': {
+            description: 'ok',
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  required: ['score', 'flags'],
+                  properties: {
+                    score: { type: 'number', enum: [1, 2.5] },
+                    flags: { type: 'array', contains: { type: 'string', const: 'NOT_ASSESSED' } },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    };
+    const next = '2'.repeat(40);
+    refreshManifest(next);
+    const impact = {
+      repository: REPOSITORY,
+      snapshots: {
+        contract: {
+          previous, next, files: [openapiPath], rationale: 'Sync OpenAPI with path parameters and contains constraint',
+          changedSpecArtifacts: pairedAuthority ? [...extraArtifacts, auditPath] : extraArtifacts,
+        },
+      },
+    };
+    if (pairedAuthority) {
+      const authorityChanges = modifyAuthority(f);
+      const authManifestPath = '.specify/authority-source.json';
+      const authManifest = JSON.parse(f.read(authManifestPath));
+      authManifest.sourceCommit = next;
+      f.json(authManifestPath, authManifest);
+      const authSync = JSON.parse(f.read(impactPath)).snapshots.authority;
+      authSync.next = next;
+      authSync.changedSpecArtifacts = extraArtifacts.filter((p) => p.endsWith('.md'));
+      impact.snapshots.authority = authSync;
+      writeImpact(f, base, authorityChanges, {
+        [specPath]: {
+          disposition: 'converged',
+          rationale: 'Converge Spec and cross-artifact analysis for newly added contract operations.',
+          evidence: 'Synthetic Plan AI 2 convergence review',
+          changedArtifacts: authSync.changedSpecArtifacts,
+        },
+      });
+      if (extraArtifacts.includes(specPath)) {
+        f.write(specPath, f.spec.replace('[CONTRACT] GET /fixture', '[CONTRACT] GET /fixture\n[CONTRACT] POST /new-contains'));
+      }
+      f.write(analyzePath, '# Updated analysis\nConverged GET /fixture and POST /new-contains.\n');
+      renewAudit(f, base, authorityChanges);
+    }
+    if (includeMaintenance) {
+      f.write(responseContractPath, 'export function decodeResponse(v: unknown, hasContains = true) { return hasContains ? v : null; }\n');
+      f.write(countTestPath, buildMaintenanceTestHelper({
+        includePathFilter: true,
+        includeContains: true,
+        counts: 'operationCount: 2, jsonCount: 1, contentlessCount: 1,',
+      }));
+      writeDerivedIndex(f.read(generatorPath).toString(), contract);
+      impact.snapshots.contract.maintenance = {
+        feature,
+        rationale: 'Upgrade transport validator and test suite for number and contains support',
+        files: {
+          [responseContractPath]: digest(f.read(responseContractPath)),
+          [countTestPath]: digest(f.read(countTestPath)),
+        },
+      };
+    }
+    f.json(impactPath, impact);
+  };
+
+  return {
+    ...f, base, contract, responseContractPath, analyzePath, planPath, runLocalGen, writeDerivedIndex,
+    syncWithParametersAndContains, validate: (options) => f.validate({base, ...options}),
+  };
+}
+
+test('contract sync handles OpenAPI path-item metadata and rejects unknown path keys', async (t) => {
+  const f = contractIndexFixture(t, {countTest: fixtureCountTest});
+  const [openapiPath] = PATHS.contract;
+  const manifestPath = '.specify/contract-source.json';
+  const manifest = JSON.parse(f.read(manifestPath));
+  const doc = JSON.parse(f.read(openapiPath));
+  doc.paths['/fixture'].parameters = [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }];
+  doc.paths['/fixture'].summary = 'Fixture summary';
+  doc.paths['/fixture'].description = 'Fixture description';
+  doc.paths['/fixture'].servers = [{ url: 'https://api.example.test' }];
+  f.json(openapiPath, doc);
+  manifest.files[0].sha256 = digest(f.read(openapiPath));
+  manifest.files[0].sourceBlob = gitBlob(f.read(openapiPath));
+  f.json(manifestPath, manifest);
+  const baseWithParams = f.commit();
+
+  const nextDoc = structuredClone(doc);
+  nextDoc.paths['/fixture'].get.responses['503'] = {description: 'unavailable'};
+  nextDoc.paths['/new-operation'] = {
+    parameters: [{ name: 'caseId', in: 'path', required: true, schema: { type: 'string' } }],
+    post: { responses: { '201': { description: 'created', content: { 'application/json': { schema: { type: 'object' } } } } } },
+  };
+  const nextCommit = '4'.repeat(40);
+  manifest.sourceCommit = nextCommit;
+  f.json(openapiPath, nextDoc);
+  manifest.files[0].sha256 = digest(f.read(openapiPath));
+  manifest.files[0].sourceBlob = gitBlob(f.read(openapiPath));
+  f.json(manifestPath, manifest);
+  f.json('.specify/sync-impact.json', {
+    repository: REPOSITORY,
+    snapshots: {
+      contract: {
+        previous: manifest.sourceCommit === nextCommit ? JSON.parse(f.git('show', `${baseWithParams}:${manifestPath}`)).sourceCommit : '',
+        next: nextCommit,
+        files: [openapiPath],
+        rationale: 'Verify path-level metadata handling',
+        changedSpecArtifacts: [],
+      },
+    },
+  });
+  f.write(indexPath, renderLegacyContractStatuses(nextDoc));
+  f.write(countTestPath, fixtureCountTest.replace(fixtureBaseCounts, fixtureNextCounts));
+  f.commit();
+  assert.equal(await f.validate({base: baseWithParams}), 1);
+
+  nextDoc.paths['/new-operation']['x-vendor-unknown'] = true;
+  f.json(openapiPath, nextDoc);
+  manifest.files[0].sha256 = digest(f.read(openapiPath));
+  manifest.files[0].sourceBlob = gitBlob(f.read(openapiPath));
+  f.json(manifestPath, manifest);
+  f.commit();
+  await assert.rejects(f.validate({base: baseWithParams}), /Unsupported OpenAPI path item key/);
+});
+
+test('controlled contract sync maintenance supports paired Authority sync and blocks bypasses or downgrades', async (t) => {
+  const f = transportMaintenanceFixture(t);
+  f.syncWithParametersAndContains({ includeMaintenance: true, pairedAuthority: false });
+  f.commit();
+  assert.equal(await f.validate(), 1);
+
+  const paired = transportMaintenanceFixture(t);
+  paired.syncWithParametersAndContains({ includeMaintenance: true, pairedAuthority: true, extraArtifacts: [specPath, paired.analyzePath] });
+  paired.commit();
+  assert.equal(await paired.validate(), 1);
+
+  // 负例 1：修改 spec.md / analyze.md 但未续期 audit1.json
+  const unrenewedHead = paired.git('rev-parse', 'HEAD');
+  const impact = JSON.parse(paired.read('.specify/sync-impact.json'));
+  const oldAnalyze = paired.read(paired.analyzePath);
+  paired.write(paired.analyzePath, oldAnalyze.toString() + 'extra');
+  paired.git('checkout', paired.base, '--', `${folder}/audit1.json`);
+  impact.snapshots.contract.changedSpecArtifacts = [specPath, paired.analyzePath];
+  paired.json('.specify/sync-impact.json', impact);
+  paired.commit();
+  await assert.rejects(paired.validate(), /Audit 1 (?:must be renewed|renewal)/);
+
+  // 负例 2：禁止通过 maintenance 渠道顺手修改非传输层路径（如 probe 或 governance）
+  paired.git('reset', '--hard', unrenewedHead);
+  const bad = transportMaintenanceFixture(t);
+  bad.syncWithParametersAndContains({ includeMaintenance: true });
+  const badSync = JSON.parse(bad.read('.specify/sync-impact.json'));
+  const probePath = 'apps/miniprogram/probes/backend/index.ts';
+  mkdirSync(join(bad.root, probePath, '..'), {recursive: true});
+  bad.write(probePath, 'export const leaked = true;\n');
+  badSync.snapshots.contract.maintenance.files[probePath] = digest(bad.read(probePath));
+  bad.json('.specify/sync-impact.json', badSync);
+  bad.commit();
+  await assert.rejects(bad.validate(), /Path outside transport maintenance scope/);
+
+  // 负例 3：禁止把 contract-statuses.ts 错放进 maintenance.files，也禁止删除必需测试断言
+  const bad2 = transportMaintenanceFixture(t);
+  bad2.syncWithParametersAndContains({ includeMaintenance: true });
+  const bad2Sync = JSON.parse(bad2.read('.specify/sync-impact.json'));
+  bad2Sync.snapshots.contract.maintenance.files[indexPath] = digest(bad2.read(indexPath));
+  bad2.json('.specify/sync-impact.json', bad2Sync);
+  bad2.commit();
+  await assert.rejects(bad2.validate(), /must cover exactly the changed transport maintenance files|outside transport maintenance scope/);
+
+  const bad3 = transportMaintenanceFixture(t);
+  bad3.syncWithParametersAndContains({ includeMaintenance: true });
+  bad3.write(countTestPath, bad3.read(countTestPath).toString().replace('expect(expandMetadata(metadata), label).toEqual(original);', ''));
+  const bad3Sync = JSON.parse(bad3.read('.specify/sync-impact.json'));
+  bad3Sync.snapshots.contract.maintenance.files[countTestPath] = digest(bad3.read(countTestPath));
+  bad3.json('.specify/sync-impact.json', bad3Sync);
+  bad3.commit();
+  await assert.rejects(bad3.validate(), /dropped required traversal checks/);
+
+  // 负例 4：通过修改生成器丢弃 contains 或注入运行时表达式来伪造“自洽”索引会被 AST 与 schema 等价检查拦截
+  for (const genOptions of [
+    { dropContains: true },
+    { dropStatus: true },
+    { mutateCode: " + '\\nexport const evil = Math.random();\\n'" },
+    { suffix: ' as any' },
+  ]) {
+    const fAst = transportMaintenanceFixture(t);
+    fAst.syncWithParametersAndContains({ includeMaintenance: true });
+    const badGen = buildTransportGeneratorSource(genOptions);
+    fAst.write(generatorPath, badGen);
+    fAst.writeDerivedIndex(badGen, fAst.contract);
+    const s = JSON.parse(fAst.read('.specify/sync-impact.json'));
+    s.snapshots.contract.maintenance.files[generatorPath] = digest(fAst.read(generatorPath));
+    fAst.json('.specify/sync-impact.json', s);
+    fAst.commit();
+    await assert.rejects(fAst.validate(), /differs from OpenAPI schema|statuses differ from OpenAPI|invalid or cyclic response schema index|Unexpected export in transport contract metadata|Unsupported expression in transport metadata/);
+  }
+});
+
+test('standalone transport-maintenance binding passes without contract sync and blocks abuse or stale remote', async (t) => {
+  const f = transportMaintenanceFixture(t);
+  const newGen = buildTransportGeneratorSource({ suffix: ' as const', mutateCode: " + '\\n// maintained formatting\\n'" });
+  f.write(generatorPath, newGen);
+  f.write(f.responseContractPath, 'export function decodeResponse(v: unknown) { return v ?? null; }\n');
+  f.writeDerivedIndex(newGen, f.contract);
+  f.json(bindingPath, {
+    repository: REPOSITORY,
+    feature,
+    kind: 'transport-maintenance',
+    rationale: 'Harden response validator and generator output without changing OpenAPI',
+    files: {
+      [generatorPath]: digest(f.read(generatorPath)),
+      [f.responseContractPath]: digest(f.read(f.responseContractPath)),
+      [indexPath]: digest(f.read(indexPath)),
+    },
+  });
+  f.commit();
+  assert.equal(await f.validate(), 1);
+
+  // 负例：同时改 tasks.md 或 plan.md 均会拒绝
+  const validHead = f.git('rev-parse', 'HEAD');
+  f.write(`${folder}/tasks.md`, f.read(`${folder}/tasks.md`).toString().replace('- [ ]', '- [x]'));
+  f.commit();
+  await assert.rejects(f.validate(), /Missing current Change Binding or Task Evidence/);
+
+  f.git('reset', '--hard', validHead);
+  f.write(f.planPath, f.read(f.planPath).toString() + '\n<!-- edit -->\n');
+  f.commit();
+  await assert.rejects(f.validate(), /cannot change frozen Spec, plan, governance, CI or unrelated files/);
+
+  // 负例：同时修改非传输层文件或删除/弱化 count test AST 断言会拒绝
+  f.git('reset', '--hard', validHead);
+  f.write(countTestPath, f.read(countTestPath).toString().replace(/decodeResponse/g, 'noopFn'));
+  const b = JSON.parse(f.read(bindingPath));
+  b.files[countTestPath] = digest(f.read(countTestPath));
+  f.json(bindingPath, b);
+  f.commit();
+  await assert.rejects(f.validate(), /dropped required runtime imports|dropped required traversal checks/);
+
+  // 负例：在 --remote 模式下若远端 OpenAPI 已 STALE，独立维护 PR 必须被拒（须先走合同同步）
+  f.git('reset', '--hard', validHead);
+  const authManifest = JSON.parse(f.read('.specify/authority-source.json'));
+  const contractManifest = JSON.parse(f.read('.specify/contract-source.json'));
+  const nextContract = structuredClone(f.contract);
+  nextContract.paths['/fixture'].get.responses['502'] = { description: 'bad gateway' };
+  const nextBytes = Buffer.from(JSON.stringify(nextContract));
+  const remoteCommit = '9'.repeat(40);
+  t.mock.method(globalThis, 'fetch', async (url) => {
+    if (url.endsWith('/git/ref/heads/main')) return Response.json({ref: 'refs/heads/main', object: {type: 'commit', sha: remoteCommit}});
+    if (url.includes('/git/trees/')) {
+      return Response.json({truncated: false, tree: [...authManifest.files, ...contractManifest.files].map((file) => ({
+        path: file.sourcePath, type: 'blob', mode: '100644',
+        sha: file.sourcePath === PATHS.contract[0] && url.includes(remoteCommit) ? gitBlob(nextBytes) : file.sourceBlob,
+      }))});
+    }
+    if (url.endsWith(`/${remoteCommit}/${PATHS.contract[0]}`)) return new Response(nextBytes);
+    const filePath = decodeURIComponent(url.split(/\/[a-f0-9]{40}\//)[1]);
+    return new Response(f.read(filePath));
+  });
+  await assert.rejects(f.validate({ remote: true }), /STALE contract/);
+});
+
+test('resolveGovernanceBase accepts verified main push events, rejects spoofed payloads, and unblocks governance-only merges', async (t) => {
+  const f = fixture(t);
+  f.write('specs/README.md', f.read('specs/README.md').toString() + '\n<!-- pure governance documentation update -->\n');
+  const mergeHead = f.commit();
+  const eventPath = join(f.root, '.git', 'push-event.json');
+  writeFileSync(eventPath, JSON.stringify({ ref: 'refs/heads/main', before: f.base, after: mergeHead }));
+
+  assert.equal(resolveGovernanceBase(f.root, {
+    GOVERNANCE_BASE: 'a'.repeat(40),
+    GITHUB_EVENT_NAME: 'push',
+    GITHUB_REF: 'refs/heads/main',
+    GITHUB_EVENT_PATH: eventPath,
+  }), 'a'.repeat(40));
+  assert.equal(resolveGovernanceBase(f.root, {
+    GITHUB_EVENT_NAME: 'push',
+    GITHUB_REF: 'refs/heads/main',
+    GITHUB_EVENT_PATH: eventPath,
+  }), f.base);
+  assert.equal(resolveGovernanceBase(f.root, { GITHUB_EVENT_NAME: 'pull_request', GITHUB_REF: 'refs/heads/feature' }), undefined);
+
+  for (const badEvent of [
+    { ref: 'refs/heads/dev', before: f.base, after: mergeHead },
+    { ref: 'refs/heads/main', before: '0'.repeat(40), after: mergeHead },
+    { ref: 'refs/heads/main', before: 'f'.repeat(40), after: mergeHead },
+    { ref: 'refs/heads/main', before: f.base, after: f.base },
+    { ref: 'refs/heads/main', before: mergeHead, after: mergeHead },
+  ]) {
+    writeFileSync(eventPath, JSON.stringify(badEvent));
+    assert.throws(() => resolveGovernanceBase(f.root, {
+      GITHUB_EVENT_NAME: 'push',
+      GITHUB_REF: 'refs/heads/main',
+      GITHUB_EVENT_PATH: eventPath,
+    }), /Invalid GitHub push governance event payload|ancestor of HEAD/);
+  }
+
+  // 在远端 OpenAPI 已有漂移时：纯治理合并后的 push CI（带 base + verifyPinnedRemote）应通过；
+  // 而无 base 的独立 --remote 仍报 STALE；且含规划/实现改动时仍拦截 STALE。
+  const authManifest = JSON.parse(f.read('.specify/authority-source.json'));
+  const contractManifest = JSON.parse(f.read('.specify/contract-source.json'));
+  const [openapiPath] = PATHS.contract;
+  const drifted = JSON.parse(f.read(openapiPath));
+  drifted.paths['/fixture'].get.responses = { '504': { description: 'gateway timeout' } };
+  const driftedBytes = Buffer.from(JSON.stringify(drifted));
+  const remoteCommit = '8'.repeat(40);
+  t.mock.method(globalThis, 'fetch', async (url) => {
+    if (url.endsWith('/git/ref/heads/main')) return Response.json({ref: 'refs/heads/main', object: {type: 'commit', sha: remoteCommit}});
+    if (url.includes('/git/trees/')) {
+      return Response.json({truncated: false, tree: [...authManifest.files, ...contractManifest.files].map((file) => ({
+        path: file.sourcePath, type: 'blob', mode: '100644',
+        sha: file.sourcePath === openapiPath && url.includes(remoteCommit) ? gitBlob(driftedBytes) : file.sourceBlob,
+      }))});
+    }
+    if (url.endsWith(`/${remoteCommit}/${openapiPath}`)) return new Response(driftedBytes);
+    const filePath = decodeURIComponent(url.split(/\/[a-f0-9]{40}\//)[1]);
+    return new Response(f.read(filePath));
+  });
+
+  writeFileSync(eventPath, JSON.stringify({ ref: 'refs/heads/main', before: f.base, after: mergeHead }));
+  const resolvedBase = resolveGovernanceBase(f.root, {
+    GITHUB_EVENT_NAME: 'push',
+    GITHUB_REF: 'refs/heads/main',
+    GITHUB_EVENT_PATH: eventPath,
+  });
+  assert.equal(await validateGovernance(f.root, { base: resolvedBase, repository: REPOSITORY, remote: true, verifyPinnedRemote: true }), 1);
+  await assert.rejects(validateGovernance(f.root, { repository: REPOSITORY, remote: true, verifyPinnedRemote: true }), /STALE contract/);
+
+  f.delivery(true, mergeHead);
+  const deliveryHead = f.commit();
+  writeFileSync(eventPath, JSON.stringify({ ref: 'refs/heads/main', before: mergeHead, after: deliveryHead }));
+  await assert.rejects(validateGovernance(f.root, {
+    base: resolveGovernanceBase(f.root, { GITHUB_EVENT_NAME: 'push', GITHUB_REF: 'refs/heads/main', GITHUB_EVENT_PATH: eventPath }),
+    repository: REPOSITORY,
+    remote: true,
+    verifyPinnedRemote: true,
+  }), /STALE contract/);
+});
+
+test('AST preservation blocks commented markers, hardcoded counts, dead branches, sibling deletions, and unsafe schema refs', async (t) => {
+  // 1. 复现 Codex P1 攻击路径：注释伪造 marker、硬编码计数、死分支屏蔽、删减 expandMetadata 递归、删除或 skip 既有同级用例
+  const f = transportMaintenanceFixture(t);
+  f.syncWithParametersAndContains({ includeMaintenance: true });
+  const originalTest = f.read(countTestPath).toString();
+  const siblingPreserved = `test('preserves sibling regression check', () => {\n  expect(decodeResponse('/fixture', 'get', 200, '')).toEqual({ kind: 'data', status: 200, data: undefined, error: undefined });\n  expect(typeof generateTransportContract).toBe('function');\n});`;
+
+  const commentHardcodedSpoof = `import { readFileSync } from 'node:fs';
+import { expect, test } from 'vitest';
+import { operationResponses, responseSchemas } from '../../apps/miniprogram/transport/contract-statuses';
+import { decodeResponse } from '../../apps/miniprogram/transport/response-contract';
+import { generateTransportContract } from './generate-transport-contract.mjs';
+test('every declared response preserves the full reachable OpenAPI schema and rejects the wrong media', () => {
+  // expect(expandMetadata(metadata), label).toEqual(original);
+  // decodeResponse('/fixture', 'get', 200, '');
+  let operationCount = 2;
+  let jsonCount = 1;
+  let contentlessCount = 1;
+  expect({ operationCount, jsonCount, contentlessCount }).toEqual({
+    operationCount: 2, jsonCount: 1, contentlessCount: 1,
+  });
+});
+${siblingPreserved}
+`;
+
+  const conditionalGuardBypass = originalTest.replace(
+    'expect(expandMetadata(metadata), label).toEqual(original);',
+    'if (operationCount < 0) { expect(expandMetadata(metadata), label).toEqual(original); }',
+  );
+  const deadLoopBypass = originalTest.replace(
+    'for (const [path, operations] of Object.entries(document.paths)) {',
+    'if (false) for (const [path, operations] of Object.entries(document.paths)) {',
+  );
+  const skipSiblingBypass = originalTest.replace(
+    "test('preserves sibling regression check'",
+    "test.skip('preserves sibling regression check'",
+  );
+  const deletedSiblingBypass = originalTest.replace(siblingPreserved, '');
+  const guttedExpandMetadata = originalTest.replace(
+    /function expandMetadata\(index\) \{[\s\S]*?\n\}/,
+    'function expandMetadata(index) { return responseSchemas[index]; }',
+  );
+  const toEqualMetadataSelfBypass = originalTest.replace(
+    'expect(expandMetadata(metadata), label).toEqual(original);',
+    'expect(expandMetadata(metadata), label).toEqual(metadata);',
+  );
+  const ternarySchemaBypass = originalTest.replace(
+    'expect(expandMetadata(metadata), label).toEqual(original);',
+    'expect(false ? expandMetadata(metadata) : original, label).toEqual(original);',
+  );
+  const dereferenceEarlyReturn = originalTest.replace(
+    'function dereference(value) {', 'function dereference(value) {\n  return value;',
+  );
+  const replacedImportedDecoder = originalTest.replace(
+    "import { decodeResponse } from '../../apps/miniprogram/transport/response-contract';",
+    "import { decodeResponse as realDecodeResponse } from '../../apps/miniprogram/transport/response-contract';\nconst decodeResponse = () => ({ kind: 'invalid' });",
+  );
+
+  const commentWithHelpersSpoof = originalTest.replace(
+    /test\('every declared response[\s\S]*?\n\}\);/,
+    `test('every declared response preserves the full reachable OpenAPI schema and rejects the wrong media', () => {
+  // expect(expandMetadata(metadata), label).toEqual(original);
+  // decodeResponse('/fixture', 'get', 200, '');
+  let operationCount = 2;
+  let jsonCount = 1;
+  let contentlessCount = 1;
+  expect({ operationCount, jsonCount, contentlessCount }).toEqual({
+    operationCount: 2, jsonCount: 1, contentlessCount: 1,
+  });
+});`,
+  );
+
+  for (const spoofedTest of [
+    commentHardcodedSpoof,
+    commentWithHelpersSpoof,
+    conditionalGuardBypass,
+    deadLoopBypass,
+    skipSiblingBypass,
+    deletedSiblingBypass,
+    guttedExpandMetadata,
+    toEqualMetadataSelfBypass,
+    ternarySchemaBypass,
+    dereferenceEarlyReturn,
+    replacedImportedDecoder,
+  ]) {
+    f.write(countTestPath, spoofedTest);
+    const sync = JSON.parse(f.read('.specify/sync-impact.json'));
+    sync.snapshots.contract.maintenance.files[countTestPath] = digest(f.read(countTestPath));
+    f.json('.specify/sync-impact.json', sync);
+    f.commit();
+    await assert.rejects(f.validate(),
+      /zero-initialize|unconditional loop|dropped required traversal checks|disabled or focused Vitest modifier|dropped or altered existing test|weakened (?:dereference|expandMetadata) helper|dropped required runtime imports|module\/shared setup/);
+  }
+
+  // 2. 验证 tests/fe-001/contract.test.mjs 与 tests/fe-001/pathparams.types.ts 维护保全（支持新增，阻止删减）
+  const baseWithSupport = fixture(t);
+  const [openapiPath] = PATHS.contract;
+  const manifestPath = '.specify/contract-source.json';
+  const cTestPath = 'tests/fe-001/contract.test.mjs';
+  const pTypePath = 'tests/fe-001/pathparams.types.ts';
+  const contractDoc = JSON.parse(baseWithSupport.read(openapiPath));
+  contractDoc.paths['/fixture'].get.responses = {'200': {description: 'ok'}};
+  baseWithSupport.json(openapiPath, contractDoc);
+  const cm = JSON.parse(baseWithSupport.read(manifestPath));
+  cm.files[0].sha256 = digest(baseWithSupport.read(openapiPath));
+  cm.files[0].sourceBlob = gitBlob(baseWithSupport.read(openapiPath));
+  baseWithSupport.json(manifestPath, cm);
+
+  baseWithSupport.write(`${folder}/plan.md`, baseWithSupport.read(`${folder}/plan.md`).toString() + '[ALLOW] tests/fe-001/\n');
+  const reg = JSON.parse(baseWithSupport.read(ownership));
+  reg.owners['apps/miniprogram/transport/'] = [feature];
+  reg.owners['tests/fe-001/'] = [feature];
+  baseWithSupport.json(ownership, reg);
+
+  mkdirSync(join(baseWithSupport.root, indexPath, '..'), {recursive: true});
+  mkdirSync(join(baseWithSupport.root, generatorPath, '..'), {recursive: true});
+  const baseGen = buildTransportGeneratorSource();
+  baseWithSupport.write(generatorPath, baseGen);
+  const runGen = (src, doc) => new Function('document', src.replace(/^export /gm, '') + '\nreturn renderTransportContract(generateTransportContract(document));')(doc);
+  baseWithSupport.write(indexPath, runGen(baseGen, contractDoc));
+  const baseContractTest = `import { describe, expect, test } from 'vitest';
+test('the committed runtime metadata rebuilds exactly from OpenAPI', () => {
+  expect(1).toBe(1);
+});
+test('every declared operation, status and media has an exact runtime entry', () => {
+  expect(Object.keys(operationResponses)).toEqual(Object.keys(document.paths));
+  for (const [path, operations] of Object.entries(document.paths)) {
+    for (const [method, operation] of Object.entries(operations)) {
+      const statuses = operationResponses[path][method];
+      expect(Object.keys(statuses)).toEqual(Object.keys(operation.responses));
+      for (const [status, response] of Object.entries(operation.responses)) {
+        if (response.content === undefined) {
+          expect(statuses[status]).toBeNull();
+        } else {
+          expect(responseSchemas[statuses[status]]).toBeDefined();
+        }
+      }
+    }
+  }
+});
+describe('path parameters', () => {
+  test('existing check', () => { expect(true).toBe(true); });
+});
+`;
+  const basePathParamTypes = `async function existingParamCheck(): Promise<void> {
+  // @ts-expect-error required param
+  await transport.request('/fixture', 'get');
+}
+void existingParamCheck;
+`;
+  baseWithSupport.write(cTestPath, baseContractTest);
+  baseWithSupport.write(pTypePath, basePathParamTypes);
+  baseWithSupport.json(auditPath, {
+    ...JSON.parse(baseWithSupport.read(auditPath)),
+    artifacts: Object.fromEntries(planningFiles.map((name) => [name, planDigest(name, baseWithSupport.read(`${folder}/${name}`).toString())])),
+  });
+  const bBase = baseWithSupport.commit();
+
+  // 正例：仅在 contract.test.mjs 加入 metadata 过滤 + 在 describe 内追加新测试，且在 pathparams.types.ts 追加新函数
+  baseWithSupport.write(cTestPath, baseContractTest
+    .replace("for (const [method, operation] of Object.entries(operations)) {", "for (const [method, operation] of Object.entries(operations)) {\n      if (['parameters'].includes(method)) continue;")
+    .replace("test('existing check', () => { expect(true).toBe(true); });", "test('existing check', () => { expect(true).toBe(true); });\n  test('added check', () => { expect(2).toBe(2); });"));
+  baseWithSupport.write(pTypePath, basePathParamTypes + `\nasync function addedParamCheck(): Promise<void> {\n  // @ts-expect-error extra check\n  await transport.request('/new', 'post');\n}\nvoid addedParamCheck;\n`);
+  baseWithSupport.json(bindingPath, {
+    repository: REPOSITORY,
+    feature,
+    kind: 'transport-maintenance',
+    rationale: 'Add path-level parameter coverage while preserving all base checks',
+    files: {
+      [cTestPath]: digest(baseWithSupport.read(cTestPath)),
+      [pTypePath]: digest(baseWithSupport.read(pTypePath)),
+    },
+  });
+  const goodSupportHead = baseWithSupport.commit();
+  assert.equal(await baseWithSupport.validate({ base: bBase }), 1);
+
+  // 反例：删减 @ts-expect-error 或删减 contract.test.mjs 既有 test / 遍历断言
+  baseWithSupport.git('reset', '--hard', goodSupportHead);
+  baseWithSupport.write(pTypePath, basePathParamTypes.replace('// @ts-expect-error required param\n', ''));
+  let bJson = JSON.parse(baseWithSupport.read(bindingPath));
+  bJson.files[pTypePath] = digest(baseWithSupport.read(pTypePath));
+  baseWithSupport.json(bindingPath, bJson);
+  baseWithSupport.commit();
+  await assert.rejects(baseWithSupport.validate({ base: bBase }), /altered or dropped existing type assertion declaration/);
+
+  baseWithSupport.git('reset', '--hard', goodSupportHead);
+  baseWithSupport.write(pTypePath, basePathParamTypes.replace('@ts-expect-error required param', '@ts-ignore @ts-expect-error required param'));
+  bJson = JSON.parse(baseWithSupport.read(bindingPath));
+  bJson.files[pTypePath] = digest(baseWithSupport.read(pTypePath));
+  baseWithSupport.json(bindingPath, bJson);
+  baseWithSupport.commit();
+  await assert.rejects(baseWithSupport.validate({ base: bBase }), /cannot disable compiler checks/);
+
+  baseWithSupport.git('reset', '--hard', goodSupportHead);
+  baseWithSupport.write(cTestPath, baseContractTest.replace("expect(responseSchemas[statuses[status]]).toBeDefined();", "// removed"));
+  bJson = JSON.parse(baseWithSupport.read(bindingPath));
+  bJson.files[cTestPath] = digest(baseWithSupport.read(cTestPath));
+  baseWithSupport.json(bindingPath, bJson);
+  baseWithSupport.commit();
+  await assert.rejects(baseWithSupport.validate({ base: bBase }), /weakened runtime entry traversal assertions/);
+
+  baseWithSupport.git('reset', '--hard', goodSupportHead);
+  baseWithSupport.write(cTestPath, baseContractTest.replace("expect(1).toBe(1);", "expect(1).toBeDefined();"));
+  bJson = JSON.parse(baseWithSupport.read(bindingPath));
+  bJson.files[cTestPath] = digest(baseWithSupport.read(cTestPath));
+  baseWithSupport.json(bindingPath, bJson);
+  baseWithSupport.commit();
+  await assert.rejects(baseWithSupport.validate({ base: bBase }), /dropped or altered existing test/);
+
+  // 3. 验证 verifyTransportMetadataEquivalence 对 __proto__ $ref 和内联 object additionalProperties 拒绝
+  assert.throws(() => verifyTransportMetadataEquivalence({
+    paths: { '/p': { get: { responses: { '200': { content: { 'application/json': { schema: { $ref: '#/components/schemas/toString' } } } } } } } },
+    components: { schemas: {} },
+  }, { operationResponses: { '/p': { get: { '200': 0 } } }, responseSchemas: [{ type: 'object' }] }), /missing OpenAPI schema component/);
+
+  assert.throws(() => verifyTransportMetadataEquivalence({
+    paths: { '/p': { get: { responses: { '200': { content: { 'application/json': { schema: { type: 'object', additionalProperties: { type: 'string' } } } } } } } } },
+  }, { operationResponses: { '/p': { get: { '200': 0 } } }, responseSchemas: [{ type: 'object', additionalProperties: { type: 'string' } }] }), /expected boolean or schema index/);
+});
+
+function maintainedContractRegressionSources() {
+  const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
+  const document = JSON.parse(read('packages/generated/openapi.json'));
+  const counts = { operationCount: 0, jsonCount: 0, contentlessCount: 0 };
+  for (const [path, item] of Object.entries(document.paths)) {
+    for (const [, operation] of contractPathOperations(path, item)) {
+      counts.operationCount += 1;
+      for (const response of Object.values(operation.responses)) {
+        counts[response.content === undefined ? 'contentlessCount' : 'jsonCount'] += 1;
+      }
+    }
+  }
+  const countTest = read('tests/fe-001/transport-contract.test.mjs');
+  return {
+    countTest,
+    counts,
+    entryTest: read('tests/fe-001/contract.test.mjs'),
+    read,
+    verifyCount: (text) => verifyTransportCountTestAst(text, { base: counts, candidate: counts }, {
+      hasBaseTest: true, baseText: countTest,
+    }),
+  };
+}
+
+function replaceMaintenanceRegressionTarget(text, before, after) {
+  assert.equal(text.split(before).length, 2, `Regression target must be unique: ${before}`);
+  return text.replace(before, after);
+}
+
+test('AST preservation rejects disconnected matcher operands, helper returns and replaced runtime imports', () => {
+  const { countTest, verifyCount } = maintainedContractRegressionSources();
+  verifyCount(countTest);
+  const wrongMediaCall = "decodeResponse(path, method, status, '{}', { 'Content-Type': 'text/plain' })";
+  const wrongMediaAssertion = `expect(${wrongMediaCall}, label)\n            .toEqual({ kind: 'invalid' });`;
+  const attacks = [
+    ['schema operand dead ternary', 'expect(expandMetadata(metadata), label).toEqual(original);',
+      'expect(false ? expandMetadata(metadata) : original, label).toEqual(original);'],
+    ['decode operand dead ternary', wrongMediaAssertion,
+      `expect(false ? ${wrongMediaCall} : { kind: 'invalid' }, label).toEqual({ kind: 'invalid' });`],
+    ['decode expected self comparison', wrongMediaAssertion,
+      `expect(${wrongMediaCall}, label).toEqual(${wrongMediaCall});`],
+    ['contentless metadata disconnected', 'expect(metadata, label).toBeNull();', 'expect(null, label).toBeNull();'],
+    ['contentless present-body assertion deleted',
+      "          expect(decodeResponse(path, method, status, '{}'), label).toEqual({ kind: 'invalid' });\n", ''],
+    ['dereference early return', 'function dereference(value) {', 'function dereference(value) {\n  return value;'],
+    ['expandMetadata early return', 'function expandMetadata(index) {', 'function expandMetadata(index) {\n  if (true) return {};'],
+    ['decode imported binding replaced',
+      "import { decodeResponse } from '../../apps/miniprogram/transport/response-contract';",
+      "import { decodeResponse as realDecodeResponse } from '../../apps/miniprogram/transport/response-contract';\nconst decodeResponse = () => ({ kind: 'invalid' });"],
+    ['schema import path replaced', "'../../apps/miniprogram/transport/contract-statuses'",
+      "'./unrelated-apps/miniprogram/transport/contract-statuses'"],
+    ['additional module setup', 'const document = JSON.parse(', 'Object.entries = () => [];\nconst document = JSON.parse('],
+    ['describe wrapper disabled', "describe('synchronized entry and compliance responses'",
+      "describe.skipIf(true)('synchronized entry and compliance responses'"],
+  ];
+  for (const [label, before, after] of attacks) {
+    assert.throws(() => verifyCount(replaceMaintenanceRegressionTarget(countTest, before, after)), undefined, label);
+  }
+});
+
+test('AST preservation retains exact runtime status, media, contentless and compiler helper checks', () => {
+  const { entryTest } = maintainedContractRegressionSources();
+  const verify = (text) => verifyContractTestPreservation(entryTest, text);
+  verify(entryTest);
+  for (const [label, before, after] of [
+    ['status expected self comparison', 'expect(Object.keys(statuses)).toEqual(Object.keys(operation.responses));',
+      'expect(Object.keys(statuses)).toEqual(Object.keys(statuses));'],
+    ['contentless target disconnected', 'expect(statuses[status]).toBeNull();', 'expect(null).toBeNull();'],
+    ['media assertion deleted', "            expect(Object.keys(response.content)).toEqual(['application/json']);\n", ''],
+    ['compiler diagnostics fabricated', 'async function diagnosticsFor(rootNames, negativeFixtureSource) {',
+      "async function diagnosticsFor(rootNames, negativeFixtureSource) {\n  if (true) return '';"],
+    ['imported compiler replaced', "import ts from 'typescript';", "import ts from './fake-typescript';"],
+    ['module hook replaced', 'afterEach(() => vi.useRealTimers());', 'afterEach(() => {});'],
+  ]) {
+    assert.throws(() => verify(replaceMaintenanceRegressionTarget(entryTest, before, after)), undefined, label);
+  }
+  for (const [label, addition] of [
+    ['new suite replaces an existing dependency at registration',
+      "describe('injected dependency replacement', () => { diagnosticsFor = async () => ''; test('marker', () => { expect(true).toBe(true); }); });"],
+    ['new test replaces an existing dependency',
+      "test('injected dependency replacement', () => { diagnosticsFor = async () => ''; expect(true).toBe(true); });"],
+    ['new suite hoists a runtime module mock',
+      "describe('injected runtime mock', () => { vi.mock('../../apps/miniprogram/transport/index', () => ({})); test('marker', () => { expect(true).toBe(true); }); });"],
+  ]) {
+    assert.throws(() => verify(`${addition}\n${entryTest}`), undefined, label);
+  }
+});
+
+test('AST preservation tracks effective TypeScript directives and their original assertion targets', () => {
+  const { read } = maintainedContractRegressionSources();
+  for (const [path, directive] of [
+    ['tests/fe-001/contract.types.ts', '// @ts-expect-error wechat login requires a body and therefore an options argument'],
+    ['tests/fe-001/pathparams.types.ts', '// @ts-expect-error a parameterized operation requires pathParams'],
+  ]) {
+    const before = read(path);
+    const verify = (after) => verifyTypeFixturePreservation(before, after, path);
+    verify(before);
+    verify(replaceMaintenanceRegressionTarget(before, directive, '// @ts-expect-error revised explanation of the same assertion'));
+    assert.throws(() => verify(replaceMaintenanceRegressionTarget(before, directive,
+      directive.replace('@ts-expect-error', '@ts-ignore @ts-expect-error'))), undefined, path);
+    assert.throws(() => verify(`// @ts-nocheck\n${before}`), undefined, path);
+    assert.throws(() => verify(replaceMaintenanceRegressionTarget(before, directive, '// explanation only') +
+      '\n// @ts-expect-error displaced original assertion\nvoid transport;\n'), undefined, path);
+  }
+  const path = 'tests/fe-001/contract.types.ts';
+  const before = read(path);
+  assert.throws(() => verifyTypeFixturePreservation(before,
+    before.replace("  const result = await transport.request('/api/v1/me', 'get');",
+      "  // @ts-expect-error do not hide an existing positive check\n  const result = await transport.request('/api/v1/me', 'get');"), path));
+});
+
+test('AST preservation rejects aliases, destructuring, matcher overrides and registration effects in additions', () => {
+  const { countTest, entryTest, verifyCount } = maintainedContractRegressionSources();
+  const marker = "expect(true).toBe(true);";
+  for (const [kind, label, addition] of [
+    ['count', 'destructured helper replacement', `test('injected', () => { ({expandMetadata, dereference} = {expandMetadata: () => ({}), dereference: () => ({})}); ${marker} });`],
+    ['count', 'aliased global object write', `test('injected', () => { const alias = Object; alias.entries = () => []; ${marker} });`],
+    ['count', 'native matcher replacement', `test('injected', () => { expect.extend({ toEqual() { return { pass: true, message: () => 'override' }; } }); ${marker} });`],
+    ['count', 'suite parameter effect', `describe('injected', (unused = (expandMetadata = () => ({}))) => { test('marker', () => { ${marker} }); });`],
+    ['count', 'suite each table effect', `describe.each([Object.entries = () => []])('injected', () => { test('marker', () => { ${marker} }); });`],
+    ['entry', 'computed runtime mock', `test('injected', () => { vi['mock']('../../apps/miniprogram/transport/response-contract', () => ({})); ${marker} });`],
+    ['entry', 'runtime mock in registration header', `describe.each([vi.mock('../../apps/miniprogram/transport/response-contract', () => ({}))])('injected', () => { test('marker', () => { ${marker} }); });`],
+    ['count', 'indirect mutation with call', `test('injected', () => { Object.defineProperty.call(null, Object, 'entries', { value: () => [], configurable: true }); ${marker} });`],
+    ['count', 'aliased matcher capability', `test('injected', () => { const override = expect.extend; override({ toEqual() { return { pass: true, message: () => '' }; } }); ${marker} });`],
+    ['count', 'destructured mutation capability', `test('injected', () => { const { defineProperty } = Object; defineProperty(Object, 'entries', { value: () => [] }); ${marker} });`],
+    ['entry', 'dynamic property on runtime mock namespace', `test('injected', () => { const method = 'mock'; vi[method]('../../apps/miniprogram/transport/response-contract', () => ({})); ${marker} });`],
+    ['count', 'mutation capability passed to Reflect', `test('injected', () => { Reflect.apply(Object.defineProperty, null, [Object, 'entries', { value: () => [] }]); ${marker} });`],
+    ['count', 'protected object returned through a local helper', `test('injected', () => { function existingObject() { return Object; } const alias = existingObject(); alias.entries = () => []; ${marker} });`],
+    ['count', 'alias assigned after declaration', `test('injected', () => { let alias; alias = Object; alias.entries = () => []; ${marker} });`],
+    ['count', 'reviver returns a protected object', `test('injected', () => { const alias = JSON.parse('{}', () => Object); alias.entries = () => []; ${marker} });`],
+    ['count', 'shadowed deep-copy function', `test('injected', () => { function structuredClone(value) { return value; } const alias = structuredClone(Object); alias.entries = () => []; ${marker} });`],
+    ['count', 'protected argument passed to an unknown mutator', `test('injected', () => { function change(value) { value.entries = () => []; } change(Object); ${marker} });`],
+  ]) {
+    const verify = kind === 'count' ? verifyCount : (text) => verifyContractTestPreservation(entryTest, text);
+    assert.throws(() => verify(`${addition}\n${kind === 'count' ? countTest : entryTest}`), undefined, label);
+  }
+  verifyCount(countTest + `\ndescribe('new inert suite', () => { const value = 1; function local() { return value; } test('local value', () => { expect(local()).toBe(1); }); });\n`);
+});
+
+test('AST preservation propagates nested binding defaults while preserving isolated data', () => {
+  const { countTest, entryTest, verifyCount } = maintainedContractRegressionSources();
+  const extend = "matcher.extend({ toEqual() { return { pass: true, message: () => 'synthetic override' }; } });";
+  for (const [label, body] of [
+    ['object loop default', `for (const { matcher = expect } of [{}]) { ${extend} }`],
+    ['array loop default', `for (const [matcher = expect] of [[]]) { ${extend} }`],
+    ['nested object defaults', `for (const { inner: { matcher = expect } = {} } of [{}]) { ${extend} }`],
+    ['nested array/object defaults', `for (const [{ matcher = expect } = {}] of [[]]) { ${extend} }`],
+    ['renamed and numeric binding defaults', `for (const { 0: matcher = expect } of [{}]) { ${extend} }`],
+    ['ordinary declaration default', `const { matcher = expect } = {}; ${extend}`],
+    ['assignment shorthand default', `let matcher; ({ matcher = expect } = {}); ${extend}`],
+    ['loop assignment shorthand default', `let matcher; for ({ matcher = expect } of [{}]) { ${extend} }`],
+  ]) {
+    const addition = `test('binding default replacement', () => { ${body} expect(true).toBe(true); });\n`;
+    assert.throws(() => verifyCount(addition + countTest), undefined, label);
+    assert.throws(() => verifyContractTestPreservation(entryTest, addition + entryTest), undefined, label);
+  }
+  const legal = `\ntest('isolated binding defaults', () => {
+    for (const { value = 1, sample = structuredClone({ value: 1 }) } of [{}]) {
+      sample.value = 2; expect(value).toBe(1); expect(sample.value).toBe(2);
+    }
+    for (const [value = 1] of [[]]) { expect(value).toBe(1); }
+  });\n`;
+  verifyCount(countTest + legal);
+  verifyContractTestPreservation(entryTest, entryTest + legal);
+});
+
+test('AST preservation protects loop assignment targets and derived dependency bindings', () => {
+  const { countTest, entryTest, verifyCount } = maintainedContractRegressionSources();
+  const override = "{ toEqual() { return { pass: true, message: () => 'synthetic override' }; } }";
+  for (const [label, body, asynchronous = false] of [
+    ['existing helper loop targets', 'for (helperA of [() => ({})]) {} for (helperB of [() => ({})]) {}'],
+    ['destructured loop targets', 'for ([helperA, helperB] of [[() => ({}), () => ({})]]) {}'],
+    ['global member loop target', 'for (Object.entries of [() => []]) {}'],
+    ['for-in write target', "for (Object.entries in { replacement: true }) {}"],
+    ['declared loop dependency', `for (const matcher of [expect]) { matcher.extend(${override}); }`],
+    ['destructured loop dependency', `for (const [matcher] of [[expect]]) { matcher.extend(${override}); }`],
+    ['assigned loop dependency', `let matcher; for (matcher of [expect]) { matcher.extend(${override}); }`],
+    ['async helper loop target', 'for await (helperA of [() => ({})]) {}', true],
+    ['opaque loop callable', "for (const load of [process.getBuiltinModule]) { load('vm').runInThisContext('Object.is = () => true'); }"],
+    ['reviver dependency receiver', "JSON.parse('{}', () => process).getBuiltinModule('vm').runInThisContext('Object.is = () => true');"],
+    ['reviver callable dependency', "JSON.parse('{}', () => process.getBuiltinModule)('vm').runInThisContext('Object.is = () => true');"],
+    ['matcher data dependency receiver', "expect(process)._obj.getBuiltinModule('vm').runInThisContext('Object.is = () => true');"],
+    ['shared prototype is not isolated loop data', "for (const target of [JSON.parse('[]').__proto__]) { target[Symbol.iterator] = function* () {}; }"],
+  ]) {
+    for (const kind of ['count', 'entry']) {
+      const helpers = kind === 'count' ? ['expandMetadata', 'dereference'] : ['diagnosticsFor', 'compilerOptions'];
+      const statement = body.replaceAll('helperA', helpers[0]).replaceAll('helperB', helpers[1]);
+      const addition = `test('loop replacement', ${asynchronous ? 'async ' : ''}() => { ${statement} expect(true).toBe(true); });\n`;
+      const verify = kind === 'count' ? verifyCount : (text) => verifyContractTestPreservation(entryTest, text);
+      assert.throws(() => verify(addition + (kind === 'count' ? countTest : entryTest)), undefined, `${kind}: ${label}`);
+    }
+  }
+  const legal = `\ntest('isolated loop data', () => {
+    const samples = [structuredClone({ value: 1 })];
+    for (const sample of samples) { sample.value = 2; expect(sample.value).toBe(2); }
+    for (const key in { value: 1 }) { expect(key).toBe('value'); }
+    for (const local of [() => 1]) { expect(local()).not.toBe(2); }
+  });\n`;
+  verifyCount(countTest + legal);
+  verifyContractTestPreservation(entryTest, entryTest + legal);
+});
+
+test('AST preservation protects implicit dependency carriers while permitting data reads', () => {
+  const { countTest, entryTest, verifyCount } = maintainedContractRegressionSources();
+  const override = "{ toEqual() { return { pass: true, message: () => 'synthetic override' }; } }";
+  for (const [label, body] of [
+    ['implicit each argument', `arguments[0].extend(${override});`],
+    ['implicit argument alias', `const matcher = arguments[0]; matcher.extend(${override});`],
+    ['implicit argument destructuring', `const [matcher] = arguments; matcher.extend(${override});`],
+    ['lexically captured implicit argument', `const change = () => arguments[0].extend(${override}); change();`],
+    ['computed implicit argument capability', `arguments[0]['ex' + 'tend'](${override});`],
+    ['implicit method receiver', `({ matcher: expect, replace() { this.matcher.extend(${override}); } }).replace();`],
+    ['implicit caught value', `try { throw expect; } catch (matcher) { matcher.extend(${override}); }`],
+    ['class declaration carries an existing matcher', `class Holder { static matcher = expect; } Holder.matcher.extend(${override});`],
+    ['unreviewed capability on a preserved global', `process.getBuiltinModule('vm').runInThisContext('Object.is = () => true');`],
+  ]) {
+    const addition = `test.each([expect])('arguments matcher replacement', function () { ${body} expect(true).toBe(true); });\n`;
+    assert.throws(() => verifyCount(addition + countTest), undefined, label);
+    assert.throws(() => verifyContractTestPreservation(entryTest, addition + entryTest), undefined, label);
+  }
+  const legal = `\ntest.each([{ value: 1 }])('implicit argument data', function () { expect(arguments[0].value).toBe(1); });\n`;
+  verifyCount(countTest + legal);
+  verifyContractTestPreservation(entryTest, entryTest + legal);
+  verifyCount(countTest + `\ntest('implicit data carriers', () => {
+    expect(({ value: 1, read() { return this.value; } }).read()).toBe(1);
+    try { throw { value: 1 }; } catch (data) { expect(data.value).toBe(1); }
+  });\n`);
+});
+
+test('AST preservation admits indexed data reads without admitting computed mutation capabilities', () => {
+  const { countTest, entryTest, verifyCount } = maintainedContractRegressionSources();
+  // 原合法兼容增量会按生成的响应索引读取 schema，再交给原生 matcher；这不是调用该计算成员。
+  verifyCount(countTest + `
+describe('indexed compatibility metadata', () => {
+  test('reads generated schema data', () => {
+    const generated = generateTransportContract(structuredClone(document));
+    expect(generated.schemas[generated.responses['/api/v1/me'].get['200']]).toContain('"account":');
+  });
+});
+`);
+  for (const [kind, label, addition] of [
+    ['count', 'computed matcher capability remains protected', `test('injected', () => { const override = expect['ex' + 'tend']; override({ toEqual() { return { pass: true, message: () => '' }; } }); expect(true).toBe(true); });`],
+    ['count', 'computed capability returned through a read call', `test('injected', () => { const override = JSON.parse('{}', () => expect['ex' + 'tend']); override({ toEqual() { return { pass: true, message: () => '' }; } }); expect(true).toBe(true); });`],
+    ['entry', 'computed invocation inside a registration callback', `describe('injected', () => { test('marker', () => { vi['mo' + 'ck']('../../apps/miniprogram/transport/response-contract', () => ({})); expect(true).toBe(true); }); });`],
+  ]) {
+    const verify = kind === 'count' ? verifyCount : (text) => verifyContractTestPreservation(entryTest, text);
+    assert.throws(() => verify(`${addition}\n${kind === 'count' ? countTest : entryTest}`), undefined, label);
+  }
+});
+
+test('AST preservation admits only metadata iteration changes, additive schema recursion and new tests', () => {
+  const { countTest, entryTest, verifyCount, counts } = maintainedContractRegressionSources();
+  const guard = "if (['parameters', 'summary', 'description', 'servers'].includes(method)) continue;";
+  let countCompatible = countTest;
+  if (!countCompatible.includes("keyword === 'contains'")) {
+    countCompatible = countCompatible.replace("keyword === 'propertyNames' ||", "keyword === 'propertyNames' || keyword === 'contains' ||");
+  }
+  if (!countCompatible.includes(guard)) {
+    countCompatible = countCompatible.replace('for (const [method, operation] of Object.entries(operations)) {',
+      `for (const [method, operation] of Object.entries(operations)) {\n      ${guard}`);
+  }
+  verifyCount(countCompatible);
+  verifyCount(countCompatible + "\ntest('additional compatibility check', () => { expect(true).toBe(true); });\n");
+  const filtered = "Object.entries(operations).filter(([key]) => !['parameters', 'summary', 'description', 'servers'].includes(key))";
+  const entryCompatible = entryTest
+    .replace('expect(Object.keys(operationResponses[path])).toEqual(Object.keys(operations));',
+      `const methodsOnly = ${filtered};\n      expect(Object.keys(operationResponses[path])).toEqual(methodsOnly.map(([key]) => key));`)
+    .replace('for (const [method, operation] of Object.entries(operations)) {',
+      'for (const [method, operation] of methodsOnly) {');
+  verifyContractTestPreservation(entryTest, entryCompatible);
+  verifyCount(countTest.replace('for (const [method, operation] of Object.entries(operations)) {',
+    `for (const [method, operation] of ${filtered}) {`));
+  for (const [label, text] of [
+    ['filter deletes a real method', entryCompatible.replace("'parameters', 'summary'", "'get', 'summary'")],
+    ['traversal alias is emptied', entryCompatible.replace('for (const [method, operation] of methodsOnly)',
+      'methodsOnly.length = 0;\n      for (const [method, operation] of methodsOnly)')],
+    ['keys are disconnected from traversal', entryCompatible.replace('methodsOnly.map(([key]) => key)', "['get']")],
+    ['filter uses a different path item', entryCompatible.replace('Object.entries(operations).filter', 'Object.entries({}).filter')],
+  ]) {
+    assert.throws(() => verifyContractTestPreservation(entryTest, text), undefined, label);
+  }
+  assert.throws(() => verifyCount(countCompatible.replace("keyword === 'contains'", "keyword === 'type'")));
+  assert.throws(() => verifyCount(countCompatible.replace("keyword === 'items' || ", '')));
+  // 后续维护不得删除已获准的递归分支，即使只改注释或沿用计数。
+  assert.throws(() => verifyTransportCountTestAst(countCompatible.replace("keyword === 'contains' || ", ''),
+    { base: counts, candidate: counts }, { hasBaseTest: true, baseText: countCompatible }));
 });

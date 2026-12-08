@@ -6,7 +6,20 @@ import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { PATHS, isAdditionalAuthority, manifestPath, verifyRemote, verifySnapshot, verifyFreshness } from './upstream.mjs';
 
-import { engineeringApproval, matchesEvidenceMediaFormat, pathClass, planningFiles, renderLegacyContractStatuses, validateAuditAdmission } from './governance-policy.mjs';
+import {
+  contractPathOperations,
+  engineeringApproval,
+  extractTransportContractMetadata,
+  matchesEvidenceMediaFormat,
+  pathClass,
+  planningFiles,
+  renderLegacyContractStatuses,
+  validateAuditAdmission,
+  verifyContractTestPreservation,
+  verifyTransportCountTestAst,
+  verifyTransportMetadataEquivalence,
+  verifyTypeFixturePreservation,
+} from './governance-policy.mjs';
 
 export const REPOSITORY = 'pyxm1618/xiaoshuyin-frontend';
 const contractIndexPath = 'apps/miniprogram/transport/contract-statuses.ts';
@@ -44,6 +57,9 @@ const verificationTypes = new Set(['test', 'device', 'visual', 'manual']);
 const canonicalBusinessUnits = new Set(['PRODUCT', 'ARCHITECTURE', 'V1-PRODUCT', 'V1-TECHNICAL']);
 const canonicalBusinessSelector = /^(?:U\d{2}|V1-[CDX]\d{2}|A\d{4}|010\d{2}[A-F]?)\b/;
 const isImplementation = (path) => ['implementation', 'shared'].includes(pathClass(path));
+const isTransportMaintenancePath = (path) =>
+  /^apps\/miniprogram\/transport\/[A-Za-z0-9._-]+\.ts$/.test(path) ||
+  /^tests\/fe-001\/(?:generate-transport-contract\.mjs|(?:transport-)?contract(?:\.test\.mjs|\.types\.ts)|pathparams\.types\.ts)$/.test(path);
 const pathMatches = (path, prefix) => path === prefix || (prefix.endsWith('/') && path.startsWith(prefix));
 const sha256 = (value) => createHash('sha256').update(value).digest('hex');
 const readJson = (root, path) => JSON.parse(readFileSync(join(root, path), 'utf8'));
@@ -317,18 +333,52 @@ export function discoverApplicationTests(root, base) {
   return files;
 }
 
-function validateSync(root, base, changed, authorityPaths) {
+function validateTransportMaintenanceFiles(root, base, feature, files, ownership) {
+  check(files && typeof files === 'object' && !Array.isArray(files) && Object.keys(files).length > 0,
+    'Transport maintenance requires a non-empty file map');
+  const basePlan = committedFile(root, base, `specs/${feature}/plan.md`).toString('utf8');
+  const baseAllowed = planPaths(basePlan, 'ALLOW');
+  const baseForbidden = planPaths(basePlan, 'FORBID');
+  for (const [path, digest] of Object.entries(files)) {
+    check(isTransportMaintenancePath(path), `Path outside transport maintenance scope: ${path}`);
+    const owner = registeredOwner(ownership, path);
+    check(owner && ownership.owners[owner].includes(feature), `Unauthorized maintenance path: ${path}`);
+    check(baseAllowed.some((prefix) => pathMatches(path, prefix)) &&
+      !baseForbidden.some((prefix) => pathMatches(path, prefix)), `Maintenance path outside frozen Plan: ${path}`);
+    const committed = exactCheckoutFile(root, 'HEAD', path);
+    check(typeof digest === 'string' && digest === sha256(committed), `Maintenance binding content mismatch: ${path}`);
+  }
+}
+
+function validateSync(root, base, changed, authorityPaths, baseOwnership, features) {
   const paths = { ...PATHS, authority: authorityPaths };
   const kinds = Object.keys(PATHS).filter((kind) =>
     changed.some((path) => path === manifestPath(kind) || paths[kind].includes(path)));
   check(kinds.length || !changed.includes(syncImpactPath), 'Sync impact requires a changed upstream snapshot');
-  if (!kinds.length) return [];
-  check(changed.includes(syncImpactPath) && changed.every((path) => !isImplementation(path) ||
-    (kinds.includes('contract') && (path === contractIndexPath ||
-      (path === contractCountTestPath && changed.includes(contractIndexPath))))),
-    'Authority/contract changes require a separate controlled sync and impact');
+  if (!kinds.length) return { kinds: [], contractMaintenance: undefined };
+  check(changed.includes(syncImpactPath), 'Authority/contract changes require a separate controlled sync and impact');
   const impact = readJson(root, syncImpactPath);
   check(impact.repository === REPOSITORY && sameSet(Object.keys(impact.snapshots), kinds), 'Invalid sync impact identity');
+  const maintenance = impact.snapshots.contract?.maintenance;
+  const changedImplementation = changed.filter(isImplementation);
+  if (maintenance === undefined) {
+    check(changedImplementation.every((path) =>
+      kinds.includes('contract') && (path === contractIndexPath ||
+        (path === contractCountTestPath && changed.includes(contractIndexPath)))),
+      'Authority/contract changes require a separate controlled sync and impact');
+  } else {
+    check(kinds.includes('contract') && changed.includes(contractIndexPath),
+      'Contract maintenance during sync requires a contract sync and refreshed transport index');
+    check(maintenance && typeof maintenance === 'object' && !Array.isArray(maintenance) &&
+      sameSet(Object.keys(maintenance), ['feature', 'rationale', 'files']) &&
+      features.has(maintenance.feature) && nonemptyText(maintenance.rationale),
+      'Invalid contract maintenance declaration');
+    const maintenancePaths = Object.keys(maintenance.files ?? {});
+    check(maintenancePaths.length > 0 &&
+      sameSet(maintenancePaths, changedImplementation.filter((path) => path !== contractIndexPath)),
+      'Contract maintenance must cover exactly the changed transport maintenance files');
+    validateTransportMaintenanceFiles(root, base, maintenance.feature, maintenance.files, baseOwnership);
+  }
   for (const kind of kinds) {
     const previous = JSON.parse(git(root, 'show', `${base}:${manifestPath(kind)}`));
     const current = verifySnapshot(root, kind, { base });
@@ -339,15 +389,18 @@ function validateSync(root, base, changed, authorityPaths) {
       scope.previous !== scope.next && sameSet(scope.files, delta), `Invalid ${kind} sync impact`);
     check(typeof scope.rationale === 'string' && scope.rationale.trim().length > 0, `Missing ${kind} downstream analysis`);
     const dependentSpecs = changed.filter((path) => /^specs\/.*\.md$/.test(path) ||
-      (kind === 'contract' && changed.includes(contractIndexPath) && /^specs\/[^/]+\/audit1\.json$/.test(path)));
+      (kind === 'contract' && (changed.includes(contractIndexPath) || Boolean(maintenance)) && /^specs\/[^/]+\/audit1\.json$/.test(path)));
     check(sameSet(scope.changedSpecArtifacts, dependentSpecs), `Unreconciled ${kind} downstream artifacts`);
     for (const path of dependentSpecs) check(existsSync(join(root, path)), `Missing downstream artifact: ${path}`);
   }
-  return kinds;
+  return { kinds, contractMaintenance: maintenance };
 }
 
-function validateContractIndexScope(root, base, changed, kinds, owners) {
-  const syncFiles = [...PATHS.contract, manifestPath('contract'), syncImpactPath, contractIndexPath, contractCountTestPath];
+function validateContractIndexScope(root, base, changed, kinds, owners, contractMaintenance) {
+  const syncFiles = [
+    ...PATHS.contract, manifestPath('contract'), syncImpactPath, contractIndexPath, contractCountTestPath,
+    ...Object.keys(contractMaintenance?.files ?? {}),
+  ];
   if (kinds.includes('authority')) {
     const { authority, contract } = readJson(root, syncImpactPath).snapshots;
     check(authority.next === contract.next, 'Paired Authority and contract sync requires the same upstream source commit');
@@ -370,20 +423,32 @@ function validateContractIndexScope(root, base, changed, kinds, owners) {
       check(['ALLOW', 'FORBID'].every((rule) => sameSet(planPaths(after, rule), planPaths(before, rule))),
         `Contract sync cannot change Plan path permissions: ${feature}`);
     }
+    const auditPlanningFiles = planningFiles.filter((name) => name !== 'tasks.md');
+    const changedPlanning = planningFiles.some((name) => downstream.includes(folder + name));
+    const changedAuditPlanning = auditPlanningFiles.some((name) => downstream.includes(folder + name));
     if (downstream.includes(folder + 'audit1.json')) {
-      check(planningFiles.some((name) => downstream.includes(folder + name)),
-        `Contract sync Audit 1 renewal requires changed planning artifacts: ${feature}`);
+      check(changedPlanning, `Contract sync Audit 1 renewal requires changed planning artifacts: ${feature}`);
       validateAuditAdmission(root, feature, (path) => committedFile(root, 'HEAD', path).toString('utf8'));
+    } else if (changedAuditPlanning && committedMode(root, base, folder + 'audit1.json')) {
+      throw new Error(`Contract sync planning changes require Audit 1 renewal: ${feature}`);
+    } else if (contractMaintenance?.feature === feature && committedMode(root, base, folder + 'audit1.json')) {
+      validateAuditAdmission(root, feature, (path) => committedFile(root, base, path).toString('utf8'));
     }
+  }
+  if (contractMaintenance && !downstream.includes(`specs/${contractMaintenance.feature}/audit1.json`)) {
+    validateAuditAdmission(root, contractMaintenance.feature, (path) => {
+      check(committedMode(root, base, path) === '100644', `Missing Audit 1 base artifact: ${path}`);
+      return committedFile(root, base, path).toString('utf8');
+    });
   }
 }
 
-function contractCountLiterals(document) {
+function contractCounts(document) {
   let operationCount = 0;
   let jsonCount = 0;
   let contentlessCount = 0;
-  for (const operations of Object.values(document.paths)) {
-    for (const operation of Object.values(operations)) {
+  for (const [path, item] of Object.entries(document.paths)) {
+    for (const [, operation] of contractPathOperations(path, item)) {
       operationCount += 1;
       for (const response of Object.values(operation.responses)) {
         if (response.content === undefined) {
@@ -396,23 +461,76 @@ function contractCountLiterals(document) {
       }
     }
   }
+  return { operationCount, jsonCount, contentlessCount };
+}
+
+function contractCountLiterals(document) {
+  const { operationCount, jsonCount, contentlessCount } = contractCounts(document);
   return `operationCount: ${operationCount}, jsonCount: ${jsonCount}, contentlessCount: ${contentlessCount},`;
 }
+
+const countAssertionPattern = /^  expect\(\{ operationCount, jsonCount, contentlessCount \}\)\.toEqual\(\{\n    (operationCount: \d+, jsonCount: \d+, contentlessCount: \d+,)\n  \}\);$/gm;
 
 function validateContractCountTest(root, base, baseDocument, candidateDocument) {
   const baseCounts = contractCountLiterals(baseDocument);
   const candidateCounts = contractCountLiterals(candidateDocument);
   // Latin-1 preserves every input byte while replacing the ASCII assertion literals.
   const before = committedFile(root, base, contractCountTestPath).toString('latin1');
-  const assertion = /^  expect\(\{ operationCount, jsonCount, contentlessCount \}\)\.toEqual\(\{\n    (operationCount: \d+, jsonCount: \d+, contentlessCount: \d+,)\n  \}\);$/gm;
-  const matches = [...before.matchAll(assertion)];
+  const matches = [...before.matchAll(countAssertionPattern)];
   check(matches.length === 1 && matches[0][1] === baseCounts, 'Base transport count assertion differs from OpenAPI');
-  const expected = before.replace(assertion, (match) => match.replace(baseCounts, candidateCounts));
+  const expected = before.replace(countAssertionPattern, (match) => match.replace(baseCounts, candidateCounts));
   const after = committedFile(root, 'HEAD', contractCountTestPath);
   check(after.equals(Buffer.from(expected, 'latin1')), 'Candidate transport count test differs from its count-only OpenAPI update');
 }
 
-async function validateContractIndexSync(root, base, changed, kinds, ownership) {
+function validateMaintenanceCountTest(root, base, baseDocument, candidateDocument, { hasBaseTest }) {
+  const baseText = hasBaseTest ? committedFile(root, base, contractCountTestPath).toString('utf8') : '';
+  const afterText = exactCheckoutFile(root, 'HEAD', contractCountTestPath).toString('utf8');
+  verifyTransportCountTestAst(
+    afterText,
+    { base: contractCounts(baseDocument), candidate: contractCounts(candidateDocument) },
+    { hasBaseTest, baseText },
+  );
+}
+
+function validateMaintainedSupportFiles(root, base, paths) {
+  const contractTestPath = 'tests/fe-001/contract.test.mjs';
+  if (paths.includes(contractTestPath) && committedMode(root, base, contractTestPath)) {
+    verifyContractTestPreservation(
+      committedFile(root, base, contractTestPath).toString('utf8'),
+      exactCheckoutFile(root, 'HEAD', contractTestPath).toString('utf8'),
+    );
+  }
+  for (const typesPath of [
+    'tests/fe-001/pathparams.types.ts',
+    'tests/fe-001/contract.types.ts',
+    'tests/fe-001/transport-contract.types.ts',
+  ]) {
+    if (paths.includes(typesPath) && committedMode(root, base, typesPath)) {
+      verifyTypeFixturePreservation(
+        committedFile(root, base, typesPath).toString('utf8'),
+        exactCheckoutFile(root, 'HEAD', typesPath).toString('utf8'),
+        typesPath,
+      );
+    }
+  }
+}
+
+async function runContractGenerator(generatorBytes, document) {
+  // Load the self-contained generator from an explicit Git revision outside the checkout.
+  const directory = mkdtempSync(join(tmpdir(), 'xiaoshuyin-contract-generator-'));
+  try {
+    const modulePath = join(directory, contractGeneratorPath);
+    mkdirSync(dirname(modulePath), { recursive: true });
+    writeFileSync(modulePath, generatorBytes);
+    const { generateTransportContract, renderTransportContract } = await import(pathToFileURL(modulePath).href);
+    return renderTransportContract(generateTransportContract(document));
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+}
+
+async function validateContractIndexSync(root, base, changed, { kinds, contractMaintenance }, ownership) {
   if (!kinds.includes('contract')) return [];
   const indexChanged = changed.includes(contractIndexPath);
   const indexInBase = Boolean(committedMode(root, base, contractIndexPath));
@@ -420,12 +538,15 @@ async function validateContractIndexSync(root, base, changed, kinds, ownership) 
   const owner = registeredOwner(ownership, contractIndexPath);
   check(indexInBase && owner && ownership.owners[owner].length,
     'Contract sync requires an existing owned transport index in the base');
-  if (indexChanged) validateContractIndexScope(root, base, changed, kinds, ownership.owners[owner]);
+  if (indexChanged || contractMaintenance) {
+    validateContractIndexScope(root, base, changed, kinds, ownership.owners[owner], contractMaintenance);
+  }
 
   // The ordinary sync checks read the checkout. Bind those bytes to the exact candidate.
   const hasCountTest = Boolean(committedMode(root, base, contractCountTestPath));
   const candidatePaths = new Set([
     ...PATHS.contract, manifestPath('contract'), syncImpactPath, contractIndexPath, ...(hasCountTest ? [contractCountTestPath] : []),
+    ...Object.keys(contractMaintenance?.files ?? {}),
     ...(indexChanged ? changed : []),
   ]);
   for (const path of candidatePaths) {
@@ -440,33 +561,39 @@ async function validateContractIndexSync(root, base, changed, kinds, ownership) 
   const candidateDocument = JSON.parse(committedFile(root, 'HEAD', openapiPath));
   const baseIndex = committedFile(root, base, contractIndexPath);
   const candidateIndex = committedFile(root, 'HEAD', contractIndexPath);
-  const compare = (render) => {
-    check(baseIndex.equals(Buffer.from(render(baseDocument))), 'Base transport index differs from its OpenAPI derivation');
-    check(candidateIndex.equals(Buffer.from(render(candidateDocument))),
-      'Candidate transport index differs from its OpenAPI derivation');
-  };
+  const hasBaseGenerator = Boolean(committedMode(root, base, contractGeneratorPath));
 
-  if (!committedMode(root, base, contractGeneratorPath)) {
-    compare(renderLegacyContractStatuses);
-  } else {
-    // Load the admitted, self-contained generator directly from the base Git object.
-    // The temporary module is outside either checkout and preserves the file URL expected by its CLI guard.
-    const generator = committedFile(root, base, contractGeneratorPath);
-    const directory = mkdtempSync(join(tmpdir(), 'xiaoshuyin-contract-generator-'));
-    try {
-      const modulePath = join(directory, contractGeneratorPath);
-      mkdirSync(dirname(modulePath), { recursive: true });
-      writeFileSync(modulePath, generator);
-      const { generateTransportContract, renderTransportContract } = await import(pathToFileURL(modulePath).href);
-      compare((document) => renderTransportContract(generateTransportContract(document)));
-    } finally {
-      rmSync(directory, { recursive: true, force: true });
-    }
+  const expectedBaseIndex = hasBaseGenerator
+    ? await runContractGenerator(committedFile(root, base, contractGeneratorPath), baseDocument)
+    : renderLegacyContractStatuses(baseDocument);
+  check(baseIndex.equals(Buffer.from(expectedBaseIndex)), 'Base transport index differs from its OpenAPI derivation');
+
+  const maintainGenerator = Boolean(contractMaintenance && Object.hasOwn(contractMaintenance.files, contractGeneratorPath));
+  const expectedCandidateIndex = maintainGenerator
+    ? await runContractGenerator(committedFile(root, 'HEAD', contractGeneratorPath), candidateDocument)
+    : (hasBaseGenerator
+      ? await runContractGenerator(committedFile(root, base, contractGeneratorPath), candidateDocument)
+      : renderLegacyContractStatuses(candidateDocument));
+  check(candidateIndex.equals(Buffer.from(expectedCandidateIndex)),
+    'Candidate transport index differs from its OpenAPI derivation');
+
+  if (contractMaintenance) {
+    verifyTransportMetadataEquivalence(candidateDocument, extractTransportContractMetadata(candidateIndex.toString('utf8')));
   }
-  if (hasCountTest || changed.includes(contractCountTestPath)) {
+
+  if (contractMaintenance && Object.hasOwn(contractMaintenance.files, contractCountTestPath)) {
+    validateMaintenanceCountTest(root, base, baseDocument, candidateDocument, { hasBaseTest: hasCountTest });
+  } else if (hasCountTest || changed.includes(contractCountTestPath)) {
     validateContractCountTest(root, base, baseDocument, candidateDocument);
   }
-  return [contractIndexPath, contractCountTestPath].filter((path) => changed.includes(path));
+  if (contractMaintenance) {
+    validateMaintainedSupportFiles(root, base, Object.keys(contractMaintenance.files));
+  }
+  return [
+    contractIndexPath,
+    contractCountTestPath,
+    ...Object.keys(contractMaintenance?.files ?? {}),
+  ].filter((path) => changed.includes(path));
 }
 
 function validateAuthorityDownstream(root, base, changed) {
@@ -727,7 +854,7 @@ function validateAcceptanceEvidence(root, record, {base, paths, binding, id, tas
   // operations and experience against Exact Head; JSON cannot establish reality.
 }
 
-function validateDelivery(root, base, changed, features, ownership, validatedSyncPaths, remote) {
+async function validateDelivery(root, base, changed, features, ownership, validatedSyncPaths, remote, syncKinds = []) {
   const implementation = changed.filter((path) => isImplementation(path) &&
     !validatedSyncPaths.includes(path));
   const [bindingPath, evidencePath] = evidenceFiles;
@@ -750,6 +877,49 @@ function validateDelivery(root, base, changed, features, ownership, validatedSyn
   if (!implementation.length && !completed.length) {
     check(!changed.includes(bindingPath) && !changed.includes(evidencePath), 'Changed binding or evidence without current implementation');
     return;
+  }
+  if (implementation.length && !completed.length && changed.includes(bindingPath)) {
+    const candidateBinding = readJson(root, bindingPath);
+    if (candidateBinding?.kind === 'transport-maintenance') {
+      check(syncKinds.length === 0, 'Use contract sync maintenance during upstream contract syncs');
+      check(!changed.includes(ownershipPath) && !changed.includes(provenancePath) && !changed.includes(evidencePath),
+        'Transport maintenance cannot change registries or task evidence');
+      check(candidateBinding.repository === REPOSITORY && features.has(candidateBinding.feature) &&
+        nonemptyText(candidateBinding.rationale) && sameSet(Object.keys(candidateBinding.files ?? {}), implementation),
+      'Invalid transport maintenance binding');
+      const protectedPaths = changed.filter((path) => !isImplementation(path) && path !== bindingPath);
+      check(protectedPaths.length === 0, 'Implementation cannot change frozen Spec, plan, governance, CI or unrelated files');
+      validateAuditAdmission(root, candidateBinding.feature, (path) => {
+        check(spawnSync('git', ['cat-file', '-e', `${base}:${path}`], { cwd: root }).status === 0,
+          `Missing Audit 1 base artifact: ${path}`);
+        return git(root, 'show', `${base}:${path}`);
+      });
+      const maintainedFeature = features.get(candidateBinding.feature);
+      check(!maintainedFeature.commonGap && (!maintainedFeature.contractGap || maintainedFeature.groups.size),
+        `Contract gap blocks implementation: ${candidateBinding.feature}`);
+      validateTransportMaintenanceFiles(root, base, candidateBinding.feature, candidateBinding.files, ownership);
+      if (changed.includes(contractIndexPath) || changed.includes(contractGeneratorPath) || changed.includes(contractCountTestPath)) {
+        const [openapiPath] = PATHS.contract;
+        const document = JSON.parse(exactCheckoutFile(root, 'HEAD', openapiPath));
+        if (changed.includes(contractIndexPath) || changed.includes(contractGeneratorPath)) {
+          const indexBytes = exactCheckoutFile(root, 'HEAD', contractIndexPath);
+          const hasGenerator = Boolean(committedMode(root, 'HEAD', contractGeneratorPath));
+          const expectedIndex = hasGenerator
+            ? await runContractGenerator(exactCheckoutFile(root, 'HEAD', contractGeneratorPath), document)
+            : renderLegacyContractStatuses(document);
+          check(indexBytes.equals(Buffer.from(expectedIndex)),
+            'Maintained transport index differs from its OpenAPI derivation');
+          verifyTransportMetadataEquivalence(document, extractTransportContractMetadata(indexBytes.toString('utf8')));
+        }
+        if (changed.includes(contractCountTestPath)) {
+          validateMaintenanceCountTest(root, base, document, document, {
+            hasBaseTest: Boolean(committedMode(root, base, contractCountTestPath)),
+          });
+        }
+      }
+      validateMaintainedSupportFiles(root, base, changed);
+      return;
+    }
   }
   check(implementation.length && completed.length, 'Implementation requires newly completed tasks and concrete evidence');
   check(!changed.includes(ownershipPath) && !changed.includes(provenancePath), 'Registry admission and implementation require separate PRs');
@@ -826,7 +996,7 @@ function validateDelivery(root, base, changed, features, ownership, validatedSyn
   }
 }
 
-export async function validateGovernance(root, { base, repository, remote = false } = {}) {
+export async function validateGovernance(root, { base, repository, remote = false, verifyPinnedRemote = false } = {}) {
   if (repository !== undefined) check(repository === REPOSITORY, `Wrong repository: ${repository}`);
   if (!repository) check(git(root, 'remote', 'get-url', 'origin').trim() === `https://github.com/${REPOSITORY}.git`, 'Wrong repository origin');
   const authority = verifySnapshot(root, 'authority', { base });
@@ -969,15 +1139,17 @@ export async function validateGovernance(root, { base, repository, remote = fals
           }
         }
       }
-      const sync = validateSync(root, base, changed, authorityPaths);
       const baseOwnership = JSON.parse(git(root, 'show', `${base}:${ownershipPath}`));
-      const validatedSyncPaths = await validateContractIndexSync(root, base, changed, sync, baseOwnership);
+      const syncInfo = validateSync(root, base, changed, authorityPaths, baseOwnership, features);
+      const validatedSyncPaths = await validateContractIndexSync(root, base, changed, syncInfo, baseOwnership);
       validateAuthorityDownstream(root, base, changed);
-      const activeOperations = validateDelivery(root, base, changed, features, baseOwnership, validatedSyncPaths, remote);
+      const activeOperations = await validateDelivery(
+        root, base, changed, features, baseOwnership, validatedSyncPaths, remote, syncInfo.kinds);
       if (remote) {
-        await Promise.all(sync.map((kind) => verifyRemote(kind === 'authority' ? authority : contract, kind)));
-        if (sync.length || changed.some((path) => isImplementation(path) || pathClass(path) === 'planning')) {
-          await verifyPairFreshness(sync.length ? undefined : activeOperations);
+        const remoteKinds = verifyPinnedRemote ? ['authority', 'contract'] : syncInfo.kinds;
+        await Promise.all(remoteKinds.map((kind) => verifyRemote(kind === 'authority' ? authority : contract, kind)));
+        if (syncInfo.kinds.length || changed.some((path) => isImplementation(path) || pathClass(path) === 'planning')) {
+          await verifyPairFreshness(syncInfo.kinds.length ? undefined : activeOperations);
         }
       }
     }
@@ -989,11 +1161,27 @@ export async function validateGovernance(root, { base, repository, remote = fals
   return features.size;
 }
 
+export function resolveGovernanceBase(root, env = process.env) {
+  if (env.GOVERNANCE_BASE) return env.GOVERNANCE_BASE;
+  if (env.GITHUB_EVENT_NAME !== 'push' || env.GITHUB_REF !== 'refs/heads/main' || !env.GITHUB_EVENT_PATH) {
+    return undefined;
+  }
+  const event = JSON.parse(readFileSync(env.GITHUB_EVENT_PATH, 'utf8'));
+  const head = git(root, 'rev-parse', 'HEAD').trim();
+  check(event?.ref === 'refs/heads/main' && /^[a-f0-9]{40}$/.test(event?.before ?? '') &&
+    !/^0{40}$/.test(event.before) && event?.after === head && event.before !== head,
+  'Invalid GitHub push governance event payload');
+  check(spawnSync('git', ['merge-base', '--is-ancestor', event.before, head], { cwd: root }).status === 0,
+  'GitHub push governance base must be an ancestor of HEAD');
+  return event.before;
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const count = await validateGovernance(process.cwd(), {
     repository: process.env.GITHUB_REPOSITORY,
-    base: process.env.GOVERNANCE_BASE || undefined,
+    base: resolveGovernanceBase(process.cwd(), process.env),
     remote: process.argv.includes('--remote'),
+    verifyPinnedRemote: true,
   });
   console.log(`Spec Governance PASS (${count} registered slices)`);
 }

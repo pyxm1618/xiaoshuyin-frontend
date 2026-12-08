@@ -13,11 +13,13 @@
 
 Authority 同步的 `.specify/sync-impact.json` 包含 `repository` 和 `snapshots` 对象，每个变化种类记录 `previous`、`next`（源 SHA）、精确变化 `files`、影响说明 `rationale` 和实际下游改动 `changedSpecArtifacts`。
 
-合同独立同步可刷新目标基线已经存在且登记所有权的 `apps/miniprogram/transport/contract-statuses.ts`。门禁分别使用基线与候选提交的 OpenAPI 重建整个文件，并逐字节比较两边的结果。基线包含 `tests/fe-001/generate-transport-contract.mjs` 时，从基线 Git 对象读取该生成器。旧版状态索引由 `scripts/governance-policy.mjs` 的 `renderLegacyContractStatuses(document)` 重建。
+合同独立同步可刷新目标基线已经存在且登记所有权的 `apps/miniprogram/transport/contract-statuses.ts`。门禁跳过 OpenAPI Path Item 元数据字段（`parameters`、`summary`、`description`、`servers`），仅统计与校验真实 HTTP 方法操作，分别使用基线与候选提交的 OpenAPI 重建整个文件并逐字节比较两边的结果。基线包含 `tests/fe-001/generate-transport-contract.mjs` 且未声明受控传输维护时，从基线 Git 对象读取该生成器；旧版状态索引由 `scripts/governance-policy.mjs` 的 `renderLegacyContractStatuses(document)` 重建。
 
-合同独立同步刷新索引时，可同步更新既有 `tests/fe-001/transport-contract.test.mjs` 全量断言中的 `operationCount`、`jsonCount`、`contentlessCount` 三个数字。门禁各自从基线和候选提交的 OpenAPI 计算计数，核对基线固定断言，从基线文件生成预期候选并比对整份测试文件的字节。逐响应 schema、媒体和错误状态断言仍按原逻辑执行；无计数变化时测试文件须保持原样。
+合同独立同步刷新索引时，可同步更新既有 `tests/fe-001/transport-contract.test.mjs` 全量断言中的 `operationCount`、`jsonCount`、`contentlessCount` 三个数字。无受控维护时，门禁各自从基线和候选提交的 OpenAPI 计算计数，核对基线固定断言，从基线文件生成预期候选并比对整份测试文件的字节。
 
-索引刷新 PR 范围限于官方合同快照、来源与同步影响记录、该索引、上述按实计算的测试计数，以及索引已登记所有者受到本次同步影响的现有标准规划工件。Plan 的允许与禁止路径以及已完成任务保持原有约束。续期 Audit 1 须绑定候选五份规划工件，`changedSpecArtifacts` 须列出实际改动的规划文件及续期的 `audit1.json`。同步仍执行正式来源核验、freshness 和独立审核。应在其他实现或治理 PR 中交付应用、生成器、门禁或授权记录的变更。
+当上游 OpenAPI 出现既定生成器、响应校验器或合同测试尚不支持的新结构时，可在 `.specify/sync-impact.json` 的 `snapshots.contract.maintenance` 声明受控传输层维护（`feature`、`rationale`、`files`），仅限在目标基线已登记所有权且受冻结 `plan.md` `[ALLOW]` 授权的 `apps/miniprogram/transport/` 与 `tests/fe-001/` 合同生成器/测试/类型夹具；不得更改 `plan.md` 权限、已完成任务、所有权或非传输路径。启用该通道时，门禁使用候选提交生成器再生索引，通过 TypeScript AST 提取 `contract-statuses.ts` 元数据并独立核对与 `openapi.json` 全量操作、状态、媒体及传递 schema 闭包等价；同时保全受维护测试的全部既有用例、完整 matcher/实参、模块导入与辅助函数、共享 setup、suite 包装和注册顺序。仅规范化按实更新的三项计数、只过滤合法 Path Item 元数据的等价遍历，以及向既有 schema 展开逻辑追加已支持的单 schema 递归分支；其他既有可执行断言和依赖须保持 AST 一致，不接受注释 marker、死分支或自比较替代。允许追加用例与独立 suite，但注册参数、默认参数和测试体须一并检查，不能通过解构赋值、依赖别名、原生 matcher 覆写、计算属性或间接 mock 调用替换既有依赖；无法证明值隔离时保守阻断，已知深复制仍可用于独立合成夹具。类型夹具使用 TypeScript 实际解析的 `@ts-expect-error` 及其原断言目标保全，不以注释字串计数代替，不接受 `@ts-ignore`、`@ts-nocheck` 或向既有声明新增抑制指令。
+
+索引刷新 PR 范围限于官方合同快照、来源与同步影响记录、该索引、上述按实计算的测试计数或经 `maintenance` 声明的传输层兼容性文件，以及索引已登记所有者受到本次同步影响的现有标准规划工件。Plan 的允许与禁止路径以及已完成任务保持原有约束。续期 Audit 1 须绑定候选五份规划工件，`changedSpecArtifacts` 须列出实际改动的规划文件及续期的 `audit1.json`（若除 `tasks.md` 外的规划文件有变更则须同步续期 Audit 1）。同步仍执行正式来源核验、freshness 和独立审核。应在其他实现或治理 PR 中交付非传输应用、门禁或授权记录的变更。
 
 Authority 与合同可在同一受控同步 PR 更新并刷新派生索引。两份快照须来自同一个正式上游提交，额外路径仅限本次变化的已登记上游 Authority 文件、Authority 来源清单和 Authority 下游影响记录。两类快照各自核验正式来源、变更范围与影响，并同时通过 freshness。索引、计数、规划及下游审核仍执行各自的完整门禁。
 
@@ -33,7 +35,7 @@ Authority 与合同可在同一受控同步 PR 更新并刷新派生索引。两
 
 规划 PR 在 `specs/<feature>/` 合入冻结的 `spec.md`、`plan.md`、`checklist.md`、`tasks.md`、`analyze.md` 和 Plan AI 2 的 `audit1.json`。运行工作流前显式设置 `SPECIFY_FEATURE_DIRECTORY`。工作流检查文件与治理后停在审查门，由 Plan AI 2 提供实际审核记录。通过的记录包含 `feature`、`role: "Plan AI 2"`、`decision: "PASS"`、可追溯 `evidence` 及 `artifacts`，后者将上述五个文件名映射到 UTF-8 SHA-256。另需 `semanticAssessment: {businessSemantics, rationale, evidence}`，由 Plan AI 2 对声明与实际行为进行审查；不得仅凭 Kind 字段批准免除业务 Authority。计算 tasks 摘要时仅将任务完成框规范化为 `[ ]`。实现门禁从目标基线读取准入记录，并比对实际规划内容；CI 核验版本绑定，审核人身份和判断由正式评审确认。
 
-Change Binding 的 `kind` 使用 `implementation`，若涉及共享工程文件则使用 `shared-engineering`。两类实现均需要同一冻结计划的路径允许、已先行登记的所有权和当前 Task Evidence。普通实现包括小程序 `apps/miniprogram/` 和相应测试。根目录共享工程配置为有限名单，应用构建脚本可在 `scripts/build/`，通用工程工具可在 `scripts/engineering/`。可在正常规划 PR 中登记所需共享路径，再随实现一并交付其变更。治理规则、CI 和验证入口属于治理变更，未知路径直接失败。新增路径类别经治理评审。
+Change Binding 的 `kind` 使用 `implementation`，若涉及共享工程文件则使用 `shared-engineering`；若在当前权威与合同已同步前提下仅对已有传输层合同入口进行兼容性维护，可使用 `transport-maintenance`（附 `rationale` 与仅限基线已授权传输/合同测试路径的 `files`，保持 `tasks.md` 与 `plan.md` 不变且须通过完整 AST 等价与远端 freshness 检查）。两类常规实现均需要同一冻结计划的路径允许、已先行登记的所有权和当前 Task Evidence。普通实现包括小程序 `apps/miniprogram/` 和相应测试。根目录共享工程配置为有限名单，应用构建脚本可在 `scripts/build/`，通用工程工具可在 `scripts/engineering/`。可在正常规划 PR 中登记所需共享路径，再随实现一并交付其变更。治理规则、CI 和验证入口属于治理变更，未知路径直接失败。新增路径类别经治理评审。
 
 ### 通用应用测试
 
@@ -99,4 +101,4 @@ TypeScript 从仓库根 `tsconfig.json` 执行检查。配置直接声明检查�
 
 本地 integrity 重算 pinned 字节。`authority:check --remote` / `contract:check --remote` 同时验证 pinned 来源和真实上游 Main 的相关 blob。后端内部变化若受控 blob 一致，继续为 `CURRENT`。只有已受审的局部任务能证明 operation 的响应、请求、权限、协议、错误、传递组件及实际引用的生成类型等价时，才可将合同增量判为 `CURRENT_WITH_UNRELATED_DRIFT`。无法证明等价的生成类型变化继续要求影响评估。Transport 索引和计数仍从正式来源重新生成并校验字节。纯派生更新且冻结义务未变时，在原同步 PR 记录影响和验证，沿用有效的规划与 Audit 1。
 
-远端实现准入仅在本次完成任务和全量改动均能按已冻结的审查范围绑定时，采用该任务组的 operation 及组件闭包。Audit 1 须确认该组的共享与传递依赖已完整声明，完整类型面或泛型消费纳入其实际依赖。共享工程、全量索引或泛型消费者、规划、同步、公开检查和无法证明局部范围的候选执行全量合同比较。FE-001 按其冻结 Spec 作为全量 Transport 消费者，新增 operation 或生成类型成员也须评估。Imported Authority 保持完整已引用文件的 blob 比较。实际相关漂移须完成适用的影响评估、受控同步和复核。纯治理修复的受控范围不授予业务准入。Step 4 路径沿用正式主仓 `Docs/frontend/design-system/` 与 `Docs/frontend/screens/` 的独立 Registry 准入及已批准来源。
+远端实现准入仅在本次完成任务和全量改动均能按已冻结的审查范围绑定时，采用该任务组的 operation 及组件闭包。Audit 1 须确认该组的共享与传递依赖已完整声明，完整类型面或泛型消费纳入其实际依赖。共享工程、全量索引或泛型消费者、规划、同步、公开检查和无法证明局部范围的候选执行全量合同比较。FE-001 按其冻结 Spec 作为全量 Transport 消费者，新增 operation 或生成类型成员也须评估。Imported Authority 保持完整已引用文件的 blob 比较。实际相关漂移须完成适用的影响评估、受控同步和复核。纯治理修复的受控范围不授予业务准入；在官方 `refs/heads/main` `push` 触发且未传 `GOVERNANCE_BASE` 时，如由有效 GitHub `push` 事件载荷可核实精确 `before` 基线（与 `HEAD` 绑定且为其祖先），门禁按合并前后实际差异执行同一规则与全量远端源完整性校验，使纯治理合并后 `main` 不致因上游待同步漂移而阻断，而同步/规划/实现合并后仍强制要求 freshness 通过；未提供 `push` 基线与事件上下文的独立 `--remote` 运行继续执行全量 freshness。Step 4 路径沿用正式主仓 `Docs/frontend/design-system/` 与 `Docs/frontend/screens/` 的独立 Registry 准入及已批准来源。
