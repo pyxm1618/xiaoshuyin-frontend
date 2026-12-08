@@ -326,3 +326,61 @@ Specify / Clarify：FR-001–FR-007、AC-01–AC-09 的原验收义务保持，�
 既有 `getCaregiverActionPlanVersion` 的 200 与确认 200 共同采用 `CaregiverPlanVersion`。指定版本读取保留原必填字段并增加可选 `feasibility`，同时扩展 `status`、计划及干预回执的 `reviewState`，允许返回当前确认和跟进事实。读路径、方法和错误响应继续沿用。草案提议的响应形状与 #332 手机约定并列读取的完整合同均保持一致。
 
 FE-001 通用 Transport 覆盖 65 路径、66 操作、364 个 JSON 响应与 1 个无正文响应。FE-007 负责真实照护者答复、精确版本回读、确认和权限的产品联验。生效任务、实际触达、目标环境与微信设备仍依各自的合同和实际取证。
+
+## 2026-12-08 正式同源同步与 FE-001 接口兼容性影响
+
+> 以下是 `80db608d` 候选的历史中间事实，原续审未完成签发；当前来源、数量及 GET 导出状态以本文末尾“最新正式来源收敛”节为准。保留该候选及原始证据，不将其当作当前 Audit 1。
+
+前端基线为 `5761e8fdaa0a4e57d98fa31c06afde7c6b48f65e`（#53 合入；该 Main 的 CI `47957332729` 六项成功，仅证明基线）。本次两份来源清单均绑定正式后端 `80db608d21cdccf82fec1abb6a22dc4a94a49525`，不采用旧预览或模拟规划／审核。复核时实际后端 Main 已推进至 `6066948d8c179f715458d9f65cbc1755e08e4869`（#371），全部九份 Authority 与两份生成合同的完整 blob 仍与正式同源 `80db608d` 一致。依既有 Freshness 规则记录无关主线漂移，不手改官方镜像或扩大同步范围。
+
+- `packages/generated/openapi.json`：Git blob `f4ecb63090e769f6a8240f928220e0194c7d6be2`；SHA-256 `709f461c94e7cd548812e50e9e169b070c63cb76567ee8c648e1957e4766ba19`。
+- `packages/generated/openapi.d.ts`：Git blob `863671181704f9602a711bab5754615a5dc93d69`；SHA-256 `07bbfd12cb49aef10802ec3fdf3f1618835fe3f1590b5affcd1b4f67451a0d45`。
+- [正式生成合同](https://github.com/pyxm1618/xiaoshuyin/blob/80db608d21cdccf82fec1abb6a22dc4a94a49525/packages/generated/openapi.json)与来源清单共同确定本轮输入；OpenAPI `3.1.0`、`info.version: 0.1.0-plan` 保持。
+
+### 新增的通用合同生成依赖
+
+[CONTRACT] GET /api/v1/cases/{id}/tasks
+[CONTRACT] POST /api/v1/cases/{id}/checkins
+[CONTRACT] GET /api/v1/cases/{id}/followups
+[CONTRACT] GET /api/v1/cases/{id}/reviews
+[CONTRACT] POST /api/v1/cases/{id}/reviews
+
+| Operation ID | 成功 JSON 合同 | 必填输入 |
+| --- | --- | --- |
+| `listCaregiverPlanTasks` | 200 `CaregiverExecutionTaskCollection` | 路径级 `id`；query `planVersionId` |
+| `recordCaregiverPlanCheckin` | 201 `CaregiverCheckinReceipt` | 路径级 `id`；`If-Match`、`Idempotency-Key`；JSON `CaregiverCheckinRequest` |
+| `listCaregiverPlanFollowups` | 200 `CaregiverExecutionFollowupCollection` | 路径级 `id`；query `planVersionId` |
+| `listCaregiverPlanReviews` | 200 `CaregiverReviewCollection` | 路径级 `id`；query `planVersionId` |
+| `mutateCaregiverPlanReview` | 200 `CaregiverReviewOpenView` | 路径级 `id`；`If-Match`、`Idempotency-Key`；JSON `CaregiverOpenReviewRequest` |
+
+五项均声明 bearer 认证及 401／404／409／422／500 JSON 错误。三个 GET 没有请求体，两个 POST 的 JSON 请求体必填。成功响应声明 ETag 与 `Cache-Control: no-store`；本轮不扩展 Adapter 的响应头暴露边界。完整请求、响应、参数、安全、servers 和传递引用进入 FE-001 的全量依赖，不以局部任务范围缩减 Freshness。
+
+相对基线，无旧操作或组件删除、改写，既有 66 项操作的完整依赖及全局安全／servers 保持。新增四条路径、五项操作，累计 69 路径、71 操作、394 个 JSON 响应和唯一无正文的 logout 204。受控传输维护只承接合法 Path Item 元数据过滤及当前响应的 `number`／`contains`：数值须有限，数组须有符合子 schema 的成员，并继续满足原 items、长度与其他约束。保留原媒体、空正文、错误、类型及完整闭包断言；新增合成回归与路径级参数／必填 query 类型正负例，不另建 DTO、业务规则或测试平台。
+
+### Authority 影响与未授予能力
+
+唯一变化的 imported 文件为 `Docs/V1技术设计.md`，Git blob 从 `f84ed89710bf040500f520e5b6e82362c2cd5a26` 到 `669230cca52262ed88f9442dadd8ef8f6539077d`（新 SHA-256 `ac12004f9dbecb8911b0d300532eb5d7baa27ec744e750e8d67e04551afa9551`）。§28.3 新增 12 行，说明 FE-003 回访与 FE-006 当前 Goal 的有限只读边界。FE-001 已登记的六个技术选择器、§18.4、工程边界和冻结 Step 1–3 不变；仍按整个已引用文件同步并评估基线唯一相关 Spec。
+
+文档中的 return-summary 与 goals/current 两个 GET 尚未在本轮生成合同导出，不能列为已有 operation 或自行实现替代接口。真实来源、当前授权和动作资格仍由后端拥有。任务／打卡、机械 Open 与随访读取只增加通用传输依赖，不证明现实行动完成、正式专业复盘结论、实际联系／投递、目标环境或发布资格；FE-009、FE-013、FE-014 及 FE-003／FE-006 继续在各自批准范围取证。
+
+FR-001–FR-007、AC-01–AC-09、Plan、Checklist、全部任务定义／完成框和 Ownership 保持原字节。本次仅补录真实同步依赖与影响，ENGINEERING／Business Semantics NONE／Phase NOT APPLICABLE／Step 4 NONE 继续成立，不重规划或新增任务。现有 T023 外部真实切网义务及历史台账不由本次工程回归改写。最终候选的正式 remote 检查、Exact Head CI、独立 Audit 2 与 Owner 合并决定仍由后续交付取得，不在此宣称通过。
+
+## 2026-12-08 最新正式来源收敛（54f622e9）
+
+同一受控修复 PR 继续以前端 `5761e8fdaa0a4e57d98fa31c06afde7c6b48f65e` 为准确基线。两份来源清单现均绑定后端 Main `54f622e990cd63152ea96d20bece05cc4da279c6`（#378）；独立 Plan AI 2 通过 GitHub 只读 commit→tree→blob 及正式 preview／当前文件字节核对全部九份 Authority 和两份生成合同。不得继续把 `80db608d` 或旧远端结果作为最新全量合同准入。
+
+- `packages/generated/openapi.json`：Git blob `4c3261703115c8f2d5c42a8673c5f05fcb4612cc`，SHA-256 `8b52aa522d7aa736b26f5f3f2886499191cd05bbd9838fd3202fdeb0f8da6d02`。
+- `packages/generated/openapi.d.ts`：Git blob `981f7d5e7283ccde926bea35761a4568ce882b12`，SHA-256 `9b8cd2fdf57a513d4b8af1b68262f65f1af86ac06bd118fec66eb4f1fa45e612`。
+- [当前正式生成合同](https://github.com/pyxm1618/xiaoshuyin/blob/54f622e990cd63152ea96d20bece05cc4da279c6/packages/generated/openapi.json)保持 OpenAPI `3.1.0`、`info.version: 0.1.0-plan`。
+
+[CONTRACT] GET /api/v1/cases/{id}/goals/current
+
+`getCurrentGoal` 使用 bearer 及必填 `CaseId` 路径参数 `id`，无请求体、query、header 或 cookie 参数；声明 200／401／404／409／422／500，全部为 JSON。200 使用新增的严格独立 `CurrentGoalResponse`，必有 `caseId`、`caseVersion`、`currentFormulation`、`goal`、`save`、`confirm`。当前 F 与 Goal 所绑定 F 分开，Goal 的 `ABSENT`、`MASKED`、`PRESENT` 及 SAVE／CONFIRM 的 `ALLOWED`、`BLOCKED`、`UNKNOWN` 均是服务端投影，不是客户端资格判断；后续写命令仍由原 owner 独立重验。
+
+相对 `80db608d`，仅新增此 GET、`CurrentGoalResponse` 及六个响应，原 71 项操作的完整请求／响应／参数／权限／servers／传递组件保持；原组件和生成操作类型保持。相对前端基线，累计新增五条路径、六项操作、30 个 schema 和一个 `CaseVersion` 参数，无旧操作或组件改写／删除。全量 Transport 现覆盖 70 路径、72 操作、400 JSON 响应及唯一 logout 204 空响应；派生响应 schema 从历史 525 增至 575，新增 50 项全部属于新 GET 的真实闭包。全量依赖为 142 个本地引用，其中响应引用 94 个；不缩成局部任务检查。
+
+九份 Authority 与前候选完整字节一致，唯一相对基线的变化仍为 V1 技术设计 §28.3 的 12 行，整文件 tuple 和 `authorityImpact` 不变。上节“两项 GET 均未导出”只适用于旧候选：`goals/current` 现在真实导出；`return-summary` 仍未导出，不能伪造 operation、替代 API 或据此开放 FE-003。Authority 同步记录中的文档 GET 不单独构成导出证明，以真实合同分别判定。
+
+本次维护仍只使用冻结权限内的五份生成器／解码器／合同测试／类型夹具及派生索引，除按实刷新 72／400 计数外兼容实现未再改变。保全既有断言与依赖，继承 `number` 有限数／const、`contains` 至少一项、items／长度及未知关键字拒绝的正负例。只同步通用工程传输，不实现 Goal 读取页面、业务命令、授权／资格／专业判断；FR 7／7、AC 9／9、ENGINEERING／NONE／NOT APPLICABLE／Step 4 NONE 与原 Plan、Checklist、Tasks、Ownership 继续适用。
+
+新独立 Plan AI 2 的真实身份、继承范围、增量判断和候选五工件绑定见本次 `audit1.json` 与仓库外 `evidence/plan-ai2-final-20261208-dab15410e/`。原会话及 `no_capacity`、模拟、未签发记录均不作 PASS。Tasks 的既有 24 个勾选与索引 23／24、T023 DEFERRED 差异保留，不重判历史切网验收。正式 remote、最终 Exact Head CI、全新独立 Audit 2 和 Owner 合并决定仍是后续门槛。

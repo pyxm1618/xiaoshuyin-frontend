@@ -1,6 +1,6 @@
 import { operationResponses, responseSchemas } from './contract-statuses';
 
-type SchemaType = 'object' | 'array' | 'string' | 'integer' | 'boolean' | 'null';
+type SchemaType = 'object' | 'array' | 'string' | 'integer' | 'number' | 'boolean' | 'null';
 type Scalar = string | number | boolean | null;
 
 // Child schemas are indices into the deduplicated metadata generated from OpenAPI.
@@ -19,6 +19,7 @@ export interface ResponseSchema {
   readonly minimum?: number;
   readonly maximum?: number;
   readonly items?: number;
+  readonly contains?: number;
   readonly minItems?: number;
   readonly maxItems?: number;
   readonly uniqueItems?: boolean;
@@ -87,6 +88,7 @@ function matchesType(value: unknown, type: SchemaType): boolean {
   if (type === 'object') return isObject(value);
   if (type === 'array') return Array.isArray(value);
   if (type === 'integer') return Number.isInteger(value);
+  if (type === 'number') return typeof value === 'number' && Number.isFinite(value);
   if (type === 'null') return value === null;
   return typeof value === type;
 }
@@ -113,7 +115,8 @@ function equalJson(first: unknown, second: unknown): boolean {
 
 function matchesArray(value: readonly unknown[], schema: ResponseSchema): boolean {
   if (value.length < (schema.minItems ?? 0) || value.length > (schema.maxItems ?? Infinity)) return false;
-  const { items, uniqueItems } = schema;
+  const { items, uniqueItems, contains } = schema;
+  if (contains !== undefined && !value.some((item) => matchesSchema(item, contains))) return false;
   return value.every((item, index) => (items === undefined || matchesSchema(item, items))
     && (!uniqueItems || value.slice(0, index).every((previous) => !equalJson(previous, item))));
 }
@@ -143,7 +146,7 @@ function matchesSchema(value: unknown, schemaIndex: number | undefined): boolean
   if (schema.allOf && !schema.allOf.every((branch) => matchesSchema(value, branch))) return false;
   if (schema.oneOf && schema.oneOf.filter((branch) => matchesSchema(value, branch)).length !== 1) return false;
   if (typeof value === 'string') return matchesString(value, schema);
-  if (typeof value === 'number') return value >= (schema.minimum ?? -Infinity) && value <= (schema.maximum ?? Infinity);
+  if (typeof value === 'number') return Number.isFinite(value) && value >= (schema.minimum ?? -Infinity) && value <= (schema.maximum ?? Infinity);
   if (Array.isArray(value)) return matchesArray(value, schema);
   if (isObject(value)) return matchesObject(value, schema);
   return true;

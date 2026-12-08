@@ -2,18 +2,18 @@
   "feature": "001-fe-wechat-runtime-transport",
   "role": "Plan AI 2",
   "decision": "PASS",
-  "evidence": "2026-12-02，独立 Plan AI 2 审查 Developer 提交 0a9824ece40685ed74d6d84c1117a52a97afd1f9。前端正式基线 3094666b02e867ab5fd4c5b454e73e2c947ac903，#50 前一候选 bdfef7315e6b655de1a2e569b3292451bb992bb5，后端 #333 正式主线 d49697143a4e5104e5998a5e486fbca4faa2ef1e。GitHub 官方 JSON 和 TypeScript 原始字节分别一致，blob 为 9a51761fbe6693edc422c66b29b9cbd274cb669a 和 359fadd598ef6fde25c65c20782e010f07b94bb8，SHA-256 为 26e5452a98be512905b73c2e041d6da5bf64c3ff8730ff60bd752708d4732143 和 1e146ef695b96e4a902a458790e0598e51450f9d36548dfb7ee0654a04d242ea。认证命令核对九份 Authority 和两份 Contract 均 CURRENT。相对 FE main 共新增三条操作，63 个既有操作中 62 项与传递组件一致；相对前一候选新增两条照护写入，64 个既有操作中 63 项与传递组件一致。#332 并列读取及五项引用保持。唯一修改的既有操作是 getCaregiverActionPlanVersion 的 200。基线生成器重建三个索引均逐字节相同，派生 schema 431→441→454，当前覆盖 65 路径、66 项操作、364 个 JSON 及 1 个无正文响应。锁定 Node 26.13.0 和 Bun 1.4.4，定向合同测试 35/35。冻结 Plan、Checklist、全部 Tasks、所有权与历史验收证据保持原字节，五份规划按实算摘要绑定。",
+  "evidence": "2026-12-08，新加入且未开发本修复的独立 Plan AI 2（GPT 6.1 SOL，真实会话 ses_dab15410effelO3I4FXaD0L2Mf）续审唯一受控 FE-001 合同兼容修复 PR，准确前端 base/读取时 checkout Head 为 5761e8fdaa0a4e57d98fa31c06afde7c6b48f65e，候选尚未提交。独立 GitHub GET 的正式后端 Main/pin 均为 54f622e990cd63152ea96d20bece05cc4da279c6；commit→tree→blob、正式 preview 与九份 Authority/两份生成合同 bytes/hash/manifest 一致。逐份重算继承 handoff、三次原独立会话的身份、报告、脚本、成功/失败日志、实现转移证明和旧应用记录；no_capacity、模拟及未签发 identity 均不作 PASS。旧 66 项及前候选 71 项完整操作、参数、安全、servers、传递组件和全局字段保持；原维护实现及完整测试/类型 AST 按未变摘要和只刷新计数的整份字节等价继承。只对最新 getCurrentGoal/CurrentGoalResponse 补独立 TypeScript 5.9.3 AST、六个响应及50个新增metadata schema闭包核验，旧395响应槽/525 schema语义保持，再生索引字节相同。当前70路径、72操作、400 JSON、logout 204唯一空响应、575 schema、142全部/94响应引用；Spec的72项唯一声明与合同一致。goals/current已导出，return-summary仍缺合同，不补造API。父执行者最新typecheck退出0和7文件158/158应用运行的全部72输入与日志已核验，本角色未重跑完整套件、真机或CI。外部首次两个计数定位读证失败保留，修正后实际命令退出0，标准未降低。独立报告 ../evidence/plan-ai2-final-20261208-dab15410e/audit1-report.md，SHA-256 edbf16388e3c691e712e78ef9a6269bf00e395a03ed38bfcc38bc79a467eea58；input-verification.json SHA 402aa1aa59547cd04c750439d1f7afbbc8f6e168d868fb0da10023d18e46b0b2，increment-verification.json SHA d14604afff9c68f89bfbe10ef24a691270a8fbd2f3eb4723ce9192a5bb9cd563，prebind-verification.json SHA 33a41069261d3ae64b191a11740978a179d270a94c68fce968792b40b8a1d4ed。当前受控范围无未关闭finding，独立Audit 1续签PASS；不是Audit 2或MERGE SAFE。最终正式remote、Exact Head CI、全新独立Audit 2、适用讨论解决和Owner合并仍待。原审计基线副本及全部历史证据保留。",
   "artifacts": {
-    "spec.md": "0f690aad075a054955b1bed9219aa0b1812712f2fd447303785097aaefecdac1",
+    "spec.md": "26852511650356fd906cbc86bea370711a47a45127a36d81002dd1d81a8c3612",
     "plan.md": "a65b1fda93413b43bb54670eeb9301a950820610f57a4e30e7b860be8a0db8f0",
     "checklist.md": "a4c8c6b09bcc697e582eead2de3a70408f61322d97e5d88c1571b352aa548249",
     "tasks.md": "b00aed227a3967fe5a96bf7972f02d564d39ee783607c2444dfc1a7d077bf5ac",
-    "analyze.md": "82afb69ef0a22ff6611482b7176fb4f577e9e4b7f9918943b49b8c7422b721a1"
+    "analyze.md": "375b043d456ede42e4527d326edf16439ebdda3c501be2cd4388688927fe4c86"
   },
-  "authorityImpact": "09e54f326cb34929b836b8d517835afd6af8a237ff8afe253318a20aae994ade",
+  "authorityImpact": "6b2a0fee9527308faf2fc7a3e9c969e049eda2f5556a99774f19c00ce1cf2c6e",
   "semanticAssessment": {
     "businessSemantics": "NONE",
-    "rationale": "FE-001 累计镜像正式合同并重建原通用索引。#333 两个 POST 均带 Bearer、If-Match、Idempotency-Key 和明确版本及内容哈希。指定计划版本 GET 保留旧路径、参数、授权和错误分支，200 共享 CaregiverPlanVersion，涵盖扩展状态、可选可行性及各自可空的确认与跟进对象。旧严格解码器需与部署合同同步。#332 的独立并列读取继续消费服务端受众范围与执行结果。",
-    "evidence": "原始字节、全量操作与闭包、三代基线生成输出、定向 Transport、旧验收记录与冻结范围均已核验。FE-007 负责服务端版本、可行性、确认和权限的实际联验。已知 ID 读取不提供当前或历史搜索，跟进对象不证明实际投递。FE-012、FE-009、FE-013、FE-014 的业务证据、适用 Step 4、目标环境、真机、正式 CI 和独立 Audit 2 保持各自流程。"
+    "rationale": "实际改动仅正式同源镜像、已有通用严格传输的Path Item/number/contains兼容性及合成回归和派生索引；最新Goal GET只增加生成依赖，不发起业务调用、建设页面、建立领域状态机、复制客户端授权/资格或作专业判断。CurrentGoalResponse及SAVE/CONFIRM readiness均为服务端投影，后续写由原owner独立重验。ENGINEERING、Business Semantics NONE、Phase NOT APPLICABLE、Step 4 NONE与FR 7/7、AC 9/9及既有冻结任务范围成立。",
+    "evidence": "本会话独立报告与input/increment/prebind核验绑定当前正式源及准确五工件；Plan、Checklist、Tasks、Ownership、工程批准和保护输入未改。Tasks只在摘要规范化任务完成框，原字节/24勾选及索引23/24、T023 DEFERRED差异保留，不重判历史切网。goals/current当前导出不证明业务、权限、真实环境或发布验收；return-summary仍无合同。FE-003/FE-006、FE-009、FE-013、FE-014及其他消费Slice的专业、业务、目标设备、法律和发布证据分别承担。正式remote、最终Exact Head CI、全新独立Audit 2和Owner合并不由本PASS替代。"
   }
 }

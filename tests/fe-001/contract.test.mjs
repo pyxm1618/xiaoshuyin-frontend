@@ -392,8 +392,9 @@ describe('generated response metadata', () => {
     const document = readJson(join(root, 'packages/generated/openapi.json'));
     expect(Object.keys(operationResponses)).toEqual(Object.keys(document.paths));
     for (const [path, operations] of Object.entries(document.paths)) {
-      expect(Object.keys(operationResponses[path])).toEqual(Object.keys(operations));
-      for (const [method, operation] of Object.entries(operations)) {
+      const methodsOnly = Object.entries(operations).filter(([key]) => !['parameters', 'summary', 'description', 'servers'].includes(key));
+      expect(Object.keys(operationResponses[path])).toEqual(methodsOnly.map(([key]) => key));
+      for (const [method, operation] of methodsOnly) {
         const statuses = operationResponses[path][method];
         expect(Object.keys(statuses)).toEqual(Object.keys(operation.responses));
         for (const [status, response] of Object.entries(operation.responses)) {

@@ -1,26 +1,20 @@
 {
   "repository": "pyxm1618/xiaoshuyin-frontend",
-  "base": "73d71b9655ba6f17a22d1eac072cb456d3d3244e",
+  "base": "5761e8fdaa0a4e57d98fa31c06afde7c6b48f65e",
   "authority": [
     [
-      "Docs/V1产品需求.md",
-      "379cb8cfb377924cd21ccfe55baa5aecdf207f5e",
-      "139cbe39153fcc5303b46a9d0f2b77e37a547030"
-    ],
-    [
       "Docs/V1技术设计.md",
-      "2885694c1833c9643797c0947a1b7e581ae2fb05",
-      "f84ed89710bf040500f520e5b6e82362c2cd5a26"
+      "f84ed89710bf040500f520e5b6e82362c2cd5a26",
+      "669230cca52262ed88f9442dadd8ef8f6539077d"
     ]
   ],
   "specs": {
     "specs/001-fe-wechat-runtime-transport/spec.md": {
       "disposition": "converged",
-      "rationale": "同源镜像产品文档的邀请生命周期、INSUFFICIENT 恢复及情绪调节 1，以及技术文档 §12.3B.3 的情绪调节 1 执行边界。FE-001 是基线中唯一引用受变更 Authority 文件的 Spec，仅引用 V1-TECHNICAL。其引用选择器及 §18.4 保持原义。同步收敛通用合同引用及验证记录。相关业务流程由消费切片独立评估。",
-      "evidence": "2026-12-01 独立 Plan AI 2（GPT-6.2-Sol / Medium）对 6ce362fdc3241b2e96b8cf5a85573ba844f5efac 的五份冻结规划及源快照审计 PASS。独立核对上游实际 9 份 Authority、2 份生成合同，基线引用与 §18.4 保持，正式 OpenAPI、生成类型与 Spec operation 对齐，派生索引字节一致，定向 Transport 35 项与 TypeScript 通过。台账 23 完成、T023 待验、拒绝和未知均为 0。",
+      "rationale": "两份来源同源正式后端54f622e990cd63152ea96d20bece05cc4da279c6。九份Authority与原80db608d候选完整字节一致；相对准确前端base仅V1技术设计§28.3增加FE-003回访和FE-006当前Goal有限只读边界12行。按基线Registry及全部基线Spec对整个引用文件推导，受影响集合仅FE-001，其六个技术选择器、§18.4、工程边界和冻结Step 1–3保持。Spec/Analyze收敛当前真实合同、增量闭包及goals/current已导出/return-summary未导出的事实；既有T015/T016承接全量通用类型/响应义务，未扩大业务、任务或权限，因此Plan/Checklist/Tasks及所有权继续按原字节适用。续期Audit 1重新绑定五工件与本准确Authority tuple。",
+      "evidence": "2026-12-08，新加入且未开发本修复的独立Plan AI 2（GPT 6.1 SOL，真实会话ses_dab15410effelO3I4FXaD0L2Mf）独立续审PASS。GitHub正式commit→tree→blob与9 Authority/2合同preview及当前bytes/hash/manifest逐项一致；旧66及前候选71完整合同和组件保持，最新GET六响应/50新增metadata schema的AST及闭包补验通过，72条Spec声明精确覆盖，575 schema索引再生字节一致。继承原完整AST和合成正负例前重算身份/输入/脚本/日志，失败、no_capacity、模拟和未签发identity不作PASS。父执行者最新typecheck与7文件158/158应用实测的72输入及日志已独立核验，不声称重跑、真机或CI。独立报告../evidence/plan-ai2-final-20261208-dab15410e/audit1-report.md SHA-256 edbf16388e3c691e712e78ef9a6269bf00e395a03ed38bfcc38bc79a467eea58；input-verification.json SHA 402aa1aa59547cd04c750439d1f7afbbc8f6e168d868fb0da10023d18e46b0b2，increment-verification.json SHA d14604afff9c68f89bfbe10ef24a691270a8fbd2f3eb4723ce9192a5bb9cd563，prebind-verification.json SHA 33a41069261d3ae64b191a11740978a179d270a94c68fce968792b40b8a1d4ed。准确authorityImpact为6b2a0fee9527308faf2fc7a3e9c969e049eda2f5556a99774f19c00ce1cf2c6e。既有24任务勾选/索引23/24及T023记述差异原样保留。最终正式remote、Exact Head CI、全新独立Audit 2、适用讨论解决和Owner合并仍待，本记录不是MERGE SAFE。",
       "changedArtifacts": [
         "specs/001-fe-wechat-runtime-transport/analyze.md",
-        "specs/001-fe-wechat-runtime-transport/plan.md",
         "specs/001-fe-wechat-runtime-transport/spec.md"
       ]
     }
