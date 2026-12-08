@@ -10,7 +10,6 @@
       "rationale": "从同一正式后端 Main 镜像 V1 技术设计 §28.3 的 FE-003 Case 回访和 FE-006 当前 Goal 有限只读边界；其余八份已导入 Authority blob 不变。FE-001 既有工程选择器、§18.4、FR/AC 和冻结体验义务不变，按整个已引用文件同步并更新唯一相关 FE-001 的合同依赖分析与独立 Audit 1。新增文档 GET 不当作本次生成合同已公开或已实现的能力。",
       "changedSpecArtifacts": [
         "specs/001-fe-wechat-runtime-transport/analyze.md",
-        "specs/001-fe-wechat-runtime-transport/audit1.json",
         "specs/001-fe-wechat-runtime-transport/spec.md"
       ]
     },
