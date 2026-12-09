@@ -24,4 +24,18 @@ async function pathParametersOnNonParameterizedOperation(): Promise<void> {
 void supportedParameterizedPath;
 void missingPathParameters;
 void wrongPathParameterName;
+async function pathLevelParametersAndQueryContract(): Promise<void> {
+  await transport.request('/api/v1/cases/{id}/tasks', 'get', {
+    pathParams: { id: 'case-id' },
+    query: { planVersionId: 'plan-id' },
+  });
+  await transport.request('/api/v1/cases/{id}/reviews', 'get', {
+    pathParams: { id: 'case-id' },
+    query: { planVersionId: 'plan-id' },
+  });
+  // @ts-expect-error /api/v1/cases/{id}/tasks requires path-level pathParams and query
+  await transport.request('/api/v1/cases/{id}/tasks', 'get', { pathParams: { id: 'case-id' } });
+}
+
 void pathParametersOnNonParameterizedOperation;
+void pathLevelParametersAndQueryContract;

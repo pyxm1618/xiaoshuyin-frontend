@@ -4,13 +4,14 @@ import { pathToFileURL } from 'node:url';
 const contractSource = new URL('../../packages/generated/openapi.json', import.meta.url);
 const metadataDestination = new URL('../../apps/miniprogram/transport/contract-statuses.ts', import.meta.url);
 const methods = new Set(['get', 'post', 'patch', 'put', 'delete', 'head', 'options']);
-const types = new Set(['object', 'array', 'string', 'integer', 'boolean', 'null']);
+const pathItemMetadata = new Set(['parameters', 'summary', 'description', 'servers']);
+const types = new Set(['object', 'array', 'string', 'integer', 'number', 'boolean', 'null']);
 const scalarKeywords = new Set([
   'type', 'format', 'pattern', 'nullable', 'enum', 'const', 'required',
   'minLength', 'maxLength', 'minimum', 'maximum', 'minItems', 'maxItems',
   'minProperties', 'uniqueItems',
 ]);
-const schemaKeywords = new Set(['items', 'propertyNames']);
+const schemaKeywords = new Set(['items', 'propertyNames', 'contains']);
 const unionKeywords = new Set(['anyOf', 'allOf', 'oneOf']);
 
 export function generateTransportContract(document) {
@@ -76,6 +77,7 @@ export function generateTransportContract(document) {
   for (const [path, item] of Object.entries(document.paths)) {
     responses[path] = {};
     for (const [method, operation] of Object.entries(item)) {
+      if (pathItemMetadata.has(method)) continue;
       if (!methods.has(method)) throw new Error(`Unsupported path item: ${path} ${method}`);
       const statuses = {};
       responses[path][method] = statuses;

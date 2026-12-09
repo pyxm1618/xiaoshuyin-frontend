@@ -192,3 +192,86 @@ FE-012 取得有权受众的执行版与开放修订并列投影，实际合法�
 新 POST 使用同一计划版本 ID 路径参数、bearer、`If-Match` 与 `Idempotency-Key`，请求体都带 `version`、`contentHash`。均声明 200／401／404／409／422／500 JSON，409 覆盖当前权限、精确版本或可行性冲突。旧草案提议及干预选择的操作和闭包一致。
 
 正式基线 → #332 → #333 的通用 Transport 覆盖是路径 62 → 63 → 65、操作 63 → 64 → 66、JSON 响应槽 345 → 352 → 364、派生 schema 431 → 441 → 454。唯一空响应槽为 logout 204。同步只重建原通用索引并按实更新全量计数，增加业务实现、页面、设备及目标环境验收义务为零。FE-007 的真实隔离联验继续独立取证。冻结 Plan、Checklist、Tasks、原任务和证据继续适用，规划工件交独立 Plan AI 2 续期 Audit 1。
+
+## 2026-12-08 正式同源同步独立影响续审
+
+> 本节保留会话 `ses_dacafe759ffe3U5HXimkOyH1Iy` 的历史分析原文；其因容量错误未交付签发，后续 `ses_dac7e621dffe7fNRDWbOYvwSET` 也只完成 identity 核验。文末“最新正式来源独立 Audit 1 收敛”才是当前复核；本节关于签发的文字是当时拟办事项，不代表已完成。
+
+### 依据、身份与继承边界
+
+本轮为新的独立 Plan AI 2（GPT 6.1 SOL，会话 `ses_dacafe759ffe3U5HXimkOyH1Iy`），仅续审 Owner 授权第二 PR 的 FE-001 接口兼容性与正式同源同步。前端基线和读取时 checkout Head 均为 `5761e8fdaa0a4e57d98fa31c06afde7c6b48f65e`，不是尚不存在的交付提交。GitHub #53 已合入，该基线 Main CI `47957332729` 六项成功；不重复其治理或模拟审核，不借既有工程批准扩大权限。
+
+前次 Plan AI 2 会话 `ses_dacc22a81ffe0P5CHEdPxuC38U` 因 `no_capacity` 结束，无审核结论。其 context、Authority／Contract diff、正式来源核验、脚本和日志逐份重算摘要，并核对 176 项工作树文本输入完全未变后继承事实。旧 SYNTHETIC 与容量错误均不作 PASS。六份已转移实现／测试／索引的当前 SHA 与实际应用输入一致；旧候选 Git 对象在本 checkout 不可读，未访问原工作区或虚称重读其字节，而由可转移摘要、当前输入与本轮独立完整检查判断适用性。
+
+已读适用宪法、四份上位文档、冻结 Step 1–3 边界、三份前端工程规范和 FE-001 规划。未变部分以完整字节／blob 及冻结审核身份继承，不重开规划。显式选定现有 feature 后只读 prerequisites 通过；未创建 feature 状态或重生成 Plan／Checklist／Tasks。
+
+### 正式来源与 Authority 传播
+
+两份来源清单保持正式同源 `80db608d21cdccf82fec1abb6a22dc4a94a49525`。前次 GitHub commit→tree→blob→raw/hash 与本轮预览／工作树逐字节比较相符。本轮实际后端 Main 为 `6066948d8c179f715458d9f65cbc1755e08e4869`，tree 为 `1db43666ee0ceda791b923491584fcf3979af64f`；#371 只有无关工程变化，九份 Authority 与两份生成合同的完整 blob 均未漂移。保留授权的正式 `80db608d`，不改镜像或以旧合同绕过相关漂移。
+
+唯一 Authority 增量为 V1 技术设计 §28.3 的 12 个新增行，整份文件的 before／after tuple 为 `f84ed89710bf040500f520e5b6e82362c2cd5a26` → `669230cca52262ed88f9442dadd8ef8f6539077d`，完整 SHA-256 为 `4043f7407efd7b11fc3de9611a22d6f65b0fbb780eafddcadbeb67434e230041` → `ac12004f9dbecb8911b0d300532eb5d7baa27ec744e750e8d67e04551afa9551`。基线 Registry 与全部基线 Spec 引用推导的受影响集合只有 FE-001；其六个 V1-TECHNICAL 选择器、§18.4、前端工程规则及冻结体验未变。下游收敛只追加 Spec 和本分析，Plan／Checklist／Tasks／Ownership 继续适用。`authorityImpact` 按准确 base 与该唯一文件 tuple 的 `JSON.stringify({base, authority})` 重算为 `6b2a0fee9527308faf2fc7a3e9c969e049eda2f5556a99774f19c00ce1cf2c6e`。
+
+return-summary 与 goals/current 两个文档 GET 不在当前生成 JSON／TypeScript，未补造 operation 或资格。其冻结 DTO、源矩阵、授权与真实发布依赖由原业务工作线承担；本轮不将这些依赖变成 FE-001 新任务。
+
+### 全量合同与既有覆盖
+
+完整比较旧 66 项操作的请求、响应、媒体、参数、Path Item 元数据、安全、servers 与所有传递引用，逐项相同；全部旧 components 和非 paths／components 的顶层字段相同，无删除。新增 29 个 schema 和一个 `CaseVersion` 参数；四条路径中的五项 operation 已在 Spec 末尾逐行追加，不取假局部范围。
+
+| 覆盖 | 基线 | 当前正式输入 |
+| --- | ---: | ---: |
+| 路径／操作 | 65／66 | 69／71 |
+| JSON／无正文响应 | 364／1 | 394／1 |
+| 派生响应 schema | 454 | 525 |
+
+独立 TypeScript AST 核对 71 个 JSON→generated TypeScript 的 method／path／operationId、响应状态与媒体、必填请求体和路径级／操作级合并参数的名称及必填性；保全旧 66 个生成操作类型及全部旧组件声明。71 项完整依赖表覆盖 141 个本地传递引用，其中响应引用 93 个，安全方案另逐操作核对。两代 Transport 元数据均与各自正式 JSON 的全部响应闭包等价，当前候选生成器再生索引逐字节相同。
+
+合法 Path Item 元数据仅过滤 parameters／summary／description／servers。`number` 生成与有限数值判定、`contains` 子 schema 递归及至少一个成员匹配维持原 fail-closed；原 items、长度、组合、媒体、空正文和错误体语义不减。原测试完整 matcher／实参、导入、辅助函数、共享 setup、suite 包装和注册顺序，以及编译器实际识别的原类型负例目标经未变 #53 policy 的最小只读 AST 检查保全。新增合成用例与必填 query 类型反例只验证工程合同，不充当专业答案。
+
+FR 7／7、AC 9／9 与既有 T015／T016 的通用类型／响应覆盖保持；新合同不需要改变任务或权限。冻结 `tasks.md` 的 24 行均勾选，而规格索引仍记 23／24、T023 DEFERRED，这是既有记述差异。本次保留两者原字节，不重判历史状态或将任一旧记录／自动化结果当成本轮真机切网 PASS。
+
+### 实际验证与结论范围
+
+核验继承当前候选的 `bun run typecheck`（退出 0，log SHA-256 `d64604b27931d41654ab5a29e766844ffd5d783dccdd8ece436df5164d478990`）和 `bun run test:app`（7 文件、158／158，退出 0，log SHA-256 `018879bf79342c6010c112fb731c29acdab73d944d049f183751711fb2db1f24`）。两份记录的全部实际输入与当前候选相同，运行前后无变化；它们不是本角色重跑、未来 commit、正式 CI 或设备证据。本轮仅补做完整来源／依赖比较和最小 AST／再生检查，未重复全套治理或模拟。
+
+详细证据位于仓库外 `evidence/plan-ai2-renewal-20261208-dacafe759/`：`review-inputs.json` SHA-256 `6b3811b9ac1950a53f8e564e6776beaa8c7bc367ee6b20099fb957af70c40125`；`review-ast.json` SHA-256 `4289e2215a59971a4ba44acbfc260aee46f85c0c8e5f48b7b973763636ff166b`；`main-drift-exact-tree.json` SHA-256 `b7873e6ffb127418747dd1591379eaba0c8d153eb92d2ed90c629da59f728d89`。脚本、实际成功／失败命令与日志均独立保留；已解决的读证失败不作为 PASS。
+
+本轮语义判断为 NONE：只同步官方生成输入、严格通用传输约束及合成回归，无页面、业务命令执行、客户端领域状态／资格／权限、专业判断或后端变更。FE-009 的任务／打卡、FE-013 的机械 Open 与正式复盘区别、FE-014 的随访及实际触达，以及 FE-003／FE-006 的只读投影均继续各自取证。不存在新增 FE-001 同步依赖阻断；Audit 1 的正式决定与准确五份摘要由本角色续签于 `audit1.json`。最终正式 remote、Exact Head CI、独立 Audit 2 与 Owner 合并仍待后续交付，不宣称 MERGE SAFE、业务／微信／切网／法律或发布验收通过。
+
+## 2026-12-08 最新正式来源独立 Audit 1 收敛
+
+### 当前身份与证据继承
+
+本次由新加入、未开发本修复的独立 Plan AI 2（GPT 6.1 SOL，真实会话 `ses_dab15410effelO3I4FXaD0L2Mf`）接管，只续审这一受控 FE-001 修复 PR，不做 Audit 2、不委派、不写后端或 GitHub。基线、checkout Head 均为 `5761e8fdaa0a4e57d98fa31c06afde7c6b48f65e`；尚无交付提交，不借 #53 的 Main CI 当作候选 CI。
+
+逐份重算 handoff、三个原独立目录中的报告／脚本／成功与失败日志、`identity-verification.json`、实现转移证明及旧应用运行记录的 SHA，并核对真实会话及逻辑。原前两会话的 `no_capacity` 和第三会话的未签发 identity 仅提供可继承事实，全部失败与模拟记录保留且不作 PASS。相比第三会话的 176 项输入，变化仅为两份来源清单、sync-impact、两份合同、派生索引和按实计数测试；其余输入未变。原 Spec／Analyze 及其历史身份保留，本次明示来源事实收敛，不伪称原会话完成签发。
+
+### 最新正式源与准确影响
+
+两份正式 preview 的命令、退出 0、日志摘要及输出字节已核对；本次独立 GitHub GET 确认后端 Main 和正式 pin 均为 `54f622e990cd63152ea96d20bece05cc4da279c6`，commit→tree→blob 与九份 Authority、两份合同的当前 bytes／manifest 逐项一致。旧远端 CURRENT 结果仅保留其当时身份，不替代本轮或最终正式 remote。
+
+九份 Authority 与 `80db608d` 完整字节相同，整份 V1 技术设计相对基线仍仅增 §28.3 的 12 行。按基线 Registry 和全部基线 Spec 引用推导，受影响 Spec 仍只有 FE-001；六个技术选择器、§18.4、工程规则及冻结 Step 1–3 保持。tuple `f84ed89710bf040500f520e5b6e82362c2cd5a26` → `669230cca52262ed88f9442dadd8ef8f6539077d`，`JSON.stringify({base, authority})` 的 SHA-256 仍为 `6b2a0fee9527308faf2fc7a3e9c969e049eda2f5556a99774f19c00ce1cf2c6e`。只收敛 Spec／Analyze 及续期 Audit 1，Plan／Checklist／Tasks、所有权、工程批准和治理均保持原字节。
+
+| 全量覆盖 | 前端基线 | 旧候选 80db608d | 当前 54f622e9 |
+| --- | ---: | ---: | ---: |
+| 路径／操作 | 65／66 | 69／71 | 70／72 |
+| JSON／无正文响应 | 364／1 | 394／1 | 400／1 |
+| 派生响应 schema | 454 | 525 | 575 |
+| 本地全部／响应引用 | 既有闭包 | 141／93 | 142／94 |
+
+重新核对旧 66 项及前候选 71 项的完整 operation、Path Item 元数据、合并参数、请求、响应、媒体、安全、servers 和传递引用，均保持；旧全部 components 与全局字段不变。相对前候选仅新增 `getCurrentGoal` 与 `CurrentGoalResponse`；累计六项新增 operation 和五条路径全部列入 Spec，72 条唯一声明与真实 JSON 集合一致。上节“两 GET 未导出”收敛为 `goals/current` 已导出、`return-summary` 仍缺合同，不补造 API。
+
+### 最小独立补验与未变部分
+
+独立 TypeScript 5.9.3 AST 验证新 GET 的 path／operationId、必填 `id`、无请求体、六个状态／JSON 媒体／响应类型引用；原 71 个生成 operation 及原 components 声明保持。按真实响应 schema 展开比较 200／401／404／409／422／500 六个槽，新增 50 个 metadata schema 全在新 GET 闭包内。原 395 个 metadata 响应槽语义保持，原 525 个 schema 均保留；候选生成器再生索引逐字节相同。
+
+四份未变的维护实现／类型夹具与已核验完整 AST 输入摘要一致；第五份 `transport-contract.test.mjs` 只将原 `toEqual` 对象中的 71／394 改为 72／400，整份其他字节一致。由此继承原断言、matcher／实参、import、setup、helper、suite／注册顺序及实际类型指令保全，不重做 #53。实际读取确认有限 `number`／const、`contains` 至少一项并继续约束 items／minItems、未知关键字拒绝的原正负例未变。新 DTO 各分支及 readiness 仅为服务端事实；本角色不补充专业判断或业务资格。
+
+父执行者已在最新合同与索引的 72 项应用输入上实际完成 typecheck（退出 0）和 test:app（7 文件、158／158，退出 0）；本角色重核记录、日志及全部输入摘要。最新 typecheck 日志 SHA 为 `d64604b27931d41654ab5a29e766844ffd5d783dccdd8ece436df5164d478990`，应用日志 SHA 为 `536e351754e87e48d52bbfc26b7ed05f9728d932985d8e14f1062dffe0d839d7`。旧运行有四个输入已变，不能称最新全量运行；本角色也不声称重跑完整应用、真机、切网、真实业务或正式 CI。
+
+本角色最初两个外部读证命令因错误假设计数用独立 `toBe` 而退出 1；确认真实 `toEqual` 对象后仅更正外部精确定位，完整文件比较及其他标准不变，旧失败保留。修正后的 input／increment 命令分别退出 0；证据为仓库外 `evidence/plan-ai2-final-20261208-dab15410e/input-verification.json`（SHA `402aa1aa59547cd04c750439d1f7afbbc8f6e168d868fb0da10023d18e46b0b2`）和 `increment-verification.json`（SHA `d14604afff9c68f89bfbe10ef24a691270a8fbd2f3eb4723ce9192a5bb9cd563`），不是历史 PASS 复用。
+
+### 判定与剩余门槛
+
+当前同步范围内无未关闭 finding；FR 7／7、AC 9／9 和原 24 项任务覆盖维持，未新增或修改任务。Tasks 的 24 个既有勾选与索引 23／24、T023 DEFERRED 记述差异原样保留，不重判或宣称本轮真机切网通过。ENGINEERING／NONE／NOT APPLICABLE／Step 4 NONE 依实际纯通用传输范围成立。FE-003／FE-006、FE-009、FE-013、FE-014 的业务、专业、权限、真实联验及发布仍分别负责。
+
+本次独立 Audit 1 可签 PASS，仅绑定当前五份规划和上述 Authority 影响，由 `audit1.json` 记录真实身份／证据及准确摘要；不是 Audit 2 或 MERGE SAFE。最终正式 remote、最终 Exact Head CI、全新独立 Audit 2、适用讨论解决及 Owner 合并决定仍待后续门禁。

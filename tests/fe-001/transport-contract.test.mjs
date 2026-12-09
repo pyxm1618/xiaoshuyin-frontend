@@ -19,7 +19,7 @@ function expandMetadata(index) {
     if (keyword === 'properties') {
       return [keyword, Object.fromEntries(Object.entries(value).map(([key, child]) => [key, expandMetadata(child)]))];
     }
-    if (keyword === 'items' || keyword === 'propertyNames' || (keyword === 'additionalProperties' && typeof value === 'number')) {
+    if (keyword === 'items' || keyword === 'propertyNames' || keyword === 'contains' || (keyword === 'additionalProperties' && typeof value === 'number')) {
       return [keyword, expandMetadata(value)];
     }
     if (['anyOf', 'allOf', 'oneOf'].includes(keyword)) return [keyword, value.map(expandMetadata)];
@@ -33,6 +33,7 @@ test('every declared response preserves the full reachable OpenAPI schema and re
   let contentlessCount = 0;
   for (const [path, operations] of Object.entries(document.paths)) {
     for (const [method, operation] of Object.entries(operations)) {
+      if (['parameters', 'summary', 'description', 'servers'].includes(method)) continue;
       operationCount += 1;
       for (const [statusText, response] of Object.entries(operation.responses)) {
         const status = Number(statusText);
@@ -56,7 +57,7 @@ test('every declared response preserves the full reachable OpenAPI schema and re
     }
   }
   expect({ operationCount, jsonCount, contentlessCount }).toEqual({
-    operationCount: 66, jsonCount: 364, contentlessCount: 1,
+    operationCount: 72, jsonCount: 400, contentlessCount: 1,
   });
 });
 
@@ -248,5 +249,151 @@ describe('synchronized entry and compliance responses', () => {
     expect(decodeResponse(path, method, status, JSON.stringify(error), json))
       .toEqual({ kind: 'http', status, data: undefined, error });
     expect(decodeResponse(path, method, status, JSON.stringify({ code }), json)).toEqual({ kind: 'invalid' });
+  });
+});
+
+describe('OpenAPI parameters, number, contains and numeric enum/const compatibility', () => {
+  const jsonHeaders = { 'Content-Type': 'application/json' };
+  const uuid1 = '00000000-0000-4000-8000-000000000001';
+  const uuid2 = '00000000-0000-4000-8000-000000000002';
+  const uuid3 = '00000000-0000-4000-8000-000000000003';
+  const uuid4 = '00000000-0000-4000-8000-000000000004';
+  const now = '2026-12-07T08:00:00Z';
+
+  function validReviewOpenView() {
+    return {
+      id: uuid1,
+      version: 1,
+      caseId: uuid2,
+      caseVersion: 3,
+      planVersionId: uuid3,
+      review_scope: 'CASE_OVERALL',
+      goal: {
+        goal: { id: uuid4, version: 1 },
+        formulation: { id: uuid1, version: 2 },
+        baselineRefs: [{ type: 'ASSERTION', id: uuid2 }],
+        targetDescription: 'Goal target',
+        observationMethod: 'Observation method',
+        observationWindow: '7d',
+        protectiveConditions: ['Guardrail A'],
+        reviewPoint: 'End of week 1',
+        reviewState: 'CURRENT',
+      },
+      goalParentActions: ['Action A'],
+      formulationSnapshot: {
+        id: uuid1,
+        caseId: uuid2,
+        version: 2,
+        status: 'CONFIRMED',
+        reviewState: 'CURRENT',
+        primaryProblem: { text: 'Problem', evidenceRefs: [{ type: 'ASSERTION', id: uuid3 }] },
+        keyFactors: [],
+        evidenceRefs: [{ type: 'ASSERTION', id: uuid3 }],
+        unknowns: [],
+        conflicts: [],
+        sceneFit: 'FIT',
+        alternativeExplanations: [],
+        reassessmentConditions: [],
+        exitConditions: [],
+        userResponse: { kind: 'CONFIRM', actorPersonId: uuid4, respondedAt: now },
+        confirmedBy: uuid4,
+        confirmedAt: now,
+        dependencyRefs: [],
+        supersedesVersion: null,
+        createdAt: now,
+        updatedAt: now,
+      },
+      planSnapshot: {
+        id: uuid3,
+        version: 1,
+        contentHash: 'a'.repeat(64),
+        caseId: uuid2,
+        ownerPersonId: uuid4,
+        planFormat: 'ACTION_PLAN',
+        rationale: 'Rationale',
+        tasks: [],
+        reviewAt: now,
+        reviewConditions: [],
+        adjustConditions: [],
+        pauseConditions: [],
+        safetyConditions: [],
+        release: { definitionId: uuid1, definitionVersion: 1, contentHash: 'b'.repeat(64) },
+        interventionInstanceId: uuid4,
+        interventionRationale: 'Intervention rationale',
+        confirmation: { actorPersonId: uuid4, confirmedAt: now },
+      },
+      executionSnapshot: { planVersionId: uuid3, items: [], checkins: [] },
+      sourceIndex: [],
+      checkinRefs: [{ type: 'CHECKIN', id: uuid1 }],
+      executionState: 'IN_PROGRESS',
+      benefits: [],
+      adverseObservations: [],
+      protectiveConditionObservations: [],
+      uncertainty: ['ADDITIONAL_NOTE', 'NOT_ASSESSED'],
+      nextAction: null,
+      completionBasis: null,
+      reviewerSource: uuid4,
+      openedAt: now,
+      trigger: 'MANUAL',
+      assessmentStatus: 'NOT_ASSESSED',
+    };
+  }
+
+  test('generator handles path-level metadata and numeric constraints cleanly while rejecting unknown path keys', () => {
+    const withMeta = structuredClone(document);
+    withMeta.paths['/api/v1/me'].summary = 'Path summary';
+    withMeta.paths['/api/v1/me'].description = 'Path description';
+    withMeta.paths['/api/v1/me'].servers = [{ url: 'https://api.example.invalid' }];
+    withMeta.paths['/api/v1/me'].get.responses['200'] = {
+      description: 'synthetic numeric constraint probe',
+      content: {
+        'application/json': {
+          schema: {
+            type: 'object',
+            required: ['ratio', 'step'],
+            properties: {
+              ratio: { type: 'number', minimum: 0.5, maximum: 1.5, enum: [0.5, 1, 1.5] },
+              step: { type: 'integer', const: 2 },
+            },
+          },
+        },
+      },
+    };
+    const generated = generateTransportContract(withMeta);
+    expect(generated.responses['/api/v1/cases/{id}/tasks'].get['200']).toBeTypeOf('number');
+    expect(generated.responses['/api/v1/cases/{id}/reviews'].post['200']).toBeTypeOf('number');
+    expect(generated.schemas[generated.responses['/api/v1/me'].get['200']]).toContain('"ratio":');
+
+    const badPathKey = structuredClone(document);
+    badPathKey.paths['/api/v1/me']['x-unexpected'] = true;
+    expect(() => generateTransportContract(badPathKey)).toThrow(/Unsupported path item: \/api\/v1\/me x-unexpected/);
+  });
+
+  test('validates number const, contains, numeric constraints, and rejects invalid payloads', () => {
+    const review = validReviewOpenView();
+    const ok = decodeResponse('/api/v1/cases/{id}/reviews', 'post', 200, JSON.stringify(review), jsonHeaders);
+    expect(ok).toEqual({ kind: 'data', status: 200, data: review, error: undefined });
+
+    const listPayload = { planVersionId: uuid3, items: [review] };
+    expect(decodeResponse('/api/v1/cases/{id}/reviews', 'get', 200, JSON.stringify(listPayload), jsonHeaders))
+      .toEqual({ kind: 'data', status: 200, data: listPayload, error: undefined });
+
+    // 负例：numeric const 不匹配、非数值、非有限数、integer caseVersion 小数
+    expect(decodeResponse('/api/v1/cases/{id}/reviews', 'post', 200, JSON.stringify({ ...review, version: 2 }), jsonHeaders))
+      .toEqual({ kind: 'invalid' });
+    expect(decodeResponse('/api/v1/cases/{id}/reviews', 'post', 200, JSON.stringify({ ...review, version: '1' }), jsonHeaders))
+      .toEqual({ kind: 'invalid' });
+    expect(decodeResponse('/api/v1/cases/{id}/reviews', 'post', 200, { ...review, version: Number.NaN }, jsonHeaders))
+      .toEqual({ kind: 'invalid' });
+    expect(decodeResponse('/api/v1/cases/{id}/reviews', 'post', 200, JSON.stringify({ ...review, caseVersion: 1.5 }), jsonHeaders))
+      .toEqual({ kind: 'invalid' });
+
+    // 负例：contains 缺少 NOT_ASSESSED、空数组（minItems）、包含非字符串元素
+    expect(decodeResponse('/api/v1/cases/{id}/reviews', 'post', 200, JSON.stringify({ ...review, uncertainty: ['OTHER'] }), jsonHeaders))
+      .toEqual({ kind: 'invalid' });
+    expect(decodeResponse('/api/v1/cases/{id}/reviews', 'post', 200, JSON.stringify({ ...review, uncertainty: [] }), jsonHeaders))
+      .toEqual({ kind: 'invalid' });
+    expect(decodeResponse('/api/v1/cases/{id}/reviews', 'post', 200, JSON.stringify({ ...review, uncertainty: ['NOT_ASSESSED', 42] }), jsonHeaders))
+      .toEqual({ kind: 'invalid' });
   });
 });
