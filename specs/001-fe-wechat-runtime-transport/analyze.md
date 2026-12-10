@@ -275,3 +275,11 @@ FR 7／7、AC 9／9 与既有 T015／T016 的通用类型／响应覆盖保持�
 当前同步范围内无未关闭 finding；FR 7／7、AC 9／9 和原 24 项任务覆盖维持，未新增或修改任务。Tasks 的 24 个既有勾选与索引 23／24、T023 DEFERRED 记述差异原样保留，不重判或宣称本轮真机切网通过。ENGINEERING／NONE／NOT APPLICABLE／Step 4 NONE 依实际纯通用传输范围成立。FE-003／FE-006、FE-009、FE-013、FE-014 的业务、专业、权限、真实联验及发布仍分别负责。
 
 本次独立 Audit 1 可签 PASS，仅绑定当前五份规划和上述 Authority 影响，由 `audit1.json` 记录真实身份／证据及准确摘要；不是 Audit 2 或 MERGE SAFE。最终正式 remote、最终 Exact Head CI、全新独立 Audit 2、适用讨论解决及 Owner 合并决定仍待后续门禁。
+
+## 2026-12-10 Case 回访摘要合同同步候选影响
+
+正式预览从后端 GitHub 提交 `45ace996e6306ff50e930e32add69e8c2349b62d` 取得两份官方生成件，且报告唯一新增 `GET /api/v1/cases/{id}/return-summary`，移除 0。将新合同仅移除新增路径及 `CaseReturnSummaryResponse`、`CasePhaseConflictError` 后，完整 OpenAPI 与冻结基线结构相等，原 72 操作、全局安全／服务器及传递组件闭包均保留。
+
+沿用原 FE-001 生成器与严格响应解码器。派生范围从 70 路径、72 操作、400 JSON、575 schema 增至 71 路径、73 操作、405 JSON、612 schema；唯一无正文响应仍为 logout 204。现有全量等值断言保持，只按实刷新数量。权威镜像、Plan、Checklist、Tasks、Ownership、工程批准与历史证据保持。此次对当前冻结范围的影响是共享合同输入变更，实施范围继续为 ENGINEERING／Business Semantics NONE／Phase NOT APPLICABLE／Step 4 NONE，FR 7 项、AC 9 项及 24 个任务均保留，拒绝、删除与未知 0。T023 外部实际切网义务与历史索引记载继续适用。
+
+FE-003 可审阅正式回访读取合同。业务接入准入、目标后端与微信真机验证、独立 Audit 1 续期、Exact Head CI、独立 Audit 2 及 Owner 合并决定仍待各自取得。本记录为开发者对同步候选的事实分析。

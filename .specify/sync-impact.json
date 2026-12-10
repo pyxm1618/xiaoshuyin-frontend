@@ -1,42 +1,18 @@
 {
   "repository": "pyxm1618/xiaoshuyin-frontend",
   "snapshots": {
-    "authority": {
-      "previous": "8f65ac7bc2b05d90bc6682af7353fae70d3cba95",
-      "next": "54f622e990cd63152ea96d20bece05cc4da279c6",
-      "files": [
-        "Docs/V1技术设计.md"
-      ],
-      "rationale": "从同一正式后端 Main 镜像 V1 技术设计 §28.3 的 FE-003 Case 回访和 FE-006 当前 Goal 有限只读边界；其余八份已导入 Authority blob 不变。FE-001 既有工程选择器、§18.4、FR/AC 和冻结体验义务不变，按整个已引用文件同步并更新唯一相关 FE-001 的合同依赖分析与独立 Audit 1。新增文档 GET 不当作本次生成合同已公开或已实现的能力。",
-      "changedSpecArtifacts": [
-        "specs/001-fe-wechat-runtime-transport/analyze.md",
-        "specs/001-fe-wechat-runtime-transport/spec.md"
-      ]
-    },
     "contract": {
-      "previous": "d49697143a4e5104e5998a5e486fbca4faa2ef1e",
-      "next": "54f622e990cd63152ea96d20bece05cc4da279c6",
+      "previous": "54f622e990cd63152ea96d20bece05cc4da279c6",
+      "next": "45ace996e6306ff50e930e32add69e8c2349b62d",
       "files": [
         "packages/generated/openapi.json",
         "packages/generated/openapi.d.ts"
       ],
-      "rationale": "与 Authority 同源镜像最新正式生成 JSON 和 TypeScript。既有 66 项操作、全部旧组件及其传递闭包、全局安全和服务器定义保持；无移除。继承原候选中照护计划任务、打卡、随访和复盘四条路径、五项操作及路径级 parameters；最新 Main 另正式导出 GET /api/v1/cases/{id}/goals/current 和 CurrentGoalResponse，原候选 71 项操作及所有组件完全不变。累计 70 路径、72 操作、400 JSON 响应与 logout 204 一个无正文响应。通过基线冻结权限内的受控 maintenance 继承既有生成器、严格响应解码器和合同测试的兼容修复，按新输入再生完整索引，保全旧实参、matcher、依赖、类型断言和任务。旧输入测试和审计仅按真实不变闭包继承，新增输入补验并独立续审。仅工程传输与合成验证，不执行真实业务、扩展客户端权限或替代后续 Slice 的专业、部署、微信与业务验收。",
+      "rationale": "按正式生成源同步 FE-003 有限只读回访合同。唯一新增 GET /api/v1/cases/{id}/return-summary、CaseReturnSummaryResponse 与 CasePhaseConflictError；原 70 路径、72 个 operation、全部旧组件与全局字段完整保留。原生成器再生共享 Transport 索引，并刷新现有测试计数至 73 operation、405 JSON、1 无正文。按 FE-001 全量共享依赖评估，保持所有冻结任务及证据原样。业务接入、目标环境／真机验收与审计仍各自取证。",
       "changedSpecArtifacts": [
         "specs/001-fe-wechat-runtime-transport/analyze.md",
-        "specs/001-fe-wechat-runtime-transport/audit1.json",
         "specs/001-fe-wechat-runtime-transport/spec.md"
-      ],
-      "maintenance": {
-        "feature": "001-fe-wechat-runtime-transport",
-        "rationale": "复用已验证的 FE-001 最小兼容修复：只过滤 parameters/summary/description/servers 路径元数据，生成和严格校验 number/contains 约束，追加合成回归及路径级参数/必填 query 类型正负例。全部既有可执行检查和冻结 Plan、Tasks、Ownership、配置不变；本记录为正式同源同步维护声明，不采用模拟 Audit 1 或批准。",
-        "files": {
-          "tests/fe-001/generate-transport-contract.mjs": "32f1a1bb7cad032e9498eee1a9cbfed56fa01fbfcc5e8d931bf740ffd381f937",
-          "apps/miniprogram/transport/response-contract.ts": "dd5ae28d70d0a740e5b1c310f0da234942cbabd4d39016c57772b7212e52d2e7",
-          "tests/fe-001/transport-contract.test.mjs": "c8de1f1a8c78d07812730d980029258a31657bd02f4c903bbb0f04675de46835",
-          "tests/fe-001/contract.test.mjs": "b554edc38aae700746478a12625f29557b4d796a01e9b79badbfed294961c376",
-          "tests/fe-001/pathparams.types.ts": "12f24da4a0c9c45d5e0bc0e25bb25a4cda71ddc263fe2e5ab4a3c3edfeea6deb"
-        }
-      }
+      ]
     }
   }
 }

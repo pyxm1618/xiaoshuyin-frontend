@@ -384,3 +384,13 @@ FR-001–FR-007、AC-01–AC-09、Plan、Checklist、全部任务定义／完成
 本次维护仍只使用冻结权限内的五份生成器／解码器／合同测试／类型夹具及派生索引，除按实刷新 72／400 计数外兼容实现未再改变。保全既有断言与依赖，继承 `number` 有限数／const、`contains` 至少一项、items／长度及未知关键字拒绝的正负例。只同步通用工程传输，不实现 Goal 读取页面、业务命令、授权／资格／专业判断；FR 7／7、AC 9／9、ENGINEERING／NONE／NOT APPLICABLE／Step 4 NONE 与原 Plan、Checklist、Tasks、Ownership 继续适用。
 
 新独立 Plan AI 2 的真实身份、继承范围、增量判断和候选五工件绑定见本次 `audit1.json` 与仓库外 `evidence/plan-ai2-final-20261208-dab15410e/`。原会话及 `no_capacity`、模拟、未签发记录均不作 PASS。Tasks 的既有 24 个勾选与索引 23／24、T023 DEFERRED 差异保留，不重判历史切网验收。正式 remote、最终 Exact Head CI、全新独立 Audit 2 和 Owner 合并决定仍是后续门槛。
+
+## 2026-12-10 Case 回访摘要合同同步候选
+
+本候选以前端 `94d10eaadeb5971fb192f16a64641dd8c70666c1` 为基线，导入后端正式生成合同 `45ace996e6306ff50e930e32add69e8c2349b62d`。两份文件的 blob 和 SHA-256 按正式预览落入 `.specify/contract-source.json`。
+
+[CONTRACT] GET /api/v1/cases/{id}/return-summary
+
+`getCaseReturnSummary` 使用 bearer 认证及必填 Case ID 路径参数，无查询参数或请求体。200 返回独立 `CaseReturnSummaryResponse`，401、404、409、500 也返回 JSON，409 可返回 `CurrentFamilyAmbiguousError` 或 `CasePhaseConflictError`。Case 状态、当前查看者可见事实和可执行资格由服务端返回。原 `getCase`／`listCases` 合同保持。
+
+共享 Transport 依赖总量为 71 路径、73 操作、405 JSON 响应、1 个 logout 204 无正文响应及 612 个派生 schema。原 FR-001–FR-007、AC-01–AC-09 及冻结任务继续适用。参见本候选影响分析；独立 Audit 1 续期仍待签发。
