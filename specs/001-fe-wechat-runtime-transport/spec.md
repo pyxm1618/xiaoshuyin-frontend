@@ -394,3 +394,7 @@ FR-001–FR-007、AC-01–AC-09、Plan、Checklist、全部任务定义／完成
 `getCaseReturnSummary` 使用 bearer 认证及必填 Case ID 路径参数，无查询参数或请求体。200 返回独立 `CaseReturnSummaryResponse`，401、404、409、500 也返回 JSON，409 可返回 `CurrentFamilyAmbiguousError` 或 `CasePhaseConflictError`。Case 状态、当前查看者可见事实和可执行资格由服务端返回。原 `getCase`／`listCases` 合同保持。
 
 共享 Transport 依赖总量为 71 路径、73 操作、405 JSON 响应、1 个 logout 204 无正文响应及 612 个派生 schema。原 FR-001–FR-007、AC-01–AC-09 及冻结任务继续适用。参见本候选影响分析；独立 Audit 1 续期仍待签发。
+
+## 2026-12-10 首答合同同步增量
+
+后端正式源 `5d1b8eb542f535e03aa8a4579d124c4503fa505b` 在前节已审回访合同基础上，扩充两条原有合同。读取 Digital Use 节点可得到可选的 `firstAnswerChallenge`，签发时响应声明 `Cache-Control: private, no-store`。既有 `DIALOGUE` 消息请求可携带该 challenge，409 新增 `A2001_FIRST_ANSWER_UNAVAILABLE` 分支。回访操作和计数保持，派生 schema 增至 614。FE-001 继续执行原全量 Transport 验证及冻结验收义务。
