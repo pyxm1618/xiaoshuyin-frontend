@@ -8,9 +8,10 @@
         "packages/generated/openapi.json",
         "packages/generated/openapi.d.ts"
       ],
-      "rationale": "按正式生成源同步 FE-003 有限只读回访合同。唯一新增 GET /api/v1/cases/{id}/return-summary、CaseReturnSummaryResponse 与 CasePhaseConflictError；原 70 路径、72 个 operation、全部旧组件与全局字段完整保留。原生成器再生共享 Transport 索引，并刷新现有测试计数至 73 operation、405 JSON、1 无正文。按 FE-001 全量共享依赖评估，保持所有冻结任务及证据原样。业务接入、目标环境／真机验收与审计仍各自取证。",
+      "rationale": "按正式生成源同步 FE-003 有限只读回访合同。唯一新增 GET /api/v1/cases/{id}/return-summary、CaseReturnSummaryResponse 与 CasePhaseConflictError。完整等值证明原 70 路径、72 个 operation、全部旧组件与全局字段保留。用现有生成器重建共享 Transport 索引并按实刷新计数至 73 operation、405 JSON、1 无正文；保留 FE-001 冻结任务及历史证据，续期唯一受影响的 FE-001 Audit 1。FE-003 当前为合同已列出，联调环境待确认。",
       "changedSpecArtifacts": [
         "specs/001-fe-wechat-runtime-transport/analyze.md",
+        "specs/001-fe-wechat-runtime-transport/audit1.json",
         "specs/001-fe-wechat-runtime-transport/spec.md"
       ]
     }
