@@ -2,18 +2,14 @@
   "repository": "pyxm1618/xiaoshuyin-frontend",
   "snapshots": {
     "contract": {
-      "previous": "54f622e990cd63152ea96d20bece05cc4da279c6",
-      "next": "45ace996e6306ff50e930e32add69e8c2349b62d",
+      "previous": "45ace996e6306ff50e930e32add69e8c2349b62d",
+      "next": "5d1b8eb542f535e03aa8a4579d124c4503fa505b",
       "files": [
         "packages/generated/openapi.json",
         "packages/generated/openapi.d.ts"
       ],
-      "rationale": "按正式生成源同步 FE-003 有限只读回访合同。唯一新增 GET /api/v1/cases/{id}/return-summary、CaseReturnSummaryResponse 与 CasePhaseConflictError。完整等值证明原 70 路径、72 个 operation、全部旧组件与全局字段保留。用现有生成器重建共享 Transport 索引并按实刷新计数至 73 operation、405 JSON、1 无正文；保留 FE-001 冻结任务及历史证据，续期唯一受影响的 FE-001 Audit 1。FE-003 当前为合同已列出，联调环境待确认。",
-      "changedSpecArtifacts": [
-        "specs/001-fe-wechat-runtime-transport/analyze.md",
-        "specs/001-fe-wechat-runtime-transport/audit1.json",
-        "specs/001-fe-wechat-runtime-transport/spec.md"
-      ]
+      "rationale": "承接已审的 #55 回访合同基线，独立同步后端 #399 的 A2001 首答协议。GET /api/v1/cases/{id}/scene/nodes/{nodeCode} 增加可选 firstAnswerChallenge 和签发时的 private, no-store 响应头；POST /api/v1/cases/{id}/messages 的现有 DIALOGUE 请求增加可选 firstAnswerChallenge，409 增加 A2001_FIRST_ANSWER_UNAVAILABLE。回访合同保持。共享 Transport 以原生成器重建，71 路径、73 操作、405 个 JSON 槽及登出 204 无正文均保持，派生 schema 612 → 614，沿用原全量等值断言。FE-001 的两条受影响 operation 已在冻结 Spec 登记，原 FR、AC、任务、路径许可及 Audit 1 的五个规划输入无需修订；新增协议不增加 FE-001 业务或验收任务。家庭业务消费须另走适用 Slice 准入及独立验收。",
+      "changedSpecArtifacts": []
     }
   }
 }
