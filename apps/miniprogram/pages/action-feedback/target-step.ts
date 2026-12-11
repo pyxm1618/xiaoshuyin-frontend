@@ -37,7 +37,7 @@ type StepDetail = {
 };
 export type TargetStep = StepDetail | { kind: 'unavailable' | 'uncertain' | 'content-missing' };
 type Committed = { nodeRevision: number; targetRevision: number };
-type Result = { kind: 'saved'; step: StepDetail } | { kind: 'unavailable' | 'changed' } | { kind: 'uncertain'; committed?: Committed };
+type Result = { kind: 'saved'; step: StepDetail } | { kind: 'unavailable' | 'changed' } | { kind: 'uncertain'; committed?: Committed; replay?: true };
 
 export async function readTargetStep(
   transport: Transport, context: AuthorisedReadContext, locator: CaseLocator, code: TargetCode,
@@ -82,7 +82,7 @@ export async function readTargetStep(
 
 export async function submitTargetStep(
   transport: Transport, context: AuthorisedReadContext, locator: CaseLocator, step: StepDetail,
-  key: string, answer: string | AllianceReport, signal?: TransportSignal, committed?: Committed,
+  key: string, answer: string | AllianceReport, signal?: TransportSignal, committed?: Committed, replay = false,
 ): Promise<Result> {
   if (locator.version !== step.caseVersion) return { kind: 'changed' };
   const expectsReport = step.stage === 'feasibility' || step.stage === 'feedback';
@@ -90,7 +90,8 @@ export async function submitTargetStep(
     : typeof answer !== 'string') return { kind: 'unavailable' };
   const current = await readTargetStep(transport, context, locator, step.code, step.stage, signal);
   if (current.kind !== 'step') return { kind: current.kind === 'uncertain' ? 'uncertain' : 'unavailable' };
-  if (current.targetPersonId !== step.targetPersonId || current.selectionRevision !== step.selectionRevision) {
+  if (current.targetId !== step.targetId || current.targetPersonId !== step.targetPersonId
+    || current.selectionRevision !== step.selectionRevision) {
     return { kind: 'changed' };
   }
   if (committed) {
@@ -101,8 +102,12 @@ export async function submitTargetStep(
     return current.targetRevision === committed.targetRevision && current.nodeRevision === committed.nodeRevision && matches
       ? { kind: 'saved', step: current } : { kind: 'uncertain', committed };
   }
-  if (current.nodeRevision !== step.nodeRevision || current.targetRevision !== step.targetRevision) return { kind: 'changed' };
-  if (!current.maySubmit || (step.stage === 'define' && typeof answer === 'string' && (!answer || answer.length > 2000))) return { kind: 'unavailable' };
+  const revisionsChanged = current.nodeRevision !== step.nodeRevision || current.targetRevision !== step.targetRevision;
+  if (revisionsChanged && !replay) return { kind: 'changed' };
+  // An uncertain POST can already have advanced both revisions. The server
+  // reauthorizes and replays the original key and body before revision checks.
+  if (signal?.cancelled || context.readOnly || (!revisionsChanged && !current.maySubmit)
+    || (step.stage === 'define' && typeof answer === 'string' && (!answer || answer.length > 2000))) return { kind: 'unavailable' };
   const result = await transport.request('/api/v1/cases/{id}/scene/nodes/{nodeCode}/responses', 'post', {
     bearerToken: context.bearerToken, pathParams: { id: locator.caseId, nodeCode: current.nodeCode }, ...(signal ? { signal } : {}),
     header: { 'Idempotency-Key': key },
@@ -112,13 +117,14 @@ export async function submitTargetStep(
         ? { kind: 'TARGET_DEFINITION', concreteTargetText: answer } : { kind: 'HELP', action: 'VIEWED' } },
   });
   if (result.kind === 'http' && result.status < 500) return { kind: result.status === 409 ? 'changed' : 'unavailable' };
-  if (result.kind !== 'data') return { kind: 'uncertain' };
+  if (result.kind !== 'data') return { kind: 'uncertain', replay: true };
   const scene = result.data;
   const node = scene.nodes.find(candidate => candidate.nodeCode === step.nodeCode);
   const target = scene.targets.find(row => row.targetCode === step.code && row.selected && row.selectionRevision === step.selectionRevision);
   if (scene.caseId !== locator.caseId || scene.caseVersion !== locator.version || scene.targetPersonId !== step.targetPersonId
     || scene.targetSelectionRevision !== step.selectionRevision || node?.status !== 'COMPLETED'
-    || node.revision !== step.nodeRevision + 1 || !target || target.revision !== step.targetRevision + 1) return { kind: 'uncertain' };
+    || node.revision !== step.nodeRevision + 1 || target?.id !== step.targetId
+    || target.revision !== step.targetRevision + 1) return { kind: 'uncertain', replay: true };
   const receipt = { nodeRevision: node.revision, targetRevision: target.revision };
   const verified = await submitTargetStep(transport, context, locator, step, key, answer, signal, receipt);
   return verified.kind === 'uncertain' ? { ...verified, committed: receipt } : verified;

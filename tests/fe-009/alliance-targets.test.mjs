@@ -140,12 +140,13 @@ it('keeps evidence-pending choices read-only using the actual node response', as
   expect(calls.every(call => call.method === 'GET')).toBe(true);
 });
 
-it('defines a current time-management target and opens official help without skipping stage authority', async () => {
+it.each([false, true])('defines a current target and records help with lost receipts: %s', async loseReceipts => {
   const { readTargetStep, submitTargetStep } = await import('../../apps/miniprogram/pages/action-feedback/target-step');
   let target = { id: family, targetCode: 'TIME_MANAGEMENT', selected: true, selectionRevision: 2, revision: 1,
     concreteTargetText: null, progress: null, feasibility: null, progressEvidenceRefs: [], helpHistoryRefs: [],
     sourceRefs: [], createdAt: date };
   const revisions = { A3090: 1, A3093: 1 };
+  const receipts = new Map();
   const routes = {};
   for (const nodeCode of ['A3090', 'A3093']) {
     const node = () => ({ ...assessmentNode.node, nodeCode, sourceNodeCode: nodeCode, revision: revisions[nodeCode],
@@ -156,30 +157,48 @@ it('defines a current time-management target and opens official help without ski
         availability: 'AVAILABLE', authorityKind: 'PRODUCT_FROZEN', body: nodeCode === 'A3093' ? '隔离的正式帮助正文' : null,
         provenance: { authorityDocument: 'isolated', authorityDocumentVersion: 'isolated', sourceBlob: 'a'.repeat(40),
           sectionHeading: '隔离目标', contentVersion: 'isolated' } } }];
-    routes[base + '/scene/nodes/' + nodeCode + '/responses'] = ({ body }) => {
+    routes[base + '/scene/nodes/' + nodeCode + '/responses'] = ({ body, header }) => {
+      const key = header['Idempotency-Key'];
+      if (receipts.has(key)) return receipts.get(key);
       revisions[nodeCode]++;
       target = { ...target, revision: target.revision + 1, ...(nodeCode === 'A3090'
         ? { concreteTargetText: body.response.concreteTargetText }
         : { helpHistoryRefs: [{ nodeCode, scenePackageVersion: 'v1', interactionRefs: [], helpOrReentryRefs: [],
           authorityRefs: [], evidenceRefs: [] }] }) };
-      return [200, { ...assessmentScene, nodes: [node()], reachableNodes, targetSelectionRevision: 2, targets: [target] }];
+      const receipt = [200, { ...assessmentScene, nodes: [node()], reachableNodes, targetSelectionRevision: 2, targets: [target] }];
+      receipts.set(key, receipt);
+      return loseReceipts ? [500, { code: 'INTERNAL_ERROR', message: 'isolated lost receipt' }] : receipt;
     };
   }
   const { transport, calls } = server('RESOLVED', routes);
   const definition = await readTargetStep(transport, testReadContext, locator, 'TIME_MANAGEMENT', 'define');
   expect(definition).toMatchObject({ kind: 'step', nodeCode: 'A3090', maySubmit: true, body: null });
-  const saved = await submitTargetStep(transport, testReadContext, locator, definition, 'a'.repeat(32), '提前写下明天安排');
+  const commit = async (step, key, answer) => {
+    const first = await submitTargetStep(transport, testReadContext, locator, step, key, answer);
+    if (!loseReceipts) return first;
+    expect(first).toEqual({ kind: 'uncertain', replay: true });
+    expect(await submitTargetStep(transport, testReadContext, locator, step, 'c'.repeat(32), answer)).toEqual({ kind: 'changed' });
+    return submitTargetStep(transport, testReadContext, locator, step, key, answer, undefined, first.committed, first.replay);
+  };
+  const saved = await commit(definition, 'a'.repeat(32), '提前写下明天安排');
   expect(saved).toMatchObject({ kind: 'saved', step: { currentText: '提前写下明天安排' } });
   const help = await readTargetStep(transport, testReadContext, locator, 'TIME_MANAGEMENT', 'help');
   expect(help).toMatchObject({ kind: 'step', nodeCode: 'A3093', body: '隔离的正式帮助正文', targetRevision: 2 });
-  expect(await submitTargetStep(transport, testReadContext, locator, help, 'b'.repeat(32), '')).toMatchObject({ kind: 'saved' });
-  expect(calls.filter(call => call.method === 'POST').map(call => call.body)).toMatchObject([
+  expect(await commit(help, 'b'.repeat(32), '')).toMatchObject({ kind: 'saved' });
+  const posts = calls.filter(call => call.method === 'POST');
+  if (loseReceipts) {
+    expect(posts).toHaveLength(4);
+    expect(posts[1]).toEqual(posts[0]);
+    expect(posts[3]).toEqual(posts[2]);
+  }
+  expect(Object.values(revisions)).toEqual([2, 2]);
+  expect(posts.filter((_, index) => !loseReceipts || index % 2 === 0).map(call => call.body)).toMatchObject([
     { expectedTargetRevision: 1, expectedSelectionRevision: 2, response: { kind: 'TARGET_DEFINITION', concreteTargetText: '提前写下明天安排' } },
     { expectedTargetRevision: 2, expectedSelectionRevision: 2, response: { kind: 'HELP', action: 'VIEWED' } },
   ]);
 });
 
-it('records and rereads time-management feasibility and progress through the alliance parent', async () => {
+it.each([false, true])('records and rereads feasibility and progress through the alliance parent with lost receipts: %s', async loseReceipts => {
   const registrations = [];
   vi.stubGlobal('Component', options => { registrations.push(options); });
   vi.stubGlobal('wx', { getRandomValues({ success }) { success({ randomValues: new Uint8Array(16).buffer }); } });
@@ -194,6 +213,7 @@ it('records and rereads time-management feasibility and progress through the all
       sourceRefs: [], createdAt: date };
     for (const nodeCode of ['A3091', 'A3092']) {
       let revision = 1;
+      let receipt;
       const node = () => ({ ...assessmentNode.node, nodeCode, sourceNodeCode: nodeCode, revision,
         status: revision > 1 ? 'COMPLETED' : 'AVAILABLE' });
       const reachableNodes = [{ ...assessmentNode.reachableNodes[0], nodeCode, sourceNodeCode: nodeCode, entryModes: ['USER_INITIATED'] }];
@@ -201,10 +221,12 @@ it('records and rereads time-management feasibility and progress through the all
         targetSelectionRevision: 2, targets: [selected], content: { ...assessmentNode.content, nodeCode,
           missing: [{ contentKind: 'NODE_CONTENT_NOT_REGISTERED', authorityRef: 'v1', reason: 'no registered formatted content' }] } }];
       routes[base + '/scene/nodes/' + nodeCode + '/responses'] = ({ body }) => {
+        if (receipt) return receipt;
         revision++;
         const { feasibility, progress } = body.response;
         selected = { ...selected, revision: selected.revision + 1, ...(feasibility ? { feasibility } : { progress }) };
-        return [200, { ...assessmentScene, nodes: [node()], reachableNodes, targetSelectionRevision: 2, targets: [selected] }];
+        receipt = [200, { ...assessmentScene, nodes: [node()], reachableNodes, targetSelectionRevision: 2, targets: [selected] }];
+        return loseReceipts ? [500, { code: 'INTERNAL_ERROR', message: 'isolated lost receipt' }] : receipt;
       };
     }
     routes[base + '/scene'] = () => [200, { ...assessmentScene, targetSelectionRevision: 2, targets: [selected] }];
@@ -220,14 +242,28 @@ it('records and rereads time-management feasibility and progress through the all
     await vi.waitFor(() => expect(child.data.view.kind).toBe('step'));
     expect(child.data.view).toMatchObject({ kind: 'step', maySubmit: true });
     await child.saveTargetStep({ detail: { value: { 'problemBehavior.need': '孩子说要自己安排', 'replacementBehavior.need': '7' } } });
+    if (loseReceipts) {
+      expect(child.data.view.kind).toBe('retry');
+      await child.sendTargetStep();
+    }
     expect(child.data.message).toBe('已核对这次可行性记录。');
     expect(child.data.previousFields.some(row => row.value === '7')).toBe(true);
     parent.openTarget({ currentTarget: { dataset: { code: 'TIME_MANAGEMENT', stage: 'feedback' } } });
     await vi.waitFor(() => expect(child.data.view).toMatchObject({ kind: 'step', stage: 'feedback' }));
     await child.saveTargetStep({ detail: { value: { taskPlan: '今天只完成了一部分', 'userObservation.challengeResistance': '回家晚' } } });
+    if (loseReceipts) {
+      expect(child.data.view.kind).toBe('retry');
+      await child.sendTargetStep();
+    }
     expect(child.data.message).toBe('已核对这次进展记录。');
     expect(child.data.previousFields.some(row => row.value === '回家晚')).toBe(true);
-    expect(calls.filter(call => call.method === 'POST').map(call => call.body.response)).toMatchObject([
+    const posts = calls.filter(call => call.method === 'POST');
+    if (loseReceipts) {
+      expect(posts).toHaveLength(4);
+      expect(posts[1]).toEqual(posts[0]);
+      expect(posts[3]).toEqual(posts[2]);
+    }
+    expect(posts.filter((_, index) => !loseReceipts || index % 2 === 0).map(call => call.body.response)).toMatchObject([
       { kind: 'FEASIBILITY', feasibility: { problemBehavior: { need: { state: 'KNOWN', text: '孩子说要自己安排' } },
         replacementBehavior: { need: { state: 'KNOWN', rating: 7 } } } },
       { kind: 'PROGRESS', progress: { kind: 'GENERAL_MATRIX', taskPlan: { state: 'KNOWN', text: '今天只完成了一部分' },

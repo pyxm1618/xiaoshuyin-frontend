@@ -10,7 +10,7 @@ import type { AllianceReviewTarget } from '../family-review/reader';
 import type { TargetStep } from './target-step';
 
 type View = TargetStep | { kind: 'hidden' | 'loading' | 'retry' | 'changed' };
-type Intent = { view: Extract<TargetStep, { kind: 'step' }>; key: string; answer: string | AllianceReport; committed?: { nodeRevision: number; targetRevision: number } };
+type Intent = { view: Extract<TargetStep, { kind: 'step' }>; key: string; answer: string | AllianceReport; replay?: true; committed?: { nodeRevision: number; targetRevision: number } };
 type Binding = { transport: Transport; context: AuthorisedReadContext; locator: CaseLocator;
   owner?: RequestOwner; busy?: boolean; intent?: Intent };
 const bindings = new WeakMap<object, Binding>();
@@ -105,11 +105,12 @@ Component({
       const owner = createRequestOwner();
       binding.owner = owner;
       this.setData({ view: { kind: 'loading' }, text: '', message: '' });
-      const result = await submitTargetStep(transport, context, locator, intent.view, intent.key, intent.answer, owner.signal, intent.committed);
+      const result = await submitTargetStep(transport, context, locator, intent.view, intent.key, intent.answer, owner.signal, intent.committed, intent.replay);
       binding.busy = false;
       if (!owner.active) return;
       if (result.kind === 'uncertain') {
         if (result.committed) intent.committed = result.committed;
+        if (result.replay) intent.replay = true;
         this.setData({ view: { kind: 'retry' } });
         return;
       }

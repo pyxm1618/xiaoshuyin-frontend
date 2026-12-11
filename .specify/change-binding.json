@@ -18,7 +18,7 @@
         "apps/miniprogram/pages/child-profile/index.wxss": "e97ae1e3bf14f46845f6a86df2bff6770af54a4502127e768650de281c29c973",
         "apps/miniprogram/pages/child-profile/observe-name.ts": "56941f1653630edda0d93b2c31771a07de8cb641ca6589fe2a7b6769f9edc208",
         "apps/miniprogram/pages/family-entry/index.json": "a437d790ee79a0729a3037984eebf2e9b96f6c931143da609c89214208798948",
-        "apps/miniprogram/pages/family-entry/index.ts": "baa987275f07f999fb7a0670f1ccdc28e798eb0830a3a3ee024d56cec2c01cea",
+        "apps/miniprogram/pages/family-entry/index.ts": "3d5b9582d1426cbad291c89943d5bf686b9c43fad4f54dc7f879974783a2c487",
         "apps/miniprogram/pages/family-entry/index.wxml": "8a4218a71e4f327ef69d40c729a3cc08ee019bb2f9fac106ed04583c8ccc2b69",
         "apps/miniprogram/pages/family-entry/index.wxss": "2fcb14a45dcbc8c98f90a5230a8f4f0f8bdf9d171df8586386f0a9f0cd42d73a",
         "apps/miniprogram/pages/family-entry/session.ts": "ecc2342590c69558bdeb6a29309126c7310b70b828304bd2feb22cce4286cf79",
@@ -27,7 +27,7 @@
         "apps/miniprogram/pages/family-establishment/index.wxml": "4b2f48d4f197a507ebab72b40c8b7dcc885390e6b920255aa3e039997d519ae8",
         "tests/child-profile/component.test.mjs": "6ce8927200d3730b281a6fadc5693e96b3b0d31b7d86c17c3a95595c76273231",
         "tests/family-entry/fixtures.mjs": "cc059329dc1223247bd619ccb3c9ca55c541e9ba540b5d93a62bd6fc403c6cb3",
-        "tests/family-entry/lifecycle.test.mjs": "7128e2daa31e4e754d3df7ac70ef757b37497c05bf70c6b5b50a2dd5714be162",
+        "tests/family-entry/lifecycle.test.mjs": "f197510ac4eaca4d3c716775039a57cdb78e2ac6114252bac83334817de184c0",
         "tests/family-establishment/component.test.mjs": "9297f12604832b924c409a3f713ba7ed2cb8c716aaf98cd5fd197a940f254437",
         "tests/fe-002/ordinary-entry.test.mjs": "261e47f1f4630ae1f458d2d072ae19f38813e969dfd951c244afcac5a97934ab"
       }
@@ -160,14 +160,14 @@
         "apps/miniprogram/pages/action-feedback/selection.ts": "c815ad069fd71bb3b48f4c246bfa72b265057db056f06ed34946e028c48bf937",
         "apps/miniprogram/pages/action-feedback/selection.wxml": "66d72d5681604889e7426987f2a2be2eab4a3c621aa8db96ee425a56d495050a",
         "apps/miniprogram/pages/action-feedback/target-actions.json": "e7b657f5a4b032a68e9e084639b3a5564ce552896d269c3f8c4463bf7a7fa3b5",
-        "apps/miniprogram/pages/action-feedback/target-actions.ts": "ebbfe05eba7fead2a486f91a5a4c4c4efbb72019510bc22d6c6a2dccda1a4542",
+        "apps/miniprogram/pages/action-feedback/target-actions.ts": "e1b1e96bd350555147941a90e621f5eb744e12d9ae9762a0201c05d21a920e08",
         "apps/miniprogram/pages/action-feedback/target-actions.wxml": "bcd5cbaef9506360aec2d50eb1f334ba455e7e2fad3e6c93629a210d674f3923",
         "apps/miniprogram/pages/action-feedback/target-selection.ts": "9b8f4d93dc0f80551f2c499d6da2e90aa0210e5e311608b53af1b6f35e430a7b",
-        "apps/miniprogram/pages/action-feedback/target-step.ts": "55b8025488b3d059c1c52d6087bc64784987a58d85c5926d4f64bb679cd548c5",
+        "apps/miniprogram/pages/action-feedback/target-step.ts": "3434ec0d169c1478c384a32c78836c48d78079c16b5e6566a3df79ada55b31cd",
         "apps/miniprogram/pages/action-feedback/task-feedback.ts": "b3419c8ee67673e15b8d8de7b4fbe3c1b44eacaa46b5e5d45cf32cb9b51efcde",
         "tests/action-feedback/reader.test.mjs": "ff7771e4819c05396f856b4adbca03edb2e15dc33eb6a53a772404adc1803679",
         "tests/action-feedback/selection.test.mjs": "acd993a7705d04f56e41c0afe16b8d6fb8f24b08aff68fc918887978b189bfba",
-        "tests/fe-009/alliance-targets.test.mjs": "b3cf5311c116f74e52df73aa31a374ecebabb3455a52616d010cbdd3cf1290e7",
+        "tests/fe-009/alliance-targets.test.mjs": "f26654438b86a8d5c5dd2fb985ec0319a423fc92809541af7cee371dafa819e8",
         "tests/fe-009/caregiver-execution.test.mjs": "0b68bae815f99bb5ab58b713699a7ed544042c0cf3ff8d5a6b1a3736f7b6adb2",
         "tests/fe-009/progress-entry.test.mjs": "c365a223f4f18f6884ee2a37c8674e4f272cbdc2f1ae689b86f49bb79df96f85"
       }

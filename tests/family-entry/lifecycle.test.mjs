@@ -529,4 +529,20 @@ it('consumes only the actual App host handoff on page launch and warm re-entry',
   expect(page.connectedContext).toBeUndefined();
   expect(app.readFamilyEntry()).toBeUndefined();
   page.onUnload();
+
+  const discarded = makePage();
+  const completeConfiguration = vi.fn();
+  delete wx.getExtConfigSync;
+  wx.getExtConfig = completeConfiguration;
+  app.provideFamilyEntry(entry);
+  discarded.onShow();
+  expect(completeConfiguration).toHaveBeenCalledTimes(1);
+  const readsBeforeUnload = calls.length;
+  discarded.onUnload();
+  completeConfiguration.mock.lastCall[0].success({ extConfig: { xiaoshuyinApiOrigin: origin } });
+  app.provideFamilyEntry({ ...entry, expiresAt: entry.expiresAt + 1000 });
+  expect(completeConfiguration).toHaveBeenCalledTimes(1);
+  expect(calls).toHaveLength(readsBeforeUnload);
+  expect(discarded.connectedContext).toBeUndefined();
+  expect(discarded.sessionTimer).toBeUndefined();
 });

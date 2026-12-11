@@ -793,6 +793,9 @@ Page({
   },
 
   onUnload(): void {
+    this.stopWatchingEntry?.();
+    this.stopWatchingEntry = undefined;
+    this.runtimeRead++;
     this.onHide();
     this.issuedSession = undefined;
   },
