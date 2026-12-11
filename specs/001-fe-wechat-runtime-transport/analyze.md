@@ -293,3 +293,9 @@ FE-003 可审阅正式回访读取合同。业务接入准入、目标后端与�
 前端基线为 `94d10eaadeb5971fb192f16a64641dd8c70666c1`。候选两份生成件的 Git blob 与后端 Main `fedff1331474ec97f30926ec8cdaed0761c5e0c5` 完整一致，摘要见合同来源清单。相对基线新增回访读、结案、复发以及八项家庭和工作人员转介操作。六项已有操作的直接声明变化涉及 Case 消息提交、评估启动、Digital Use 节点详情、手机合约版本及两项复盘操作。无 operation 移除。相对集中交付原候选 `bfed8aa60627985215ebb8531744d818ce1beb27` 的唯一新增直接操作为工作人员读取本人分派个案的转介列表。
 
 沿用 FE-001 既有生成器和全量响应约束断言。派生索引包含 657 个 schema，唯一无正文响应仍为 logout 204。保留 Plan、Checklist、Tasks、既有验收证据和权限。同步范围限于正式合同、派生 Transport 和相关影响记录。
+
+### 2026-12-11 Case 复盘合同差量影响
+
+前端 Main `af960f7ec906ff22c469ce9f7a67c590ab566b44` 与已审 #55 候选树一致。Main 后验 CI 的远端规格检查发现后端 #420 已正式落地。同步 `d216e1274f7db7a58cced6a927a46360928c6ae6` 对应的两份生成件，记录准确 blob 与 SHA-256。
+
+正式合同变更涉及 `GET /api/v1/cases/{id}/reviews`、`POST /api/v1/cases/{id}/reviews` 和对应的读响应、写响应与写请求闭包。读侧包含 `VOLUNTARY_PAUSE`，写侧加入 `PAUSE_PLAN` 和 `RESUME_PLAN`。现有 Transport 生成器可直接处理。响应数量不变，原全量断言保持，派生 schema 增至 683。冻结 Plan、Checklist、Tasks、业务入口与 CI 定义保持。既有复盘消费者在集中交付的候选上复核兼容性。暂停与恢复前端功能仍遵循独立工作线。

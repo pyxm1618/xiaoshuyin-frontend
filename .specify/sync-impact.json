@@ -2,13 +2,13 @@
   "repository": "pyxm1618/xiaoshuyin-frontend",
   "snapshots": {
     "contract": {
-      "previous": "54f622e990cd63152ea96d20bece05cc4da279c6",
-      "next": "fedff1331474ec97f30926ec8cdaed0761c5e0c5",
+      "previous": "fedff1331474ec97f30926ec8cdaed0761c5e0c5",
+      "next": "d216e1274f7db7a58cced6a927a46360928c6ae6",
       "files": [
         "packages/generated/openapi.json",
         "packages/generated/openapi.d.ts"
       ],
-      "rationale": "从前端 Main 独立同步后端 Main 的完整正式生成件，包含原 #55 的回访读与 A2001 首答合同以及后续合同变更。相对前端 Main 新增 11 个操作、变更 6 个既有操作，无操作移除。Transport 覆盖 80 个路径、83 个操作、481 个 JSON 响应、1 个无正文响应及 657 个派生 schema。#419 的接口声明随正式生成件同步，前端功能独立交付。保留 FE-001 冻结任务及验收约束。",
+      "rationale": "后端 #420 正式生成件改变两条既有 Case 复盘操作及其请求响应闭包。仅同步共享 Transport 合同与影响。保持 80 路径、83 操作、481 个 JSON 响应、1 个无正文响应，派生 schema 由 657 增至 683。暂停与恢复前端功能仍独立交付。",
       "changedSpecArtifacts": [
         "specs/001-fe-wechat-runtime-transport/analyze.md",
         "specs/001-fe-wechat-runtime-transport/audit1.json",

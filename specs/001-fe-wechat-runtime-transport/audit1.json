@@ -2,18 +2,18 @@
   "feature": "001-fe-wechat-runtime-transport",
   "role": "Plan AI 2",
   "decision": "PASS",
-  "evidence": "2026-12-11，独立 Plan AI 2（Codex /root/plan_audit）。复核前端 Main 94d10eaadeb5971fb192f16a64641dd8c70666c1、旧 #55 Head 6c990a4a11aae140852311fb3b1fad93aab468ef 及以下五份工件的准确内容。独立核对后端 Main fedff1331474ec97f30926ec8cdaed0761c5e0c5 及两份生成 blob 8ecb638364c251359cb7b14cd5c128a28c51e307、68cc2dacc925cac3dec79f47209a2a0cad7d1cbc。两侧 Transport 逐字节再生一致。候选覆盖 83 个操作、481 个 JSON 响应、1 个无正文响应及 657 个派生 schema。",
+  "evidence": "2026-12-11，独立 Plan AI 2（Codex /root/plan_audit）续审。以合入的前端 Main af960f7ec906ff22c469ce9f7a67c590ab566b44 对照后端 Main d216e1274f7db7a58cced6a927a46360928c6ae6。重算两份正式生成件 blob db41397e8d205cae3a0a19b2e860838465c7d8a0 和 f1e1ba4a99ee3457d0851a645f39f651cad7ce8d，独立重生两侧索引，核对冻结范围与以下五份工件。",
   "artifacts": {
-    "spec.md": "dd76c9dc3417268b2499aa18fee95adbb84cd487c65f79aadecdef3429fc1d02",
+    "spec.md": "17845c9a60a48a89ee8e0c07894e5bf45f8473e4fdd3b5c324c25dff4c2afd86",
     "plan.md": "a65b1fda93413b43bb54670eeb9301a950820610f57a4e30e7b860be8a0db8f0",
     "checklist.md": "a4c8c6b09bcc697e582eead2de3a70408f61322d97e5d88c1571b352aa548249",
     "tasks.md": "b00aed227a3967fe5a96bf7972f02d564d39ee783607c2444dfc1a7d077bf5ac",
-    "analyze.md": "bd11b1d7ff45af6c224cc16d75974099503bd3bafff343dd9da01773186df543"
+    "analyze.md": "77fb16b0c0fd30cbaa4479586d6897393f707e352b1a0a60f19ea47da748a397"
   },
   "authorityImpact": "6b2a0fee9527308faf2fc7a3e9c969e049eda2f5556a99774f19c00ce1cf2c6e",
   "semanticAssessment": {
     "businessSemantics": "NONE",
-    "rationale": "仅同步生成合同、派生索引及核验计数，保留应用路径、业务行为、冻结 Plan、Checklist 和 Tasks。",
-    "evidence": "独立核对相对基线新增 11 个操作、无移除、6 个直接声明更新，global servers/security 保持。相对 bfed8aa 仅新增 #419 工作人员转介读取接口声明。测试仅按实增加两项计数。"
+    "rationale": "受控同步共享生成合同与派生索引，前端业务入口、现有验收断言及冻结任务保持。",
+    "evidence": "仅两个既有 Case 复盘操作直接声明变更。派生 schema 从 657 增至 683，操作和响应数量不变。新增暂停与恢复的正式合同声明，前端界面和行为仍随独立工作线。"
   }
 }
