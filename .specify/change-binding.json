@@ -1,10 +1,13 @@
 {
   "repository": "pyxm1618/xiaoshuyin-frontend",
-  "feature": "009-fe-family-alliance-action",
+  "feature": "006-fe-goal-solution-direction",
   "kind": "implementation",
   "files": {
-    "apps/miniprogram/pages/action-feedback/target-actions.ts": "72e6cf27e7f62dd67791771eb2562c0430539ce720e93d46d649e585304b3280",
-    "apps/miniprogram/pages/action-feedback/target-step.ts": "80353cec2b7cad30656b62aa98ab312a711c87c9f55036644aa178823a57474f",
-    "tests/fe-009/alliance-targets.test.mjs": "61e789caf8e4c9b5a85279188619693926dc9606ae3a7fdc25ec8ca5a60529d0"
+    "apps/miniprogram/pages/understanding-goal/first-goal.ts": "e49a74f4b72bac130f5f9e20e4204cb74c5da025cedbf3bcc4745c5d941a98c9",
+    "apps/miniprogram/pages/understanding-goal/goal.ts": "bfabdab7689789c6c4ef366757a1e9e73aa66ed2bd757bf54b7c7c9e142f9a2c",
+    "apps/miniprogram/pages/understanding-goal/index.ts": "725e05724bbc9d45b2184173c3d092c66694749d33e76dddb83462713f1fdd77",
+    "apps/miniprogram/pages/understanding-goal/index.wxml": "579c584bb134a9f043cae3ebb1e3708947e4d82475cda92b01f4452b8d6ee772",
+    "tests/fe-006/first-goal.test.mjs": "b7fa38621e28c7700280ad54f63e8a17cfde66a13420eb4e7121f3055372fbc1",
+    "tests/understanding-goal/goal.test.mjs": "9f02017741c1791d8b57695d299a13f63c2c8c799c85b1c4871e1df7f466d0f7"
   }
 }

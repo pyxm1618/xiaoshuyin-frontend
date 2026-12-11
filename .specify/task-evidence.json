@@ -1,15 +1,18 @@
 {
   "repository": "pyxm1618/xiaoshuyin-frontend",
-  "feature": "009-fe-family-alliance-action",
-  "base": "ddec43045e772b341cfbb0f1bd885d3507eb9dcc",
-  "binding": "ed5fdb61bebe8ac48a6c0de0546245eebac5ee533fefefbf01dfaa640ad248a3",
+  "feature": "006-fe-goal-solution-direction",
+  "base": "399a63fc16c9f445fb69af0294d97981877eea60",
+  "binding": "edd5cc8623165020b5b13a3c02c1e608b312e77123723a3470a6a9acba9686db",
   "tasks": {
-    "T007": {
-      "taskDigest": "4b40480a0a426525816ef40978a2bde4728191128b2dc651a8bba316bac3bd88",
+    "T106": {
+      "taskDigest": "ed616b8169337faecc10b4f9e9664b06ef01c8f81e5a6193685f81a0db3272b1",
       "files": [
-        "apps/miniprogram/pages/action-feedback/target-actions.ts",
-        "apps/miniprogram/pages/action-feedback/target-step.ts",
-        "tests/fe-009/alliance-targets.test.mjs"
+        "apps/miniprogram/pages/understanding-goal/first-goal.ts",
+        "apps/miniprogram/pages/understanding-goal/goal.ts",
+        "apps/miniprogram/pages/understanding-goal/index.ts",
+        "apps/miniprogram/pages/understanding-goal/index.wxml",
+        "tests/fe-006/first-goal.test.mjs",
+        "tests/understanding-goal/goal.test.mjs"
       ]
     }
   }
