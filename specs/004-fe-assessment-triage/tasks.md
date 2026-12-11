@@ -7,3 +7,4 @@
 - [x] T005 复用 W2 组件和既有十四项断言，按合法 W1 回执或当前案本人原话保存、用原键核收据，保留断点内的真实不确定结果 [REQ:V1-C02] [VERIFY:test:tests/initial-statement/statement.test.mjs]
 - [x] T006 复用原 W3 正常页，按 #414 的本版首述可选孩子和 #407 的旧首述两次读明确启动，验证四类当前首述来源、同键、版本及停止条件 [REQ:U05] [VERIFY:test:tests/family-entry/current-assessment-choices.test.mjs]
 - [x] T007 在正常当前案入口以实际已发布 Scene/Node 接 A1001 与验证到的 A2001–A2010，保全真实首答/选项与恢复的现有定向断言 [REQ:U05] [VERIFY:test:tests/family-entry/assessment-recovery.test.mjs]
+- [ ] T008 从正常评估入口按同案当前可披露理解直接打开既有面板，核对准确案版和理解版、无正文、切案失权与零业务写 [REQ:U06] [VERIFY:test:tests/family-entry/assessment-understanding.test.mjs]

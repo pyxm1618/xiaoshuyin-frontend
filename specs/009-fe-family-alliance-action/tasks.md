@@ -6,3 +6,4 @@
 - [x] T004 从普通登录的当前进展一次性接入计划、联盟准备/目标和同版反馈。覆盖主案或授权丢失、Safety、切换和退出，不越过 FE-003/004 接缝。 [REQ:U10] [VERIFY:test:tests/fe-009/progress-entry.test.mjs]
 - [x] T005 保留正式 Case 与 Scene 核验、同意范围内的已选行动、本人的已有反馈及离开取消。 [REQ:U10] [VERIFY:test:tests/action-feedback/reader.test.mjs]
 - [x] T006 按正常进展实证目标选择、精确修订、显式保存和已知无回执区分；选中后的定义、可行性或进展只使用各节点正式就绪。 [REQ:A3002] [VERIFY:test:tests/action-feedback/selection.test.mjs]
+- [ ] T007 追加 A3112 本人第二条日志并保留获准历史，按节点和目标版本校对新回执、回读、同键重试、冲突和 64 条上限。 [REQ:V1-D12] [VERIFY:test:tests/fe-009/alliance-targets.test.mjs]

@@ -16,6 +16,8 @@
 
 在交付树使用正式受审的 FE-007 准入与共用 helper，避免重复登记 Plan 和 case-history 路径。原根测试的相关逻辑、负例和双路回放保留，历史 fixture 使用已有允许的同款合成输入。
 
+T105 在没有本次会话计划版次时，复用「查看照护计划」和 `readVoluntaryReview`。仅在明确查看后，使用同案本人、ACTIVE 和真实同版恢复史，或当前 OPEN/REVIEW 可用的 `PAUSE_PLAN` 目标定位准确 Plan。对比案版本、Plan ID/version/contentHash、本人所有及确认和当前状态，清理已失效或晚到的读取。依据有效时继续原版组件，保留原只读权限和后续每项动作的独立前提。已有准确定位优先；查不到、受限或服务失败保留入口及其可核实状态。同版读取不触发暂停、恢复、反馈、回顾或排期写入。
+
 [ALLOW] apps/miniprogram/pages/action-feedback/plan-review-panel.json
 [ALLOW] apps/miniprogram/pages/action-feedback/plan-review-panel.ts
 [ALLOW] apps/miniprogram/pages/action-feedback/plan-review-panel.wxml
@@ -44,14 +46,18 @@
 [FORBID] apps/miniprogram/transport/
 [FORBID] packages/generated/
 [FORBID] .github/
-[ADMISSION] {"tasks":["T101","T102","T104"],"paths":["apps/miniprogram/pages/action-feedback/plan-review-panel.json","apps/miniprogram/pages/action-feedback/plan-review-panel.ts","apps/miniprogram/pages/action-feedback/plan-review-panel.wxml","apps/miniprogram/pages/action-feedback/plan-review.ts","tests/action-feedback/plan-review.test.mjs","apps/miniprogram/pages/action-feedback/plan.json","apps/miniprogram/pages/action-feedback/plan.ts","apps/miniprogram/pages/action-feedback/plan.wxml","apps/miniprogram/pages/action-feedback/plan-voluntary.json","apps/miniprogram/pages/action-feedback/plan-voluntary.ts","apps/miniprogram/pages/action-feedback/plan-voluntary.wxml","apps/miniprogram/pages/action-feedback/review-time.ts","apps/miniprogram/pages/action-feedback/voluntary-review.ts"],"operations":["GET /api/v1/me","GET /api/v1/families/current","GET /api/v1/cases","GET /api/v1/cases/{id}","GET /api/v1/cases/{id}/return-summary","GET /api/v1/plans/{id}","GET /api/v1/cases/{id}/reviews","POST /api/v1/cases/{id}/reviews","GET /api/v1/cases/{id}/followups","GET /api/v1/cases/{id}/goals/current","GET /api/v1/cases/{id}/interventions","POST /api/v1/cases/{id}/plans/propose"],"gaps":[]}
+[ADMISSION] {"tasks":["T101","T102","T104","T105"],"paths":["apps/miniprogram/pages/action-feedback/plan-review-panel.json","apps/miniprogram/pages/action-feedback/plan-review-panel.ts","apps/miniprogram/pages/action-feedback/plan-review-panel.wxml","apps/miniprogram/pages/action-feedback/plan-review.ts","tests/action-feedback/plan-review.test.mjs","apps/miniprogram/pages/action-feedback/plan.json","apps/miniprogram/pages/action-feedback/plan.ts","apps/miniprogram/pages/action-feedback/plan.wxml","apps/miniprogram/pages/action-feedback/plan-voluntary.json","apps/miniprogram/pages/action-feedback/plan-voluntary.ts","apps/miniprogram/pages/action-feedback/plan-voluntary.wxml","apps/miniprogram/pages/action-feedback/review-time.ts","apps/miniprogram/pages/action-feedback/voluntary-review.ts"],"operations":["GET /api/v1/me","GET /api/v1/families/current","GET /api/v1/cases","GET /api/v1/cases/{id}","GET /api/v1/cases/{id}/return-summary","GET /api/v1/plans/{id}","GET /api/v1/cases/{id}/reviews","POST /api/v1/cases/{id}/reviews","GET /api/v1/cases/{id}/followups","GET /api/v1/cases/{id}/tasks","GET /api/v1/cases/{id}/goals/current","GET /api/v1/cases/{id}/interventions","POST /api/v1/cases/{id}/plans/propose"],"gaps":[]}
 [ADMISSION] {"tasks":["T103"],"paths":["apps/miniprogram/pages/family-review/index.json","apps/miniprogram/pages/family-review/index.ts","apps/miniprogram/pages/family-review/index.wxml","apps/miniprogram/pages/family-review/index.wxss","apps/miniprogram/pages/family-review/reader.ts","tests/family-review/history.test.mjs"],"operations":["GET /api/v1/me","GET /api/v1/families/current","GET /api/v1/cases","GET /api/v1/cases/{id}","GET /api/v1/cases/{id}/scene","GET /api/v1/cases/{id}/scene/nodes/{nodeCode}","GET /api/v1/cases/{id}/digital-use/contract/current/versions"],"gaps":[]}
 
 T104 与原整案回顾共用现有组件和根测试。三个 Plan 宿主文件仅允许恢复已确认版入口及处理同版暂停／恢复的界面交接，保留 FE-007／009 的现有归属与行为，五个新增位置均为具体文件。原整案续约和同版恢复共用 `review-time.ts` 中沿用的本地日期、显式时区与将来时间检查。前端 Main 已经同步正式合同。复用隔离成果 `94f8781`，只合入其应用和测试增量。
 
+T105 的实现差异只用本组已登记的 `plan.ts`、`voluntary-review.ts` 及 `plan-review.test.mjs`，沿原 Plan 宿主并由共有人复核。FE-007/009 的现有计划与反馈仍保持原准入。
+
 ## Verification Plan
 
 沿普通家庭角色进入准确计划，核回顾 OPEN、继续和自行回访、调整及新旧版往返、重评和失权／越权。保持用原同案原回执读取以及原观察和本次选取的证据含义。对有专业发布要求的完整运行单独留证。用锁定版本跑定向测试、verify-all 和认证远端治理。
+
+T105 在普通入口复演无旧会话定位时的两条可用读取。覆盖无披露依据、他人、换案、失权、安全、错版及晚到，检查零业务写、原版及原执行与回顾的接入和未触发本次恢复提示，并保留 T104 的原暂停与恢复验证。
 
 ## STOP Conditions
 

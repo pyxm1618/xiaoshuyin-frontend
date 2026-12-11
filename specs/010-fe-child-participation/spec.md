@@ -12,10 +12,11 @@
 - 孩子从真实邀请入口查看公开说明，使用本人微信进行既有 Person 身份绑定或账户复用。需要第二方时，由当前在场成人和该孩子完成明确现场核对。孩子独立查看授权结果并自主接受、拒绝、暂离、返回或退出。本人处于 ACTIVE 时才可打开和提交独立的受众限定私下答复。暂离、读和略过不写。
 - 现场核对先重验成人本人、当前同家及明确选中的对象，以正式 pending 的授权和仍有效项进入扫码。核对人与被核对儿童各使用自己的会话；家长实际扫孩子当面出示的材料或按既有手输退路，确认对象与核对事实后才提交。提交状态和孩子端实际已绑定及会话发放分别如实展示。
 - 孩子已授权参与后，经相同会话与同案定位打开 FE-012 本人手机约定。邀请、身份核对、参与选择和签约各有独立的服务结果。Case、参与、会话、受众或安全发生变化时即撤下旧投影并丢弃未采用结果。
+- 已绑定的 14–17 岁孩子从获准的普通微信登录入口重新进入。在本人会话内读取获准的当前参与标识。服务端只返回本人可读的一条时，重核这条记录的本人和 ACTIVE 状态后，孩子可以明确确认退出。没有记录时无退出操作，多条无法辨认时保留各记录及原邀请入口。退出后的展示依据准确回执或当前可核实状态。登录到本人视图的过程中不读取成人家庭或 Case。
 
 ## Non-goals
 
-普遍的已存在孩子发现和跨设备恢复、更多年龄和角色、非当前受众原文、Goal／Plan 责任、Consent 管理及正式合约分别沿用原规划或各自 Slice。参与退出仍按 U11，签署和执行状态交 FE-012。
+通用跨设备恢复、更多年龄和角色、非当前受众原文、Goal／Plan 责任、Consent 管理及正式合约分别沿用原规划或各自 Slice。此次重登只承接本人退出参与。既有邀请页的参与决定、私答和签署各沿原路径。
 
 ## Upstream Traceability
 
@@ -32,17 +33,23 @@
 
 家长能在合法对象上发邀请，孩子自己决定是否参与及是否回复。服务端分别负责当前家庭/Case、目标身份、两方核对、参与和内容访问。成人只看到该角色获准的事实。真实受邀进入后仍由孩子本人手势作出所有本人决定。
 
+V1 技术设计 §28.8 的本人参与标识读取为已绑定孩子恢复现有退出权提供来源。当前身份绑定、参与访问和退出结果分别由真实会话和各自的服务端判定。
+
 ## Backend and Contract Dependencies
 
 正式前端以 `2707d50f386cf2869757a03cfaaf0fae5127eea4` 为父，含已审 FE-003 入口和 #370 的纯合同同步。后端源 `0feb3d9cccf6197bcc3fa90ab3e6a4ef2db91c43`，OpenAPI JSON blob `bf5dd15d3751d37910b9b2aba84e8b15c6ff4ef8`，TypeScript blob `fd2008be7e466c1b5b503e7d4f5cb9e22ae4b402`。 [生成合同](https://github.com/pyxm1618/xiaoshuyin/blob/0feb3d9cccf6197bcc3fa90ab3e6a4ef2db91c43/packages/generated/openapi.json)
 
 [CONTRACT] GET /api/v1/me
+[CONTRACT] GET /api/v1/service-entry
+[CONTRACT] POST /api/v1/auth/wechat
+[CONTRACT] POST /api/v1/auth/logout
 [CONTRACT] GET /api/v1/families/current
 [CONTRACT] GET /api/v1/cases
 [CONTRACT] POST /api/v1/families/{id}/members
 [CONTRACT] POST /api/v1/cases/{id}/participation-invites
 [CONTRACT] GET /api/v1/participation-invites/{token}
 [CONTRACT] POST /api/v1/participation-invites/{token}/accept
+[CONTRACT] GET /api/v1/participations/self/active
 [CONTRACT] GET /api/v1/participations/{id}
 [CONTRACT] POST /api/v1/participations/{id}/decline
 [CONTRACT] POST /api/v1/participations/{id}/withdraw
@@ -58,6 +65,8 @@
 
 本人、当前家庭和当前案 GET 属共同会话核对；建档 POST 是既有目标定位生产者，FE-010 消费其已发生真实结果。约定并列读及确认是 FE-012 所有的孩子子组件传递依赖。本角色面板不生成成员、监护关系、Consent 或签名。
 
+T105 采用前端 Main `57446008089462d37746b95e794f12e628e22501` 已同步的后端 Main `0936da22c0b6a08b42bef76d7ac9b20ae168c1b3`。本人发现 GET 无请求选择器，200 仅含 `participationIds`，标有 `Cache-Control: private, no-store`。原参与 GET 可校验本人、当前 ACTIVE 与准确记录，原退出 POST 继续在服务端执行本人、状态及幂等判定。 [正式生成合同](https://github.com/pyxm1618/xiaoshuyin/blob/0936da22c0b6a08b42bef76d7ac9b20ae168c1b3/packages/generated/openapi.json) · [后端 #424](https://github.com/pyxm1618/xiaoshuyin/pull/424)
+
 ## Acceptance Scenarios
 
 | 场景 | 实际可见结果 |
@@ -65,7 +74,10 @@
 | 成人邀请 | 用已知和可辨的 Person 生成同案待处理邀请后才分享。错案、旧受众、过期或未知只返回当前可证结果。 |
 | 现场核对 | 不同微信、真实本人、同家目标和有效待核对状态。现场扫码或手输，确认为本人明确手势。空、统一拒绝、扫错、过期、身份未建立保持各自实际状态。 |
 | 自主参与与私答 | 孩子本人才可接受、拒绝或退出。ACTIVE 和用途获准后可写一笔私答并核对自己的收据。暂停、拒绝、失权以及延迟回包没有额外写，成人端不出现私答正文。 |
+| 已绑定孩子重登后退出 | 重新进入无需原邀请令牌。唯一且仍为本人 ACTIVE 的记录可在核对后明确退出，取消零写入。空项、多项不可辨或核对失败时无退出动作。会话或授权变化撤下旧内容与操作。仅据准确退出回执或本人当前读回显示已知事实。 |
 
 ## Acceptance Evidence
 
 `735b78ef3913a4beeb073b429c4b2c682bf98dd4` 含 #410、#411 的正式快照。在同一只读源归档上以 Node 26.13.0、Bun 1.4.4 调用了 typecheck 和该组合全部 11 个根测试，140/140 通过。合成断言只证明实际页面与请求组合可复用。 真实业务候选、当前部署、适用设计、微信验收和独立审核以各自证据为准。详见 [Analyze](analyze.md)。
+
+已发布后端覆盖绑定会话退出、同一微信重新登录、本人标识发现、其他账号隔离与原退出操作。小程序入口及其失权、空项和多项须用当前候选验证。 [正式后端用例](https://github.com/pyxm1618/xiaoshuyin/blob/0936da22c0b6a08b42bef76d7ac9b20ae168c1b3/tests/integration/identity-binding-slice4-e2e.test.ts#L419-L476)

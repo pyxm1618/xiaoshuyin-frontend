@@ -2,17 +2,17 @@
   "feature": "004-fe-assessment-triage",
   "role": "Plan AI 2",
   "decision": "PASS",
-  "evidence": "2026-12-11T02:39:03.313Z。独立 Plan AI 2（Codex /root/sync_plan_review）核 Plan AI 1（/root/remaining_front）精确本地冻结 b0caf06c300a21b3331df51ded6b0de7c2d7e3e8，tree 297e3ae546076c63beba6d00aa3fddf3a498b17f，共同技术父 362a42de4eda2fc16d920c867b27ad75c0332f04。后端正式 #414 生成 JSON 和类型与技术父、稳定产品来源 2d8214af37a7d768242e38b64eacf4657863e73e 字节一致。对 51 条新增路径逐项追到源树，与其它七包登记增量没有交集。12 条原根应用文件在稳定源码中实跑 144 项，全通过。新增任务须由实际实施候选逐一完成。",
+  "evidence": "2026-12-11T02:39:03.313Z。独立 Plan AI 2（Codex /root/sync_plan_review）核 Plan AI 1（/root/remaining_front）精确本地冻结 b0caf06c300a21b3331df51ded6b0de7c2d7e3e8，tree 297e3ae546076c63beba6d00aa3fddf3a498b17f，共同技术父 362a42de4eda2fc16d920c867b27ad75c0332f04。后端正式 #414 生成 JSON 和类型与技术父、稳定产品来源 2d8214af37a7d768242e38b64eacf4657863e73e 字节一致。对 51 条新增路径逐项追到源树，与其它七包登记增量没有交集。12 条原根应用文件在稳定源码中实跑 144 项，全通过。新增任务须由实际实施候选逐一完成。 2026-12-12，独立 Plan AI 2 /root/plan_assurance 通过 /root/entry_scope 的 T008 增量 75515b92fa84461103064db9ee552feb94a8cd12（tree 3a1c9940c25cc8c1f9ed0918c41953ac71417022，原冻结 cde54b19da9d0e571a7b920c3486d838cccfda40，基线 57446008089462d37746b95e794f12e628e22501）。U06 和冻结 IA §8.2、交互 §22.1 支持家长从评估主动查看当前理解。核后端源 0936da22c0b6a08b42bef76d7ac9b20ae168c1b3 的生成合同，普通入口、FE005 披露与 FE006 读取。此前四个任务组逐项保留。新增 5 条路径，其中 4 条为保留原共有人的宿主，1 条为定向测试；本组 10 条均为 GET。初审发现失权时由 entry-screen.load → refresh → readPublicEntry 自动读取的公开 service-entry 漏登，作者已补入本组和 Spec。核两次冻结的 Spec Kit prerequisites 和认证远端 Spec Governance（17 Slice）。以相同实现字节实跑评估、Journey、两套原理解测试四文件 42/42。与 FE010 重叠的 index.ts、index.wxml 由共享入口责任人合入。实施与 Audit 2 应验证直达实际装载既有理解组件，含本会话曾保存同案 Plan 回执的情形。该回执会让普通整页详情的 plan.configure 自动读取 Plan；本任务直达须专注理解面板，使其请求符合本组 10 个已审 GET。 2026-12-12，独立 Plan AI 2 /root/plan_assurance 对 /root/entry_scope 依据实施审计问题形成的 T008 增量 87ef3fa638b8f5dae68005d33f4c71b94b1b19e0（tree 22dc1c4314d3176f89d2bb47ee49cadf62bc5384，直接父为原准入 9c9853be04078ff52cdfd8c377d9e8dfaf1edf52）定向续签。核对原入口从 understanding-goal/index.ts 进入 formulation-panel.ts，再由 formulation.ts 独立读当前理解；原读取允许更新案版并会另取当前理解。新冻结把入口核实的 Case ID/版本和理解 ID/版本传到目的地首次实际读取，并按当前披露及状态验证，供同一标题、正文和可见操作使用。任一不匹配即撤下失效标题、正文、动作，留重新核对入口。仅上述三个已有文件增加 FE004 共有归属，保留 FE005/006 管理范围；T008 合计 8 条路径、原 10 个 GET；其余四组、Checklist、Tasks 与原签证据继承。以实际父核对三份变动工件及所有权，Spec Kit prerequisites、diff --check 和认证远端 Spec Governance（17 Slice）通过。后续实现的正常与竞态首读须在准确候选上独立 Audit 2。",
   "artifacts": {
-    "spec.md": "be500e8acd7c2c80252658f86c1eb6d46455c34388571dd6909b0cfc1bdf5c90",
-    "plan.md": "8939a0439152b4079eded39b64d15063805b754d86ede817845c623dd16e0b5d",
-    "checklist.md": "50de167cc690b848b057b67eafeb69ce0948e3a93583c1e1efdd00dad9f94b53",
-    "tasks.md": "00a1589e70ff39d5dd010c962cfa70b6f9b3b62edb8f46baa632ecc8e15c89f1",
-    "analyze.md": "0f8f60b05ba32dec4be576a345d7528c2eb93d0f948eb92babe964e316cabcf7"
+    "spec.md": "a1e3b0421d24a36e32c69ecc6bd196ed0561aa000a36094b08dbecd58fcd81c7",
+    "plan.md": "00a589133c75e2b441eacb582c9e244c0a6cbd26f9da21deffef217fe6c38c27",
+    "checklist.md": "fa573b3f046c3d54221b949bbf1969dbb21599bdc203865030fe4bb6956b9733",
+    "tasks.md": "6c45eab492a2363724a2c9ccb3101e2c47bebb1f16feee6eb78b0ccd2e512aaf",
+    "analyze.md": "6b502e7634f85004eb18b618ffcf9b2dd499bb450cb247f9126a1034e18cbc6d"
   },
   "semanticAssessment": {
     "businessSemantics": "CHANGED",
-    "rationale": "普通当前家庭管理者明确建 W1，并重读已确认为主案。首述按同次 W1 回条或既有 CASE_SCOPED 写及原键检查。#414 的当前首述仅采用同次获准可辨孩子与精确版、#407 旧首述按两次读及明确确认。目标歧义、Safety、撤权、过期和迟到按实际先停步。A1001 及既有可达评估节点只采用正式可读题面、较新活动节点和实际证据。A2001 消息与正式节点回答分开，A2010 按本人已确认理解与时间线。正式专业材料和发行资格由实际来源交接。",
-    "evidence": "核认证 #407 正式 6df6aaa0c7cf4de73a21a51e1f2fb219841d8e48、#414 正式 af60173aefcf3540dc4f3cf3181c141ac80b74c9 的返回模型和写入区分。原 W2 两种精确入口依原受控路径和现有组件。925e7ba 仅补真实 admission 的测试桥，原 14 项全部重跑通过。新增 23 生产、8 根检查及 3 支持文件，人工离线脚本只登记支持。"
+    "rationale": "普通当前家庭管理者明确建 W1，并重读已确认为主案。首述按同次 W1 回条或既有 CASE_SCOPED 写及原键检查。#414 的当前首述仅采用同次获准可辨孩子与精确版、#407 旧首述按两次读及明确确认。目标歧义、Safety、撤权、过期和迟到按实际先停步。A1001 及既有可达评估节点只采用正式可读题面、较新活动节点和实际证据。A2001 消息与正式节点回答分开，A2010 按本人已确认理解与时间线。正式专业材料和发行资格由实际来源交接。 T008 允许从家长的普通评估进入服务器已呈现、当下可披露的同案当前理解。只在 OPEN/PROBLEM_FORMULATION 与 PRESENTED/CURRENT 同时匹配时提供入口，点击重查准确版本及原面板的来源保护。查看和返回均不提交确认、纠正或目标决策。",
+    "evidence": "核认证 #407 正式 6df6aaa0c7cf4de73a21a51e1f2fb219841d8e48、#414 正式 af60173aefcf3540dc4f3cf3181c141ac80b74c9 的返回模型和写入区分。原 W2 两种精确入口依原受控路径和现有组件。925e7ba 仅补真实 admission 的测试桥，原 14 项全部重跑通过。新增 23 生产、8 根检查及 3 支持文件，人工离线脚本只登记支持。 已核当前理解与目标的正式读取、FE005 对必标原文和来源不明的保护、原评估题面及恢复。错主体、版变、遮蔽、安全或晚到时不得挂原文。原进展模式仍可按其既有依据打开相邻组件，定向跳转只交接已核实的理解。 普通进展的自有最新读取和后续家长决定沿原语义；从评估直达时首次挂载只能展示同案、同案版、同理解及同理解版且依然可披露的内容。冻结验收覆盖点击核实后、组件第一次实际读取前发生版本变化的场景。"
   }
 }

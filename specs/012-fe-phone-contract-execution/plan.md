@@ -18,6 +18,10 @@ FE-003 普通进展保留父级入口，FE-010 邀请页及孩子组件壳保留
 
 FAQ 按正式当前批准文本及同一生效版读取。监督帮助先读并列版和该目标的 A4006 合法可达状态，再交 FE-011；回返精确同版。执行资格 BLOCKED 时不呈现执行已可用，适用的只读内容以服务决定。暂不签通过真实 A4010 导航或同案的已获准联盟入口返回。A4012 的 REVISE / REVIEW 仅向服务允许的当前成人与准确版开放。
 
+T104 使用既有成人可编辑草稿入口及单条显式保存。提交前复核本人管理者、本人合约方、同一个 OPEN Case 和当前打开的未签 DRAFT，核对约定 ID、版本、草稿修订和实际所见条款。展示准确的当前条款状态，按本人选择仅替换一项。填写正文或理由分别按正式范围校验。留待商量由本人明确选择并保存，生成 `{state:'PENDING'}`。取消、未改变、已签、只读、空理由或失权都停在可核实状态。真实请求原样携带未编辑六项、依赖、版本与幂等键；准确 200 和独立读回均匹配时报告草稿已保存，冲突或未知只展示实际重读事实。
+
+原准备页已说明保存后的首版可从「查看手机使用约定」重开。该入口和后续开放修订共用当前编辑。首稿创建 POST 继续沿准备事实与现有表单约束。签署与确认保留原独立条件，包括至少一条实质行动 `VALUE`。本项实现差异限既有 `phone-contract/{editor.ts,index.ts,index.wxml,reader.ts}` 与 `tests/phone-contract/reader.test.mjs`。
+
 [ALLOW] apps/miniprogram/pages/phone-contract/editor.ts
 [ALLOW] apps/miniprogram/pages/phone-contract/faq.ts
 [ALLOW] apps/miniprogram/pages/phone-contract/index.json
@@ -39,11 +43,13 @@ FAQ 按正式当前批准文本及同一生效版读取。监督帮助先读并�
 [FORBID] apps/miniprogram/transport/
 [FORBID] packages/generated/
 [FORBID] .github/
-[ADMISSION] {"tasks":["T101","T102","T103"],"paths":["apps/miniprogram/pages/phone-contract/editor.ts","apps/miniprogram/pages/phone-contract/faq.ts","apps/miniprogram/pages/phone-contract/index.json","apps/miniprogram/pages/phone-contract/index.ts","apps/miniprogram/pages/phone-contract/index.wxml","apps/miniprogram/pages/phone-contract/index.wxss","apps/miniprogram/pages/phone-contract/reader.ts","apps/miniprogram/pages/phone-contract/terms.ts","apps/miniprogram/pages/participation/phone-agreement.ts","apps/miniprogram/pages/phone-contract-preparation/first-draft.ts","tests/phone-contract/reader.test.mjs","tests/participation/return.test.mjs"],"operations":["GET /api/v1/me","GET /api/v1/families/current","GET /api/v1/cases","GET /api/v1/cases/{id}","GET /api/v1/participations/{id}","GET /api/v1/cases/{id}/scene","GET /api/v1/cases/{id}/scene/nodes/{nodeCode}","POST /api/v1/cases/{id}/scene/nodes/{nodeCode}/responses","GET /api/v1/cases/{id}/digital-use/contract/template","GET /api/v1/cases/{id}/digital-use/contract/current/versions","POST /api/v1/cases/{id}/digital-use/contract/drafts","PATCH /api/v1/cases/{id}/digital-use/contract/drafts/{version}","POST /api/v1/cases/{id}/digital-use/contract/{version}/confirm","GET /api/v1/cases/{id}/digital-use/contract/faq","POST /api/v1/cases/{id}/digital-use/contract/{version}/review","POST /api/v1/cases/{id}/digital-use/contract/{version}/revise"],"gaps":[]}
+[ADMISSION] {"tasks":["T101","T102","T103","T104"],"paths":["apps/miniprogram/pages/phone-contract/editor.ts","apps/miniprogram/pages/phone-contract/faq.ts","apps/miniprogram/pages/phone-contract/index.json","apps/miniprogram/pages/phone-contract/index.ts","apps/miniprogram/pages/phone-contract/index.wxml","apps/miniprogram/pages/phone-contract/index.wxss","apps/miniprogram/pages/phone-contract/reader.ts","apps/miniprogram/pages/phone-contract/terms.ts","apps/miniprogram/pages/participation/phone-agreement.ts","apps/miniprogram/pages/phone-contract-preparation/first-draft.ts","tests/phone-contract/reader.test.mjs","tests/participation/return.test.mjs"],"operations":["GET /api/v1/me","GET /api/v1/families/current","GET /api/v1/cases","GET /api/v1/cases/{id}","GET /api/v1/participations/{id}","GET /api/v1/cases/{id}/scene","GET /api/v1/cases/{id}/scene/nodes/{nodeCode}","POST /api/v1/cases/{id}/scene/nodes/{nodeCode}/responses","GET /api/v1/cases/{id}/digital-use/contract/template","GET /api/v1/cases/{id}/digital-use/contract/current/versions","POST /api/v1/cases/{id}/digital-use/contract/drafts","PATCH /api/v1/cases/{id}/digital-use/contract/drafts/{version}","POST /api/v1/cases/{id}/digital-use/contract/{version}/confirm","GET /api/v1/cases/{id}/digital-use/contract/faq","POST /api/v1/cases/{id}/digital-use/contract/{version}/review","POST /api/v1/cases/{id}/digital-use/contract/{version}/revise"],"gaps":[]}
 
 ## Verification Plan
 
 同一授权合成家庭两个独立角色运行真实原生组件及严格请求断言。两种签名先后交叉验证 v1 和 v2 的分别可见、旧键回复，当前服务决定切版，撤权后收起内容与操作。发布前另验真实 HTTPS、目标微信及已批准视觉。 根测试复用 `735b78e` 的真实断言。测试只使用既有允许的共用输入，原组合 fixture 若依赖未入基线的路由，取其最小合成输入并接到当前受审 Transport，保留原验证的所有关键断言。使用锁定 Node/Bun 运行定向测试、`verify-all` 和正式远端治理。
+
+T104 定向复验普通入口、已保存 v1 及后续修订，核对本人保存三态、无效理由与取消零写、其余六项及依赖准确保留、读回回执、丢失资格与陈旧结果。最后一条实质行动改为留待商量后，草稿读回仍可见，签署依原条件。相邻签署和生效槽原用例继续运行。
 
 ## STOP Conditions
 
