@@ -1,0 +1,62 @@
+# Plan · 个案历史与已结案后的关联新一轮
+
+## Upstream Traceability
+
+见 [Spec](spec.md) 及既有正式源。
+
+## Constitution Check
+
+复用 FE-001 Transport。当前受众、角色和每次业务职责以正式服务为准。路径仅登记本组实际组件和验证。
+
+## Scope Contract
+
+仅登记 `plan-followups` 和 `case-closure` 两组既有原生组件及其根测试，沿用 `case-history` 的本人与精确记录读。普通入口由 FE002–004 的同一个公共宿主提供，FE-007 的计划面板提供准确版本回执，FE-013 可链接回同版计划。关案仍走一次判断和第二次明确确认。
+
+复用稳定 `5af1d83` 的 case-history 组件及 `d08da4c` 的关联开轮操作。保持 `e4c90a6` 已验证读层的原事实和清理顺序，增加复发所需的准确读回时复用原有 reader。为沿原正常入口返回，沿现有接线回到「进展」；如果交付树尚未合入宿主接线，由共享接线人添加。保留已有切主动作的权限和版本检查，独立于建轮 201。Task Evidence 依据实际提交，应覆盖所采用的原读层和历史已通过用例。
+
+共用 App、父级 ordinary 宿主和进展路由由现有接线人维护。共享 command-key 继续消费 FE-007，使用已准入的根测试断言。历史测试 fixture 如只存在于稳定整合，复用其适用的合成输入后放入本组测试。
+
+[ALLOW] apps/miniprogram/pages/case-history/reader.ts
+[ALLOW] apps/miniprogram/pages/case-history/recurrence.ts
+[ALLOW] apps/miniprogram/pages/case-history/primary-switch.ts
+[ALLOW] apps/miniprogram/pages/case-history/index.json
+[ALLOW] apps/miniprogram/pages/case-history/index.ts
+[ALLOW] apps/miniprogram/pages/case-history/index.wxml
+[ALLOW] apps/miniprogram/pages/case-history/index.wxss
+[ALLOW] tests/fe-014/history-read.test.mjs
+[ALLOW] tests/case-history/history.test.mjs
+[ALLOW] tests/case-history/recurrence.test.mjs
+[ALLOW] apps/miniprogram/pages/plan-followups/index.json
+[ALLOW] apps/miniprogram/pages/plan-followups/index.ts
+[ALLOW] apps/miniprogram/pages/plan-followups/index.wxml
+[ALLOW] apps/miniprogram/pages/plan-followups/reader.ts
+[ALLOW] tests/plan-followups/reader.test.mjs
+[ALLOW] apps/miniprogram/pages/case-closure/index.json
+[ALLOW] apps/miniprogram/pages/case-closure/index.ts
+[ALLOW] apps/miniprogram/pages/case-closure/index.wxml
+[ALLOW] apps/miniprogram/pages/case-closure/reader.ts
+[ALLOW] tests/case-closure/component.test.mjs
+[FORBID] apps/miniprogram/app.ts
+[FORBID] apps/miniprogram/app.json
+[FORBID] apps/miniprogram/family-entry-host.ts
+[FORBID] apps/miniprogram/pages/family-entry/
+[FORBID] apps/miniprogram/pages/current-problem/
+[FORBID] apps/miniprogram/pages/action-feedback/
+[FORBID] apps/miniprogram/transport/
+[FORBID] packages/generated/
+[FORBID] .github/
+[FORBID] apps/miniprogram/pages/initial-assessment-start/
+
+[ADMISSION] {"tasks":["T001","T002","T103"],"paths":["apps/miniprogram/pages/case-history/reader.ts","apps/miniprogram/pages/case-history/recurrence.ts","apps/miniprogram/pages/case-history/primary-switch.ts","apps/miniprogram/pages/case-history/index.json","apps/miniprogram/pages/case-history/index.ts","apps/miniprogram/pages/case-history/index.wxml","apps/miniprogram/pages/case-history/index.wxss","tests/fe-014/history-read.test.mjs","tests/case-history/history.test.mjs","tests/case-history/recurrence.test.mjs"],"operations":["GET /api/v1/me","GET /api/v1/families/current","GET /api/v1/cases","GET /api/v1/cases/{id}","POST /api/v1/cases/{id}/recurrences","POST /api/v1/cases/{id}/switch-primary"],"gaps":[]}
+[ADMISSION] {"tasks":["T104"],"paths":["apps/miniprogram/pages/plan-followups/index.json","apps/miniprogram/pages/plan-followups/index.ts","apps/miniprogram/pages/plan-followups/index.wxml","apps/miniprogram/pages/plan-followups/reader.ts","tests/plan-followups/reader.test.mjs"],"operations":["GET /api/v1/me","GET /api/v1/families/current","GET /api/v1/cases","GET /api/v1/cases/{id}","GET /api/v1/plans/{id}","GET /api/v1/cases/{id}/followups"],"gaps":[]}
+[ADMISSION] {"tasks":["T105"],"paths":["apps/miniprogram/pages/case-closure/index.json","apps/miniprogram/pages/case-closure/index.ts","apps/miniprogram/pages/case-closure/index.wxml","apps/miniprogram/pages/case-closure/reader.ts","tests/case-closure/component.test.mjs"],"operations":["GET /api/v1/me","GET /api/v1/families/current","GET /api/v1/cases","GET /api/v1/cases/{id}","POST /api/v1/cases/{id}/close"],"gaps":[]}
+
+## Verification Plan
+
+沿同一已注册入口复验取消、201 后读回、无在办主案和有在办主案、未知先重读再同键、所选案变化和旧案保全。按两个历史原任务及新建轮任务选择真实根测试。
+
+使用锁定 Node/Bun 运行本组定向、verify-all 和认证远端治理。独立 Audit 2 与目标渠道验收绑定最终实施候选。
+
+## STOP Conditions
+
+实际受众、具体业务权限或精确数据不足时只停对应动作，保留其他可用读取。正式实现按冻结复核、已有 Owner 开发授权和生效 Ownership。获准部署、微信与视觉按各自验收。

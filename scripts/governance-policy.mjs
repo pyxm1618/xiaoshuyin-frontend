@@ -107,7 +107,7 @@ export function matchesEvidenceMediaFormat(path) {
 }
 
 export function pathClass(path) {
-  if (/^(apps\/miniprogram\/|packages\/(?!generated\/)|tests\/(?!bootstrap\.test\.mjs$))/.test(path)) return 'implementation';
+  if (/^(apps\/(?:miniprogram|operations)\/|packages\/(?!generated\/)|tests\/(?!bootstrap\.test\.mjs$))/.test(path)) return 'implementation';
   if (/^(package\.json|bun\.lock|project\.config\.json|\.env\.example|\.gitignore|\.gitattributes|\.node-version)$/.test(path) ||
       /^scripts\/(?:build|engineering)\//.test(path)) return 'shared';
   if (/^(tsconfig\.json|AGENTS\.md|README\.md|specs\/README\.md|tests\/bootstrap\.test\.mjs)$/.test(path) ||

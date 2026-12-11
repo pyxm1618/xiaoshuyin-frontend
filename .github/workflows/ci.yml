@@ -57,6 +57,12 @@ jobs:
         run: ${{ matrix.command }}
         env:
           GOVERNANCE_BASE: ${{ github.event.pull_request.base.sha }}
+      - name: Build registered operations app
+        if: matrix.name == 'Static Checks' && hashFiles('apps/operations/package.json') != ''
+        working-directory: apps/operations
+        run: |
+          bun install --frozen-lockfile
+          bun run build
       - name: Run verification command with GitHub API authentication
         if: matrix.name == 'Spec Governance'
         run: ${{ matrix.command }}

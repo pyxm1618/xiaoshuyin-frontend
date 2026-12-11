@@ -1,0 +1,75 @@
+# FE-014 个案历史与已结案后的关联新一轮
+
+**Slice**: FE-014
+**Kind**: BUSINESS
+**Business Semantics**: CHANGED
+
+历史读层两项原工件及独立 A1 `a349a7c`、技术独审 `e4c90a6` 保留各自原提交。沿用 T001/T002 历史和 T103 关联新一轮。现补 T104 自行回访读和 T105 本人结案。
+
+## Scope
+
+- 从本人计划查服务端已有的自行回访安排，准确到 Case、PlanVersion 与内容哈希。按事实分未到、已到、取消与空。到时用户可以主动回到准确仍可读的 Plan，失权和版变回到原进展。
+- 当前普通家长能辨认同家唯一 OPEN 主案时，先读案作核对，另一步明确结束本案，经已发布 `USER_WITHDREW` 写并独立复核关闭历史。无成功回执而独立回读已关闭时，只报告读到的关闭事实。
+
+- 获准成人从「我的 → 过往问题」读取本次会话获准的关闭案及其他非主案，选择记录后读当前准确详情。保留原状态、阶段、建立时间、更新时间及版本，空结果与失权或失败各有真实结果。变更家庭、主体或会话后撤下旧结果。
+- 普通家长从可辨的已结束案件明确打开「开新一轮」，核实同一家庭的本人授权、源案关闭状态及准确版本，再提交 createCaseRecurrence。取消不写。再次确认后可用同一意图、请求体和键核对尚未知的提交。已取得 201 时重查新案当前状态。收到 409 或源案不符时重新核对并等待明确操作。
+- 新案若当前为主案，可回原「进展」写本轮首述。当前为候选时可进入该新案历史详情，仍由既有两案准确版本、同家管理权限及本人显式切主判断是否可进入主案。新案状态以重新读取为准，已有旧案和既有活动主案保留服务端事实。
+
+## Non-goals
+
+#414 起评选人、维持方案、独立修改回访安排、提醒许可与发送或送达、跨周期历史明细继续沿各自批准范围。新一轮按自己的首述、用途及评估前提办理。
+
+## Upstream Traceability
+
+[AUTH:V1-PRODUCT] U17
+[AUTH:V1-PRODUCT] V1-C15
+[AUTH:V1-TECHNICAL] 28.11 U01—U20 页面 / 任务验收合同
+
+[AUTH:V1-PRODUCT] U16
+[AUTH:V1-PRODUCT] U20
+[AUTH:V1-PRODUCT] V1-C14
+[AUTH:V1-PRODUCT] V1-C20
+[AUTH:V1-TECHNICAL] Phase 5：长期资料、安全运营与权利
+[AUTH:FE-IA] 13. Historical Case / Recurrence
+
+## Business Semantics Assessment
+
+本人主动结束使用 Closure 的 USER_WITHDREW，保全历史，复发依自己已有路径。自行回访记录、时间与点击回到同版计划来自服务的授权读。提醒提供方与投递事实独立。
+
+历史读取和从已结束记录发起新一轮是不同用户操作。服务端负责受众、源案及新案、同家并发下的唯一主线、写入和历史保全。已经复用的切主组件仍使用自己已发布命令和明确确认，不从创建回执推断当前主案。
+
+## Backend and Contract Dependencies
+
+当前公共技术父 `362a42de4eda2fc16d920c867b27ad75c0332f04` 已同步后端 `af60173aefcf3540dc4f3cf3181c141ac80b74c9`。历史版本保留原证据。 [当前正式生成合同](https://github.com/pyxm1618/xiaoshuyin/blob/af60173aefcf3540dc4f3cf3181c141ac80b74c9/packages/generated/openapi.json)
+
+前端正式同步父 `01989610893a953884bb112c9c6f8300b4a92119` 对应后端主线 `af60173aefcf3540dc4f3cf3181c141ac80b74c9`。OpenAPI JSON 与生成声明 blob 分别为 `799f8bf9a63a3556fc2cc3bcf08d76845afb344b`、`f35813e7a50fc61d78254dec87754a625f2f36c1`。 [生成合同](https://github.com/pyxm1618/xiaoshuyin/blob/af60173aefcf3540dc4f3cf3181c141ac80b74c9/packages/generated/openapi.json)
+
+[CONTRACT] GET /api/v1/me
+[CONTRACT] GET /api/v1/families/current
+[CONTRACT] GET /api/v1/cases
+[CONTRACT] GET /api/v1/cases/{id}
+[CONTRACT] POST /api/v1/cases/{id}/recurrences
+[CONTRACT] POST /api/v1/cases/{id}/switch-primary
+[CONTRACT] GET /api/v1/plans/{id}
+[CONTRACT] GET /api/v1/cases/{id}/followups
+[CONTRACT] POST /api/v1/cases/{id}/close
+
+#411 的 [复发合同](https://github.com/pyxm1618/xiaoshuyin/blob/5eb7c00eacd5a48bea148bab38d31c4025956317/specs/037-case-recurrence/contracts/case-recurrence-api.openapi.yaml) 在当前同步源仍可用。普通列表、详情分别授权，Case DTO 无家属身份。切主是历史组件既有运行依赖，保留其独立手势和鉴权，使用现有共享的原进展回返。
+
+已有自行回访由服务端 `listCaregiverPlanFollowups` 提供。本人主动结案沿发布的 #406 命令。 [回访读取](https://github.com/pyxm1618/xiaoshuyin/blob/af60173aefcf3540dc4f3cf3181c141ac80b74c9/apps/server/api/src/routes/caregiver-action-plan.ts#L198-L215) · [正式 #406](https://github.com/pyxm1618/xiaoshuyin/pull/406)
+
+## Acceptance Scenarios
+
+| 场景 | 可观察结果 |
+| --- | --- |
+| 已有 R1/R2 | 支持已关闭与其他非主案的真实列表和准确详情。错案、失权、换家、空集合、迟到响应分别验收，读取零写。 |
+| 本人另开一轮 | 打开真实关闭案、明确确认才写。分别读回主案与待选新案，两种情况保留源案。取消、错版、失权、只读和无法辨认不提交。 |
+| 未知与回返 | 不明结果只允许原意图显式同键查回。已持合格 201 时继续只读，读取当下状态后返本案或新案。历史切主按独立确认和真实版本。 |
+| 自行回访安排 | 读准确 Plan 版本上已安排、到期或取消记录。明确点击回当版，版变或失权清理。 |
+| 主动结束当前问题 | 按真实同案可辨资料先核对，再确认。Safety 或版本变化时停步。历史读回与当次写入归因独立。 |
+
+## Acceptance Evidence
+
+复用原生源码与测试来源 `53d76f2a3cb0bc5acb9a6b737d19325f45de0af7`。按原路径重跑，并核对合法普通入口与有意动作、版本变化、拒绝及撤场。待独立 Audit 1 与候选交付核验。
+
+原生和应用证据按各自真实候选与开发环境使用。现冻结提交不包含业务实现。详见 [Analyze](analyze.md)。

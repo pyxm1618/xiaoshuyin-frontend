@@ -1,0 +1,77 @@
+# FE-017 运营端工作人员本人分派
+
+**Slice**: FE-017
+**Kind**: BUSINESS
+**Business Semantics**: CHANGED
+**Phase**: Phase 5：长期资料、安全运营与权利
+**状态**：本轮 Plan AI 1 已冻结 FR-01 本人只读范围。
+
+## Scope
+
+- 工作人员通过现有 Account 会话宿主进入独立运营端，查看服务端返回的本人当前有效分派。沿用 capability、GLOBAL／CASE 作用域及获准的家庭与个案标识。分派 ID 用于列表识别，`parentGrantId` 仅属于批准接收的原始响应。
+- 核对当前宿主绑定的 Account／Person。登录、切换账号及失效由现有宿主承接。只在内存保有当前会话数据。换人、会话失效或退出时清屏并取消旧读取。采用响应前再次核对会话，丢弃在途或已回包尚未采用的旧结果。
+- 本轮覆盖运营端本人读取和恢复状态、独立浏览器应用与适用验证。目标运营流程、会话来源、接收字段和展示范围按 Owner、运营及认证负责人的批准执行。
+
+## Non-goals
+
+FR-02 权限授予与撤销、FR-03 重放及审计、FR-04 首授与同环境准确读回各保留原责任及验收。Safety、权利处理、专业审发、质量抽查、开放管理及业务处理另依各自批准。家庭侧 Journey 和 Step 4 归其原工作线。
+
+## Upstream Traceability
+
+[AUTH:V1-PRODUCT] V1-C34
+[AUTH:V1-TECHNICAL] Phase 5：长期资料、安全运营与权利
+
+V1 产品 §22.2；V1 技术 §§4、28.10 D8、28A；C3-01–07、C3-09 及其已合入的 Staff API 合同。Actor 身份、专业资格与业务权限各自独立。Family Manager / Guardian、普通 Staff 或已认证 Account 均须由服务端依据当前 capability、scope 和 assignment 裁定每次操作。 [C3 Spec](https://github.com/pyxm1618/xiaoshuyin/blob/118504d15a19b181ad4d8952e4ee76c62569fa13/specs/phase5-c3-staff-assignment-control-plane/spec.md) · [C3 API](https://github.com/pyxm1618/xiaoshuyin/blob/118504d15a19b181ad4d8952e4ee76c62569fa13/specs/phase5-c3-staff-assignment-control-plane/contracts/staff-authority-api.openapi.yaml)
+
+## Business Semantics Assessment
+
+运营端展示工作人员本人当前有效分派，属于用户可观察业务投影。服务端裁定身份、权限、作用域、有效期和失效。只读分派不会授予其它操作。独立运营端沿既有工程设计前进，实际目标会话、受众和披露由对应负责人批准。 [前端工程技术设计](https://github.com/pyxm1618/xiaoshuyin-frontend/blob/94d10eaadeb5971fb192f16a64641dd8c70666c1/Docs/frontend/engineering/V1%E5%89%8D%E7%AB%AF%E5%B7%A5%E7%A8%8B%E6%8A%80%E6%9C%AF%E8%AE%BE%E8%AE%A1.md#v1-最小运营端工程归属)
+
+## Backend and Contract Dependencies
+
+[CONTRACT] GET /api/v1/staff/me
+
+唯一业务操作是 `getStaffMe`。前端以工程准入候选 `e8bd03b10d23ce2306ac42a291bf90efc1917466` 为基础，合同父为 `f6500cc9489229e0eb95fbdc21cee6f03e9e9c2c`。合同锁定后端已发布的 `6df6aaa0c7cf4de73a21a51e1f2fb219841d8e48`，OpenAPI JSON blob 为 `06d2a48c39c52d7c5363448a4d5b54d8cc565e7f`，TypeScript blob 为 `b10c697392dc6d4bf236b9feba00c28765b4a9e6`。正式响应为 200、401、500。运营入口保护层的 403 作为拒绝处理。 [正式 JSON](https://github.com/pyxm1618/xiaoshuyin/blob/6df6aaa0c7cf4de73a21a51e1f2fb219841d8e48/packages/generated/openapi.json) · [正式类型](https://github.com/pyxm1618/xiaoshuyin/blob/6df6aaa0c7cf4de73a21a51e1f2fb219841d8e48/packages/generated/openapi.d.ts)
+
+## Acceptance Scenarios
+
+| ID | 需求与最小验收 |
+| --- | --- |
+| FR-01 | 有效 200 仅展示当前主体的获准分派，非空主体必须匹配宿主绑定。200 的 `staffPrincipal: null, assignments: []` 表示当前无有效分派，身份仍以宿主为准。未读取、请求中、401 会话失效、运营入口的 403、服务或网络失败按实际结果处理。验换人、失效、退出及迟到响应。正式目标浏览器使用两个测试 Staff、一个普通 Account、到期或失效分派及无会话，核对本人隔离、页面状态和键盘可达。 |
+
+## Acceptance Evidence
+
+T001／T002 由当前候选的根测试和构建取证。T003 在同一仍有实际应用变更的交付候选使用获准的目标浏览器和会话取证，并绑定实际基线及候选文件。目标环境未齐时维持 T003 待验。在同一未合候选可先完成技术核验与独立复查。完整 FE-017 的原四项正式验收仍为 0/4。
+
+## 后续阶段保留的原需求
+
+以下 FR-02–04 延续原规格的资格、证据和验收义务，作为后续范围。
+
+| ID | 需求与最小验收 |
+| --- | --- |
+| FR-02 | 当前有效 GLOBAL `SERVICE_CONTROL` 操作员在提交前核对合法来源的目标 Account/Person、capability、scope 和有效期。CASE 提供 familyId、caseId 与同目标、同 capability 的当前有效 GLOBAL parentGrantId。撤销使用权威回执的精确 grantId，提交无 body 的 POST。隔离演练允许的 GLOBAL/CASE 命令及普通会话、越范围、错误 parent、冲突、自授予的拒绝。所有资格以服务端为准。 |
+| FR-03 | 结果未明时，按原授权意图及原 `Idempotency-Key` 重试，收到实际响应才记录回执。分别验证 401、403、撤销目标不存在、409、422、500 及无响应。用已验明的同环境目标 Account/Person 读回精确 grantId，确认出现或消失。撤销由返回的精确 grantId 和后端审计共同确认，过期、尚未生效、父授权无效同样可能令该 grantId 不可见。空投影无法单独验明身份或撤销原因。 |
+| FR-04 | 首次权限验收配对部署记录与本人读回。记录环境、批准出处、执行主体/时间、授权对象 Account/Person、GLOBAL SERVICE_CONTROL、有效窗口及 assignment ID；同环境本人 200 需匹配该主体验证及指定 assignment（家庭、Case、parent 均为空），保留脱敏外部引用。校验拒绝错误身份、错误分配或空值；只读界面和日志排除 token、原始权限请求正文与私密生产资料。 |
+
+## 历史阻断与恢复顺序
+
+下列记录保留当时的基线、限制和后续承接。当前范围与路径见上文及对应 Plan。
+
+1. **Owner / 运营负责人**确认本人只读范围和运营 UX。认证负责人提供真实运营浏览器获取既有会话与证明当前 Account/Person 的受控方式、部署边界和失效证据。管理范围另须确认当前运营者、合法目标 Account/Person、Case 及父授权、待撤销精确 grantId 的来源。若采用 `GET /api/v1/me` 绑定目标会话，先核对运营受众和字段披露，再登记为实际依赖。
+2. **前端工程 Owner / Plan AI 2**负责应用及验证准入。当时 `pathClass('apps/operations/...')` 为 unknown，Ownership 仅 FE-001；根 tsconfig 不覆盖运营 app，受控 React + Vite + Refine 依赖未入库；`verify-all` 拒绝 FE-017 测试目录，只允许 FE-001 和可选 FE-002–004。先审定最小 app 路径/归属、类型和构建配置，接入实际执行且有失败自测的测试入口；配置变更先按现有治理合入。该历史基线没有可填的 `admittedApps` 或 `admittedOperations` 键。再以冻结 Spec、计划、五工件摘要和 Audit 1 准入实现。 [路径门禁](https://github.com/pyxm1618/xiaoshuyin-frontend/blob/61818365/scripts/governance-policy.mjs#L108) · [测试门禁](https://github.com/pyxm1618/xiaoshuyin-frontend/blob/61818365/scripts/verify-all.mjs#L70)
+3. **部署 / 安全运营负责人**提供试点实际首授审计及同环境目标本人读回。#297 的部署验收手册已随 BE `a62ab316715b6e2cd60330fe2c07252d225f4ae8` 合入正式主线。按手册对照实际原始作业和授权前态，再用目标人员在同一环境的现有会话读取 `getStaffMe`，核验 Account/Person 和准确 GLOBAL assignment。真实 Stage B 首授、操作者浏览器和目标环境证据仍待交付，实际生产启用由 Owner 另行批准。 [#297](https://github.com/pyxm1618/xiaoshuyin/pull/297) · [正式手册](https://github.com/pyxm1618/xiaoshuyin/blob/a62ab316715b6e2cd60330fe2c07252d225f4ae8/specs/phase5-c3-staff-assignment-control-plane/contracts/deployment-bootstrap-acceptance.md)
+4. **后端各业务 Owner / 运营 Owner**另行提供 Safety、Data Rights、专业、质量及其他业务的正式权限/操作、审计与目标环境证据。它们不阻止权限基础先受审，但仍决定完整 FE-017 与 Phase 6 准入。
+
+## 历史验证证据
+
+- **已有证据**。BE `dd24716` 的隔离日志含 Staff routes 4/4。Goal 续推从 BE `118504d15a19b181ad4d8952e4ee76c62569fa13` 的正式源码重新建立独占 PostgreSQL 并应用 59 项迁移。建立测试夹具前两个计数均为 0，覆盖 staff assignments 与 GLOBAL SERVICE_CONTROL。随后三个现有套件共 19 项通过，0 跳过，覆盖权限、精确 scope、CASE 父授权、命令重放和审计、当前本人投影。该证据使用测试身份和隔离权限，记录见 Program《Goal-运营权限隔离验证.log》。Stage B 目标浏览器、部署首授回执和正式前端 0/4 仍待验证。
+- **Stage A 同会话本人投影**。按当轮正式 FE `7827efb0a0e0b35248002e170aeee4ae4d97afa4` 和 BE `802191f13046a9c25f8c19afac15946207cb5ab5` 进行隔离联验，前端 FE-001 只读 `getStaffMe`，真实后端执行合成账户授权及父授权撤销。同一目标会话先读空，授予后读回本人 GLOBAL 及关联 CASE 的准确记录，撤销后再次读空。另一个真实测试会话只读到自身分配，匿名 401。空投影仅证明当时没有有效分配，授权身份和具体撤销依准确回执与审计对照。严格类型、60 项迁移和 1 项定向测试通过，3 项未选。真实运营浏览器、Stage B 及正式 0/4 保持待验，证据追加在同一日志。
+- **Stage A 身份来源候选**。正式 FE `7827efb0a0e0b35248002e170aeee4ae4d97afa4` 和 BE `f4b498f282d4083e3c4bafe182357efa9b8ea965` 隔离实测 8 次 typed GET。无家庭 Staff 的同一有效会话在 `/me` 和 `/staff/me` 返回一致 Account/Person。有效普通账号可在 `/me` 读到身份，Staff 分配为空。禁用后原会话及匿名在两路均为 401。严格类型和 1 项定向测试通过，3 项未选。`/me` 合同允许随响应传输年龄、监护及其他本人资料，运营端仅使用两个 ID 也会收到这些允许字段。实际运营受众、完整传输范围、浏览器会话及失效流程需确认后才可登记依赖，资格继续依据 StaffMe。Stage B 首授及正式验收维持 0/4。
+- **Stage A 前端 GLOBAL 授权、撤销与重放**。使用实际 FE `08ec33c040dcdcb9d7240d1a77056a26e870fe2a` 和 BE `597d7408c9f7863f277c1d4d39611efd6e05a089`，对照 FE-017 `91cf283fb43ced3055af0b7e6c28b16cec9e86c7` 的 FR-02 / FR-03。以合成操作员的预置 GLOBAL `SERVICE_CONTROL` 和另一目标会话，使用 FE-001 强类型请求层连接测试平台中的 Fastify 与独占 PostgreSQL。八次实际业务调用均为 200。目标本人先读空，获得 GLOBAL `SAFETY_RESOLVE` 后，同一会话读回准确 Account/Person 和唯一 assignment。操作员的独立会话只见自己的 GLOBAL `SERVICE_CONTROL`。按授权回执的 grantId 发出无正文撤销，目标本人随后读空，撤销由准确回执和审计共同确认。首次请求及各自以原幂等键和原请求重放的回执一致。数据库保留一条目标 assignment、授予和撤销各一条业务审计及各一条幂等结算，重放前后记录不变。严格类型检查通过，65 项迁移完成，1 项定向测试通过，其余 4 项未选。依据为 Program《Goal-运营权限隔离验证.log》第 96–111 行。该结果仅覆盖隔离环境的 GLOBAL 链，正式 FR-02 / FR-03 仍待指定环境验收。真实运营浏览器与会话来源、合法目标来源、Stage B 首授及适用工程准入继续待证，正式 0/4。
+- **Stage A 前端 CASE 授权、父授权撤销与本人读回**。按 FR-02 / FR-03，实跑 FE `08ec33c040dcdcb9d7240d1a77056a26e870fe2a` 与 BE `44e1cbe2a2430b4220080c37e325eba697077b7b`，复用正式 Staff 路由夹具，在独占 Fastify/PostgreSQL 中使用合成操作员、目标账号与 Case。八次 FE-001 强类型请求涵盖目标首读、错误父授权、正确按案授权及重放、目标与操作员各自读回、无正文撤父及目标复读。借用另一合成账号真实有效的同能力 GLOBAL 父授权返回 422 `VALIDATION_ERROR / Invalid parent grant`，授权、审计和幂等快照一致。按准确家庭、Case 和该目标本人父授权提交的 CASE 授权与原键原体重放各为 200，完整回执相同，只增加一条子授权、一条授予审计和一次成功结算。目标本人读回自己的 GLOBAL 和精确 CASE 授权，操作员只见自己的 GLOBAL `SERVICE_CONTROL`。按精确父授权 ID 撤销返回 200，只新增一次撤销审计和一次结算；目标再次读回空投影，原 CASE 授权行和原授予审计保留。
+- **CASE 独立复跑与正式验收范围**。依据 Program《Goal-运营权限隔离验证.log》第 114–123 行。Program 独立复跑入口为 `Goal-隔离合同联验复跑/run-fe017-case-grant.py`，SHA-256 `df459115ee9d095e080c53d8b7b5ade660d5498055e3ab6aef9d267a9d889d93`。锁定工具链下严格类型检查、66 项迁移通过，定向测试 1 通过、0 失败、4 未选。真实 Stage B 首授与同环境本人读回、合法目标来源、独立运营浏览器及会话、适用工程路径准入仍待完成，正式验收 0/4。 [正式测试夹具](https://github.com/pyxm1618/xiaoshuyin/blob/44e1cbe2a2430b4220080c37e325eba697077b7b/tests/integration/staff-authority-routes.test.ts#L145)
+- **FR-02／FR-03 有限期授权自然到期 Stage A**。Program 23:20 用 FE #50 `ef0bad0a5c7e325975f4c522b6c4f348163847db` 和正式 BE `dc955ee9ebed771ff0a3701e43b1c82697360aa9` 独立复跑，生成件逐字节一致。获权合成操作员授予另一目标 3.5 秒的 GLOBAL `SAFETY_RESOLVE`。同一目标会话三次 StaffMe 均为 200，分配数按实际数据库时间为 0 → 1 → 0。有效时明确回读准确 grant、Account 与 Person，到期后 `staffPrincipal=null`。期间未撤销或更换会话。历史授权、授予审计与成功结算各保留一条，撤销字段为空，读取无新增。4 次强类型请求、严格类型、67 项迁移，定向 1 通过、0 失败、4 未选。见 Program《Goal-运营权限隔离验证.log》「FE-017 FR-02/03 有限期授权自然到期」。批准的运营浏览器、目标环境和实际 Stage B 首授仍待，正式验收 0/4。
+- **FR-02／FR-03 撤销后保留独立授权 Stage A**。Program 01:28 用 FE #50 `ef0bad0a5c7e325975f4c522b6c4f348163847db` 与正式 BE `dc955ee9ebed771ff0a3701e43b1c82697360aa9` 独立复跑。目标本人在同一会话读到 0 → 4 → 3 → 1 项有效授权。四项为两条 GLOBAL 授权 `SAFETY_RESOLVE`、`QUALITY_REVIEW` 和同一 `SAFETY_RESOLVE` 父授权下的 CASE A、CASE B。撤销 CASE A 保留两项 GLOBAL 和 CASE B；撤销 `SAFETY_RESOLVE` 父授权后，CASE B 退出当前投影，历史行未被直接撤销，独立 `QUALITY_REVIEW` 及同一 Account／Person 保留。两次无正文原键重放均返回各自原回执。四授两撤各只记一次审计和成功结算。12 次强类型请求均 200，严格类型、67 项迁移，定向 1 通过、0 失败、4 未选。见 Program `run-fe017-revocation-preserves-independent-grants.py`（SHA-256 `53c7de5802a8a39d073bfc9d2f4e2e8aae364ae81155b8d73b690b615826a17c`）。Stage B 试点及真实运营页面仍待，正式 0/4。
+- **FR-02／FR-03 操作员授权到期后的重放与新意图 Stage A**。Program 01:41 使用 FE #50 `ef0bad0a5c7e325975f4c522b6c4f348163847db` 和正式 BE `dc955ee9ebed771ff0a3701e43b1c82697360aa9` 独立复跑。合成操作员的 `SERVICE_CONTROL` 按真实数据库时间在 4 秒后到期。到期前授予和原键原体重放均返回原 200 回执；到期后同一会话的 StaffMe 仍返回 200，Account／Person 相同，仅余独立 `QUALITY_REVIEW`。原键原体与使用新键的另一项授予均返回 `403 FORBIDDEN`，响应只有 `code`、`message`，未返回旧回执或新增写入。目标当前授权为 0 → 1 → 1，原授权、唯一授予审计与成功结算保留。9 次强类型请求（7 次 200、2 次 403）、严格类型、67 项迁移，定向 1 通过、0 失败、4 未选。见 Program `run-fe017-operator-loss-old-receipt.py`（SHA-256 `598b66175d5fd0ce85db451e0dda0aade27f76d4e7aee92ea4aba47af3db7b5d`）。Stage B、实际运营页面及目标环境仍待，正式 0/4。
+- **FR-02／FR-03 公开撤销按案权限的下游效力（Stage A）。** Program 2026-12-03 03:57:01（上海时间）独立复跑。合成操作员按准确 ID 公开撤销 CASE `SAFETY_RESOLVE`，仅新增一次撤销审计和成功结算，目标本人原会话仍显示 GLOBAL。正式 Safety 内部解除立即按当前权限拒绝，零写。增授不同 ID 的同案 CASE 权限后，同一职员会话投影新分配，内部解除成功。原撤销请求在增授前后按原键各重放一次，均获等值 200，无新增结算。真实 Stage B 首授、目标本人同环境读回、人员与运营浏览器体验仍待，正式 0/4。 正式 FE main `3094666b02e867ab5fd4c5b454e73e2c947ac903`，实跑待合 FE #50 `ef0bad0a5c7e325975f4c522b6c4f348163847db`，正式 BE `dc955ee9ebed771ff0a3701e43b1c82697360aa9`。15 次强类型请求、4 次准备 HTTP、3 次正式内部命令，严格类型、67 项迁移，定向 1 通过、0 失败、0 未选，退出 0。见 Program《Goal-安全状态联验.md》第 191 行（`run-fe016-resolve-after-public-case-grant-revoke.py`，SHA-256 `3454c1666d6ea50ec1007da5a731ee9e5c62a55f69ea030a037e155e28fe6a5f`）。
+- **最早独立验证**。在隔离 PostgreSQL 上按 BE 精确候选运行 `bun run vitest run tests/db/staff-authority-foundation.test.ts tests/integration/staff-authority-control-plane.test.ts tests/integration/staff-authority-routes.test.ts`。记录基线、初始空权限、测试角色、事务及结果，权限写入只对合成数据。正式前端入口准入后，以指定后端完成 FR-01–04 的合同、投影及浏览器同环境用例，保留真实候选的执行日志和脱敏证据。正式目标环境验收另核对 #297 所述回执，交独立 Audit 2 与 Owner。
