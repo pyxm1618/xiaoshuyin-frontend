@@ -7,7 +7,8 @@ import type { AuthorisedReadContext, CaseLocator } from '../family-entry/journey
 type Followup = components['schemas']['CaregiverExecutionFollowupView'];
 type RecordView = Pick<Followup, 'id' | 'status' | 'reviewAt' | 'cancelledAt'> & { due?: true };
 export type FollowupView = { kind: 'records'; items: RecordView[] }
-  | { kind: 'empty' | 'denied' | 'failed' | 'changed' | 'conflict' };
+  | { kind: 'current-return'; status: 'SCHEDULED' | 'CANCELLED'; due: boolean; time: string; timezone: string; utcFallback: boolean }
+  | { kind: 'empty' | 'denied' | 'failed' | 'changed' | 'conflict' | 'current-unavailable' };
 
 function failedRead(result: { kind: string; status?: number }): FollowupView {
   if (result.kind === 'http' && (result.status === 401 || result.status === 404)) return { kind: 'denied' };
@@ -58,6 +59,7 @@ export async function readPlanFollowups(
   });
   if (!mayContinue()) return { kind: 'denied' };
   if (result.kind !== 'data') return failedRead(result);
+  if ('view' in result.data) return { kind: 'failed' };
   const { planVersionId, items } = result.data;
   if (planVersionId !== plan.id || items.some(item => item.planVersionId !== plan.id)) return { kind: 'failed' };
   if (items.length === 0) return { kind: 'empty' };
@@ -65,4 +67,41 @@ export async function readPlanFollowups(
     id, status, reviewAt: localTime(reviewAt), cancelledAt: cancelledAt === null ? null : localTime(cancelledAt),
     ...(status === 'SCHEDULED' && Date.parse(reviewAt) <= Date.now() ? { due: true as const } : {}),
   })) };
+}
+
+export async function readCurrentConfirmedReturn(
+  transport: Transport, context: AuthorisedReadContext, locator: CaseLocator, signal: TransportSignal,
+): Promise<FollowupView> {
+  const result = await transport.request('/api/v1/cases/{id}/followups', 'get', {
+    bearerToken: context.bearerToken, signal, pathParams: { id: locator.caseId },
+    query: { view: 'CURRENT_CONFIRMED_RETURN' },
+  });
+  if (result.kind !== 'data') return failedRead(result);
+  if (!('view' in result.data)) return { kind: 'failed' };
+
+  const current = await createJourney(transport).readAuthorisedCurrent(context, signal);
+  if (signal.cancelled || current.kind === 'session-unavailable' || current.kind === 'no-current') return { kind: 'denied' };
+  if (current.kind !== 'current') return { kind: 'failed' };
+  if (current.caseId !== locator.caseId || current.version !== locator.version
+    || current.status === 'SAFETY_HOLD' || current.status === 'CLOSED') return { kind: 'changed' };
+
+  const projected = result.data;
+  if (projected.state === 'UNAVAILABLE') return { kind: 'current-unavailable' };
+  const { state, dueAt, timezone } = projected;
+  const instant = new Date(dueAt);
+  let time = dueAt.slice(0, 16).replace('T', ' ');
+  let utcFallback = true;
+  if (typeof Intl !== 'undefined') {
+    try {
+      time = new Intl.DateTimeFormat('zh-CN', {
+        timeZone: timezone, year: 'numeric', month: '2-digit', day: '2-digit',
+        hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+      }).format(instant);
+      utcFallback = false;
+    } catch (error) {
+      if (!(error instanceof RangeError)) throw error;
+    }
+  }
+  return { kind: 'current-return', status: state, timezone, time, utcFallback,
+    due: state === 'SCHEDULED' && instant.getTime() <= Date.now() };
 }

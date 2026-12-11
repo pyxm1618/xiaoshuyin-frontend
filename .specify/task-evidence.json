@@ -1,42 +1,16 @@
 {
   "repository": "pyxm1618/xiaoshuyin-frontend",
   "feature": "017-fe-staff-authority-operations",
-  "base": "50414a2d0fd1ae2b5ac27bb8289ed1f71b0833c5",
-  "binding": "58e74ce35498463627b1a251ec4fc4c608968952ca619ba7b2135ecb35117808",
+  "base": "692f64a9ab6e919c6f792feb7c7df14421eef516",
+  "binding": "77a42195c1d567f0e8c25689c98bf1e6757b7ea6b1f91b64ce4be0a3512c76d8",
   "tasks": {
-    "T001": {
-      "taskDigest": "fa101c5b5fccdd09f878f8c4243a8806d5bb21d74c29d9b87222484d8955feee",
+    "T004": {
+      "taskDigest": "0707c7b5ec713ac28d77c8749f9c53913050334a3d246ad29ea537c95e9b34a0",
       "files": [
-        "apps/operations/README.md",
-        "apps/operations/account-session-host.ts",
-        "apps/operations/bun.lock",
-        "apps/operations/index.html",
-        "apps/operations/main.tsx",
+        "apps/operations/assigned-referrals.ts",
         "apps/operations/operations.tsx",
-        "apps/operations/package.json",
         "apps/operations/staff-session.ts",
-        "apps/operations/tests/account-session-host.test.ts",
-        "apps/operations/tests/staff-session.test.ts",
-        "apps/operations/tsconfig.json",
-        "apps/operations/vite.config.mjs",
-        "tests/fe-017/staff-session.test.mjs"
-      ]
-    },
-    "T002": {
-      "taskDigest": "572203b8469e0000f2889163c08f9e473bedfe4116c200daec41ed4e22d05e33",
-      "files": [
-        "apps/operations/README.md",
-        "apps/operations/account-session-host.ts",
-        "apps/operations/bun.lock",
-        "apps/operations/index.html",
-        "apps/operations/main.tsx",
-        "apps/operations/operations.tsx",
-        "apps/operations/package.json",
-        "apps/operations/staff-session.ts",
-        "apps/operations/tests/account-session-host.test.ts",
-        "apps/operations/tests/staff-session.test.ts",
-        "apps/operations/tsconfig.json",
-        "apps/operations/vite.config.mjs",
+        "apps/operations/tests/assigned-referrals.test.ts",
         "tests/fe-017/account-session-host.test.mjs"
       ]
     }

@@ -10,6 +10,8 @@
 
 ## Scope Contract
 
+T106 与 T104 共用原 plan-followups 组件、读层和定向根测试。两条实际 family-entry 宿主接线按精确文件纳入共用归属，继续由公共家庭入口负责人复核接线。T104 本身的任务、验证与证据仍绑定历史正式候选。新增请求已正式发布。前端正式准入须在受控同步生效后绑定实际 Main，并经定向独立 Audit 1。
+
 仅登记 `plan-followups` 和 `case-closure` 两组既有原生组件及其根测试，沿用 `case-history` 的本人与精确记录读。普通入口由 FE002–004 的同一个公共宿主提供，FE-007 的计划面板提供准确版本回执，FE-013 可链接回同版计划。关案仍走一次判断和第二次明确确认。
 
 复用稳定 `5af1d83` 的 case-history 组件及 `d08da4c` 的关联开轮操作。保持 `e4c90a6` 已验证读层的原事实和清理顺序，增加复发所需的准确读回时复用原有 reader。为沿原正常入口返回，沿现有接线回到「进展」；如果交付树尚未合入宿主接线，由共享接线人添加。保留已有切主动作的权限和版本检查，独立于建轮 201。Task Evidence 依据实际提交，应覆盖所采用的原读层和历史已通过用例。
@@ -36,10 +38,11 @@
 [ALLOW] apps/miniprogram/pages/case-closure/index.wxml
 [ALLOW] apps/miniprogram/pages/case-closure/reader.ts
 [ALLOW] tests/case-closure/component.test.mjs
+[ALLOW] apps/miniprogram/pages/family-entry/index.ts
+[ALLOW] apps/miniprogram/pages/family-entry/index.wxml
 [FORBID] apps/miniprogram/app.ts
 [FORBID] apps/miniprogram/app.json
 [FORBID] apps/miniprogram/family-entry-host.ts
-[FORBID] apps/miniprogram/pages/family-entry/
 [FORBID] apps/miniprogram/pages/current-problem/
 [FORBID] apps/miniprogram/pages/action-feedback/
 [FORBID] apps/miniprogram/transport/
@@ -48,7 +51,7 @@
 [FORBID] apps/miniprogram/pages/initial-assessment-start/
 
 [ADMISSION] {"tasks":["T001","T002","T103"],"paths":["apps/miniprogram/pages/case-history/reader.ts","apps/miniprogram/pages/case-history/recurrence.ts","apps/miniprogram/pages/case-history/primary-switch.ts","apps/miniprogram/pages/case-history/index.json","apps/miniprogram/pages/case-history/index.ts","apps/miniprogram/pages/case-history/index.wxml","apps/miniprogram/pages/case-history/index.wxss","tests/fe-014/history-read.test.mjs","tests/case-history/history.test.mjs","tests/case-history/recurrence.test.mjs"],"operations":["GET /api/v1/me","GET /api/v1/families/current","GET /api/v1/cases","GET /api/v1/cases/{id}","POST /api/v1/cases/{id}/recurrences","POST /api/v1/cases/{id}/switch-primary"],"gaps":[]}
-[ADMISSION] {"tasks":["T104"],"paths":["apps/miniprogram/pages/plan-followups/index.json","apps/miniprogram/pages/plan-followups/index.ts","apps/miniprogram/pages/plan-followups/index.wxml","apps/miniprogram/pages/plan-followups/reader.ts","tests/plan-followups/reader.test.mjs"],"operations":["GET /api/v1/me","GET /api/v1/families/current","GET /api/v1/cases","GET /api/v1/cases/{id}","GET /api/v1/plans/{id}","GET /api/v1/cases/{id}/followups"],"gaps":[]}
+[ADMISSION] {"tasks":["T104","T106"],"paths":["apps/miniprogram/pages/plan-followups/index.json","apps/miniprogram/pages/plan-followups/index.ts","apps/miniprogram/pages/plan-followups/index.wxml","apps/miniprogram/pages/plan-followups/reader.ts","tests/plan-followups/reader.test.mjs","apps/miniprogram/pages/family-entry/index.ts","apps/miniprogram/pages/family-entry/index.wxml"],"operations":["GET /api/v1/me","GET /api/v1/families/current","GET /api/v1/cases","GET /api/v1/cases/{id}","GET /api/v1/plans/{id}","GET /api/v1/cases/{id}/followups"],"gaps":[]}
 [ADMISSION] {"tasks":["T105"],"paths":["apps/miniprogram/pages/case-closure/index.json","apps/miniprogram/pages/case-closure/index.ts","apps/miniprogram/pages/case-closure/index.wxml","apps/miniprogram/pages/case-closure/reader.ts","tests/case-closure/component.test.mjs"],"operations":["GET /api/v1/me","GET /api/v1/families/current","GET /api/v1/cases","GET /api/v1/cases/{id}","POST /api/v1/cases/{id}/close"],"gaps":[]}
 
 ## Verification Plan

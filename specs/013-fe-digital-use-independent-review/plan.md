@@ -21,6 +21,14 @@
 [ALLOW] apps/miniprogram/pages/action-feedback/plan-review-panel.wxml
 [ALLOW] apps/miniprogram/pages/action-feedback/plan-review.ts
 [ALLOW] tests/action-feedback/plan-review.test.mjs
+[ALLOW] apps/miniprogram/pages/action-feedback/plan.json
+[ALLOW] apps/miniprogram/pages/action-feedback/plan.ts
+[ALLOW] apps/miniprogram/pages/action-feedback/plan.wxml
+[ALLOW] apps/miniprogram/pages/action-feedback/plan-voluntary.json
+[ALLOW] apps/miniprogram/pages/action-feedback/plan-voluntary.ts
+[ALLOW] apps/miniprogram/pages/action-feedback/plan-voluntary.wxml
+[ALLOW] apps/miniprogram/pages/action-feedback/review-time.ts
+[ALLOW] apps/miniprogram/pages/action-feedback/voluntary-review.ts
 [ALLOW] apps/miniprogram/pages/family-review/index.json
 [ALLOW] apps/miniprogram/pages/family-review/index.ts
 [ALLOW] apps/miniprogram/pages/family-review/index.wxml
@@ -30,15 +38,16 @@
 [FORBID] apps/miniprogram/app.ts
 [FORBID] apps/miniprogram/app.json
 [FORBID] apps/miniprogram/pages/family-entry/
-[FORBID] apps/miniprogram/pages/action-feedback/plan.ts
 [FORBID] apps/miniprogram/pages/action-feedback/planning.ts
 [FORBID] apps/miniprogram/pages/action-feedback/draft-receipt.ts
 [FORBID] apps/miniprogram/pages/plan-followups/
 [FORBID] apps/miniprogram/transport/
 [FORBID] packages/generated/
 [FORBID] .github/
-[ADMISSION] {"tasks":["T101","T102"],"paths":["apps/miniprogram/pages/action-feedback/plan-review-panel.json","apps/miniprogram/pages/action-feedback/plan-review-panel.ts","apps/miniprogram/pages/action-feedback/plan-review-panel.wxml","apps/miniprogram/pages/action-feedback/plan-review.ts","tests/action-feedback/plan-review.test.mjs"],"operations":["GET /api/v1/me","GET /api/v1/families/current","GET /api/v1/cases","GET /api/v1/cases/{id}","GET /api/v1/cases/{id}/return-summary","GET /api/v1/plans/{id}","GET /api/v1/cases/{id}/reviews","POST /api/v1/cases/{id}/reviews","GET /api/v1/cases/{id}/followups","GET /api/v1/cases/{id}/goals/current","GET /api/v1/cases/{id}/interventions","POST /api/v1/cases/{id}/plans/propose"],"gaps":[]}
+[ADMISSION] {"tasks":["T101","T102","T104"],"paths":["apps/miniprogram/pages/action-feedback/plan-review-panel.json","apps/miniprogram/pages/action-feedback/plan-review-panel.ts","apps/miniprogram/pages/action-feedback/plan-review-panel.wxml","apps/miniprogram/pages/action-feedback/plan-review.ts","tests/action-feedback/plan-review.test.mjs","apps/miniprogram/pages/action-feedback/plan.json","apps/miniprogram/pages/action-feedback/plan.ts","apps/miniprogram/pages/action-feedback/plan.wxml","apps/miniprogram/pages/action-feedback/plan-voluntary.json","apps/miniprogram/pages/action-feedback/plan-voluntary.ts","apps/miniprogram/pages/action-feedback/plan-voluntary.wxml","apps/miniprogram/pages/action-feedback/review-time.ts","apps/miniprogram/pages/action-feedback/voluntary-review.ts"],"operations":["GET /api/v1/me","GET /api/v1/families/current","GET /api/v1/cases","GET /api/v1/cases/{id}","GET /api/v1/cases/{id}/return-summary","GET /api/v1/plans/{id}","GET /api/v1/cases/{id}/reviews","POST /api/v1/cases/{id}/reviews","GET /api/v1/cases/{id}/followups","GET /api/v1/cases/{id}/goals/current","GET /api/v1/cases/{id}/interventions","POST /api/v1/cases/{id}/plans/propose"],"gaps":[]}
 [ADMISSION] {"tasks":["T103"],"paths":["apps/miniprogram/pages/family-review/index.json","apps/miniprogram/pages/family-review/index.ts","apps/miniprogram/pages/family-review/index.wxml","apps/miniprogram/pages/family-review/index.wxss","apps/miniprogram/pages/family-review/reader.ts","tests/family-review/history.test.mjs"],"operations":["GET /api/v1/me","GET /api/v1/families/current","GET /api/v1/cases","GET /api/v1/cases/{id}","GET /api/v1/cases/{id}/scene","GET /api/v1/cases/{id}/scene/nodes/{nodeCode}","GET /api/v1/cases/{id}/digital-use/contract/current/versions"],"gaps":[]}
+
+T104 与原整案回顾共用现有组件和根测试。三个 Plan 宿主文件仅允许恢复已确认版入口及处理同版暂停／恢复的界面交接，保留 FE-007／009 的现有归属与行为，五个新增位置均为具体文件。原整案续约和同版恢复共用 `review-time.ts` 中沿用的本地日期、显式时区与将来时间检查。前端 Main 已经同步正式合同。复用隔离成果 `94f8781`，只合入其应用和测试增量。
 
 ## Verification Plan
 
@@ -46,4 +55,4 @@
 
 ## STOP Conditions
 
-正式交付继续依独立 A1、有效 Ownership、Owner 和正式验收。获准生产真实判断不可用的个案保留真实状态。A5001/A5002、暂停及目标部署按各自交接。
+正式交付继续依独立 A1、有效 Ownership、Owner 和正式验收。获准生产真实判断不可用的个案保留真实状态。A5001/A5002 和目标部署按各自交接。暂停恢复所需真实专业保护和生产资格由独立责任线按正式证据确认。

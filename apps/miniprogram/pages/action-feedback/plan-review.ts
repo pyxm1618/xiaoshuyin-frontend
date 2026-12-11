@@ -1,5 +1,6 @@
 import type { components } from '../../../../packages/generated/openapi';
 import type { Transport, TransportSignal } from '../../transport/index';
+import { readVoluntaryReviewProjection } from './voluntary-review';
 import { createJourney } from '../family-entry/journey';
 import type { CaseLocator } from '../family-entry/journey';
 import type { DraftReceipt, PlanningContext } from './planning';
@@ -26,7 +27,7 @@ function checkinRefs(item: OpenReview): SourceRef[] {
   return item.checkinRefs.filter(ref => ref.type === 'CHECKIN' && ownIds.has(ref.id));
 }
 
-function reviewFacts(item: HistoryItem, key: number, canComplete: boolean, noSelectableFeedback: boolean, canPrepareSuccessor: boolean) {
+function reviewFacts(item: HistoryItem, key: number, canComplete: boolean, noSelectableFeedback: boolean, canPrepareSuccessor: boolean, voluntaryPauseRecorded: boolean) {
   const { goal, executionSnapshot } = item;
   const selectableIds = new Set(item.version === 1 && canComplete ? checkinRefs(item).map(ref => ref.id) : []);
   const usedFeedbackIds = new Set(item.version === 2 ? item.completionBasis?.sourceRefs
@@ -43,7 +44,7 @@ function reviewFacts(item: HistoryItem, key: number, canComplete: boolean, noSel
     key, openedAt: localDateTime(item.openedAt), planVersion: item.planSnapshot.version,
     goal: goal.targetDescription, method: goal.observationMethod, window: goal.observationWindow,
     protectiveConditions: goal.protectiveConditions, baselineTypes: [...new Set(goal.baselineRefs.map(ref => baselineLabels[ref.type]))].join('、'),
-    state: executionLabels[item.executionState], feedbackCount: feedback.length, feedback, canComplete, noSelectableFeedback, canPrepareSuccessor,
+    voluntaryPauseRecorded, state: executionLabels[item.executionState], feedbackCount: feedback.length, feedback, canComplete, noSelectableFeedback, canPrepareSuccessor,
     ...(item.version === 2 ? {
       completion: { time: localDateTime(item.completedAt), action: item.nextAction, label: reviewActionLabels[item.nextAction],
         rationale: item.completionBasis?.rationale, uncertainty: item.uncertainty },
@@ -113,7 +114,19 @@ export async function readPlanReview(
   if (planVersionId !== plan.id || new Set(items.map(item => item.id + ':' + item.version)).size !== items.length
     || items.some(item => !matchesReview(item, plan, current.version))) return unavailable;
   const finished = new Set(items.filter(item => item.version === 2).map(item => item.id));
-  const open = items.filter((item): item is OpenReview => item.version === 1 && !finished.has(item.id));
+  // The original history retains the signed OPEN snapshot for a voluntary pause.
+  const paused = new Set<string>();
+  const pending = items.filter(item => item.version === 1 && !finished.has(item.id));
+  if (plan.status === 'ACTIVE' && (pending.length > 1 || (current.phase === 'EXECUTION' && pending.length))) {
+    const voluntary = await readVoluntaryReviewProjection(transport, context, locator, signal, receipt);
+    if (signal.cancelled) return unavailable;
+    if (voluntary.kind === 'available' && voluntary.projection.planStatus === 'ACTIVE') {
+      for (const entry of voluntary.projection.history) {
+        if (entry.resume && entry.resume.caseVersion <= current.version) paused.add(entry.pause.review.id);
+      }
+    }
+  }
+  const open = items.filter((item): item is OpenReview => item.version === 1 && !finished.has(item.id) && !paused.has(item.id));
   const mayWrite = !context.readOnly && current.status === 'OPEN' && plan.status === 'ACTIVE';
   // The plan reader's feasibility projection is bound to the activation Case version.
   // Review commands use the exact plan and live server eligibility instead.
@@ -127,7 +140,7 @@ export async function readPlanReview(
   const view: ReviewView = items.length ? {
     kind: 'history',
     items: items.filter(item => item.version === 2 || !finished.has(item.id))
-      .map((item, key) => reviewFacts(item, key, item === openReview, item === currentOpen && !openReview, item === adjustReview)),
+      .map((item, key) => reviewFacts(item, key, item === openReview, item === currentOpen && !openReview, item === adjustReview, paused.has(item.id))),
     canOpen, planVersion: plan.version, planPaused: plan.status === 'PAUSED', phase: current.phase,
   } : {
     kind: 'empty', planVersion: plan.version,

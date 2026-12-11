@@ -12,6 +12,8 @@
 - 核对当前宿主绑定的 Account／Person。登录、切换账号及失效由现有宿主承接。只在内存保有当前会话数据。换人、会话失效或退出时清屏并取消旧读取。采用响应前再次核对会话，丢弃在途或已回包尚未采用的旧结果。
 - 本轮覆盖运营端本人读取和恢复状态、独立浏览器应用与适用验证。目标运营流程、会话来源、接收字段和展示范围按 Owner、运营及认证负责人的批准执行。
 
+- T004 从本人当前分派主动打开获准个案，仅显示服务端返回的待处理转介状态、版本与记录时间。按当前会话和个案采用结果，换号、失效或返回后清除。
+
 ## Non-goals
 
 FR-02 权限授予与撤销、FR-03 重放及审计、FR-04 首授与同环境准确读回各保留原责任及验收。Safety、权利处理、专业审发、质量抽查、开放管理及业务处理另依各自批准。家庭侧 Journey 和 Step 4 归其原工作线。
@@ -31,13 +33,19 @@ V1 产品 §22.2；V1 技术 §§4、28.10 D8、28A；C3-01–07、C3-09 及其�
 
 [CONTRACT] GET /api/v1/staff/me
 
-唯一业务操作是 `getStaffMe`。前端以工程准入候选 `e8bd03b10d23ce2306ac42a291bf90efc1917466` 为基础，合同父为 `f6500cc9489229e0eb95fbdc21cee6f03e9e9c2c`。合同锁定后端已发布的 `6df6aaa0c7cf4de73a21a51e1f2fb219841d8e48`，OpenAPI JSON blob 为 `06d2a48c39c52d7c5363448a4d5b54d8cc565e7f`，TypeScript blob 为 `b10c697392dc6d4bf236b9feba00c28765b4a9e6`。正式响应为 200、401、500。运营入口保护层的 403 作为拒绝处理。 [正式 JSON](https://github.com/pyxm1618/xiaoshuyin/blob/6df6aaa0c7cf4de73a21a51e1f2fb219841d8e48/packages/generated/openapi.json) · [正式类型](https://github.com/pyxm1618/xiaoshuyin/blob/6df6aaa0c7cf4de73a21a51e1f2fb219841d8e48/packages/generated/openapi.d.ts)
+FR-01 的本人分派操作是 `getStaffMe`。前端以工程准入候选 `e8bd03b10d23ce2306ac42a291bf90efc1917466` 为基础，合同父为 `f6500cc9489229e0eb95fbdc21cee6f03e9e9c2c`。合同锁定后端已发布的 `6df6aaa0c7cf4de73a21a51e1f2fb219841d8e48`，OpenAPI JSON blob 为 `06d2a48c39c52d7c5363448a4d5b54d8cc565e7f`，TypeScript blob 为 `b10c697392dc6d4bf236b9feba00c28765b4a9e6`。正式响应为 200、401、500。运营入口保护层的 403 作为拒绝处理。 [正式 JSON](https://github.com/pyxm1618/xiaoshuyin/blob/6df6aaa0c7cf4de73a21a51e1f2fb219841d8e48/packages/generated/openapi.json) · [正式类型](https://github.com/pyxm1618/xiaoshuyin/blob/6df6aaa0c7cf4de73a21a51e1f2fb219841d8e48/packages/generated/openapi.d.ts)
+
+[CONTRACT] GET /api/v1/staff/cases/{id}/referrals
+
+后端 #419 已合入 `fedff1331474ec97f30926ec8cdaed0761c5e0c5`，本仓 Main 的正式生成合同已有 `listStaffCaseReferrals`。按当前认证的同案本人分派读取，只返回可披露的 ACCEPTED、CONTACTED 项及服务端记录时间。401 表示会话失效，404 为统一不可见，授权空、错误与失效分别处理。
 
 ## Acceptance Scenarios
 
 | ID | 需求与最小验收 |
 | --- | --- |
 | FR-01 | 有效 200 仅展示当前主体的获准分派，非空主体必须匹配宿主绑定。200 的 `staffPrincipal: null, assignments: []` 表示当前无有效分派，身份仍以宿主为准。未读取、请求中、401 会话失效、运营入口的 403、服务或网络失败按实际结果处理。验换人、失效、退出及迟到响应。正式目标浏览器使用两个测试 Staff、一个普通 Account、到期或失效分派及无会话，核对本人隔离、页面状态和键盘可达。 |
+
+| T004 本人按案转介只读 | 当前获准分派后读回，空态、拒绝、失效、错案及异常分别核对。切换账户后旧响应不可采用。真实目标环境沿用 T003 确立的会话和批准，有效分派与空态分别取证。 |
 
 ## Acceptance Evidence
 
