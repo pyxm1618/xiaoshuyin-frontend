@@ -13,6 +13,7 @@ export type PhoneContractContext = AuthorisedReadContext & {
 };
 
 export type Contract = components['schemas']['PhoneUseContractDto'];
+export type DraftTerm = Contract['terms'][TermField];
 export type RevisionTrigger = NonNullable<Contract['updateTrigger']>;
 
 export interface Version {
@@ -30,7 +31,8 @@ export interface Version {
 
 export type PhoneContractVersions =
   | { kind: 'unavailable' }
-  | { kind: 'available'; active: (Version & { blocked: boolean; reviewUpdatedAt: string | null; canRevise: boolean }) | null; open: (Version & { editableTerms: { field: TermField; label: string; draft: string }[] }) | null };
+  | { kind: 'available'; active: (Version & { blocked: boolean; reviewUpdatedAt: string | null; canRevise: boolean }) | null; open: (Version & { editableTerms: EditableTerm[] }) | null };
+type EditableTerm = { field: TermField; label: string; term: DraftTerm };
 
 export function hasPreparationGrant(context: PhoneContractContext, locator: CaseLocator): boolean {
   const grant = context.phoneContractPreparation;
@@ -106,16 +108,12 @@ export async function readPhoneContractSnapshot(
   }
   const open = openRevision ? {
     ...projectVersion(openRevision, context),
-    editableTerms: [] as { field: TermField; label: string; draft: string }[],
+    editableTerms: [] as EditableTerm[],
   } : null;
   const mayRespond = context.readOnly !== true && current.status === 'OPEN';
   if (mayRespond && openRevision && open && openRevision.status === 'DRAFT'
     && openRevision.adultPartyPersonId === context.personId && !openRevision.parentConfirmation && !openRevision.childConfirmation) {
-    open.editableTerms = termFields
-      .map(({ field, label }) => {
-        const term = openRevision.terms[field];
-        return { field, label, draft: term.state === 'VALUE' ? term.value : '' };
-      });
+    open.editableTerms = termFields.map(({ field, label }) => ({ field, label, term: openRevision.terms[field] }));
   }
   if (mayRespond && openRevision && open && openRevision.adultPartyPersonId === context.personId
     && openRevision.reviewState === 'CURRENT' && !openRevision.parentConfirmation
