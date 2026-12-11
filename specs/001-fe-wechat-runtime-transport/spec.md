@@ -398,3 +398,11 @@ FR-001–FR-007、AC-01–AC-09、Plan、Checklist、全部任务定义／完成
 ## 2026-12-10 首答合同同步增量
 
 后端正式源 `5d1b8eb542f535e03aa8a4579d124c4503fa505b` 在前节已审回访合同基础上，扩充两条原有合同。读取 Digital Use 节点可得到可选的 `firstAnswerChallenge`，签发时响应声明 `Cache-Control: private, no-store`。既有 `DIALOGUE` 消息请求可携带该 challenge，409 新增 `A2001_FIRST_ANSWER_UNAVAILABLE` 分支。回访操作和计数保持，派生 schema 增至 614。FE-001 继续执行原全量 Transport 验证及冻结验收义务。
+
+### 2026-12-11 正式合同同步
+
+正式生成件固定在后端 Main `fedff1331474ec97f30926ec8cdaed0761c5e0c5`，保留前节回访和首答协议。基于原生成器更新共享 Transport 索引，当前覆盖 80 个路径、83 个操作、481 个 JSON 响应及 1 个无正文响应。FR-001–FR-007、AC-01–AC-09 及冻结任务继续适用。工作人员转介读取接口随上游原件导入，前端功能依其独立工作线准入。
+
+### 2026-12-11 Case 复盘合同差量
+
+后端 Main `d216e1274f7db7a58cced6a927a46360928c6ae6` 扩展既有 Case 复盘读写合同。共享 Transport 对正式原件再生索引，继续覆盖 83 个操作、481 个 JSON 响应及 1 个无正文响应。原冻结要求、任务及验收约束继续适用。暂停与恢复的前端功能依独立工作线准入。

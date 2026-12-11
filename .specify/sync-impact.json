@@ -2,14 +2,18 @@
   "repository": "pyxm1618/xiaoshuyin-frontend",
   "snapshots": {
     "contract": {
-      "previous": "0feb3d9cccf6197bcc3fa90ab3e6a4ef2db91c43",
-      "next": "af60173aefcf3540dc4f3cf3181c141ac80b74c9",
+      "previous": "fedff1331474ec97f30926ec8cdaed0761c5e0c5",
+      "next": "d216e1274f7db7a58cced6a927a46360928c6ae6",
       "files": [
         "packages/generated/openapi.json",
         "packages/generated/openapi.d.ts"
       ],
-      "rationale": "同步后端主线 #414：getCaseReturnSummary 新增按需读取同案首述与本人可辨认的已有儿童候选。保留原读与已有起评写操作，生成声明与实际索引同步。正式接口总数 82。",
-      "changedSpecArtifacts": []
+      "rationale": "后端 #420 正式生成件改变两条既有 Case 复盘操作及其请求响应闭包。仅同步共享 Transport 合同与影响。保持 80 路径、83 操作、481 个 JSON 响应、1 个无正文响应，派生 schema 由 657 增至 683。暂停与恢复前端功能仍独立交付。",
+      "changedSpecArtifacts": [
+        "specs/001-fe-wechat-runtime-transport/analyze.md",
+        "specs/001-fe-wechat-runtime-transport/audit1.json",
+        "specs/001-fe-wechat-runtime-transport/spec.md"
+      ]
     }
   }
 }

@@ -57,7 +57,7 @@ test('every declared response preserves the full reachable OpenAPI schema and re
     }
   }
   expect({ operationCount, jsonCount, contentlessCount }).toEqual({
-    operationCount: 82, jsonCount: 475, contentlessCount: 1,
+    operationCount: 83, jsonCount: 481, contentlessCount: 1,
   });
 });
 
