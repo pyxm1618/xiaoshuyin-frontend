@@ -299,3 +299,11 @@ FE-003 可审阅正式回访读取合同。业务接入准入、目标后端与�
 前端 Main `af960f7ec906ff22c469ce9f7a67c590ab566b44` 与已审 #55 候选树一致。Main 后验 CI 的远端规格检查发现后端 #420 已正式落地。同步 `d216e1274f7db7a58cced6a927a46360928c6ae6` 对应的两份生成件，记录准确 blob 与 SHA-256。
 
 正式合同变更涉及 `GET /api/v1/cases/{id}/reviews`、`POST /api/v1/cases/{id}/reviews` 和对应的读响应、写响应与写请求闭包。读侧包含 `VOLUNTARY_PAUSE`，写侧加入 `PAUSE_PLAN` 和 `RESUME_PLAN`。现有 Transport 生成器可直接处理。响应数量不变，原全量断言保持，派生 schema 增至 683。冻结 Plan、Checklist、Tasks、业务入口与 CI 定义保持。既有复盘消费者在集中交付的候选上复核兼容性。暂停与恢复前端功能仍遵循独立工作线。
+
+### 2026-12-11 正式回访与本人参与标识合同影响
+
+前端 Main `8451e1968e61c9ccad0a9557961282eea1c5f337` 的后验 CI 在远端 Spec Governance 发现后端 Main 的 Authority 漂移。正式后端 `0936da22c0b6a08b42bef76d7ac9b20ae168c1b3` 的 V1 技术设计新 blob `6e4f449bffb4aa776479b9ffbd82b9bf493113a2` 仅在 §28.6 增列本人 ACTIVE 参与标识查询与当前权限、隐私约束。其余八份导入 Authority 字节一致。已逐项登记实际引用文件的下游范围。
+
+正式生成 JSON `70d40429d79652955a2e447dbeceb7f8171c001f` 与类型 `fa66e1a736210905e2662aa74c3c9a48ee3356ed` 来自同一正式树。现有 followups GET 的精确 Plan 历史成功分支与 schema 保留，查询与成功响应新增互斥的当前回访分支。本人参与标识的 GET 新增一个最小响应组件，既有组件及全局认证、servers 不变。操作总数 83→84，JSON 响应 481→484，派生 schema 683→691，无正文响应仍为原 logout 204。严格生成器及原断言继续适用，计数只按真实产出更新。后端 #418/#424 的新前端路径与业务准入另行处理。
+
+只替换正式生成件时，现有 FE-014 精确历史消费者在开发检查中因成功响应联合类型无法解构而触发 TypeScript 错误。适用既有受控 Transport 维护规则，在已批准的 Transport 请求边界按实际编码的 Plan ID 查询核对成功分支，先完整执行原正式 schema 解码；错配返回协议 invalid。保留现有精确历史消费文件、Scope 与业务行为，新增正负例复验两分支与旧类型入口。
