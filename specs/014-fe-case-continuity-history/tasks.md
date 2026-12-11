@@ -1,0 +1,9 @@
+# Tasks · 个案历史与已结案后的关联新一轮
+
+- [ ] T001 复用 FE-001 请求层实现成人当前会话的历史摘要。核对当前账号、Person 和已知家庭后读取服务端授权列表，保留返回顺序、关闭与其他非主案分类、真实空集合和各阶段与状态。验四个 GET 入口的授权与失权，摘要读取零写入 [REQ:U16] [VERIFY:test:tests/fe-014/history-read.test.mjs]
+- [ ] T002 依据同次会话读取的最新获权列表选择并读回准确详情，包括关闭案、目标成为主案、新版本、家庭或主体不匹配、越权及重复 ID。验证已知换家、撤权、退出或取消会清屏并阻止采用旧结果，覆盖仍在途与已回包未采用两种顺序。不得从历史读回推断写入资格或披露越权记录 [REQ:V1-C20] [VERIFY:test:tests/fe-014/history-read.test.mjs]
+- [ ] T103 接家长从已结案详情明确创建关联新一轮，按当前读回分已为主案和待选，并核取消、原键重试、失权与原案保全 [REQ:U20] [VERIFY:test:tests/case-history/recurrence.test.mjs]
+- [ ] T104 读同案同版合法自行回访安排并主动返回实际到期版。验已取消、空表、错版、权限不明、退出清理和零写。 [REQ:U17] [VERIFY:test:tests/plan-followups/reader.test.mjs]
+- [ ] T105 从可辨且确切 OPEN 主案发 USER_WITHDREW；先核对再明确确认、Safety 及版变拦截、读回关闭与当次写入归因独立。 [REQ:U16] [VERIFY:test:tests/case-closure/component.test.mjs]
+
+本冻结范围的任务按各自实现候选及当前有效证据登记。

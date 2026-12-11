@@ -1,0 +1,23 @@
+{
+  "feature": "007-fe-caregiver-intervention-plan",
+  "role": "Plan AI 2",
+  "decision": "PASS",
+  "checkedAt": "2026-12-11T02:37:39.654Z",
+  "frontendBase": "362a42de4eda2fc16d920c867b27ad75c0332f04",
+  "planningHead": "0139fd47af5511645052f95a09609ba789c2d88e",
+  "backendMain": "c0fbcd822a740cdd55e3f17531be8b3d8588f6f8",
+  "contractSource": "af60173aefcf3540dc4f3cf3181c141ac80b74c9",
+  "evidence": "2026-12-11，独立 Plan AI 2（Codex /root/remaining_front）复核 Plan AI 1 /root/sync_plan_review 的冻结 0139fd47af5511645052f95a09609ba789c2d88e（tree 0719eba81728613e0ff501e7fcf37d21a210d501），共同技术父 362a42de4eda2fc16d920c867b27ad75c0332f04。Authority、现有共享宿主及已审核旧条目按原范围。七组 prerequisites 与认证远端 Spec Governance 通过。当前后端 main 的生成件与已发布 #414 同源；JSON 799f8bf9a63a3556fc2cc3bcf08d76845afb344b、类型 f35813e7a50fc61d78254dec87754a625f2f36c1。共同父新增 41 条精确归属，其中矩阵缺 17 生产和 9 原根测试，另 15 条来自三份旧规格；与 FE002–004 的 51 条无重复，77 条矩阵差额全部有去向。七组共十项真实增量，已核旧任务行。另按 53d76f2 原件核十套定向测试字节并实跑 120/120，证据为合成请求与原生组件。共同父已有未登记的 fixtures.mjs 由普通入口组完成正式准入，整体 verify-all 依组合实施候选重新运行。 核对原 T001–T003（已签路径）和新增 T004，stable planning.ts 的 prepareDraftRevision/writeDraft 的 OPEN/PLANNING、DRAFT、真实 NEEDS_ADJUSTMENT 与准确 predecessor。在原 plan 根 21 项中复跑首稿现实负担与同键后继。保留 FE-009/013/014 宿主传递操作。",
+  "artifacts": {
+    "spec.md": "dd4ee7947b78845f871250f5000f61ed622e66c20f1343cabc6067d785e10243",
+    "plan.md": "313f8010316624bad697a77d303a1f68d2a765552f2c554ec1f7dafed144dd1e",
+    "checklist.md": "6d8414e09490f3583e08319ecec01a3fa9348421195f7e04f9c4878cc4385257",
+    "tasks.md": "1aa367fd96ae132e7acfc0f87025aaf427550e1ce10e99b727568e2b84e14526",
+    "analyze.md": "ab6fcc9815b7e035770f75f2905117c0627ec4fffe3905b0da4e4a391fe96392"
+  },
+  "semanticAssessment": {
+    "businessSemantics": "CHANGED",
+    "rationale": "Case G 的起点是 FIRST DRAFT 明确 NEEDS_ADJUSTMENT 后仍处在开放规划，较轻的后继需要保留原 Plan ID/版本/内容哈希及本人意图。根据正式 propose 写新的待报告草案；确认按后继的独立资格。已完成整案回顾后调整 PAUSED 原版沿 FE-013。",
+    "evidence": "核对原 T001–T003（已签路径）和新增 T004，stable planning.ts 的 prepareDraftRevision/writeDraft 的 OPEN/PLANNING、DRAFT、真实 NEEDS_ADJUSTMENT 与准确 predecessor。在原 plan 根 21 项中复跑首稿现实负担与同键后继。保留 FE-009/013/014 宿主传递操作。"
+  }
+}

@@ -1,0 +1,85 @@
+# FE-009 家庭联盟目标、行动与反馈
+
+**Slice**: FE-009
+**Kind**: BUSINESS
+**Business Semantics**: CHANGED
+**Phase**: 2
+**Status**: Plan AI 1 本地冻结，待独立 Audit 1
+**沿用原工件**: `1daa2e10b4afbed451ee7cfcdeb355fa294195e2`
+
+## Scope
+
+- 普通进展中直接读取所选联盟行动和本人反馈，原位使用真实 A3002 选择修订、已发布的所选目标定义/准备与对应操作，回读同一个目标。明确本人写入、幂等重试、已知反馈与仅状态匹配分别处理。
+
+- A3002 正式十项目录呈现本轮已选、必要项及服务端理由。家长明确确认首次选择或改选。只有当前可核且准入时才开放，缺证据提供诚实停点。保存后按当前案、节点、选择修订、本人目标证据逐项读回。
+- 家长对当前已选目标使用服务端给出的可达定义、可行性、进展。通用矩阵与情绪调节的正式 payload 分别映射，继续核 Case、Scene、目标、节点和选择版本。保留 A3081 历史，A3082 按正式可达条件接入。对正式可用帮助显示获准正文，以已有命令记录明确阅览。
+- 用 FE-007 交接的准确计划版本读该照护者材料化 Task 和本人近期反馈。可执行时由本人明确提交 Checkin；已提交后按返回标识、原提交内容和同版任务读回。保留执行程度、困难和未知，处理同键重试与权限、版本失效。
+- 同一 Frontend 进展父容器负责把 FE-007 计划、FE-008 准备和 FE-009 联盟动作连成普通家长路径，并把计划中的执行反馈装到 FE-007 原有主面板。各子件仍按对应服务端来源决定可用项。
+
+## Non-goals
+
+- 专业帮助缺正式发布时停在该帮助按钮。待获准的完整历史、隐私作者历史、计划或专题 Review、随访及提醒不随本组写入。执行/自述不生成计划变更、专业结果或孩子同意。A3081 无新的可行性写。
+
+## Upstream Traceability
+
+[AUTH:V1-PRODUCT] U10
+[AUTH:V1-PRODUCT] U13
+[AUTH:V1-PRODUCT] A3002
+[AUTH:V1-PRODUCT] V1-D11
+[AUTH:V1-PRODUCT] V1-D13
+[AUTH:V1-PRODUCT] V1-D31
+[AUTH:V1-PRODUCT] V1-D34
+[AUTH:V1-TECHNICAL] Phase 2：Digital Use Scene 忠实实现
+[AUTH:V1-TECHNICAL] Phase 4：执行闭环
+[AUTH:FE-SCREENS] 4.4 Active Paths
+[AUTH:FE-INTERACTION] M5 — Truth-responsive Feedback Contract
+
+## Business Semantics Assessment
+
+选择、定义、支持内容、本人任务反馈及回读分别以各自的目标和版本为准。更改同案或授权时取消旧请求；内容缺失时仅保留已有获准能力。
+
+A3002 以正式选择修订为准。每个目标保留所属 Case、本次选择和目标节点/版本。家庭联盟进展、照护计划任务反馈和复盘分别呈现原来源。两个反馈域使用对应正式数据形状，前端不从记录、日历、未知或自述推断完成、效果、授予权限或下一节点。
+
+## Backend and Contract Dependencies
+
+当前公共技术父 `362a42de4eda2fc16d920c867b27ad75c0332f04` 已同步后端 `af60173aefcf3540dc4f3cf3181c141ac80b74c9`。历史版本保留原证据。 [当前正式生成合同](https://github.com/pyxm1618/xiaoshuyin/blob/af60173aefcf3540dc4f3cf3181c141ac80b74c9/packages/generated/openapi.json)
+
+[后端 #411 已发布生成合同](https://github.com/pyxm1618/xiaoshuyin/blob/5eb7c00eacd5a48bea148bab38d31c4025956317/packages/generated/openapi.json) 的生成 JSON 与类型由独立受控同步导入。正常入口使用 FE-002 普通会话和 FE-003 当前案进展、已有 FE-001 Transport。
+
+[CONTRACT] GET /api/v1/me
+[CONTRACT] GET /api/v1/families/current
+[CONTRACT] GET /api/v1/cases
+[CONTRACT] GET /api/v1/cases/{id}
+[CONTRACT] GET /api/v1/cases/{id}/return-summary
+[CONTRACT] GET /api/v1/cases/{id}/goals/current
+[CONTRACT] GET /api/v1/cases/{id}/interventions
+[CONTRACT] POST /api/v1/cases/{id}/interventions/{code}/select
+[CONTRACT] POST /api/v1/cases/{id}/plans/propose
+[CONTRACT] GET /api/v1/plans/{id}
+[CONTRACT] POST /api/v1/plans/{id}/feasibility
+[CONTRACT] POST /api/v1/plans/{id}/confirm
+[CONTRACT] GET /api/v1/cases/{id}/scene
+[CONTRACT] GET /api/v1/cases/{id}/scene/nodes/{nodeCode}
+[CONTRACT] POST /api/v1/cases/{id}/scene/nodes/{nodeCode}/responses
+[CONTRACT] GET /api/v1/cases/{id}/tasks
+[CONTRACT] POST /api/v1/cases/{id}/checkins
+[CONTRACT] GET /api/v1/cases/{id}/reviews
+[CONTRACT] POST /api/v1/cases/{id}/reviews
+[CONTRACT] GET /api/v1/cases/{id}/followups
+
+已发布 Scene union、节点可达关系及 `GET .../tasks`、`POST .../checkins` 可用，尊重当前服务端应用的准入。形状和组件为现行生成闭包。给到存在正式专业正文的帮助才呈现。父容器包含 FE-007 和 FE-008 的可触发请求，准入列明二者操作闭包。
+
+## Acceptance Scenarios
+
+| 场景 | 家长操作 | 可核验结果 |
+| --- | --- | --- |
+| AC01–AC03 | 首次或改选 A3002，再重读 | 仅获准目标留在最新选择，旧版写被拒。 |
+| AC04–AC07 | 打开一个仍已选的目标并记录某一阶段，之后再次读取 | 显示该目标真实版本进展。不可达或未正式发布的帮助留在可说明状态。 |
+| AC08 | 普通家长在当前进展看该版照护任务、报告部分执行或障碍，再读本人反馈 | 服务端确认匹配的提交内容才显示已记录。无法核对时可重读或用同键重试。 |
+| 当前联盟与回程 | A3002 当前选择修订、所选目标与版本必须匹配。证据待核时保持可读态。回本人所选行动及原反馈，明确写入和单纯状态匹配各有提示。 |
+
+## Acceptance Evidence
+
+复用原生源码与测试来源 `53d76f2a3cb0bc5acb9a6b737d19325f45de0af7`。按原路径重跑，并核对合法普通入口与有意动作、版本变化、拒绝及撤场。待独立 Audit 1 与候选交付核验。
+
+以本地审阅父 `8bd9ece4b68edcdda42ee38b6990ae6200857316` 的真实普通宿主，以及整合源码 `d08da4c44632421ed11db295093bd09921d463bd` 为技术续接。原十二月工件与隔离证据仍可由 `1daa2e10b4afbed451ee7cfcdeb355fa294195e2` 读取。当前候选在真实注册小程序组件上重跑冻结的定向测试和标准项目门。获准非生产部署与真机取证按实际许可和范围记录。

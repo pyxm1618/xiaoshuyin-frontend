@@ -1,0 +1,18 @@
+{
+  "feature": "002-fe-first-entry-identity-family",
+  "role": "Plan AI 2",
+  "decision": "PASS",
+  "evidence": "2026-12-11T02:39:03.313Z。独立 Plan AI 2（Codex /root/sync_plan_review）核 Plan AI 1（/root/remaining_front）精确本地冻结 b0caf06c300a21b3331df51ded6b0de7c2d7e3e8，tree 297e3ae546076c63beba6d00aa3fddf3a498b17f，共同技术父 362a42de4eda2fc16d920c867b27ad75c0332f04。后端正式 #414 生成 JSON 和类型与技术父、稳定产品来源 2d8214af37a7d768242e38b64eacf4657863e73e 字节一致。对 51 条新增路径逐项追到源树，与其它七包登记增量没有交集。12 条原根应用文件在稳定源码中实跑 144 项，全通过。新增任务须由实际实施候选逐一完成。",
+  "artifacts": {
+    "spec.md": "322c334505c88befdd1158a358af3e21453a461e3174ce844359e07deeeb251c",
+    "plan.md": "65b59fd2fc5c5b0ef9a425ee5f63d758cd1cc496e1e01045b52c68e7838f2237",
+    "checklist.md": "ae8641fc86dda52ffd0c3595476b7acd2547beb89da11dc55574904b3c8fc6f2",
+    "tasks.md": "4dc1e76e845aa5b2f51c1892dc70594aa2d6d4bcca9f5e65f1331fb812b53d9c",
+    "analyze.md": "dc50cc8e80c3a8f3978d4e1b36e877918857b63d8e458529f0f054ef9310f0c2"
+  },
+  "semanticAssessment": {
+    "businessSemantics": "CHANGED",
+    "rationale": "普通无家入口由受信同源会话、当前本人、服务端 CURRENT_FAMILY_NOT_FOUND 和本人明确动作决定。有资料按成人及非 minor 检查。首次资料缺省时使用成年自报，服务端逐次核准。创建后仅同次 verified account/person/current-family 回读接入首页及我的。低龄首次 Mode A 用无既有孩子的正式请求、告知与本人接受，再以精确未绑定 v1 同意明确建档。已有孩子重新同意归 FE-015。普通主页的同版任务、回访、评估和约定回程按各自已发布读取及适用授权。",
+    "evidence": "实核 #414 当前生成合同、families.ts 的 ADULT/SELF_STATEMENT 写入和 compliance.ts 的 Mode A 申请与授权来源。2d8214a 原生 fixture 复跑含建家 16 项、建档 17 项和宿主生命周期 11 项。T005 七个额外 GET 对应实际已有准确版回程，不新增子件命令或宿主授权。14 条新路径包括 10 个生产、3 个根测试和唯一共用 fixtures。"
+  }
+}

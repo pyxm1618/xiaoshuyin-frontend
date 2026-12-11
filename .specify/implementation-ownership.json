@@ -3,10 +3,12 @@
   "repository": "pyxm1618/xiaoshuyin-frontend",
   "owners": {
     "apps/miniprogram/app.ts": [
-      "001-fe-wechat-runtime-transport"
+      "001-fe-wechat-runtime-transport",
+      "002-fe-first-entry-identity-family"
     ],
     "apps/miniprogram/app.json": [
-      "001-fe-wechat-runtime-transport"
+      "001-fe-wechat-runtime-transport",
+      "002-fe-first-entry-identity-family"
     ],
     "apps/miniprogram/app.wxss": [
       "001-fe-wechat-runtime-transport"
@@ -37,6 +39,731 @@
     ],
     "tests/evidence/fe-001/": [
       "001-fe-wechat-runtime-transport"
+    ],
+    "apps/miniprogram/configured-api.ts": [
+      "002-fe-first-entry-identity-family"
+    ],
+    "apps/miniprogram/family-entry-host.ts": [
+      "002-fe-first-entry-identity-family"
+    ],
+    "apps/miniprogram/pages/family-entry/index.json": [
+      "002-fe-first-entry-identity-family",
+      "003-fe-current-problem-journey-entry"
+    ],
+    "apps/miniprogram/pages/family-entry/index.ts": [
+      "002-fe-first-entry-identity-family"
+    ],
+    "apps/miniprogram/pages/family-entry/index.wxml": [
+      "002-fe-first-entry-identity-family",
+      "003-fe-current-problem-journey-entry"
+    ],
+    "apps/miniprogram/pages/family-entry/session.ts": [
+      "002-fe-first-entry-identity-family"
+    ],
+    "tests/fe-002/ordinary-entry.test.mjs": [
+      "002-fe-first-entry-identity-family"
+    ],
+    "apps/miniprogram/pages/current-problem/index.json": [
+      "003-fe-current-problem-journey-entry",
+      "009-fe-family-alliance-action"
+    ],
+    "apps/miniprogram/pages/current-problem/index.ts": [
+      "003-fe-current-problem-journey-entry",
+      "009-fe-family-alliance-action"
+    ],
+    "apps/miniprogram/pages/current-problem/index.wxml": [
+      "003-fe-current-problem-journey-entry",
+      "009-fe-family-alliance-action"
+    ],
+    "apps/miniprogram/pages/current-problem/reader.ts": [
+      "003-fe-current-problem-journey-entry"
+    ],
+    "tests/fe-003/current-case-journey.test.mjs": [
+      "003-fe-current-problem-journey-entry"
+    ],
+    "apps/miniprogram/pages/initial-statement/current-case.ts": [
+      "004-fe-assessment-triage"
+    ],
+    "apps/miniprogram/pages/initial-statement/index.json": [
+      "004-fe-assessment-triage"
+    ],
+    "apps/miniprogram/pages/initial-statement/index.ts": [
+      "004-fe-assessment-triage"
+    ],
+    "apps/miniprogram/pages/initial-statement/index.wxml": [
+      "004-fe-assessment-triage"
+    ],
+    "apps/miniprogram/pages/initial-statement/receipt-memory.ts": [
+      "004-fe-assessment-triage"
+    ],
+    "apps/miniprogram/pages/initial-statement/screen.ts": [
+      "004-fe-assessment-triage"
+    ],
+    "tests/fe-004/case-statement.test.mjs": [
+      "004-fe-assessment-triage"
+    ],
+    "apps/miniprogram/pages/action-feedback/current-scope.ts": [
+      "007-fe-caregiver-intervention-plan"
+    ],
+    "apps/miniprogram/pages/action-feedback/command-key.ts": [
+      "007-fe-caregiver-intervention-plan"
+    ],
+    "apps/miniprogram/pages/action-feedback/draft-receipt.ts": [
+      "007-fe-caregiver-intervention-plan"
+    ],
+    "apps/miniprogram/pages/action-feedback/planning.ts": [
+      "007-fe-caregiver-intervention-plan"
+    ],
+    "apps/miniprogram/pages/action-feedback/plan.json": [
+      "007-fe-caregiver-intervention-plan",
+      "009-fe-family-alliance-action"
+    ],
+    "apps/miniprogram/pages/action-feedback/plan.ts": [
+      "007-fe-caregiver-intervention-plan",
+      "009-fe-family-alliance-action"
+    ],
+    "apps/miniprogram/pages/action-feedback/plan.wxml": [
+      "007-fe-caregiver-intervention-plan",
+      "009-fe-family-alliance-action"
+    ],
+    "apps/miniprogram/pages/action-feedback/plan.wxss": [
+      "007-fe-caregiver-intervention-plan"
+    ],
+    "tests/fe-007/caregiver-plan.test.mjs": [
+      "007-fe-caregiver-intervention-plan"
+    ],
+    "apps/miniprogram/pages/action-feedback/preparation-content.ts": [
+      "008-fe-family-alliance-preparation"
+    ],
+    "apps/miniprogram/pages/action-feedback/preparation-reader.ts": [
+      "008-fe-family-alliance-preparation"
+    ],
+    "apps/miniprogram/pages/action-feedback/preparation.json": [
+      "008-fe-family-alliance-preparation"
+    ],
+    "apps/miniprogram/pages/action-feedback/preparation.ts": [
+      "008-fe-family-alliance-preparation"
+    ],
+    "apps/miniprogram/pages/action-feedback/preparation.wxml": [
+      "008-fe-family-alliance-preparation"
+    ],
+    "tests/fe-008/alliance-preparation.test.mjs": [
+      "008-fe-family-alliance-preparation"
+    ],
+    "apps/miniprogram/pages/action-feedback/alliance-report.ts": [
+      "009-fe-family-alliance-action"
+    ],
+    "apps/miniprogram/pages/action-feedback/index.json": [
+      "009-fe-family-alliance-action"
+    ],
+    "apps/miniprogram/pages/action-feedback/index.ts": [
+      "009-fe-family-alliance-action"
+    ],
+    "apps/miniprogram/pages/action-feedback/index.wxml": [
+      "009-fe-family-alliance-action"
+    ],
+    "apps/miniprogram/pages/action-feedback/index.wxss": [
+      "009-fe-family-alliance-action"
+    ],
+    "apps/miniprogram/pages/action-feedback/reader.ts": [
+      "009-fe-family-alliance-action"
+    ],
+    "apps/miniprogram/pages/action-feedback/selection.json": [
+      "009-fe-family-alliance-action"
+    ],
+    "apps/miniprogram/pages/action-feedback/selection.ts": [
+      "009-fe-family-alliance-action"
+    ],
+    "apps/miniprogram/pages/action-feedback/selection.wxml": [
+      "009-fe-family-alliance-action"
+    ],
+    "apps/miniprogram/pages/action-feedback/target-actions.json": [
+      "009-fe-family-alliance-action"
+    ],
+    "apps/miniprogram/pages/action-feedback/target-actions.ts": [
+      "009-fe-family-alliance-action"
+    ],
+    "apps/miniprogram/pages/action-feedback/target-actions.wxml": [
+      "009-fe-family-alliance-action"
+    ],
+    "apps/miniprogram/pages/action-feedback/target-selection.ts": [
+      "009-fe-family-alliance-action"
+    ],
+    "apps/miniprogram/pages/action-feedback/target-step.ts": [
+      "009-fe-family-alliance-action"
+    ],
+    "apps/miniprogram/pages/action-feedback/execution.json": [
+      "009-fe-family-alliance-action"
+    ],
+    "apps/miniprogram/pages/action-feedback/execution.ts": [
+      "009-fe-family-alliance-action"
+    ],
+    "apps/miniprogram/pages/action-feedback/execution.wxml": [
+      "009-fe-family-alliance-action"
+    ],
+    "apps/miniprogram/pages/action-feedback/task-feedback.ts": [
+      "009-fe-family-alliance-action"
+    ],
+    "tests/fe-009/alliance-targets.test.mjs": [
+      "009-fe-family-alliance-action"
+    ],
+    "tests/fe-009/caregiver-execution.test.mjs": [
+      "009-fe-family-alliance-action"
+    ],
+    "tests/fe-009/progress-entry.test.mjs": [
+      "009-fe-family-alliance-action"
+    ],
+    "apps/miniprogram/pages/case-history/reader.ts": [
+      "014-fe-case-continuity-history"
+    ],
+    "apps/miniprogram/pages/case-history/recurrence.ts": [
+      "014-fe-case-continuity-history"
+    ],
+    "apps/miniprogram/pages/case-history/primary-switch.ts": [
+      "014-fe-case-continuity-history"
+    ],
+    "apps/miniprogram/pages/case-history/index.json": [
+      "014-fe-case-continuity-history"
+    ],
+    "apps/miniprogram/pages/case-history/index.ts": [
+      "014-fe-case-continuity-history"
+    ],
+    "apps/miniprogram/pages/case-history/index.wxml": [
+      "014-fe-case-continuity-history"
+    ],
+    "apps/miniprogram/pages/case-history/index.wxss": [
+      "014-fe-case-continuity-history"
+    ],
+    "tests/fe-014/history-read.test.mjs": [
+      "014-fe-case-continuity-history"
+    ],
+    "tests/case-history/history.test.mjs": [
+      "014-fe-case-continuity-history"
+    ],
+    "tests/case-history/recurrence.test.mjs": [
+      "014-fe-case-continuity-history"
+    ],
+    "apps/miniprogram/pages/parent-data-rights/index.json": [
+      "015-fe-data-rights"
+    ],
+    "apps/miniprogram/pages/parent-data-rights/index.ts": [
+      "015-fe-data-rights"
+    ],
+    "apps/miniprogram/pages/parent-data-rights/index.wxml": [
+      "015-fe-data-rights"
+    ],
+    "apps/miniprogram/pages/parent-data-rights/index.wxss": [
+      "015-fe-data-rights"
+    ],
+    "apps/miniprogram/pages/parent-data-rights/reader.ts": [
+      "015-fe-data-rights"
+    ],
+    "apps/miniprogram/pages/guardian-consent/index.json": [
+      "015-fe-data-rights"
+    ],
+    "apps/miniprogram/pages/guardian-consent/index.ts": [
+      "015-fe-data-rights"
+    ],
+    "apps/miniprogram/pages/guardian-consent/index.wxml": [
+      "015-fe-data-rights"
+    ],
+    "apps/miniprogram/pages/guardian-consent/index.wxss": [
+      "015-fe-data-rights"
+    ],
+    "apps/miniprogram/pages/guardian-consent/notice-hash.ts": [
+      "015-fe-data-rights"
+    ],
+    "apps/miniprogram/pages/guardian-consent/consent.ts": [
+      "015-fe-data-rights"
+    ],
+    "tests/parent-data-rights/panel.test.mjs": [
+      "015-fe-data-rights"
+    ],
+    "tests/guardian-consent/consent.test.mjs": [
+      "015-fe-data-rights"
+    ],
+    "apps/miniprogram/pages/family-referrals/index.json": [
+      "016-fe-family-safety-referral"
+    ],
+    "apps/miniprogram/pages/family-referrals/index.ts": [
+      "016-fe-family-safety-referral"
+    ],
+    "apps/miniprogram/pages/family-referrals/index.wxml": [
+      "016-fe-family-safety-referral"
+    ],
+    "apps/miniprogram/pages/family-referrals/index.wxss": [
+      "016-fe-family-safety-referral"
+    ],
+    "apps/miniprogram/pages/family-referrals/referrals.ts": [
+      "016-fe-family-safety-referral"
+    ],
+    "tests/family-referrals/component.test.mjs": [
+      "016-fe-family-safety-referral"
+    ],
+    "apps/miniprogram/pages/understanding-goal/formulation.ts": [
+      "005-fe-current-understanding"
+    ],
+    "apps/miniprogram/pages/understanding-goal/formulation-panel.json": [
+      "005-fe-current-understanding"
+    ],
+    "apps/miniprogram/pages/understanding-goal/formulation-panel.ts": [
+      "005-fe-current-understanding"
+    ],
+    "apps/miniprogram/pages/understanding-goal/formulation-panel.wxml": [
+      "005-fe-current-understanding"
+    ],
+    "tests/fe-005/current-understanding.test.mjs": [
+      "005-fe-current-understanding"
+    ],
+    "apps/miniprogram/pages/understanding-goal/goal.ts": [
+      "006-fe-goal-solution-direction"
+    ],
+    "apps/miniprogram/pages/understanding-goal/goal-panel.json": [
+      "006-fe-goal-solution-direction"
+    ],
+    "apps/miniprogram/pages/understanding-goal/goal-panel.ts": [
+      "006-fe-goal-solution-direction"
+    ],
+    "apps/miniprogram/pages/understanding-goal/goal-panel.wxml": [
+      "006-fe-goal-solution-direction"
+    ],
+    "tests/fe-006/existing-goal.test.mjs": [
+      "006-fe-goal-solution-direction"
+    ],
+    "apps/miniprogram/pages/parent-invite/index.json": [
+      "010-fe-child-participation"
+    ],
+    "apps/miniprogram/pages/parent-invite/index.ts": [
+      "010-fe-child-participation"
+    ],
+    "apps/miniprogram/pages/parent-invite/index.wxml": [
+      "010-fe-child-participation"
+    ],
+    "apps/miniprogram/pages/parent-invite/share-card.ts": [
+      "010-fe-child-participation"
+    ],
+    "apps/miniprogram/pages/parent-invite/share-card.png": [
+      "010-fe-child-participation"
+    ],
+    "apps/miniprogram/pages/binding-confirmation/commands.ts": [
+      "010-fe-child-participation"
+    ],
+    "apps/miniprogram/pages/binding-confirmation/index.json": [
+      "010-fe-child-participation"
+    ],
+    "apps/miniprogram/pages/binding-confirmation/index.ts": [
+      "010-fe-child-participation"
+    ],
+    "apps/miniprogram/pages/binding-confirmation/index.wxml": [
+      "010-fe-child-participation"
+    ],
+    "apps/miniprogram/pages/participation-invite/index.json": [
+      "010-fe-child-participation"
+    ],
+    "apps/miniprogram/pages/participation-invite/index.ts": [
+      "010-fe-child-participation"
+    ],
+    "apps/miniprogram/pages/participation-invite/index.wxml": [
+      "010-fe-child-participation"
+    ],
+    "apps/miniprogram/pages/participation/binding.ts": [
+      "010-fe-child-participation"
+    ],
+    "apps/miniprogram/pages/participation/index.json": [
+      "010-fe-child-participation"
+    ],
+    "apps/miniprogram/pages/participation/index.ts": [
+      "010-fe-child-participation"
+    ],
+    "apps/miniprogram/pages/participation/index.wxml": [
+      "010-fe-child-participation"
+    ],
+    "apps/miniprogram/pages/participation/index.wxss": [
+      "010-fe-child-participation"
+    ],
+    "apps/miniprogram/pages/participation/pairing-qr.ts": [
+      "010-fe-child-participation"
+    ],
+    "apps/miniprogram/pages/participation/private-reply.ts": [
+      "010-fe-child-participation"
+    ],
+    "apps/miniprogram/pages/participation/screen.ts": [
+      "010-fe-child-participation"
+    ],
+    "apps/miniprogram/pages/identity-pairing/material.ts": [
+      "010-fe-child-participation"
+    ],
+    "tests/binding-confirmation/component.test.mjs": [
+      "010-fe-child-participation"
+    ],
+    "tests/parent-invite/component.test.mjs": [
+      "010-fe-child-participation"
+    ],
+    "tests/participation/binding.test.mjs": [
+      "010-fe-child-participation"
+    ],
+    "tests/participation/invite-page.test.mjs": [
+      "010-fe-child-participation"
+    ],
+    "tests/participation/participation.test.mjs": [
+      "010-fe-child-participation"
+    ],
+    "tests/participation/private-reply.test.mjs": [
+      "010-fe-child-participation"
+    ],
+    "apps/miniprogram/pages/phone-contract-preparation/index.json": [
+      "011-fe-phone-contract-preparation"
+    ],
+    "apps/miniprogram/pages/phone-contract-preparation/index.ts": [
+      "011-fe-phone-contract-preparation"
+    ],
+    "apps/miniprogram/pages/phone-contract-preparation/index.wxml": [
+      "011-fe-phone-contract-preparation"
+    ],
+    "apps/miniprogram/pages/phone-contract-preparation/index.wxss": [
+      "011-fe-phone-contract-preparation"
+    ],
+    "apps/miniprogram/pages/phone-contract-preparation/quiz.ts": [
+      "011-fe-phone-contract-preparation"
+    ],
+    "apps/miniprogram/pages/phone-contract-preparation/reader.ts": [
+      "011-fe-phone-contract-preparation"
+    ],
+    "apps/miniprogram/pages/phone-contract-preparation/roleplay.ts": [
+      "011-fe-phone-contract-preparation"
+    ],
+    "apps/miniprogram/pages/phone-contract-preparation/tools.ts": [
+      "011-fe-phone-contract-preparation"
+    ],
+    "tests/phone-contract-preparation/reader.test.mjs": [
+      "011-fe-phone-contract-preparation"
+    ],
+    "tests/phone-contract-preparation/roleplay.test.mjs": [
+      "011-fe-phone-contract-preparation"
+    ],
+    "tests/phone-contract-preparation/tools.test.mjs": [
+      "011-fe-phone-contract-preparation"
+    ],
+    "apps/miniprogram/pages/phone-contract/editor.ts": [
+      "012-fe-phone-contract-execution"
+    ],
+    "apps/miniprogram/pages/phone-contract/faq.ts": [
+      "012-fe-phone-contract-execution"
+    ],
+    "apps/miniprogram/pages/phone-contract/index.json": [
+      "012-fe-phone-contract-execution"
+    ],
+    "apps/miniprogram/pages/phone-contract/index.ts": [
+      "012-fe-phone-contract-execution"
+    ],
+    "apps/miniprogram/pages/phone-contract/index.wxml": [
+      "012-fe-phone-contract-execution"
+    ],
+    "apps/miniprogram/pages/phone-contract/index.wxss": [
+      "012-fe-phone-contract-execution"
+    ],
+    "apps/miniprogram/pages/phone-contract/reader.ts": [
+      "012-fe-phone-contract-execution"
+    ],
+    "apps/miniprogram/pages/phone-contract/terms.ts": [
+      "012-fe-phone-contract-execution"
+    ],
+    "apps/miniprogram/pages/participation/phone-agreement.ts": [
+      "012-fe-phone-contract-execution"
+    ],
+    "apps/miniprogram/pages/phone-contract-preparation/first-draft.ts": [
+      "012-fe-phone-contract-execution"
+    ],
+    "tests/phone-contract/reader.test.mjs": [
+      "012-fe-phone-contract-execution"
+    ],
+    "tests/participation/return.test.mjs": [
+      "012-fe-phone-contract-execution"
+    ],
+    "apps/miniprogram/pages/action-feedback/plan-review-panel.json": [
+      "013-fe-digital-use-independent-review"
+    ],
+    "apps/miniprogram/pages/action-feedback/plan-review-panel.ts": [
+      "013-fe-digital-use-independent-review"
+    ],
+    "apps/miniprogram/pages/action-feedback/plan-review-panel.wxml": [
+      "013-fe-digital-use-independent-review"
+    ],
+    "apps/miniprogram/pages/action-feedback/plan-review.ts": [
+      "013-fe-digital-use-independent-review"
+    ],
+    "tests/action-feedback/plan-review.test.mjs": [
+      "013-fe-digital-use-independent-review"
+    ],
+    "apps/operations/README.md": [
+      "017-fe-staff-authority-operations"
+    ],
+    "apps/operations/account-session-host.ts": [
+      "017-fe-staff-authority-operations"
+    ],
+    "apps/operations/bun.lock": [
+      "017-fe-staff-authority-operations"
+    ],
+    "apps/operations/index.html": [
+      "017-fe-staff-authority-operations"
+    ],
+    "apps/operations/main.tsx": [
+      "017-fe-staff-authority-operations"
+    ],
+    "apps/operations/operations.tsx": [
+      "017-fe-staff-authority-operations"
+    ],
+    "apps/operations/package.json": [
+      "017-fe-staff-authority-operations"
+    ],
+    "apps/operations/staff-session.ts": [
+      "017-fe-staff-authority-operations"
+    ],
+    "apps/operations/tsconfig.json": [
+      "017-fe-staff-authority-operations"
+    ],
+    "apps/operations/vite.config.mjs": [
+      "017-fe-staff-authority-operations"
+    ],
+    "tests/fe-017/staff-session.test.mjs": [
+      "017-fe-staff-authority-operations"
+    ],
+    "tests/fe-017/account-session-host.test.mjs": [
+      "017-fe-staff-authority-operations"
+    ],
+    "tests/evidence/fe-017/staff-me-browser.json": [
+      "017-fe-staff-authority-operations"
+    ],
+    "tests/understanding-goal/formulation.test.mjs": [
+      "005-fe-current-understanding"
+    ],
+    "apps/miniprogram/pages/understanding-goal/index.json": [
+      "006-fe-goal-solution-direction"
+    ],
+    "apps/miniprogram/pages/understanding-goal/index.ts": [
+      "006-fe-goal-solution-direction"
+    ],
+    "apps/miniprogram/pages/understanding-goal/index.wxml": [
+      "006-fe-goal-solution-direction"
+    ],
+    "apps/miniprogram/pages/understanding-goal/index.wxss": [
+      "006-fe-goal-solution-direction"
+    ],
+    "tests/understanding-goal/draft.test.mjs": [
+      "006-fe-goal-solution-direction"
+    ],
+    "tests/understanding-goal/goal.test.mjs": [
+      "006-fe-goal-solution-direction"
+    ],
+    "tests/action-feedback/plan.test.mjs": [
+      "007-fe-caregiver-intervention-plan"
+    ],
+    "tests/action-feedback/reader.test.mjs": [
+      "009-fe-family-alliance-action"
+    ],
+    "tests/action-feedback/selection.test.mjs": [
+      "009-fe-family-alliance-action"
+    ],
+    "apps/miniprogram/pages/family-review/index.json": [
+      "013-fe-digital-use-independent-review"
+    ],
+    "apps/miniprogram/pages/family-review/index.ts": [
+      "013-fe-digital-use-independent-review"
+    ],
+    "apps/miniprogram/pages/family-review/index.wxml": [
+      "013-fe-digital-use-independent-review"
+    ],
+    "apps/miniprogram/pages/family-review/index.wxss": [
+      "013-fe-digital-use-independent-review"
+    ],
+    "apps/miniprogram/pages/family-review/reader.ts": [
+      "013-fe-digital-use-independent-review"
+    ],
+    "tests/family-review/history.test.mjs": [
+      "013-fe-digital-use-independent-review"
+    ],
+    "apps/miniprogram/pages/plan-followups/index.json": [
+      "014-fe-case-continuity-history"
+    ],
+    "apps/miniprogram/pages/plan-followups/index.ts": [
+      "014-fe-case-continuity-history"
+    ],
+    "apps/miniprogram/pages/plan-followups/index.wxml": [
+      "014-fe-case-continuity-history"
+    ],
+    "apps/miniprogram/pages/plan-followups/reader.ts": [
+      "014-fe-case-continuity-history"
+    ],
+    "tests/plan-followups/reader.test.mjs": [
+      "014-fe-case-continuity-history"
+    ],
+    "apps/miniprogram/pages/case-closure/index.json": [
+      "014-fe-case-continuity-history"
+    ],
+    "apps/miniprogram/pages/case-closure/index.ts": [
+      "014-fe-case-continuity-history"
+    ],
+    "apps/miniprogram/pages/case-closure/index.wxml": [
+      "014-fe-case-continuity-history"
+    ],
+    "apps/miniprogram/pages/case-closure/reader.ts": [
+      "014-fe-case-continuity-history"
+    ],
+    "tests/case-closure/component.test.mjs": [
+      "014-fe-case-continuity-history"
+    ],
+    "apps/miniprogram/pages/family-establishment/index.json": [
+      "002-fe-first-entry-identity-family"
+    ],
+    "apps/miniprogram/pages/family-establishment/index.ts": [
+      "002-fe-first-entry-identity-family"
+    ],
+    "apps/miniprogram/pages/family-establishment/index.wxml": [
+      "002-fe-first-entry-identity-family"
+    ],
+    "tests/family-establishment/component.test.mjs": [
+      "002-fe-first-entry-identity-family"
+    ],
+    "apps/miniprogram/pages/child-profile/commands.ts": [
+      "002-fe-first-entry-identity-family"
+    ],
+    "apps/miniprogram/pages/child-profile/index.json": [
+      "002-fe-first-entry-identity-family"
+    ],
+    "apps/miniprogram/pages/child-profile/index.ts": [
+      "002-fe-first-entry-identity-family"
+    ],
+    "apps/miniprogram/pages/child-profile/index.wxml": [
+      "002-fe-first-entry-identity-family"
+    ],
+    "apps/miniprogram/pages/child-profile/index.wxss": [
+      "002-fe-first-entry-identity-family"
+    ],
+    "apps/miniprogram/pages/child-profile/observe-name.ts": [
+      "002-fe-first-entry-identity-family"
+    ],
+    "tests/child-profile/component.test.mjs": [
+      "002-fe-first-entry-identity-family"
+    ],
+    "apps/miniprogram/pages/family-entry/index.wxss": [
+      "002-fe-first-entry-identity-family"
+    ],
+    "tests/family-entry/lifecycle.test.mjs": [
+      "002-fe-first-entry-identity-family"
+    ],
+    "tests/family-entry/fixtures.mjs": [
+      "002-fe-first-entry-identity-family"
+    ],
+    "apps/miniprogram/pages/family-entry/entry-screen.ts": [
+      "003-fe-current-problem-journey-entry"
+    ],
+    "apps/miniprogram/pages/family-entry/journey.ts": [
+      "003-fe-current-problem-journey-entry"
+    ],
+    "tests/family-entry/journey.test.mjs": [
+      "003-fe-current-problem-journey-entry"
+    ],
+    "apps/miniprogram/pages/initial-statement/fresh-statement.ts": [
+      "004-fe-assessment-triage"
+    ],
+    "apps/miniprogram/pages/initial-statement/index.wxss": [
+      "004-fe-assessment-triage"
+    ],
+    "tests/initial-statement/statement.test.mjs": [
+      "004-fe-assessment-triage"
+    ],
+    "apps/miniprogram/pages/first-problem/index.json": [
+      "004-fe-assessment-triage"
+    ],
+    "apps/miniprogram/pages/first-problem/index.ts": [
+      "004-fe-assessment-triage"
+    ],
+    "apps/miniprogram/pages/first-problem/index.wxml": [
+      "004-fe-assessment-triage"
+    ],
+    "tests/first-problem/component.test.mjs": [
+      "004-fe-assessment-triage"
+    ],
+    "apps/miniprogram/pages/initial-assessment-start/index.json": [
+      "004-fe-assessment-triage"
+    ],
+    "apps/miniprogram/pages/initial-assessment-start/index.ts": [
+      "004-fe-assessment-triage"
+    ],
+    "apps/miniprogram/pages/initial-assessment-start/index.wxml": [
+      "004-fe-assessment-triage"
+    ],
+    "apps/miniprogram/pages/prior-assessment-start/index.json": [
+      "004-fe-assessment-triage"
+    ],
+    "apps/miniprogram/pages/prior-assessment-start/index.ts": [
+      "004-fe-assessment-triage"
+    ],
+    "apps/miniprogram/pages/prior-assessment-start/index.wxml": [
+      "004-fe-assessment-triage"
+    ],
+    "apps/miniprogram/pages/prior-assessment-start/screen.ts": [
+      "004-fe-assessment-triage"
+    ],
+    "tests/family-entry/current-assessment-choices.test.mjs": [
+      "004-fe-assessment-triage"
+    ],
+    "tests/family-entry/prior-assessment-start.test.mjs": [
+      "004-fe-assessment-triage"
+    ],
+    "apps/miniprogram/pages/a2001-first-answer/answer.ts": [
+      "004-fe-assessment-triage"
+    ],
+    "apps/miniprogram/pages/a2001-first-answer/index.json": [
+      "004-fe-assessment-triage"
+    ],
+    "apps/miniprogram/pages/a2001-first-answer/index.ts": [
+      "004-fe-assessment-triage"
+    ],
+    "apps/miniprogram/pages/a2001-first-answer/index.wxml": [
+      "004-fe-assessment-triage"
+    ],
+    "apps/miniprogram/pages/assessment-recovery/panel.wxml": [
+      "004-fe-assessment-triage"
+    ],
+    "apps/miniprogram/pages/assessment-recovery/reader.ts": [
+      "004-fe-assessment-triage"
+    ],
+    "apps/miniprogram/pages/assessment-response/command.ts": [
+      "004-fe-assessment-triage"
+    ],
+    "apps/miniprogram/pages/assessment-response/index.json": [
+      "004-fe-assessment-triage"
+    ],
+    "apps/miniprogram/pages/assessment-response/index.ts": [
+      "004-fe-assessment-triage"
+    ],
+    "apps/miniprogram/pages/assessment-response/index.wxml": [
+      "004-fe-assessment-triage"
+    ],
+    "apps/miniprogram/pages/assessment-response/prompt.ts": [
+      "004-fe-assessment-triage"
+    ],
+    "tests/family-entry/assessment.test.mjs": [
+      "004-fe-assessment-triage"
+    ],
+    "tests/family-entry/assessment-answer.test.mjs": [
+      "004-fe-assessment-triage"
+    ],
+    "tests/family-entry/assessment-recovery.test.mjs": [
+      "004-fe-assessment-triage"
+    ],
+    "tests/family-entry/assessment-fixtures.mjs": [
+      "004-fe-assessment-triage"
+    ],
+    "tests/family-entry/build-replay.mjs": [
+      "004-fe-assessment-triage"
+    ],
+    "tests/family-entry/replay.mjs": [
+      "004-fe-assessment-triage"
+    ],
+    "tests/a2001-first-answer/answer.test.mjs": [
+      "004-fe-assessment-triage"
     ]
   }
 }

@@ -1,0 +1,23 @@
+{
+  "feature": "015-fe-data-rights",
+  "role": "Plan AI 2",
+  "decision": "PASS",
+  "checkedAt": "2026-12-11T02:37:39.659Z",
+  "frontendBase": "362a42de4eda2fc16d920c867b27ad75c0332f04",
+  "planningHead": "0139fd47af5511645052f95a09609ba789c2d88e",
+  "backendMain": "c0fbcd822a740cdd55e3f17531be8b3d8588f6f8",
+  "contractSource": "af60173aefcf3540dc4f3cf3181c141ac80b74c9",
+  "evidence": "2026-12-11，独立 Plan AI 2（Codex /root/remaining_front）复核 Plan AI 1 /root/sync_plan_review 的冻结 0139fd47af5511645052f95a09609ba789c2d88e（tree 0719eba81728613e0ff501e7fcf37d21a210d501），共同技术父 362a42de4eda2fc16d920c867b27ad75c0332f04。Authority、现有共享宿主及已审核旧条目按原范围。七组 prerequisites 与认证远端 Spec Governance 通过。当前后端 main 的生成件与已发布 #414 同源；JSON 799f8bf9a63a3556fc2cc3bcf08d76845afb344b、类型 f35813e7a50fc61d78254dec87754a625f2f36c1。共同父新增 41 条精确归属，其中矩阵缺 17 生产和 9 原根测试，另 15 条来自三份旧规格；与 FE002–004 的 51 条无重复，77 条矩阵差额全部有去向。七组共十项真实增量，已核旧任务行。另按 53d76f2 原件核十套定向测试字节并实跑 120/120，证据为合成请求与原生组件。共同父已有未登记的 fixtures.mjs 由普通入口组完成正式准入，整体 verify-all 依组合实施候选重新运行。 核原本人资料、明确撤回和真实受众边界。只增 T103 并复用原登记组件、真实告知与正式源。53d76f2 的 consent 根 23 项含不可辨、弱网沿原键和先撤权检查。",
+  "artifacts": {
+    "spec.md": "f51da1a1ac46aadbe8d91043fde8321b1341badd80bf00250410120692bccf7b",
+    "plan.md": "d7051f2a570397282a4b554c33e67632f2eb8add9909dce74ec5d69c20dc7d83",
+    "checklist.md": "3d928d89982df1217629f03d26d6c81290eb95abd7a56e2be7ea1eeec3b98485",
+    "tasks.md": "f82bde584afc98999f8ca8c75dcb642fce6542f69666435372cfa97b4c78c464",
+    "analyze.md": "94558cbeb664cdd86ba409ff17984c8e00c133ce1b7ace96acd7f4c1cdacf28c"
+  },
+  "semanticAssessment": {
+    "businessSemantics": "CHANGED",
+    "rationale": "U02 与 V1-C39 约束既存孩子的同一有效监护关系和可辨撤回记录。Mode B 只经明确同意当下告知、正式请求带 existingSubjectPersonId、服务人/家/版权裁定及读取。首次未绑定同意和建档属 FE-002。",
+    "evidence": "核原本人资料、明确撤回和真实受众边界。只增 T103 并复用原登记组件、真实告知与正式源。53d76f2 的 consent 根 23 项含不可辨、弱网沿原键和先撤权检查。"
+  }
+}

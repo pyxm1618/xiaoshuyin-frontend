@@ -1,0 +1,23 @@
+{
+  "feature": "009-fe-family-alliance-action",
+  "role": "Plan AI 2",
+  "decision": "PASS",
+  "checkedAt": "2026-12-11T02:37:39.655Z",
+  "frontendBase": "362a42de4eda2fc16d920c867b27ad75c0332f04",
+  "planningHead": "0139fd47af5511645052f95a09609ba789c2d88e",
+  "backendMain": "c0fbcd822a740cdd55e3f17531be8b3d8588f6f8",
+  "contractSource": "af60173aefcf3540dc4f3cf3181c141ac80b74c9",
+  "evidence": "2026-12-11，独立 Plan AI 2（Codex /root/remaining_front）复核 Plan AI 1 /root/sync_plan_review 的冻结 0139fd47af5511645052f95a09609ba789c2d88e（tree 0719eba81728613e0ff501e7fcf37d21a210d501），共同技术父 362a42de4eda2fc16d920c867b27ad75c0332f04。Authority、现有共享宿主及已审核旧条目按原范围。七组 prerequisites 与认证远端 Spec Governance 通过。当前后端 main 的生成件与已发布 #414 同源；JSON 799f8bf9a63a3556fc2cc3bcf08d76845afb344b、类型 f35813e7a50fc61d78254dec87754a625f2f36c1。共同父新增 41 条精确归属，其中矩阵缺 17 生产和 9 原根测试，另 15 条来自三份旧规格；与 FE002–004 的 51 条无重复，77 条矩阵差额全部有去向。七组共十项真实增量，已核旧任务行。另按 53d76f2 原件核十套定向测试字节并实跑 120/120，证据为合成请求与原生组件。共同父已有未登记的 fixtures.mjs 由普通入口组完成正式准入，整体 verify-all 依组合实施候选重新运行。 核原 T001–T004 与共享已签路径保持，新增 T005/T006 仅登记现用 reader 与 selection 根测试各 5、8 项。计划与联盟已知共享组件、进展接线和合成 fixtures 继续从各自现行归属交接。",
+  "artifacts": {
+    "spec.md": "636ade87b878a392f8af746057a929704da57bc6f109498e9473e8b74007a9c9",
+    "plan.md": "c04191546fcf1dcf7b6ef4260b84b561d928c0cde899495b1a28ea692eaf0a9b",
+    "checklist.md": "7e971c2019a81b0a45e5d4222952d75bb621c684662e03d1dacd4fdd7ccd28d8",
+    "tasks.md": "f84639057183d942e57871ddbbb83d16b12a7b1b18c8fc58cfb4ed8af2bc11e3",
+    "analyze.md": "c594079dcde8e7497997a930d6172488410fd4890933e1a3df3ff175ec5bd032"
+  },
+  "semanticAssessment": {
+    "businessSemantics": "CHANGED",
+    "rationale": "U10、A3002 以当前真实选择修订、同案所选目标和当前适用的正式动作及获准反馈为依据。普通进展、节点、选择和反馈各用自己的来源，准确回读与本次明确提交各自归因。",
+    "evidence": "核原 T001–T004 与共享已签路径保持，新增 T005/T006 仅登记现用 reader 与 selection 根测试各 5、8 项。计划与联盟已知共享组件、进展接线和合成 fixtures 继续从各自现行归属交接。"
+  }
+}

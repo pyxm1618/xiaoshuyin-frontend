@@ -21,6 +21,7 @@ import {
 import {
   engineeringApproval,
   contractPathOperations,
+  pathClass,
   planDigest,
   planningFiles,
   renderLegacyContractStatuses,
@@ -109,6 +110,9 @@ const fixtureFragmentedMp4 = Buffer.from([
 
 function fixture(t, {
   audit = true,
+  applicationFile = applicationPath,
+  applicationAllow = 'apps/miniprogram/',
+  ownApplication = true,
   shared = false,
   missingPlanArtifact,
   lifecycle = false,
@@ -132,7 +136,7 @@ function fixture(t, {
   const write = (path, text) => writeFileSync(join(root, path), text);
   const json = (path, object) => write(path, JSON.stringify(object));
   const read = (path) => readFileSync(join(root, path));
-  for (const path of ['.specify', 'packages/generated', folder, 'apps/miniprogram', 'tests']) {
+  for (const path of ['.specify', 'packages/generated', folder, 'apps/miniprogram', join(applicationFile, '..'), 'tests']) {
     mkdirSync(join(root, path), { recursive: true });
   }
   write('package.json', readFileSync('package.json'));
@@ -222,7 +226,7 @@ Test
 ## Constitution Check
 
 ## Scope Contract
-[ALLOW] apps/miniprogram/
+[ALLOW] ${applicationAllow}
 [ALLOW] ${verificationPath}
 ${artifactPaths.map((path) => `[ALLOW] ${path}\n`).join('')}[ALLOW] package.json
 ${t023 ? '[ALLOW] project.config.json\n[ALLOW] bun.lock\n[ALLOW] tests/fe-001/\n' : ''}
@@ -253,14 +257,14 @@ ${t023 ? '[ALLOW] project.config.json\n[ALLOW] bun.lock\n[ALLOW] tests/fe-001/\n
     write('tests/fe-001/probe-server.mjs', '// Synthetic isolated fixture only\n');
   }
   json(ownership, { schemaVersion: 1, repository: REPOSITORY, owners: {
-    [applicationPath]: [feature], [verificationPath]: [feature],
+    ...(ownApplication && {[applicationFile]: [feature]}), [verificationPath]: [feature],
     ...Object.fromEntries(artifactPaths.map((path) => [path, [feature]])), ...(shared && {'package.json': [feature]}),
     ...(t023 && Object.fromEntries(['apps/miniprogram/app.json', 'project.config.json', 'package.json', 'bun.lock',
       'tests/fe-001/probe-server.mjs'].map((path) => [path, [feature]]))) } });
   const base = commit();
   const validate = (options = {}) => validateGovernance(root, { base, repository: REPOSITORY, ...options });
   const delivery = (lawful = true, deliveryBase = base) => {
-    const code = lawful ? applicationPath : 'apps/miniprogram/unauthorized.ts';
+    const code = lawful ? applicationFile : 'apps/miniprogram/unauthorized.ts';
     write(code, 'export {};\n');
     mkdirSync(join(root, verificationPath, '..'), {recursive: true});
     if (verificationType === 'test') {
@@ -1172,6 +1176,34 @@ test('F04 unknown paths fail; authorized shared tooling passes with exact bindin
   f.json(bindingPath, binding);
   f.commit();
   await assert.rejects(f.validate(), /Invalid Change Binding kind/);
+});
+
+test('operations implementation needs exact path admission', async (t) => {
+  const applicationFile = 'apps/operations/staff.ts';
+  assert.equal(pathClass(applicationFile), 'implementation');
+  const adjacentPath = 'apps/operations-other/staff.ts';
+  assert.equal(pathClass(adjacentPath), 'unknown');
+
+  const allowed = fixture(t, {applicationFile, applicationAllow: applicationFile});
+  allowed.delivery();
+  allowed.commit();
+  assert.equal(await allowed.validate(), 1);
+
+  const unowned = fixture(t, {applicationFile, applicationAllow: applicationFile, ownApplication: false});
+  unowned.delivery();
+  unowned.commit();
+  await assert.rejects(unowned.validate(), /Unauthorized implementation path/);
+
+  const outsidePlan = fixture(t, {applicationFile});
+  outsidePlan.delivery();
+  outsidePlan.commit();
+  await assert.rejects(outsidePlan.validate(), /Path outside the frozen Plan/);
+
+  const adjacent = fixture(t);
+  mkdirSync(join(adjacent.root, 'apps/operations-other'), {recursive: true});
+  adjacent.write(adjacentPath, 'export {};\n');
+  adjacent.commit();
+  await assert.rejects(adjacent.validate(), /unclassified change/);
 });
 
 test('F04 shared tooling cannot replace the required verification entry points', async (t) => {

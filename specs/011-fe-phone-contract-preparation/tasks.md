@@ -1,0 +1,7 @@
+# Tasks · FE-011 家长准备手机约定
+
+- [ ] T101 接同案 A4001 本人五题提交、错题和复答，以及 A4002 模板、本人 ACK 和批准示例；核对来源、旧版本和无权 [REQ:V1-D15] [VERIFY:test:tests/phone-contract-preparation/reader.test.mjs]
+- [ ] T102 接合规成人 A4003 练习开场、轮次、评级、选择回读与 HOLD。未取得可披露的真实批准版本时仍可进准备且零演练写 [REQ:V1-C40] [VERIFY:test:tests/phone-contract-preparation/roleplay.test.mjs]
+- [ ] T103 接 A4004–A4009 实际可达目录和本人记录，核来源、精确重进、同版监督工具及可拟稿条件 [REQ:V1-D20] [VERIFY:test:tests/phone-contract-preparation/tools.test.mjs]
+
+本轮任务全部待实际实施和核验。原完整任务保留于原规格。

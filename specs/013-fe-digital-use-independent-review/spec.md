@@ -1,0 +1,74 @@
+# FE-013 家庭整案回顾
+
+**Slice**: FE-013
+**Kind**: BUSINESS
+**Business Semantics**: CHANGED
+
+原 FE-013 双专题和联验记录见 `ca74f60` 的同一规格。该记录保留 A5001/A5002 的范围、独立对象、专业素材和历史。#370 已发布整案回顾，本轮冻结已可操作的 `CASE_OVERALL` 及两条正式可读的专题历史。
+
+## Scope
+
+- 在普通当前案的复盘入口独立查看两条已获准历史。A5001 保留原联盟选择修订和每个目标修订；A5002 保留原生效约定版本和修订。仅投影服务证实由当前 Account／Person 提交且可展示的历史完成记录。用户可回当下可用的精确联盟目标或实际生效约定。无可用目标时回进展原入口。
+
+- 普通成人从「进展 → 照护计划 → 查看计划回顾」打开自己有权读的同案确切版。读来自本人已确认计划、其目标、原有执行反馈和保护条件。家长主动确认开始才发送 OPEN。同一版已有回顾只读。
+- 本人从同一回顾的可披露反馈中明确选择本次依据，填写理由，另行确认继续、调整或重评。继续要按正式输入给下一次自行回访时间，保留证据和仍不确定项；调整在回顾完成并确认原版暂停后，沿 FE-007 的正式入口准备后继草稿；重评按正式 Case 状态回现行进展。实际结果以服务返回的同案、版次、状态和支持条件为准。
+- 保存、断线、冲突、再次进入和退出时，按准确回执及该版回顾历史确认。历史只读可区分本次采用的反馈和其他获准观察。从确有前版关系的新草稿能打开原暂停版回顾，返回当前草稿。换案、失权、旧回包和安全暂停后不得保留可写状态。
+
+## Non-goals
+
+A5001/A5002 的正式专业内容与各自写入按原范围独立办理。可行性报告后的首份草案调整由 FE-007 持有。暂停命令、维持、转介、安全解除、专业效果与真实通知依各自服务证据。
+
+## Upstream Traceability
+
+[AUTH:V1-PRODUCT] V1-D27
+[AUTH:V1-PRODUCT] V1-D28
+[AUTH:V1-PRODUCT] V1-D29
+
+[AUTH:V1-PRODUCT] U15
+[AUTH:V1-PRODUCT] V1-C10
+[AUTH:V1-PRODUCT] V1-C11
+[AUTH:V1-TECHNICAL] Phase 4：执行闭环
+[AUTH:FE-SCREENS] 4.6 Review Screen Coherence
+
+## Business Semantics Assessment
+
+A5001 与 A5002 的对象、受众、可达性、内容版本和历史结果各自独立。机械整案 CASE_OVERALL 仍使用自己的本人计划和服务端下一步。历史仅显示原记录，不能从可达、问卷草稿、计划、日期或另一条完成推导当前专业结果。
+
+照护者以准确计划打开和完成本人整案回顾，系统保留具体依据、本人理由、未知和当前下一步，普通业务路径按服务端更新后重读。正式证据判断、可用分流、权限、计划和等待状态继续由服务端裁定。
+
+## Backend and Contract Dependencies
+
+当前公共技术父 `362a42de4eda2fc16d920c867b27ad75c0332f04` 已同步后端 `af60173aefcf3540dc4f3cf3181c141ac80b74c9`。历史版本保留原证据。 [当前正式生成合同](https://github.com/pyxm1618/xiaoshuyin/blob/af60173aefcf3540dc4f3cf3181c141ac80b74c9/packages/generated/openapi.json)
+
+本地同步父 `01989610893a953884bb112c9c6f8300b4a92119`，后端 `af60173aefcf3540dc4f3cf3181c141ac80b74c9`。OpenAPI JSON blob `799f8bf9a63a3556fc2cc3bcf08d76845afb344b`，类型 blob `f35813e7a50fc61d78254dec87754a625f2f36c1`。整体回顾、方案调整和确认依据正式 #370。父级共用本人家庭和 Case 读层，FE-007 负责准确计划、已发布建议和后继草稿，FE-014 负责已排的自行回访。 [#370 实施说明](https://github.com/pyxm1618/xiaoshuyin/blob/0feb3d9cccf6197bcc3fa90ab3e6a4ef2db91c43/specs/phase4-caregiver-action-plan/implementation-review-complete.md)
+
+[CONTRACT] GET /api/v1/me
+[CONTRACT] GET /api/v1/families/current
+[CONTRACT] GET /api/v1/cases
+[CONTRACT] GET /api/v1/cases/{id}
+[CONTRACT] GET /api/v1/cases/{id}/return-summary
+[CONTRACT] GET /api/v1/plans/{id}
+[CONTRACT] GET /api/v1/cases/{id}/reviews
+[CONTRACT] POST /api/v1/cases/{id}/reviews
+[CONTRACT] GET /api/v1/cases/{id}/followups
+[CONTRACT] GET /api/v1/cases/{id}/goals/current
+[CONTRACT] GET /api/v1/cases/{id}/interventions
+[CONTRACT] POST /api/v1/cases/{id}/plans/propose
+[CONTRACT] GET /api/v1/cases/{id}/scene
+[CONTRACT] GET /api/v1/cases/{id}/scene/nodes/{nodeCode}
+[CONTRACT] GET /api/v1/cases/{id}/digital-use/contract/current/versions
+
+## Acceptance Scenarios
+
+| 场景 | 可观察结果 |
+| --- | --- |
+| 既有普通入口 | 准确已确认本人计划可另行开始，重复进入只读。同案非当前版本、他人回顾、错引用、只读或安全停点不给写入。 |
+| 整案完成 | 同一版按服务已披露证据明确提交，继续可读自行回访，调整可以接准确前版的新草稿，重评按服务端已确认状态返回进展。只采用已核反馈。 |
+| 历史与不明结果 | 先按当前授权和准确版本读回。原暂停版的完整回顾可以从新草稿返回阅读，再返回同一草稿。退出、未授权、错版和迟到均不采用。 |
+| 两条专题历史 | 分别打开 A5001/A5002，各读原始目标或约定事实。返回真实当前目标，专业内容未开或不可达显示适用停点，安全无历史泄露。 |
+
+## Acceptance Evidence
+
+复用原生源码与测试来源 `53d76f2a3cb0bc5acb9a6b737d19325f45de0af7`。按原路径重跑，并核对合法普通入口与有意动作、版本变化、拒绝及撤场。待独立 Audit 1 与候选交付核验。
+
+`8f81a05` 的本地独立复演覆盖继续、调整、原版与后继草案往返及重评，专业版本与正式联调仍按各自证据。详见 [Analyze](analyze.md)。

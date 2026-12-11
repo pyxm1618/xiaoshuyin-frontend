@@ -1,0 +1,23 @@
+{
+  "feature": "014-fe-case-continuity-history",
+  "role": "Plan AI 2",
+  "decision": "PASS",
+  "checkedAt": "2026-12-11T02:37:39.656Z",
+  "frontendBase": "362a42de4eda2fc16d920c867b27ad75c0332f04",
+  "planningHead": "0139fd47af5511645052f95a09609ba789c2d88e",
+  "backendMain": "c0fbcd822a740cdd55e3f17531be8b3d8588f6f8",
+  "contractSource": "af60173aefcf3540dc4f3cf3181c141ac80b74c9",
+  "evidence": "2026-12-11，独立 Plan AI 2（Codex /root/remaining_front）复核 Plan AI 1 /root/sync_plan_review 的冻结 0139fd47af5511645052f95a09609ba789c2d88e（tree 0719eba81728613e0ff501e7fcf37d21a210d501），共同技术父 362a42de4eda2fc16d920c867b27ad75c0332f04。Authority、现有共享宿主及已审核旧条目按原范围。七组 prerequisites 与认证远端 Spec Governance 通过。当前后端 main 的生成件与已发布 #414 同源；JSON 799f8bf9a63a3556fc2cc3bcf08d76845afb344b、类型 f35813e7a50fc61d78254dec87754a625f2f36c1。共同父新增 41 条精确归属，其中矩阵缺 17 生产和 9 原根测试，另 15 条来自三份旧规格；与 FE002–004 的 51 条无重复，77 条矩阵差额全部有去向。七组共十项真实增量，已核旧任务行。另按 53d76f2 原件核十套定向测试字节并实跑 120/120，证据为合成请求与原生组件。共同父已有未登记的 fixtures.mjs 由普通入口组完成正式准入，整体 verify-all 依组合实施候选重新运行。 核原历史任务与 #411 T103 精确文本，沿用原独审与测试。T104 的 reader 7 项与 T105 的 closure 7 项已在稳定原件复跑。主案同名歧义、Safety、版变及零写条件沿真实实现；提醒发送及 #414 起评分别依各自合同。",
+  "artifacts": {
+    "spec.md": "e218b8e0396d40dbfc7b51cf0935f0eb1d3fca5e52183c2f294d2a72ad509a4f",
+    "plan.md": "d48a5b1b03c44946fc91f0b74861417a457cd22bf2b56f567b53ed8eaf9138b8",
+    "checklist.md": "3610782cd7fd87ac620015296acd7d9f293114fecb4c57630f99bd631d5c9836",
+    "tasks.md": "8e43ec79e91663102ba7c197399d5dfc13698cbc4714288f9a98870b0be63eba",
+    "analyze.md": "827a73ebf3d4a6da93cea1a2fc7196d671955842fc3ba2ffc7bb0327ec2e178d"
+  },
+  "semanticAssessment": {
+    "businessSemantics": "CHANGED",
+    "rationale": "U16/U17/U20 保留获准历史及另开一轮的原权限。现增量为已安排自行回访的读与到期返回，以及普通成人家长明确结束可辨的同案 OPEN 主案。回访绑定实际准确版；关案的 If-Match、原请求归因与历史读回保持可核。",
+    "evidence": "核原历史任务与 #411 T103 精确文本，沿用原独审与测试。T104 的 reader 7 项与 T105 的 closure 7 项已在稳定原件复跑。主案同名歧义、Safety、版变及零写条件沿真实实现；提醒发送及 #414 起评分别依各自合同。"
+  }
+}
