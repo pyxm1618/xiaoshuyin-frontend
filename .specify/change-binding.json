@@ -1,10 +1,10 @@
 {
   "repository": "pyxm1618/xiaoshuyin-frontend",
-  "feature": "013-fe-digital-use-independent-review",
+  "feature": "009-fe-family-alliance-action",
   "kind": "implementation",
   "files": {
-    "apps/miniprogram/pages/action-feedback/plan.ts": "4a8f01a2ee2c6b54442a7bcc3ba121e93621287357c9362f1c14174936f4e491",
-    "apps/miniprogram/pages/action-feedback/voluntary-review.ts": "ef87ace4514c366f0a2353cfb66382e331cd0fa26154a10a53373b212b27184e",
-    "tests/action-feedback/plan-review.test.mjs": "4e05bbeaea214262baee0279a26d0ce1d181e3aac81c378a39ad9316f56bbc9a"
+    "apps/miniprogram/pages/action-feedback/target-actions.ts": "72e6cf27e7f62dd67791771eb2562c0430539ce720e93d46d649e585304b3280",
+    "apps/miniprogram/pages/action-feedback/target-step.ts": "80353cec2b7cad30656b62aa98ab312a711c87c9f55036644aa178823a57474f",
+    "tests/fe-009/alliance-targets.test.mjs": "61e789caf8e4c9b5a85279188619693926dc9606ae3a7fdc25ec8ca5a60529d0"
   }
 }

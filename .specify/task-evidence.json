@@ -1,15 +1,15 @@
 {
   "repository": "pyxm1618/xiaoshuyin-frontend",
-  "feature": "013-fe-digital-use-independent-review",
-  "base": "ad6a4f8bdd4050958ffe3224a12adeff4c727b61",
-  "binding": "a86e4bfcb9a61fe59c514231633d177e34877ccdc45489ee622c3b5508c738f5",
+  "feature": "009-fe-family-alliance-action",
+  "base": "ddec43045e772b341cfbb0f1bd885d3507eb9dcc",
+  "binding": "ed5fdb61bebe8ac48a6c0de0546245eebac5ee533fefefbf01dfaa640ad248a3",
   "tasks": {
-    "T105": {
-      "taskDigest": "5901b4cf86e8c7cc066e440e2bcd17ea54098a996e3edb299741e94560bc71c3",
+    "T007": {
+      "taskDigest": "4b40480a0a426525816ef40978a2bde4728191128b2dc651a8bba316bac3bd88",
       "files": [
-        "apps/miniprogram/pages/action-feedback/plan.ts",
-        "apps/miniprogram/pages/action-feedback/voluntary-review.ts",
-        "tests/action-feedback/plan-review.test.mjs"
+        "apps/miniprogram/pages/action-feedback/target-actions.ts",
+        "apps/miniprogram/pages/action-feedback/target-step.ts",
+        "tests/fe-009/alliance-targets.test.mjs"
       ]
     }
   }

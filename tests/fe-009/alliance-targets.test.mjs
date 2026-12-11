@@ -161,7 +161,7 @@ it.each([false, true])('defines a current target and records help with lost rece
       const key = header['Idempotency-Key'];
       if (receipts.has(key)) return receipts.get(key);
       revisions[nodeCode]++;
-      target = { ...target, revision: target.revision + 1, ...(nodeCode === 'A3090'
+      target = { ...target, ...(nodeCode === 'A3090' ? { id: fixtureId(8) } : {}), revision: target.revision + 1, ...(nodeCode === 'A3090'
         ? { concreteTargetText: body.response.concreteTargetText }
         : { helpHistoryRefs: [{ nodeCode, scenePackageVersion: 'v1', interactionRefs: [], helpOrReentryRefs: [],
           authorityRefs: [], evidenceRefs: [] }] }) };
@@ -181,7 +181,7 @@ it.each([false, true])('defines a current target and records help with lost rece
     return submitTargetStep(transport, testReadContext, locator, step, key, answer, undefined, first.committed, first.replay);
   };
   const saved = await commit(definition, 'a'.repeat(32), '提前写下明天安排');
-  expect(saved).toMatchObject({ kind: 'saved', step: { currentText: '提前写下明天安排' } });
+  expect(saved).toMatchObject({ kind: 'saved', step: { targetId: fixtureId(8), currentText: '提前写下明天安排' } });
   const help = await readTargetStep(transport, testReadContext, locator, 'TIME_MANAGEMENT', 'help');
   expect(help).toMatchObject({ kind: 'step', nodeCode: 'A3093', body: '隔离的正式帮助正文', targetRevision: 2 });
   expect(await commit(help, 'b'.repeat(32), '')).toMatchObject({ kind: 'saved' });
@@ -328,4 +328,87 @@ it('distinguishes matching current selections from an acknowledged save in the n
   } finally {
     vi.unstubAllGlobals();
   }
+});
+
+it('keeps A3112 journal entries through successive saves, receipt replay and a stale draft', async () => {
+  const { readTargetStep, submitTargetStep } = await import('../../apps/miniprogram/pages/action-feedback/target-step');
+  const { buildAllianceReport } = await import('../../apps/miniprogram/pages/action-feedback/alliance-report');
+  const nodeCode = 'A3112';
+  const path = base + '/scene/nodes/' + nodeCode;
+  let revision = 1;
+  let target = { id: fixtureId(5), targetCode: 'EMOTION_REGULATION_2', selected: true, selectionRevision: 2, revision: 3,
+    concreteTargetText: '隔离目标', feasibility: null, progress: null, progressEvidenceRefs: [], helpHistoryRefs: [],
+    sourceRefs: [], createdAt: date };
+  const node = () => ({ ...assessmentNode.node, nodeCode, sourceNodeCode: nodeCode, revision,
+    status: revision === 1 ? 'AVAILABLE' : 'COMPLETED' });
+  const reachableNodes = [{ ...assessmentNode.reachableNodes[0], nodeCode, sourceNodeCode: nodeCode,
+    entryModes: ['USER_INITIATED'] }];
+  const receipts = new Map();
+  let race = false;
+  let wrongReadbackId = false;
+  const { transport, calls } = server('RESOLVED', {
+    [path]: () => [200, { ...assessmentNode, node: node(), reachableNodes, targetSelectionRevision: target.selectionRevision,
+      targets: [wrongReadbackId ? { ...target, id: fixtureId(9) } : target], content: { ...assessmentNode.content, nodeCode,
+        missing: [{ contentKind: 'NODE_CONTENT_NOT_REGISTERED', authorityRef: 'v1', reason: 'isolated' }] } }],
+    [path + '/responses']: ({ body, header }) => {
+      const key = header['Idempotency-Key'];
+      if (receipts.has(key)) return receipts.get(key);
+      if (race) {
+        race = false;
+        revision++;
+        target = { ...target, id: fixtureId(revision + 4), revision: target.revision + 1 };
+      }
+      if (body.expectedNodeRevision !== revision || body.expectedTargetRevision !== target.revision) {
+        return [409, { code: 'STALE_TARGET_REVISION', message: 'isolated' }];
+      }
+      revision++;
+      target = { ...target, id: fixtureId(revision + 4), revision: target.revision + 1, progress: body.response.progress };
+      const result = [200, { ...assessmentScene, nodes: [node()], reachableNodes,
+        targets: [target], targetSelectionRevision: target.selectionRevision }];
+      receipts.set(key, result);
+      if (revision === 4) wrongReadbackId = true;
+      return revision === 2 ? [500, { code: 'INTERNAL_ERROR', message: 'isolated lost receipt' }] : result;
+    },
+  });
+  const read = () => readTargetStep(transport, testReadContext, locator, 'EMOTION_REGULATION_2', 'feedback');
+  const submit = (step, key, answer, replay = false) =>
+    submitTargetStep(transport, testReadContext, locator, step, key, answer, undefined, undefined, replay);
+  const first = await read();
+  const observation = buildAllianceReport('EMOTION_REGULATION_2', 'feedback',
+    { time: '晚饭后', 'entry.childEmotion': '感觉轻松' }, {}, 0);
+  const firstKey = '4'.repeat(32);
+  expect(await submit(first, firstKey, observation)).toEqual({ kind: 'uncertain', replay: true });
+  const firstSave = await submit(first, firstKey, observation, true);
+  expect(firstSave).toMatchObject({ kind: 'saved', step: { targetId: fixtureId(6), progress: observation.progress } });
+  const firstRead = await read();
+  race = true;
+  expect(await submit(firstRead, '5'.repeat(32), observation)).toEqual({ kind: 'changed' });
+  const refreshed = await read();
+  expect(refreshed.progress).toEqual(observation.progress);
+  const secondKey = '6'.repeat(32);
+  const secondReceipt = await submit(refreshed, secondKey, observation);
+  expect(secondReceipt).toEqual({ kind: 'uncertain', committed: { nodeRevision: 4, targetRevision: 6, targetId: fixtureId(8) } });
+  wrongReadbackId = false;
+  const secondSave = await submitTargetStep(transport, testReadContext, locator, refreshed, secondKey, observation,
+    undefined, secondReceipt.committed);
+  expect(secondSave).toMatchObject({ kind: 'saved', step: { targetId: fixtureId(8),
+    progress: { entries: [observation.progress.entries[0], observation.progress.entries[0]] } } });
+  expect(await submit(refreshed, '7'.repeat(32), observation)).toEqual({ kind: 'changed' });
+  expect(await read()).toEqual(secondSave.step);
+  const posts = calls.filter(call => call.method === 'POST');
+  expect(posts).toHaveLength(4);
+  expect(posts[1]).toEqual(posts[0]);
+  expect(posts[2].body.expectedTargetRevision).toBe(4);
+  expect(posts[3].body.expectedTargetRevision).toBe(5);
+  expect(posts[3].body.response.progress.entries).toHaveLength(2);
+
+  target = { ...target, progress: { ...target.progress, entries: Array(64).fill(observation.progress.entries[0]) } };
+  const full = await read();
+  expect(full).toMatchObject({ kind: 'step', maySubmit: false });
+  expect(await submit(full, '8'.repeat(32), observation)).toEqual({ kind: 'unavailable' });
+  expect(calls.filter(call => call.method === 'POST')).toHaveLength(4);
+
+  target = { ...target, id: fixtureId(9), selectionRevision: 3, revision: 7, progress: null };
+  expect(await submit(refreshed, secondKey, observation, true)).toEqual({ kind: 'changed' });
+  expect(calls.filter(call => call.method === 'POST')).toHaveLength(4);
 });
