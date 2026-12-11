@@ -3,12 +3,12 @@
   "snapshots": {
     "contract": {
       "previous": "54f622e990cd63152ea96d20bece05cc4da279c6",
-      "next": "5d1b8eb542f535e03aa8a4579d124c4503fa505b",
+      "next": "fedff1331474ec97f30926ec8cdaed0761c5e0c5",
       "files": [
         "packages/generated/openapi.json",
         "packages/generated/openapi.d.ts"
       ],
-      "rationale": "从当前前端 Main 单独同步两个已发布后端合同增量。#379 新增受控只读 GET /api/v1/cases/{id}/return-summary；#399 在两个已登记 operation 增加首答 challenge、缓存约束和 409 类型，保持原回访合同。现为 71 路径、73 操作、405 JSON、1 个无正文及 614 派生 schema，原生成器及全量断言继续适用。源固定至 5d1b8eb5，两份生成 blob 与当前后端 Main 相同。原 FE-001 的 FR、AC、任务、权限和证据保持。家庭业务须另走业务 Slice 准入。",
+      "rationale": "从前端 Main 独立同步后端 Main 的完整正式生成件，包含原 #55 的回访读与 A2001 首答合同以及后续合同变更。相对前端 Main 新增 11 个操作、变更 6 个既有操作，无操作移除。Transport 覆盖 80 个路径、83 个操作、481 个 JSON 响应、1 个无正文响应及 657 个派生 schema。#419 的接口声明随正式生成件同步，前端功能独立交付。保留 FE-001 冻结任务及验收约束。",
       "changedSpecArtifacts": [
         "specs/001-fe-wechat-runtime-transport/analyze.md",
         "specs/001-fe-wechat-runtime-transport/audit1.json",

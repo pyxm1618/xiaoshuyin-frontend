@@ -2,18 +2,18 @@
   "feature": "001-fe-wechat-runtime-transport",
   "role": "Plan AI 2",
   "decision": "PASS",
-  "evidence": "2026-12-10，独立 Plan AI 2（Codex 任务 /root/sync_plan_review）核对当前前端 main 94d10eaadeb5971fb192f16a64641dd8c70666c1、不可变候选 3e4736856440ebe961dc4fc1c20597f54210edec（tree a29b8f22f9ac7eee3f3edb8d5ce7978c241b0e18）。#55 的已审 2a4510561dbeef960fafaabeafed73cc88dbd1ce 提供原回访读取证据。其完整 OpenAPI 与本候选在仅回退两条现有 operation 的首答扩充及两个相关 schema 的精确差异后结构相等。TypeScript AST 除这两条 operation、CreateCaseMessageRequest 及新增 A2001FirstAnswerUnavailableError 外字节等同；回访操作和旧合同义务继续适用。GitHub 确认 #399 已合入 5d1b8eb542f535e03aa8a4579d124c4503fa505b，独立正式预览的两份采纳字节与来源清单一致，source blob 与已查 main e5cab73d3772255faf3bcca356179f975ab237d7 相同。远端 Authority 9 文件及 Contract 2 文件均 CURRENT。相同基线生成器逐字节重建两边索引，71 路径、73 操作、405 JSON、唯一 logout 204 无正文均获证，派生 schema 由 612 增至 614。重跑锁定 Node 26.13.0／Bun 1.4.4 typecheck、test:app（7 文件 158/158）通过；本地合成解码 9 项中 4 项按预期接受、5 项按预期拒绝。",
+  "evidence": "2026-12-11，独立 Plan AI 2（Codex /root/plan_audit）。复核前端 Main 94d10eaadeb5971fb192f16a64641dd8c70666c1、旧 #55 Head 6c990a4a11aae140852311fb3b1fad93aab468ef 及以下五份工件的准确内容。独立核对后端 Main fedff1331474ec97f30926ec8cdaed0761c5e0c5 及两份生成 blob 8ecb638364c251359cb7b14cd5c128a28c51e307、68cc2dacc925cac3dec79f47209a2a0cad7d1cbc。两侧 Transport 逐字节再生一致。候选覆盖 83 个操作、481 个 JSON 响应、1 个无正文响应及 657 个派生 schema。",
   "artifacts": {
-    "spec.md": "fd1293792bcd92d59ea9e237c1b586e0c38026f628a7cfa0999df9a198b4c07d",
+    "spec.md": "dd76c9dc3417268b2499aa18fee95adbb84cd487c65f79aadecdef3429fc1d02",
     "plan.md": "a65b1fda93413b43bb54670eeb9301a950820610f57a4e30e7b860be8a0db8f0",
     "checklist.md": "a4c8c6b09bcc697e582eead2de3a70408f61322d97e5d88c1571b352aa548249",
     "tasks.md": "b00aed227a3967fe5a96bf7972f02d564d39ee783607c2444dfc1a7d077bf5ac",
-    "analyze.md": "350998cee7316278e645fae5453e2863962c30f5c3456ed86551aea6d0006ab3"
+    "analyze.md": "bd11b1d7ff45af6c224cc16d75974099503bd3bafff343dd9da01773186df543"
   },
   "authorityImpact": "6b2a0fee9527308faf2fc7a3e9c969e049eda2f5556a99774f19c00ce1cf2c6e",
   "semanticAssessment": {
     "businessSemantics": "NONE",
-    "rationale": "同步只采纳后端正式生成合同与共享索引，更新工程规划的事实记录。GET Digital Use 节点新增可选 1–128 字符 firstAnswerChallenge，服务端签发时设置 Cache-Control 为 private, no-store。既有 POST Case 消息仅在 DIALOGUE 请求多一个同约束可选字段，409 新增 A2001_FIRST_ANSWER_UNAVAILABLE，保留原错误分支。FE-001 的 T015/T016 继续承接强类型与全量响应义务；新字段须与同源的严格响应索引一起消费。冻结路径、任务和现有工程范围照旧。ENGINEERING、Business Semantics NONE、Phase NOT APPLICABLE 与 Step 4 NONE 适用。",
-    "evidence": "比对真实 main、#55 及当前候选的冻结工件、权威源与全部变更。FE-001 的 7 项 FR、9 项 AC、24 项任务、Plan／Checklist／Tasks、所有权、工程批准及历史证据保留。原 authorityImpact 继续绑定既有 Authority 下游记录。#407 仍为未合入草稿；当前候选没有家庭业务调用或首答流程、客户端签发／资格逻辑、UI 或缓存改动。共享解码验证 JSON 与 HTTP 状态，Cache-Control 条件由正式后端源码证明，真机缓存行为、签发与提交、FE-003 的匹配联调环境及 T023 本候选真机切网皆待真实证据。T023 历史 iPhone PASS 仍只绑定其旧构建。当前候选还须取得 GitHub 正式 Exact Head CI、独立 Audit 2 与 Owner 合并决定。"
+    "rationale": "仅同步生成合同、派生索引及核验计数，保留应用路径、业务行为、冻结 Plan、Checklist 和 Tasks。",
+    "evidence": "独立核对相对基线新增 11 个操作、无移除、6 个直接声明更新，global servers/security 保持。相对 bfed8aa 仅新增 #419 工作人员转介读取接口声明。测试仅按实增加两项计数。"
   }
 }
