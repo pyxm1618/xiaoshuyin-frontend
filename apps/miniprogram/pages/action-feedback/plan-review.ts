@@ -108,6 +108,7 @@ export async function readPlanReview(
   });
   if (signal.cancelled) return unavailable;
   if (reviews.kind !== 'data') return readFailure(reviews);
+  if (!('items' in reviews.data)) return failed;
   const { planVersionId, items } = reviews.data;
   if (planVersionId !== plan.id || new Set(items.map(item => item.id + ':' + item.version)).size !== items.length
     || items.some(item => !matchesReview(item, plan, current.version))) return unavailable;
@@ -166,7 +167,7 @@ export async function openPlanReview(
     return { ...unavailable, notice: '暂时无法开始计划回顾。' };
   }
   const latest = await readPlanReview(transport, context, locator, receipt, signal);
-  if (result.kind === 'data' && result.status === 200) {
+  if (result.kind === 'data' && result.status === 200 && 'version' in result.data && result.data.version === 1) {
     const opened = result.data;
     const confirmed = latest.phase === 'REVIEW' && latest.items?.some(item => item.id === opened.id
       && item.version === opened.version && item.caseVersion === opened.caseVersion
@@ -224,7 +225,7 @@ export async function completePlanReview(
   const latest = await readPlanReview(transport, context, locator, receipt, signal, true);
   if (!receiptIsCurrent() || signal.cancelled) return { ...unavailable, notice: '' };
   const completed = latest.items?.find((item): item is CompletedReview => item.version === 2 && item.id === open.id);
-  if (completed && response.kind === 'data' && response.data.version === 2
+  if (completed && response.kind === 'data' && 'version' in response.data && response.data.version === 2
     && response.data.id === completed.id && response.data.caseVersion === completed.caseVersion
     && completed.caseVersion === version + 1 && response.data.completedAt === completed.completedAt
     && response.data.caseId === completed.caseId && response.data.planVersionId === completed.planVersionId
