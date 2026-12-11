@@ -1,0 +1,34 @@
+<view wx:if="{{stage !== 'hidden'}}">
+  <button wx:if="{{stage === 'closed'}}" bindtap="openPairing">核对孩子的微信身份</button>
+  <block wx:else>
+    <view>核对孩子的微信身份</view>
+    <view wx:if="{{stage === 'missing'}}">请先在当前已获准的记录中明确选中要核对的孩子。</view>
+    <view wx:elif="{{stage === 'loading'}}">正在查看可核对的记录。</view>
+    <view wx:elif="{{stage === 'unavailable'}}">目前无法查看核对记录。</view>
+    <view wx:elif="{{stage === 'empty'}}">这个孩子当前没有可核对的记录。请让孩子先在自己的邀请页完成微信核验。</view>
+    <block wx:elif="{{stage === 'review'}}">
+      <view>待核对的孩子：{{label}}</view>
+      <view>请让眼前的孩子在自己的邀请页出示这次的二维码。</view>
+      <button bindtap="scanPairing" disabled="{{scanning}}">当面扫一扫</button>
+      <button wx:if="{{!manualPairing}}" bindtap="openManualPairing" disabled="{{scanning}}">扫码不便时现场手输</button>
+      <input wx:if="{{manualPairing}}" password maxlength="192" bindinput="enterPairing" placeholder="输入现场核对材料的 192 个字符" />
+      <view wx:if="{{materialMessage}}">{{materialMessage}}</view>
+      <checkbox-group wx:if="{{validInput}}" bindchange="setAttestation">
+        <label><checkbox value="material" checked="{{presentsMaterial}}" />我看到眼前的人正在自己的邀请页出示这次核对材料</label>
+        <label><checkbox value="target" checked="{{confirmsTarget}}" />我确认这次要绑定的是上面选中的孩子</label>
+        <label><checkbox value="recognition" checked="{{recognizes}}" />我根据现实中的家庭关系认出眼前的人就是这个孩子</label>
+      </checkbox-group>
+      <button bindtap="affirmPairing" disabled="{{!validInput || !presentsMaterial || !confirmsTarget || !recognizes}}">确认这次身份核对</button>
+      <button bindtap="rejectPairing" disabled="{{!validInput || !presentsMaterial}}">本次身份核对不通过</button>
+    </block>
+    <view wx:elif="{{stage === 'submitting'}}">正在提交这次核对。</view>
+    <view wx:elif="{{stage === 'submitted'}}">本次核对已提交。请受邀本人回到邀请页重查核验结果，再自行选择是否参与。</view>
+    <view wx:elif="{{stage === 'unconfirmed'}}">暂时无法确认这次核对结果。请让受邀本人重查；如仍需核对，请重新查看可处理的记录和现场材料。</view>
+    <block wx:elif="{{stage === 'retry'}}">
+      <view>暂时无法确认这次核对结果。</view>
+      <button bindtap="retryPairing">重试刚才的提交</button>
+    </block>
+    <button wx:if="{{stage === 'unavailable' || stage === 'empty' || stage === 'unconfirmed'}}" bindtap="openPairing">重新查看</button>
+    <button wx:if="{{stage !== 'submitting'}}" bindtap="closePairing">收起</button>
+  </block>
+</view>

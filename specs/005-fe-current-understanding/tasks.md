@@ -1,0 +1,8 @@
+# Tasks · FE-005 同案当前理解
+
+- [x] T101 同案重读并中性展示获准的准确当前理解。覆盖无收尾回执的授权回访、按实际片段保留生成标识、核心不可读和授权失效 [REQ:U06] [VERIFY:test:tests/fe-005/current-understanding.test.mjs]
+- [x] T102 为当版获准已显示的一项替代解释提交本人结构化更正，按真实结果复核新版本。验同版、服务拒绝、版本冲突及未经明确操作时零写 [REQ:U06] [VERIFY:test:tests/fe-005/current-understanding.test.mjs]
+- [x] T103 核对核心可读的准确版并允许本人明确确认或暂不确认。改确认前的目标文案，确认与同案 GOALS 经证实后才交接目标读取，目标结果按正式 Goal GET。覆盖中断、失权、撤销和旧结算 [REQ:V1-C20] [VERIFY:test:tests/fe-005/current-understanding.test.mjs]
+- [x] T104 接原生当版异议及明确的逐项更正。验确切正文与来源、本人、原版、独立回读及拒绝和取消零写，保留原版确认后只交接目标读取。 [REQ:U06] [VERIFY:test:tests/understanding-goal/formulation.test.mjs]
+
+本冻结四项待按实际候选绑定，原二十一项仍由完整 FE-005 规划与审计负责。

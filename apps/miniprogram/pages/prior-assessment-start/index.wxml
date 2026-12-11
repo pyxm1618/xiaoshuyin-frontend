@@ -1,0 +1,33 @@
+<block wx:if="{{view.kind !== 'hidden'}}">
+  <button wx:if="{{view.kind === 'ready'}}" bindtap="loadChoices">查看能否继续之前的问题</button>
+  <view wx:elif="{{view.kind === 'loading'}}" role="status">正在核对当前问题和评估条件。</view>
+  <block wx:elif="{{view.kind === 'choices'}}">
+    <view wx:if="{{view.changed}}">问题状态已变化，请重新选择。</view>
+    <view>请选择这次要评估的对象。</view>
+    <button wx:for="{{view.names}}" wx:key="*this" data-index="{{index}}" bindtap="chooseTarget">{{item}}</button>
+    <view wx:if="{{view.unidentified}}">还有无法仅凭称呼辨认的对象，暂时无法选择。</view>
+  </block>
+  <block wx:elif="{{view.kind === 'confirm'}}">
+    <view>评估对象：{{view.name}}</view>
+    <view>之前描述的还是这次要评估的问题吗？</view>
+    <view wx:if="{{view.keyUnavailable}}" role="status">当前设备暂时无法提交，请重试。</view>
+    <button bindtap="confirmStart">是，开始评估</button>
+    <button bindtap="loadChoices">返回选择</button>
+  </block>
+  <view wx:elif="{{view.kind === 'identification'}}">暂时无法仅凭称呼确认评估对象。</view>
+  <view wx:elif="{{view.kind === 'unavailable'}}">当前暂时无法按之前的问题开始评估。</view>
+  <block wx:elif="{{view.kind === 'denied'}}">
+    <view>已清除选择，请重新查看可选对象。</view>
+    <button bindtap="loadChoices">重新查看可选对象</button>
+  </block>
+  <view wx:elif="{{view.kind === 'invalid'}}">当前无法继续这次评估确认。</view>
+  <block wx:else>
+    <view wx:if="{{view.kind === 'started'}}">已开始这次评估。</view>
+    <view wx:elif="{{view.kind === 'closed'}}">这个问题已结束。可在「我的」查看历史记录。</view>
+    <view wx:elif="{{view.kind === 'assessment-current'}}">当前问题已有评估，请查看当前进展。</view>
+    <view wx:elif="{{view.kind === 'source-unavailable'}}">暂时无法沿用之前的描述，请查看当前可用步骤。</view>
+    <view wx:elif="{{view.kind === 'uncertain'}}">暂时无法核实是否已开始评估。</view>
+    <view wx:else>当前问题状态已变化。</view>
+    <button bindtap="checkProgress">查看当前进展</button>
+  </block>
+</block>

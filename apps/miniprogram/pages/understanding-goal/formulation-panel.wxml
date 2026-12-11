@@ -1,0 +1,51 @@
+<view wx:if="{{view.kind !== 'hidden'}}">
+  <view>当前问题理解</view>
+  <view wx:if="{{notice}}" role="status">{{notice}}</view>
+  <view wx:if="{{view.kind === 'loading'}}" role="status">正在读取问题理解。</view>
+  <view wx:if="{{view.kind === 'submitting'}}" role="status">正在提交并核对结果。</view>
+  <view wx:if="{{view.kind === 'unavailable'}}">当前暂无可展示的问题理解。</view>
+  <block wx:if="{{view.kind === 'present' && deferred}}">
+    <view>第 {{view.version}} 版理解仍待你核对。</view>
+    <button bindtap="resumeConfirmation">继续核对这版理解</button>
+  </block>
+  <block wx:elif="{{view.kind === 'present'}}">
+    <view>第 {{view.version}} 版 · {{view.status}}</view>
+    <view wx:if="{{view.needsReview}}">这一版需要重新查看。</view>
+    <view wx:if="{{view.primaryProblem}}">
+      <text wx:if="{{view.primaryAiGenerated}}">AI 生成</text> {{view.primaryProblem}}
+    </view>
+    <view wx:for="{{view.fields}}" wx:key="key">
+      <view>{{item.label}}</view>
+      <text wx:if="{{item.aiGenerated}}">AI 生成</text>
+      <text user-select="true">{{item.text}}</text>
+    </view>
+    <view wx:if="{{view.evidenceTypes}}">这版理解引用的材料类型：{{view.evidenceTypes}}。以上内容是当前理解，材料原文未在这里展示。</view>
+    <button wx:if="{{view.canConfirm && !reviewing}}" bindtap="reviewConfirmation">确认这版问题理解</button>
+    <button wx:if="{{view.canConfirm && !reviewing}}" bindtap="deferConfirmation">暂不确认</button>
+    <block wx:if="{{view.canConfirm && reviewing === 'confirm'}}">
+      <view>提交确认后，系统会重新读取本案进展。</view>
+      <button bindtap="submitConfirmation">同意第 {{view.version}} 版理解</button>
+      <button bindtap="deferConfirmation">暂不确认</button>
+    </block>
+    <block wx:if="{{view.correctableItems.length && !reviewing}}">
+      <view>选择要更正的内容</view>
+      <button wx:for="{{view.correctableItems}}" wx:key="position"
+        data-index="{{item.position}}" bindtap="reviewCorrection">{{item.label}}：{{item.text}}</button>
+    </block>
+    <block wx:if="{{reviewing === 'correction'}}">
+      <view>更正第 {{view.version}} 版的所选内容</view>
+      <view>原文：{{original}}</view>
+      <textarea value="{{note}}" maxlength="-1" placeholder="写下你认为更合适的内容" bindinput="updateNote"/>
+      <view>提交后将生成新版理解，请再核对。</view>
+      <button disabled="{{!note || note === original}}" bindtap="submitCorrection">提交这项更正</button>
+      <button bindtap="cancelResponse">取消</button>
+    </block>
+    <button wx:if="{{goalsReady}}" bindtap="openGoal">查看当前目标</button>
+    <button wx:if="{{view.canDispute && !reviewing}}" bindtap="reviewDispute">对第 {{view.version}} 版提出异议</button>
+    <block wx:if="{{view.canDispute && reviewing === 'dispute'}}">
+      <textarea value="{{note}}" maxlength="-1" placeholder="你觉得哪里与实际情况不符？可不填写。" bindinput="updateNote"/>
+      <button bindtap="submitDispute">提交对第 {{view.version}} 版的异议</button>
+      <button bindtap="cancelResponse">取消</button>
+    </block>
+  </block>
+</view>

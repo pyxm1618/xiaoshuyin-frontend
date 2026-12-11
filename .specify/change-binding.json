@@ -1,13 +1,14 @@
 {
   "repository": "pyxm1618/xiaoshuyin-frontend",
-  "feature": "001-fe-wechat-runtime-transport",
-  "kind": "evidence-only-t023",
+  "feature": "003-fe-current-problem-journey-entry",
+  "kind": "implementation",
   "files": {
-    "tests/evidence/fe-001/correction-2026-11-29/chunk-device.json": "98267647ec2b384ceddc8d83da3fd8ab67d4e50f27891c7fbf0e3878677b642f",
-    "tests/evidence/fe-001/correction-2026-11-29/t023-2026-12-01-iphone-formal-summary.png": "7cb7faa9358ca95e110019c332905804877ae78fd7c8982977101df08058e869",
-    "tests/evidence/fe-001/correction-2026-11-29/t023-2026-12-01-iphone-preflight.png": "1f4b283f97aa9ba043212da123cdd87bf0aa7753dd7b3f5319d95807ba6b4a91",
-    "tests/evidence/fe-001/correction-2026-11-29/t023-2026-12-01-client-results.log": "ff5765fef3d9a475b2ea92c9b7615f7ce056cf593cddec0ea69e6862e2dd692b",
-    "tests/evidence/fe-001/correction-2026-11-29/t023-2026-12-01-fixture-timeline.log": "5bafb2648182045476c7dbdcfe1ec098a0208ff60d106f9f3b2d5e918e18ce78",
-    "tests/evidence/fe-001/correction-2026-11-29/t023-2026-12-01-preflight.txt": "d4ebbdc0c316a96e9bb8109d9514d55e5e0127055207219ec55a54b253d1f0cf"
+    "apps/miniprogram/pages/family-entry/index.json": "440f328befd51604b9c8ed605b2675cca56a16c7928a85454c70119e933f871c",
+    "apps/miniprogram/pages/family-entry/index.wxml": "b48a7cddfe738ee4eedb0369ea711f2f87af783a441a700a719585b3d78cba82",
+    "apps/miniprogram/pages/current-problem/index.json": "470cf0c131586732207cd43f0ae7058df5228376af365df1c86a84ec3ddd44fd",
+    "apps/miniprogram/pages/current-problem/index.ts": "a8d5cab6bc420230091b0a96dab45e8d6e6123e7506b0e0ecca0d59c70a77ea4",
+    "apps/miniprogram/pages/current-problem/index.wxml": "000a46228b59959b09b59d047e077f0328b2296be4407ec1c673a4962ce4e33f",
+    "apps/miniprogram/pages/current-problem/reader.ts": "bd4c9c14953ce6b473417b7eed2f960c0d2dd102047aea3407b3c9022421af69",
+    "tests/fe-003/current-case-journey.test.mjs": "739df5f9db8ea46fd66e85ff8076e8df391529a11dbe871cb3c51b517f04e5e2"
   }
 }

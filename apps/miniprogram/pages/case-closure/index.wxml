@@ -1,0 +1,27 @@
+<view wx:if="{{view.kind !== 'hidden'}}">
+  <button wx:if="{{view.kind === 'ready'}}" bindtap="reviewClosure">主动结束本次服务</button>
+  <view wx:elif="{{view.kind === 'loading'}}">正在核对这件事的状态…</view>
+  <block wx:elif="{{view.kind === 'confirm'}}">
+    <view>结束当前主要问题的服务</view>
+    <view>{{view.record.createdDate}} 建立 · {{view.record.phaseLabel}} · {{view.record.statusLabel}}</view>
+    <view>结束后，这件事未来的普通随访安排会取消。已经记录的行动、联系和已接受的转介会保留，并可按权限查看。</view>
+    <view>结束服务本身无法确认问题是否改善。</view>
+    <view wx:if="{{notice}}">{{notice}}</view>
+    <button bindtap="confirmClosure">确认结束这件事的服务</button>
+    <button bindtap="cancelClosure">取消并返回当前问题</button>
+  </block>
+  <view wx:elif="{{view.kind === 'submitting'}}">正在提交结束服务并核对结果…</view>
+  <block wx:elif="{{view.kind === 'closed'}}">
+    <view>{{view.verifiedSubmission ? '这件事的服务已结束。' : '这件事已结束，本次提交结果暂未核实。'}}</view>
+    <button bindtap="openClosedRecord">查看这件事的历史记录</button>
+  </block>
+  <block wx:elif="{{view.kind === 'uncertain'}}">
+    <view>暂时无法确认结束服务的结果。</view>
+    <button bindtap="reloadClosure">重新查看这件事的状态</button>
+    <button bindtap="returnToProgress">返回当前进展</button>
+  </block>
+  <block wx:else>
+    <view>暂时不能确认这件事可以结束。请返回核对当前问题和权限。</view>
+    <button bindtap="returnToProgress">返回当前进展</button>
+  </block>
+</view>

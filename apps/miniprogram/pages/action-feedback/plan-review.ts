@@ -1,0 +1,241 @@
+import type { components } from '../../../../packages/generated/openapi';
+import type { Transport, TransportSignal } from '../../transport/index';
+import { createJourney } from '../family-entry/journey';
+import type { CaseLocator } from '../family-entry/journey';
+import type { DraftReceipt, PlanningContext } from './planning';
+
+type HistoryItem = components['schemas']['CaregiverReviewFullHistoryCollection']['items'][number];
+type OpenReview = Extract<HistoryItem, { version: 1 }>;
+type CompletedReview = Extract<HistoryItem, { version: 2 }>;
+type SourceRef = OpenReview['checkinRefs'][number];
+export type ReviewAction = CompletedReview['nextAction'];
+export const reviewActionLabels = {
+  CONTINUE: '继续这版计划', ADJUST_PLAN: '调整照护计划', REASSESS: '重新了解当前问题',
+} satisfies Record<ReviewAction, string>;
+type Plan = components['schemas']['CaregiverPlanVersion'];
+const executionLabels = {
+  UNKNOWN: '暂不确定', IN_PROGRESS: '正在做', PARTIAL: '完成一部分', COMPLETED: '已完成', NOT_EXECUTED: '未执行',
+} satisfies Record<HistoryItem['executionState'], string>;
+const baselineLabels = {
+  ASSERTION: '陈述记录', OBSERVATION: '观察记录', DIALOGUE_MESSAGE: '交流记录', CHECKIN: '行动反馈',
+} satisfies Record<HistoryItem['goal']['baselineRefs'][number]['type'], string>;
+
+function checkinRefs(item: OpenReview): SourceRef[] {
+  const ownIds = new Set(item.executionSnapshot.checkins.filter(record => record.submittedByPersonId === item.reviewerSource
+    && record.caseId === item.caseId && record.planVersionId === item.planVersionId).map(record => record.id));
+  return item.checkinRefs.filter(ref => ref.type === 'CHECKIN' && ownIds.has(ref.id));
+}
+
+function reviewFacts(item: HistoryItem, key: number, canComplete: boolean, noSelectableFeedback: boolean, canPrepareSuccessor: boolean) {
+  const { goal, executionSnapshot } = item;
+  const selectableIds = new Set(item.version === 1 && canComplete ? checkinRefs(item).map(ref => ref.id) : []);
+  const usedFeedbackIds = new Set(item.version === 2 ? item.completionBasis?.sourceRefs
+    .filter(ref => ref.type === 'CHECKIN').map(ref => ref.id) : []);
+  const feedback = executionSnapshot.checkins
+    .filter(record => record.submittedByPersonId === item.reviewerSource
+      && record.caseId === item.caseId && record.planVersionId === item.planVersionId)
+    .map((record, index) => ({
+      index, id: record.id, taskId: record.taskId, time: localDateTime(record.submittedAt), state: executionLabels[record.executionState],
+      selectable: selectableIds.has(record.id), usedInCompletion: usedFeedbackIds.has(record.id),
+      barriers: record.barriers, observedChanges: record.observedChanges, newConcerns: record.newConcerns,
+    }));
+  return {
+    key, openedAt: localDateTime(item.openedAt), planVersion: item.planSnapshot.version,
+    goal: goal.targetDescription, method: goal.observationMethod, window: goal.observationWindow,
+    protectiveConditions: goal.protectiveConditions, baselineTypes: [...new Set(goal.baselineRefs.map(ref => baselineLabels[ref.type]))].join('、'),
+    state: executionLabels[item.executionState], feedbackCount: feedback.length, feedback, canComplete, noSelectableFeedback, canPrepareSuccessor,
+    ...(item.version === 2 ? {
+      completion: { time: localDateTime(item.completedAt), action: item.nextAction, label: reviewActionLabels[item.nextAction],
+        rationale: item.completionBasis?.rationale, uncertainty: item.uncertainty },
+    } : {}),
+  };
+}
+
+export type ReviewView =
+  | { kind: 'unavailable' | 'failed' }
+  | { kind: 'empty'; planVersion: number; canOpen: boolean; plannedAt?: string; beforePlannedDate?: true }
+  | { kind: 'history'; items: ReturnType<typeof reviewFacts>[]; canOpen: boolean; planVersion: number; planPaused: boolean; phase: string };
+type Snapshot = {
+  view: ReviewView; caseVersion?: number; phase?: string; items?: HistoryItem[]; openReview?: OpenReview | undefined; adjustReview?: CompletedReview | undefined; adjustedIntervention?: Plan['intervention'] | undefined;
+};
+type ReviewResult = Snapshot & { notice: string };
+
+const unavailable = { view: { kind: 'unavailable' } } as const;
+const failed = { view: { kind: 'failed' } } as const;
+
+function readFailure(result: { kind: string; status?: number }): Snapshot {
+  return result.kind === 'http' && (result.status === 401 || result.status === 403 || result.status === 404) ? unavailable : failed;
+}
+
+function matchesReview(item: HistoryItem, plan: Plan, caseVersion: number): boolean {
+  const snapshot = item.planSnapshot;
+  return item.review_scope === 'CASE_OVERALL' && item.caseId === plan.caseId && item.caseVersion <= caseVersion
+    && item.planVersionId === plan.id && item.executionSnapshot.planVersionId === plan.id
+    && snapshot.id === plan.id && snapshot.version === plan.version && snapshot.contentHash === plan.contentHash
+    && snapshot.caseId === plan.caseId && snapshot.ownerPersonId === plan.ownerPersonId
+    && item.reviewerSource === plan.ownerPersonId && snapshot.confirmation.actorPersonId === plan.ownerPersonId
+    && snapshot.confirmation.confirmedAt === plan.confirmation?.confirmedAt
+    && item.goal.goal.id === plan.goal.goal.id && item.goal.goal.version === plan.goal.goal.version
+    && item.formulationSnapshot.caseId === plan.caseId
+    && item.formulationSnapshot.id === plan.goal.formulation.id
+    && item.formulationSnapshot.version === plan.goal.formulation.version;
+}
+
+export async function readPlanReview(
+  transport: Transport, context: PlanningContext, locator: CaseLocator, receipt: DraftReceipt,
+  signal: TransportSignal, requireManager = false,
+): Promise<Snapshot> {
+  const current = await createJourney(transport).readAuthorisedCurrent(context, signal, requireManager);
+  if (signal.cancelled || current.kind === 'session-unavailable' || current.kind === 'no-current') return unavailable;
+  if (current.kind !== 'current') return failed;
+  if (current.caseId !== locator.caseId || current.version < locator.version || current.status === 'SAFETY_HOLD') {
+    return unavailable;
+  }
+  const options = { bearerToken: context.bearerToken, signal };
+  const result = await transport.request('/api/v1/plans/{id}', 'get', {
+    ...options, pathParams: { id: receipt.id },
+  });
+  if (signal.cancelled) return unavailable;
+  if (result.kind !== 'data') return readFailure(result);
+  const plan = result.data;
+  if (plan.caseId !== locator.caseId || plan.caseVersion !== current.version || plan.id !== receipt.id
+    || plan.version !== receipt.version || plan.contentHash !== receipt.contentHash
+    || plan.ownerPersonId !== context.personId || plan.confirmation?.actorPersonId !== context.personId
+    || (plan.status !== 'ACTIVE' && plan.status !== 'PAUSED')) return unavailable;
+
+  const reviews = await transport.request('/api/v1/cases/{id}/reviews', 'get', {
+    ...options, pathParams: { id: locator.caseId }, query: { planVersionId: plan.id, view: 'FULL_HISTORY' },
+  });
+  if (signal.cancelled) return unavailable;
+  if (reviews.kind !== 'data') return readFailure(reviews);
+  const { planVersionId, items } = reviews.data;
+  if (planVersionId !== plan.id || new Set(items.map(item => item.id + ':' + item.version)).size !== items.length
+    || items.some(item => !matchesReview(item, plan, current.version))) return unavailable;
+  const finished = new Set(items.filter(item => item.version === 2).map(item => item.id));
+  const open = items.filter((item): item is OpenReview => item.version === 1 && !finished.has(item.id));
+  const mayWrite = !context.readOnly && current.status === 'OPEN' && plan.status === 'ACTIVE';
+  // The plan reader's feasibility projection is bound to the activation Case version.
+  // Review commands use the exact plan and live server eligibility instead.
+  const currentOpen = mayWrite && current.phase === 'REVIEW' && open.length === 1 ? open[0] : undefined;
+  const openReview = currentOpen && checkinRefs(currentOpen).length ? currentOpen : undefined;
+  const canOpen = mayWrite && current.phase === 'EXECUTION' && open.length === 0;
+  const adjustments = items.filter((item): item is CompletedReview => item.version === 2
+    && item.nextAction === 'ADJUST_PLAN' && item.caseVersion === current.version);
+  const adjustReview = !context.readOnly && current.status === 'OPEN' && current.phase === 'PLANNING'
+    && plan.status === 'PAUSED' && adjustments.length === 1 ? adjustments[0] : undefined;
+  const view: ReviewView = items.length ? {
+    kind: 'history',
+    items: items.filter(item => item.version === 2 || !finished.has(item.id))
+      .map((item, key) => reviewFacts(item, key, item === openReview, item === currentOpen && !openReview, item === adjustReview)),
+    canOpen, planVersion: plan.version, planPaused: plan.status === 'PAUSED', phase: current.phase,
+  } : {
+    kind: 'empty', planVersion: plan.version,
+    plannedAt: localDateTime(plan.reviewAt),
+    ...(Date.parse(plan.reviewAt) > Date.now() ? { beforePlannedDate: true as const } : {}),
+    canOpen,
+  };
+  return { view, caseVersion: current.version, phase: current.phase, items, openReview, adjustReview, adjustedIntervention: adjustReview && plan.intervention };
+}
+
+function localDateTime(value: string): string {
+  const date = new Date(value);
+  const two = (unit: number) => String(unit).padStart(2, '0');
+  return `${date.getFullYear()}-${two(date.getMonth() + 1)}-${two(date.getDate())} ${two(date.getHours())}:${two(date.getMinutes())}`;
+}
+
+export async function openPlanReview(
+  transport: Transport, context: PlanningContext, locator: CaseLocator, receipt: DraftReceipt,
+  displayedCaseVersion: number, key: string, signal: TransportSignal, receiptIsCurrent: () => boolean = () => true,
+): Promise<ReviewResult> {
+  if (context.readOnly === true || !/^[a-f0-9]{32}$/.test(key) || !receiptIsCurrent()) {
+    return { ...unavailable, notice: '暂时无法开始计划回顾。' };
+  }
+  const before = await readPlanReview(transport, context, locator, receipt, signal, true);
+  if (!receiptIsCurrent() || signal.cancelled) return { ...unavailable, notice: '' };
+  if (before.view.kind === 'history' && !before.view.canOpen) return { ...before, notice: '这版计划已经有回顾记录。' };
+  if ((before.view.kind !== 'empty' && before.view.kind !== 'history') || !before.view.canOpen || before.caseVersion !== displayedCaseVersion) {
+    return { ...before, notice: '计划或问题状态已变化，请核对当前记录。' };
+  }
+  const result = await transport.request('/api/v1/cases/{id}/reviews', 'post', {
+    bearerToken: context.bearerToken, signal, pathParams: { id: locator.caseId },
+    header: { 'If-Match': `"case-v${displayedCaseVersion}"`, 'Idempotency-Key': key },
+    body: { operation: 'OPEN', planVersionId: receipt.id },
+  });
+  if (signal.cancelled) return { ...unavailable, notice: '' };
+  if (result.kind === 'http' && (result.status === 401 || result.status === 404)) {
+    return { ...unavailable, notice: '暂时无法开始计划回顾。' };
+  }
+  const latest = await readPlanReview(transport, context, locator, receipt, signal);
+  if (result.kind === 'data' && result.status === 200) {
+    const opened = result.data;
+    const confirmed = latest.phase === 'REVIEW' && latest.items?.some(item => item.id === opened.id
+      && item.version === opened.version && item.caseVersion === opened.caseVersion
+      && opened.caseVersion === displayedCaseVersion + 1 && item.caseId === opened.caseId
+      && opened.caseId === locator.caseId && item.planVersionId === opened.planVersionId
+      && opened.planVersionId === receipt.id && item.openedAt === opened.openedAt
+      && opened.reviewerSource === context.personId
+      && opened.planSnapshot.version === receipt.version && opened.planSnapshot.contentHash === receipt.contentHash);
+    if (confirmed) return { ...latest, notice: '已开始回顾，可查看这次的回顾记录。' };
+  }
+  return { ...latest, notice: result.kind === 'http' && result.status === 409
+    ? '计划或回顾状态已变化，请核对当前记录。' : '暂时无法核实回顾是否已开始。' };
+}
+
+export type CompletionInput = {
+  action: ReviewAction; rationale: string; feedbackIds: string[];
+  nextReview?: { dueAt: string; timezone: string };
+};
+
+export async function completePlanReview(
+  transport: Transport, context: PlanningContext, locator: CaseLocator, receipt: DraftReceipt,
+  displayed: Snapshot, input: CompletionInput, key: string, signal: TransportSignal,
+  receiptIsCurrent: () => boolean,
+): Promise<ReviewResult> {
+  const expected = displayed.openReview;
+  const version = displayed.caseVersion;
+  const rationale = input.rationale.trim();
+  if (context.readOnly || !expected || !version || !rationale || !/^[a-f0-9]{32}$/.test(key) || !receiptIsCurrent()) {
+    return { ...displayed, notice: '请先核对这次回顾并填写依据。' };
+  }
+  const before = await readPlanReview(transport, context, locator, receipt, signal, true);
+  if (!receiptIsCurrent() || signal.cancelled) return { ...unavailable, notice: '' };
+  const open = before.openReview;
+  if (!open || open.id !== expected.id || open.version !== expected.version || before.caseVersion !== version) {
+    return { ...before, notice: '计划或回顾状态已变化，请核对当前记录。' };
+  }
+  const sourceRefs = checkinRefs(open).filter(ref => input.feedbackIds.includes(ref.id));
+  if (!sourceRefs.length || sourceRefs.length !== input.feedbackIds.length
+    || (input.action === 'CONTINUE' && !input.nextReview)) {
+    return { ...before, notice: '请核对所选反馈和下次回顾时间。' };
+  }
+  const base = { operation: 'COMPLETE' as const, planVersionId: receipt.id, review: { id: open.id, version: open.version },
+    rationale, sourceRefs };
+  const body = input.action === 'CONTINUE'
+    ? { ...base, requestedNextAction: input.action, nextReview: input.nextReview! }
+    : { ...base, requestedNextAction: input.action };
+  const response = await transport.request('/api/v1/cases/{id}/reviews', 'post', {
+    bearerToken: context.bearerToken, signal, pathParams: { id: locator.caseId },
+    header: { 'If-Match': `"case-v${version}"`, 'Idempotency-Key': key }, body,
+  });
+  if (signal.cancelled || !receiptIsCurrent()) return { ...unavailable, notice: '' };
+  if (response.kind === 'http' && [401, 403, 404].includes(response.status)) {
+    return { ...unavailable, notice: '暂时无法完成这次回顾。' };
+  }
+  const latest = await readPlanReview(transport, context, locator, receipt, signal, true);
+  if (!receiptIsCurrent() || signal.cancelled) return { ...unavailable, notice: '' };
+  const completed = latest.items?.find((item): item is CompletedReview => item.version === 2 && item.id === open.id);
+  if (completed && response.kind === 'data' && response.data.version === 2
+    && response.data.id === completed.id && response.data.caseVersion === completed.caseVersion
+    && completed.caseVersion === version + 1 && response.data.completedAt === completed.completedAt
+    && response.data.caseId === completed.caseId && response.data.planVersionId === completed.planVersionId
+    && response.data.reviewerSource === completed.reviewerSource
+    && completed.nextAction === body.requestedNextAction && response.data.nextAction === completed.nextAction) {
+    return { ...latest, notice: '已完成这次回顾。' };
+  }
+  if (completed) return { ...latest, notice: '已读到这次回顾的完成记录，请核对其中的下一步。' };
+  const code = response.kind === 'http' ? response.error.code : undefined;
+  if (code === 'REVIEW_EVIDENCE_UNVERIFIED' || code === 'REVIEW_EVIDENCE_BLOCKED') {
+    return { ...latest, notice: code === 'REVIEW_EVIDENCE_BLOCKED' ? '现有依据不支持这项下一步。' : '暂时无法核实这项下一步所需的依据。' };
+  }
+  return { ...latest, notice: '暂时无法核实是否完成，请重新读取回顾。' };
+}

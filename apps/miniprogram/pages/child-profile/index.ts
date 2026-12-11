@@ -1,0 +1,418 @@
+import type { components } from '../../../../packages/generated/openapi';
+import type { Transport } from '../../transport/index';
+import { createRequestOwner } from '../../transport/lifecycle';
+import type { RequestOwner } from '../../transport/lifecycle';
+import { createKey } from '../action-feedback/command-key';
+import { observedChildName, observedNameLimit, recordObservedChildName } from './observe-name';
+import type { NameCommand } from './observe-name';
+import { grantConsent, readChildNotice, requestConsent, submitChildProfile, verifyBoundConsent, verifyManager } from './commands';
+import type { ChildAge, ChildProfileContext, Command, ConsentDraft, ProfileReceipt } from './commands';
+
+type Notice = components['schemas']['Notice'];
+type Stage = 'hidden' | 'closed' | 'loading' | 'unavailable' | 'choose' | 'teen' | 'notice' | 'consented'
+  | 'resume-consent' | 'submitting' | 'pending' | 'created' | 'forbidden';
+type NameStage = 'closed' | 'editing' | 'saving' | 'recorded' | 'unknown' | 'unavailable';
+type NewChildName = { personId: string; pending?: NameCommand };
+type ProfileAttempt = { draft?: ConsentDraft; command?: Command; receipt?: ProfileReceipt; forbidden?: true };
+type Binding = {
+  transport: Transport;
+  context: ChildProfileContext;
+  scope: string;
+  owner?: RequestOwner;
+  notice?: Notice;
+  exposedReceipt?: true;
+  newChildName?: NewChildName;
+};
+const bindings = new WeakMap<object, Binding>();
+// Retains the exact command through a page hide/detach in this running app.
+// No credentials or child information are written to device storage.
+const attempts = new Map<string, ProfileAttempt>();
+const initial = {
+  stage: 'hidden' as Stage,
+  ageBand: null as ChildAge | null,
+  notice: null as Pick<Notice, 'title' | 'version' | 'body' | 'acceptanceText'> | null,
+  observed: false,
+  accepted: false,
+  consentReadback: false,
+  feedback: '',
+  nameStage: 'closed' as NameStage,
+  canEditChildName: false,
+  observedName: '',
+  draftName: '',
+  observedNameLimit,
+};
+
+function scopeFor({ accountId, personId, familyId }: ChildProfileContext): string {
+  return JSON.stringify([accountId, personId, familyId]);
+}
+
+function ownRequest(binding: Binding) {
+  binding.owner?.cancel();
+  const owner = createRequestOwner();
+  binding.owner = owner;
+  return { owner, session: { transport: binding.transport, context: binding.context, signal: owner.signal } };
+}
+
+Component({
+  data: initial,
+  methods: {
+    configure(transport: Transport, context: ChildProfileContext): void {
+      const binding = bindings.get(this);
+      const scope = scopeFor(context);
+      if (!context.readOnly && binding?.transport === transport
+        && binding.scope === scope && binding.context.bearerToken === context.bearerToken) return;
+      this.clear();
+      if (context.readOnly) return;
+      bindings.set(this, { transport, context, scope });
+      this.setData({ stage: 'closed' });
+    },
+
+    async openProfile(): Promise<void> {
+      const binding = bindings.get(this);
+      if (!binding || this.data.stage === 'loading' || this.data.stage === 'submitting'
+        || this.data.nameStage === 'saving') return;
+      this.clearExposedReceipt();
+      const { owner, session } = ownRequest(binding);
+      this.setData({ ...initial, stage: 'loading' });
+      const permitted = await verifyManager(session);
+      if (!owner.active) return;
+      if (!permitted) {
+        this.setData({ stage: 'unavailable' });
+        return;
+      }
+      const attempt = attempts.get(binding.scope);
+      if (attempt?.forbidden) {
+        this.setData({ stage: 'forbidden' });
+        return;
+      }
+      if (attempt?.receipt) {
+        this.setData({ stage: 'created', ...attempt.receipt });
+      } else if (attempt?.command) {
+        this.setData({ stage: 'pending', ageBand: attempt.command.ageBand });
+      } else if (attempt?.draft) {
+        this.setData({ stage: 'resume-consent' });
+      } else {
+        this.setData({ stage: 'choose' });
+      }
+    },
+
+    async resumeConsent(): Promise<void> {
+      const binding = bindings.get(this);
+      if (!binding || this.data.stage !== 'resume-consent'
+        || !attempts.get(binding.scope)?.draft) return;
+      this.setData({ stage: 'choose' });
+      await this.loadNotice();
+    },
+
+    async startSeparateConsent(): Promise<void> {
+      const binding = bindings.get(this);
+      if (!binding || this.data.stage !== 'resume-consent') return;
+      const attempt = attempts.get(binding.scope);
+      if (!attempt?.draft || attempt.command || attempt.forbidden) return;
+      // The prior unbound grant is scoped to the earlier child. Discard
+      // only its local continuation; a new child starts with a new request.
+      delete attempt.draft;
+      this.setData({ stage: 'choose' });
+      await this.loadNotice();
+    },
+
+    async chooseAge(event: WechatMiniprogram.BaseEvent): Promise<void> {
+      const binding = bindings.get(this);
+      const ageBand: unknown = event.currentTarget.dataset.band;
+      if (!binding || !['choose', 'teen', 'notice'].includes(this.data.stage)) return;
+      const attempt = attempts.get(binding.scope);
+      if (attempt?.command || attempt?.receipt) return;
+      if (ageBand === 'MINOR_14_17' && !attempt?.draft) {
+        this.setData({ ...initial, ageBand, stage: 'teen' });
+        return;
+      }
+      if (ageBand === 'UNDER_14') await this.loadNotice();
+    },
+
+    async loadNotice(): Promise<void> {
+      const binding = bindings.get(this);
+      if (!binding || !['choose', 'teen', 'notice'].includes(this.data.stage)) return;
+      const attempt = attempts.get(binding.scope);
+      const { owner, session } = ownRequest(binding);
+      this.setData({ ...initial, ageBand: 'UNDER_14', stage: 'loading' });
+      const notice = await readChildNotice(session);
+      if (!owner.active) return;
+      delete binding.notice;
+      if (notice && (!attempt?.draft || (attempt.draft.noticeHash === notice.hash
+        && attempt.draft.acceptanceHash === notice.acceptanceHash))) {
+        binding.notice = notice;
+        const { title, version, body, acceptanceText } = notice;
+        this.setData({ stage: attempt?.draft?.consent ? 'consented' : 'notice', notice: { title, version, body, acceptanceText } });
+      } else {
+        this.setData({ stage: 'notice', feedback: '暂时无法核实本次适用的正式告知。' });
+      }
+    },
+
+    confirmObservation(event: WechatMiniprogram.CheckboxGroupChange): void {
+      if (this.data.stage === 'teen' || this.data.stage === 'notice') {
+        this.setData({ observed: event.detail.value.includes('observed') });
+      }
+    },
+
+    confirmAcceptance(event: WechatMiniprogram.CheckboxGroupChange): void {
+      if (this.data.stage === 'notice' && this.data.notice) {
+        this.setData({ accepted: event.detail.value.includes('accepted') });
+      }
+    },
+
+    async grantConsent(): Promise<void> {
+      const binding = bindings.get(this);
+      const displayed = binding?.notice;
+      if (!binding || !displayed || this.data.stage !== 'notice'
+        || !this.data.observed || !this.data.accepted) return;
+      const { owner, session } = ownRequest(binding);
+      this.setData({ stage: 'submitting', feedback: '' });
+      const permitted = await verifyManager(session);
+      if (!owner.active) return;
+      if (!permitted) {
+        this.setData({ stage: 'unavailable', notice: null });
+        return;
+      }
+
+      const fresh = await readChildNotice(session);
+      if (!owner.active) return;
+      if (fresh?.version !== displayed.version || fresh.hash !== displayed.hash
+        || fresh.acceptanceHash !== displayed.acceptanceHash) {
+        delete binding.notice;
+        this.setData({ stage: 'notice', notice: null, accepted: false, feedback: '告知已变化或无法核实，请重新阅读。' });
+        return;
+      }
+
+      const attempt = attempts.get(binding.scope) ?? {};
+      if (attempt.forbidden) {
+        this.showForbidden(binding);
+        return;
+      }
+      attempts.set(binding.scope, attempt);
+      if (!attempt.draft) {
+        const requestKey = await createKey();
+        if (!owner.active) return;
+        if (requestKey && !attempt.draft) {
+          attempt.draft = { requestKey, noticeHash: fresh.hash, acceptanceHash: fresh.acceptanceHash };
+        }
+      }
+
+      const draft = attempt.draft;
+      if (draft && !draft.request) {
+        const request = await requestConsent(session, fresh, draft.requestKey);
+        if (!owner.active) return;
+        if (request) draft.request = request;
+      }
+      // If the grant was already sent, replay its same key even if the
+      // request expired while its response was lost.
+      if (draft?.request && !draft.grantKey) {
+        if (Date.parse(draft.request.expiresAt) <= Date.now()) {
+          delete attempt.draft;
+          this.setData({ stage: 'notice', accepted: false, feedback: '本次申请已过期，请重新阅读告知并确认。' });
+          return;
+        }
+        const key = await createKey();
+        if (!owner.active) return;
+        if (key && !draft.grantKey) draft.grantKey = key;
+      }
+      if (draft?.grantKey) {
+        const result = await grantConsent(session, fresh, draft);
+        if (!owner.active) return;
+        if (result.kind === 'granted') {
+          draft.consent = result.consent;
+          this.setData({ stage: 'consented', feedback: '' });
+          return;
+        }
+        if (result.kind === 'expired' && !draft.consent) {
+          delete attempt.draft;
+          this.setData({ stage: 'notice', accepted: false, feedback: '本次申请已过期，请重新阅读告知并确认。' });
+          return;
+        }
+      }
+      this.setData({ stage: 'notice', accepted: false, feedback: '暂时无法确认监护同意，请重新确认后重试。' });
+    },
+
+    async createProfile(): Promise<void> {
+      const binding = bindings.get(this);
+      const { stage } = this.data;
+      if (!binding || !(stage === 'pending' || stage === 'consented' || (stage === 'teen' && this.data.observed))) return;
+      const { owner, session } = ownRequest(binding);
+      this.setData({ stage: 'submitting', feedback: '' });
+      const permitted = await verifyManager(session);
+      if (!owner.active) return;
+      if (!permitted) {
+        this.setData({ stage: 'unavailable', notice: null });
+        return;
+      }
+
+      const attempt = attempts.get(binding.scope) ?? {};
+      if (attempt.forbidden) {
+        this.showForbidden(binding);
+        return;
+      }
+      attempts.set(binding.scope, attempt);
+      if (attempt.receipt) {
+        this.setData({ ...initial, stage: 'created', ...attempt.receipt });
+        return;
+      }
+      if (!attempt.command) {
+        const key = await createKey();
+        if (!owner.active) return;
+        if (attempt.forbidden) {
+          this.showForbidden(binding);
+          return;
+        }
+        const completed = attempts.get(binding.scope)?.receipt;
+        if (completed) {
+          this.setData({ ...initial, stage: 'created', ...completed });
+          return;
+        }
+        const consent = attempt.draft?.consent;
+        if (key && !attempt.command && stage === 'teen' && !attempt.draft) {
+          attempt.command = { ageBand: 'MINOR_14_17', key };
+        }
+        if (key && !attempt.command && stage === 'consented' && consent) {
+          attempt.command = { ageBand: 'UNDER_14', key, consent };
+        }
+        if (!attempt.command) {
+          this.setData({ stage, feedback: '暂时无法提交建档，请重试。' });
+          return;
+        }
+      }
+
+      const { command } = attempt;
+      if (command.ageBand !== this.data.ageBand) {
+        this.setData({ stage: 'pending', ageBand: command.ageBand, notice: null });
+        return;
+      }
+      const result = await submitChildProfile(session, command);
+      if (result.kind === 'forbidden') {
+        attempt.forbidden = true;
+        delete attempt.command;
+        delete attempt.draft;
+        delete attempt.receipt;
+      }
+      if (!owner.active) return;
+      if (attempt.forbidden) {
+        this.showForbidden(binding);
+        return;
+      }
+      const completed = attempts.get(binding.scope)?.receipt;
+      if (completed) {
+        this.setData({ ...initial, stage: 'created', ...completed });
+        return;
+      }
+      if (result.kind !== 'created') {
+        this.setData({ stage: 'pending', ageBand: command.ageBand, notice: null,
+          feedback: '暂时无法确认建档结果。请核实此笔申请，避免为同一孩子再次建档。' });
+        return;
+      }
+      const { member } = result;
+      const receipt = { ageBand: command.ageBand, consentReadback: false };
+      attempt.receipt = receipt;
+      delete attempt.command;
+      delete attempt.draft;
+      if (command.ageBand === 'UNDER_14') {
+        receipt.consentReadback = await verifyBoundConsent(session, command.consent, member.personId);
+        if (!owner.active) return;
+      }
+      const canEditChildName = member.ageBand === 'MINOR_14_17';
+      if (canEditChildName) binding.newChildName = { personId: member.personId };
+      this.setData({ ...initial, stage: 'created', ...receipt, canEditChildName });
+      if (canEditChildName) {
+        binding.exposedReceipt = true;
+        this.triggerEvent('childprofilecreated', member);
+      }
+    },
+
+    openChildName(): void {
+      const binding = bindings.get(this);
+      if (!binding?.newChildName || this.data.stage !== 'created'
+        || !['closed', 'recorded'].includes(this.data.nameStage)) return;
+      this.setData({ nameStage: 'editing', draftName: this.data.observedName });
+    },
+
+    editChildName(event: WechatMiniprogram.Input): void {
+      if (this.data.nameStage === 'editing') this.setData({ draftName: event.detail.value });
+    },
+
+    closeChildName(): void {
+      if (this.data.nameStage === 'editing') this.setData({
+        nameStage: this.data.observedName ? 'recorded' : 'closed', draftName: '',
+      });
+    },
+
+    async saveChildName(): Promise<void> {
+      const binding = bindings.get(this);
+      const target = binding?.newChildName;
+      const { nameStage, draftName } = this.data;
+      const name = nameStage === 'unknown' ? target?.pending?.name : observedChildName(draftName);
+      if (!binding || !target || this.data.stage !== 'created' || !name
+        || (nameStage !== 'editing' && nameStage !== 'unknown')) return;
+      const { owner, session } = ownRequest(binding);
+      this.setData({ nameStage: 'saving', draftName: '' });
+      const permitted = await verifyManager(session);
+      if (!owner.active) return;
+      if (!permitted) {
+        this.clearExposedReceipt();
+        this.setData({ canEditChildName: false, observedName: '', nameStage: 'unavailable' });
+        return;
+      }
+      const key = target.pending?.key ?? await createKey();
+      if (!owner.active) return;
+      if (!key) {
+        this.setData({ nameStage: 'editing', draftName: name });
+        return;
+      }
+      target.pending = { name, key };
+      const result = await recordObservedChildName(session, target.personId, target.pending);
+      if (!owner.active) return;
+      if (result.kind !== 'unknown') delete target.pending;
+      this.setData({
+        nameStage: result.kind,
+        observedName: result.kind === 'recorded' ? result.value.value : '',
+      });
+    },
+
+    showForbidden(binding: Binding): void {
+      this.clearExposedReceipt();
+      delete binding.notice;
+      this.setData({ ...initial, stage: 'forbidden' });
+    },
+
+    clearExposedReceipt(): void {
+      const binding = bindings.get(this);
+      if (!binding) return;
+      delete binding.newChildName;
+      if (!binding.exposedReceipt) return;
+      delete binding.exposedReceipt;
+      this.triggerEvent('childprofilecleared');
+    },
+
+    startAnother(): void {
+      const binding = bindings.get(this);
+      if (!binding || this.data.stage !== 'created' || this.data.nameStage === 'saving'
+        || !attempts.get(binding.scope)?.receipt) return;
+      attempts.delete(binding.scope);
+      void this.openProfile();
+    },
+
+    closeProfile(): void {
+      const binding = bindings.get(this);
+      if (!binding) return;
+      binding.owner?.cancel();
+      this.clearExposedReceipt();
+      delete binding.notice;
+      this.setData({ ...initial, stage: 'closed' });
+    },
+
+    clear(): void {
+      bindings.get(this)?.owner?.cancel();
+      this.clearExposedReceipt();
+      bindings.delete(this);
+      this.setData({ ...initial });
+    },
+  },
+  lifetimes: { detached(): void { this.clear(); } },
+  pageLifetimes: { hide(): void { this.closeProfile(); } },
+});

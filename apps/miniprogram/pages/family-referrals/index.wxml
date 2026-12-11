@@ -1,0 +1,34 @@
+<view wx:if="{{view.kind !== 'hidden'}}" class="referrals">
+  <button wx:if="{{view.kind === 'ready'}}" bindtap="refresh">查看当前支持与转介</button>
+  <block wx:else>
+    <view class="referral-heading">当前支持与转介</view>
+    <view wx:if="{{view.kind === 'loading'}}">正在读取转介记录…</view>
+    <view wx:elif="{{view.kind === 'empty'}}">这个问题目前没有转介记录。</view>
+    <view wx:elif="{{view.kind === 'unknown'}}">暂时无法确认这个问题的转介记录。</view>
+    <view wx:elif="{{view.kind === 'unavailable'}}">当前会话暂时无法查看这个问题的转介记录。</view>
+    <view wx:elif="{{view.kind === 'failed'}}">读取转介记录失败，请重试。</view>
+    <block wx:elif="{{view.kind === 'records'}}">
+      <button wx:for="{{view.items}}" wx:for-item="record" wx:key="index" data-index="{{record.index}}" bindtap="selectReferral" disabled="{{submitting}}">
+        {{record.name}} · {{record.status}} · {{record.recordedAt}}
+      </button>
+      <view wx:if="{{view.detail}}" class="referral-detail">
+        <view class="referral-heading">{{view.detail.name || '转介详情'}}</view>
+        <view>{{view.detail.status}} · {{view.detail.recordedAt}}</view>
+        <view wx:if="{{view.detail.contact}}">联系信息：{{view.detail.contact}}</view>
+        <view wx:else>当前没有可提供的联系信息。</view>
+        <block wx:if="{{confirmation}}">
+          <view>{{confirmation}}</view>
+          <button bindtap="confirmDecision">确认提交</button>
+          <button bindtap="cancelDecision">取消</button>
+        </block>
+        <block wx:else>
+          <button wx:if="{{view.detail.canAccept}}" data-decision="accept" bindtap="chooseDecision" disabled="{{submitting}}">愿意尝试</button>
+          <button wx:if="{{view.detail.canDecline}}" data-decision="decline" bindtap="chooseDecision" disabled="{{submitting}}">拒绝这次转介</button>
+        </block>
+      </view>
+    </block>
+    <view wx:if="{{submitting}}">正在提交并核对选择…</view>
+    <view wx:if="{{notice}}">{{notice}}</view>
+    <button wx:if="{{view.kind !== 'loading'}}" bindtap="refresh" disabled="{{submitting}}">刷新转介记录</button>
+  </block>
+</view>

@@ -1,0 +1,21 @@
+<block wx:if="{{view.kind === 'answer'}}">
+  <view>{{view.body}}</view>
+  <view>{{view.question}}</view>
+  <view wx:if="{{view.review && view.status !== 'unavailable'}}">已重新核对当前问题，请确认后再提交。</view>
+  <view wx:if="{{view.status === 'unavailable'}}">当前无法提交这一轮回答。</view>
+  <view wx:if="{{view.status === 'unconfirmed'}}">暂时无法确认回答是否已记录。</view>
+  <view wx:if="{{view.status === 'retry-key'}}">暂时无法提交，请重试。</view>
+  <button wx:if="{{view.option && (view.status === 'ready' || view.status === 'retry-key')}}"
+    bindtap="chooseAnswerOption">{{view.option}}</button>
+  <textarea wx:if="{{view.status !== 'unavailable' || view.draft}}" value="{{view.draft}}" maxlength="8000"
+    placeholder="写下你的回答" bindinput="updateAnswer"
+    disabled="{{view.status === 'submitting' || view.status === 'unconfirmed' || view.status === 'unavailable'}}"/>
+  <button wx:if="{{view.status !== 'unavailable'}}"
+    disabled="{{!view.draft || view.status === 'submitting'}}" bindtap="submitAnswer">
+    {{view.status === 'unconfirmed' ? '重试确认提交' : '提交回答'}}
+  </button>
+  <button bindtap="closeAnswer">关闭</button>
+</block>
+<view wx:elif="{{view.kind === 'loading'}}">正在重新核对当前问题…</view>
+<view wx:elif="{{view.kind === 'blocked'}}">当前无法继续这轮回答。</view>
+<view wx:elif="{{view.kind === 'recorded'}}">已记录你的回答。暂时无法继续对话。</view>

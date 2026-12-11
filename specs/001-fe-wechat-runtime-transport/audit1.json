@@ -2,18 +2,18 @@
   "feature": "001-fe-wechat-runtime-transport",
   "role": "Plan AI 2",
   "decision": "PASS",
-  "evidence": "2026-12-08，新加入且未开发本修复的独立 Plan AI 2（GPT 6.1 SOL，真实会话 ses_dab15410effelO3I4FXaD0L2Mf）续审唯一受控 FE-001 合同兼容修复 PR，准确前端 base/读取时 checkout Head 为 5761e8fdaa0a4e57d98fa31c06afde7c6b48f65e，候选尚未提交。独立 GitHub GET 的正式后端 Main/pin 均为 54f622e990cd63152ea96d20bece05cc4da279c6；commit→tree→blob、正式 preview 与九份 Authority/两份生成合同 bytes/hash/manifest 一致。逐份重算继承 handoff、三次原独立会话的身份、报告、脚本、成功/失败日志、实现转移证明和旧应用记录；no_capacity、模拟及未签发 identity 均不作 PASS。旧 66 项及前候选 71 项完整操作、参数、安全、servers、传递组件和全局字段保持；原维护实现及完整测试/类型 AST 按未变摘要和只刷新计数的整份字节等价继承。只对最新 getCurrentGoal/CurrentGoalResponse 补独立 TypeScript 5.9.3 AST、六个响应及50个新增metadata schema闭包核验，旧395响应槽/525 schema语义保持，再生索引字节相同。当前70路径、72操作、400 JSON、logout 204唯一空响应、575 schema、142全部/94响应引用；Spec的72项唯一声明与合同一致。goals/current已导出，return-summary仍缺合同，不补造API。父执行者最新typecheck退出0和7文件158/158应用运行的全部72输入与日志已核验，本角色未重跑完整套件、真机或CI。外部首次两个计数定位读证失败保留，修正后实际命令退出0，标准未降低。独立报告 ../evidence/plan-ai2-final-20261208-dab15410e/audit1-report.md，SHA-256 edbf16388e3c691e712e78ef9a6269bf00e395a03ed38bfcc38bc79a467eea58；input-verification.json SHA 402aa1aa59547cd04c750439d1f7afbbc8f6e168d868fb0da10023d18e46b0b2，increment-verification.json SHA d14604afff9c68f89bfbe10ef24a691270a8fbd2f3eb4723ce9192a5bb9cd563，prebind-verification.json SHA 33a41069261d3ae64b191a11740978a179d270a94c68fce968792b40b8a1d4ed。当前受控范围无未关闭finding，独立Audit 1续签PASS；不是Audit 2或MERGE SAFE。最终正式remote、Exact Head CI、全新独立Audit 2、适用讨论解决和Owner合并仍待。原审计基线副本及全部历史证据保留。",
+  "evidence": "2026-12-10，独立 Plan AI 2（Codex 任务 /root/sync_plan_review）核对当前前端 main 94d10eaadeb5971fb192f16a64641dd8c70666c1、不可变候选 3e4736856440ebe961dc4fc1c20597f54210edec（tree a29b8f22f9ac7eee3f3edb8d5ce7978c241b0e18）。#55 的已审 2a4510561dbeef960fafaabeafed73cc88dbd1ce 提供原回访读取证据。其完整 OpenAPI 与本候选在仅回退两条现有 operation 的首答扩充及两个相关 schema 的精确差异后结构相等。TypeScript AST 除这两条 operation、CreateCaseMessageRequest 及新增 A2001FirstAnswerUnavailableError 外字节等同；回访操作和旧合同义务继续适用。GitHub 确认 #399 已合入 5d1b8eb542f535e03aa8a4579d124c4503fa505b，独立正式预览的两份采纳字节与来源清单一致，source blob 与已查 main e5cab73d3772255faf3bcca356179f975ab237d7 相同。远端 Authority 9 文件及 Contract 2 文件均 CURRENT。相同基线生成器逐字节重建两边索引，71 路径、73 操作、405 JSON、唯一 logout 204 无正文均获证，派生 schema 由 612 增至 614。重跑锁定 Node 26.13.0／Bun 1.4.4 typecheck、test:app（7 文件 158/158）通过；本地合成解码 9 项中 4 项按预期接受、5 项按预期拒绝。",
   "artifacts": {
-    "spec.md": "26852511650356fd906cbc86bea370711a47a45127a36d81002dd1d81a8c3612",
+    "spec.md": "fd1293792bcd92d59ea9e237c1b586e0c38026f628a7cfa0999df9a198b4c07d",
     "plan.md": "a65b1fda93413b43bb54670eeb9301a950820610f57a4e30e7b860be8a0db8f0",
     "checklist.md": "a4c8c6b09bcc697e582eead2de3a70408f61322d97e5d88c1571b352aa548249",
     "tasks.md": "b00aed227a3967fe5a96bf7972f02d564d39ee783607c2444dfc1a7d077bf5ac",
-    "analyze.md": "375b043d456ede42e4527d326edf16439ebdda3c501be2cd4388688927fe4c86"
+    "analyze.md": "350998cee7316278e645fae5453e2863962c30f5c3456ed86551aea6d0006ab3"
   },
   "authorityImpact": "6b2a0fee9527308faf2fc7a3e9c969e049eda2f5556a99774f19c00ce1cf2c6e",
   "semanticAssessment": {
     "businessSemantics": "NONE",
-    "rationale": "实际改动仅正式同源镜像、已有通用严格传输的Path Item/number/contains兼容性及合成回归和派生索引；最新Goal GET只增加生成依赖，不发起业务调用、建设页面、建立领域状态机、复制客户端授权/资格或作专业判断。CurrentGoalResponse及SAVE/CONFIRM readiness均为服务端投影，后续写由原owner独立重验。ENGINEERING、Business Semantics NONE、Phase NOT APPLICABLE、Step 4 NONE与FR 7/7、AC 9/9及既有冻结任务范围成立。",
-    "evidence": "本会话独立报告与input/increment/prebind核验绑定当前正式源及准确五工件；Plan、Checklist、Tasks、Ownership、工程批准和保护输入未改。Tasks只在摘要规范化任务完成框，原字节/24勾选及索引23/24、T023 DEFERRED差异保留，不重判历史切网。goals/current当前导出不证明业务、权限、真实环境或发布验收；return-summary仍无合同。FE-003/FE-006、FE-009、FE-013、FE-014及其他消费Slice的专业、业务、目标设备、法律和发布证据分别承担。正式remote、最终Exact Head CI、全新独立Audit 2和Owner合并不由本PASS替代。"
+    "rationale": "同步只采纳后端正式生成合同与共享索引，更新工程规划的事实记录。GET Digital Use 节点新增可选 1–128 字符 firstAnswerChallenge，服务端签发时设置 Cache-Control 为 private, no-store。既有 POST Case 消息仅在 DIALOGUE 请求多一个同约束可选字段，409 新增 A2001_FIRST_ANSWER_UNAVAILABLE，保留原错误分支。FE-001 的 T015/T016 继续承接强类型与全量响应义务；新字段须与同源的严格响应索引一起消费。冻结路径、任务和现有工程范围照旧。ENGINEERING、Business Semantics NONE、Phase NOT APPLICABLE 与 Step 4 NONE 适用。",
+    "evidence": "比对真实 main、#55 及当前候选的冻结工件、权威源与全部变更。FE-001 的 7 项 FR、9 项 AC、24 项任务、Plan／Checklist／Tasks、所有权、工程批准及历史证据保留。原 authorityImpact 继续绑定既有 Authority 下游记录。#407 仍为未合入草稿；当前候选没有家庭业务调用或首答流程、客户端签发／资格逻辑、UI 或缓存改动。共享解码验证 JSON 与 HTTP 状态，Cache-Control 条件由正式后端源码证明，真机缓存行为、签发与提交、FE-003 的匹配联调环境及 T023 本候选真机切网皆待真实证据。T023 历史 iPhone PASS 仍只绑定其旧构建。当前候选还须取得 GitHub 正式 Exact Head CI、独立 Audit 2 与 Owner 合并决定。"
   }
 }

@@ -1,0 +1,17 @@
+<view wx:if="{{stage !== 'hidden'}}">
+  <view>邀请孩子参与当前问题</view>
+  <block wx:if="{{stage === 'ready' || stage === 'submitting' || stage === 'retry'}}">
+    <view>邀请刚登记的孩子参与这件事。孩子打开邀请后可以自己决定是否参加。</view>
+    <view wx:if="{{stage === 'retry'}}">暂时无法确认邀请是否已生成。可以重试这次操作。</view>
+    <button bindtap="createInvite" loading="{{stage === 'submitting'}}" disabled="{{stage === 'submitting'}}">{{stage === 'retry' ? '重试生成邀请' : '生成参与邀请'}}</button>
+  </block>
+  <block wx:elif="{{stage === 'generated'}}">
+    <view>邀请已生成。请通过微信私聊转给刚登记的孩子。</view>
+    <view wx:if="{{shareFeedback}}">{{shareFeedback}}</view>
+    <button open-type="share" data-share-purpose="child-participation-invite">用微信分享这条邀请</button>
+  </block>
+  <view wx:elif="{{stage === 'loading'}}">正在核对当前问题…</view>
+  <view wx:elif="{{stage === 'existing'}}">这件事已有该孩子的邀请或参与记录。</view>
+  <view wx:elif="{{stage === 'unconfirmed'}}">暂时无法确认邀请是否可用。</view>
+  <view wx:else>当前无法为这件事生成邀请。</view>
+</view>

@@ -1,0 +1,18 @@
+{
+  "feature": "008-fe-family-alliance-preparation",
+  "role": "Plan AI 2",
+  "decision": "PASS",
+  "evidence": "2026-12-11，独立 Plan AI 2（Codex /root/previsual_scope）核对 /root/previsual_admission 冻结原件 e394913cc2307bcff51012e7130d6802c37a93de，Spec blob b03dc7f6d1c1730967ebc9d707643b9eafce751d，五件摘要原样重放于 dc76cb0482740bfe514efc1b0bb8dd1e9d24db68。实际共同父 e63d14c67394bc35ab9942b838bc783a9e6003f1 由已审普通进展 8bd9ece4b68edcdda42ee38b6990ae6200857316 与纯合同 d6a4e91576689a4de30c3cfd26df4f4192a8699c 组成。独立取得正式 0feb3d9cccf6197bcc3fa90ab3e6a4ef2db91c43 的 JSON/TS，两份同 GitHub blob，候选字节一致。与 #411 5eb7c00eacd5a48bea148bab38d31c4025956317 相比，仅 FE-013 的既有 Reviews GET/POST 及其类型扩充。17 项规划 operation、递归组件、生成 TS 与授权等值。两项待实施任务、6 项直接依赖、6 条独占路径。FE-007 供 current-scope 和幂等键，FE-009 最后挂载本组组件。",
+  "artifacts": {
+    "spec.md": "2fb8655372fc069e4ce58a2ead401db371fd8dec539ae2b3ea232ca339970f0a",
+    "plan.md": "10f7b07900606c974c4d6d15f65e225cc5a0ee6f30cdc886368fc90158c1b59a",
+    "checklist.md": "f0a091dd357fa50b6ba0943a67363a13a8266a6d98f217a0de4b09ea973159dc",
+    "tasks.md": "50c8afeddab165c0953f32fde094cd888cce4abd33e9f90a019d5d84277db11f",
+    "analyze.md": "939e77c205168ead75f02d4aeeb94b3d994c69027160f00eab07b39ddc407a12"
+  },
+  "semanticAssessment": {
+    "businessSemantics": "CHANGED",
+    "rationale": "A3000 六题沿用冻结产品题义和已发布类型，是家长本人观察。未知、拒答和未采集各自保留。A3001 是明确确认已查看沟通准备。两项按实际节点版本和可达投影分别提交、读回，A3001 与 A3002 各按自身可达条件工作。普通家长从当前可信会话与同案投影进入。版本、主体和目标人取本次正式节点回包。只在当前可信绑定可由原请求和返回节点记录建立本人归因时显示本次已记录。无作者的历史 artifact 只作它实际能证明的事实。",
+    "evidence": "核对冻结六题、Scene GET 的内容和 provenance、节点 POST 的自评及沟通准备分支。网络未知后保持原尝试和相同键，不能把已有完成状态归为本次。正式帮助及长期作者历史留到相应来源。准备控件和局部测试可独立验证，共享父件仅在最终统一接入。已核整合 d08da4c44632421ed11db295093bd09921d463bd 的 48 项合成验证适用边界。本候选为规划，任务的实际实现取证、正式 Owner 准入、目标会话/微信和精确实施独审留在各自阶段。"
+  }
+}

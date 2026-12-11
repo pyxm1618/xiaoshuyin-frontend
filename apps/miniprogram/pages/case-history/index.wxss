@@ -1,0 +1,9 @@
+.history {
+  margin-top: 24rpx;
+}
+
+.history-row {
+  display: block;
+  margin: 12rpx 0;
+  white-space: normal;
+}

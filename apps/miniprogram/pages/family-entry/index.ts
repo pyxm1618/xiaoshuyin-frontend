@@ -1,0 +1,858 @@
+import type { AssessmentPrompt } from '../assessment-response/prompt';
+import { currentFamilyEntryHost } from '../../family-entry-host';
+import type { FamilyEntryHandoff } from '../../family-entry-host';
+import { readConfiguredTransport } from '../../configured-api';
+import { createRequestOwner } from '../../transport/lifecycle';
+import type { RequestOwner } from '../../transport/lifecycle';
+import { readFamilySession, signInToFamily } from './session';
+import type { ApprovedOrdinaryWechatEntry, FamilySignIn } from './session';
+import type { Transport } from '../../transport/index';
+import { forgetFreshInitialStatement } from '../initial-statement/fresh-statement';
+import { getForegroundReceiptMemory } from '../initial-statement/receipt-memory';
+import type { NewlyCreatedAssessmentChild } from '../initial-assessment-start/index';
+import type { CheckWriteAdmission, InitialStatementContext } from '../initial-statement/screen';
+import { readExecutionTasks } from '../action-feedback/task-feedback';
+import { bindCaregiverPlanReceipt, clearCaregiverPlanReceipt } from '../action-feedback/draft-receipt';
+import type { PlanningContext } from '../action-feedback/planning';
+import type { PhoneContractContext } from '../phone-contract/reader';
+import type { CaseClosureContext } from '../case-closure/reader';
+import type { CaseHistoryContext } from '../case-history/primary-switch';
+import type { FirstProblemContext } from '../first-problem/index';
+import type { FamilyEstablishmentContext } from '../family-establishment/index';
+import { neutralShareCard } from '../parent-invite/share-card';
+import type { ParentInviteShareContent } from '../parent-invite/share-card';
+import type { NewChildReceipt, ParentInviteContext } from '../parent-invite/index';
+import type { BindingConfirmationContext, BindingTarget } from '../binding-confirmation/commands';
+import type { ChildProfileContext } from '../child-profile/commands';
+import type { GuardianConsentContext } from '../guardian-consent/consent';
+import type { AllianceReviewTarget, ContractReviewTarget } from '../family-review/reader';
+import type { FamilyReviewContext } from '../family-review/reader';
+import type { UnderstandingGoalContext } from '../understanding-goal/goal';
+import type { PriorAssessmentContext } from '../prior-assessment-start/screen';
+import { createEntryScreen } from './entry-screen';
+import type { EntryView, ParentSection } from './entry-screen';
+import { createJourney } from './journey';
+import type { AuthorisedReadContext, CaseLocator } from './journey';
+
+interface OwnSectionComponent {
+  configure(transport: Transport, context: AuthorisedReadContext): void;
+  clear(): void;
+}
+
+interface StatementComponent {
+  configure(transport: Transport, context: InitialStatementContext, locator: CaseLocator, check: CheckWriteAdmission): void;
+  clear(): void;
+  forgetReceipt?(): void;
+}
+
+interface PhoneContractComponent {
+  configure(transport: Transport, context: PhoneContractContext, locator: CaseLocator): void;
+  clear(): void;
+}
+
+interface ReviewAllianceComponent extends PhoneContractComponent {
+  openReviewTarget(target?: AllianceReviewTarget): Promise<void>;
+}
+
+interface ReviewContractComponent extends PhoneContractComponent {
+  openReviewContract(contract?: ContractReviewTarget): Promise<void>;
+}
+
+interface ContractPreparationComponent extends PhoneContractComponent {
+  openContractSupervision(contract: ContractReviewTarget): Promise<void>;
+}
+
+type ReviewReturn = { path: 'A5001'; target?: AllianceReviewTarget }
+  | { path: 'A5002'; contract?: ContractReviewTarget };
+
+interface PlanComponent {
+  configure(transport: Transport, context: PlanningContext, locator: CaseLocator, focusTask?: string): void;
+  clear(): void;
+}
+
+interface UnderstandingGoalComponent {
+  configure(transport: Transport, context: UnderstandingGoalContext, locator: CaseLocator): void;
+  clear(): void;
+}
+
+interface AssessmentResponseComponent {
+  configure(transport: Transport, context: AuthorisedReadContext, prompt: AssessmentPrompt): void;
+  clear(): void;
+}
+
+interface FamilyReviewComponent {
+  configure(transport: Transport, context: FamilyReviewContext, locator: CaseLocator): void;
+  clear(): void;
+}
+
+interface InitialAssessmentComponent {
+  configure(transport: Transport, context: AuthorisedReadContext, locator: CaseLocator, newChild?: NewlyCreatedAssessmentChild): void;
+  rememberNewChild(child: NewlyCreatedAssessmentChild): void;
+  clear(): void;
+}
+
+interface PriorAssessmentComponent {
+  configure(transport: Transport, context: PriorAssessmentContext, locator: CaseLocator): void;
+  clear(): void;
+}
+
+type PageContext = PriorAssessmentContext & InitialStatementContext & PhoneContractContext & PlanningContext & UnderstandingGoalContext & FamilyReviewContext & GuardianConsentContext & CaseHistoryContext & FirstProblemContext & ChildProfileContext & ParentInviteContext & BindingConfirmationContext & CaseClosureContext;
+
+type PreFamilyContext = FamilyEstablishmentContext & { familyId?: never };
+export type EntryContext = PageContext | PreFamilyContext;
+
+interface EstablishmentComponent {
+  configure(transport: Transport, context: FamilyEstablishmentContext): void;
+  refreshFamily(): Promise<void>;
+  clear(): void;
+}
+
+interface FirstProblemComponent {
+  configure(transport: Transport, context: FirstProblemContext): void;
+  refresh(): Promise<void>;
+  clear(): void;
+}
+
+interface ParentInviteComponent {
+  configure(transport: Transport, context: ParentInviteContext, target: NewChildReceipt): void;
+  shareInvitation(event: WechatMiniprogram.Page.IShareAppMessageOption): ParentInviteShareContent;
+  clear(): void;
+}
+
+interface BindingConfirmationComponent {
+  configure(transport: Transport, context: BindingConfirmationContext, target: BindingTarget): void;
+  clear(): void;
+}
+
+interface CaseHistoryComponent extends OwnSectionComponent {
+  readHistory(selectedId: string): Promise<void>;
+  loadHistory(): Promise<void>;
+}
+
+interface GuardianConsentComponent extends OwnSectionComponent {
+  openConsent(): Promise<void>;
+}
+
+interface FollowupsComponent {
+  configure(transport: Transport, context: PlanningContext, locator: CaseLocator, slot: ReturnType<typeof bindCaregiverPlanReceipt>): void;
+  openFollowups(): Promise<void>;
+  clear(): void;
+}
+
+interface CaseClosureComponent {
+  configure(transport: Transport, context: CaseClosureContext, locator: CaseLocator, onUnauthenticated: () => void): void;
+  clear(): void;
+}
+
+type PlanResume = {
+  locator: CaseLocator;
+  taskId?: string;
+};
+
+Page({
+  data: { wechatRetry: false, wechatEntry: 'idle' as 'idle' | 'available' | 'checking', sessionNotice: '', mayLogOut: false, closureNotice: '', myFollowups: 'closed' as 'closed' | 'loading' | 'unavailable' | 'ready', entry: { kind: 'loading' } as EntryView & { section?: ParentSection; canEstablishFamily?: true; canStartProblem?: true; canCreateChildProfile?: true; canInviteNewChild?: true; canConfirmNewChildBinding?: true; homeActionLabel?: string; homeActionText?: string; canCloseCase?: true } },
+  visibleSection: undefined as ParentSection | undefined,
+  screen: undefined as ReturnType<typeof createEntryScreen> | undefined,
+  viewSequence: 0,
+  receiptSubject: undefined as string | undefined,
+  connectedContext: undefined as EntryContext | undefined,
+  connectedTransport: undefined as Transport | undefined,
+  runtimeEntry: undefined as FamilyEntryHandoff | undefined,
+  runtimeRead: 0,
+  stopWatchingEntry: undefined as (() => void) | undefined,
+  loginOffer: undefined as { transport: Transport; approval: ApprovedOrdinaryWechatEntry } | undefined,
+  pendingSignIn: undefined as Extract<FamilySignIn, { kind: 'identity-unconfirmed' | 'family-unconfirmed' }> | undefined,
+  loginOwner: undefined as RequestOwner | undefined,
+  issuedSession: undefined as { bearerToken: string; expiresAt: number } | undefined,
+  sessionTimer: undefined as ReturnType<typeof setTimeout> | undefined,
+  followupOwner: undefined as RequestOwner | undefined,
+  myFollowupLocator: undefined as CaseLocator | undefined,
+  homeRead: undefined as RequestOwner | undefined,
+  lastConfirmedCase: undefined as string | undefined,
+  homePlan: undefined as PlanResume | undefined,
+  pendingPlan: undefined as PlanResume | undefined,
+  closureLocator: undefined as CaseLocator | undefined,
+  closedRecord: undefined as string | undefined,
+  newChildReceipt: undefined as NewChildReceipt | undefined,
+  initialAssessmentChild: undefined as { caseId: string; targetPersonId: string } | undefined,
+  childIntakeRead: undefined as RequestOwner | undefined,
+
+  onShow(): void {
+    const host = currentFamilyEntryHost();
+    this.stopWatchingEntry?.();
+    this.stopWatchingEntry = host?.watchFamilyEntry(entry => this.applyRuntimeEntry(entry));
+    const entry = host?.readFamilyEntry();
+    if (entry || this.runtimeEntry) {
+      this.applyRuntimeEntry(entry, true);
+      return;
+    }
+    const wasSignedIn = Boolean(this.issuedSession);
+    this.scheduleSessionExpiry();
+    if (wasSignedIn && !this.issuedSession) return;
+    if (this.screen) {
+      void this.screen.refresh();
+      return;
+    }
+    const sequence = ++this.viewSequence;
+    readConfiguredTransport(transport => {
+      if (sequence === this.viewSequence) this.connectJourney(transport);
+    });
+  },
+
+  applyRuntimeEntry(entry?: FamilyEntryHandoff, returning = false): void {
+    const read = ++this.runtimeRead;
+    if (!entry) {
+      if (this.runtimeEntry) this.leaveFamilySession('当前会话已退出。', false);
+      return;
+    }
+    if (entry.kind === 'session' && (!Number.isFinite(entry.expiresAt) || entry.expiresAt <= Date.now())) {
+      if (entry !== this.runtimeEntry) this.runtimeEntry = entry;
+      this.leaveFamilySession('当前会话已过期。');
+      return;
+    }
+    if (entry === this.runtimeEntry && entry.kind === 'session' && this.connectedContext === entry.context) {
+      this.scheduleSessionExpiry();
+      if (returning) void this.screen?.refresh();
+      return;
+    }
+    const previous = this.runtimeEntry;
+    const sameOrdinarySession = previous?.kind === 'session' && previous.source === 'ordinary'
+      && entry.kind === 'session' && entry.source === 'ordinary' && previous.apiOrigin === entry.apiOrigin
+      && previous.context.accountId === entry.context.accountId && previous.context.personId === entry.context.personId
+      && previous.context.familyId === entry.context.familyId && previous.context.bearerToken === entry.context.bearerToken;
+    if (previous && previous !== entry && !sameOrdinarySession) this.leaveFamilySession('', false);
+    this.loginOwner?.cancel();
+    this.runtimeEntry = entry;
+    readConfiguredTransport((transport, apiOrigin) => {
+      if (read !== this.runtimeRead || entry !== this.runtimeEntry) return;
+      if (!transport || apiOrigin !== entry.apiOrigin) {
+        this.leaveFamilySession('暂时无法核对此入口的服务。');
+        return;
+      }
+      if (entry.kind === 'sign-in') {
+        this.connectJourney(transport);
+        this.offerApprovedWechatEntry(transport, entry.approval);
+      } else {
+        this.issuedSession = { bearerToken: entry.context.bearerToken, expiresAt: entry.expiresAt };
+        this.scheduleSessionExpiry();
+        this.connectJourney(transport, entry.context);
+      }
+    });
+  },
+
+  offerApprovedWechatEntry(transport: Transport, approval: ApprovedOrdinaryWechatEntry): void {
+    // Trusted entry hosts may offer ordinary sign-in only after actual admission.
+    // Public service responses, launch parameters and environment origin never call this.
+    if (approval.ordinaryWechatLogin !== 'APPROVED_ACCOUNT_CREATION_OR_REUSE'
+      || this.connectedContext || this.issuedSession || this.loginOwner?.active) return;
+    this.loginOffer = { transport, approval };
+    this.setData({ wechatEntry: 'available', wechatRetry: false, sessionNotice: '' });
+  },
+
+  async beginWechatSignIn(): Promise<void> {
+    const offer = this.loginOffer;
+    if (!offer || this.loginOwner?.active || this.connectedContext || this.issuedSession) return;
+    const owner = createRequestOwner();
+    this.loginOwner = owner;
+    this.setData({ wechatEntry: 'checking', sessionNotice: '' });
+    const pending = this.pendingSignIn;
+    const result = pending && pending.session.expiresAt > Date.now()
+      ? await readFamilySession(offer.transport, pending.context, pending.session.expiresAt, owner.signal)
+      : await signInToFamily(offer.transport, offer.approval, owner.signal);
+    if (!owner.active || this.loginOffer !== offer) return;
+    this.loginOwner = undefined;
+    if (result.kind === 'unavailable') {
+      this.pendingSignIn = undefined;
+      this.setData({ wechatEntry: 'available', wechatRetry: false, sessionNotice: '暂时无法核对本人会话。' });
+      return;
+    }
+    if (result.kind === 'identity-unconfirmed' || result.kind === 'family-unconfirmed') {
+      this.pendingSignIn = result;
+      this.setData({ wechatEntry: 'available', wechatRetry: true, sessionNotice: result.kind === 'identity-unconfirmed'
+        ? '暂时无法核对本人会话。' : '已核对本人，暂时无法确认当前家庭。' });
+      return;
+    }
+
+    this.pendingSignIn = undefined;
+    this.loginOffer = undefined;
+    this.issuedSession = result.session;
+    this.scheduleSessionExpiry();
+    this.setData({ wechatEntry: 'idle', wechatRetry: false, mayLogOut: true });
+    const host = currentFamilyEntryHost();
+    const entry = this.runtimeEntry;
+    if (host && entry?.kind === 'sign-in' && host.readFamilyEntry() === entry) {
+      const signedIn: FamilyEntryHandoff = { kind: 'session', source: 'ordinary', apiOrigin: entry.apiOrigin,
+        context: result.context, expiresAt: result.session.expiresAt, reentryApproval: entry.approval };
+      this.runtimeEntry = signedIn;
+      this.connectJourney(offer.transport, result.context);
+      host.provideFamilyEntry(signedIn);
+    } else this.connectJourney(offer.transport, result.context);
+    if (result.kind === 'no-family') this.setData({ sessionNotice: '已核对本人。当前没有关联的家庭。' });
+  },
+
+  scheduleSessionExpiry(): void {
+    this.cancelSessionTimer();
+    const session = this.issuedSession;
+    if (!session) return;
+    const remaining = session.expiresAt - Date.now();
+    if (remaining <= 0) {
+      this.leaveFamilySession('当前会话已过期。');
+      return;
+    }
+    this.sessionTimer = setTimeout(() => this.scheduleSessionExpiry(), Math.min(remaining, 2_147_483_647));
+  },
+
+  cancelSessionTimer(): void {
+    if (this.sessionTimer !== undefined) clearTimeout(this.sessionTimer);
+    this.sessionTimer = undefined;
+  },
+
+  leaveFamilySession(notice: string, withdraw = true): void {
+    const entry = this.runtimeEntry;
+    this.runtimeEntry = undefined;
+    if (withdraw && entry) currentFamilyEntryHost()?.withdrawFamilyEntry(entry);
+    this.forgetStatementReceipt();
+    this.loginOwner?.cancel();
+    this.loginOwner = undefined;
+    this.loginOffer = undefined;
+    this.pendingSignIn = undefined;
+    this.issuedSession = undefined;
+    this.cancelSessionTimer();
+    this.receiptSubject = undefined;
+    this.connectJourney(this.connectedTransport);
+    this.setData({ wechatEntry: 'idle', mayLogOut: false, sessionNotice: notice });
+  },
+
+  expireClosureSession(context: CaseClosureContext, entry: FamilyEntryHandoff | undefined): void {
+    if (this.connectedContext !== context || this.runtimeEntry !== entry) return;
+    const host = currentFamilyEntryHost();
+    if (entry !== host?.readFamilyEntry()) return;
+    const notice = '当前会话已失效，请重新登录。';
+    this.leaveFamilySession(notice);
+    if (entry?.kind === 'session' && entry.source === 'ordinary' && entry.reentryApproval && !host?.readFamilyEntry()) {
+      host?.provideFamilyEntry({ kind: 'sign-in', apiOrigin: entry.apiOrigin, approval: entry.reentryApproval });
+      this.setData({ sessionNotice: notice });
+    }
+  },
+
+  async logOut(): Promise<void> {
+    const transport = this.connectedTransport;
+    const bearerToken = this.connectedContext?.bearerToken ?? this.issuedSession?.bearerToken;
+    if (!transport || !bearerToken) return;
+    this.leaveFamilySession('已退出当前页面，正在核对账号退出结果。');
+    const result = await transport.request('/api/v1/auth/logout', 'post', { bearerToken });
+    if (this.connectedContext || this.issuedSession || this.loginOffer) return;
+    this.setData({ sessionNotice: result.kind === 'data' && result.status === 204
+      ? '当前账号已退出。' : result.kind === 'http' && result.status === 401
+        ? '当前会话已失效，本机已清除会话。' : '本机已清除会话，暂时无法核实服务端退出结果。' });
+  },
+
+  forgetStatementReceipt(): void {
+    const statement = this.connectedComponent<StatementComponent>('#initial-statement');
+    if (statement?.forgetReceipt) statement.forgetReceipt();
+    else void getForegroundReceiptMemory().forget();
+  },
+
+  connectJourney(transport?: Transport, session?: EntryContext, openedCase?: CaseLocator): void {
+    if (this.connectedContext !== session) this.clearFreshConcern();
+    if (session) {
+      this.loginOwner?.cancel();
+      this.loginOwner = undefined;
+      this.loginOffer = undefined;
+      this.setData({ wechatEntry: 'idle', sessionNotice: '' });
+      if (this.issuedSession && session.bearerToken !== this.issuedSession.bearerToken) {
+        this.issuedSession = undefined;
+        this.cancelSessionTimer();
+      }
+    }
+    const context = session?.familyId !== undefined ? session as PageContext : undefined;
+    const preFamily = session && !context && !session.readOnly ? session : undefined;
+    if (!context || this.connectedContext !== session) clearCaregiverPlanReceipt();
+    this.clearInitialAssessment();
+    this.connectedContext = session;
+    this.setData({ mayLogOut: Boolean(session || this.issuedSession) });
+    this.connectedTransport = transport;
+    if (context) {
+      const subject = JSON.stringify([context.accountId, context.personId, context.familyId]);
+      if (this.receiptSubject && this.receiptSubject !== subject) {
+        this.forgetStatementReceipt();
+      }
+      this.receiptSubject = subject;
+    }
+    this.pendingPlan = undefined;
+    this.closedRecord = undefined;
+    this.setData({ closureNotice: '' });
+    this.screen?.clear();
+    const journey = transport && createJourney(transport);
+    this.screen = createEntryScreen(journey, (entry, locator, prompt) => {
+      const sequence = ++this.viewSequence;
+      this.clearMyFollowups();
+      if (entry.kind === 'unavailable' || entry.kind === 'safety' || entry.kind === 'no-current'
+        || (locator && this.lastConfirmedCase && locator.caseId !== this.lastConfirmedCase)) {
+        this.clearFreshConcern();
+      }
+      if (locator && entry.kind !== 'safety') this.lastConfirmedCase = locator.caseId;
+      if (entry.kind === 'unavailable' || entry.kind === 'safety' || entry.kind === 'no-current'
+        || (locator && this.initialAssessmentChild && locator.caseId !== this.initialAssessmentChild.caseId)) {
+        this.clearInitialAssessment();
+      }
+      if (entry.kind !== 'detail' || !entry.canCheckPriorAssessment) {
+        this.connectedComponent<InitialAssessmentComponent>('#initial-assessment-start')?.clear();
+      }
+      this.homeRead?.cancel();
+      this.homePlan = undefined;
+      this.closureLocator = undefined;
+      const canCloseCase = entry.kind === 'detail' && entry.statusLabel === '处理中'
+        && !!context && !context.readOnly;
+      // Cancel any confirmation before another result can replace the selected Case.
+      if (!canCloseCase) this.connectedComponent<CaseClosureComponent>('#case-closure')?.clear();
+      const canEstablishFamily = preFamily && entry.kind !== 'loading' && entry.kind !== 'unconfigured';
+      const firstProblem = entry.kind === 'no-current' && !context?.readOnly ? context : undefined;
+      if (!firstProblem) this.connectedComponent<FirstProblemComponent>('#first-problem')?.clear();
+      if (!canEstablishFamily) this.connectedComponent<EstablishmentComponent>('#family-establishment')?.clear();
+      if (entry.kind === 'safety') clearCaregiverPlanReceipt();
+      if (entry.kind !== 'mine') {
+        this.clearNewChildTarget();
+        this.connectedComponent<OwnSectionComponent>('#case-history')?.clear();
+        this.connectedComponent<OwnSectionComponent>('#guardian-consent')?.clear();
+        this.connectedComponent<OwnSectionComponent>('#parent-data-rights')?.clear();
+        this.connectedComponent<OwnSectionComponent>('#child-profile')?.clear();
+      }
+      if (!prompt) this.connectedComponent<AssessmentResponseComponent>('#assessment-response')?.clear();
+      if (!locator) this.connectedComponent<FamilyReviewComponent>('#family-referrals')?.clear();
+      if (!locator || entry.kind === 'safety') {
+        this.connectedComponent<StatementComponent>('#initial-statement')?.clear();
+        this.connectedComponent<PriorAssessmentComponent>('#prior-assessment-start')?.clear();
+        this.connectedComponent<PhoneContractComponent>('#phone-contract')?.clear();
+        this.connectedComponent<PhoneContractComponent>('#phone-contract-preparation')?.clear();
+        this.connectedComponent<PhoneContractComponent>('#a2001-first-answer')?.clear();
+        this.connectedComponent<PhoneContractComponent>('#action-feedback')?.clear();
+        this.connectedComponent<PlanComponent>('#caregiver-plan')?.clear();
+        this.connectedComponent<UnderstandingGoalComponent>('#understanding-goal')?.clear();
+        this.connectedComponent<FamilyReviewComponent>('#family-review')?.clear();
+      }
+      const view = entry.kind === 'detail' ? {
+        ...entry,
+      } : entry;
+      this.setData({ entry: {
+        ...view,
+        ...(canCloseCase ? { canCloseCase: true } : {}),
+        ...(this.visibleSection ? { section: this.visibleSection } : {}),
+        ...(canEstablishFamily ? { canEstablishFamily: true } : {}),
+        ...(firstProblem ? { canStartProblem: true } : {}),
+        ...(entry.kind === 'mine' && context && !context.readOnly ? { canCreateChildProfile: true } : {}),
+      } }, () => {
+        if (sequence !== this.viewSequence || !transport || !journey || session !== this.connectedContext) return;
+        if (firstProblem) this.connectedComponent<FirstProblemComponent>('#first-problem')?.configure(transport, firstProblem);
+        if (canEstablishFamily) {
+          this.connectedComponent<EstablishmentComponent>('#family-establishment')?.configure(transport, preFamily);
+          return;
+        }
+        if (!context) return;
+        if (entry.kind === 'mine') {
+          const history = this.connectedComponent<CaseHistoryComponent>('#case-history');
+          history?.configure(transport, context);
+          if (this.closedRecord) {
+            const closedRecord = this.closedRecord;
+            this.closedRecord = undefined;
+            void history?.readHistory(closedRecord);
+          }
+          this.connectedComponent<OwnSectionComponent>('#guardian-consent')?.configure(transport, context);
+          this.connectedComponent<OwnSectionComponent>('#parent-data-rights')?.configure(transport, context);
+          if (!context.readOnly) {
+            this.connectedComponent<OwnSectionComponent>('#child-profile')?.configure(transport, context);
+          }
+          return;
+        }
+        if (prompt) this.connectedComponent<AssessmentResponseComponent>('#assessment-response')?.configure(transport, context, prompt);
+        if (!locator) return;
+        if (entry.kind === 'current') {
+          if (this.visibleSection === 'home' && entry.statusLabel === '处理中'
+            && (entry.phaseLabel === '尝试方案' || entry.phaseLabel === '回顾' || entry.phaseLabel === '维持')) {
+            void this.readHomePlan(transport, context, locator, sequence);
+          }
+          return;
+        }
+        const pending = this.pendingPlan;
+        this.pendingPlan = undefined;
+        this.connectedComponent<FamilyReviewComponent>('#family-referrals')?.configure(transport, context, locator);
+        if (entry.kind === 'safety') return;
+        if (canCloseCase) {
+          this.closureLocator = locator;
+          const runtimeEntry = this.runtimeEntry;
+          this.connectedComponent<CaseClosureComponent>('#case-closure')?.configure(
+            transport, context, locator, () => this.expireClosureSession(context, runtimeEntry),
+          );
+        }
+        this.connectedComponent<PhoneContractComponent>('#phone-contract')?.configure(transport, context, locator);
+        this.connectedComponent<PhoneContractComponent>('#phone-contract-preparation')?.configure(transport, context, locator);
+        if (entry.kind === 'detail' && entry.canReadAssessment) {
+          this.connectedComponent<PhoneContractComponent>('#a2001-first-answer')?.configure(transport, context, locator);
+        }
+        this.connectedComponent<PhoneContractComponent>('#action-feedback')?.configure(transport, context, locator);
+        const plan = this.connectedComponent<PlanComponent>('#caregiver-plan');
+        if (pending?.locator.caseId === locator.caseId && pending.locator.version === locator.version) {
+          plan?.configure(transport, context, locator, pending.taskId);
+          if (plan && typeof wx.pageScrollTo === 'function') wx.pageScrollTo({ selector: '#caregiver-plan', duration: 0 });
+        } else plan?.configure(transport, context, locator);
+        this.connectedComponent<UnderstandingGoalComponent>('#understanding-goal')?.configure(transport, context, locator);
+        this.connectedComponent<FamilyReviewComponent>('#family-review')?.configure(transport, context, locator);
+        if (entry.kind === 'detail' && entry.canCheckPriorAssessment) {
+          this.connectedComponent<InitialAssessmentComponent>('#initial-assessment-start')?.configure(
+            transport, context, locator, this.initialAssessmentChild,
+          );
+          this.connectedComponent<PriorAssessmentComponent>('#prior-assessment-start')?.configure(transport, context, locator);
+        }
+        this.connectedComponent<StatementComponent>('#initial-statement')?.configure(transport, context, locator, async (currentContext, currentCase, signal) => {
+          if (sequence !== this.viewSequence || currentContext !== context
+            || currentCase.caseId !== locator.caseId || currentCase.version !== locator.version) return false;
+          const summary = await journey.readAuthorisedReturn(currentContext, currentCase, signal);
+          return sequence === this.viewSequence && summary.kind === 'return-detail' && summary.initialStatementAllowed;
+        });
+      });
+    }, context, (section, visible) => {
+      this.visibleSection = visible ? section : undefined;
+    }, reason => {
+      this.clearInitialAssessment();
+      this.clearFreshConcern();
+      this.forgetStatementReceipt();
+      const previous = this.runtimeEntry;
+      const host = currentFamilyEntryHost();
+      if (reason === 'no-family' && previous?.kind === 'session' && previous.source === 'ordinary'
+        && previous.context === session && host?.readFamilyEntry() === previous) {
+        const { accountId, personId, bearerToken } = previous.context;
+        const verified: EntryContext = { accountId, personId, bearerToken };
+        const updated: FamilyEntryHandoff = { ...previous, context: verified };
+        this.runtimeEntry = updated;
+        this.receiptSubject = undefined;
+        this.connectJourney(transport, verified);
+        host.provideFamilyEntry(updated);
+        this.setData({ sessionNotice: '已核对本人。当前没有关联的家庭。' });
+        return;
+      }
+      const hostEntry = this.runtimeEntry;
+      this.runtimeEntry = undefined;
+      if (hostEntry) currentFamilyEntryHost()?.withdrawFamilyEntry(hostEntry);
+      this.connectedContext = undefined;
+      this.issuedSession = undefined;
+      this.cancelSessionTimer();
+      this.receiptSubject = undefined;
+      this.setData({ mayLogOut: false, sessionNotice: '当前会话已失效，请重新进入。' });
+      clearCaregiverPlanReceipt();
+    });
+    if (openedCase) void this.screen.open(openedCase);
+    else void this.screen.refresh();
+  },
+
+  async readHomePlan(transport: Transport, context: PlanningContext, locator: CaseLocator, sequence: number): Promise<void> {
+    const slot = bindCaregiverPlanReceipt(context, locator);
+    const receipt = slot.receipt;
+    if (!receipt) return;
+    const owner = createRequestOwner();
+    this.homeRead = owner;
+    const execution = await readExecutionTasks(transport, context, locator, receipt, owner.signal);
+    if (!owner.active || sequence !== this.viewSequence || !slot.current || slot.receipt !== receipt || execution.kind !== 'tasks') return;
+    const candidates = execution.items.filter(task => task.mayReport && task.state !== 'COMPLETED' && task.action.trim());
+    const task = candidates.length === 1 ? candidates[0] : undefined;
+    this.homePlan = { locator, ...(task && { taskId: task.id }) };
+    const homeActionLabel = task ? '查看这个行动并记录反馈'
+      : execution.planStatus === 'PAUSED' ? '查看已暂停的照护计划' : '查看照护计划与已有反馈';
+    this.setData({ entry: { ...this.data.entry, homeActionLabel, ...(task && { homeActionText: task.action }) } });
+  },
+
+  async openMyFollowups(): Promise<void> {
+    const context = this.connectedContext;
+    const transport = this.connectedTransport;
+    if (this.data.entry.kind !== 'mine' || !context?.familyId || !transport || this.followupOwner?.active) return;
+    const owner = createRequestOwner();
+    this.followupOwner = owner;
+    this.setData({ myFollowups: 'loading' });
+    const current = await createJourney(transport).readAuthorisedCurrent(context, owner.signal);
+    if (!owner.active || context !== this.connectedContext || this.data.entry.kind !== 'mine') return;
+    if (current.kind !== 'current' || current.status === 'SAFETY_HOLD' || current.status === 'CLOSED') {
+      this.followupOwner = undefined;
+      this.setData({ myFollowups: 'unavailable' });
+      return;
+    }
+    const locator = { caseId: current.caseId, version: current.version };
+    const slot = bindCaregiverPlanReceipt(context, locator);
+    if (!slot.receipt) {
+      this.followupOwner = undefined;
+      this.setData({ myFollowups: 'unavailable' });
+      return;
+    }
+    this.myFollowupLocator = locator;
+    this.setData({ myFollowups: 'ready' }, () => {
+      if (!owner.active || context !== this.connectedContext || this.myFollowupLocator !== locator) return;
+      this.followupOwner = undefined;
+      const followups = this.connectedComponent<FollowupsComponent>('#my-followups');
+      followups?.configure(transport, context, locator, slot);
+      void followups?.openFollowups();
+    });
+  },
+
+  clearMyFollowups(): void {
+    this.followupOwner?.cancel();
+    this.followupOwner = undefined;
+    this.myFollowupLocator = undefined;
+    this.connectedComponent<FollowupsComponent>('#my-followups')?.clear();
+    if (this.data.myFollowups !== 'closed') this.setData({ myFollowups: 'closed' });
+  },
+
+  openMyFollowupPlan(): void {
+    const locator = this.myFollowupLocator;
+    if (this.data.entry.kind !== 'mine' || !locator || !this.connectedContext?.familyId) return;
+    this.pendingPlan = { locator };
+    void this.screen?.open(locator);
+  },
+
+  async returnToReviewSubject(event: WechatMiniprogram.CustomEvent<ReviewReturn>): Promise<void> {
+    if (this.data.entry.kind !== 'detail' || !this.connectedContext?.familyId) return;
+    const sequence = this.viewSequence;
+    const detail = event.detail;
+    if (detail?.path === 'A5001') {
+      await this.connectedComponent<ReviewAllianceComponent>('#action-feedback')?.openReviewTarget(detail.target);
+      if (sequence === this.viewSequence) this.scrollToSection('#action-feedback');
+    } else if (detail?.path === 'A5002') {
+      await this.connectedComponent<ReviewContractComponent>('#phone-contract')?.openReviewContract(detail.contract);
+      if (sequence === this.viewSequence) this.scrollToSection('#phone-contract');
+    }
+  },
+
+  async openContractSupervision(event: WechatMiniprogram.CustomEvent<ContractReviewTarget>): Promise<void> {
+    if (this.data.entry.kind !== 'detail' || !this.connectedContext?.familyId || !event.detail?.id) return;
+    const sequence = this.viewSequence;
+    await this.connectedComponent<ContractPreparationComponent>('#phone-contract-preparation')?.openContractSupervision(event.detail);
+    if (sequence === this.viewSequence) this.scrollToSection('#phone-contract-preparation');
+  },
+
+  async returnToActiveContract(event: WechatMiniprogram.CustomEvent<ContractReviewTarget>): Promise<void> {
+    if (this.data.entry.kind !== 'detail' || !this.connectedContext?.familyId || !event.detail?.id) return;
+    const sequence = this.viewSequence;
+    await this.connectedComponent<ReviewContractComponent>('#phone-contract')?.openReviewContract(event.detail);
+    if (sequence === this.viewSequence) this.scrollToSection('#phone-contract');
+  },
+
+  async returnToAlliance(): Promise<void> {
+    if (this.data.entry.kind !== 'detail' || !this.connectedContext?.familyId) return;
+    const sequence = this.viewSequence;
+    await this.connectedComponent<ReviewAllianceComponent>('#action-feedback')?.openReviewTarget();
+    if (sequence === this.viewSequence) this.scrollToSection('#action-feedback');
+  },
+
+  scrollToSection(selector: string): void {
+    if (typeof wx !== 'undefined' && typeof wx.pageScrollTo === 'function') wx.pageScrollTo({ selector, duration: 0 });
+  },
+
+  openDataRightsUnit(event: WechatMiniprogram.CustomEvent<{ unit: 'consent' | 'history' }>): void {
+    if (this.data.entry.kind !== 'mine' || !this.connectedContext?.familyId) return;
+    const unit = event.detail?.unit;
+    if (unit !== 'consent' && unit !== 'history') return;
+    const selector = unit === 'consent' ? '#guardian-consent' : '#case-history';
+    if (unit === 'consent') void this.connectedComponent<GuardianConsentComponent>(selector)?.openConsent();
+    else void this.connectedComponent<CaseHistoryComponent>(selector)?.loadHistory();
+    this.scrollToSection(selector);
+  },
+
+  viewClosedRecord(event: WechatMiniprogram.CustomEvent<{ caseId: string; verifiedSubmission: boolean }>): void {
+    if (!this.data.entry.canCloseCase || this.connectedContext?.familyId === undefined
+      || this.connectedContext.readOnly || !this.closureLocator
+      || event.detail?.caseId !== this.closureLocator.caseId) return;
+    this.clearFreshConcern();
+    this.closedRecord = event.detail.caseId;
+    this.setData({ closureNotice: event.detail.verifiedSubmission
+      ? '这件事的服务已结束。' : '这件事已结束，本次提交结果暂未核实。' });
+    void this.screen?.select('mine');
+  },
+
+  familyConfirmed(event: WechatMiniprogram.CustomEvent<{ familyId: string }>): void {
+    const session = this.connectedContext;
+    const transport = this.connectedTransport;
+    const familyId = event.detail?.familyId;
+    if (!this.data.entry.canEstablishFamily || !transport || session?.familyId !== undefined
+      || !session || session.readOnly || typeof familyId !== 'string' || !familyId) return;
+
+    const context: FirstProblemContext = {
+      accountId: session.accountId, personId: session.personId, bearerToken: session.bearerToken,
+      familyId,
+    };
+    const entry = this.runtimeEntry;
+    const host = currentFamilyEntryHost();
+    if (entry?.kind === 'session') {
+      if (entry.source !== 'ordinary' || entry.context !== session || host?.readFamilyEntry() !== entry) return;
+      const updated = { ...entry, context };
+      this.runtimeEntry = updated;
+      this.connectJourney(transport, context);
+      host.provideFamilyEntry(updated);
+    } else this.connectJourney(transport, context);
+  },
+
+  openVerifiedCurrent(event: WechatMiniprogram.CustomEvent<CaseLocator>): void {
+    const context = this.connectedContext;
+    const locator = event.detail;
+    if (!this.data.entry.canStartProblem || !context?.familyId || context.readOnly
+      || typeof locator?.caseId !== 'string' || !locator.caseId || !Number.isSafeInteger(locator.version)) return;
+    this.connectJourney(this.connectedTransport, context, locator);
+  },
+
+  childProfileCreated(event: WechatMiniprogram.CustomEvent<NewChildReceipt>): void {
+    const context = this.connectedContext;
+    const transport = this.connectedTransport;
+    const member = event.detail;
+    if (!transport || !context?.familyId || context.readOnly
+      || this.data.entry.kind !== 'mine' || !this.data.entry.canCreateChildProfile
+      || member?.familyId !== context.familyId || member.ageBand !== 'MINOR_14_17'
+      || typeof member.personId !== 'string' || !member.personId || member.personId === context.personId) return;
+    this.clearNewChildTarget();
+    const target = { familyId: member.familyId, personId: member.personId, ageBand: member.ageBand };
+    this.newChildReceipt = target;
+    this.initialAssessmentChild = undefined;
+    this.childIntakeRead?.cancel();
+    const owner = createRequestOwner();
+    const previousCase = this.lastConfirmedCase;
+    this.childIntakeRead = owner;
+    void createJourney(transport).readAuthorisedCurrent(context, owner.signal).then(current => {
+      if (!owner.active || this.connectedContext !== context || this.childIntakeRead !== owner
+        || current.kind !== 'current' || current.status !== 'OPEN' || current.phase !== 'INTAKE'
+        || previousCase && current.caseId !== previousCase
+        || this.lastConfirmedCase && current.caseId !== this.lastConfirmedCase) return;
+      const child = { caseId: current.caseId, targetPersonId: target.personId };
+      this.initialAssessmentChild = child;
+      this.connectedComponent<InitialAssessmentComponent>('#initial-assessment-start')?.rememberNewChild(child);
+    });
+    this.setData({ entry: {
+      ...this.data.entry,
+      canInviteNewChild: true,
+      canConfirmNewChildBinding: true,
+    } }, () => {
+      if (this.newChildReceipt !== target || this.connectedContext !== context) return;
+      this.connectedComponent<ParentInviteComponent>('#parent-invite')?.configure(transport, context, target);
+      this.connectedComponent<BindingConfirmationComponent>('#binding-confirmation')?.configure(transport, context, {
+        familyId: target.familyId, personId: target.personId, label: '刚刚为其建档的这位孩子',
+      });
+    });
+  },
+
+  clearFreshConcern(): void {
+    const context = this.connectedContext;
+    if (context?.familyId) forgetFreshInitialStatement(context);
+    this.lastConfirmedCase = undefined;
+  },
+
+  clearInitialAssessment(): void {
+    this.childIntakeRead?.cancel();
+    this.childIntakeRead = undefined;
+    this.initialAssessmentChild = undefined;
+    this.connectedComponent<InitialAssessmentComponent>('#initial-assessment-start')?.clear();
+  },
+
+  clearNewChildTarget(): void {
+    this.newChildReceipt = undefined;
+    this.connectedComponent<ParentInviteComponent>('#parent-invite')?.clear();
+    this.connectedComponent<BindingConfirmationComponent>('#binding-confirmation')?.clear();
+  },
+
+  childProfileCleared(): void {
+    this.clearNewChildTarget();
+    if (this.data.entry.canInviteNewChild || this.data.entry.canConfirmNewChildBinding) {
+      const { canInviteNewChild, canConfirmNewChildBinding, ...entry } = this.data.entry;
+      this.setData({ entry });
+    }
+  },
+
+  onShareAppMessage(event: WechatMiniprogram.Page.IShareAppMessageOption): ParentInviteShareContent {
+    if (this.newChildReceipt && this.data.entry.kind === 'mine' && this.data.entry.canInviteNewChild) {
+      return this.connectedComponent<ParentInviteComponent>('#parent-invite')?.shareInvitation(event) ?? neutralShareCard;
+    }
+    return neutralShareCard;
+  },
+
+  connectedComponent<Child extends { configure: Function; clear: Function }>(id: string): Child | undefined {
+    const component: unknown = this.selectComponent(id);
+    if (component && typeof component === 'object' && 'configure' in component && 'clear' in component
+      && typeof component.configure === 'function' && typeof component.clear === 'function') {
+      return component as Child;
+    }
+    return undefined;
+  },
+
+  onHide(): void {
+    this.clearInitialAssessment();
+    this.clearFreshConcern();
+    this.viewSequence++;
+    this.loginOwner?.cancel();
+    this.loginOwner = undefined;
+    this.loginOffer = undefined;
+    this.pendingSignIn = undefined;
+    this.cancelSessionTimer();
+    this.setData({ wechatEntry: 'idle' });
+    this.pendingPlan = undefined;
+    this.closedRecord = undefined;
+    this.setData({ closureNotice: '' });
+    this.screen?.clear();
+  },
+
+  onUnload(): void {
+    this.onHide();
+    this.issuedSession = undefined;
+  },
+
+  selectSection(event: WechatMiniprogram.BaseEvent): void {
+    const section: unknown = event.currentTarget.dataset.section;
+    if (section === 'home' || section === 'progress' || section === 'mine') {
+      this.pendingPlan = undefined;
+      this.closedRecord = undefined;
+      this.setData({ closureNotice: '' });
+      void this.screen?.select(section);
+    }
+  },
+
+  returnCurrentProblem(): void {
+    this.closedRecord = undefined;
+    this.setData({ closureNotice: '' });
+    void this.screen?.select('progress');
+  },
+
+  goBack(): void {
+    void this.screen?.back();
+  },
+
+  refreshEntry(): void {
+    if (this.data.entry.canEstablishFamily) {
+      const establishment = this.connectedComponent<EstablishmentComponent>('#family-establishment');
+      if (establishment) {
+        void establishment.refreshFamily();
+        return;
+      }
+    }
+    if (this.data.entry.canStartProblem) {
+      const firstProblem = this.connectedComponent<FirstProblemComponent>('#first-problem');
+      if (firstProblem) {
+        void firstProblem.refresh();
+        return;
+      }
+    }
+    void this.screen?.refresh();
+  },
+
+  readAssessment(): void {
+    void this.screen?.readAssessment();
+  },
+
+  assessmentHome(): void {
+    void this.screen?.select('home');
+  },
+
+  continueAssessment(): void {
+    void this.screen?.continueAssessment();
+  },
+
+  openAssessmentCorrection(): void {
+    void this.screen?.openAssessmentCorrection();
+  },
+
+  openCurrent(): void {
+    this.pendingPlan = this.homePlan;
+    void this.screen?.open();
+  },
+});

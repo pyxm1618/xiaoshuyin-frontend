@@ -1,18 +1,31 @@
 {
   "repository": "pyxm1618/xiaoshuyin-frontend",
-  "feature": "001-fe-wechat-runtime-transport",
-  "base": "8c8b0db4802c7f8c2213fd47f9ce1374588e0045",
-  "binding": "1680d321c11e25d97d19eab6cfd1b2bf9ef4a71f138a2c7c169ff1d6922ec95f",
+  "feature": "003-fe-current-problem-journey-entry",
+  "base": "5138ba604beb802c7b7bf667395bbfb82d1b9596",
+  "binding": "a70fd42c7f3fddcd4f98d624cced164220218d48bbc3f90fc6054ebdd2fad982",
   "tasks": {
-    "T023": {
-      "taskDigest": "0efd9d3c3cde9faf8b6c96fa41ee25335e00664b1baaa8f8c05037c484a0f382",
+    "T001": {
+      "taskDigest": "128f8f9d1224449bfbe9f49310a160c71e5796cec46fc9643f9b6c080c822eb1",
       "files": [
-        "tests/evidence/fe-001/correction-2026-11-29/chunk-device.json",
-        "tests/evidence/fe-001/correction-2026-11-29/t023-2026-12-01-iphone-formal-summary.png",
-        "tests/evidence/fe-001/correction-2026-11-29/t023-2026-12-01-iphone-preflight.png",
-        "tests/evidence/fe-001/correction-2026-11-29/t023-2026-12-01-client-results.log",
-        "tests/evidence/fe-001/correction-2026-11-29/t023-2026-12-01-fixture-timeline.log",
-        "tests/evidence/fe-001/correction-2026-11-29/t023-2026-12-01-preflight.txt"
+        "apps/miniprogram/pages/family-entry/index.json",
+        "apps/miniprogram/pages/family-entry/index.wxml",
+        "apps/miniprogram/pages/current-problem/index.json",
+        "apps/miniprogram/pages/current-problem/index.ts",
+        "apps/miniprogram/pages/current-problem/index.wxml",
+        "apps/miniprogram/pages/current-problem/reader.ts",
+        "tests/fe-003/current-case-journey.test.mjs"
+      ]
+    },
+    "T002": {
+      "taskDigest": "39c06b54b767b0e31b3b0f06cd673c9faaea6e34fa43976840eb15468a0ef044",
+      "files": [
+        "apps/miniprogram/pages/family-entry/index.json",
+        "apps/miniprogram/pages/family-entry/index.wxml",
+        "apps/miniprogram/pages/current-problem/index.json",
+        "apps/miniprogram/pages/current-problem/index.ts",
+        "apps/miniprogram/pages/current-problem/index.wxml",
+        "apps/miniprogram/pages/current-problem/reader.ts",
+        "tests/fe-003/current-case-journey.test.mjs"
       ]
     }
   }

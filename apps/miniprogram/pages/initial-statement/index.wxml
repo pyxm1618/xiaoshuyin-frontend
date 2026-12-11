@@ -1,0 +1,30 @@
+<view wx:if="{{view.kind !== 'hidden'}}" class="statement">
+  <block wx:if="{{view.kind === 'draft'}}">
+    <label for="initial-statement-content" class="statement-title">这次最想说说什么？</label>
+    <view class="statement-copy">可以从最近让你困扰的一件事说起。提交后会记录到当前问题。</view>
+    <textarea
+      id="initial-statement-content"
+      class="statement-input"
+      aria-label="用自己的话描述这次遇到的情况"
+      maxlength="8000"
+      placeholder="用自己的话写下你遇到的情况"
+      bindinput="updateStatement"
+    />
+    <label for="initial-statement-purpose">你想弄清楚什么？（可选，随这次描述一起提交）</label>
+    <textarea id="initial-statement-purpose" maxlength="1000" bindinput="updatePurpose"/>
+    <button disabled="{{!view.ready}}" bindtap="submitStatement">确认提交</button>
+  </block>
+  <view wx:elif="{{view.kind === 'submitting'}}" class="statement-copy">正在提交你写下的内容。</view>
+  <view wx:elif="{{view.kind === 'checking'}}" class="statement-copy">正在核对这次提交的回执。</view>
+  <block wx:elif="{{view.kind === 'recorded'}}">
+    <view class="statement-title">已收到你写下的内容</view>
+    <view class="statement-copy">记录于 {{timeLabel}}</view>
+  </block>
+  <view wx:elif="{{view.kind === 'already-recorded'}}" class="statement-copy">这件事已有最初描述的记录。请返回进展，查看当前可以做的下一步。</view>
+  <block wx:elif="{{view.kind === 'unconfirmed' || view.kind === 'conflict'}}">
+    <view class="statement-title">{{view.kind === 'conflict' ? '这次提交需要核对' : '暂未确认这次提交'}}</view>
+    <view class="statement-copy">你可以核对原来的回执，也可以稍后回到当前问题再看。</view>
+    <button bindtap="checkStatement">核对提交回执</button>
+  </block>
+  <view wx:else class="statement-copy">当前暂时无法提交或核对。可以返回后重新查看。</view>
+</view>

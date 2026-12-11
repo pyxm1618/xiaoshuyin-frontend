@@ -1,0 +1,6 @@
+<participation-panel wx:if="{{ready}}" id="participation" bind:leave="leaveInvitation"></participation-panel>
+<view wx:elif="{{unavailable}}" style="padding: 36rpx;">
+  <view>这个参与邀请目前无法查看。</view>
+  <button bindtap="leaveInvitation">暂时离开</button>
+</view>
+<view wx:else style="padding: 36rpx;">正在查看邀请。</view>

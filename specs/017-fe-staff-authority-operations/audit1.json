@@ -1,0 +1,18 @@
+{
+  "feature": "017-fe-staff-authority-operations",
+  "role": "Plan AI 2",
+  "decision": "PASS",
+  "evidence": "2026-12-10，独立 Plan AI 2（Codex 任务 /root/sync_plan_review）复核冻结输入 c6b3a7984e6c7421f9d4a3aedb64d7e9edc75585，tree 4f18a16f4f95216ccbeb32ed3f48f52454f17a76，受控工程基线 e8bd03b10d23ce2306ac42a291bf90efc1917466。Plan AI 1 /root/previsual_admission 在 21:17:28 +08:00 签发准确 FR-01 冻结记录，Spec blob f3e209f8c25bcc17455ffec999c25d1a37755407。复算五件 planDigest 并逐一核对冻结交接。正式后端 6df6aaa0c7cf4de73a21a51e1f2fb219841d8e48 及两份生成 blob 绑定唯一 getStaffMe。对照预审输入 777ef64b6615ceb39b0006c2338b8409fb79b36f，现行范围、合同来源及 T003 的同一候选证据顺序已澄清。核实十三个工件路径各自排他、任务组路径闭合。独立审查 e8bd03b 的最小路径治理、既有六项检查及仅在存在运营端清单时执行的 Static Checks 步骤，路径准入定向自测 1/1 及精确基线远端治理通过。",
+  "artifacts": {
+    "spec.md": "388e0b9bd45d4e46210430bcdacd8a88b835117694127e45a887ff5cb9b4864a",
+    "plan.md": "d315d48cb34274c827426ffe78c212cfe63894cfac2fa299ce96e2081079c29a",
+    "checklist.md": "e6d945b60c7817d4fffab8d2edaa84a94175f821ec50264dbaf63d082678c799",
+    "tasks.md": "bd68790acc0be19b5c82e41c51b33409b6f35e9d86bb00e024d1004e5193840e",
+    "analyze.md": "c838f25abde3c602e190a1e081181c592d37e9968f88d3e96728a4c43df8a9d4"
+  },
+  "semanticAssessment": {
+    "businessSemantics": "CHANGED",
+    "rationale": "FR-01 将服务端的本人当前有效 Staff 分派投影至独立运营端，属于可观察业务变化。V1-C34 与技术 Phase 5 支持限域分派。唯一业务请求为 GET /api/v1/staff/me，无目标查找、授权、撤销或其它操作。正式响应为 200、401、500，运营保护层的 403 单独归类。200 空分派维持现有宿主的身份事实，非空主体核对宿主 Account／Person。浏览器接收完整响应的批准和可见字段的批准分别兑现。新会话、失效或退出清除旧数据并拒绝过期响应，分派不推导其它权限。",
+    "evidence": "预审范围冲突已关闭，FR-02–04 和首授保留原后续责任。T001/T002 在实际候选用独立运营构建和根测试核验。T003 绑定具有实际应用变更且尚未合入的同一候选，匹配批准的浏览器和会话，绑定真实操作与候选文件。环境暂缺时 T003 继续待验，原 FE-017 正式 0/4 保持。规划 PASS 后，Owner 明确开发范围和登记正式生效是项目开发准入条件。接入真实浏览器前，由运营及认证责任人确认受众、流程、同一 Account／Person 宿主、完整响应披露与失效方式。实施、独立 Audit 2、实际试点与合并各自取证。"
+  }
+}

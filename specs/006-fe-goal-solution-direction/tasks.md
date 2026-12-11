@@ -1,0 +1,9 @@
+# Tasks · FE-006 已有目标
+
+- [x] T101 复用真实请求层核对当前已获准成人管理者及同案已有目标，区分当前理解、原绑定、空、掩蔽、需复核、失败和迟到 [REQ:U07] [VERIFY:test:tests/fe-006/existing-goal.test.mjs]
+- [x] T102 只在已保存目标、确切版本及可用原基线下处理本人修订。提交前重读 SAVE basis，核对 201 与独立新版回读，仍保留待确认 [REQ:U07] [VERIFY:test:tests/fe-006/existing-goal.test.mjs]
+- [x] T103 在正式 CONFIRM 允许及用户明确同意时提交同案精确已保存 Goal 版本。验证拒绝、过期、超时、安全停步和读取事实与请求归因的区别 [REQ:V1-C20] [VERIFY:test:tests/fe-006/existing-goal.test.mjs]
+- [x] T104 复用原生目标组合和旧基线修订。验本地草案、旧依据不变、首个草案零写，以及明确保存后独立读回待确认。 [REQ:U07] [VERIFY:test:tests/understanding-goal/draft.test.mjs]
+- [x] T105 核当前同案目标、重读与明确确认。失权、遮蔽、竞争和晚到仍停用写入，区分已观察到确认与本次本人成功。 [REQ:V1-C20] [VERIFY:test:tests/understanding-goal/goal.test.mjs]
+
+五项为本轮候选。原十一项任务仍保留在 `de558a77da43d35ef1a704e4ecf38df3874d1c15` 的完整审计范围。

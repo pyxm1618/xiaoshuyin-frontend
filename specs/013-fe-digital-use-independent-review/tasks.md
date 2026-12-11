@@ -1,0 +1,7 @@
+# Tasks · 家庭整案回顾
+
+- [x] T101 接真实计划的同版回顾读取和本人显式 OPEN，覆盖普通入口、失权、重复进来和版本变化 [REQ:U15] [VERIFY:test:tests/action-feedback/plan-review.test.mjs]
+- [x] T102 接同案 COMPLETE、本人依据和下一步三决策、原版及后继回返，核冲突、恢复和只读 [REQ:U15] [VERIFY:test:tests/action-feedback/plan-review.test.mjs]
+- [x] T103 接独立的 A5001/A5002 本人获准历史和真实目标回返，验旧版保持、受众、空记录和未开放、安全撤下及两路均零写。 [REQ:V1-D29] [VERIFY:test:tests/family-review/history.test.mjs]
+
+技术任务和证据在该轮实施候选完成后登记。

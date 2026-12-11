@@ -1,0 +1,64 @@
+# Plan · FE-009 家庭联盟目标、行动与反馈
+
+## Upstream Traceability
+
+用已有 [Spec](spec.md) 连接冻结 Step 1–3 和当前正式操作。审核五件承接历史 `1daa2e10b4afbed451ee7cfcdeb355fa294195e2`。本地父是已经审核的 FE-003 `8bd9ece4b68edcdda42ee38b6990ae6200857316` 与它实际包含的后端 #411 合同。
+
+## Constitution Check
+
+复用原生小程序组件、FE-001 请求层和受信普通宿主。凭据、家庭、Case 定位只在受控内存交接。每次动作以服务端正当授权、最新版本与适用节点为准。四次独立受权读取是逐次核对。退出、撤权、切案或取消后，已发出、已结算但尚未采用的旧结果均舍弃。
+
+## Scope Contract
+
+现行 `reader.test.mjs` 与 `selection.test.mjs` 在原目录直接归 FE-009。它们从公共测试支持取得 fixtures；FE002–004 只登记一次支持与入口回放。FE-007 的 `plan.test.mjs` 有跨包反馈回归，仍由 FE-007 持有。公共 `plan.*` 只继承原共用登记；跟随 FE007 计划及其已独立审阅的 FE013/014 挂载依赖。
+
+沿真实 FE-003 `current-problem` 注册三处共有接线，仅由 FE-009 单一执行人写。普通宿主通过现有 FE-002 handoff 读到本人当前情况，并进入 FE-003 进展且完成安全核对后，再在受控组件实例内配置计划及联盟父件。共享三处 `plan.*` 只连接 FE-009 的方案执行子件。复用原父区的 `configure/clear` 和 RequestOwner。回到主页面、退出、Safety 或换家时取消及撤件，受限会话无普通动作。保持同案凭据、版本、用户反馈都在内存中的适用绑定内。FE-003 继续持有初始首述的明确交接，FE-004 继续持有首述写入。
+
+取整合 `action-feedback/index.{json,ts,wxml,wxss}`、`selection.*`、`reader.ts`、`target-selection.ts`、`target-actions.*`、`target-step.ts`、`alliance-report.ts`、`execution.*`、`task-feedback.ts`。取 `family-entry/index.{ts,json,wxml}` 配置、撤件和准确版引导的少量相关接线，迁到当前正常进展。以 `tests/action-feedback/reader.test.mjs`、`selection.test.mjs` 所选进展片段及 `plan.test.mjs` 的实际 Task/Checkin 片段为定向测试来源。测试已提交失配的内容、同版正确回执和原生组件挂载。外层 FE-013 复盘回程复用同一当前目标定位，按 FE-013 的已获准历史和各自目标读取验证。
+
+[ALLOW] apps/miniprogram/pages/action-feedback/alliance-report.ts
+[ALLOW] apps/miniprogram/pages/action-feedback/index.json
+[ALLOW] apps/miniprogram/pages/action-feedback/index.ts
+[ALLOW] apps/miniprogram/pages/action-feedback/index.wxml
+[ALLOW] apps/miniprogram/pages/action-feedback/index.wxss
+[ALLOW] apps/miniprogram/pages/action-feedback/reader.ts
+[ALLOW] apps/miniprogram/pages/action-feedback/selection.json
+[ALLOW] apps/miniprogram/pages/action-feedback/selection.ts
+[ALLOW] apps/miniprogram/pages/action-feedback/selection.wxml
+[ALLOW] apps/miniprogram/pages/action-feedback/target-actions.json
+[ALLOW] apps/miniprogram/pages/action-feedback/target-actions.ts
+[ALLOW] apps/miniprogram/pages/action-feedback/target-actions.wxml
+[ALLOW] apps/miniprogram/pages/action-feedback/target-selection.ts
+[ALLOW] apps/miniprogram/pages/action-feedback/target-step.ts
+[ALLOW] apps/miniprogram/pages/action-feedback/execution.json
+[ALLOW] apps/miniprogram/pages/action-feedback/execution.ts
+[ALLOW] apps/miniprogram/pages/action-feedback/execution.wxml
+[ALLOW] apps/miniprogram/pages/action-feedback/task-feedback.ts
+[ALLOW] apps/miniprogram/pages/action-feedback/plan.json
+[ALLOW] apps/miniprogram/pages/action-feedback/plan.ts
+[ALLOW] apps/miniprogram/pages/action-feedback/plan.wxml
+[ALLOW] apps/miniprogram/pages/current-problem/index.json
+[ALLOW] apps/miniprogram/pages/current-problem/index.ts
+[ALLOW] apps/miniprogram/pages/current-problem/index.wxml
+[ALLOW] tests/fe-009/alliance-targets.test.mjs
+[ALLOW] tests/fe-009/caregiver-execution.test.mjs
+[ALLOW] tests/fe-009/progress-entry.test.mjs
+[ALLOW] tests/action-feedback/reader.test.mjs
+[ALLOW] tests/action-feedback/selection.test.mjs
+[FORBID] apps/miniprogram/app.ts
+[FORBID] apps/miniprogram/app.json
+[FORBID] apps/miniprogram/transport/
+[FORBID] apps/miniprogram/pages/family-entry/
+[FORBID] packages/generated/
+[FORBID] .github/
+[ADMISSION] {"tasks":["T001","T002","T003","T004","T005","T006"],"paths":["apps/miniprogram/pages/action-feedback/alliance-report.ts","apps/miniprogram/pages/action-feedback/index.json","apps/miniprogram/pages/action-feedback/index.ts","apps/miniprogram/pages/action-feedback/index.wxml","apps/miniprogram/pages/action-feedback/index.wxss","apps/miniprogram/pages/action-feedback/reader.ts","apps/miniprogram/pages/action-feedback/selection.json","apps/miniprogram/pages/action-feedback/selection.ts","apps/miniprogram/pages/action-feedback/selection.wxml","apps/miniprogram/pages/action-feedback/target-actions.json","apps/miniprogram/pages/action-feedback/target-actions.ts","apps/miniprogram/pages/action-feedback/target-actions.wxml","apps/miniprogram/pages/action-feedback/target-selection.ts","apps/miniprogram/pages/action-feedback/target-step.ts","apps/miniprogram/pages/action-feedback/execution.json","apps/miniprogram/pages/action-feedback/execution.ts","apps/miniprogram/pages/action-feedback/execution.wxml","apps/miniprogram/pages/action-feedback/task-feedback.ts","apps/miniprogram/pages/action-feedback/plan.json","apps/miniprogram/pages/action-feedback/plan.ts","apps/miniprogram/pages/action-feedback/plan.wxml","apps/miniprogram/pages/current-problem/index.json","apps/miniprogram/pages/current-problem/index.ts","apps/miniprogram/pages/current-problem/index.wxml","tests/fe-009/alliance-targets.test.mjs","tests/fe-009/caregiver-execution.test.mjs","tests/fe-009/progress-entry.test.mjs","tests/action-feedback/reader.test.mjs","tests/action-feedback/selection.test.mjs"],"operations":["GET /api/v1/me","GET /api/v1/families/current","GET /api/v1/cases","GET /api/v1/cases/{id}","GET /api/v1/cases/{id}/return-summary","GET /api/v1/cases/{id}/goals/current","GET /api/v1/cases/{id}/interventions","POST /api/v1/cases/{id}/interventions/{code}/select","POST /api/v1/cases/{id}/plans/propose","GET /api/v1/plans/{id}","POST /api/v1/plans/{id}/feasibility","POST /api/v1/plans/{id}/confirm","GET /api/v1/cases/{id}/scene","GET /api/v1/cases/{id}/scene/nodes/{nodeCode}","POST /api/v1/cases/{id}/scene/nodes/{nodeCode}/responses","GET /api/v1/cases/{id}/tasks","POST /api/v1/cases/{id}/checkins","GET /api/v1/cases/{id}/reviews","POST /api/v1/cases/{id}/reviews","GET /api/v1/cases/{id}/followups"],"gaps":[]}
+
+## Verification Plan
+
+先用现有 Vitest 原生断言跑定向测试，覆盖注册组件、点击后实发请求、必要版本和回执重读，实际写入和不确定/无权停点都需证明。测试夹具使用合成身份。集成在普通宿主内打开当前案进展并在合成环境完成对应动作，同步验证安全/撤权后清理。最终按实际实施父运行锁定工具链的 `verify-all` 和认证远端治理。
+
+## STOP Conditions
+
+准备和目标目录能各自依服务端可达结果工作。FE-007 计划和 FE-008 准备代码先以各自已审实施父合成后，才提交单一进展接线，FE-009 可先做独立子件和定向测试。支持真实帮助需要该内容自己的发布；无需它来开发定义、可行性、进展和 Checkin。
+
+按仓库规则将本地冻结交独立 Plan AI 2 和 Audit 1。正式 Owner 开发授权、代码交付和最终合并沿现有流程，按当前头留取相应证据。
