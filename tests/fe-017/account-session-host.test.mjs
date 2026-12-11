@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { setOperationsAccountSession } from '../../apps/operations/account-session-host';
-import { operationsStaffSessions, readCurrentAssignments } from '../../apps/operations/staff-session';
+import { operationsStaffSessions, readCurrentAssignments, readCurrentReferrals } from '../../apps/operations/staff-session';
 
 it('hands a bound session to the application store and clears it on host revocation', () => {
   expect(operationsStaffSessions.getSnapshot().session).toBeNull();
@@ -93,6 +93,55 @@ it.each(['switch', 'exit', 'invalid binding'])('drops a settled result changed b
   const stopCurrent = read(publishCurrent);
   if (change === 'switch') await vi.waitFor(() => expect(publishCurrent).toHaveBeenCalledExactlyOnceWith(ready));
   else expect(stopCurrent).toBeUndefined();
+  stopPrior?.();
+  stopCurrent?.();
+});
+
+
+it.each(['switch', 'exit'])('discards old Case referrals on %s and only applies current authenticated GETs', async action => {
+  const caseId = '77777777-7777-4777-8777-777777777777';
+  const grant = { ...priorAssignment, capability: 'EXCEPTION_SUPPORT' };
+  const assignment = { ...grant, id: '88888888-8888-4888-8888-888888888888',
+    familyId: '99999999-9999-4999-8999-999999999999', caseId, scope: 'CASE', parentGrantId: grant.id };
+  const item = { referralId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', status: 'ACCEPTED', version: 1,
+    recordedAt: '2026-12-10T14:21:00.000Z' };
+  const refPath = '/api/v1/staff/cases/' + caseId + '/referrals';
+  const respondPrior = Promise.withResolvers();
+  const fetch = vi.fn((url, options) => {
+    const isPrior = options.headers.Authorization === 'Bearer synthetic-old';
+    if (url === '/api/v1/staff/me') {
+      const { accountId, personId } = isPrior ? prior : current;
+      return Promise.resolve(Response.json({ staffPrincipal: { accountId, personId }, assignments: [grant, assignment] }));
+    }
+    expect(url).toBe(refPath);
+    return isPrior ? respondPrior.promise : Promise.resolve(Response.json({ caseId, items: [] }));
+  });
+  vi.stubGlobal('fetch', fetch);
+
+  setOperationsAccountSession(prior);
+  const priorSnapshot = operationsStaffSessions.getSnapshot();
+  const priorRead = vi.spyOn(priorSnapshot.session, 'readAssignedReferrals');
+  const publishPrior = vi.fn();
+  const publishCurrent = vi.fn();
+  const stopPrior = readCurrentReferrals(operationsStaffSessions, priorSnapshot, caseId, publishPrior);
+  await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
+  setOperationsAccountSession(action === 'switch' ? current : null);
+  const currentSnapshot = operationsStaffSessions.getSnapshot();
+  const stopCurrent = readCurrentReferrals(operationsStaffSessions, currentSnapshot, caseId, publishCurrent);
+  respondPrior.resolve(Response.json({ caseId, items: [item] }));
+
+  await expect(priorRead.mock.results[0].value).resolves.toEqual({ kind: 'ready', items: [item] });
+  expect(publishPrior).not.toHaveBeenCalled();
+  if (action === 'switch') {
+    await vi.waitFor(() => expect(publishCurrent).toHaveBeenCalledExactlyOnceWith({ kind: 'ready', items: [] }));
+  } else {
+    expect(stopCurrent).toBeUndefined();
+    expect(publishCurrent).not.toHaveBeenCalled();
+  }
+  const priorCalls = [['/api/v1/staff/me', 'GET', 'Bearer synthetic-old'], [refPath, 'GET', 'Bearer synthetic-old']];
+  const currentCalls = [['/api/v1/staff/me', 'GET', 'Bearer synthetic-new'], [refPath, 'GET', 'Bearer synthetic-new']];
+  expect(fetch.mock.calls.map(([url, options]) => [url, options.method, options.headers.Authorization]))
+    .toEqual(action === 'switch' ? [...priorCalls, ...currentCalls] : priorCalls);
   stopPrior?.();
   stopCurrent?.();
 });

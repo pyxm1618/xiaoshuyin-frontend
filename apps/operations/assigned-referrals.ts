@@ -1,3 +1,4 @@
+import type { TransportResult } from '../miniprogram/transport';
 import type { StaffAssignment } from './staff-session';
 
 const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
@@ -12,36 +13,16 @@ export function referralCaseIds(assignments: StaffAssignment[]): Set<string> {
     && caseRows.filter(other => other.caseId === row.caseId).length === 1 ? [row.caseId] : []));
 }
 
-// #419 d19ac144: listStaffCaseReferrals 200. The published frontend contract does not yet contain this GET.
-export type AssignedReferral = {
-  referralId: string;
-  status: 'ACCEPTED' | 'CONTACTED';
-  version: number;
-  recordedAt: string;
-};
+export const assignedReferralsPath = '/api/v1/staff/cases/{id}/referrals';
+type AssignedReferralsResponse = Extract<TransportResult<typeof assignedReferralsPath, 'get'>, { kind: 'data' }>['data'];
 
 export type AssignedReferralsResult =
-  | { kind: 'ready'; items: AssignedReferral[] }
+  | { kind: 'ready'; items: AssignedReferralsResponse['items'] }
   | { kind: 'unauthenticated' | 'forbidden' | 'error' };
 
-function record(value: unknown): Record<string, unknown> | undefined {
-  return value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : undefined;
-}
-
-function referral(value: unknown): value is AssignedReferral {
-  const item = record(value);
-  return !!item && Object.keys(item).length === 4
-    && typeof item.referralId === 'string' && uuid.test(item.referralId)
-    && (item.status === 'ACCEPTED' || item.status === 'CONTACTED')
-    && typeof item.version === 'number' && Number.isInteger(item.version) && item.version > 0 && item.version <= 2147483647
-    && typeof item.recordedAt === 'string' && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z$/.test(item.recordedAt)
-    && Number.isFinite(Date.parse(item.recordedAt));
-}
-
-export function decodeAssignedReferrals(body: unknown, caseId: string): AssignedReferralsResult {
-  const response = record(body);
-  if (!response || Object.keys(response).length !== 2 || response.caseId !== caseId
-    || !Array.isArray(response.items) || !response.items.every(referral)
-    || new Set(response.items.map(item => item.referralId)).size !== response.items.length) return { kind: 'error' };
-  return { kind: 'ready', items: response.items };
+export function readExactAssignedReferrals(body: AssignedReferralsResponse, caseId: string): AssignedReferralsResult {
+  if (body.caseId !== caseId || new Set(body.items.map(item => item.referralId)).size !== body.items.length) {
+    return { kind: 'error' };
+  }
+  return { kind: 'ready', items: body.items };
 }
