@@ -53,11 +53,13 @@
       "003-fe-current-problem-journey-entry"
     ],
     "apps/miniprogram/pages/family-entry/index.ts": [
-      "002-fe-first-entry-identity-family"
+      "002-fe-first-entry-identity-family",
+      "014-fe-case-continuity-history"
     ],
     "apps/miniprogram/pages/family-entry/index.wxml": [
       "002-fe-first-entry-identity-family",
-      "003-fe-current-problem-journey-entry"
+      "003-fe-current-problem-journey-entry",
+      "014-fe-case-continuity-history"
     ],
     "apps/miniprogram/pages/family-entry/session.ts": [
       "002-fe-first-entry-identity-family"

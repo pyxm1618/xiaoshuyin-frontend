@@ -7,17 +7,17 @@
   "planningHead": "0139fd47af5511645052f95a09609ba789c2d88e",
   "backendMain": "c0fbcd822a740cdd55e3f17531be8b3d8588f6f8",
   "contractSource": "af60173aefcf3540dc4f3cf3181c141ac80b74c9",
-  "evidence": "2026-12-11，独立 Plan AI 2（Codex /root/remaining_front）复核 Plan AI 1 /root/sync_plan_review 的冻结 0139fd47af5511645052f95a09609ba789c2d88e（tree 0719eba81728613e0ff501e7fcf37d21a210d501），共同技术父 362a42de4eda2fc16d920c867b27ad75c0332f04。Authority、现有共享宿主及已审核旧条目按原范围。七组 prerequisites 与认证远端 Spec Governance 通过。当前后端 main 的生成件与已发布 #414 同源；JSON 799f8bf9a63a3556fc2cc3bcf08d76845afb344b、类型 f35813e7a50fc61d78254dec87754a625f2f36c1。共同父新增 41 条精确归属，其中矩阵缺 17 生产和 9 原根测试，另 15 条来自三份旧规格；与 FE002–004 的 51 条无重复，77 条矩阵差额全部有去向。七组共十项真实增量，已核旧任务行。另按 53d76f2 原件核十套定向测试字节并实跑 120/120，证据为合成请求与原生组件。共同父已有未登记的 fixtures.mjs 由普通入口组完成正式准入，整体 verify-all 依组合实施候选重新运行。 核原历史任务与 #411 T103 精确文本，沿用原独审与测试。T104 的 reader 7 项与 T105 的 closure 7 项已在稳定原件复跑。主案同名歧义、Safety、版变及零写条件沿真实实现；提醒发送及 #414 起评分别依各自合同。",
+  "evidence": "2026-12-11，独立 Plan AI 2（Codex /root/remaining_front）复核 Plan AI 1 /root/sync_plan_review 的冻结 0139fd47af5511645052f95a09609ba789c2d88e（tree 0719eba81728613e0ff501e7fcf37d21a210d501），共同技术父 362a42de4eda2fc16d920c867b27ad75c0332f04。Authority、现有共享宿主及已审核旧条目按原范围。七组 prerequisites 与认证远端 Spec Governance 通过。当前后端 main 的生成件与已发布 #414 同源；JSON 799f8bf9a63a3556fc2cc3bcf08d76845afb344b、类型 f35813e7a50fc61d78254dec87754a625f2f36c1。共同父新增 41 条精确归属，其中矩阵缺 17 生产和 9 原根测试，另 15 条来自三份旧规格；与 FE002–004 的 51 条无重复，77 条矩阵差额全部有去向。七组共十项真实增量，已核旧任务行。另按 53d76f2 原件核十套定向测试字节并实跑 120/120，证据为合成请求与原生组件。共同父已有未登记的 fixtures.mjs 由普通入口组完成正式准入，整体 verify-all 依组合实施候选重新运行。 核原历史任务与 #411 T103 精确文本，沿用原独审与测试。T104 的 reader 7 项与 T105 的 closure 7 项已在稳定原件复跑。主案同名歧义、Safety、版变及零写条件沿真实实现；提醒发送及 #414 起评分别依各自合同。 2026-12-11，独立 Plan AI 2（Codex /root/plan_audit）定向预审 1793c70522f03be47cffe5cb1ee6f506c57f0ed0 对 8451e1968e61c9ccad0a9557961282eea1c5f337。核对后端合入 9c467d68、正式 Main 0936da22 以及原隔离合同 d43a51a，随访 Path Item、global security 与五项传递 schema 一致。复核 T106、原 T104 和六条现有实现路径，仅两条家长入口扩展共同归属。适用性须在受控同步合入后绑定实际 Main。",
   "artifacts": {
-    "spec.md": "e218b8e0396d40dbfc7b51cf0935f0eb1d3fca5e52183c2f294d2a72ad509a4f",
-    "plan.md": "d48a5b1b03c44946fc91f0b74861417a457cd22bf2b56f567b53ed8eaf9138b8",
-    "checklist.md": "3610782cd7fd87ac620015296acd7d9f293114fecb4c57630f99bd631d5c9836",
-    "tasks.md": "8e43ec79e91663102ba7c197399d5dfc13698cbc4714288f9a98870b0be63eba",
-    "analyze.md": "827a73ebf3d4a6da93cea1a2fc7196d671955842fc3ba2ffc7bb0327ec2e178d"
+    "spec.md": "b0f0277c94b04b2fffe30d79c6425434cf8d8b5e7f1c5c46bab3a838354d219b",
+    "plan.md": "49e53a735b7f32ad711105b26010d1b37cd56900b46eeb680af167a5ccaabe59",
+    "checklist.md": "88c0083216243f720bfae2e53a1d83ad7c0c8f7978d0fab93f79519d6f7e7939",
+    "tasks.md": "205585da55f020332e67008b3cbdd01ad0dbcd008a4263beca3565e0a6e86c83",
+    "analyze.md": "41b4dbbc182ca7d4a0abb32f725af068e3980cbc90fbb6dffa9921c6902a304b"
   },
   "semanticAssessment": {
     "businessSemantics": "CHANGED",
-    "rationale": "U16/U17/U20 保留获准历史及另开一轮的原权限。现增量为已安排自行回访的读与到期返回，以及普通成人家长明确结束可辨的同案 OPEN 主案。回访绑定实际准确版；关案的 If-Match、原请求归因与历史读回保持可核。",
-    "evidence": "核原历史任务与 #411 T103 精确文本，沿用原独审与测试。T104 的 reader 7 项与 T105 的 closure 7 项已在稳定原件复跑。主案同名歧义、Safety、版变及零写条件沿真实实现；提醒发送及 #414 起评分别依各自合同。"
+    "rationale": "U16/U17/U20 保留获准历史及另开一轮的原权限。现增量为已安排自行回访的读与到期返回，以及普通成人家长明确结束可辨的同案 OPEN 主案。回访绑定实际准确版；关案的 If-Match、原请求归因与历史读回保持可核。 T106 沿 U17／V1-C15 与 §28.11，本人显式读取获准当前案的最小回访事实，准确时间、取消及无法核实均由正式服务提供。最小结果不推导计划链接。",
+    "evidence": "核原历史任务与 #411 T103 精确文本，沿用原独审与测试。T104 的 reader 7 项与 T105 的 closure 7 项已在稳定原件复跑。主案同名歧义、Safety、版变及零写条件沿真实实现；提醒发送及 #414 起评分别依各自合同。 独立核对已发布 CURRENT_CONFIRMED_RETURN 的认证、Case 范围与响应闭包，保留旧版精确 Plan 读。"
   }
 }
