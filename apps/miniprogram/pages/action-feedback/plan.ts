@@ -7,6 +7,7 @@ import { createCurrentScope } from './current-scope';
 import type { CaseLocator } from './current-scope';
 import { prepareDraftRevision, readDraft, readKnownPredecessor, readPlanning, writeDraft, submitPlanDecision } from './planning';
 import { bindCaregiverPlanReceipt } from './draft-receipt';
+import { readVoluntaryReview } from './voluntary-review';
 import type { DraftIntent, DraftRead, DraftReceipt, DraftResult, PlanDecision, Planning, PlanningContext, Execution, PlanAdjustment } from './planning';
 
 type SavedAttempt = {
@@ -88,15 +89,27 @@ Component({
       binding.owner = owner;
       this.setData({ view: { kind: 'loading' }, ...initial, adjustment: null, editingAdjustment: false });
       const { transport, context, locator, receiptSlot } = binding;
-      const receipt = receiptSlot.receipt;
+      let receipt = receiptSlot.receipt;
+      let discoveredActivePlan = false;
+      if (!receipt && !binding.adjustmentBasis && !context.readOnly) {
+        const review = await readVoluntaryReview(transport, context, locator, owner.signal);
+        if (!owner.active || !receiptSlot.current) return;
+        if (review.kind === 'available' && review.caseStatus === 'OPEN' && review.caseVersion === locator.version
+          && review.projection.planStatus === 'ACTIVE' && (review.projection.target?.operation === 'PAUSE_PLAN'
+            || review.projection.history.some(({ resume }) => resume))) {
+          receipt = review.projection.plan;
+          discoveredActivePlan = true;
+        }
+      }
       if (receipt && !binding.adjustmentBasis) {
         const draft = await readDraft(transport, context, locator, receipt, owner.signal);
         if (!owner.active || !receiptSlot.current) return;
-        if (!('status' in draft)) {
+        if (!('status' in draft) || (discoveredActivePlan && draft.status !== 'ACTIVE')) {
           if (draft.kind === 'unavailable') receiptSlot.forget(receipt);
           this.setData({ view: { kind: 'draft-unavailable' } });
           return;
         }
+        if (discoveredActivePlan) receiptSlot.save(receipt);
         const { predecessorId, ...view } = draft;
         if (predecessorId) binding.predecessorId = predecessorId;
         else delete binding.predecessorId;
