@@ -37,6 +37,12 @@ Authority 与合同可在同一受控同步 PR 更新并刷新派生索引。两
 
 Change Binding 的 `kind` 使用 `implementation`，若涉及共享工程文件则使用 `shared-engineering`；若在当前权威与合同已同步前提下仅对已有传输层合同入口进行兼容性维护，可使用 `transport-maintenance`（附 `rationale` 与仅限基线已授权传输/合同测试路径的 `files`，保持 `tasks.md` 与 `plan.md` 不变且须通过完整 AST 等价与远端 freshness 检查）。两类常规实现均需要同一冻结计划的路径允许、已先行登记的所有权和当前 Task Evidence。普通实现包括小程序 `apps/miniprogram/` 和相应测试。根目录共享工程配置为有限名单，应用构建脚本可在 `scripts/build/`，通用工程工具可在 `scripts/engineering/`。可在正常规划 PR 中登记所需共享路径，再随实现一并交付其变更。治理规则、CI 和验证入口属于治理变更，未知路径直接失败。新增路径类别经治理评审。
 
+### 相互依赖的跨 Slice 实施
+
+既有跨 Slice 实现无法在中间提交保持可运行时，可以使用一个实施 PR。全部 Slice 的冻结规划、Audit 1 和所有权必须先在目标基线生效。Change Binding 使用 `kind: multi-slice`，`slices` 以冻结目录为键，各值含原有实施 `kind` 和 `files`。Task Evidence 使用同一 `kind`、精确 `base`、整个绑定文件的 SHA-256，以及同键的 `slices`，每项含该 Slice 的 `tasks`。
+
+每个路径恰由一个基线已有 Owner 的 Slice 绑定，完整覆盖实际实施差异。每个 Slice 独立核对基线准入、允许和禁止路径、完成任务、无 Gap 的任务组、文件与实际测试。批次仅适用于自动测试任务，其他验收证据继续使用既有独立交付规则。批次使用完整远端 freshness 检查。共享路径的非主交付 Owner 仍参与独立 Audit 2 的适用性审查。合同、Authority、所有权、冻结规划、CI 或治理变化仍依既有方式独立交付。
+
 ### 通用应用测试
 
 `verify-all` 执行所有正式应用套件。测试及支持文件须在有效 Ownership 和对应冻结 Plan 路径内。完成的任务引用必须是当前提交中的普通 `tests/**/*.test.mjs` 文件。纯规划的未完成任务可以先写预期引用，已提交的额外回归测试仍全部执行。Vitest 使用锁定版本，核对真实发现、运行文件及用例终态。每个用例须通过 Vitest 原生断言要求。根目录 `tests/bootstrap.test.mjs` 继续用 Node 做治理自测。`test:app` 保留为 FE-001 单独执行入口。
