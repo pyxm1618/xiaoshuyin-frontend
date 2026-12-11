@@ -1,0 +1,114 @@
+<view wx:if="{{view.kind !== 'hidden'}}" class="caregiver-plan">
+  <button wx:if="{{view.kind === 'ready'}}" bindtap="loadPlan">查看照护计划</button>
+  <view wx:elif="{{view.kind === 'loading'}}">正在核对本案资料…</view>
+  <block wx:elif="{{view.kind === 'goal'}}">
+    <view class="plan-heading">{{planningSuccessor ? '为调整拟定新计划' : '照护计划所需的目标状态'}}</view>
+    <view>{{view.status === 'confirmed' ? '当前目标已确认。' : view.status === 'review' ? '当前目标需要重新核对。' : '当前目标尚未确认。'}}</view>
+    <block wx:if="{{view.catalog.kind === 'available'}}">
+      <view class="plan-heading">适用于当前目标的照护建议</view>
+      <view wx:for="{{view.goalProtections}}" wx:key="*this">当前目标的保护条件：{{item}}</view>
+      <view wx:if="{{optionMessage}}" role="status">{{optionMessage}}</view>
+      <block wx:for="{{view.catalog.options}}" wx:key="interventionCode">
+        <view class="plan-item">适用理由：{{item.rationale}}</view>
+        <button wx:if="{{mayCreate}}" data-index="{{index}}" bindtap="choose">{{picked === index ? '已选择此建议' : '选择此建议'}}</button>
+      </block>
+      <form wx:if="{{mayCreate && picked >= 0}}" bindsubmit="submitDraft">
+        <view class="plan-heading">安排家长自己的行动</view>
+        <view>什么时候做，或多久做一次</view>
+        <textarea name="triggerOrCadence" maxlength="-1" />
+        <view>安排对你的负担</view>
+        <textarea name="burden" maxlength="-1" />
+        <view>遇到困难时怎么安排</view>
+        <textarea name="barrierPlan" maxlength="-1" />
+        <picker mode="date" value="{{reviewDate}}" bindchange="setDate"><view>{{reviewDate || '选择回顾日期'}}</view></picker>
+        <picker mode="time" value="{{reviewTime}}" bindchange="setTime"><view>{{reviewTime || '选择回顾时间'}}</view></picker>
+        <view wx:if="{{formMessage}}">{{formMessage}}</view>
+        <button form-type="submit">确认创建照护计划草稿</button>
+        <button bindtap="deferOption">稍后决定</button>
+        <button bindtap="skipOption">本次不采用</button>
+      </form>
+    </block>
+    <view wx:elif="{{view.catalog.kind === 'NO_RELEASED_INTERVENTION'}}">当前没有正式发布的照护建议。</view>
+    <view wx:elif="{{view.catalog.kind === 'empty'}}">{{planningSuccessor ? '原计划使用的建议当前未出现在本案可用目录中。' : '当前没有适用的照护建议。'}}</view>
+    <view wx:elif="{{view.status === 'confirmed'}}">暂时无法查看适用于本案的照护建议。</view>
+    <button bindtap="loadPlan">重新核对计划条件</button>
+  </block>
+  <block wx:elif="{{view.kind === 'draft' || view.kind === 'known-plan'}}">
+    <view class="plan-heading">照护计划 · 第 {{view.version}} 版</view>
+    <view wx:if="{{view.status === 'DRAFT'}}">草稿尚未生效。</view>
+    <view wx:elif="{{view.status === 'PENDING_CONFIRMATION'}}">此版本待确认。</view>
+    <view wx:elif="{{view.status === 'PAUSED'}}">此版本已暂停。</view>
+    <view wx:elif="{{view.status === 'ACTIVE'}}">此版本已生效。</view>
+    <view wx:elif="{{view.status === 'SUPERSEDED'}}">此版本已被替代，仅供回看。</view>
+    <view wx:if="{{view.rationale}}">本版照护理由：{{view.rationale}}</view>
+    <view wx:for="{{view.goalProtections}}" wx:key="*this">目标保护条件：{{item}}</view>
+    <view wx:for="{{view.reviewConditions}}" wx:key="*this">回顾条件：{{item}}</view>
+    <view wx:for="{{view.adjustConditions}}" wx:key="*this">调整条件：{{item}}</view>
+    <view wx:for="{{view.pauseConditions}}" wx:key="*this">暂停条件：{{item}}</view>
+    <view wx:for="{{view.safetyConditions}}" wx:key="*this">安全条件：{{item}}</view>
+    <view>计划回顾时间：{{view.reviewAt}}</view>
+    <view wx:for="{{view.tasks}}" wx:key="key" class="plan-item">
+      <view>{{item.action}}</view>
+      <view>行动时机：{{item.triggerOrCadence}}</view>
+      <view>观察方式：{{item.observationMethod}}</view>
+      <view>支持或障碍预案：{{item.supportOrBarrierPlan}}</view>
+    </view>
+    <view wx:if="{{view.canConfirm && view.feasibility === 'READY_TO_CONFIRM'}}">已记录可行性，当前可以确认此版本。</view>
+    <view wx:elif="{{view.feasibility === 'NEEDS_ADJUSTMENT'}}">已记录可行性，这版计划需要调整。</view>
+    <view wx:elif="{{view.feasibility === 'UNVERIFIED'}}">已记录可行性，确认条件还需核实。</view>
+    <block wx:if="{{mayDecide && view.canReportFeasibility && view.feasibility === 'NEEDS_ADJUSTMENT' && !historical}}">
+      <button wx:if="{{!editingAdjustment}}" bindtap="beginAdjustment">{{adjustment ? '继续填写调整安排' : '填写调整安排'}}</button>
+      <block wx:else>
+        <view>为第 {{view.version}} 版拟定调整安排</view>
+        <view wx:if="{{view.status === 'DRAFT'}}">保存后会生成一份待确认的新草稿，原版保留。请在新草稿上重新报告可行性。</view>
+        <view wx:else>这些内容暂留在当前页面。</view>
+        <view>什么时候做，或多久做一次</view>
+        <textarea value="{{adjustment.triggerOrCadence}}" data-field="triggerOrCadence" bindinput="updateAdjustment"/>
+        <view>你可以承担的安排</view>
+        <textarea value="{{adjustment.burden}}" data-field="burden" bindinput="updateAdjustment"/>
+        <view>遇到困难时怎么安排</view>
+        <textarea value="{{adjustment.barrierPlan}}" data-field="barrierPlan" bindinput="updateAdjustment"/>
+        <view>你想什么时候再回顾</view>
+        <input placeholder="年-月-日 时:分" value="{{adjustment.reviewAt}}" data-field="reviewAt" bindinput="updateAdjustment"/>
+        <view wx:if="{{formMessage}}" role="status">{{formMessage}}</view>
+        <button wx:if="{{view.status === 'DRAFT'}}" bindtap="saveDraftAdjustment">保存为新草稿</button>
+        <button bindtap="returnFromAdjustment">返回原计划，稍后继续</button>
+        <button bindtap="discardAdjustment">放弃这次填写</button>
+      </block>
+    </block>
+    <block wx:if="{{mayDecide && view.canReportFeasibility && !editingAdjustment}}">
+      <view class="plan-heading">这版计划对你可行吗？</view>
+      <textarea placeholder="补充限制或困难（可选）" maxlength="2000" bindinput="setConstraint"></textarea>
+      <button data-answer="CAN_EXECUTE" bindtap="reportFeasibility">报告可执行</button>
+      <button data-answer="NEEDS_ADJUSTMENT" bindtap="reportFeasibility">报告需要调整</button>
+      <button data-answer="UNSURE" bindtap="reportFeasibility">报告还不确定</button>
+      <button wx:if="{{view.canConfirm}}" bindtap="confirmPlan">确认并启用这版计划</button>
+      <view wx:if="{{formMessage}}">{{formMessage}}</view>
+    </block>
+    <plan-execution wx:if="{{view.status === 'ACTIVE' || view.status === 'PAUSED'}}" id="plan-execution"></plan-execution>
+    <plan-review wx:if="{{view.status === 'ACTIVE' || view.status === 'PAUSED'}}" id="plan-review" bind:reviewreturn="returnFromReview"></plan-review>
+    <plan-followups id="plan-followups" bind:opendueplan="loadPlan"></plan-followups>
+    <button wx:if="{{canReadPredecessor && !historical}}" bindtap="readPredecessor">查看此前的计划版本</button>
+    <button bindtap="loadPlan">{{historical ? '返回刚才的计划版本' : '重新查看这版计划'}}</button>
+  </block>
+  <block wx:elif="{{view.kind === 'uncertain' || view.kind === 'retry'}}">
+    <view>还没有核实上一次创建的结果。</view>
+    <button bindtap="runDraft">重试同一次创建</button>
+  </block>
+  <block wx:elif="{{view.kind === 'decision-retry'}}">
+    <view>还没有核实刚才的提交结果。</view>
+    <button bindtap="runPlanDecision">重试同一次提交</button>
+  </block>
+  <block wx:else>
+    <view wx:if="{{view.kind === 'decision-conflict'}}">本案计划状态有变化，请重新查看。</view>
+    <view wx:elif="{{view.kind === 'decision-blocked'}}">目前无法提交这版计划的操作。</view>
+    <view wx:elif="{{view.kind === 'absent'}}">本案还没有可查看的当前目标。</view>
+    <view wx:elif="{{view.kind === 'PLAN_VERSION_CONFLICT'}}">本案已有计划版本，服务端没有创建这份草稿。</view>
+    <view wx:elif="{{view.kind === 'PLAN_REVIEW_WINDOW_INVALID'}}">回顾时间不在该建议允许的范围内。</view>
+    <view wx:elif="{{view.kind === 'draft-unavailable'}}">暂时无法查看这版计划。</view>
+    <view wx:else>暂时无法获取本案目标或照护计划。</view>
+    <button wx:if="{{view.kind !== 'PLAN_VERSION_CONFLICT'}}" bindtap="loadPlan">重新查看</button>
+  </block>
+  <button wx:if="{{planningSuccessor && view.kind !== 'loading' && view.kind !== 'retry' && view.kind !== 'uncertain'}}"
+    bindtap="returnToPausedPlan">返回暂停的原计划</button>
+</view>

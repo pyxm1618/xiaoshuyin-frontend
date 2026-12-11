@@ -1,0 +1,91 @@
+<view wx:if="{{view.kind !== 'hidden'}}">
+  <view wx:if="{{notice}}" role="status">{{notice}}</view>
+  <button wx:if="{{view.kind === 'ready'}}" bindtap="loadReview">查看计划回顾</button>
+  <view wx:elif="{{view.kind === 'loading'}}" role="status">正在核对计划回顾。</view>
+  <view wx:elif="{{view.kind === 'unavailable'}}">暂时无法查看这版计划的回顾。</view>
+  <block wx:elif="{{view.kind === 'failed'}}">
+    <view>暂时无法读取计划回顾。</view>
+    <button bindtap="loadReview">重新读取</button>
+  </block>
+  <block wx:elif="{{view.kind === 'history'}}">
+    <view wx:for="{{view.items}}" wx:key="key">
+      <view>照护计划第 {{item.planVersion}} 版的回顾</view>
+      <view>开始时间：{{item.openedAt}}</view>
+      <view>当时的目标：{{item.goal}}</view>
+      <view wx:if="{{item.baselineTypes}}">起点材料类型：{{item.baselineTypes}}</view>
+      <view>观察方法：{{item.method}}</view>
+      <view>观察时段：{{item.window}}</view>
+      <view wx:for="{{item.protectiveConditions}}" wx:for-item="condition" wx:key="*this">保护条件：{{condition}}</view>
+      <view>开始回顾时的执行情况：{{item.state}}</view>
+      <view>开始时已记录你填写的 {{item.feedbackCount}} 项反馈。</view>
+      <view wx:for="{{item.feedback}}" wx:for-item="record" wx:key="index">
+        <view>{{record.time}} · {{record.state}}</view>
+        <view wx:if="{{record.usedInCompletion}}">本次回顾采用了这条反馈</view>
+        <view wx:for="{{record.barriers}}" wx:key="*this">遇到的困难：{{item}}</view>
+        <view wx:for="{{record.observedChanges}}" wx:key="*this">你观察到的变化：{{item}}</view>
+        <view wx:for="{{record.newConcerns}}" wx:key="*this">你补充的担忧：{{item}}</view>
+        <button wx:if="{{!historical}}" data-task="{{record.taskId}}" data-checkin="{{record.id}}" bindtap="returnToFeedback">返回这条已有反馈</button>
+      </view>
+      <block wx:if="{{item.completion}}">
+        <view>完成时间：{{item.completion.time}}</view>
+        <view>已记录的下一步：{{item.completion.label}}</view>
+        <view wx:if="{{item.completion.rationale}}">本次理由：{{item.completion.rationale}}</view>
+        <view wx:for="{{item.completion.uncertainty}}" wx:for-item="unknown" wx:key="*this">仍待确认：{{unknown}}</view>
+        <view wx:if="{{item.completion.action === 'CONTINUE'}}">可返回这版计划查看后续回顾安排。</view>
+        <view wx:elif="{{item.completion.action === 'ADJUST_PLAN' && view.phase === 'PLANNING' && view.planPaused}}">本案已回到制定计划，这版计划已暂停。可返回查看原版。</view>
+        <button wx:if="{{item.canPrepareSuccessor}}" bindtap="prepareSuccessor">查看新计划可用的照护建议</button>
+        <view wx:if="{{item.completion.action === 'REASSESS' && view.phase === 'ASSESSMENT'}}">本案已回到了解问题。可从进展查看当前问题和可用的评估入口。</view>
+      </block>
+      <block wx:else>
+        <view>这次记录尚未评估计划效果。</view>
+        <view wx:if="{{item.noSelectableFeedback}}">这次回顾暂无可选的本人反馈。你可以继续查看已保存的记录。</view>
+        <button wx:if="{{item.canComplete && !completing}}" bindtap="beginCompletion">填写回顾与下一步</button>
+        <block wx:if="{{item.canComplete && completing}}">
+          <view>哪些已有反馈支持你的选择？</view>
+          <checkbox-group bindchange="selectFeedback">
+            <block wx:for="{{item.feedback}}" wx:for-item="source" wx:key="id">
+            <label wx:if="{{source.selectable}}">
+              <checkbox value="{{source.id}}" /> {{source.time}} · {{source.state}}
+              <view wx:for="{{source.observedChanges}}" wx:for-item="change" wx:key="*this">观察到：{{change}}</view>
+              <view wx:for="{{source.newConcerns}}" wx:for-item="concern" wx:key="*this">担忧：{{concern}}</view>
+            </label>
+            </block>
+          </checkbox-group>
+          <view>这次想做什么？</view>
+          <radio-group bindchange="selectAction">
+            <label wx:for="{{actions}}" wx:for-item="option" wx:key="value">
+              <radio value="{{option.value}}" /> {{option.label}}
+            </label>
+          </radio-group>
+          <view wx:if="{{action === 'ADJUST_PLAN'}}">如提交获准，原计划停止执行，再进入计划调整。</view>
+          <view wx:if="{{action === 'REASSESS'}}">如提交获准，可重新了解当前问题，相关计划或目标待复查。</view>
+          <view>你为什么选择这一步？可并列写下观察到的变化、担忧和还不确定的事。</view>
+          <textarea value="{{rationale}}" bindinput="enterRationale" maxlength="-1" />
+          <block wx:if="{{action === 'CONTINUE'}}">
+            <view>选择下次回来回顾的时间（设备时区 {{timezone}}）。</view>
+            <picker mode="date" value="{{reviewDate}}" bindchange="enterReviewDate"><view>{{reviewDate || '选择日期'}}</view></picker>
+            <picker mode="time" value="{{reviewTime}}" bindchange="enterReviewTime"><view>{{reviewTime || '选择时间'}}</view></picker>
+          </block>
+          <button wx:if="{{action}}" bindtap="submitCompletion">确认提交回顾和这项下一步</button>
+          <button bindtap="deferCompletion">暂不提交</button>
+        </block>
+      </block>
+    </view>
+    <button wx:if="{{!completing && !reviewing}}" bindtap="returnToPlan">返回这版计划</button>
+  </block>
+  <block wx:elif="{{view.kind === 'empty'}}">
+    <view>第 {{view.planVersion}} 版计划还没有回顾记录。</view>
+    <view wx:if="{{view.plannedAt}}">计划回顾时间：{{view.plannedAt}}</view>
+    <view wx:if="{{view.beforePlannedDate}}">还未到计划回顾时间。</view>
+  </block>
+  <block wx:if="{{view.kind === 'empty' || view.kind === 'history'}}">
+    <button wx:if="{{view.canOpen && !reviewing}}" bindtap="reviewOpen">开始回顾这版计划</button>
+    <block wx:if="{{view.canOpen && reviewing}}">
+      <view>开始后会保留这版计划、当时的目标和已有反馈，供你回顾。</view>
+      <button bindtap="submitOpen">确认开始第 {{view.planVersion}} 版计划的回顾</button>
+      <button bindtap="deferOpen">暂不开始</button>
+    </block>
+    <button wx:if="{{!reviewing && !completing}}" bindtap="loadReview">重新读取回顾</button>
+    <button wx:if="{{view.kind === 'empty' && !reviewing}}" bindtap="returnToPlan">返回计划</button>
+  </block>
+</view>

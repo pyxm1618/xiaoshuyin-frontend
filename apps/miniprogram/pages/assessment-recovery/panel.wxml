@@ -1,0 +1,14 @@
+<template name="assessment-recovery">
+  <view class="family-copy">继续评估前，还需要核对这些资料：</view>
+  <view class="family-copy" wx:for="{{requirements}}" wx:key="evidenceCode">{{item.family}}：{{item.state}}</view>
+  <view class="family-copy">补充位置：{{correctionLabel}}</view>
+  <view class="family-copy" wx:if="{{opening === 'unreachable'}}">当前暂时无法打开这个补充位置。</view>
+  <view class="family-copy" wx:if="{{opening === 'retry'}}">暂时无法载入补充内容，请重试。</view>
+  <view class="family-copy" wx:if="{{opening === 'unavailable-content'}}">已打开补充位置，当前没有可展示的补充内容。</view>
+  <block wx:if="{{opening === 'available'}}">
+    <view class="family-copy">{{body}}</view>
+    <view class="family-copy">当前暂无法在这里提交补充资料。</view>
+  </block>
+  <button wx:if="{{canOpen && opening === 'ready'}}" bindtap="openAssessmentCorrection">查看补充位置</button>
+  <button wx:if="{{canOpen && opening === 'retry'}}" bindtap="openAssessmentCorrection">重试打开补充位置</button>
+</template>

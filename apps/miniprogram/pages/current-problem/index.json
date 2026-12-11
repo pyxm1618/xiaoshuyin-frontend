@@ -1,0 +1,6 @@
+{
+  "component": true,
+  "usingComponents": {
+    "initial-statement": "/pages/initial-statement/index"
+  }
+}

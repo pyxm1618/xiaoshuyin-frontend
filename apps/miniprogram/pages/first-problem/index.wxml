@@ -1,0 +1,17 @@
+<view wx:if="{{stage !== 'hidden'}}">
+  <button wx:if="{{stage === 'ready' || stage === 'submitting'}}" bindtap="startProblem"
+    loading="{{stage === 'submitting'}}" disabled="{{stage === 'submitting'}}">开始我的第一个问题</button>
+  <block wx:elif="{{stage === 'created' || stage === 'existing'}}">
+    <view wx:if="{{stage === 'created'}}">已开始记录这件事。</view>
+    <view wx:else>你已有一件正在处理的问题。</view>
+    <button bindtap="openCurrent">{{stage === 'created' ? '查看这件事' : '查看当前问题'}}</button>
+  </block>
+  <view wx:elif="{{stage === 'loading'}}">正在核对当前问题…</view>
+  <view wx:elif="{{stage === 'denied'}}">当前会话无法办理这项操作。</view>
+  <block wx:else>
+    <view wx:if="{{stage === 'unconfirmed'}}">暂时无法确认是否已开始，请重新核对。</view>
+    <view wx:else>暂时无法核对当前问题。</view>
+    <button bindtap="refresh">重新核对</button>
+  </block>
+  <view wx:if="{{feedback}}">{{feedback}}</view>
+</view>

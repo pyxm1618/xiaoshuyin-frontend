@@ -1,0 +1,17 @@
+.alliance-actions {
+  margin: 32rpx 0;
+  line-height: 1.6;
+}
+
+.alliance-heading {
+  font-weight: 600;
+}
+
+.alliance-action {
+  margin: 20rpx 0;
+}
+
+.alliance-feedback {
+  margin: 8rpx 0;
+  white-space: pre-line;
+}

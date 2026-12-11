@@ -1,0 +1,29 @@
+.rights-panel,
+.rights-record {
+  display: flex;
+  flex-direction: column;
+  gap: 16rpx;
+}
+
+.rights-panel {
+  padding: 20rpx 0;
+}
+
+.rights-heading {
+  font-weight: 600;
+}
+
+.rights-record {
+  padding: 16rpx 0;
+  border-bottom: 1px solid #dce3db;
+}
+
+.rights-panel button {
+  width: 100%;
+  margin: 0;
+}
+
+.rights-panel input {
+  padding: 14rpx;
+  border: 1px solid #dce3db;
+}

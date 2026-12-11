@@ -1,0 +1,68 @@
+<view class="consent" wx:if="{{!opened}}">
+  <button bindtap="openConsent">监护同意与建档前告知</button>
+</view>
+<view class="consent" wx:else>
+  <text wx:if="{{loading}}">正在核对监护同意</text>
+  <block wx:if="{{view}}">
+    <view class="consent-section">
+      <text class="consent-heading">建档前告知</text>
+      <block wx:if="{{view.notice}}">
+        <text>{{view.notice.title}} · {{view.notice.version}}</text>
+        <text class="consent-statement" user-select>{{view.notice.body}}</text>
+        <text>接受声明原文</text>
+        <text class="consent-statement" user-select>{{view.notice.acceptanceText}}</text>
+      </block>
+      <text wx:else>暂时无法核实正式告知。</text>
+    </view>
+
+    <view class="consent-section">
+      <text class="consent-heading">本人可管理的监护同意</text>
+      <text>用途是不满 14 岁建档前核实监护身份、告知和取得监护同意所必需的处理。</text>
+      <text wx:if="{{view.records === null}}">暂时无法核实监护同意记录。</text>
+      <text wx:elif="{{view.records.length === 0}}">当前无可显示的管理记录。</text>
+      <text wx:elif="{{view.records.length > 1}}">有多条记录，当前无法辨认每条对应的孩子，暂时只能查看状态。</text>
+      <view class="consent-record" wx:for="{{view.records}}" wx:key="rowIndex">
+        <text wx:if="{{item.status === 'CURRENT_VALID'}}">当前有效</text>
+        <text wx:elif="{{item.status === 'REVOKED'}}">已撤回</text>
+        <text wx:else>状态无法核实</text>
+        <block wx:if="{{item.decidedAt}}">
+          <text>决定人 · 您本人</text>
+          <text>告知版本 {{item.noticeVersion || '未核实'}} · 记录版本 {{item.version}}</text>
+          <text>决定时间 {{item.decidedAt}}</text>
+        </block>
+        <text wx:if="{{item.canRevoke || item.canReconsent}}">对象 · 这个两人家庭中由你监护的不满 14 岁的孩子</text>
+        <text wx:elif="{{item.status === 'CURRENT_VALID'}}">当前仅可查看。需要核实本人权限和对应孩子，才能撤回。</text>
+        <button wx:if="{{item.canRevoke}}" disabled="{{submitting || !!confirmation || !!reconsent}}" data-index="{{index}}" bindtap="reviewRevocation">查看撤回说明</button>
+        <button wx:if="{{item.canReconsent}}" disabled="{{submitting || !!confirmation || !!reconsent}}" data-index="{{index}}" bindtap="reviewReconsent">重新同意</button>
+      </view>
+    </view>
+
+    <view class="consent-section" wx:if="{{confirmation}}">
+      <text class="consent-heading">确认撤回此条监护同意</text>
+      <text>对象 · 这个两人家庭中由你监护的不满 14 岁的孩子</text>
+      <text>记录时间 {{confirmation.decidedAt}} · 记录版本 {{confirmation.version}}</text>
+      <text class="consent-statement" user-select>{{view.notice.body}}</text>
+      <text>撤回声明 · {{confirmation.noticeVersion}}</text>
+      <text class="consent-statement" user-select>{{confirmation.revocationText}}</text>
+      <button bindtap="confirmRevocation">{{confirmation.retry ? '确认重试同一次撤回' : '确认撤回'}}</button>
+      <button bindtap="cancelRevocation">取消</button>
+    </view>
+
+    <view class="consent-section" wx:if="{{reconsent}}">
+      <text class="consent-heading">重新同意</text>
+      <text>对象 · 这个两人家庭中由你监护的不满 14 岁的孩子</text>
+      <text>{{view.notice.title}} · {{view.notice.version}}</text>
+      <text class="consent-statement" user-select>{{view.notice.body}}</text>
+      <checkbox-group bindchange="acceptReconsent">
+        <label><checkbox value="accepted" checked="{{reconsent.accepted}}" />{{view.notice.acceptanceText}}</label>
+      </checkbox-group>
+      <button disabled="{{!reconsent.accepted}}" bindtap="confirmReconsent">{{reconsent.retry ? '核实同一次重新同意' : '确认重新同意'}}</button>
+      <button bindtap="cancelReconsent">取消</button>
+    </view>
+  </block>
+
+  <text wx:if="{{submitting}}">正在核实本次操作结果</text>
+  <text wx:if="{{feedback}}">{{feedback}}</text>
+  <button bindtap="openConsent" disabled="{{loading || submitting || !!confirmation || !!reconsent}}">刷新状态</button>
+  <button bindtap="closeConsent" disabled="{{submitting}}">返回</button>
+</view>

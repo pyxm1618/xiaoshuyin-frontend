@@ -9,6 +9,10 @@ Page({
     this.setData({ sdkVersion: `SDK ${info.SDKVersion}` });
   },
 
+  onOpenFamilyEntry(): void {
+    wx.navigateTo({ url: '/pages/family-entry/index' });
+  },
+
   onOpenProbe(): void {
     wx.navigateTo({ url: '/probes/runtime/index' });
   },

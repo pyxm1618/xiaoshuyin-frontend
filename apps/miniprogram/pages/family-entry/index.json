@@ -1,0 +1,27 @@
+{
+  "navigationBarTitleText": "小树荫助手",
+  "usingComponents": {
+    "plan-followups": "/pages/plan-followups/index",
+    "parent-data-rights": "/pages/parent-data-rights/index",
+    "case-closure": "/pages/case-closure/index",
+    "family-referrals": "/pages/family-referrals/index",
+    "first-problem": "/pages/first-problem/index",
+    "family-establishment": "/pages/family-establishment/index",
+    "prior-assessment-start": "/pages/prior-assessment-start/index",
+    "initial-assessment-start": "/pages/initial-assessment-start/index",
+    "initial-statement": "/pages/initial-statement/index",
+    "phone-contract": "/pages/phone-contract/index",
+    "phone-contract-preparation": "/pages/phone-contract-preparation/index",
+    "assessment-response": "/pages/assessment-response/index",
+    "a2001-first-answer": "/pages/a2001-first-answer/index",
+    "action-feedback": "/pages/action-feedback/index",
+    "caregiver-plan": "/pages/action-feedback/plan",
+    "understanding-goal": "/pages/understanding-goal/index",
+    "family-review": "/pages/family-review/index",
+    "case-history": "/pages/case-history/index",
+    "binding-confirmation": "/pages/binding-confirmation/index",
+    "parent-invite": "/pages/parent-invite/index",
+    "child-profile": "/pages/child-profile/index",
+    "guardian-consent": "/pages/guardian-consent/index"
+  }
+}

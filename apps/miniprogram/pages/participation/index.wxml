@@ -1,0 +1,135 @@
+<view class="participation" wx:if="{{view.kind !== 'hidden'}}">
+  <block wx:if="{{view.notice && bindingView.kind !== 'unavailable'}}">
+    <view class="participation-title">{{view.notice.title}}</view>
+    <view class="participation-copy">{{view.notice.body}}</view>
+  </block>
+
+  <view wx:if="{{view.kind === 'loading'}}" class="participation-copy">正在查看当前状态。</view>
+  <view wx:elif="{{view.kind === 'submitting'}}" class="participation-copy">正在提交你的选择。</view>
+  <block wx:elif="{{view.kind === 'preview'}}">
+    <view class="participation-copy" wx:if="{{bindingView.kind === 'idle'}}">你可以先看看。确认是受邀的本人后，才能决定是否参加。</view>
+    <view wx:if="{{bindingView.kind === 'working'}}" class="participation-copy">正在核对身份。</view>
+    <block wx:elif="{{bindingView.kind === 'candidate'}}">
+      <view class="participation-copy">如果邀请是发给你的，可以用刚刚的微信身份继续核验。</view>
+      <button bindtap="affirmIdentity">邀请是发给我的</button>
+      <button bindtap="rejectIdentity">拒绝这次身份核验</button>
+    </block>
+    <block wx:elif="{{bindingView.kind === 'waiting'}}">
+      <view class="participation-copy">身份核验还没有完成。若要请另一方现场确认，只向正在核对你身份的人出示核对材料。</view>
+      <button wx:if="{{!bindingView.pairingVisible}}" bindtap="showPairing">出示现场核对材料</button>
+      <block wx:else>
+        <view>请现场核对你身份的人用小程序扫一扫。</view>
+        <canvas canvas-id="onsite-pairing-qr" class="participation-pairing-qr"
+          style="width: {{pairingQrSize}}px; height: {{pairingQrSize}}px;"></canvas>
+        <button wx:if="{{!pairingText}}" bindtap="showPairingText">扫码不便时查看手输材料</button>
+        <view wx:else class="participation-pairing">{{pairingText}}</view>
+        <button bindtap="hidePairing">收起核对材料</button>
+      </block>
+      <button bindtap="checkIdentity">重新查看核验结果</button>
+    </block>
+    <view wx:elif="{{bindingView.kind === 'unavailable'}}" class="participation-copy">这个邀请目前无法用于身份核验。</view>
+    <block wx:else>
+      <view wx:if="{{bindingView.kind === 'retry'}}" class="participation-copy">这次未能核验身份，可以再试一次。</view>
+      <view wx:if="{{bindingView.kind === 'incomplete'}}" class="participation-copy">这次核验没有取得可以继续的本人会话。</view>
+      <button wx:if="{{canVerify}}" bindtap="verifyIdentity">{{bindingView.kind === 'idle' ? '用微信核验我的身份' : '重新核验身份'}}</button>
+    </block>
+  </block>
+  <block wx:elif="{{view.kind === 'state'}}">
+    <view wx:if="{{view.state === 'PENDING'}}" class="participation-copy">还没有决定是否参加。</view>
+    <view wx:elif="{{view.state === 'ACTIVE'}}" class="participation-title">你正在参与</view>
+    <view wx:elif="{{view.state === 'DECLINED'}}" class="participation-title">你已拒绝这次邀请</view>
+    <view wx:elif="{{view.state === 'WITHDRAWN'}}" class="participation-title">你已退出参与</view>
+    <view wx:elif="{{view.state === 'EXPIRED'}}" class="participation-title">这次邀请已到期</view>
+    <button wx:if="{{view.canOpenPrivateReply}}" bindtap="openPrivateReply">我的私下答复</button>
+    <block wx:if="{{view.state === 'ACTIVE'}}">
+      <button wx:if="{{!view.agreement}}" bindtap="openAgreement">查看与我有关的手机约定</button>
+      <view wx:elif="{{view.agreement.kind === 'loading'}}" class="participation-copy">
+        {{view.agreementStatus === 'submitting' ? '正在核对并提交你的签署。' : '正在查看你的手机约定。'}}
+      </view>
+      <block wx:elif="{{view.agreement.kind === 'unavailable'}}">
+        <view class="participation-copy">你现在无法查看与你有关的手机约定。</view>
+        <button bindtap="openAgreement">重新查看手机约定</button>
+        <button bindtap="closeAgreement">收起</button>
+      </block>
+      <block wx:else>
+        <block wx:if="{{view.agreement.active}}">
+          <view class="participation-title">生效约定 · 第 {{view.agreement.active.version}} 版（修订 {{view.agreement.active.revision}}）</view>
+          <view wx:if="{{view.agreement.active.signature === 'active'}}">你和对方已签署这一版。</view>
+          <view wx:if="{{view.agreement.active.executionBlocked}}" class="participation-copy">这份约定目前暂不能执行。</view>
+          <view wx:for="{{view.agreement.active.terms}}" wx:key="label" class="participation-copy">
+            <text>{{item.label}}：</text><text>{{item.value}}</text>
+          </view>
+        </block>
+        <block wx:if="{{view.agreement.open}}">
+          <view class="participation-title">{{view.agreement.open.pending ? '待签修订' : '草稿'}} · 第 {{view.agreement.open.version}} 版（修订 {{view.agreement.open.revision}}）</view>
+          <view class="participation-copy">这一版还没有生效。</view>
+          <view wx:for="{{view.agreement.open.terms}}" wx:key="label" class="participation-copy">
+            <text>{{item.label}}：</text><text>{{item.value}}</text>
+          </view>
+          <view wx:if="{{view.agreement.open.signature === 'waiting'}}">你已签署，仍需等待对方本人签署。</view>
+          <block wx:if="{{view.canSignAgreement}}">
+            <block wx:if="{{view.agreementStatus === 'confirm'}}">
+              <view>请核对上面这一版。签署只表示你本人的同意。</view>
+              <button bindtap="submitAgreementSignature">我同意这些条款并签署</button>
+              <button bindtap="cancelAgreementSignature">暂不签</button>
+            </block>
+            <block wx:elif="{{view.agreementStatus === 'retry-confirm'}}">
+              <view>当前没有查到你的签署记录。请核对这一版，再决定是否重试刚才的签署。</view>
+              <button bindtap="submitAgreementSignature">我同意这些条款并重试签署</button>
+              <button bindtap="cancelAgreementRetry">暂不重试</button>
+            </block>
+            <button wx:else bindtap="chooseAgreementSignature">签署这一版</button>
+          </block>
+        </block>
+        <button bindtap="openAgreement">重新查看手机约定</button>
+        <button bindtap="closeAgreement">收起</button>
+      </block>
+    </block>
+    <view wx:if="{{view.agreementStatus === 'changed'}}">案情或条款已变化。请重新核对当前版本，再决定是否签署。</view>
+    <view wx:elif="{{view.agreementStatus === 'rejected'}}">当前无法签署，可以查看仍可读的约定。</view>
+    <view wx:elif="{{view.agreementStatus === 'not-submitted'}}">本次签署未提交，可以重新核对后再试。</view>
+    <block wx:for="{{view.actions}}" wx:key="*this">
+      <button wx:if="{{item === 'accept'}}" bindtap="accept">接受邀请</button>
+      <button wx:elif="{{item === 'decline'}}" bindtap="decline">拒绝邀请</button>
+      <button wx:else bindtap="withdraw">退出参与</button>
+    </block>
+  </block>
+  <block wx:elif="{{view.kind === 'private-reply'}}">
+    <view class="participation-title">我的私下答复</view>
+    <view wx:if="{{view.reply.kind === 'checking'}}">正在查看你现在能否答复。</view>
+    <view wx:elif="{{view.reply.kind === 'unavailable'}}">你现在无法提交私下答复，可以返回参与页。</view>
+    <block wx:else>
+      <view class="participation-copy">你的答复会以你本人的名义记在这次参与中。这里把它作为私下答复记录，家长和其他参与者不会通过这个操作看到原话，答复也不会加入共同方案。</view>
+      <button wx:if="{{view.reply.kind === 'notice'}}" bindtap="startPrivateReply">开始填写</button>
+      <block wx:elif="{{view.reply.kind === 'writing'}}">
+        <textarea maxlength="{{privateReplyLimit}}" aria-label="私下答复" bindinput="editPrivateReply" placeholder="写下你想私下说的话"></textarea>
+        <button bindtap="submitPrivateReply" disabled="{{!view.reply.canSubmit}}">提交我的私下答复</button>
+      </block>
+      <view wx:elif="{{view.reply.kind === 'submitting'}}">正在提交你的私下答复。</view>
+      <view wx:elif="{{view.reply.kind === 'recorded'}}">本次私下答复已按你本人的表达记录。</view>
+      <block wx:elif="{{view.reply.kind === 'retry'}}">
+        <view>暂时无法确认是否记录成功。</view>
+        <button bindtap="submitPrivateReply">重试同一条答复</button>
+      </block>
+    </block>
+    <button wx:if="{{view.reply.kind !== 'submitting'}}" bindtap="closePrivateReply">返回参与页</button>
+  </block>
+  <block wx:elif="{{view.kind === 'agreement-recovery'}}">
+    <view class="participation-copy">{{view.pendingSignature ? '暂未核实本次签署。' : '暂时无法核对手机约定。'}}</view>
+    <button wx:if="{{view.pendingSignature}}" bindtap="recheckAgreementSignature">重新核对这次签署</button>
+    <button wx:else bindtap="openAgreement">重新查看手机约定</button>
+  </block>
+  <block wx:elif="{{view.kind === 'confirm'}}">
+    <view class="participation-title">{{view.decision === 'accept' ? '确认接受这次邀请？' : view.decision === 'decline' ? '确认拒绝这次邀请？' : '确认退出这次参与？'}}</view>
+    <view class="participation-copy" wx:if="{{view.decision !== 'accept'}}">如果你只是想晚一点回来，可以点「暂时离开」。</view>
+    <button bindtap="confirm">{{view.decision === 'accept' ? '确认接受' : view.decision === 'decline' ? '确认拒绝' : '确认退出'}}</button>
+    <button bindtap="refresh">返回查看</button>
+  </block>
+  <block wx:elif="{{view.kind === 'unconfirmed' || view.kind === 'unknown'}}">
+    <view class="participation-copy">{{view.kind === 'unconfirmed' ? '暂时无法确认这次操作的结果。你可以重新查看。' : '暂时无法查看当前状态。'}}</view>
+    <button bindtap="refresh">重新查看</button>
+  </block>
+  <view wx:else class="participation-copy">这个邀请或参与记录目前无法查看。</view>
+
+  <button class="participation-leave" bindtap="leave">暂时离开</button>
+</view>

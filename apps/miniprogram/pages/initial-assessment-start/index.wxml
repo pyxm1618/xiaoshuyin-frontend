@@ -1,0 +1,37 @@
+<block wx:if="{{stage !== 'hidden'}}">
+  <button wx:if="{{stage === 'ready'}}" bindtap="loadChoices">为本次描述选择评估对象</button>
+  <block wx:elif="{{stage === 'choices'}}">
+    <view>请选择这次要评估的孩子。</view>
+    <button wx:for="{{names}}" wx:key="*this" data-index="{{index}}" bindtap="chooseChild">{{item}}</button>
+    <view wx:if="{{unidentified}}">还有无法仅凭称呼辨认的对象，暂时无法选择。</view>
+    <button wx:if="{{canNameNewChild}}" bindtap="openNewChildName">填写刚登记孩子的称呼</button>
+  </block>
+  <block wx:elif="{{stage === 'naming'}}">
+    <view>为刚登记的孩子填写称呼。保存后会更新档案里的监护人观察称呼。</view>
+    <input value="{{newChildName}}" maxlength="{{observedNameLimit}}" bindinput="editNewChildName" placeholder="输入监护人观察到的称呼"/>
+    <view wx:if="{{notice}}" role="status">{{notice}}</view>
+    <button disabled="{{!newChildName}}" bindtap="saveNewChildName">保存这个称呼</button>
+    <button bindtap="cancelNaming">返回查看可选对象</button>
+  </block>
+  <block wx:elif="{{stage === 'confirm'}}">
+    <view>评估对象：{{name}}</view>
+    <view>将针对本次描述开始评估。</view>
+    <view wx:if="{{notice}}" role="status">{{notice}}</view>
+    <button bindtap="confirmStart">确认开始评估</button>
+    <button bindtap="cancelChoice">返回选择</button>
+  </block>
+  <view wx:elif="{{stage === 'loading'}}" role="status">正在核对本次描述与评估对象。</view>
+  <block wx:else>
+    <view wx:if="{{stage === 'started'}}">已开始这次评估。</view>
+    <view wx:elif="{{stage === 'identification'}}">暂时无法仅凭称呼辨认评估对象。</view>
+    <view wx:elif="{{stage === 'unavailable'}}">暂时没有可用于本次描述的评估对象。</view>
+    <view wx:elif="{{stage === 'changed'}}">本次描述或可选对象已变化，请重新核对。</view>
+    <view wx:elif="{{stage === 'denied'}}">当前无法按本次描述开始评估。</view>
+    <view wx:else>暂时无法核实这次评估是否已开始。</view>
+    <view wx:if="{{notice}}" role="status">{{notice}}</view>
+    <button wx:if="{{stage === 'identification' && canNameNewChild}}" bindtap="openNewChildName">填写刚登记孩子的称呼</button>
+    <button wx:if="{{stage === 'changed' || stage === 'denied' || stage === 'unavailable' || stage === 'identification'}}"
+      bindtap="loadChoices">重新查看可选对象</button>
+    <button bindtap="checkProgress">查看当前进展</button>
+  </block>
+</block>

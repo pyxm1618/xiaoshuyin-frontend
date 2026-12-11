@@ -1,0 +1,4 @@
+{
+  "component": true,
+  "usingComponents": { "formulation-panel": "./formulation-panel" }
+}

@@ -1,0 +1,49 @@
+<view wx:if="{{view.kind !== 'hidden'}}">
+  <view wx:if="{{view.kind === 'loading'}}">正在核对这一步…</view>
+  <block wx:elif="{{view.kind === 'step'}}">
+    <text wx:if="{{view.body}}" style="white-space: pre-line">{{view.body}}</text>
+    <block wx:if="{{view.stage === 'define'}}">
+      <view wx:if="{{view.maySubmit}}">你打算做的具体行动</view>
+      <textarea wx:if="{{view.maySubmit}}" value="{{text}}" maxlength="2000" bindinput="setTargetText"></textarea>
+      <view wx:elif="{{view.currentText}}">{{view.currentText}}</view>
+      <button wx:if="{{view.maySubmit}}" bindtap="saveTargetStep">确认并保存具体目标</button>
+    </block>
+    <block wx:elif="{{view.stage === 'help'}}">
+      <view wx:if="{{view.viewed}}">已有阅读记录。</view>
+      <button wx:if="{{view.maySubmit}}" bindtap="saveTargetStep">确认已阅读帮助</button>
+    </block>
+    <block wx:else>
+      <view>{{view.stage === 'feasibility' ? '目标可行性自评' : '记录这次目标进展'}}</view>
+      <view wx:if="{{view.currentText}}">当前具体目标：{{view.currentText}}</view>
+      <block wx:if="{{previousFields.length}}">
+        <view>{{view.stage === 'feasibility' ? '当前保存的可行性记录' : '当前保存的进展记录'}}</view>
+        <view wx:for="{{previousFields}}" wx:key="key">{{item.label}}：{{item.value}}</view>
+      </block>
+      <form wx:if="{{view.maySubmit}}" bindsubmit="saveTargetStep">
+        <view>填写你了解或观察到的内容。不确定时可注明，留空会记为未收集。</view>
+        <view wx:for="{{fields}}" wx:for-item="field" wx:key="key">
+          <view>{{field.label}}</view>
+          <picker wx:if="{{field.hasState}}" mode="selector" range="{{stateOptions}}" range-key="label"
+            data-field="{{field.key}}" value="{{states[field.key] || 0}}" bindchange="setFieldState">
+            <view>{{stateOptions[states[field.key] || 0].label}}</view>
+          </picker>
+          <textarea wx:if="{{!states[field.key]}}" name="{{field.key}}" maxlength="{{field.max}}"></textarea>
+        </view>
+        <block wx:if="{{view.stage === 'feedback'}}">
+          <view>是否考虑调整目标？</view>
+          <picker mode="selector" range="{{adjustOptions}}" range-key="label" value="{{adjustIndex}}" bindchange="setAdjustment">
+            <view>{{adjustOptions[adjustIndex].label}}</view>
+          </picker>
+        </block>
+        <button form-type="submit">{{view.stage === 'feasibility' ? '确认保存可行性记录' : '确认保存进展记录'}}</button>
+      </form>
+    </block>
+    <view wx:if="{{message}}">{{message}}</view>
+  </block>
+  <block wx:elif="{{view.kind === 'retry'}}">
+    <view>还没有核实这次提交。</view>
+    <button bindtap="sendTargetStep">重新核对同一次提交</button>
+  </block>
+  <view wx:elif="{{view.kind === 'content-missing'}}">暂时没有可用的正式题面或内容。</view>
+  <view wx:else>{{view.kind === 'changed' ? '目标版本有变化，请重新查看。' : '暂时无法查看这一步。'}}</view>
+</view>

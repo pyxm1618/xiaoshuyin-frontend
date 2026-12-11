@@ -1,0 +1,31 @@
+<view wx:if="{{view.kind !== 'hidden'}}" class="alliance-actions">
+  <alliance-preparation id="alliance-preparation"></alliance-preparation>
+  <alliance-selection id="alliance-selection" bindsaved="selectionSaved"></alliance-selection>
+  <button wx:if="{{view.kind === 'ready'}}" bindtap="loadActions">查看家庭联盟行动与反馈</button>
+  <view wx:elif="{{view.kind === 'loading'}}">正在读取行动与反馈…</view>
+  <block wx:elif="{{view.kind === 'unavailable'}}">
+    <view>暂时无法查看家庭联盟行动与反馈。</view>
+    <button bindtap="loadActions">重新查看</button>
+  </block>
+  <block wx:elif="{{view.kind === 'available'}}">
+    <view class="alliance-heading">家庭联盟行动与反馈</view>
+    <view wx:if="{{!view.actions.length}}">当前没有可查看的已选行动。</view>
+    <view wx:for="{{view.actions}}" wx:for-item="action" wx:key="key" class="alliance-action">
+      <view class="alliance-heading">{{action.title}}</view>
+      <view>{{action.text || '具体行动待明确。'}}</view>
+      <button data-code="{{action.code}}" data-stage="define" bindtap="openTarget">明确具体目标</button>
+      <button wx:if="{{action.code !== 'EMOTION_REGULATION_1'}}" data-code="{{action.code}}" data-stage="feasibility" bindtap="openTarget">查看可行性步骤</button>
+      <button data-code="{{action.code}}" data-stage="feedback" bindtap="openTarget">查看进度记录步骤</button>
+      <button data-code="{{action.code}}" data-stage="help" bindtap="openTarget">阅读这个目标的帮助</button>
+      <block wx:if="{{action.feedback}}">
+        <view class="alliance-heading">已记录的反馈</view>
+        <view wx:for="{{action.feedback}}" wx:key="key" class="alliance-feedback">
+          <text>{{item.label}}：</text><text>{{item.value}}</text>
+        </view>
+      </block>
+      <view wx:else>当前没有可查看的反馈记录。</view>
+    </view>
+    <button bindtap="loadActions">刷新行动与反馈</button>
+  </block>
+  <alliance-target id="alliance-target" bindsaved="refreshVisibleActions"></alliance-target>
+</view>

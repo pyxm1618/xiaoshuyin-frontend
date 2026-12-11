@@ -1,6 +1,8 @@
 {
   "pages": [
+    "pages/family-entry/index",
     "pages/bootstrap/index",
+    "pages/participation-invite/index",
     "probes/runtime/index",
     "probes/lifecycle/index",
     "probes/backend/index",

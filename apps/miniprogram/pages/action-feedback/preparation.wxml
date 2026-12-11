@@ -1,0 +1,36 @@
+<view wx:if="{{view.kind !== 'hidden'}}">
+  <block wx:if="{{view.kind !== 'loading' && view.kind !== 'retry'}}">
+    <button data-node="A3000" bindtap="openPreparation">家庭联盟原则与家长自评</button>
+    <button data-node="A3001" bindtap="openPreparation">家庭联盟沟通准备</button>
+  </block>
+  <view wx:if="{{view.kind === 'loading'}}">正在核对这一步…</view>
+  <block wx:elif="{{view.kind === 'step'}}">
+    <text style="white-space: pre-line">{{view.body}}</text>
+    <block wx:if="{{view.node === 'A3000'}}">
+      <view wx:if="{{view.latestOwn}}">最近一次你的自评 · 第 {{view.latestOwn.revision}} 版 · {{view.latestOwn.createdAt}}</view>
+      <view wx:elif="{{view.artifactIds.length}}">本案已有家长自评记录。</view>
+      <button wx:if="{{view.maySubmit && !assessing}}" bindtap="startAssessment">{{view.latestOwn ? '再做一次自评' : '填写新的自评'}}</button>
+      <block wx:if="{{view.maySubmit && assessing}}">
+        <view>家长自评 · 小树荫 V1 固定问题</view>
+        <view>可留空。自评结果不会阻断下一步。</view>
+        <view wx:for="{{questions}}" wx:for-item="question" wx:key="key">
+          <view>{{question.text}}</view>
+          <radio-group data-question="{{question.key}}" bindchange="answerQuestion">
+            <label wx:for="{{options}}" wx:key="value"><radio value="{{item.value}}" checked="{{answers[question.key] === item.value}}" />{{item.label}}</label>
+          </radio-group>
+        </view>
+        <button bindtap="savePreparation">保存这次家长自评</button>
+      </block>
+    </block>
+    <block wx:else>
+      <view wx:if="{{view.completed}}">已记录阅读确认。</view>
+      <button wx:elif="{{view.maySubmit}}" bindtap="savePreparation">确认已阅读沟通准备</button>
+    </block>
+    <view wx:if="{{message}}">{{message}}</view>
+  </block>
+  <block wx:elif="{{view.kind === 'retry'}}">
+    <view>还没有核实上一次提交。</view>
+    <button bindtap="sendPreparation">重新核对同一次提交</button>
+  </block>
+  <view wx:elif="{{view.kind !== 'ready'}}">{{view.kind === 'changed' ? '本案步骤有变化，请重新打开。' : '暂时无法查看这一步。'}}</view>
+</view>
