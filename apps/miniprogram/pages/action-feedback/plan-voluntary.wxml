@@ -2,6 +2,7 @@
   <view wx:if="{{notice}}" role="status">{{notice}}</view>
   <button wx:if="{{view.kind === 'ready'}}" bindtap="loadVoluntary">查看暂停与恢复</button>
   <view wx:elif="{{view.kind === 'loading'}}" role="status">正在核对暂停与恢复记录。</view>
+  <button wx:elif="{{view.kind === 'resume-retry'}}" bindtap="retryVoluntary">重新核对同一次恢复</button>
   <block wx:elif="{{view.kind === 'available'}}">
     <view>照护计划第 {{view.planVersion}} 版 · {{view.statusLabel}}</view>
     <view wx:for="{{view.history}}" wx:key="key">
@@ -24,7 +25,7 @@
   </block>
   <view wx:elif="{{view.kind === 'failed'}}">暂时无法读取暂停与恢复记录。</view>
   <view wx:elif="{{view.kind === 'unavailable'}}">当前没有可查看的暂停与恢复记录或操作。</view>
-  <block wx:if="{{view.kind !== 'ready' && view.kind !== 'loading' && !confirming}}">
+  <block wx:if="{{view.kind !== 'ready' && view.kind !== 'loading' && view.kind !== 'resume-retry' && !confirming}}">
     <button bindtap="loadVoluntary">重新读取暂停与恢复</button>
     <button bindtap="closeVoluntary">收起暂停与恢复</button>
   </block>

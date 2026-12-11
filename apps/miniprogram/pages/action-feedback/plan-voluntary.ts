@@ -8,6 +8,13 @@ import { currentTimezone, nextReviewAt } from './review-time';
 import { readVoluntaryReview, submitVoluntaryDecision } from './voluntary-review';
 import type { VoluntarySnapshot } from './voluntary-review';
 
+type Attempt = {
+  snapshot: Extract<VoluntarySnapshot, { kind: 'available' }>;
+  target: NonNullable<Attempt['snapshot']['projection']['target']>;
+  schedule: ReturnType<typeof nextReviewAt>;
+  key: string;
+};
+
 type Binding = {
   transport: Transport;
   context: PlanningContext;
@@ -16,6 +23,7 @@ type Binding = {
   isCurrent(): boolean;
   owner?: RequestOwner;
   snapshot?: VoluntarySnapshot;
+  pendingResume?: Attempt;
 };
 const bindings = new WeakMap<object, Binding>();
 const statuses = { ACTIVE: '已生效', PAUSED: '已暂停', SUPERSEDED: '已被替代' };
@@ -48,7 +56,7 @@ function project(snapshot: VoluntarySnapshot) {
 }
 
 Component({
-  data: { view: { kind: 'hidden' } as ReturnType<typeof project> | { kind: 'hidden' | 'ready' | 'loading' }, notice: '', ...blankChoice },
+  data: { view: { kind: 'hidden' } as ReturnType<typeof project> | { kind: 'hidden' | 'ready' | 'loading' | 'resume-retry' }, notice: '', ...blankChoice },
   methods: {
     configure(transport: Transport, context: PlanningContext, locator: CaseLocator, receipt?: DraftReceipt,
       isCurrent: () => boolean = () => true): void {
@@ -59,7 +67,7 @@ Component({
 
     async loadVoluntary(): Promise<void> {
       const binding = bindings.get(this);
-      if (!binding || !binding.isCurrent() || this.data.view.kind === 'loading') return;
+      if (!binding || !binding.isCurrent() || binding.pendingResume || this.data.view.kind === 'loading') return;
       binding.owner?.cancel();
       const owner = createRequestOwner();
       binding.owner = owner;
@@ -113,10 +121,31 @@ Component({
         this.setData({ view, notice: '暂时无法提交，请重试。' });
         return;
       }
+      await this.sendVoluntary(binding, owner, { snapshot, target, schedule, key }, false);
+    },
+
+    async retryVoluntary(): Promise<void> {
+      const binding = bindings.get(this);
+      if (!binding?.pendingResume || !binding.isCurrent() || this.data.view.kind !== 'resume-retry') return;
+      binding.owner?.cancel();
+      const owner = createRequestOwner();
+      binding.owner = owner;
+      this.setData({ view: { kind: 'loading' }, notice: '' });
+      await this.sendVoluntary(binding, owner, binding.pendingResume, true);
+    },
+
+    async sendVoluntary(binding: Binding, owner: RequestOwner, attempt: Attempt, retry: boolean): Promise<void> {
+      const { snapshot, target, schedule, key } = attempt;
       const result = await submitVoluntaryDecision(binding.transport, binding.context, binding.locator, snapshot,
-        target, schedule, key, owner.signal, binding.isCurrent);
+        target, schedule, key, owner.signal, binding.isCurrent, retry);
       if (!owner.active) return;
       if (!binding.isCurrent()) { this.clear(); return; }
+      if (result.retryResume) {
+        binding.pendingResume = attempt;
+        this.setData({ view: { kind: 'resume-retry' }, notice: result.notice, ...blankChoice });
+        return;
+      }
+      delete binding.pendingResume;
       binding.snapshot = result.snapshot;
       this.setData({ view: project(result.snapshot), notice: result.notice, ...blankChoice });
       if (result.snapshot.kind === 'available'

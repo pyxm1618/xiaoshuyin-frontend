@@ -75,13 +75,27 @@ export async function readVoluntaryReview(
 export async function submitVoluntaryDecision(
   transport: Transport, context: PlanningContext, locator: CaseLocator, displayed: Extract<VoluntarySnapshot, { kind: 'available' }>,
   target: Target, nextReview: ReviewTime | undefined, key: string, signal: TransportSignal, isCurrent: () => boolean,
-): Promise<{ snapshot: VoluntarySnapshot; notice: string; confirmedResume?: true }> {
+  retryResume = false,
+): Promise<{ snapshot: VoluntarySnapshot; notice: string; confirmedResume?: true; retryResume?: true }> {
   const exact = displayed.projection.plan;
   const before = await readVoluntaryReview(transport, context, locator, signal, exact);
   if (signal.cancelled || !isCurrent()) return { snapshot: { kind: 'unavailable' } as const, notice: '' };
-  if (before.kind !== 'available' || before.caseVersion !== displayed.caseVersion
-    || before.projection.target?.operation !== target.operation || before.projection.target.review.id !== target.review.id
-    || before.projection.target.review.version !== target.review.version) {
+  const mayRetryResume = target.operation === 'RESUME_PLAN' && !!nextReview && !context.readOnly;
+  if (retryResume && mayRetryResume && before.kind === 'failed') {
+    return { snapshot: before, notice: '暂时无法核实刚才的恢复，请重试。', retryResume: true };
+  }
+  const sameTarget = before.kind === 'available' && before.caseVersion === displayed.caseVersion
+    && before.projection.target?.operation === target.operation && before.projection.target.review.id === target.review.id
+    && before.projection.target.review.version === target.review.version;
+  // An already committed resume no longer exposes a target. Only use the
+  // exact history to authorize replay of the retained command, not its handoff.
+  const mayRecoverReceipt = retryResume && mayRetryResume && before.kind === 'available'
+    && before.caseVersion === displayed.caseVersion + 1 && before.phase === 'EXECUTION'
+    && before.projection.planStatus === 'ACTIVE' && before.projection.history.some(({ resume }) =>
+      resume?.review.id === target.review.id && resume.caseVersion === before.caseVersion
+      && resume.nextReview.timezone === nextReview.timezone
+      && Date.parse(resume.nextReview.dueAt) === Date.parse(nextReview.dueAt));
+  if (!sameTarget && !mayRecoverReceipt) {
     return { snapshot: before, notice: '计划或回顾状态已变化，请核对后再决定。' };
   }
   const body = target.operation === 'PAUSE_PLAN' ? { ...target, planVersionId: exact.id }
@@ -89,13 +103,14 @@ export async function submitVoluntaryDecision(
   if (!body) return { snapshot: before, notice: '请选择下次回顾时间。' };
   const result = await transport.request('/api/v1/cases/{id}/reviews', 'post', {
     bearerToken: context.bearerToken, signal, pathParams: { id: locator.caseId },
-    header: { 'If-Match': `"case-v${before.caseVersion}"`, 'Idempotency-Key': key }, body,
+    header: { 'If-Match': `"case-v${displayed.caseVersion}"`, 'Idempotency-Key': key }, body,
   });
   if (signal.cancelled || !isCurrent()) return { snapshot: { kind: 'unavailable' } as const, notice: '' };
   if (result.kind === 'http' && [401, 403, 404].includes(result.status)) {
     return { snapshot: { kind: 'unavailable' } as const, notice: '当前无法提交这版计划的操作。' };
   }
   const snapshot = await readVoluntaryReview(transport, context, locator, signal, exact);
+  if (signal.cancelled || !isCurrent()) return { snapshot: { kind: 'unavailable' }, notice: '' };
   if (result.kind === 'data' && 'operation' in result.data && snapshot.kind === 'available') {
     const response = result.data;
     const entry = snapshot.projection.history.find(row => row.pause.review.id === target.review.id);
@@ -103,7 +118,7 @@ export async function submitVoluntaryDecision(
     if (response.operation === target.operation && recorded?.operation === response.operation
       && response.review.id === recorded.review.id && response.caseId === locator.caseId
       && response.actorPersonId === context.personId && samePlan(response.plan, exact)
-      && response.caseVersion === before.caseVersion + 1 && recorded.caseVersion === response.caseVersion
+      && response.caseVersion === displayed.caseVersion + 1 && recorded.caseVersion === response.caseVersion
       && recorded.decidedAt === response.decidedAt && snapshot.projection.planStatus === response.planStatus
       && snapshot.phase === (response.operation === 'PAUSE_PLAN' ? 'REVIEW' : 'EXECUTION')
       && (response.operation === 'PAUSE_PLAN' || recorded.operation === 'RESUME_PLAN'
@@ -115,6 +130,10 @@ export async function submitVoluntaryDecision(
         ? { snapshot, notice: '已暂停这版计划。' }
         : { snapshot, notice: '已恢复同一版计划，并记录新的回顾时间。', confirmedResume: true };
     }
+  }
+  if (mayRetryResume && snapshot.kind !== 'unavailable'
+    && (result.kind !== 'http' || result.status >= 500)) {
+    return { snapshot, notice: '暂时无法核实刚才的恢复，请重新核对同一次提交。', retryResume: true };
   }
   return { snapshot, notice: result.kind === 'http' && result.status === 409
     ? '计划或回顾状态已变化，请核对后再决定。' : '暂时无法核实刚才的操作结果。请查看已记录的状态。' };

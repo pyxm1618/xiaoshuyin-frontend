@@ -54,7 +54,7 @@ function replay(options = {}) {
   let phase = options.phase ?? (reviews.length ? 'REVIEW' : 'EXECUTION');
   let version = options.version ?? (reviews.length ? locator.version + 1 : locator.version);
   let planStatus = options.plan?.status ?? 'ACTIVE';
-  let pause, resume;
+  let pause, resume, resumeCommand;
   const record = () => ({ ...overview, status: 'OPEN', phase, version });
   const reviewRef = { id: openReview.id, version: 2 };
   const nextVoluntaryRead = () => ({
@@ -64,10 +64,15 @@ function replay(options = {}) {
       : { operation: 'PAUSE_PLAN', review: { ...reviewRef, version: 1 } },
     history: pause ? [{ pause, resume: resume ?? null }] : [],
   });
-  function voluntaryReply(method, url, body) {
+  function voluntaryReply(method, url, body, header) {
     if (!options.voluntary || !url.pathname.endsWith('/reviews')) return;
     if (method === 'GET' && url.searchParams.get('view') === 'VOLUNTARY_PAUSE') return [200, nextVoluntaryRead()];
     if (body?.operation !== 'PAUSE_PLAN' && body?.operation !== 'RESUME_PLAN') return;
+    const command = { body, header };
+    if (body.operation === 'RESUME_PLAN' && resumeCommand) {
+      return JSON.stringify(command) === JSON.stringify(resumeCommand) ? [200, resume]
+        : [409, { code: 'PLAN_NOT_CURRENT', message: 'synthetic changed command' }];
+    }
     if (options.rejection) return [options.rejection, { code: options.rejection === 401 ? 'UNAUTHENTICATED' : 'PLAN_NOT_CURRENT', message: 'synthetic' }];
     version++;
     const saved = { operation: body.operation, caseId, caseVersion: version, plan: receipt, review: reviewRef,
@@ -81,7 +86,8 @@ function replay(options = {}) {
     planStatus = 'ACTIVE';
     resume = { ...saved, planStatus, nextReview: { ...body.nextReview, id: uid(8), revision: 2,
       dueAt: new Date(body.nextReview.dueAt).toISOString().replace(/(\.\d{3})Z$/, '$1000Z') } };
-    return [200, resume];
+    resumeCommand = command;
+    return options.loseResumeReceipt ? [500, { code: 'INTERNAL_ERROR', message: 'synthetic lost receipt' }] : [200, resume];
   }
   const store = (item = openReview) => {
     phase = item.version === 1 ? 'REVIEW' : { CONTINUE: 'EXECUTION', REASSESS: 'ASSESSMENT', ADJUST_PLAN: 'PLANNING' }[item.nextAction];
@@ -94,7 +100,7 @@ function replay(options = {}) {
       calls.push({ path: url.pathname, planVersionId: url.searchParams.get('planVersionId'), view: url.searchParams.get('view'), method: request.method,
         header: request.header, body: request.data && JSON.parse(request.data) });
       const reply = options.routes?.[request.method + ' ' + url.pathname]
-        ?? voluntaryReply(request.method, url, calls.at(-1).body) ?? (url.pathname.startsWith('/api/v1/plans/')
+        ?? voluntaryReply(request.method, url, calls.at(-1).body, request.header) ?? (url.pathname.startsWith('/api/v1/plans/')
         ? [200, { ...plan, status: planStatus, caseVersion: version, ...(reviews.length ? { reviewState: 'NEEDS_REVIEW' } : {}),
           intervention: { ...plan.intervention, caseVersion: version }, ...options.plan }]
         : request.method === 'GET' ? [200, { planVersionId: receipt.id, items: reviews }]
@@ -497,4 +503,56 @@ it.each([401, 409])('does not report success or repeat a voluntary write after a
   expect(result.notice).toBe(rejection === 401 ? '当前无法提交这版计划的操作。' : '计划或回顾状态已变化，请核对后再决定。');
   expect(result.snapshot.kind).toBe(rejection === 401 ? 'unavailable' : 'available');
   expect(calls.filter(call => call.method === 'POST')).toHaveLength(1);
+});
+
+
+it('recovers the original resume receipt and restores execution after relogin without a cached receipt', async () => {
+  const { transport, calls } = replay({ items: [openReview], voluntary: true, loseResumeReceipt: true });
+  const original = await readVoluntaryReview(transport, context, locator, signal(), receipt);
+  await submitVoluntaryDecision(transport, context, locator, original, original.projection.target,
+    undefined, key, signal(), () => true);
+
+  const { bearerToken: _old, ...subject } = context;
+  const freshSession = { ...subject, bearerToken: 'reentered-synthetic' };
+  let definition;
+  const keySource = vi.fn(({ success }) => success({ randomValues: new Uint8Array(16).buffer }));
+  vi.stubGlobal('wx', { getRandomValues: keySource });
+  vi.stubGlobal('Component', options => { definition = options; });
+  await import('../../apps/miniprogram/pages/action-feedback/plan-voluntary');
+  const mount = () => ({ ...definition.methods, data: { ...definition.data },
+    setData(fields, done) { this.data = { ...this.data, ...fields }; done?.(); } });
+  let handoff;
+  const child = { ...mount(), triggerEvent: vi.fn((_name, detail) => { handoff = parent.applyVoluntaryStatus({ detail }); }) };
+  await import('../../apps/miniprogram/pages/action-feedback/plan');
+  const execution = { configure: vi.fn(), clear: vi.fn() };
+  const parent = { ...mount(), selectComponent: id => id === '#case-voluntary-review' ? child
+    : id === '#plan-execution' ? execution : undefined };
+  parent.configure(transport, freshSession, locator);
+  const slots = await import('../../apps/miniprogram/pages/action-feedback/draft-receipt');
+  const slot = slots.bindCaregiverPlanReceipt(freshSession, locator);
+  expect(slot.receipt).toBeUndefined();
+  await child.loadVoluntary();
+  expect(child.data.view).toMatchObject({ kind: 'available', action: 'RESUME_PLAN' });
+  child.beginVoluntary();
+  child.enterVoluntaryDate({ detail: { value: '2099-01-02' } });
+  child.enterVoluntaryTime({ detail: { value: '17:00' } });
+  await child.confirmVoluntary();
+
+  expect(child.data.view.kind).toBe('resume-retry');
+  expect(child.triggerEvent).not.toHaveBeenCalled();
+  expect(execution.configure).not.toHaveBeenCalled();
+  await child.retryVoluntary();
+  await handoff;
+
+  expect(keySource).toHaveBeenCalledTimes(1);
+  const writes = calls.filter(call => call.method === 'POST' && call.body?.operation === 'RESUME_PLAN');
+  expect(writes).toHaveLength(2);
+  expect(writes[1]).toEqual(writes[0]);
+  expect(slot.receipt).toEqual(receipt);
+  expect(child.triggerEvent).toHaveBeenCalledWith('voluntarychange', expect.objectContaining({
+    plan: receipt, status: 'ACTIVE', confirmedResume: true,
+  }));
+  expect(execution.configure).toHaveBeenCalledWith(transport, freshSession,
+    { caseId, version: original.caseVersion + 2 }, expect.objectContaining({ receipt }));
+  parent.clear();
 });
