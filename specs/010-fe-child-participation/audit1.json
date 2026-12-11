@@ -2,13 +2,13 @@
   "feature": "010-fe-child-participation",
   "role": "Plan AI 2",
   "decision": "PASS",
-  "evidence": "2026-12-11，独立 Plan AI 2（Codex /root/remaining_front）复核 Plan AI 1 /root/sync_plan_review 的前端冻结提交 df5dda9d3409821587a1d853dd21224c32bd7dbc、tree 027b4a684eb4711bbd8e40555ecdf179c2a6031b 和直接父 2707d50f386cf2869757a03cfaaf0fae5127eea4。核对四份 Authority、适用的冻结体验、完整五工件、任务和路径、已发布操作与跨组件依赖。#370 正式源 0feb3d9cccf6197bcc3fa90ab3e6a4ef2db91c43 的 JSON（bf5dd15d3751d37910b9b2aba84e8b15c6ff4ef8）和类型（fd2008be7e466c1b5b503e7d4f5cb9e22ae4b402）分别从 GitHub 原始字节核对一致。同一父下独立运行三个 Spec Kit prerequisites 和认证远端治理，10 Slice 通过。三个任务组共 50 条互斥登记、33 个不同正式操作、10 项未完成任务。另在整合头 8699f97a3bf1b4cab697d0c086974456d9a57b92 以锁定 Node 26.13.0、Vitest 3.2.7 独立复跑 12 个既有邀请、绑定、参与、手机约定和普通宿主根测试文件，152 项通过。该组为合成服务和原生组件复用证据。Owner 开发与路径登记生效、当前实施候选、正式全门、独立 Audit 2、获准 HTTPS 和真实微信验收分别取证。本组 T101–T104；27 条精确路径、19 项已发布依赖。父宿主、注册路由和家长进展按现行 Owner 接线，FE-010 只接自己的现场组件和孩子壳。FE-012 持有孩子签署子组件。",
+  "evidence": "2026-12-11，独立 Plan AI 2（Codex /root/remaining_front）复核 Plan AI 1 /root/sync_plan_review 的前端冻结提交 df5dda9d3409821587a1d853dd21224c32bd7dbc、tree 027b4a684eb4711bbd8e40555ecdf179c2a6031b 和直接父 2707d50f386cf2869757a03cfaaf0fae5127eea4。核对四份 Authority、适用的冻结体验、完整五工件、任务和路径、已发布操作与跨组件依赖。#370 正式源 0feb3d9cccf6197bcc3fa90ab3e6a4ef2db91c43 的 JSON（bf5dd15d3751d37910b9b2aba84e8b15c6ff4ef8）和类型（fd2008be7e466c1b5b503e7d4f5cb9e22ae4b402）分别从 GitHub 原始字节核对一致。同一父下独立运行三个 Spec Kit prerequisites 和认证远端治理，10 Slice 通过。三个任务组共 50 条互斥登记、33 个不同正式操作、10 项未完成任务。另在整合头 8699f97a3bf1b4cab697d0c086974456d9a57b92 以锁定 Node 26.13.0、Vitest 3.2.7 独立复跑 12 个既有邀请、绑定、参与、手机约定和普通宿主根测试文件，152 项通过。该组为合成服务和原生组件复用证据。Owner 开发与路径登记生效、当前实施候选、正式全门、独立 Audit 2、获准 HTTPS 和真实微信验收分别取证。本组 T101–T104；27 条精确路径、19 项已发布依赖。父宿主、注册路由和家长进展按现行 Owner 接线，FE-010 只接自己的现场组件和孩子壳。FE-012 持有孩子签署子组件。 2026-12-11，独立 Plan AI 2（Codex /root/plan_audit）对准入候选 565714e 与实施输入 e198fce 的已有开发路径补录作定向续审。核对具体实现、两份工件准确摘要及其他冻结工件，既有合同操作、任务及验收义务保持。",
   "artifacts": {
     "spec.md": "47bca637fe595d9dcca016377c13fe5885a604130e9a037f64e3bc6b87cbfd32",
-    "plan.md": "6c75a046e15635384c9839592f85970672c266140c5694fb7e9da9ec90d3d272",
+    "plan.md": "65e5c358ffa236f6488710f190be0bb5d808cfbfd7f21205435e1be14b7be9e0",
     "checklist.md": "f0945b1ab0ed2f8a2b6e53cac0eaa966aed50b42946679e732938ba85e50ee99",
     "tasks.md": "fe6e621c7780d361c12cc11efb9d7de072580a0ad4a75a4950f3303e679263c8",
-    "analyze.md": "01e7e31438842bf49040e690114a7a58bcf737eea1c9c4c3beeb4ab14a099dff"
+    "analyze.md": "673d5f6a706fca9c3119cc1b3886f073086006aaf1f0ffc40bc33aa6ef7c92e1"
   },
   "semanticAssessment": {
     "businessSemantics": "CHANGED",

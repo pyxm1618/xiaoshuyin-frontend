@@ -21,6 +21,8 @@
 
 本轮使用上述已发布快照中的 Staff 本人读取合同。浏览器通过同文档 Account 宿主使用当前受控会话。显示 capability、GLOBAL/CASE 与必要家庭及个案标识，assignment ID 仅作列表键，parentGrantId 不呈现。401 与运营保护层 403 分开。实际宿主、字段披露、失效及环境由运营与认证负责人确认。
 
+[ALLOW] apps/operations/tests/account-session-host.test.ts
+[ALLOW] apps/operations/tests/staff-session.test.ts
 [ALLOW] apps/operations/README.md
 [ALLOW] apps/operations/account-session-host.ts
 [ALLOW] apps/operations/bun.lock
@@ -37,7 +39,7 @@
 [FORBID] apps/miniprogram/
 [FORBID] .specify/
 [FORBID] packages/generated/
-[ADMISSION] {"tasks":["T001","T002"],"paths":["apps/operations/README.md","apps/operations/account-session-host.ts","apps/operations/bun.lock","apps/operations/index.html","apps/operations/main.tsx","apps/operations/operations.tsx","apps/operations/package.json","apps/operations/staff-session.ts","apps/operations/tsconfig.json","apps/operations/vite.config.mjs","tests/fe-017/staff-session.test.mjs","tests/fe-017/account-session-host.test.mjs"],"operations":["GET /api/v1/staff/me"],"gaps":[]}
+[ADMISSION] {"tasks":["T001","T002"],"paths":["apps/operations/README.md","apps/operations/account-session-host.ts","apps/operations/bun.lock","apps/operations/index.html","apps/operations/main.tsx","apps/operations/operations.tsx","apps/operations/package.json","apps/operations/staff-session.ts","apps/operations/tsconfig.json","apps/operations/vite.config.mjs","tests/fe-017/staff-session.test.mjs","tests/fe-017/account-session-host.test.mjs","apps/operations/tests/account-session-host.test.ts","apps/operations/tests/staff-session.test.ts"],"operations":["GET /api/v1/staff/me"],"gaps":[]}
 [ADMISSION] {"tasks":["T003"],"paths":["tests/evidence/fe-017/staff-me-browser.json"],"operations":["GET /api/v1/staff/me"],"gaps":[]}
 
 ## Verification Plan

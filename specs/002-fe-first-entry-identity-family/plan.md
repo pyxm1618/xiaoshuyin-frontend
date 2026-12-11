@@ -20,6 +20,8 @@ T003 和 T004 承载建家和首次资料操作。T005 由共享接线负责人�
 
 T005 的共享宿主向 FE-009 取同版 Plan 和已获权任务，向 FE-014 取本人自行回访，向 FE-003/004 取 Scene、节点及当前问题理解，向 FE-012 取同案现有约定版本。这些是已发布的传递 GET。子件写入和决定各自循既有任务组。
 
+[ALLOW] apps/miniprogram/pages/bootstrap/index.ts
+[ALLOW] apps/miniprogram/pages/bootstrap/index.wxml
 [ALLOW] apps/miniprogram/pages/family-establishment/index.json
 [ALLOW] apps/miniprogram/pages/family-establishment/index.ts
 [ALLOW] apps/miniprogram/pages/family-establishment/index.wxml
@@ -43,7 +45,6 @@ T005 的共享宿主向 FE-009 取同版 Plan 和已获权任务，向 FE-014 �
 [ALLOW] apps/miniprogram/pages/family-entry/index.wxml
 [ALLOW] apps/miniprogram/pages/family-entry/session.ts
 [ALLOW] tests/fe-002/ordinary-entry.test.mjs
-[FORBID] apps/miniprogram/pages/bootstrap/
 [FORBID] apps/miniprogram/probes/
 [FORBID] apps/miniprogram/pages/participation/
 [FORBID] apps/miniprogram/pages/participation-invite/
@@ -51,7 +52,7 @@ T005 的共享宿主向 FE-009 取同版 Plan 和已获权任务，向 FE-014 �
 [FORBID] apps/miniprogram/transport/
 [FORBID] packages/generated/
 [FORBID] .github/
-[ADMISSION] {"tasks":["T001","T002","T005"],"paths":["apps/miniprogram/app.ts","apps/miniprogram/app.json","apps/miniprogram/configured-api.ts","apps/miniprogram/family-entry-host.ts","apps/miniprogram/pages/family-entry/index.json","apps/miniprogram/pages/family-entry/index.ts","apps/miniprogram/pages/family-entry/index.wxml","apps/miniprogram/pages/family-entry/session.ts","tests/fe-002/ordinary-entry.test.mjs","apps/miniprogram/pages/family-entry/index.wxss","tests/family-entry/lifecycle.test.mjs","tests/family-entry/fixtures.mjs"],"operations":["GET /api/v1/service-entry","POST /api/v1/auth/wechat","GET /api/v1/me","GET /api/v1/families/current","POST /api/v1/auth/logout","GET /api/v1/compliance/profile","GET /api/v1/cases","GET /api/v1/cases/{id}","GET /api/v1/cases/{id}/return-summary","GET /api/v1/cases/{id}/referrals","GET /api/v1/plans/{id}","GET /api/v1/cases/{id}/tasks","GET /api/v1/cases/{id}/followups","GET /api/v1/cases/{id}/scene","GET /api/v1/cases/{id}/scene/nodes/{nodeCode}","GET /api/v1/cases/{id}/problem-formulations/current","GET /api/v1/cases/{id}/digital-use/contract/current/versions"],"gaps":[]}
+[ADMISSION] {"tasks":["T001","T002","T005"],"paths":["apps/miniprogram/app.ts","apps/miniprogram/app.json","apps/miniprogram/configured-api.ts","apps/miniprogram/family-entry-host.ts","apps/miniprogram/pages/family-entry/index.json","apps/miniprogram/pages/family-entry/index.ts","apps/miniprogram/pages/family-entry/index.wxml","apps/miniprogram/pages/family-entry/session.ts","tests/fe-002/ordinary-entry.test.mjs","apps/miniprogram/pages/family-entry/index.wxss","tests/family-entry/lifecycle.test.mjs","tests/family-entry/fixtures.mjs","apps/miniprogram/pages/bootstrap/index.ts","apps/miniprogram/pages/bootstrap/index.wxml"],"operations":["GET /api/v1/service-entry","POST /api/v1/auth/wechat","GET /api/v1/me","GET /api/v1/families/current","POST /api/v1/auth/logout","GET /api/v1/compliance/profile","GET /api/v1/cases","GET /api/v1/cases/{id}","GET /api/v1/cases/{id}/return-summary","GET /api/v1/cases/{id}/referrals","GET /api/v1/plans/{id}","GET /api/v1/cases/{id}/tasks","GET /api/v1/cases/{id}/followups","GET /api/v1/cases/{id}/scene","GET /api/v1/cases/{id}/scene/nodes/{nodeCode}","GET /api/v1/cases/{id}/problem-formulations/current","GET /api/v1/cases/{id}/digital-use/contract/current/versions"],"gaps":[]}
 [ADMISSION] {"tasks":["T003"],"paths":["apps/miniprogram/pages/family-establishment/index.json","apps/miniprogram/pages/family-establishment/index.ts","apps/miniprogram/pages/family-establishment/index.wxml","tests/family-establishment/component.test.mjs"],"operations":["GET /api/v1/me","GET /api/v1/families/current","POST /api/v1/families"],"gaps":[]}
 [ADMISSION] {"tasks":["T004"],"paths":["apps/miniprogram/pages/child-profile/commands.ts","apps/miniprogram/pages/child-profile/index.json","apps/miniprogram/pages/child-profile/index.ts","apps/miniprogram/pages/child-profile/index.wxml","apps/miniprogram/pages/child-profile/index.wxss","apps/miniprogram/pages/child-profile/observe-name.ts","tests/child-profile/component.test.mjs"],"operations":["GET /api/v1/me","GET /api/v1/families/current","GET /api/v1/compliance/notices","GET /api/v1/consents","POST /api/v1/compliance/guardian-consents/requests","POST /api/v1/compliance/guardian-consents","POST /api/v1/families/{id}/members","PATCH /api/v1/families/{id}/members/{personId}"],"gaps":[]}
 
