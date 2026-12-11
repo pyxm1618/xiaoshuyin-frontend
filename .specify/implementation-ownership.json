@@ -118,15 +118,18 @@
     ],
     "apps/miniprogram/pages/action-feedback/plan.json": [
       "007-fe-caregiver-intervention-plan",
-      "009-fe-family-alliance-action"
+      "009-fe-family-alliance-action",
+      "013-fe-digital-use-independent-review"
     ],
     "apps/miniprogram/pages/action-feedback/plan.ts": [
       "007-fe-caregiver-intervention-plan",
-      "009-fe-family-alliance-action"
+      "009-fe-family-alliance-action",
+      "013-fe-digital-use-independent-review"
     ],
     "apps/miniprogram/pages/action-feedback/plan.wxml": [
       "007-fe-caregiver-intervention-plan",
-      "009-fe-family-alliance-action"
+      "009-fe-family-alliance-action",
+      "013-fe-digital-use-independent-review"
     ],
     "apps/miniprogram/pages/action-feedback/plan.wxss": [
       "007-fe-caregiver-intervention-plan"
@@ -786,6 +789,21 @@
     ],
     "apps/operations/tests/staff-session.test.ts": [
       "017-fe-staff-authority-operations"
+    ],
+    "apps/miniprogram/pages/action-feedback/plan-voluntary.json": [
+      "013-fe-digital-use-independent-review"
+    ],
+    "apps/miniprogram/pages/action-feedback/plan-voluntary.ts": [
+      "013-fe-digital-use-independent-review"
+    ],
+    "apps/miniprogram/pages/action-feedback/plan-voluntary.wxml": [
+      "013-fe-digital-use-independent-review"
+    ],
+    "apps/miniprogram/pages/action-feedback/review-time.ts": [
+      "013-fe-digital-use-independent-review"
+    ],
+    "apps/miniprogram/pages/action-feedback/voluntary-review.ts": [
+      "013-fe-digital-use-independent-review"
     ]
   }
 }
