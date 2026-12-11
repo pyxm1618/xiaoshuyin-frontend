@@ -3,20 +3,10 @@
   "feature": "017-fe-staff-authority-operations",
   "kind": "implementation",
   "files": {
-    "apps/operations/README.md": "70198cb966bdec9d9ed749273cbf5beb43fb5d3a850e31e91dbb2695ec0598b7",
-    "apps/operations/account-session-host.ts": "0f81b1feefe9b6e8b53eeadb358ba98243ec45ac325a69c7bf959f5977e8b9fd",
-    "apps/operations/bun.lock": "510947720c963782ba81f7f0528c4e0c068a22673c8271696d9a515fffd1e907",
-    "apps/operations/index.html": "a4a42e5ab6bb5805e304e1b09615e26cad90c84a32305b1da4a6545afab58d4d",
-    "apps/operations/main.tsx": "ec9b5a5a15f8b7ecea7c97fb286d5762d06a87cbf3c069fe70cb6dbcfec939a7",
-    "apps/operations/operations.tsx": "111ed426a65450a79953384f5e08271db733598b220fd39d39e005435f474212",
-    "apps/operations/package.json": "191241cbbef4e783b5ad17ee9043d47d1ac9e30c86512bfa1b340ea074855554",
-    "apps/operations/staff-session.ts": "a428def2bf8cb04905ebc97f2c2e14c5abcb5ffe332e5bff9908ae2f66df5da7",
-    "apps/operations/tests/account-session-host.test.ts": "ddcb0c62cb1f4e9f8754aabf7bb2d592bec99d0716461de49c2a87a1960bf483",
-    "apps/operations/tests/staff-session.test.ts": "1681c5a375571ebd620daa7a0f1f850a049e52fa74f780d9c2d1f35dd68d18a2",
-    "apps/operations/tsconfig.json": "138cec3c74afc7c6e6f2e85775bfd4102b5e1a7dc936281f9d348654875563c0",
-    "apps/operations/vite.config.mjs": "5349253d2512b78ca87577649fc79c6ffed30f285b9fa470717d72346f891302",
-    "tests/fe-017/account-session-host.test.mjs": "4b45ce69dd25669df453576b6d07be1ca9bcda04337450c0733cce1acdfdaef2",
-    "tests/fe-017/staff-session.test.mjs": "d196faa5acb13e2da0088014644e4572d92ef58f87e4848de8a6c785f027d58e",
-    "tests/evidence/fe-017/staff-me-browser.json": "05987fbda6cc47c863aabc85a6ae807f77921e7207ba1598fc7e746e2b87eda9"
+    "apps/operations/assigned-referrals.ts": "026f19417c1d74cf41a030ba8c4492f500d95c4a4617d270c1948bf9b48e6ffc",
+    "apps/operations/operations.tsx": "b36fd93037f58366c80664f459f6d7b09537d01a1ca8b9623011493caeab2355",
+    "apps/operations/staff-session.ts": "d9c0379a149ddae6820f7850bbad560ec45da1d87a2888cc321e13fab69d97c1",
+    "apps/operations/tests/assigned-referrals.test.ts": "10dc8c0a99876acc5a9691bcef7632c6e8654f43e9da101e5126268ceb5b48d8",
+    "tests/fe-017/account-session-host.test.mjs": "485b4a69b7c67ace2fa7f23b2aaf85a3fc523a4c2a8063b5c59756cdc43bf8ce"
   }
 }

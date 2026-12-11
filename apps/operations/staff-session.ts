@@ -6,6 +6,8 @@ import {
 } from '../miniprogram/transport';
 import { createRequestOwner } from '../miniprogram/transport/lifecycle';
 
+import { assignedReferralsPath, readExactAssignedReferrals, referralCaseIds, type AssignedReferralsResult } from './assigned-referrals';
+
 const staffMePath = '/api/v1/staff/me';
 type StaffMeResponse = Extract<TransportResult<typeof staffMePath, 'get'>, { kind: 'data' }>['data'];
 export type StaffAssignment = StaffMeResponse['assignments'][number];
@@ -16,6 +18,7 @@ export type StaffAssignmentsResult =
 
 export interface StaffSession {
   readAssignments(signal: TransportSignal): Promise<StaffAssignmentsResult>;
+  readAssignedReferrals(caseId: string, signal: TransportSignal): Promise<AssignedReferralsResult>;
 }
 
 export interface SessionSnapshot {
@@ -66,6 +69,20 @@ interface StaffSessionCredentials {
   readonly request?: typeof fetch;
 }
 
+export function readCurrentReferrals(
+  source: StaffSessionStore, snapshot: SessionSnapshot, caseId: string,
+  publish: (reading: AssignedReferralsResult) => void,
+): (() => void) | undefined {
+  const { session } = snapshot;
+  if (!session || source.getSnapshot() !== snapshot) return;
+  const owner = createRequestOwner();
+  const accept = (reading: AssignedReferralsResult) => {
+    if (owner.active && source.getSnapshot() === snapshot) publish(reading);
+  };
+  void session.readAssignedReferrals(caseId, owner.signal).then(accept, () => accept({ kind: 'error' }));
+  return owner.cancel;
+}
+
 /** The approved account/session host supplies the credential and its subject in memory. */
 export function createBrowserStaffSession({
   accountId,
@@ -73,32 +90,30 @@ export function createBrowserStaffSession({
   bearerToken,
   request = globalThis.fetch.bind(globalThis),
 }: StaffSessionCredentials): StaffSession {
-  return {
+  const readTransport = (recordStatus: (status: number) => void) => {
+    const platform: Platform = {
+      request({ url, method, header, success, fail }) {
+        const controller = new AbortController();
+        void request(url, {
+          method, headers: header, credentials: 'omit', redirect: 'error', cache: 'no-store',
+          signal: controller.signal,
+        }).then(async (response) => {
+          recordStatus(response.status);
+          success({
+            statusCode: response.status,
+            data: await response.text(),
+            header: Object.fromEntries(response.headers),
+          });
+        }).catch(() => fail({ errMsg: 'request:fail' }));
+        return { abort: () => controller.abort() };
+      },
+    };
+    return createTransport({ baseUrl: '', platform });
+  };
+  const session: StaffSession = {
     async readAssignments(signal) {
       let httpStatus: number | undefined;
-      const platform: Platform = {
-        request({ url, method, header, success, fail }) {
-          const controller = new AbortController();
-          void request(url, {
-            method,
-            headers: header,
-            credentials: 'omit',
-            redirect: 'error',
-            cache: 'no-store',
-            signal: controller.signal,
-          }).then(async (response) => {
-            httpStatus = response.status;
-            success({
-              statusCode: response.status,
-              data: await response.text(),
-              header: Object.fromEntries(response.headers),
-            });
-          }).catch(() => fail({ errMsg: 'request:fail' }));
-          return { abort: () => controller.abort() };
-        },
-      };
-
-      const transport = createTransport({ baseUrl: '', platform });
+      const transport = readTransport(status => { httpStatus = status; });
       const result = await transport.request(staffMePath, 'get', { bearerToken, signal });
       if (httpStatus === 401) return { kind: 'unauthenticated' };
       // The operation declares 401. A deployment access layer can also deny with 403.
@@ -114,5 +129,25 @@ export function createBrowserStaffSession({
       }
       return { kind: 'ready', assignments };
     },
+
+    async readAssignedReferrals(caseId, signal) {
+      if (signal.cancelled) return { kind: 'error' };
+      const current = await session.readAssignments(signal);
+      if (signal.cancelled) return { kind: 'error' };
+      if (current.kind !== 'ready') return { kind: current.kind };
+      if (!referralCaseIds(current.assignments).has(caseId)) return { kind: 'forbidden' };
+
+      let httpStatus: number | undefined;
+      const transport = readTransport(status => { httpStatus = status; });
+      const result = await transport.request(assignedReferralsPath, 'get', {
+        bearerToken, pathParams: { id: caseId }, signal,
+      });
+      if (signal.cancelled) return { kind: 'error' };
+      if (httpStatus === 401) return { kind: 'unauthenticated' };
+      if (httpStatus === 403 || httpStatus === 404) return { kind: 'forbidden' };
+      if (result.kind !== 'data') return { kind: 'error' };
+      return readExactAssignedReferrals(result.data, caseId);
+    },
   };
+  return session;
 }
