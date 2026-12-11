@@ -8,6 +8,8 @@
 
 ## Scope
 
+- 普通登录会话可在「我的」主动查看已约自行回访。在没有本地计划回执时，按服务端本案最小投影显示已约时间、取消或当前无法核实。采用结果前再核本人、当前家庭、唯一当前案及准确版本。换人、换案、HOLD、结案和迟到时清除已失效内容。原准确版回返仍凭当前可用回执。
+
 - 从本人计划查服务端已有的自行回访安排，准确到 Case、PlanVersion 与内容哈希。按事实分未到、已到、取消与空。到时用户可以主动回到准确仍可读的 Plan，失权和版变回到原进展。
 - 当前普通家长能辨认同家唯一 OPEN 主案时，先读案作核对，另一步明确结束本案，经已发布 `USER_WITHDREW` 写并独立复核关闭历史。无成功回执而独立回读已关闭时，只报告读到的关闭事实。
 
@@ -40,6 +42,8 @@
 
 ## Backend and Contract Dependencies
 
+后端 [#418](https://github.com/pyxm1618/xiaoshuyin/pull/418) 已正式合入 `9c467d68a0ae41eaa5b804b4af7e8b54624c9666`。按后端 Main `0936da22c0b6a08b42bef76d7ac9b20ae168c1b3` 的 `GET /api/v1/cases/{id}/followups?view=CURRENT_CONFIRMED_RETURN` 正式合同实施。用准确 PlanVersion 回访历史的既有读取继续适用。
+
 当前公共技术父 `362a42de4eda2fc16d920c867b27ad75c0332f04` 已同步后端 `af60173aefcf3540dc4f3cf3181c141ac80b74c9`。历史版本保留原证据。 [当前正式生成合同](https://github.com/pyxm1618/xiaoshuyin/blob/af60173aefcf3540dc4f3cf3181c141ac80b74c9/packages/generated/openapi.json)
 
 前端正式同步父 `01989610893a953884bb112c9c6f8300b4a92119` 对应后端主线 `af60173aefcf3540dc4f3cf3181c141ac80b74c9`。OpenAPI JSON 与生成声明 blob 分别为 `799f8bf9a63a3556fc2cc3bcf08d76845afb344b`、`f35813e7a50fc61d78254dec87754a625f2f36c1`。 [生成合同](https://github.com/pyxm1618/xiaoshuyin/blob/af60173aefcf3540dc4f3cf3181c141ac80b74c9/packages/generated/openapi.json)
@@ -58,6 +62,7 @@
 
 已有自行回访由服务端 `listCaregiverPlanFollowups` 提供。本人主动结案沿发布的 #406 命令。 [回访读取](https://github.com/pyxm1618/xiaoshuyin/blob/af60173aefcf3540dc4f3cf3181c141ac80b74c9/apps/server/api/src/routes/caregiver-action-plan.ts#L198-L215) · [正式 #406](https://github.com/pyxm1618/xiaoshuyin/pull/406)
 
+
 ## Acceptance Scenarios
 
 | 场景 | 可观察结果 |
@@ -67,6 +72,7 @@
 | 未知与回返 | 不明结果只允许原意图显式同键查回。已持合格 201 时继续只读，读取当下状态后返本案或新案。历史切主按独立确认和真实版本。 |
 | 自行回访安排 | 读准确 Plan 版本上已安排、到期或取消记录。明确点击回当版，版变或失权清理。 |
 | 主动结束当前问题 | 按真实同案可辨资料先核对，再确认。Safety 或版本变化时停步。历史读回与当次写入归因独立。 |
+| 重新登录后看回访 | 指定当前案的本人明确点击后只读。按服务时区显示时间，运行端不支持时标 UTC。取消与不可核实分别说明。仅有最小投影时不呈现计划链接。 |
 
 ## Acceptance Evidence
 

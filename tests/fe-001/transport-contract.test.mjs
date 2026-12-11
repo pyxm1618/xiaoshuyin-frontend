@@ -57,7 +57,7 @@ test('every declared response preserves the full reachable OpenAPI schema and re
     }
   }
   expect({ operationCount, jsonCount, contentlessCount }).toEqual({
-    operationCount: 83, jsonCount: 481, contentlessCount: 1,
+    operationCount: 84, jsonCount: 484, contentlessCount: 1,
   });
 });
 
@@ -396,4 +396,17 @@ describe('OpenAPI parameters, number, contains and numeric enum/const compatibil
     expect(decodeResponse('/api/v1/cases/{id}/reviews', 'post', 200, JSON.stringify({ ...review, uncertainty: ['NOT_ASSESSED', 42] }), jsonHeaders))
       .toEqual({ kind: 'invalid' });
   });
+});
+
+
+test('keeps Plan-ID follow-up history distinct from the current-return projection', () => {
+  const path = '/api/v1/cases/{id}/followups';
+  const headers = { 'Content-Type': 'application/json' };
+  const history = { planVersionId: '00000000-0000-4000-8000-000000000001', items: [] };
+  const current = { view: 'CURRENT_CONFIRMED_RETURN', state: 'UNAVAILABLE' };
+  const exactUrl = 'https://api.test.invalid/api/v1/cases/1/followups?planVersionId=00000000-0000-4000-8000-000000000001';
+  const currentUrl = 'https://api.test.invalid/api/v1/cases/1/followups?view=CURRENT_CONFIRMED_RETURN';
+  expect(decodeResponse(path, 'get', 200, history, headers, exactUrl)).toMatchObject({ kind: 'data', data: history });
+  expect(decodeResponse(path, 'get', 200, current, headers, exactUrl)).toEqual({ kind: 'invalid' });
+  expect(decodeResponse(path, 'get', 200, current, headers, currentUrl)).toMatchObject({ kind: 'data', data: current });
 });

@@ -1,8 +1,8 @@
 {
   "repository": "pyxm1618/xiaoshuyin-frontend",
   "feature": "017-fe-staff-authority-operations",
-  "base": "50414a2d0fd1ae2b5ac27bb8289ed1f71b0833c5",
-  "binding": "58e74ce35498463627b1a251ec4fc4c608968952ca619ba7b2135ecb35117808",
+  "base": "1bf20b2b58ca19359e2de6674306cf52bade05b3",
+  "binding": "e6c53a1633b9567f9724ce1b96279d6acbf5b2e62619751ae2d358553f1020f5",
   "tasks": {
     "T001": {
       "taskDigest": "fa101c5b5fccdd09f878f8c4243a8806d5bb21d74c29d9b87222484d8955feee",
@@ -38,6 +38,12 @@
         "apps/operations/tsconfig.json",
         "apps/operations/vite.config.mjs",
         "tests/fe-017/account-session-host.test.mjs"
+      ]
+    },
+    "T003": {
+      "taskDigest": "ddb1890f20bb3de25e893383ca8603069e31b21b2437a7f5ac279516e389f287",
+      "files": [
+        "tests/evidence/fe-017/staff-me-browser.json"
       ]
     }
   }

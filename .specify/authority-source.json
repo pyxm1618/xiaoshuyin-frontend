@@ -1,6 +1,6 @@
 {
   "sourceRepository": "pyxm1618/xiaoshuyin",
-  "sourceCommit": "54f622e990cd63152ea96d20bece05cc4da279c6",
+  "sourceCommit": "0936da22c0b6a08b42bef76d7ac9b20ae168c1b3",
   "files": [
     {
       "sourcePath": "Docs/V1产品需求.md",
@@ -11,9 +11,9 @@
     },
     {
       "sourcePath": "Docs/V1技术设计.md",
-      "sourceBlob": "669230cca52262ed88f9442dadd8ef8f6539077d",
+      "sourceBlob": "6e4f449bffb4aa776479b9ffbd82b9bf493113a2",
       "destinationPath": "Docs/V1技术设计.md",
-      "sha256": "ac12004f9dbecb8911b0d300532eb5d7baa27ec744e750e8d67e04551afa9551",
+      "sha256": "330208a0d9106225c6a0e18b11409cd13f7361789ac201115fdc18982769141e",
       "classification": "upstream-authority"
     },
     {

@@ -1,7 +1,7 @@
 import type { operations, paths } from '../../../packages/generated/openapi';
 import { createRequestOwner, runOwnedRequest } from './lifecycle';
 import type { CancellationSignal } from './lifecycle';
-import { decodeResponse } from './response-contract';
+import { decodeResponse, followupsPath } from './response-contract';
 import { operationResponses } from './contract-statuses';
 
 type OperationMethods<Path extends keyof paths> = {
@@ -100,7 +100,17 @@ export type TransportResult<Path extends keyof paths, Method extends OperationMe
   | { kind: 'cancelled' }
   | { kind: 'invalid' };
 
+type FollowupsResult = TransportResult<typeof followupsPath, 'get'>;
+type FollowupHistoryOptions = RequestOptions<typeof followupsPath, 'get'> & {
+  query: { planVersionId: string; view?: never };
+};
+type FollowupHistoryResult = Exclude<FollowupsResult, { kind: 'data' }> | {
+  kind: 'data'; status: 200; data: Extract<Extract<FollowupsResult, { kind: 'data' }>['data'], { planVersionId: string; items: unknown[] }>;
+  error: undefined;
+};
+
 export interface Transport {
+  request(path: typeof followupsPath, method: 'get', options: FollowupHistoryOptions): Promise<FollowupHistoryResult>;
   request<Path extends keyof paths, Method extends OperationMethods<Path>>(
     ...call: RequestCall<Path, Method>
   ): Promise<TransportResult<Path, Method>>;
@@ -265,7 +275,7 @@ function dispatch(
       task = platform.request({
         ...init,
         success: ({ statusCode, data, header }) => {
-          settle(() => decodeResponse(path, method, statusCode, data, header));
+          settle(() => decodeResponse(path, method, statusCode, data, header, init.url));
         },
         fail: ({ errMsg }) => {
           settle(() => classifyFailure(errMsg));
@@ -284,46 +294,44 @@ export function createTransport(config: TransportConfig): Transport {
   const baseUrl = config.baseUrl.replace(/\/+$/, '');
   const platform = config.platform ?? wechatPlatform;
 
-  return {
-    async request<Path extends keyof paths, Method extends OperationMethods<Path>>(
-      ...call: RequestCall<Path, Method>
-    ): Promise<TransportResult<Path, Method>> {
-      const [path, method, options] = call;
-      const runtime = options as RuntimeOptions | undefined;
-      const external = runtime?.signal;
-      if (external?.cancelled) return { kind: 'cancelled' };
-      if (operationResponses[path]?.[String(method)] === undefined) return { kind: 'invalid' };
+  function request(path: typeof followupsPath, method: 'get', options: FollowupHistoryOptions): Promise<FollowupHistoryResult>;
+  function request<Path extends keyof paths, Method extends OperationMethods<Path>>(
+    ...call: RequestCall<Path, Method>
+  ): Promise<TransportResult<Path, Method>>;
+  async function request(path: string, method: string, runtime?: RuntimeOptions): Promise<DispatchResult> {
+    const external = runtime?.signal;
+    if (external?.cancelled) return { kind: 'cancelled' };
+    if (operationResponses[path]?.[method] === undefined) return { kind: 'invalid' };
 
-      const timeoutMs = runtime?.timeoutMs ?? DEFAULT_TIMEOUT_MS;
-      if (!Number.isInteger(timeoutMs) || timeoutMs <= 0 || timeoutMs > 2_147_483_647) return { kind: 'invalid' };
+    const timeoutMs = runtime?.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+    if (!Number.isInteger(timeoutMs) || timeoutMs <= 0 || timeoutMs > 2_147_483_647) return { kind: 'invalid' };
 
-      let init: ReturnType<typeof buildInit>;
-      try {
-        const resolvedPath = resolvePath(path, runtime?.pathParams);
-        if (resolvedPath === undefined) return { kind: 'invalid' };
-        init = buildInit(baseUrl, resolvedPath, String(method), timeoutMs, runtime);
-      } catch {
-        return { kind: 'invalid' };
-      }
+    let init: ReturnType<typeof buildInit>;
+    try {
+      const resolvedPath = resolvePath(path, runtime?.pathParams);
+      if (resolvedPath === undefined) return { kind: 'invalid' };
+      init = buildInit(baseUrl, resolvedPath, method, timeoutMs, runtime);
+    } catch {
+      return { kind: 'invalid' };
+    }
 
-      const owner = createRequestOwner();
-      const unsubscribeExternal = external?.subscribe((cancelled) => {
-        if (cancelled) owner.cancel();
+    const owner = createRequestOwner();
+    const unsubscribeExternal = external?.subscribe((cancelled) => {
+      if (cancelled) owner.cancel();
+    });
+    if (external?.cancelled) owner.cancel();
+
+    try {
+      const result = await runOwnedRequest({
+        owner,
+        timeoutMs,
+        execute: (signal) => dispatch(platform, init, signal, path, method),
       });
-      if (external?.cancelled) owner.cancel();
+      return result;
+    } finally {
+      unsubscribeExternal?.();
+    }
+  }
 
-      try {
-        const result = await runOwnedRequest({
-          owner,
-          timeoutMs,
-          execute: (signal) => dispatch(platform, init, signal, path, String(method)),
-        });
-        // The decoder checks the selected operation, status, media type and generated schema
-        // before letting a body reach this type boundary.
-        return result as TransportResult<Path, Method>;
-      } finally {
-        unsubscribeExternal?.();
-      }
-    },
-  };
+  return { request };
 }

@@ -1,0 +1,71 @@
+{
+  "type": "manual",
+  "result": "PASS",
+  "reference": "Owner 在本交付对话批准本机隔离 HTTPS 环境、既有测试认证、纯测试数据以及冻结规格中的本人披露范围；Chrome 浏览器通过现有 Account 会话交接模块操作。",
+  "base": "1bf20b2b58ca19359e2de6674306cf52bade05b3",
+  "candidateFiles": {
+    "apps/operations/README.md": "70198cb966bdec9d9ed749273cbf5beb43fb5d3a850e31e91dbb2695ec0598b7",
+    "apps/operations/account-session-host.ts": "0f81b1feefe9b6e8b53eeadb358ba98243ec45ac325a69c7bf959f5977e8b9fd",
+    "apps/operations/bun.lock": "510947720c963782ba81f7f0528c4e0c068a22673c8271696d9a515fffd1e907",
+    "apps/operations/index.html": "a4a42e5ab6bb5805e304e1b09615e26cad90c84a32305b1da4a6545afab58d4d",
+    "apps/operations/main.tsx": "ec9b5a5a15f8b7ecea7c97fb286d5762d06a87cbf3c069fe70cb6dbcfec939a7",
+    "apps/operations/operations.tsx": "111ed426a65450a79953384f5e08271db733598b220fd39d39e005435f474212",
+    "apps/operations/package.json": "191241cbbef4e783b5ad17ee9043d47d1ac9e30c86512bfa1b340ea074855554",
+    "apps/operations/staff-session.ts": "a428def2bf8cb04905ebc97f2c2e14c5abcb5ffe332e5bff9908ae2f66df5da7",
+    "apps/operations/tests/account-session-host.test.ts": "ddcb0c62cb1f4e9f8754aabf7bb2d592bec99d0716461de49c2a87a1960bf483",
+    "apps/operations/tests/staff-session.test.ts": "1681c5a375571ebd620daa7a0f1f850a049e52fa74f780d9c2d1f35dd68d18a2",
+    "apps/operations/tsconfig.json": "138cec3c74afc7c6e6f2e85775bfd4102b5e1a7dc936281f9d348654875563c0",
+    "apps/operations/vite.config.mjs": "5349253d2512b78ca87577649fc79c6ffed30f285b9fa470717d72346f891302",
+    "tests/fe-017/account-session-host.test.mjs": "4b45ce69dd25669df453576b6d07be1ca9bcda04337450c0733cce1acdfdaef2",
+    "tests/fe-017/staff-session.test.mjs": "d196faa5acb13e2da0088014644e4572d92ef58f87e4848de8a6c785f027d58e"
+  },
+  "design": [
+    {
+      "unit": "V1-PRODUCT",
+      "selector": "V1-C34",
+      "sha256": "8b96c28bbf109d763aadfec5f235754e147dee6ac1cb5e29144f038db5a998cf"
+    }
+  ],
+  "observedAt": "2026-12-11T12:44:13.114Z",
+  "environment": "https://localhost:8443, Google Chrome 158.0.8127.108 (浏览器仅放行本次证书的 SPKI)，Stage A Fastify 0936da22c0b6a08b42bef76d7ac9b20ae168c1b3，隔离 PostgreSQL 18 和已迁移数据库，既有测试 WeChat provider 签发服务端会话。无生产数据及权限。",
+  "operations": [
+    {
+      "action": "无会话直接访问",
+      "expected": "不发送 Staff API 请求",
+      "actual": "Chrome 显示尚未进入，网络观察为零业务请求。"
+    },
+    {
+      "action": "用项目现有 Account 宿主交接 Staff A 和 Staff B 的试验会话",
+      "expected": "只显示当前本人有效分派",
+      "actual": "A 显示本人试验个案；切到 B 后仅显示 B 的安全分派，A 的个案消失。"
+    },
+    {
+      "action": "暂存 A 的真实 200 响应，切到 B 并释放响应",
+      "expected": "旧响应不得覆盖当前主体",
+      "actual": "B 的分派已显示，释放 A 的真实 200 后 B 保持可见，A 的标识未重新出现。"
+    },
+    {
+      "action": "普通试验账户及仅有过期分派的试验账户依次进入",
+      "expected": "分别显示真实授权空态",
+      "actual": "均显示当前没有有效分派，A 的个案始终未出现。"
+    },
+    {
+      "action": "交接不可用会话；然后用有效会话触发一次受控连接失败并重试",
+      "expected": "区分会话失效和连接失败；重试读回",
+      "actual": "后端真实 401 显示会话已失效；Chrome 单次连接中断显示读取失败，恢复后重新读取成功。"
+    },
+    {
+      "action": "键盘访问导航、重新读取及退出",
+      "expected": "焦点可达，刷新和退出按键有效",
+      "actual": "Tab 到导航链接；Enter 触发真实 GET 200 及退出，返回尚未进入。"
+    },
+    {
+      "action": "检查网络和存储",
+      "expected": "业务流量只读，会话不会持久化",
+      "actual": "业务请求仅 GET /api/v1/staff/me，退出后 localStorage 和 sessionStorage 为空。"
+    }
+  ],
+  "artifacts": [],
+  "defects": [],
+  "unverified": []
+}

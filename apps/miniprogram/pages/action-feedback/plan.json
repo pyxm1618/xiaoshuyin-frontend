@@ -3,6 +3,7 @@
   "usingComponents": {
     "plan-followups": "/pages/plan-followups/index",
     "plan-execution": "./execution",
-    "plan-review": "./plan-review-panel"
+    "plan-review": "./plan-review-panel",
+    "voluntary-review": "./plan-voluntary"
   }
 }

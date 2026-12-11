@@ -61,11 +61,11 @@
     <button wx:if="{{myFollowups === 'closed'}}" bindtap="openMyFollowups">回访与提醒</button>
     <block wx:else>
       <view class="family-copy">回访与提醒</view>
-      <view wx:if="{{myFollowups === 'loading'}}" class="family-copy">正在核对当前照护计划。</view>
-      <view wx:elif="{{myFollowups === 'unavailable'}}" class="family-copy">暂时无法取得可查看计划的回访安排。仍可从进展查看当前问题。</view>
+      <view wx:if="{{myFollowups === 'loading'}}" class="family-copy">正在核对当前问题和回访安排。</view>
+      <view wx:elif="{{myFollowups === 'unavailable'}}" class="family-copy">暂时无法取得当前问题的回访安排。仍可从进展查看当前问题。</view>
       <block wx:else>
         <plan-followups id="my-followups" bind:opendueplan="openMyFollowupPlan"></plan-followups>
-        <button bindtap="openMyFollowupPlan">查看这版照护计划</button>
+        <button wx:if="{{myFollowupPlanAvailable}}" bindtap="openMyFollowupPlan">查看这版照护计划</button>
       </block>
       <button bindtap="clearMyFollowups">返回我的</button>
     </block>

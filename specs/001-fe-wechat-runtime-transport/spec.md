@@ -406,3 +406,9 @@ FR-001–FR-007、AC-01–AC-09、Plan、Checklist、全部任务定义／完成
 ### 2026-12-11 Case 复盘合同差量
 
 后端 Main `d216e1274f7db7a58cced6a927a46360928c6ae6` 扩展既有 Case 复盘读写合同。共享 Transport 对正式原件再生索引，继续覆盖 83 个操作、481 个 JSON 响应及 1 个无正文响应。原冻结要求、任务及验收约束继续适用。暂停与恢复的前端功能依独立工作线准入。
+
+### 2026-12-11 正式回访与本人参与标识合同同步
+
+后端 Main `0936da22c0b6a08b42bef76d7ac9b20ae168c1b3` 的正式合同与 V1 技术设计同源。#418 的 `GET /api/v1/cases/{id}/followups` 保留按 `planVersionId` 读取的精确历史，新增与其互斥的 `view=CURRENT_CONFIRMED_RETURN`。#424 的 `GET /api/v1/participations/self/active` 只读本人当前获准的参与标识，成功响应标明 `private, no-store`。Transport 继续从正式生成件派生索引，覆盖 84 个操作、484 个 JSON 响应与 1 个无正文响应。原冻结要求、任务、授权与验收仍适用。新增前端业务按独立工作线准入。
+
+按 Plan ID 读取的既有 Transport 调用在生成解码后仅接受对应的精确历史分支，保持现行应用类型兼容。当前回访通过正式 opt-in 查询，生成的通用响应仍保留两分支。

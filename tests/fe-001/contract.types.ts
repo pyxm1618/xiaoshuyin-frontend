@@ -123,3 +123,22 @@ void positiveContract;
 void negativeContract;
 void (null as unknown as MeDataIsSchema);
 void (null as unknown as MeOperationIsGetMe);
+
+async function followupResponseOptions(): Promise<void> {
+  const path = '/api/v1/cases/{id}/followups';
+  const pathParams = { id: 'synthetic-case' };
+  const history = await transport.request(path, 'get', { pathParams, query: { planVersionId: 'synthetic-plan' } });
+  if (history.kind === 'data') {
+    const base: components['schemas']['CaregiverExecutionFollowupCollection'] = history.data;
+    void base;
+    // @ts-expect-error a Plan ID selects exact history, not a current-return projection
+    void history.data.view;
+  }
+
+  const current = await transport.request(path, 'get', { pathParams, query: { view: 'CURRENT_CONFIRMED_RETURN' } });
+  if (current.kind === 'data' && 'view' in current.data) {
+    const view: 'CURRENT_CONFIRMED_RETURN' = current.data.view;
+    void view;
+  }
+}
+void followupResponseOptions;
