@@ -1,0 +1,163 @@
+import { projectAssessmentPrompt, projectInitialFacts, projectSummaryPrompt } from '../assessment-response/prompt';
+import type { AssessmentPrompt } from '../assessment-response/prompt';
+import type { operations } from '../../../../packages/generated/openapi';
+import type { Transport, TransportSignal } from '../../transport/index';
+import type { AuthorisedReadContext, CaseLocator } from '../family-entry/journey';
+
+type Scene = operations['getDigitalUseScene']['responses'][200]['content']['application/json'];
+type NodeDetail = operations['getDigitalUseSceneNode']['responses'][200]['content']['application/json'];
+type SceneNode = Scene['nodes'][number];
+type Recovery = NonNullable<Scene['recovery']>;
+type Requirement = Recovery['missingRequirements'][number];
+
+const familyLabels: Record<Requirement['evidenceFamily'], string> = {
+  EMOTION: '情绪',
+  FAMILY_RELATIONSHIP: '家庭关系',
+  SLEEP: '睡眠',
+  STUDY_OR_NECESSARY_AFFAIRS: '学习或必要事务',
+  REAL_WORLD_ACTIVITY_DISPLACEMENT: '日常线下活动',
+  OTHER_APPROVED: '其他评估资料',
+};
+const stateLabels: Record<Requirement['missingState'], string> = {
+  NO_RECORD: '没有记录',
+  UNKNOWN: '情况不清楚',
+  NOT_COLLECTED: '尚未收集',
+  DECLINED: '此前选择不提供',
+  NOT_APPLICABLE: '标记为不适用',
+};
+const correctionLabels: Record<Recovery['correctionTargetNodeCode'], string> = {
+  A1001: '数字设备使用情况',
+  '01002': '情绪相关情况',
+  '01003': '家庭关系相关情况',
+};
+
+export type RecoveryView = {
+  kind: 'assessment-recovery';
+  requirements: { evidenceCode: string; family: string; state: string }[];
+  correctionLabel: string;
+  canOpen: boolean;
+  opening: 'ready' | 'unreachable' | 'retry' | 'available' | 'unavailable-content';
+  body: string | null;
+};
+
+export type Assessment =
+  | { kind: 'assessment'; body: string | null; prompt?: AssessmentPrompt; stopMessage?: string }
+  | (RecoveryView & { correction?: string })
+  | { kind: 'unknown' }
+  | { kind: 'session-unavailable' };
+
+const unknown = { kind: 'unknown' } as const;
+const sessionUnavailable = { kind: 'session-unavailable' } as const;
+
+function isReachable(scene: Pick<Scene, 'reachableNodes'>, selected: SceneNode): boolean {
+  return scene.reachableNodes.some(node =>
+    node.nodeCode === selected.nodeCode && node.sourceNodeCode === selected.sourceNodeCode);
+}
+
+function recoverySnapshot(recovery: Recovery | null) {
+  return recovery && [
+    recovery.reasonCode, recovery.correctionTargetNodeCode,
+    recovery.missingRequirements.map(item =>
+      [item.evidenceCode, item.evidenceFamily, item.missingState, item.nodeCode, item.reasonCode]),
+  ];
+}
+
+function approvedNodeBody(content: NodeDetail['content']): string | null {
+  return content.availability === 'AVAILABLE' && content.authorityKind === 'PRODUCT_FROZEN'
+    && content.provenance?.contentVersion === content.contentVersion && content.missing.length === 0
+    ? content.body
+    : null;
+}
+
+export async function readAssessmentScene(
+  transport: Transport,
+  context: AuthorisedReadContext,
+  current: CaseLocator,
+  signal?: TransportSignal,
+  correction?: string,
+): Promise<Assessment> {
+  const options = { bearerToken: context.bearerToken, ...(signal ? { signal } : {}) };
+  const sceneResult = await transport.request('/api/v1/cases/{id}/scene', 'get', {
+    ...options, pathParams: { id: current.caseId },
+  });
+  if (sceneResult.kind === 'http' && sceneResult.status === 401) return sessionUnavailable;
+  if (sceneResult.kind !== 'data' || sceneResult.status !== 200) return unknown;
+  const scene = sceneResult.data;
+  if (scene.caseId !== current.caseId || scene.caseVersion !== current.version) return unknown;
+
+  const recovery = scene.recovery;
+  const recoveryBasis = JSON.stringify(recoverySnapshot(recovery));
+  const selected = recovery
+    ? scene.nodes.find(node => node.nodeCode === recovery.correctionTargetNodeCode)
+    : scene.currentNode;
+  let recoveryView: (RecoveryView & { correction?: string }) | undefined;
+
+  if (recovery) {
+    if (!recovery.missingRequirements.length) return unknown;
+    const reachable = selected && isReachable(scene, selected);
+    const latestCorrection = reachable && JSON.stringify([
+      scene.targetPersonId, scene.targetSelectionRevision, scene.scenePackageVersion, recoveryBasis,
+      selected.nodeCode, selected.sourceNodeCode, selected.status, selected.revision,
+    ]);
+    recoveryView = {
+      kind: 'assessment-recovery',
+      requirements: recovery.missingRequirements.map(item => ({
+        evidenceCode: item.evidenceCode, family: familyLabels[item.evidenceFamily], state: stateLabels[item.missingState],
+      })),
+      correctionLabel: correctionLabels[recovery.correctionTargetNodeCode],
+      canOpen: Boolean(latestCorrection),
+      opening: latestCorrection ? 'ready' : 'unreachable',
+      body: null,
+      ...(latestCorrection ? { correction: latestCorrection } : {}),
+    };
+    if (!correction || correction !== latestCorrection) return recoveryView;
+  } else if (correction || !selected || !['AVAILABLE', 'IN_PROGRESS'].includes(selected.status)
+    || !isReachable(scene, selected)) {
+    return unknown;
+  }
+
+  if (!selected) return unknown;
+  const detail = await transport.request('/api/v1/cases/{id}/scene/nodes/{nodeCode}', 'get', {
+    ...options, pathParams: { id: current.caseId, nodeCode: selected.nodeCode },
+  });
+  if (detail.kind === 'http' && detail.status === 401) return sessionUnavailable;
+  if (recoveryView && (detail.kind === 'network' || detail.kind === 'timeout'
+    || (detail.kind === 'http' && detail.status >= 500))) return { ...recoveryView, opening: 'retry' };
+  if (detail.kind !== 'data' || detail.status !== 200) return unknown;
+  const { node, content } = detail.data;
+  if (detail.data.caseId !== current.caseId || detail.data.caseVersion !== current.version
+    || detail.data.targetPersonId !== scene.targetPersonId
+    || detail.data.targetSelectionRevision !== scene.targetSelectionRevision
+    || detail.data.sceneCode !== scene.sceneCode || detail.data.scenePackageVersion !== scene.scenePackageVersion
+    || JSON.stringify(recoverySnapshot(detail.data.recovery)) !== recoveryBasis
+    || node.nodeCode !== selected.nodeCode || node.sourceNodeCode !== selected.sourceNodeCode
+    || node.revision !== selected.revision || node.status !== selected.status || content.nodeCode !== node.nodeCode
+    || !isReachable(detail.data, selected)) return unknown;
+
+  const body = approvedNodeBody(content);
+  const correctionPrompt = recoveryView && selected.nodeCode === 'A1001' ? projectInitialFacts(detail.data, true) : undefined;
+  if (correctionPrompt) return { kind: 'assessment', body, prompt: correctionPrompt };
+  let prompt = recoveryView ? undefined : projectAssessmentPrompt(detail.data);
+  if (!recoveryView && selected.nodeCode === 'A2010') {
+    const summaryPrompt = projectSummaryPrompt(detail.data, scene);
+    if (summaryPrompt) {
+      const formulation = await transport.request('/api/v1/cases/{id}/problem-formulations/current', 'get', {
+        ...options, pathParams: { id: current.caseId },
+      });
+      if (formulation.kind === 'http' && formulation.status === 401) return sessionUnavailable;
+      if (formulation.kind === 'data' && formulation.data.caseVersion === current.version
+        && formulation.data.current?.caseId === current.caseId && formulation.data.current.status === 'CONFIRMED'
+        && formulation.data.current.reviewState === 'CURRENT') prompt = summaryPrompt;
+    }
+  }
+  const noProfessionalContent = content.availability === 'UNAVAILABLE'
+    && content.missing.some(item => item.contentKind === 'PROFESSIONAL_APPROVED_CONTENT');
+  const stopMessage = noProfessionalContent && selected.nodeCode === '01000' ? '当前没有已批准并可用的补充测评内容。'
+    : noProfessionalContent && (selected.nodeCode === '01002' || selected.nodeCode === '01003') ? '当前暂无可展示的评估题。'
+      : content.availability === 'UNAVAILABLE' && selected.nodeCode === 'A1000' ? '当前没有可展示的手机使用建议。'
+        : undefined;
+  return recoveryView
+    ? { ...recoveryView, opening: body ? 'available' : 'unavailable-content', body }
+    : { kind: 'assessment', body: prompt?.kind === 'interview' ? null : body, ...(prompt ? { prompt } : {}),
+      ...(stopMessage ? { stopMessage } : {}) };
+}

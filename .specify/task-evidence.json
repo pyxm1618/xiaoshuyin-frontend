@@ -1,7 +1,7 @@
 {
   "repository": "pyxm1618/xiaoshuyin-frontend",
   "feature": "017-fe-staff-authority-operations",
-  "base": "276de658f379fe0e1f06bb4f113bc22f56a1ab5f",
+  "base": "50414a2d0fd1ae2b5ac27bb8289ed1f71b0833c5",
   "binding": "58e74ce35498463627b1a251ec4fc4c608968952ca619ba7b2135ecb35117808",
   "tasks": {
     "T001": {

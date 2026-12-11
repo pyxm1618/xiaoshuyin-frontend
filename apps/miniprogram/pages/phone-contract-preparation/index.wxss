@@ -1,0 +1,9 @@
+.contract-preparation {
+  margin: 32rpx 0;
+  line-height: 1.6;
+}
+
+.contract-preparation-text {
+  display: block;
+  white-space: pre-line;
+}

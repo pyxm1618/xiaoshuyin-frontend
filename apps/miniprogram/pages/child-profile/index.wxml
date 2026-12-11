@@ -1,0 +1,85 @@
+<view wx:if="{{stage !== 'hidden'}}" class="child-profile">
+  <button wx:if="{{stage === 'closed'}}" bindtap="openProfile">建立孩子档案</button>
+  <block wx:else>
+    <text class="child-profile-heading">建立孩子档案</text>
+    <text wx:if="{{stage === 'loading'}}">正在核实当前家庭或正式告知。</text>
+    <text wx:if="{{stage === 'submitting'}}">正在提交，请稍候。</text>
+
+    <block wx:if="{{stage === 'unavailable'}}">
+      <text>暂时无法确认当前账号可为此家庭建档。</text>
+      <button bindtap="openProfile">重新核实权限</button>
+    </block>
+
+    <text wx:if="{{stage === 'forbidden'}}">服务端拒绝了本次建档，已停止提交。</text>
+
+    <block wx:if="{{stage === 'resume-consent'}}">
+      <text>上次为一位不满 14 周岁的孩子办理监护同意，孩子档案尚未提交。请确认这次为哪一位孩子办理。</text>
+      <button bindtap="resumeConsent">继续为刚才那位孩子办理</button>
+      <button bindtap="startSeparateConsent">为另一位不满 14 周岁的孩子重新办理</button>
+    </block>
+
+    <block wx:if="{{stage === 'choose'}}">
+      <text>请选择你能确认的年龄段。孩子档案只记录年龄段和资料来源。</text>
+      <button data-band="UNDER_14" bindtap="chooseAge">不满 14 周岁</button>
+      <button data-band="MINOR_14_17" bindtap="chooseAge">14 至 17 周岁</button>
+    </block>
+
+    <block wx:if="{{stage === 'teen' || (stage === 'notice' && notice)}}">
+      <checkbox-group bindchange="confirmObservation">
+        <label><checkbox value="observed" checked="{{observed}}" />我是这次要建档的孩子的监护人，年龄段来自我的观察。</label>
+      </checkbox-group>
+      <button wx:if="{{stage === 'teen'}}" disabled="{{!observed}}" bindtap="createProfile">确认建立档案</button>
+    </block>
+
+    <block wx:if="{{stage === 'notice'}}">
+      <block wx:if="{{notice}}">
+        <text>{{notice.title}} · {{notice.version}}</text>
+        <text class="child-profile-notice" user-select>{{notice.body}}</text>
+        <checkbox-group bindchange="confirmAcceptance">
+          <label><checkbox value="accepted" checked="{{accepted}}" />{{notice.acceptanceText}}</label>
+        </checkbox-group>
+        <button disabled="{{!observed || !accepted}}" bindtap="grantConsent">确认本人同意</button>
+      </block>
+      <button wx:else data-band="UNDER_14" bindtap="chooseAge">重新读取告知</button>
+    </block>
+
+    <block wx:if="{{stage === 'consented'}}">
+      <text>服务端确认本次监护同意已成立。可为当前孩子建立最小档案。</text>
+      <button bindtap="createProfile">确认建立档案</button>
+    </block>
+
+    <block wx:if="{{stage === 'pending'}}">
+      <text wx:if="{{!feedback}}">这笔建档结果待核实。</text>
+      <button bindtap="createProfile">使用原申请核实结果</button>
+    </block>
+
+    <block wx:if="{{stage === 'created'}}">
+      <text>服务端已回执，孩子档案已建立。</text>
+      <block wx:if="{{ageBand === 'UNDER_14'}}">
+        <text wx:if="{{consentReadback}}">已核对本次档案绑定的监护同意。</text>
+        <text wx:else>暂时无法回读本次档案绑定的监护同意。</text>
+        <text>评估、个案或 AI 互动如需处理孩子资料，需要各用途适用的授权。</text>
+      </block>
+      <block wx:if="{{canEditChildName}}">
+        <text wx:if="{{observedName}}">本次已记录监护人观察的称呼：{{observedName}}</text>
+        <button wx:if="{{nameStage === 'closed' || nameStage === 'recorded'}}" bindtap="openChildName">{{observedName ? '更新称呼' : '填写称呼'}}</button>
+        <block wx:if="{{nameStage === 'editing'}}">
+          <text>给刚刚建档的这位孩子填写称呼。保存会更新档案里的监护人观察称呼，并记录由你提供。</text>
+          <input maxlength="{{observedNameLimit}}" value="{{draftName}}" bindinput="editChildName" placeholder="输入监护人观察到的称呼" />
+          <button bindtap="saveChildName" disabled="{{!draftName}}">保存这个称呼</button>
+          <button bindtap="closeChildName">取消填写</button>
+        </block>
+        <text wx:if="{{nameStage === 'saving'}}">正在保存称呼。</text>
+        <block wx:if="{{nameStage === 'unknown'}}">
+          <text>暂时无法确认称呼是否已记录。</text>
+          <button bindtap="saveChildName">核实这次提交</button>
+        </block>
+      </block>
+      <text wx:if="{{nameStage === 'unavailable'}}">这次称呼暂时无法保存。</text>
+      <button bindtap="startAnother" disabled="{{nameStage === 'saving'}}">为另一位孩子建档</button>
+    </block>
+
+    <text wx:if="{{feedback}}">{{feedback}}</text>
+    <button wx:if="{{stage !== 'submitting'}}" bindtap="closeProfile">返回家庭资料</button>
+  </block>
+</view>

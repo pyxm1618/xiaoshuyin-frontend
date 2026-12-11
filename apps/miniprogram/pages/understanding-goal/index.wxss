@@ -1,0 +1,3 @@
+.goal-value {
+  white-space: pre-wrap;
+}

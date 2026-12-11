@@ -1,3 +1,5 @@
+import { createFamilyEntryHost } from './family-entry-host';
+
 App({
-  onLaunch(): void {},
+  ...createFamilyEntryHost(),
 });

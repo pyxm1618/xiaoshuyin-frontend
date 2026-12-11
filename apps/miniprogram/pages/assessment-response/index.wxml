@@ -1,0 +1,78 @@
+<block wx:if="{{view.kind === 'question'}}">
+  <view wx:if="{{view.question}}">{{view.question}}</view>
+  <button wx:for="{{view.options}}" wx:key="*this" data-index="{{index}}" bindtap="choose">
+    {{view.selected === index ? '已选：' : ''}}{{item}}
+  </button>
+  <view wx:if="{{view.notice}}" role="status">{{view.notice}}</view>
+  <button disabled="{{view.selected < 0}}" bindtap="submit">{{view.explicitIntent ? '确认这个选择' : '确认提交所选回答'}}</button>
+</block>
+<block wx:elif="{{view.kind === 'interview' || view.kind === 'facts'}}">
+  <block wx:if="{{view.kind === 'facts'}}">
+    <view wx:if="{{view.recoveryCorrection}}">补充孩子的数字设备使用情况。</view>
+    <view wx:if="{{view.concern}}">你刚才写下的关切：{{view.concern}}</view>
+    <view wx:if="{{view.purpose}}">你刚才写下想弄清楚的事：{{view.purpose}}</view>
+    <view>接下来会请你填写孩子使用设备的情况，以及你观察到的日常影响。</view>
+    <view>孩子使用哪些数字设备？</view>
+    <checkbox-group bindchange="setDevices">
+      <label wx:for="{{view.deviceOptions}}" wx:key="value"><checkbox value="{{item.value}}" checked="{{item.selected}}"/>{{item.label}}</label>
+    </checkbox-group>
+    <input type="number" value="{{view.age}}" bindinput="setAge" placeholder="你了解的孩子年龄（可选）" />
+    <view>请按最近两周平均每天的使用情况填写。</view>
+  </block>
+  <view wx:for="{{view.fields}}" wx:key="key">
+    <view>{{item.label}}</view>
+    <picker mode="selector" range="{{view.stateLabels}}" data-index="{{index}}" bindchange="setInterviewState">
+      <view>{{item.stateIndex >= 0 ? view.stateLabels[item.stateIndex] : '选择回答方式'}}</view>
+    </picker>
+    <block wx:if="{{item.state === 'KNOWN'}}">
+      <block wx:if="{{item.entryKind === 'DURATION_MINUTES_PER_DAY'}}">
+        <input type="digit" value="{{item.value}}" data-index="{{index}}" bindinput="setInterviewText" placeholder="每天多少分钟"/>
+        <picker mode="selector" range="{{['准确时间', '估计时间']}}" data-index="{{index}}" bindchange="setCertainty">
+          <view>{{item.certainty === 'EXACT' ? '准确时间' : item.certainty === 'ESTIMATE' ? '估计时间' : '选择准确或估计'}}</view>
+        </picker>
+      </block>
+      <picker wx:elif="{{item.entryKind === 'IMPACT'}}" mode="selector" range="{{['有影响', '没有影响']}}"
+        data-index="{{index}}" bindchange="setImpact">
+        <view>{{item.value === 'YES' ? '有影响' : item.value === 'NO' ? '没有影响' : '选择是否有影响'}}</view>
+      </picker>
+      <textarea wx:else value="{{item.value}}" maxlength="2000" data-index="{{index}}" bindinput="setInterviewText" placeholder="写下你的回答"/>
+    </block>
+  </view>
+  <view wx:if="{{view.notice}}" role="status">{{view.notice}}</view>
+  <button bindtap="submit">确认提交回答</button>
+</block>
+<block wx:elif="{{view.kind === 'timeline'}}">
+  <picker mode="date" value="{{view.date}}" bindchange="setTimelineDate">
+    <view>{{view.date || '选择回顾日期'}}</view>
+  </picker>
+  <view wx:for="{{view.tasks}}" wx:key="key">
+    <view>{{item.label}}</view>
+    <input type="number" value="{{item.days}}" data-key="{{item.key}}" bindinput="setTimelineDays" placeholder="预计天数（可不填）"/>
+  </view>
+  <view wx:if="{{view.notice}}" role="status">{{view.notice}}</view>
+  <button bindtap="submit">保存这次填写的时间</button>
+</block>
+<block wx:elif="{{view.kind === 'summary'}}">
+  <view>按你已填写的时间线生成方案总结。</view>
+  <view wx:if="{{view.notice}}" role="status">{{view.notice}}</view>
+  <button bindtap="submit">生成方案总结</button>
+</block>
+<view wx:elif="{{view.kind === 'submitting'}}" role="status">正在提交并核对当前评估。</view>
+<block wx:elif="{{view.kind !== 'hidden'}}">
+  <block wx:if="{{view.kind === 'recorded' && view.document}}">
+    <view>{{view.document.title}}</view>
+    <view>{{view.document.introduction}}</view>
+    <view wx:for="{{view.document.timing}}" wx:key="label">{{item.label}}：{{item.time}}</view>
+    <view wx:for="{{view.document.nextSteps}}" wx:key="title">
+      <view>{{item.title}}</view><view>{{item.description}}</view>
+    </view>
+    <view>{{view.document.reminderNote}}</view>
+  </block>
+  <view wx:elif="{{view.kind === 'recorded' && view.returnsHome}}">已记录你的选择。</view>
+  <view wx:elif="{{view.kind === 'recorded'}}">已记录你的回答。</view>
+  <view wx:elif="{{view.kind === 'timeline-required'}}">请先更新你的时间线，再生成方案总结。</view>
+  <view wx:elif="{{view.kind === 'changed'}}">评估已经变化，请重新查看。</view>
+  <view wx:elif="{{view.kind === 'denied'}}">当前无法提交这次回答。</view>
+  <view wx:else>暂时无法核实这次回答是否已记录。</view>
+  <button bindtap="reopen">{{view.kind === 'recorded' && view.returnsHome ? '返回首页' : view.kind === 'recorded' && view.hasNext ? '继续当前评估' : '查看当前进展'}}</button>
+</block>

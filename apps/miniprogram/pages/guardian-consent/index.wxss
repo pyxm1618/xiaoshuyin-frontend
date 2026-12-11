@@ -1,0 +1,28 @@
+.consent,
+.consent-section,
+.consent-record {
+  display: flex;
+  flex-direction: column;
+  gap: 16rpx;
+}
+
+.consent-section,
+.consent-record {
+  padding: 24rpx 0;
+  border-bottom: 1px solid #dce3db;
+}
+
+.consent-heading {
+  font-size: 32rpx;
+  font-weight: 600;
+}
+
+.consent-statement {
+  white-space: pre-wrap;
+  line-height: 1.65;
+}
+
+.consent button {
+  width: 100%;
+  margin: 0;
+}

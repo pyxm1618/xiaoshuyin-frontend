@@ -1,6 +1,7 @@
 <view class="bootstrap-page">
   <view class="bootstrap">{{entry}}</view>
   <view class="bootstrap-sdk">{{sdkVersion}}</view>
+  <button class="bootstrap-probe" bindtap="onOpenFamilyEntry">家长入口</button>
   <button class="bootstrap-probe" bindtap="onOpenProbe">runtime probe</button>
   <button class="bootstrap-probe" bindtap="onOpenLifecycle">lifecycle probe</button>
   <button class="bootstrap-probe" bindtap="onOpenBackend">backend probe</button>

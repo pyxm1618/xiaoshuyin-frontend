@@ -1,0 +1,425 @@
+import { afterEach, expect, it, vi } from 'vitest';
+import { createTransport } from '../../apps/miniprogram/transport/index';
+import { createRequestOwner } from '../../apps/miniprogram/transport/lifecycle';
+import { bindCaregiverPlanReceipt, clearCaregiverPlanReceipt } from '../../apps/miniprogram/pages/action-feedback/draft-receipt';
+import { readPlanning, writeDraft } from '../../apps/miniprogram/pages/action-feedback/planning';
+import { completePlanReview, openPlanReview, readPlanReview } from '../../apps/miniprogram/pages/action-feedback/plan-review';
+import { caseId, date, overview, person, scenario, testReadContext } from '../family-entry/fixtures.mjs';
+
+const context = testReadContext;
+const locator = { caseId, version: overview.version };
+const key = 'd'.repeat(32);
+const uid = tail => 'a0000000-0000-4000-8000-00000000000' + tail;
+const receipt = { id: uid(1), version: 2, contentHash: 'a'.repeat(64) };
+const confirmation = { actorPersonId: person, confirmedAt: date };
+const release = { definitionId: uid(2), definitionVersion: 1, contentHash: 'b'.repeat(64) };
+const goal = {
+  goal: { id: uid(3), version: 1 }, formulation: { id: uid(4), version: 1 },
+  baselineRefs: [{ type: 'DIALOGUE_MESSAGE', id: uid(5) }], targetDescription: '合成目标',
+  observationMethod: '合成观察方式', observationWindow: '合成观察时段', protectiveConditions: ['合成保护条件'],
+  reviewPoint: '合成回顾时机', reviewState: 'CURRENT',
+};
+const tasks = [{ ownerPersonId: person, action: '合成家长行动', triggerOrCadence: '合成时机',
+  observationMethod: '合成观察方式', supportOrBarrierPlan: '合成支持', requiredCollaboratorPersonIds: [] }];
+const safeguards = { reviewConditions: [], adjustConditions: [], pauseConditions: [], safetyConditions: [] };
+const sharedPlan = { ...receipt, caseId, ownerPersonId: person, planFormat: 'ACTION_PLAN',
+  rationale: '合成理由', reviewAt: date, tasks, ...safeguards, confirmation };
+const plan = {
+  ...sharedPlan, caseVersion: locator.version, predecessorPlanVersionId: null, status: 'ACTIVE', reviewState: 'CURRENT',
+  intervention: { caseId, caseVersion: locator.version, interventionInstanceId: uid(7), release, goal: goal.goal,
+    rationale: '合成理由', reviewState: 'CURRENT' },
+  goal, followup: null,
+};
+const openReview = {
+  id: uid(6), version: 1, caseId, caseVersion: locator.version + 1, planVersionId: receipt.id,
+  review_scope: 'CASE_OVERALL', goal, goalParentActions: ['合成家长行动'],
+  formulationSnapshot: {
+    id: goal.formulation.id, caseId, version: goal.formulation.version, status: 'CONFIRMED', reviewState: 'CURRENT',
+    primaryProblem: { text: '合成理解', evidenceRefs: goal.baselineRefs }, keyFactors: [],
+    evidenceRefs: goal.baselineRefs, unknowns: [], conflicts: [], sceneFit: '合成场景', alternativeExplanations: [],
+    reassessmentConditions: [], exitConditions: [], userResponse: null, confirmedBy: person, confirmedAt: date,
+    dependencyRefs: [], supersedesVersion: null, createdAt: date, updatedAt: date,
+  },
+  planSnapshot: { ...sharedPlan, release, interventionInstanceId: uid(7), interventionRationale: '合成理由' },
+  executionSnapshot: { planVersionId: receipt.id, items: [], checkins: [] },
+  sourceIndex: [], checkinRefs: [], executionState: 'UNKNOWN', benefits: [], adverseObservations: [],
+  protectiveConditionObservations: [], uncertainty: ['NOT_ASSESSED'], nextAction: null, completionBasis: null,
+  reviewerSource: person, openedAt: date, trigger: 'MANUAL', assessmentStatus: 'NOT_ASSESSED',
+};
+
+function replay(options = {}) {
+  const calls = [];
+  let reviews = options.items ?? [];
+  let phase = options.phase ?? (reviews.length ? 'REVIEW' : 'EXECUTION');
+  let version = options.version ?? (reviews.length ? locator.version + 1 : locator.version);
+  const record = () => ({ ...overview, status: 'OPEN', phase, version });
+  const store = (item = openReview) => {
+    phase = item.version === 1 ? 'REVIEW' : { CONTINUE: 'EXECUTION', REASSESS: 'ASSESSMENT', ADJUST_PLAN: 'PLANNING' }[item.nextAction];
+    version++;
+    reviews = item.version === 1 ? [item] : [...reviews, item];
+  };
+  const network = createTransport({ baseUrl: 'https://fixture.invalid', platform: {
+    request(request) {
+      const url = new URL(request.url);
+      calls.push({ path: url.pathname, planVersionId: url.searchParams.get('planVersionId'), view: url.searchParams.get('view'), method: request.method,
+        header: request.header, body: request.data && JSON.parse(request.data) });
+      const reply = options.routes?.[request.method + ' ' + url.pathname] ?? (url.pathname.startsWith('/api/v1/plans/')
+        ? [200, { ...plan, caseVersion: version, ...(reviews.length ? { reviewState: 'NEEDS_REVIEW' } : {}),
+          intervention: { ...plan.intervention, caseVersion: version }, ...options.plan }]
+        : request.method === 'GET' ? [200, { planVersionId: receipt.id, items: reviews }]
+          : options.write?.(store) ?? (store(), [200, openReview]));
+      queueMicrotask(() => request.success({ statusCode: reply[0], data: JSON.stringify(reply[1]), header: { 'content-type': 'application/json' } }));
+      return { abort() {} };
+    },
+  } });
+  return { calls, transport: {
+    request(path, method, request) {
+      if (path === '/api/v1/plans/{id}' || path.endsWith('/reviews') || ['/goals/current', '/interventions', '/plans/propose', '/select'].some(suffix => path.endsWith(suffix))) return network.request(path, method, request);
+      return scenario({
+        '/api/v1/cases': [200, { items: [record()] }],
+        ['/api/v1/cases/' + caseId]: [200, record()],
+      }).transport.request(path, method, request);
+    },
+  } };
+}
+
+const signal = () => createRequestOwner().signal;
+
+it('requires a non-restricted session and reopens the persisted review through GET without creating it again', async () => {
+  const { transport, calls } = replay();
+  expect((await readPlanReview(transport, { ...testReadContext, readOnly: true }, locator, receipt, signal())).view)
+    .toMatchObject({ kind: 'empty', canOpen: false });
+  const prior = await readPlanReview(transport, context, locator, receipt, signal());
+  expect(prior.view).toMatchObject({ kind: 'empty', canOpen: true });
+  expect((await openPlanReview(transport, { ...context, readOnly: true }, locator, receipt, prior.caseVersion, key, signal())).view)
+    .toMatchObject({ kind: 'unavailable' });
+  expect(calls.some(call => call.method === 'POST')).toBe(false);
+  const result = await openPlanReview(transport, context, locator, receipt, prior.caseVersion, key, signal());
+  expect(result).toMatchObject({ notice: '已开始回顾，可查看这次的回顾记录。', view: {
+    kind: 'history', items: [{ planVersion: 2, goal: '合成目标', feedbackCount: 0 }],
+  } });
+  expect(JSON.stringify(result.view)).not.toContain(receipt.id);
+  const existing = await openPlanReview(transport, context, locator, receipt, prior.caseVersion, key, signal());
+  expect(existing.notice).toBe('这版计划已经有回顾记录。');
+  const posts = calls.filter(call => call.method === 'POST');
+  expect(posts).toHaveLength(1);
+  expect(posts[0].header).toMatchObject({ 'If-Match': '"case-v' + locator.version + '"', 'Idempotency-Key': key });
+  expect(posts[0].body).toEqual({ operation: 'OPEN', planVersionId: receipt.id });
+  expect(calls.at(-1)).toMatchObject({ method: 'GET', planVersionId: receipt.id });
+});
+
+it('shows caregiver observations as their own feedback and preserves unknown execution state', async () => {
+  const report = {
+    id: uid(1), clientSubmissionId: uid(2), caseId, planVersionId: receipt.id,
+    taskId: null, submittedByPersonId: person, submittedAt: date, executionState: 'PARTIAL',
+    barriers: ['时间不够'], observedChanges: ['手机使用时长减少'], newConcerns: ['睡得更差', '冲突更多'], sourceRefs: [],
+  };
+  const item = { ...openReview, executionSnapshot: { ...openReview.executionSnapshot, checkins: [
+    report, { ...report, id: uid(8), clientSubmissionId: uid(4), submittedByPersonId: uid(9), barriers: ['其他成员的原话'] },
+  ] } };
+  const { transport, calls } = replay({ items: [item] });
+  const result = await readPlanReview(transport, context, locator, receipt, signal());
+  expect(result.view).toMatchObject({ kind: 'history', items: [{ state: '暂不确定', feedbackCount: 1,
+    feedback: [{ state: '完成一部分', barriers: report.barriers, observedChanges: report.observedChanges, newConcerns: report.newConcerns }],
+  }] });
+  expect(JSON.stringify(result.view)).not.toContain('其他成员的原话');
+  expect(calls.every(call => call.method === 'GET')).toBe(true);
+});
+
+it('never creates a review of a plan confirmed by a different person', async () => {
+  const { transport, calls } = replay({ plan: { confirmation: { ...confirmation, actorPersonId: uid(9) } } });
+  expect((await openPlanReview(transport, context, locator, receipt, locator.version, key, signal())).view)
+    .toEqual({ kind: 'unavailable' });
+  expect(calls).toHaveLength(1);
+  expect(calls[0].path).toContain('/plans/');
+});
+
+it('rereads a competing OPEN after a 409 without claiming to have opened it', async () => {
+  const { transport, calls } = replay({ write: store => {
+    store();
+    return [409, { code: 'REVIEW_ALREADY_OPEN', message: 'synthetic' }];
+  } });
+  const result = await openPlanReview(transport, context, locator, receipt, locator.version, key, signal());
+  expect(result).toMatchObject({ notice: '计划或回顾状态已变化，请核对当前记录。', view: { kind: 'history' } });
+  expect(calls.filter(call => call.method === 'POST')).toHaveLength(1);
+  expect(calls.at(-1).method).toBe('GET');
+});
+
+it('does not report a mismatched receipt or retain a view on access loss', async () => {
+  for (const [write, notice] of [
+    [store => { store(); return [200, { ...openReview, planSnapshot: { ...openReview.planSnapshot, version: 3 } }]; },
+      '暂时无法核实回顾是否已开始。'],
+    [() => [404, { code: 'CASE_NOT_FOUND', message: 'synthetic' }], '暂时无法开始计划回顾。'],
+  ]) {
+    const { transport } = replay({ write });
+    expect((await openPlanReview(transport, context, locator, receipt, locator.version, key, signal())).notice).toBe(notice);
+  }
+});
+
+afterEach(() => { vi.unstubAllGlobals(); vi.resetModules(); clearCaregiverPlanReceipt(); });
+
+it('uses the trusted active-plan slot and requires two explicit taps in the native panel', async () => {
+  let registration;
+  vi.stubGlobal('Component', definition => { registration = definition; });
+  vi.stubGlobal('wx', { getRandomValues: ({ success }) => success({ randomValues: new Uint8Array(16).buffer }) });
+  await import('../../apps/miniprogram/pages/action-feedback/plan-review-panel');
+  const child = {
+    ...registration.methods, data: { ...registration.data }, triggerEvent: vi.fn(),
+    setData(fields) { this.data = { ...this.data, ...fields }; },
+  };
+  const slot = bindCaregiverPlanReceipt(context, locator);
+  slot.save(receipt);
+  const { transport, calls } = replay();
+  child.configure(transport, context, locator, slot);
+  await child.loadReview();
+  await child.submitOpen();
+  child.reviewOpen();
+  expect(calls.some(call => call.method === 'POST')).toBe(false);
+  await child.submitOpen();
+  expect(child.data).toMatchObject({ view: { kind: 'history' }, notice: '已开始回顾，可查看这次的回顾记录。' });
+  child.returnToPlan();
+  expect(child.triggerEvent).toHaveBeenCalledWith('reviewreturn', {
+    planId: receipt.id, planVersion: receipt.version, contentHash: receipt.contentHash, caseVersion: locator.version + 1,
+  });
+  child.clear();
+  child.configure(transport, context, locator, slot);
+  await child.loadReview();
+  expect(child.data.view.kind).toBe('history');
+  expect(calls.filter(call => call.method === 'POST')).toHaveLength(1);
+});
+
+it('mounts the review entry on the existing confirmed plan panel', async () => {
+  let registration;
+  vi.stubGlobal('Component', definition => { registration = definition; });
+  await import('../../apps/miniprogram/pages/action-feedback/plan');
+  const review = { configure: vi.fn(), clear: vi.fn() };
+  const parent = {
+    ...registration.methods, data: { ...registration.data },
+    selectComponent: id => id === '#plan-review' ? review : undefined,
+    setData(fields, done) { this.data = { ...this.data, ...fields }; done?.(); },
+  };
+  const slotModule = await import('../../apps/miniprogram/pages/action-feedback/draft-receipt');
+  const slot = slotModule.bindCaregiverPlanReceipt(context, locator);
+  slot.save(receipt);
+  const { transport, calls } = replay();
+  parent.configure(transport, context, locator);
+  await vi.waitFor(() => expect(review.configure).toHaveBeenCalledOnce());
+  expect(review.configure).toHaveBeenCalledWith(transport, context, locator, expect.objectContaining({ receipt }));
+  expect(calls.some(call => call.method === 'POST')).toBe(false);
+  parent.clear();
+  expect(review.clear).toHaveBeenCalled();
+  slotModule.clearCaregiverPlanReceipt();
+});
+
+it('returns from the opened review to the unchanged plan and saved feedback using the new Case version', async () => {
+  let definition;
+  vi.stubGlobal('Component', options => { definition = options; });
+  await import('../../apps/miniprogram/pages/action-feedback/plan');
+  const execution = { configure: vi.fn(), clear: vi.fn(), openTasks: vi.fn() };
+  const panel = { ...definition.methods, data: { ...definition.data },
+    selectComponent: id => id === '#plan-execution' ? execution : undefined,
+    setData(update, done) { this.data = { ...this.data, ...update }; done?.(); } };
+  const slotModule = await import('../../apps/miniprogram/pages/action-feedback/draft-receipt');
+  slotModule.bindCaregiverPlanReceipt(context, locator).save(receipt);
+  const { transport, calls } = replay();
+  panel.configure(transport, context, locator);
+  await vi.waitFor(() => expect(execution.configure).toHaveBeenCalledOnce());
+  await openPlanReview(transport, context, locator, receipt, locator.version, key, signal());
+  const checkinId = uid(8);
+  await panel.returnFromReview({ detail: { planId: receipt.id, planVersion: receipt.version,
+    contentHash: receipt.contentHash, caseVersion: locator.version + 1, checkinId } });
+  expect(panel.data.view).toMatchObject({ kind: 'known-plan', status: 'ACTIVE', version: receipt.version });
+  expect(execution.configure).toHaveBeenLastCalledWith(transport, context, { ...locator, version: locator.version + 1 },
+    expect.objectContaining({ receipt }));
+  expect(execution.openTasks).toHaveBeenCalledWith(undefined, checkinId);
+  expect(calls.filter(call => call.method === 'POST')).toHaveLength(1);
+});
+
+it('shows a future planned time without inventing a prohibition on explicitly permitted early review', async () => {
+  const { transport } = replay({ plan: { reviewAt: '2037-03-03T00:00:00Z' } });
+  expect((await readPlanReview(transport, context, locator, receipt, signal())).view)
+    .toMatchObject({ kind: 'empty', canOpen: true, beforePlannedDate: true, plannedAt: expect.any(String) });
+});
+
+const ownFeedback = {
+  id: uid(8), clientSubmissionId: uid(9), caseId, planVersionId: receipt.id,
+  submittedByPersonId: person, submittedAt: date, taskId: null, executionState: 'PARTIAL',
+  barriers: [], observedChanges: ['手机时长减少'], newConcerns: ['睡眠恶化', '冲突增加'], sourceRefs: [],
+};
+const basis = { rationale: '手机时长减少，但睡眠恶化、冲突增加，仍需观察。', sourceRefs: [{ type: 'CHECKIN', id: ownFeedback.id }] };
+const readyReview = { ...openReview, checkinRefs: basis.sourceRefs,
+  executionSnapshot: { ...openReview.executionSnapshot, checkins: [ownFeedback] } };
+function completedReview(action) {
+  const { assessmentStatus: _, ...snapshot } = readyReview;
+  return { ...snapshot, version: 2, caseVersion: locator.version + 2, completedAt: date, nextAction: action,
+    completionBasis: basis, uncertainty: ['变化原因仍不确定'] };
+}
+
+it('marks only the disclosed feedback used in a completed review while retaining other observations', async () => {
+  const completed = completedReview('ADJUST_PLAN');
+  const otherFeedback = { ...ownFeedback, id: uid(2), observedChanges: ['另一条开始时的观察'] };
+  const unavailableSource = { type: 'CHECKIN', id: uid(3) };
+  const { transport, calls } = replay({ items: [{
+    ...completed, caseVersion: locator.version + 1,
+    completionBasis: { ...basis, sourceRefs: [...basis.sourceRefs, unavailableSource] },
+    executionSnapshot: { ...completed.executionSnapshot, checkins: [otherFeedback, ownFeedback] },
+  }] });
+  const { view } = await readPlanReview(transport, context, locator, receipt, signal());
+  expect(view).toMatchObject({ kind: 'history', items: [{ feedbackCount: 2, feedback: [
+    { observedChanges: otherFeedback.observedChanges, usedInCompletion: false },
+    { observedChanges: ownFeedback.observedChanges, usedInCompletion: true },
+  ] }] });
+  expect(JSON.stringify(view)).not.toContain(unavailableSource.id);
+  expect(calls.every(call => call.method === 'GET')).toBe(true);
+});
+
+it.each(['CONTINUE', 'ADJUST_PLAN', 'REASSESS'])('submits exact %s, reads back its persisted action and retains both observations', async action => {
+  const completed = completedReview(action);
+  const { transport, calls } = replay({ items: [readyReview], write: store => { store(completed); return [200, completed]; } });
+  const prior = await readPlanReview(transport, context, locator, receipt, signal());
+  expect(prior.view.items[0]).toMatchObject({ canComplete: true,
+    feedback: [{ selectable: true, observedChanges: ownFeedback.observedChanges, newConcerns: ownFeedback.newConcerns }] });
+  const nextReview = { dueAt: '2037-03-03T23:00:00.000Z', timezone: 'Asia/Shanghai' };
+  const input = { action, rationale: basis.rationale, feedbackIds: [ownFeedback.id], ...(action === 'CONTINUE' ? { nextReview } : {}) };
+  const result = await completePlanReview(transport, context, locator, receipt, prior, input, key, signal(), () => true);
+  expect(result).toMatchObject({ notice: '已完成这次回顾。', view: { canOpen: action === 'CONTINUE', items: [
+    { canComplete: false, completion: { action, rationale: basis.rationale, uncertainty: completed.uncertainty } },
+  ] } });
+  const posts = calls.filter(call => call.method === 'POST');
+  expect(posts).toHaveLength(1);
+  expect(posts[0]).toMatchObject({ header: { 'If-Match': '"case-v' + (locator.version + 1) + '"', 'Idempotency-Key': key } });
+  expect(posts[0].body).toEqual({ operation: 'COMPLETE', review: { id: readyReview.id, version: 1 },
+    planVersionId: receipt.id, ...basis, requestedNextAction: action, ...(action === 'CONTINUE' ? { nextReview } : {}) });
+  expect(calls.at(-1)).toMatchObject({ method: 'GET', view: 'FULL_HISTORY' });
+});
+
+it('fails closed for a read-only session, wrong source or changed open review', async () => {
+  const { transport, calls } = replay({ items: [readyReview] });
+  const prior = await readPlanReview(transport, context, locator, receipt, signal());
+  const input = { action: 'ADJUST_PLAN', rationale: basis.rationale, feedbackIds: [ownFeedback.id] };
+  const submit = (actor, displayed, choice) => completePlanReview(transport, actor, locator, receipt, displayed, choice, key, signal(), () => true);
+  const restricted = { ...context, readOnly: true };
+  expect((await readPlanReview(transport, restricted, locator, receipt, signal())).openReview).toBeUndefined();
+  await submit(restricted, prior, input);
+  await submit(context, prior, { ...input, feedbackIds: [uid(3)] });
+  await submit(context, { ...prior, openReview: { ...prior.openReview, id: uid(1) } }, input);
+  expect(calls.every(call => call.method === 'GET')).toBe(true);
+});
+
+it('recovers the completed revision after a lost response without repeating the write', async () => {
+  const complete = completedReview('ADJUST_PLAN');
+  const { transport, calls } = replay({ items: [readyReview], write: store => {
+    store(complete); return [500, { code: 'INTERNAL_ERROR', message: 'synthetic' }];
+  } });
+  const prior = await readPlanReview(transport, context, locator, receipt, signal());
+  const result = await completePlanReview(transport, context, locator, receipt, prior,
+    { action: 'ADJUST_PLAN', rationale: basis.rationale, feedbackIds: [ownFeedback.id] }, key, signal(), () => true);
+  expect(result).toMatchObject({ notice: '已读到这次回顾的完成记录，请核对其中的下一步。',
+    view: { items: [{ completion: { action: 'ADJUST_PLAN' } }] } });
+  const reread = await readPlanReview(transport, context, locator, receipt, signal());
+  expect(reread.openReview).toBeUndefined();
+  expect(calls.filter(call => call.method === 'POST')).toHaveLength(1);
+});
+
+const successorLocator = { caseId, version: locator.version + 2 };
+const adjustment = { predecessor: receipt, reviewId: openReview.id };
+const adjustOption = { ...release, interventionCode: 'PARENT_SELF_REGULATION', rationale: '本案当前正式目录返回的理由' };
+const bound = { state: 'AVAILABLE', formulationId: goal.formulation.id, formulationVersion: goal.formulation.version };
+const { goal: _goal, formulation: _formulation, reviewState: _reviewState, ...target } = goal;
+const currentGoal = {
+  caseId, caseVersion: successorLocator.version, currentFormulation: { ...bound, status: 'CONFIRMED', reviewState: 'CURRENT' },
+  goal: { state: 'PRESENT', goalId: goal.goal.id, goalVersion: goal.goal.version, lifecycleStatus: 'ACTIVE',
+    confirmationState: 'CONFIRMED', reviewState: 'CURRENT', boundFormulation: bound,
+    content: { state: 'AVAILABLE', value: { ...target, parentActions: ['合成家长行动'],
+      baselineRefs: { state: 'MASKED' }, dependencyRefs: { state: 'MASKED' }, participantResponsibilities: { state: 'MASKED' } } },
+    confirmation: { state: 'UNAVAILABLE' } },
+  save: { decision: 'UNKNOWN' }, confirm: { decision: 'UNKNOWN' },
+};
+const casePath = '/api/v1/cases/' + caseId;
+const proposalPath = casePath + '/plans/propose';
+const nextDraft = { ...plan, id: uid(9), version: receipt.version + 1, caseVersion: successorLocator.version,
+  status: 'DRAFT', confirmation: null, predecessorPlanVersionId: receipt.id, contentHash: 'c'.repeat(64),
+  reviewState: 'NEEDS_REVIEW', intervention: { ...plan.intervention, caseVersion: successorLocator.version, reviewState: 'NEEDS_REVIEW' } };
+const catalog = { caseId, caseVersion: successorLocator.version, goal: goal.goal, reasonCode: null,
+  availability: 'AVAILABLE', options: [adjustOption] };
+const intent = { caseVersion: successorLocator.version, goal: goal.goal, option: adjustOption, adjustment,
+  execution: { triggerOrCadence: '晚饭后', burden: '一分钟', barrierPlan: '暂停后另约时间' },
+  reviewAt: '2037-03-03T19:30:00Z', selectKey: key + '-select', proposeKey: key + '-propose' };
+function adjustReplay({ routes, ...overrides } = {}) {
+  return replay({ items: [readyReview, completedReview('ADJUST_PLAN')], phase: 'PLANNING',
+    version: successorLocator.version, plan: { status: 'PAUSED', reviewState: 'NEEDS_REVIEW' },
+    routes: { ['GET ' + casePath + '/goals/current']: [200, currentGoal],
+      ['GET ' + casePath + '/interventions']: [200, catalog], ['POST ' + proposalPath]: [201, nextDraft],
+      ...routes }, ...overrides,
+  });
+}
+
+it('uses the paused review lineage, exact confirmed goal and current release to create one successor proposal without reselection', async () => {
+  const { transport, calls } = adjustReplay();
+  const current = await readPlanReview(transport, context, successorLocator, receipt, signal());
+  expect(current.view.items[0].canPrepareSuccessor).toBe(true);
+  expect(await readPlanning(transport, context, successorLocator, signal(), adjustment)).toMatchObject({ catalog: {kind: 'available'} });
+  expect(calls.every(call => call.method === 'GET')).toBe(true);
+  const result = await writeDraft(transport, context, successorLocator, { ...intent }, signal());
+  expect(result).toMatchObject({ kind: 'created', receipt: { id: nextDraft.id, version: nextDraft.version } });
+  expect(calls.filter(call => call.method === 'POST')).toMatchObject([{ path: proposalPath,
+    header: { 'If-Match': '"case-v' + successorLocator.version + '"' },
+    body: { predecessorPlanVersionId: receipt.id, interventionInstanceId: plan.intervention.interventionInstanceId,
+      goal: intent.goal, caregiverExecution: intent.execution, reviewAt: intent.reviewAt } }]);
+});
+
+it('blocks successor writes on a changed goal, stale lineage, withdrawn catalog release or read-only scope', async () => {
+  for (const [overrides, actor] of [
+    [{ routes: { ['GET ' + casePath + '/goals/current']: [200, { ...currentGoal, goal: { ...currentGoal.goal, goalVersion: 3 } }] } }, context],
+    [{ version: successorLocator.version + 1 }, context],
+    [{ routes: { ['GET ' + casePath + '/interventions']: [200, { ...catalog,
+      options: [{ ...adjustOption, definitionVersion: 3 }] }] } }, context],
+    [{}, { ...context, readOnly: true }],
+  ]) {
+    const { transport, calls } = adjustReplay(overrides);
+    expect(await writeDraft(transport, actor, successorLocator, { ...intent }, signal())).toEqual({ kind: 'unavailable' });
+    expect(calls.every(call => call.method === 'GET')).toBe(true);
+  }
+});
+
+it('opens the paused predecessor’s full review history without replacing the current draft or writing', async () => {
+  let definition;
+  vi.stubGlobal('Component', options => { definition = options; });
+  await import('../../apps/miniprogram/pages/action-feedback/plan-review-panel');
+  const review = { ...definition.methods, data: { ...definition.data }, triggerEvent: vi.fn(),
+    setData(update) { this.data = { ...this.data, ...update }; } };
+  await import('../../apps/miniprogram/pages/action-feedback/plan');
+  const panel = { ...definition.methods, data: { ...definition.data },
+    selectComponent: id => id === '#plan-review' ? review : undefined,
+    setData(update, done) { this.data = { ...this.data, ...update }; done?.(); } };
+  const slotModule = await import('../../apps/miniprogram/pages/action-feedback/draft-receipt');
+  const slot = slotModule.bindCaregiverPlanReceipt(context, successorLocator);
+  const successorReceipt = { id: nextDraft.id, version: nextDraft.version, contentHash: nextDraft.contentHash };
+  slot.save(successorReceipt);
+  const { transport, calls } = adjustReplay({ routes: { ['GET /api/v1/plans/' + nextDraft.id]: [200, nextDraft] } });
+
+  panel.configure(transport, context, successorLocator);
+  await vi.waitFor(() => expect(panel.data.canReadPredecessor).toBe(true));
+  await panel.readPredecessor();
+  expect(panel.data.view).toMatchObject({ kind: 'known-plan', status: 'PAUSED', version: receipt.version });
+  expect(review.data).toMatchObject({ historical: true, view: { kind: 'ready' } });
+  await review.loadReview();
+  expect(review.data.view).toMatchObject({ kind: 'history', canOpen: false, items: [{
+    completion: { action: 'ADJUST_PLAN', rationale: basis.rationale },
+    feedback: [{ usedInCompletion: true }], canComplete: false, canPrepareSuccessor: false,
+  }] });
+  expect(calls.at(-1)).toMatchObject({ method: 'GET', planVersionId: receipt.id, view: 'FULL_HISTORY' });
+  review.reviewOpen();
+  review.beginCompletion();
+  await review.submitOpen();
+  await review.submitCompletion();
+  expect(calls.every(call => call.method === 'GET')).toBe(true);
+
+  review.returnToPlan();
+  expect(review.triggerEvent).not.toHaveBeenCalled();
+  await panel.loadPlan();
+  expect(panel.data).toMatchObject({ historical: false, view: { kind: 'draft', version: nextDraft.version } });
+  expect(slot.receipt).toEqual(successorReceipt);
+  expect(review.data.view.kind).toBe('hidden');
+  panel.clear();
+});

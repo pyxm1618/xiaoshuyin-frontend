@@ -1,0 +1,117 @@
+<view wx:if="{{view.kind !== 'hidden'}}" class="phone-contract">
+  <button wx:if="{{view.kind === 'ready'}}" bindtap="openVersions">查看手机使用约定</button>
+  <view wx:elif="{{view.kind === 'loading'}}">正在核对当前版本…</view>
+  <block wx:elif="{{view.kind === 'unavailable'}}">
+    <view>暂时无法查看手机使用约定。</view>
+    <button bindtap="openVersions">重新查看约定</button>
+  </block>
+  <block wx:elif="{{view.kind === 'available'}}">
+    <view class="phone-contract-heading">手机使用约定</view>
+    <block wx:if="{{view.active}}">
+      <view>当前生效 · 第 {{view.active.version}} 版（修订 {{view.active.revision}}）</view>
+      <view wx:if="{{view.active.signature === 'active'}}">你和对方已签署这一版。</view>
+      <view wx:if="{{view.active.blocked}}">目前暂不能按这份约定推进。</view>
+      <view wx:if="{{view.active.needsReview}}">这一版需要重新核对。</view>
+      <button wx:if="{{expanded !== 'active'}}" data-slot="active" bindtap="openVersion" disabled="{{signStatus === 'submitting' || revisionStatus === 'submitting' || editStatus === 'submitting'}}">阅读生效版本</button>
+      <block wx:else>
+        <view wx:for="{{view.active.terms}}" wx:key="label" class="phone-contract-term">
+          <text>{{item.label}}：</text><text>{{item.value}}</text>
+        </view>
+        <button wx:if="{{canReadSupervision}}" bindtap="openSupervision">查看监督工具</button>
+        <button wx:if="{{faq.kind === 'closed'}}" bindtap="openFaq">查看这版约定的常见问题</button>
+        <block wx:else>
+          <view wx:if="{{faq.kind === 'loading'}}">正在核对这版约定的帮助。</view>
+          <block wx:elif="{{faq.kind === 'unavailable'}}">
+            <view>这版约定的常见问题暂时无法查看。</view>
+            <button bindtap="openFaq">重新查看常见问题</button>
+          </block>
+          <block wx:else>
+            <view>常见问题版本 {{faq.version}}</view>
+            <view wx:for="{{faq.topics}}" wx:key="*this">{{item}}</view>
+            <text class="phone-contract-term">{{faq.sourceText}}</text>
+          </block>
+          <button bindtap="closeFaq">收起常见问题</button>
+        </block>
+        <block wx:if="{{view.active.reviewUpdatedAt}}">
+          <block wx:if="{{reviewStatus === 'confirm'}}">
+            <view>请核对上面这份约定。只有条款没有实质变化时，才提交原版复核。</view>
+            <button bindtap="submitReview">确认条款未变，提交复核</button>
+            <button bindtap="cancelReview">返回阅读</button>
+          </block>
+          <button wx:else bindtap="openReview" disabled="{{reviewStatus === 'submitting' || signStatus === 'submitting' || revisionStatus === 'submitting' || editStatus === 'submitting'}}">复核这一版</button>
+        </block>
+        <block wx:if="{{view.active.canRevise}}">
+          <block wx:if="{{revisionStatus === 'confirm'}}">
+            <view>选择修订原因。新草稿需双方重新签署后才可生效。</view>
+            <button bindtap="selectRevisionTrigger" data-trigger="PERIOD_COMPLETE">执行周期结束{{revisionTrigger === 'PERIOD_COMPLETE' ? '（已选）' : ''}}</button>
+            <button bindtap="selectRevisionTrigger" data-trigger="NEW_PROBLEM">发现新问题{{revisionTrigger === 'NEW_PROBLEM' ? '（已选）' : ''}}</button>
+            <textarea bindinput="writeRevisionReason" value="{{revisionReason}}" maxlength="2000" placeholder="说明为什么要修订"></textarea>
+            <button bindtap="submitRevision" disabled="{{!revisionTrigger || !revisionReason}}">创建修订草稿</button>
+            <button bindtap="cancelRevision">取消</button>
+          </block>
+          <button wx:else bindtap="openRevise" disabled="{{reviewStatus === 'submitting' || revisionStatus === 'submitting' || editStatus === 'submitting'}}">提出修订</button>
+        </block>
+      </block>
+    </block>
+    <view wx:else>当前没有生效版本。</view>
+    <block wx:if="{{view.open}}">
+      <view>{{view.open.signature === 'available' ? '待你签署' : (view.open.pendingConfirmation ? '待签修订' : '开放草稿')}} · 第 {{view.open.version}} 版（修订 {{view.open.revision}}）</view>
+      <view>这份修订尚未生效。</view>
+      <text wx:if="{{view.open.updateReason}}">修订原因：{{view.open.updateReason}}</text>
+      <view wx:if="{{view.open.signature === 'waiting'}}">你已签署，仍需对方本人同意。</view>
+      <view wx:if="{{view.open.needsReview}}">这一版需要重新核对。</view>
+      <button wx:if="{{expanded !== 'open'}}" data-slot="open" bindtap="openVersion" disabled="{{reviewStatus === 'submitting' || signStatus === 'submitting' || revisionStatus === 'submitting' || editStatus === 'submitting'}}">阅读修订内容</button>
+      <block wx:else>
+        <view wx:for="{{view.open.terms}}" wx:key="label" class="phone-contract-term">
+          <text>{{item.label}}：</text><text>{{item.value}}</text>
+        </view>
+        <block wx:if="{{view.open.signature === 'available'}}">
+          <block wx:if="{{signStatus === 'confirm'}}">
+            <view>签署表示你同意这份约定。双方都签署这一版后，约定才可生效。</view>
+            <button bindtap="submitSign">我同意这些条款并签署</button>
+            <button bindtap="cancelSign">返回阅读</button>
+          </block>
+          <button wx:else bindtap="openSign" disabled="{{signStatus === 'submitting' || revisionStatus === 'submitting' || editStatus === 'submitting'}}">签署这一版</button>
+          <button bindtap="deferSign" disabled="{{signStatus === 'submitting' || revisionStatus === 'submitting' || editStatus === 'submitting'}}">暂不签，继续家庭联盟行动</button>
+        </block>
+        <block wx:if="{{view.open.editableTerms.length}}">
+          <block wx:if="{{editStatus === 'confirm' || editStatus === 'retry-key'}}">
+            <view>拟修改：{{draftTermLabel}}</view>
+            <view>{{draftTermField === 'parentSupportMeasures' ? '写下你自己愿意怎样配合。' : '填写你拟和对方一起确认的内容。'}}这会保存为草稿，双方仍需对新修订重新确认。</view>
+            <textarea bindinput="writeSupportMeasure" value="{{draftTermText}}" maxlength="8000" placeholder="填写草案条款"></textarea>
+            <button bindtap="saveTerm" disabled="{{!draftTermText || draftTermText === draftTermOriginal}}">保存{{draftTermLabel}}</button>
+            <button bindtap="cancelTermEdit">取消</button>
+          </block>
+          <block wx:else>
+            <button wx:for="{{view.open.editableTerms}}" wx:key="field" data-field="{{item.field}}" bindtap="openTermEdit"
+              disabled="{{editStatus === 'submitting' || signStatus === 'submitting'}}">修改{{item.label}}</button>
+          </block>
+        </block>
+      </block>
+    </block>
+  </block>
+  <view wx:if="{{reviewStatus === 'submitting'}}">正在提交并核对结果…</view>
+  <view wx:elif="{{reviewStatus === 'verified'}}">这份约定已完成原版复核。</view>
+  <view wx:elif="{{reviewStatus === 'changed'}}">提交条件有变化，请查看当前状态，再决定是否复核。</view>
+  <view wx:elif="{{reviewStatus === 'rejected'}}">当前条件不允许复核，请查看约定状态。</view>
+  <view wx:elif="{{reviewStatus === 'unconfirmed'}}">无法确认这次复核结果，请以当前约定状态为准。</view>
+  <view wx:elif="{{reviewStatus === 'retry-key'}}">本次复核未提交，请重试。</view>
+  <view wx:if="{{signStatus === 'submitting'}}">正在提交签署并核对状态…</view>
+  <view wx:elif="{{signStatus === 'changed'}}">签署条件有变化，请重新查看当前版本。</view>
+  <view wx:elif="{{signStatus === 'rejected'}}">当前条件不允许签署，请查看约定状态。</view>
+  <view wx:elif="{{signStatus === 'unconfirmed'}}">无法确认本次提交回执，请查看当前签署状态。</view>
+  <view wx:elif="{{signStatus === 'deferred-no-actions'}}">你可以稍后回到这版约定。当前暂无可继续的家庭联盟行动。</view>
+  <view wx:elif="{{signStatus === 'retry-key'}}">本次签署未提交，请重试。</view>
+  <view wx:if="{{revisionStatus === 'submitting'}}">正在创建修订草稿并核对版本…</view>
+  <view wx:elif="{{revisionStatus === 'verified'}}">修订草稿已创建，原版仍然生效。</view>
+  <view wx:elif="{{revisionStatus === 'changed'}}">当前版本已变动，请先查看已有约定或修订草稿。</view>
+  <view wx:elif="{{revisionStatus === 'rejected'}}">当前条件不允许新建修订，请查看约定状态。</view>
+  <view wx:elif="{{revisionStatus === 'unconfirmed'}}">无法确认本次提交回执，请查看是否已有修订草稿。</view>
+  <view wx:elif="{{revisionStatus === 'retry-key'}}">本次草稿未提交，请重试。</view>
+  <view wx:if="{{editStatus === 'submitting'}}">正在保存并核对草稿…</view>
+  <view wx:elif="{{editStatus === 'verified'}}">{{draftTermLabel}}已保存到新修订，仍是草稿。</view>
+  <view wx:elif="{{editStatus === 'changed'}}">草稿已变动，请先查看当前修订。</view>
+  <view wx:elif="{{editStatus === 'rejected'}}">当前条件不允许修改，请查看约定状态。</view>
+  <view wx:elif="{{editStatus === 'retry-key'}}">本次修改未提交，请重试。</view>
+  <view wx:elif="{{editStatus === 'unconfirmed'}}">无法确认本次保存，请查看当前草稿。</view>
+</view>

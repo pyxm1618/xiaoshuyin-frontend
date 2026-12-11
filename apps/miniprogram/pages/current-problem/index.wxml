@@ -1,0 +1,27 @@
+<view wx:if="{{view.kind !== 'hidden'}}">
+  <view wx:if="{{view.kind === 'loading'}}">正在核对当前问题…</view>
+  <block wx:elif="{{view.kind === 'current'}}">
+    <view>当前问题：{{view.statusLabel}} · {{view.phaseLabel}}</view>
+    <button wx:if="{{!view.progress}}" bindtap="openProgress">查看当前进展</button>
+    <block wx:elif="{{!view.statement}}">
+      <view>{{view.understanding}}</view>
+      <view>{{view.scene}}</view>
+      <view wx:for="{{view.changes}}" wx:key="*this">{{item}}</view>
+      <view wx:if="{{view.action}}">{{view.action}}</view>
+      <view wx:for="{{view.support}}" wx:key="*this">{{item}}</view>
+      <button wx:if="{{view.canOpenStatement}}" bindtap="openStatement">描述这件事</button>
+    </block>
+    <button wx:else bindtap="returnToProgress">返回当前问题进展</button>
+  </block>
+  <block wx:elif="{{view.kind === 'safety'}}">
+    <view>当前问题处于安全停步状态。</view>
+    <view wx:if="{{view.reason}}">{{view.reason}}</view>
+    <view wx:for="{{view.support}}" wx:key="*this">{{item}}</view>
+  </block>
+  <view wx:elif="{{view.kind === 'no-current'}}">当前没有主要问题。</view>
+  <view wx:elif="{{view.kind === 'changed'}}">当前主要问题或版本已变化，请重新核对。</view>
+  <view wx:elif="{{view.kind === 'unavailable'}}">当前无法查看这个问题，请核对会话和家庭。</view>
+  <view wx:else>暂时无法确认当前问题。</view>
+  <button wx:if="{{view.kind === 'changed' || view.kind === 'unknown' || view.kind === 'unavailable'}}" bindtap="refresh">重新读取当前问题</button>
+</view>
+<initial-statement id="initial-statement"></initial-statement>

@@ -1,0 +1,6 @@
+{
+  "navigationBarTitleText": "参与邀请",
+  "usingComponents": {
+    "participation-panel": "/pages/participation/index"
+  }
+}

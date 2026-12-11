@@ -1,0 +1,37 @@
+.participation {
+  color: #24372d;
+  padding: 28rpx 0;
+}
+
+.participation-title {
+  font-size: 36rpx;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.participation-copy {
+  margin-top: 14rpx;
+  line-height: 1.65;
+  white-space: pre-line;
+}
+
+.participation button {
+  margin-top: 22rpx;
+}
+
+.participation-leave {
+  color: #375641;
+  background: #eaf0e8;
+}
+
+.participation-pairing {
+  margin-top: 18rpx;
+  padding: 18rpx;
+  background: #eaf0e8;
+  overflow-wrap: anywhere;
+}
+
+.participation-pairing-qr {
+  display: block;
+  margin: 14rpx auto;
+}

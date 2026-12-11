@@ -1,0 +1,62 @@
+<view wx:if="{{view.kind !== 'hidden'}}">
+  <button wx:if="{{view.kind === 'ready'}}" bindtap="openTasks">查看行动任务与执行反馈</button>
+  <view wx:elif="{{view.kind === 'loading'}}">正在核对执行记录…</view>
+  <block wx:elif="{{view.kind === 'retry'}}">
+    <view>还没有核实这次反馈是否已记录。</view>
+    <button bindtap="sendReport">重新核对同一次反馈</button>
+  </block>
+  <block wx:elif="{{view.kind === 'tasks'}}">
+    <view wx:if="{{view.inReview}}">当前已进入回顾，这版计划的执行反馈可查看，暂不能追加。</view>
+    <view wx:if="{{!view.items.length}}">这版计划暂无可查看的行动任务。</view>
+    <view wx:if="{{message && !selected}}">{{message}}</view>
+    <view wx:for="{{view.items}}" wx:for-item="task" wx:key="id">
+      <view>{{task.action}}</view>
+      <view>行动时机：{{task.triggerOrCadence}}</view>
+      <view>观察方式：{{task.observationMethod}}</view>
+      <view>支持或障碍预案：{{task.supportOrBarrierPlan}}</view>
+      <view>任务状态：{{taskLabels[task.state]}}</view>
+      <view wx:if="{{task.reviewState === 'NEEDS_REVIEW'}}">此任务需重新核对。</view>
+      <view wx:for="{{task.records}}" wx:for-item="report" wx:key="id">
+        <view>{{report.id === focusCheckin ? '本次回顾中的家长反馈' : '已记录的家长反馈'}} · {{recordLabels[report.executionState]}}</view>
+        <view wx:for="{{report.barriers}}" wx:key="*this">遇到的困难：{{item}}</view>
+        <view wx:for="{{report.observedChanges}}" wx:key="*this">观察到的变化：{{item}}</view>
+        <view wx:for="{{report.newConcerns}}" wx:key="*this">新的担忧：{{item}}</view>
+      </view>
+      <block wx:if="{{task.mayReport && selected !== task.id}}">
+        <button data-task="{{task.id}}" bindtap="pickTask">记录或继续填写行动反馈</button>
+        <button data-task="{{task.id}}" data-intent="difficulty" bindtap="pickTask">遇到困难</button>
+        <button wx:if="{{task.records.length}}" data-task="{{task.id}}" data-intent="supplement" bindtap="pickTask">另记一条补述</button>
+      </block>
+      <form wx:if="{{task.mayReport && selected === task.id}}" bindsubmit="reportTask">
+        <view wx:if="{{intent === 'difficulty'}}">请先选择实际执行情况，再记录遇到的困难。</view>
+        <view wx:elif="{{intent === 'supplement'}}">这条会作为新的反馈记录保留。</view>
+        <radio-group bindchange="pickState">
+          <label wx:for="{{options}}" wx:key="value"><radio value="{{item.value}}" checked="{{executionState === item.value}}"/>{{item.label}}</label>
+        </radio-group>
+        <textarea name="barriers" value="{{notes.barriers}}" data-note="barriers" bindinput="updateFeedbackNote" placeholder="遇到的困难（可选）"/>
+        <textarea name="observedChanges" value="{{notes.observedChanges}}" data-note="observedChanges" bindinput="updateFeedbackNote" placeholder="观察到的变化（可选）"/>
+        <textarea name="newConcerns" value="{{notes.newConcerns}}" data-note="newConcerns" bindinput="updateFeedbackNote" placeholder="新的担忧（可选）"/>
+        <view wx:if="{{message}}">{{message}}</view>
+        <button form-type="submit">提交这次执行反馈</button>
+        <button bindtap="deferReport">暂缓填写</button>
+        <button bindtap="discardReport">放弃这次填写</button>
+      </form>
+    </view>
+    <view wx:for="{{view.planRecords}}" wx:for-item="report" wx:key="id">
+      <view>{{report.id === focusCheckin ? '本次回顾中的家长反馈' : '整版计划的家长反馈'}} · {{recordLabels[report.executionState]}}</view>
+      <view wx:for="{{report.barriers}}" wx:key="*this">遇到的困难：{{item}}</view>
+      <view wx:for="{{report.observedChanges}}" wx:key="*this">观察到的变化：{{item}}</view>
+      <view wx:for="{{report.newConcerns}}" wx:key="*this">新的担忧：{{item}}</view>
+    </view>
+    <view>最近七天已记录的行动反馈</view>
+    <view wx:if="{{!view.recent.length}}">这版计划暂未查到这个时段的反馈记录。</view>
+    <view wx:for="{{view.recent}}" wx:key="id">
+      {{item.time}} · {{recordLabels[item.state]}}<text wx:if="{{item.action}}"> · {{item.action}}</text>
+    </view>
+    <button bindtap="openTasks">刷新任务与反馈</button>
+  </block>
+  <block wx:else>
+    <view>{{view.kind === 'conflict' ? '本案任务状态有变化，请重新查看。' : '暂时无法查看这版计划的任务或反馈。'}}</view>
+    <button bindtap="openTasks">重新查看</button>
+  </block>
+</view>
