@@ -13,9 +13,11 @@
 
 ## Scope Contract
 
-唯一业务请求为 `getStaffMe`（`GET /api/v1/staff/me`）。入口由认证负责人提供已知合法现有会话及同一 Account/Person 绑定，受众为运营端该会话本人。200 有效时按批准范围展示本人当前有效 assignment，包括 capability、GLOBAL / CASE 与必要的作用域标识。服务端投影还带 assignment ID、familyId、caseId、parentGrantId，浏览器接收和展示的范围均须明确批准。200 的 `staffPrincipal: null, assignments: []` 表示当前无有效分配，身份仍来自受控会话。尚未读取、加载、401 和运营入口保护层的 403 分别呈现。500、网络及解析失败按实际失败处理。切换会话或主体时使旧请求失效，采用结果前再次核对当前会话归属，阻止已返回但尚未采用的旧结果写回。 [正式路由](https://github.com/pyxm1618/xiaoshuyin/blob/6df6aaa0c7cf4de73a21a51e1f2fb219841d8e48/apps/server/api/src/staff-authority/routes.ts#L66-L77) · [本人投影](https://github.com/pyxm1618/xiaoshuyin/blob/6df6aaa0c7cf4de73a21a51e1f2fb219841d8e48/apps/server/api/src/staff-authority/commands.ts#L65-L84)
+FR-01 的本人分派请求为 `getStaffMe`（`GET /api/v1/staff/me`）。入口由认证负责人提供已知合法现有会话及同一 Account/Person 绑定，受众为运营端该会话本人。200 有效时按批准范围展示本人当前有效 assignment，包括 capability、GLOBAL / CASE 与必要的作用域标识。服务端投影还带 assignment ID、familyId、caseId、parentGrantId，浏览器接收和展示的范围均须明确批准。200 的 `staffPrincipal: null, assignments: []` 表示当前无有效分配，身份仍来自受控会话。尚未读取、加载、401 和运营入口保护层的 403 分别呈现。500、网络及解析失败按实际失败处理。切换会话或主体时使旧请求失效，采用结果前再次核对当前会话归属，阻止已返回但尚未采用的旧结果写回。 [正式路由](https://github.com/pyxm1618/xiaoshuyin/blob/6df6aaa0c7cf4de73a21a51e1f2fb219841d8e48/apps/server/api/src/staff-authority/routes.ts#L66-L77) · [本人投影](https://github.com/pyxm1618/xiaoshuyin/blob/6df6aaa0c7cf4de73a21a51e1f2fb219841d8e48/apps/server/api/src/staff-authority/commands.ts#L65-L84)
 
 `/me`、目标查找、授权与撤销、业务处理后台、FE-016 Safety、家庭页面及其 Step 4 不进入本草案。读取本人分配无需 GLOBAL SERVICE_CONTROL，任何分配均不据此推导其它操作资格。
+
+T004 继承原隔离实现与两份验证入口的计划。正式接入复用运营端现有生成合同的 typed Transport，只消费 `getStaffMe` 与 `listStaffCaseReferrals`，无写请求。根验证复用既有 `tests/fe-017/account-session-host.test.mjs`，补齐待处理转介在换号或失效后拒收旧响应、当前结果仍可采用及零写的回归。原 T001–T003 任务文本、已批准交付顺序及同候选浏览器证据要求保持。
 
 ### Paths
 
@@ -36,10 +38,12 @@
 [ALLOW] tests/fe-017/staff-session.test.mjs
 [ALLOW] tests/fe-017/account-session-host.test.mjs
 [ALLOW] tests/evidence/fe-017/staff-me-browser.json
+[ALLOW] apps/operations/assigned-referrals.ts
+[ALLOW] apps/operations/tests/assigned-referrals.test.ts
 [FORBID] apps/miniprogram/
 [FORBID] .specify/
 [FORBID] packages/generated/
-[ADMISSION] {"tasks":["T001","T002"],"paths":["apps/operations/README.md","apps/operations/account-session-host.ts","apps/operations/bun.lock","apps/operations/index.html","apps/operations/main.tsx","apps/operations/operations.tsx","apps/operations/package.json","apps/operations/staff-session.ts","apps/operations/tsconfig.json","apps/operations/vite.config.mjs","tests/fe-017/staff-session.test.mjs","tests/fe-017/account-session-host.test.mjs","apps/operations/tests/account-session-host.test.ts","apps/operations/tests/staff-session.test.ts"],"operations":["GET /api/v1/staff/me"],"gaps":[]}
+[ADMISSION] {"tasks":["T001","T002","T004"],"paths":["apps/operations/README.md","apps/operations/account-session-host.ts","apps/operations/bun.lock","apps/operations/index.html","apps/operations/main.tsx","apps/operations/operations.tsx","apps/operations/package.json","apps/operations/staff-session.ts","apps/operations/tsconfig.json","apps/operations/vite.config.mjs","tests/fe-017/staff-session.test.mjs","tests/fe-017/account-session-host.test.mjs","apps/operations/tests/account-session-host.test.ts","apps/operations/tests/staff-session.test.ts","apps/operations/assigned-referrals.ts","apps/operations/tests/assigned-referrals.test.ts"],"operations":["GET /api/v1/staff/me","GET /api/v1/staff/cases/{id}/referrals"],"gaps":[]}
 [ADMISSION] {"tasks":["T003"],"paths":["tests/evidence/fe-017/staff-me-browser.json"],"operations":["GET /api/v1/staff/me"],"gaps":[]}
 
 ## Verification Plan
