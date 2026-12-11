@@ -1,25 +1,18 @@
 {
   "repository": "pyxm1618/xiaoshuyin-frontend",
-  "feature": "013-fe-digital-use-independent-review",
-  "base": "686b4d14f0c3910910128144dd1f39b91523baab",
-  "binding": "7438911827569e5101d7769d398435b9f8f25705ca66b829e7dbf5d15c3c7cbe",
+  "feature": "014-fe-case-continuity-history",
+  "base": "5fe7fb52cfb142fe3d09a5e889199320831f7926",
+  "binding": "02bb6ba9d82d01fc1e803bb05e42ca6ab97e12886de3c394661a87307d65cde6",
   "tasks": {
-    "T104": {
-      "taskDigest": "e4cf21b35a3dba86c801383549440de9409705d601c75c4d6b1a66cce5db8575",
+    "T106": {
+      "taskDigest": "957130f0d927b1988c9a8d657d02945f90428199f8276ade790c776e027ff5f9",
       "files": [
-        "apps/miniprogram/pages/action-feedback/plan-review-panel.json",
-        "apps/miniprogram/pages/action-feedback/plan-review-panel.ts",
-        "apps/miniprogram/pages/action-feedback/plan-review-panel.wxml",
-        "apps/miniprogram/pages/action-feedback/plan-review.ts",
-        "apps/miniprogram/pages/action-feedback/plan-voluntary.json",
-        "apps/miniprogram/pages/action-feedback/plan-voluntary.ts",
-        "apps/miniprogram/pages/action-feedback/plan-voluntary.wxml",
-        "apps/miniprogram/pages/action-feedback/plan.json",
-        "apps/miniprogram/pages/action-feedback/plan.ts",
-        "apps/miniprogram/pages/action-feedback/plan.wxml",
-        "apps/miniprogram/pages/action-feedback/review-time.ts",
-        "apps/miniprogram/pages/action-feedback/voluntary-review.ts",
-        "tests/action-feedback/plan-review.test.mjs"
+        "apps/miniprogram/pages/family-entry/index.ts",
+        "apps/miniprogram/pages/family-entry/index.wxml",
+        "apps/miniprogram/pages/plan-followups/index.ts",
+        "apps/miniprogram/pages/plan-followups/index.wxml",
+        "apps/miniprogram/pages/plan-followups/reader.ts",
+        "tests/plan-followups/reader.test.mjs"
       ]
     }
   }
