@@ -158,12 +158,15 @@ function isJsonMediaType(headers?: Record<string, unknown>): boolean {
   return values.length === 1 && typeof media === 'string' && JSON_MEDIA_TYPE.test(media);
 }
 
+export const followupsPath = '/api/v1/cases/{id}/followups';
+
 export function decodeResponse(
   path: string,
   method: string,
   status: number,
   body: unknown,
   headers?: Record<string, unknown>,
+  requestUrl?: string,
 ): ParsedResponse {
   const schema = operationResponses[path]?.[method]?.[status];
   if (schema === undefined) return { kind: 'invalid' };
@@ -180,6 +183,11 @@ export function decodeResponse(
       return { kind: 'invalid' };
     }
   }
+  // A verified Plan-ID read can only return exact history. The OpenAPI
+  // success union also contains the explicitly selected current-return view.
+  if (path === followupsPath && method === 'get' && status === 200
+    && requestUrl && /[?&]planVersionId=/.test(requestUrl)
+    && (!isObject(payload) || !Object.prototype.hasOwnProperty.call(payload, 'items'))) return { kind: 'invalid' };
   return status >= 200 && status < 300
     ? { kind: 'data', status, data: payload, error: undefined }
     : { kind: 'http', status, data: undefined, error: payload };

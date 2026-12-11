@@ -1,22 +1,118 @@
 {
   "repository": "pyxm1618/xiaoshuyin-frontend",
-  "base": "5761e8fdaa0a4e57d98fa31c06afde7c6b48f65e",
+  "base": "8451e1968e61c9ccad0a9557961282eea1c5f337",
   "authority": [
     [
       "Docs/V1技术设计.md",
-      "f84ed89710bf040500f520e5b6e82362c2cd5a26",
-      "669230cca52262ed88f9442dadd8ef8f6539077d"
+      "669230cca52262ed88f9442dadd8ef8f6539077d",
+      "6e4f449bffb4aa776479b9ffbd82b9bf493113a2"
     ]
   ],
   "specs": {
     "specs/001-fe-wechat-runtime-transport/spec.md": {
       "disposition": "converged",
-      "rationale": "两份来源同源正式后端54f622e990cd63152ea96d20bece05cc4da279c6。九份Authority与原80db608d候选完整字节一致；相对准确前端base仅V1技术设计§28.3增加FE-003回访和FE-006当前Goal有限只读边界12行。按基线Registry及全部基线Spec对整个引用文件推导，受影响集合仅FE-001，其六个技术选择器、§18.4、工程边界和冻结Step 1–3保持。Spec/Analyze收敛当前真实合同、增量闭包及goals/current已导出/return-summary未导出的事实；既有T015/T016承接全量通用类型/响应义务，未扩大业务、任务或权限，因此Plan/Checklist/Tasks及所有权继续按原字节适用。续期Audit 1重新绑定五工件与本准确Authority tuple。",
-      "evidence": "2026-12-08，新加入且未开发本修复的独立Plan AI 2（GPT 6.1 SOL，真实会话ses_dab15410effelO3I4FXaD0L2Mf）独立续审PASS。GitHub正式commit→tree→blob与9 Authority/2合同preview及当前bytes/hash/manifest逐项一致；旧66及前候选71完整合同和组件保持，最新GET六响应/50新增metadata schema的AST及闭包补验通过，72条Spec声明精确覆盖，575 schema索引再生字节一致。继承原完整AST和合成正负例前重算身份/输入/脚本/日志，失败、no_capacity、模拟和未签发identity不作PASS。父执行者最新typecheck与7文件158/158应用实测的72输入及日志已独立核验，不声称重跑、真机或CI。独立报告../evidence/plan-ai2-final-20261208-dab15410e/audit1-report.md SHA-256 edbf16388e3c691e712e78ef9a6269bf00e395a03ed38bfcc38bc79a467eea58；input-verification.json SHA 402aa1aa59547cd04c750439d1f7afbbc8f6e168d868fb0da10023d18e46b0b2，increment-verification.json SHA d14604afff9c68f89bfbe10ef24a691270a8fbd2f3eb4723ce9192a5bb9cd563，prebind-verification.json SHA 33a41069261d3ae64b191a11740978a179d270a94c68fce968792b40b8a1d4ed。准确authorityImpact为6b2a0fee9527308faf2fc7a3e9c969e049eda2f5556a99774f19c00ce1cf2c6e。既有24任务勾选/索引23/24及T023记述差异原样保留。最终正式remote、Exact Head CI、全新独立Audit 2、适用讨论解决和Owner合并仍待，本记录不是MERGE SAFE。",
+      "rationale": "同源正式 Authority 镜像及生成闭包变化由通用 Transport 的既有全量义务承接。更新 Spec 与 Analyze，冻结任务、Plan、Checklist、权限及既有业务入口不变。",
+      "evidence": "开发者逐项核对两份正式生成件、九份 Authority blob、仓库既有生成器与计数。独立 Plan AI 2 续签记录见本次 FE-001 Audit 1。",
       "changedArtifacts": [
         "specs/001-fe-wechat-runtime-transport/analyze.md",
         "specs/001-fe-wechat-runtime-transport/spec.md"
       ]
+    },
+    "specs/002-fe-first-entry-identity-family/spec.md": {
+      "disposition": "unchanged",
+      "rationale": "已交付的普通成人首次入口、身份和建家仍用 Phase 1 的账号／本人／家庭事实。新查询专用于已合法绑定的参与者发现 ACTIVE 标识，不影响成人入口，也不增加登录后请求。",
+      "evidence": "以基线该 Slice 的冻结 Spec、当前引用以及两版完整技术设计 blob 对读。唯一文本差异为 §28.6 的新只读发现说明。既有业务契约和冻结任务证据沿用对应基线。",
+      "changedArtifacts": []
+    },
+    "specs/003-fe-current-problem-journey-entry/spec.md": {
+      "disposition": "unchanged",
+      "rationale": "既有当前案入场、归属、Safety 和 U04 读取依赖 Phase 1 的 Case 合同。参与者的新增本人发现不改变这些入口、拒绝或续接。",
+      "evidence": "以基线该 Slice 的冻结 Spec、当前引用以及两版完整技术设计 blob 对读。唯一文本差异为 §28.6 的新只读发现说明。既有业务契约和冻结任务证据沿用对应基线。",
+      "changedArtifacts": []
+    },
+    "specs/004-fe-assessment-triage/spec.md": {
+      "disposition": "unchanged",
+      "rationale": "已冻结的评估入口、首述及分诊响应依赖 Phase 1/2 的 Case 与 Digital Use 场景读写。新增本人参与标识不给评估授权、题目或结果。",
+      "evidence": "以基线该 Slice 的冻结 Spec、当前引用以及两版完整技术设计 blob 对读。唯一文本差异为 §28.6 的新只读发现说明。既有业务契约和冻结任务证据沿用对应基线。",
+      "changedArtifacts": []
+    },
+    "specs/005-fe-current-understanding/spec.md": {
+      "disposition": "unchanged",
+      "rationale": "Phase 2 下的家长理解版本、纠正、证据与当前案读写没有改动。新增查询不提供理解内容或判断。",
+      "evidence": "以基线该 Slice 的冻结 Spec、当前引用以及两版完整技术设计 blob 对读。唯一文本差异为 §28.6 的新只读发现说明。既有业务契约和冻结任务证据沿用对应基线。",
+      "changedArtifacts": []
+    },
+    "specs/006-fe-goal-solution-direction/spec.md": {
+      "disposition": "unchanged",
+      "rationale": "Phase 4 下的同版 Goal、方向及候选动作继续消费原 Goal／Case 合同。本人参与标识不改变目标版次或写入资格。",
+      "evidence": "以基线该 Slice 的冻结 Spec、当前引用以及两版完整技术设计 blob 对读。唯一文本差异为 §28.6 的新只读发现说明。既有业务契约和冻结任务证据沿用对应基线。",
+      "changedArtifacts": []
+    },
+    "specs/007-fe-caregiver-intervention-plan/spec.md": {
+      "disposition": "unchanged",
+      "rationale": "§7.3、§28.4 与 Phase 4 的原照护计划、个人执行、反馈和后继调整未因 §28.6 变动。合同新增的回访读分支不改变原精确计划历史；准入范围仍是原已审路径。",
+      "evidence": "以基线该 Slice 的冻结 Spec、当前引用以及两版完整技术设计 blob 对读。唯一文本差异为 §28.6 的新只读发现说明。既有业务契约和冻结任务证据沿用对应基线。",
+      "changedArtifacts": []
+    },
+    "specs/008-fe-family-alliance-preparation/spec.md": {
+      "disposition": "unchanged",
+      "rationale": "Phase 2 下的联盟准备节点、候选资料及原来源闭包未变。参与记录发现不是联盟准备或回执来源。",
+      "evidence": "以基线该 Slice 的冻结 Spec、当前引用以及两版完整技术设计 blob 对读。唯一文本差异为 §28.6 的新只读发现说明。既有业务契约和冻结任务证据沿用对应基线。",
+      "changedArtifacts": []
+    },
+    "specs/009-fe-family-alliance-action/spec.md": {
+      "disposition": "unchanged",
+      "rationale": "Phase 2/4 下的联盟目标选项、回执恢复与执行反馈仍按原版本和幂等请求。新增本人参与标识不进入已交付任务组。",
+      "evidence": "以基线该 Slice 的冻结 Spec、当前引用以及两版完整技术设计 blob 对读。唯一文本差异为 §28.6 的新只读发现说明。既有业务契约和冻结任务证据沿用对应基线。",
+      "changedArtifacts": []
+    },
+    "specs/010-fe-child-participation/spec.md": {
+      "disposition": "unchanged",
+      "rationale": "已冻结的邀请、配对、已知参与标识读取、原有本人撤回及私密应答继续使用原合同，原 withdraw 独立鉴权。§28.6 新增的重登后识别本人 ACTIVE 标识是附加只读能力，既不修改原命令，也不在本轮同步开通新入口或接入任务。",
+      "evidence": "以基线该 Slice 的冻结 Spec、当前引用以及两版完整技术设计 blob 对读。唯一文本差异为 §28.6 的新只读发现说明。既有业务契约和冻结任务证据沿用对应基线。",
+      "changedArtifacts": []
+    },
+    "specs/011-fe-phone-contract-preparation/spec.md": {
+      "disposition": "unchanged",
+      "rationale": "Phase 2 原手机合约准备与准确参与来源、草案及授予路径未变。新增标识读取不批准协议、不替代已有绑定和请求。",
+      "evidence": "以基线该 Slice 的冻结 Spec、当前引用以及两版完整技术设计 blob 对读。唯一文本差异为 §28.6 的新只读发现说明。既有业务契约和冻结任务证据沿用对应基线。",
+      "changedArtifacts": []
+    },
+    "specs/012-fe-phone-contract-execution/spec.md": {
+      "disposition": "unchanged",
+      "rationale": "Phase 2 与 §12.6 的准确生效协议、双方签署及执行边界保持。参与标识发现不提供约定、签署或取消条件。",
+      "evidence": "以基线该 Slice 的冻结 Spec、当前引用以及两版完整技术设计 blob 对读。唯一文本差异为 §28.6 的新只读发现说明。既有业务契约和冻结任务证据沿用对应基线。",
+      "changedArtifacts": []
+    },
+    "specs/013-fe-digital-use-independent-review/spec.md": {
+      "disposition": "unchanged",
+      "rationale": "Phase 4 的 CASE_OVERALL 复盘、已交付同版暂停／恢复及独立专题历史仍沿原合同；新的回访 GET opt-in 不覆盖精确历史，新增本人参与标识不改变复盘受众与写入资格。",
+      "evidence": "以基线该 Slice 的冻结 Spec、当前引用以及两版完整技术设计 blob 对读。唯一文本差异为 §28.6 的新只读发现说明。既有业务契约和冻结任务证据沿用对应基线。",
+      "changedArtifacts": []
+    },
+    "specs/014-fe-case-continuity-history/spec.md": {
+      "disposition": "unchanged",
+      "rationale": "§28.11 与 Phase 5 的已冻结 U17 精确方案历史、结案与复发仍按原规则。#418 新查询需要独立接入和同案授权；当前精确历史请求和响应分支仍受原任务约束。§28.6 的参与标识新增不变更 FE-014 的 Authority。",
+      "evidence": "以基线该 Slice 的冻结 Spec、当前引用以及两版完整技术设计 blob 对读。唯一文本差异为 §28.6 的新只读发现说明。既有业务契约和冻结任务证据沿用对应基线。",
+      "changedArtifacts": []
+    },
+    "specs/015-fe-data-rights/spec.md": {
+      "disposition": "unchanged",
+      "rationale": "Phase 5 的家庭数据权利、告知和本人同意等合同未改。参与查询重新核对 Consent 和 Compliance，不能赋给资料用途或权利管理权限。",
+      "evidence": "以基线该 Slice 的冻结 Spec、当前引用以及两版完整技术设计 blob 对读。唯一文本差异为 §28.6 的新只读发现说明。既有业务契约和冻结任务证据沿用对应基线。",
+      "changedArtifacts": []
+    },
+    "specs/016-fe-family-safety-referral/spec.md": {
+      "disposition": "unchanged",
+      "rationale": "Phase 5 与 §27 的 Safety 阻断、资源和家庭转介继续沿已有服务及权利。ACTIVE 参与标识既非资源或安全状态，也不影响已审流程。",
+      "evidence": "以基线该 Slice 的冻结 Spec、当前引用以及两版完整技术设计 blob 对读。唯一文本差异为 §28.6 的新只读发现说明。既有业务契约和冻结任务证据沿用对应基线。",
+      "changedArtifacts": []
+    },
+    "specs/017-fe-staff-authority-operations/spec.md": {
+      "disposition": "unchanged",
+      "rationale": "Phase 5 的运营本人授权、分派、目标浏览器与披露范围保持。新查询是本人参与者端读取，不能代替 Staff 账号宿主或分派资格。",
+      "evidence": "以基线该 Slice 的冻结 Spec、当前引用以及两版完整技术设计 blob 对读。唯一文本差异为 §28.6 的新只读发现说明。既有业务契约和冻结任务证据沿用对应基线。",
+      "changedArtifacts": []
     }
   }
 }
