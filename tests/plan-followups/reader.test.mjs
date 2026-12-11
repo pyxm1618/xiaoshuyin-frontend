@@ -1,7 +1,8 @@
 import { expect, it, vi } from 'vitest';
 import { account, caseId, date, family, overview, person, testReadContext } from '../family-entry/fixtures.mjs';
 import { createTransport } from '../../apps/miniprogram/transport/index';
-import { readPlanFollowups } from '../../apps/miniprogram/pages/plan-followups/reader';
+import { readCurrentConfirmedReturn, readPlanFollowups } from '../../apps/miniprogram/pages/plan-followups/reader';
+import { createRequestOwner } from '../../apps/miniprogram/transport/lifecycle';
 
 const planId = 'f0000000-0000-4000-8000-000000000009';
 const receipt = { id: planId, version: 1, contentHash: 'a'.repeat(64) };
@@ -111,4 +112,33 @@ it('waits for the native tap, allows re-read, and clears stale results on hide o
   } finally {
     vi.unstubAllGlobals();
   }
+});
+
+const projected = {
+  view: 'CURRENT_CONFIRMED_RETURN', state: 'SCHEDULED', dueAt: '2026-01-15T18:30:00.000000Z',
+  timezone: 'Asia/Kolkata', trackingMode: 'USER_INITIATED_RETURN',
+};
+
+it.each([
+  [projected, { kind: 'current-return', status: 'SCHEDULED', time: expect.stringMatching(/2026.*01.*16.*00:00/),
+    timezone: 'Asia/Kolkata', utcFallback: false }],
+  [{ ...projected, state: 'CANCELLED' }, { kind: 'current-return', status: 'CANCELLED', due: false }],
+  [{ view: projected.view, state: 'UNAVAILABLE' }, { kind: 'current-unavailable' }],
+])('reads the case-only projection without resolving or inventing a plan (%j)', async (payload, expected) => {
+  const { transport, calls } = server({ [followupsPath]: [200, payload] });
+  const owner = createRequestOwner();
+  expect(await readCurrentConfirmedReturn(transport, testReadContext, locator, owner.signal)).toMatchObject(expected);
+  expect(calls).toEqual([
+    ['GET', followupsPath, '?view=CURRENT_CONFIRMED_RETURN'],
+    ['GET', '/api/v1/me', ''], ['GET', '/api/v1/families/current', ''], ['GET', '/api/v1/cases', ''],
+  ]);
+});
+
+it.each([
+  [{ '/api/v1/me': [401, { code: 'UNAUTHENTICATED', message: 'Expired' }] }, 'denied'],
+  [{ '/api/v1/cases': [200, { items: [{ ...overview, id: planId }] }] }, 'changed'],
+])('drops a received arrangement after current Case or session changes', async (overrides, kind) => {
+  const { transport } = server({ [followupsPath]: [200, projected], ...overrides });
+  const owner = createRequestOwner();
+  expect(await readCurrentConfirmedReturn(transport, testReadContext, locator, owner.signal)).toEqual({ kind });
 });

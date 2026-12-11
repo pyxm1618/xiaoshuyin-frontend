@@ -2,12 +2,18 @@
   <button wx:if="{{view.kind === 'ready'}}" bindtap="openFollowups">查看自行回访时间</button>
   <block wx:else>
     <view>自行回访记录</view>
-    <view wx:if="{{view.kind === 'loading'}}">正在读取此计划版本的回访记录…</view>
-    <view wx:elif="{{view.kind === 'denied'}}">当前无法查看此计划版本的回访记录，请返回照护计划核对访问权限。</view>
-    <view wx:elif="{{view.kind === 'changed'}}">计划或本案资料已更新，请返回照护计划重新核对。</view>
-    <view wx:elif="{{view.kind === 'conflict'}}">服务端暂时无法确认当前资料，请先回到照护计划核对。</view>
+    <view wx:if="{{view.kind === 'loading'}}">{{caseOnly ? '正在读取当前问题的回访安排…' : '正在读取此计划版本的回访记录…'}}</view>
+    <view wx:elif="{{view.kind === 'denied'}}">{{caseOnly ? '当前无法查看这件事的回访安排。' : '当前无法查看此计划版本的回访记录，请返回照护计划核对访问权限。'}}</view>
+    <view wx:elif="{{view.kind === 'changed'}}">{{caseOnly ? '当前问题已变化，请返回我的重新查看。' : '计划或本案资料已更新，请返回照护计划重新核对。'}}</view>
+    <view wx:elif="{{view.kind === 'conflict'}}">{{caseOnly ? '暂时无法确认当前安排，请返回我的重新查看。' : '服务端暂时无法确认当前资料，请先回到照护计划核对。'}}</view>
     <view wx:elif="{{view.kind === 'failed'}}">回访记录读取失败，请重试。</view>
     <view wx:elif="{{view.kind === 'empty'}}">此计划版本暂无自行回访记录。</view>
+    <view wx:elif="{{view.kind === 'current-unavailable'}}">当前没有可查看的已确认回访安排。</view>
+    <block wx:elif="{{view.kind === 'current-return'}}">
+      <view>{{view.status === 'CANCELLED' ? '已取消' : (view.due ? '已到回访时间' : '已安排')}}</view>
+      <view>{{view.status === 'CANCELLED' ? '原回访时间' : '回访时间'}} {{view.time}}（{{view.utcFallback ? 'UTC，原时区 ' : ''}}{{view.timezone}}）</view>
+      <view>你可以主动从进展回到当前问题。</view>
+    </block>
     <block wx:elif="{{view.kind === 'records'}}">
       <view>这些是此计划版本的自行回访安排。提醒的发送与送达都未在这里核验。你仍可以随时从进展回到获准查看的计划。</view>
       <view wx:for="{{view.items}}" wx:key="id">
@@ -20,7 +26,7 @@
         <view wx:if="{{item.cancelledAt}}">取消时间（本机时间） {{item.cancelledAt}}</view>
       </view>
     </block>
-    <button wx:if="{{view.kind === 'records' || view.kind === 'empty' || view.kind === 'failed'}}"
+    <button wx:if="{{!caseOnly && (view.kind === 'records' || view.kind === 'empty' || view.kind === 'failed')}}"
       bindtap="openFollowups">重新读取回访记录</button>
   </block>
 </view>
