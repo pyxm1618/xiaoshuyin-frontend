@@ -500,6 +500,12 @@
     "apps/operations/README.md": [
       "017-fe-staff-authority-operations"
     ],
+    "apps/operations/assigned-referrals.ts": [
+      "017-fe-staff-authority-operations"
+    ],
+    "apps/operations/tests/assigned-referrals.test.ts": [
+      "017-fe-staff-authority-operations"
+    ],
     "apps/operations/account-session-host.ts": [
       "017-fe-staff-authority-operations"
     ],
@@ -779,12 +785,6 @@
       "017-fe-staff-authority-operations"
     ],
     "apps/operations/tests/staff-session.test.ts": [
-      "017-fe-staff-authority-operations"
-    ],
-    "apps/operations/assigned-referrals.ts": [
-      "017-fe-staff-authority-operations"
-    ],
-    "apps/operations/tests/assigned-referrals.test.ts": [
       "017-fe-staff-authority-operations"
     ]
   }
