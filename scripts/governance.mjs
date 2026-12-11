@@ -938,10 +938,9 @@ async function validateDelivery(root, base, changed, features, ownership, valida
     'Implementation cannot change frozen Spec, plan, governance, CI or unrelated files');
   const taskOnly = binding.kind === streamEvidenceKind;
   if (taskOnly) validateStreamEvidenceScope(root, {base, changed, completed, binding, paths, remote});
-  check(evidence.repository === REPOSITORY && evidence.feature === binding.feature &&
-    evidence.base === base && evidence.binding === sha256(readFileSync(join(root, bindingPath))) &&
-    completed.every((task) => task.feature === binding.feature), 'Task Evidence belongs to a different candidate/base');
-  const activeOperations = validateSliceDelivery(root, {base, features, ownership, binding, evidence, completed, paths, taskOnly});
+  const bindingDigest = sha256(readFileSync(join(root, bindingPath)));
+  const activeOperations = validateSliceDelivery(root,
+    {base, features, ownership, binding, evidence, completed, paths, taskOnly, bindingDigest});
   if (binding.feature !== streamFeature && activeOperations.size && paths.every((path) =>
     !['shared', 'governance'].includes(pathClass(path)) &&
     !path.startsWith('packages/') && !path.startsWith('apps/miniprogram/transport/') &&
@@ -982,7 +981,7 @@ function validateMultiSliceDelivery(root, {base, changed, features, ownership, i
   }
 }
 
-function validateSliceDelivery(root, {base, features, ownership, binding, evidence, completed, paths, taskOnly}) {
+function validateSliceDelivery(root, {base, features, ownership, binding, evidence, completed, paths, taskOnly, bindingDigest}) {
   validateAuditAdmission(root, binding.feature, (path) => {
     check(spawnSync('git', ['cat-file', '-e', `${base}:${path}`], { cwd: root }).status === 0, `Missing Audit 1 base artifact: ${path}`);
     return git(root, 'show', `${base}:${path}`);
@@ -1002,6 +1001,11 @@ function validateSliceDelivery(root, {base, features, ownership, binding, eviden
       else exactCheckoutFile(root, 'HEAD', path);
     }
     check(existsSync(join(root, path)) && binding.files[path] === sha256(readFileSync(join(root, path))), `Change Binding content mismatch: ${path}`);
+  }
+  if (bindingDigest) {
+    check(evidence.repository === REPOSITORY && evidence.feature === binding.feature &&
+      evidence.base === base && evidence.binding === bindingDigest &&
+      completed.every((task) => task.feature === binding.feature), 'Task Evidence belongs to a different candidate/base');
   }
   check(sameSet(Object.keys(evidence.tasks), completed.map(({ id }) => id)), 'Task Evidence must cover exactly the current completed tasks');
   const evidencedPaths = new Set();
