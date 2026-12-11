@@ -5,5 +5,6 @@
 - [x] T103 接家长从已结案详情明确创建关联新一轮，按当前读回分已为主案和待选，并核取消、原键重试、失权与原案保全 [REQ:U20] [VERIFY:test:tests/case-history/recurrence.test.mjs]
 - [x] T104 读同案同版合法自行回访安排并主动返回实际到期版。验已取消、空表、错版、权限不明、退出清理和零写。 [REQ:U17] [VERIFY:test:tests/plan-followups/reader.test.mjs]
 - [x] T105 从可辨且确切 OPEN 主案发 USER_WITHDREW；先核对再明确确认、Safety 及版变拦截、读回关闭与当次写入归因独立。 [REQ:U16] [VERIFY:test:tests/case-closure/component.test.mjs]
+- [ ] T106 普通家长重新登录后在「我的」主动读同一获准当前案的已约自行回访。验最小投影、准确时区、取消、不可核实及账号或 Case 变化后拒收。原同版回访路继续依实际回执。 [REQ:U17] [VERIFY:test:tests/plan-followups/reader.test.mjs]
 
 本冻结范围的任务按各自实现候选及当前有效证据登记。
