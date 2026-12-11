@@ -15,6 +15,7 @@ export interface ParticipationEntry {
   participationId?: string;
   // Only an independently bound child session supplied by the trusted entry.
   session?: { accountId: string; personId: string; bearerToken: string };
+  activeReentry?: { onSessionLost(): void };
 }
 
 type AgreementStatus = 'ready' | 'confirm' | 'submitting' | 'changed' | 'retry-confirm' | 'rejected' | 'not-submitted';
@@ -49,7 +50,7 @@ export function createParticipationScreen(
   newKey: () => Promise<string | undefined>,
 ) {
   const owner = createRequestOwner();
-  const { inviteToken, session } = entry;
+  const { inviteToken, session, activeReentry } = entry;
   const token = inviteToken && inviteToken.length <= 256 ? inviteToken : undefined;
   let participationId = entry.participationId;
   let own: OwnParticipation | undefined;
@@ -85,13 +86,26 @@ export function createParticipationScreen(
     if (!session) return undefined;
     const options = { bearerToken: session.bearerToken, signal };
     const me = await transport.request('/api/v1/me', 'get', options);
-    if (me.kind !== 'data') return me.kind === 'http' && [401, 403, 404].includes(me.status) ? undefined : 'unknown';
+    if (me.kind !== 'data') {
+      if (owner.active && me.kind === 'http' && me.status === 401) activeReentry?.onSessionLost();
+      return me.kind === 'http' && [401, 403, 404].includes(me.status) ? undefined : 'unknown';
+    }
     if (me.data.account.status !== 'ACTIVE' || me.data.account.id !== session.accountId || me.data.person.id !== session.personId
       || (me.data.person.profile?.ageBand !== 'UNDER_14'
-        && me.data.person.profile?.ageBand !== 'MINOR_14_17')) return undefined;
+        && me.data.person.profile?.ageBand !== 'MINOR_14_17')) {
+      if (owner.active) activeReentry?.onSessionLost();
+      return undefined;
+    }
+    if (activeReentry && (me.data.person.profile.ageBand !== 'MINOR_14_17' || !me.data.person.profile.minorMode)) {
+      if (owner.active) activeReentry.onSessionLost();
+      return undefined;
+    }
 
     const result = await transport.request(participationPath, 'get', { ...options, pathParams: { id } });
-    if (result.kind !== 'data') return result.kind === 'http' && [401, 403, 404].includes(result.status) ? undefined : 'unknown';
+    if (result.kind !== 'data') {
+      if (owner.active && result.kind === 'http' && result.status === 401) activeReentry?.onSessionLost();
+      return result.kind === 'http' && [401, 403, 404].includes(result.status) ? undefined : 'unknown';
+    }
     if (result.data.id !== id || result.data.personId !== session.personId) return undefined;
     const profile = me.data.person.profile;
     return { record: result.data, ...(profile.ageBand === 'MINOR_14_17' && profile.minorMode
@@ -109,6 +123,9 @@ export function createParticipationScreen(
       notice = preview.data.notice;
     }
     const current = participationId && await readOwn(participationId, owner.signal);
+    if (activeReentry && current && current !== 'unknown' && current.record.state !== 'ACTIVE') {
+      return { view: { kind: 'unavailable' } };
+    }
     if (current && current !== 'unknown') {
       const participation = current.record.state === 'PENDING' && notice ? { ...current, notice } : current;
       return { view: projectParticipation(participation), participation };
@@ -124,7 +141,7 @@ export function createParticipationScreen(
       kind: 'state',
       state: participation.record.state,
       actions: allowedDecisions(participation),
-      ...(participation.record.state === 'ACTIVE' && participation.verifiedTeen
+      ...(!activeReentry && participation.record.state === 'ACTIVE' && participation.verifiedTeen
         ? { canOpenPrivateReply: true } : {}),
       ...(participation.notice ? { notice: participation.notice } : {}),
     };
@@ -182,7 +199,7 @@ export function createParticipationScreen(
   }
 
   async function openAgreement(): Promise<void> {
-    if (busy || requested || reply || !owner.active || !session || own?.record.state !== 'ACTIVE') return;
+    if (activeReentry || busy || requested || reply || !owner.active || !session || own?.record.state !== 'ACTIVE') return;
     const previous = own.record;
     if (pendingAgreement) return;
     resetAgreement();
@@ -337,6 +354,10 @@ export function createParticipationScreen(
       }
       const { view, participation: fresh } = await load();
       if (!owner.active) return;
+      if (activeReentry && fresh && fresh.record.caseId !== previous.record.caseId) {
+        show({ kind: 'unavailable' });
+        return;
+      }
       if (!fresh || fresh.record.id !== previous.record.id || !allowedDecisions(fresh).includes(decision)
         || fresh.notice?.version !== previous.notice?.version) {
         own = fresh;
@@ -363,6 +384,11 @@ export function createParticipationScreen(
         own = { record: response.data, ...(fresh.verifiedTeen ? { verifiedTeen: true } : {}) };
         if (response.data.state !== 'ACTIVE') pendingReply = undefined;
         show(projectParticipation(own));
+      } else if (activeReentry && response?.kind === 'http' && response.status === 401) {
+        activeReentry.onSessionLost();
+      } else if (activeReentry && response?.kind === 'http' && [403, 404, 409].includes(response.status)) {
+        delete pending[decision];
+        show({ kind: 'unavailable' });
       } else {
         show({ kind: 'unconfirmed' });
       }
@@ -398,7 +424,7 @@ export function createParticipationScreen(
 
   async function openPrivateReply(): Promise<void> {
     const previous = own?.record;
-    if (busy || requested || reply || !owner.active || !session || previous?.state !== 'ACTIVE'
+    if (activeReentry || busy || requested || reply || !owner.active || !session || previous?.state !== 'ACTIVE'
       || !own?.verifiedTeen) return;
     busy = true;
     showReply({ kind: 'checking' });

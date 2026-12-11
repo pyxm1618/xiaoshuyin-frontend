@@ -4,6 +4,8 @@
   <view wx:if="{{sessionNotice}}" class="family-copy" role="status">{{sessionNotice}}</view>
   <button wx:if="{{wechatEntry !== 'idle'}}" disabled="{{wechatEntry === 'checking'}}" bindtap="beginWechatSignIn">{{wechatRetry ? '重新核对本人及家庭' : '用微信核对本人并进入'}}</button>
   <button wx:if="{{mayLogOut}}" size="mini" bindtap="logOut">退出当前账号</button>
+  <active-child-reentry wx:if="{{childEntryVisible}}" id="active-child-reentry"></active-child-reentry>
+  <block wx:else>
   <view wx:if="{{entry.section}}" class="family-nav">
     <button size="mini" data-section="home" bindtap="selectSection" disabled="{{entry.section === 'home'}}">首页</button>
     <button size="mini" data-section="progress" bindtap="selectSection" disabled="{{entry.section === 'progress'}}">进展</button>
@@ -108,4 +110,5 @@
     bind:viewclosed="viewClosedRecord" bind:returnprogress="returnCurrentProblem"></case-closure>
   <button wx:if="{{entry.kind === 'detail' || entry.kind === 'assessment' || entry.kind === 'assessment-recovery'}}" bindtap="goBack">返回</button>
   <button wx:elif="{{entry.kind !== 'loading'}}" bindtap="refreshEntry">重新查看</button>
+  </block>
 </view>

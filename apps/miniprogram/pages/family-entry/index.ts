@@ -5,7 +5,8 @@ import { readConfiguredTransport } from '../../configured-api';
 import { createRequestOwner } from '../../transport/lifecycle';
 import type { RequestOwner } from '../../transport/lifecycle';
 import { readFamilySession, signInToFamily } from './session';
-import type { ApprovedOrdinaryWechatEntry, FamilySignIn } from './session';
+import type { ApprovedOrdinaryWechatEntry, ChildParticipationSession, FamilySignIn } from './session';
+import type { ActiveReentryComponent } from '../participation/active-reentry';
 import type { Transport } from '../../transport/index';
 import { forgetFreshInitialStatement } from '../initial-statement/fresh-statement';
 import { getForegroundReceiptMemory } from '../initial-statement/receipt-memory';
@@ -145,13 +146,19 @@ interface CaseClosureComponent {
   clear(): void;
 }
 
+type ChildEntry = {
+  transport: Transport;
+  approval: ApprovedOrdinaryWechatEntry;
+  actor: ChildParticipationSession;
+};
+
 type PlanResume = {
   locator: CaseLocator;
   taskId?: string;
 };
 
 Page({
-  data: { wechatRetry: false, wechatEntry: 'idle' as 'idle' | 'available' | 'checking', sessionNotice: '', mayLogOut: false, closureNotice: '', myFollowupPlanAvailable: false, myFollowups: 'closed' as 'closed' | 'loading' | 'unavailable' | 'ready', entry: { kind: 'loading' } as EntryView & { section?: ParentSection; canEstablishFamily?: true; canStartProblem?: true; canCreateChildProfile?: true; canInviteNewChild?: true; canConfirmNewChildBinding?: true; homeActionLabel?: string; homeActionText?: string; canCloseCase?: true } },
+  data: { childEntryVisible: false, wechatRetry: false, wechatEntry: 'idle' as 'idle' | 'available' | 'checking', sessionNotice: '', mayLogOut: false, closureNotice: '', myFollowupPlanAvailable: false, myFollowups: 'closed' as 'closed' | 'loading' | 'unavailable' | 'ready', entry: { kind: 'loading' } as EntryView & { section?: ParentSection; canEstablishFamily?: true; canStartProblem?: true; canCreateChildProfile?: true; canInviteNewChild?: true; canConfirmNewChildBinding?: true; homeActionLabel?: string; homeActionText?: string; canCloseCase?: true } },
   visibleSection: undefined as ParentSection | undefined,
   screen: undefined as ReturnType<typeof createEntryScreen> | undefined,
   viewSequence: 0,
@@ -164,6 +171,7 @@ Page({
   loginOffer: undefined as { transport: Transport; approval: ApprovedOrdinaryWechatEntry } | undefined,
   pendingSignIn: undefined as Extract<FamilySignIn, { kind: 'identity-unconfirmed' | 'family-unconfirmed' }> | undefined,
   loginOwner: undefined as RequestOwner | undefined,
+  childEntry: undefined as ChildEntry | undefined,
   issuedSession: undefined as { bearerToken: string; expiresAt: number } | undefined,
   sessionTimer: undefined as ReturnType<typeof setTimeout> | undefined,
   followupOwner: undefined as RequestOwner | undefined,
@@ -187,6 +195,10 @@ Page({
       this.applyRuntimeEntry(entry, true);
       return;
     }
+    if (this.childEntry) {
+      this.refreshChildEntry();
+      return;
+    }
     const wasSignedIn = Boolean(this.issuedSession);
     this.scheduleSessionExpiry();
     if (wasSignedIn && !this.issuedSession) return;
@@ -204,6 +216,10 @@ Page({
     const read = ++this.runtimeRead;
     if (!entry) {
       if (this.runtimeEntry) this.leaveFamilySession('当前会话已退出。', false);
+      return;
+    }
+    if (entry === this.runtimeEntry && this.childEntry) {
+      if (returning) this.refreshChildEntry();
       return;
     }
     if (entry.kind === 'session' && (!Number.isFinite(entry.expiresAt) || entry.expiresAt <= Date.now())) {
@@ -277,6 +293,17 @@ Page({
     this.pendingSignIn = undefined;
     this.loginOffer = undefined;
     this.issuedSession = result.session;
+    if (result.kind === 'child') {
+      const child = { ...offer, actor: result.context };
+      this.childEntry = child;
+      this.connectedTransport = offer.transport;
+      this.screen?.clear();
+      this.screen = undefined;
+      this.setData({ childEntryVisible: true, wechatEntry: 'idle', wechatRetry: false, mayLogOut: true }, () => {
+        if (this.childEntry === child) this.refreshChildEntry();
+      });
+      return;
+    }
     this.scheduleSessionExpiry();
     this.setData({ wechatEntry: 'idle', wechatRetry: false, mayLogOut: true });
     const host = currentFamilyEntryHost();
@@ -291,13 +318,33 @@ Page({
     if (result.kind === 'no-family') this.setData({ sessionNotice: '已核对本人。当前没有关联的家庭。' });
   },
 
+  refreshChildEntry(): void {
+    const child = this.childEntry;
+    if (!child) return;
+    this.scheduleSessionExpiry();
+    if (this.childEntry !== child) return;
+    this.connectedComponent<ActiveReentryComponent>('#active-child-reentry')?.configure(child.transport, child.actor, () => {
+      if (this.childEntry === child) this.expireChildEntry(child, '当前会话已失效，请重新登录。');
+    });
+  },
+
+  expireChildEntry(child: ChildEntry, notice: string): void {
+    const entry = this.runtimeEntry;
+    this.leaveFamilySession(notice, false);
+    this.runtimeEntry = entry;
+    this.offerApprovedWechatEntry(child.transport, child.approval);
+    this.setData({ sessionNotice: notice });
+  },
+
   scheduleSessionExpiry(): void {
     this.cancelSessionTimer();
     const session = this.issuedSession;
     if (!session) return;
     const remaining = session.expiresAt - Date.now();
     if (remaining <= 0) {
-      this.leaveFamilySession('当前会话已过期。');
+      const notice = '当前会话已过期。';
+      if (this.childEntry) this.expireChildEntry(this.childEntry, notice);
+      else this.leaveFamilySession(notice);
       return;
     }
     this.sessionTimer = setTimeout(() => this.scheduleSessionExpiry(), Math.min(remaining, 2_147_483_647));
@@ -318,10 +365,12 @@ Page({
     this.loginOffer = undefined;
     this.pendingSignIn = undefined;
     this.issuedSession = undefined;
+    this.childEntry = undefined;
+    this.connectedComponent<ActiveReentryComponent>('#active-child-reentry')?.clear();
     this.cancelSessionTimer();
     this.receiptSubject = undefined;
     this.connectJourney(this.connectedTransport);
-    this.setData({ wechatEntry: 'idle', mayLogOut: false, sessionNotice: notice });
+    this.setData({ childEntryVisible: false, wechatEntry: 'idle', mayLogOut: false, sessionNotice: notice });
   },
 
   expireClosureSession(context: CaseClosureContext, entry: FamilyEntryHandoff | undefined): void {
@@ -340,9 +389,13 @@ Page({
     const transport = this.connectedTransport;
     const bearerToken = this.connectedContext?.bearerToken ?? this.issuedSession?.bearerToken;
     if (!transport || !bearerToken) return;
-    this.leaveFamilySession('已退出当前页面，正在核对账号退出结果。');
+    const child = this.childEntry;
+    const entry = this.runtimeEntry;
+    this.leaveFamilySession('已退出当前页面，正在核对账号退出结果。', !child);
+    if (child) this.runtimeEntry = entry;
     const result = await transport.request('/api/v1/auth/logout', 'post', { bearerToken });
-    if (this.connectedContext || this.issuedSession || this.loginOffer) return;
+    if (this.connectedContext || this.issuedSession || this.loginOffer || (child && this.runtimeEntry !== entry)) return;
+    if (child) this.offerApprovedWechatEntry(child.transport, child.approval);
     this.setData({ sessionNotice: result.kind === 'data' && result.status === 204
       ? '当前账号已退出。' : result.kind === 'http' && result.status === 401
         ? '当前会话已失效，本机已清除会话。' : '本机已清除会话，暂时无法核实服务端退出结果。' });
@@ -779,6 +832,7 @@ Page({
   },
 
   onHide(): void {
+    this.connectedComponent<ActiveReentryComponent>('#active-child-reentry')?.clear();
     this.clearInitialAssessment();
     this.clearFreshConcern();
     this.viewSequence++;
@@ -800,6 +854,7 @@ Page({
     this.runtimeRead++;
     this.onHide();
     this.issuedSession = undefined;
+    this.childEntry = undefined;
   },
 
   selectSection(event: WechatMiniprogram.BaseEvent): void {
