@@ -1,0 +1,63 @@
+<view wx:if="{{view.kind !== 'hidden'}}">
+  <view>当前问题理解与目标</view>
+  <formulation-panel id="formulation-panel" bind:opengoal="loadGoalOnly"/>
+  <view wx:if="{{notice}}" role="status">{{notice}}</view>
+
+  <button wx:if="{{view.kind === 'ready'}}" bindtap="loadGoal">查看问题理解与目标</button>
+  <view wx:if="{{view.kind === 'loading'}}" role="status">正在读取当前版本</view>
+  <view wx:if="{{view.kind === 'submitting'}}" role="status">正在提交并读取结果</view>
+  <block wx:if="{{view.kind === 'unavailable'}}">
+    <view>暂时无法查看当前目标。</view>
+    <button bindtap="loadGoal">重新读取</button>
+  </block>
+
+  <block wx:if="{{view.kind === 'failed'}}">
+    <view>本次目标读取未成功。</view>
+    <button bindtap="loadGoal">重新读取</button>
+  </block>
+
+  <block wx:if="{{view.kind === 'available'}}">
+    <view>当前目标</view>
+    <block wx:if="{{view.goal}}">
+      <view>第 {{view.goal.version}} 版 · {{view.goal.status}}</view>
+      <view>{{view.goal.binding}}</view>
+      <view wx:if="{{view.goal.needsReview}}">这一版需要重新查看。</view>
+      <view wx:for="{{view.goal.fields}}" wx:key="label">
+        <view>{{item.label}}</view>
+        <text class="goal-value" user-select="true">{{item.value}}</text>
+      </view>
+    </block>
+    <view wx:if="{{view.goalMessage}}">{{view.goalMessage}}</view>
+
+    <button wx:if="{{view.draftMode && !draft && !reviewing}}" bindtap="openDraft">
+      {{view.draftMode === 'revision' ? '调整这一版的家长行动' : '填写我的目标草案'}}
+    </button>
+    <block wx:if="{{draft}}">
+      <view wx:if="{{draft.stage === 'editing'}}">正在填写草案 · 仅保留在本页面</view>
+      <view wx:elif="{{draft.stage === 'considering'}}">考虑中 · 尚未正式保存</view>
+      <view wx:else>已暂缓 · 草案仅保留在本页面</view>
+      <view wx:if="{{draft.revision}}">沿用本版已有的基线，保留目标、观察办法与时段。</view>
+      <block wx:if="{{draft.stage !== 'deferred'}}">
+        <view wx:for="{{draft.fields}}" wx:key="key">
+          <view>{{item.label}}</view>
+          <textarea wx:if="{{draft.stage === 'editing' && !item.locked}}" value="{{item.value}}" data-index="{{index}}"
+            bindinput="updateDraft" maxlength="-1"/>
+          <view wx:else>{{item.value}}</view>
+        </view>
+      </block>
+      <view wx:if="{{!draft.revision}}">正式保存还需要本案获准使用的基线和依赖材料。</view>
+      <button wx:if="{{draft.stage === 'editing'}}" bindtap="considerDraft">核对填写内容</button>
+      <button wx:if="{{draft.stage !== 'editing'}}" bindtap="openDraft">继续填写</button>
+      <button wx:if="{{draft.stage === 'considering' && draft.revision}}" bindtap="saveDraftRevision">正式保存新版目标</button>
+      <button wx:if="{{draft.stage !== 'deferred'}}" bindtap="deferDraft">稍后再看</button>
+      <button bindtap="discardDraft">放弃本次修改</button>
+    </block>
+    <button wx:if="{{view.canConfirm && !reviewing && !draft}}" bindtap="reviewConfirmation">核对这一版目标</button>
+    <block wx:if="{{view.canConfirm && reviewing && !draft}}">
+      <view>确认后，系统会记录你确认了第 {{view.goal.version}} 版目标。</view>
+      <button bindtap="submitConfirmation">确认第 {{view.goal.version}} 版目标</button>
+      <button bindtap="deferConfirmation">暂不确认</button>
+    </block>
+    <button bindtap="loadGoal">重新读取</button>
+  </block>
+</view>

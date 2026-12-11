@@ -1,19 +1,1061 @@
 {
   "repository": "pyxm1618/xiaoshuyin-frontend",
-  "feature": "001-fe-wechat-runtime-transport",
-  "base": "8c8b0db4802c7f8c2213fd47f9ce1374588e0045",
-  "binding": "1680d321c11e25d97d19eab6cfd1b2bf9ef4a71f138a2c7c169ff1d6922ec95f",
-  "tasks": {
-    "T023": {
-      "taskDigest": "0efd9d3c3cde9faf8b6c96fa41ee25335e00664b1baaa8f8c05037c484a0f382",
-      "files": [
-        "tests/evidence/fe-001/correction-2026-11-29/chunk-device.json",
-        "tests/evidence/fe-001/correction-2026-11-29/t023-2026-12-01-iphone-formal-summary.png",
-        "tests/evidence/fe-001/correction-2026-11-29/t023-2026-12-01-iphone-preflight.png",
-        "tests/evidence/fe-001/correction-2026-11-29/t023-2026-12-01-client-results.log",
-        "tests/evidence/fe-001/correction-2026-11-29/t023-2026-12-01-fixture-timeline.log",
-        "tests/evidence/fe-001/correction-2026-11-29/t023-2026-12-01-preflight.txt"
-      ]
+  "kind": "multi-slice",
+  "base": "276de658f379fe0e1f06bb4f113bc22f56a1ab5f",
+  "slices": {
+    "002-fe-first-entry-identity-family": {
+      "tasks": {
+        "T001": {
+          "taskDigest": "8e9614079508758b66921f2fa756d91ef7da581d6e81e4a9e4338a5b83b31013",
+          "files": [
+            "apps/miniprogram/app.json",
+            "apps/miniprogram/app.ts",
+            "apps/miniprogram/configured-api.ts",
+            "apps/miniprogram/family-entry-host.ts",
+            "apps/miniprogram/pages/bootstrap/index.ts",
+            "apps/miniprogram/pages/bootstrap/index.wxml",
+            "apps/miniprogram/pages/family-entry/index.json",
+            "apps/miniprogram/pages/family-entry/index.ts",
+            "apps/miniprogram/pages/family-entry/index.wxml",
+            "apps/miniprogram/pages/family-entry/index.wxss",
+            "apps/miniprogram/pages/family-entry/session.ts",
+            "tests/family-entry/fixtures.mjs",
+            "tests/family-entry/lifecycle.test.mjs",
+            "tests/fe-002/ordinary-entry.test.mjs"
+          ]
+        },
+        "T002": {
+          "taskDigest": "9b49d4a7aad84b1085d7d6420772109d94de80eefd4b67295e038defe6fc5276",
+          "files": [
+            "apps/miniprogram/app.json",
+            "apps/miniprogram/app.ts",
+            "apps/miniprogram/configured-api.ts",
+            "apps/miniprogram/family-entry-host.ts",
+            "apps/miniprogram/pages/bootstrap/index.ts",
+            "apps/miniprogram/pages/bootstrap/index.wxml",
+            "apps/miniprogram/pages/family-entry/index.json",
+            "apps/miniprogram/pages/family-entry/index.ts",
+            "apps/miniprogram/pages/family-entry/index.wxml",
+            "apps/miniprogram/pages/family-entry/index.wxss",
+            "apps/miniprogram/pages/family-entry/session.ts",
+            "tests/family-entry/fixtures.mjs",
+            "tests/family-entry/lifecycle.test.mjs",
+            "tests/fe-002/ordinary-entry.test.mjs"
+          ]
+        },
+        "T003": {
+          "taskDigest": "0cdae34b9135c6ad1e5588e0b25997736f58b9583ba9803a81fc8f4c475eb799",
+          "files": [
+            "apps/miniprogram/pages/family-establishment/index.json",
+            "apps/miniprogram/pages/family-establishment/index.ts",
+            "apps/miniprogram/pages/family-establishment/index.wxml",
+            "tests/family-establishment/component.test.mjs"
+          ]
+        },
+        "T004": {
+          "taskDigest": "db196c278772e050c3dcdd9e343f84c55a9a42b7797c0dd24a9111ab8cca8295",
+          "files": [
+            "apps/miniprogram/pages/child-profile/commands.ts",
+            "apps/miniprogram/pages/child-profile/index.json",
+            "apps/miniprogram/pages/child-profile/index.ts",
+            "apps/miniprogram/pages/child-profile/index.wxml",
+            "apps/miniprogram/pages/child-profile/index.wxss",
+            "apps/miniprogram/pages/child-profile/observe-name.ts",
+            "tests/child-profile/component.test.mjs"
+          ]
+        },
+        "T005": {
+          "taskDigest": "6385c7feadfe94b5287d52363a1254fcf3a0e31025f13ddd54a377b9369a5df9",
+          "files": [
+            "apps/miniprogram/app.json",
+            "apps/miniprogram/app.ts",
+            "apps/miniprogram/configured-api.ts",
+            "apps/miniprogram/family-entry-host.ts",
+            "apps/miniprogram/pages/bootstrap/index.ts",
+            "apps/miniprogram/pages/bootstrap/index.wxml",
+            "apps/miniprogram/pages/family-entry/index.json",
+            "apps/miniprogram/pages/family-entry/index.ts",
+            "apps/miniprogram/pages/family-entry/index.wxml",
+            "apps/miniprogram/pages/family-entry/index.wxss",
+            "apps/miniprogram/pages/family-entry/session.ts",
+            "tests/family-entry/fixtures.mjs",
+            "tests/family-entry/lifecycle.test.mjs",
+            "tests/fe-002/ordinary-entry.test.mjs"
+          ]
+        }
+      }
+    },
+    "003-fe-current-problem-journey-entry": {
+      "tasks": {
+        "T001": {
+          "taskDigest": "128f8f9d1224449bfbe9f49310a160c71e5796cec46fc9643f9b6c080c822eb1",
+          "files": [
+            "apps/miniprogram/pages/current-problem/index.json",
+            "apps/miniprogram/pages/current-problem/index.ts",
+            "apps/miniprogram/pages/current-problem/index.wxml",
+            "apps/miniprogram/pages/current-problem/reader.ts",
+            "tests/fe-003/current-case-journey.test.mjs"
+          ]
+        },
+        "T002": {
+          "taskDigest": "39c06b54b767b0e31b3b0f06cd673c9faaea6e34fa43976840eb15468a0ef044",
+          "files": [
+            "apps/miniprogram/pages/current-problem/index.json",
+            "apps/miniprogram/pages/current-problem/index.ts",
+            "apps/miniprogram/pages/current-problem/index.wxml",
+            "apps/miniprogram/pages/current-problem/reader.ts",
+            "tests/fe-003/current-case-journey.test.mjs"
+          ]
+        },
+        "T003": {
+          "taskDigest": "98daa64c04584ab014a962880157ca44c3c8db80faa4e1e8ea411427ffe7db1e",
+          "files": [
+            "apps/miniprogram/pages/family-entry/entry-screen.ts",
+            "apps/miniprogram/pages/family-entry/journey.ts",
+            "tests/family-entry/journey.test.mjs"
+          ]
+        }
+      }
+    },
+    "004-fe-assessment-triage": {
+      "tasks": {
+        "T001": {
+          "taskDigest": "d95b7cf977208d150f7eba1f60ff30d6398658f28866db3367931d5deb2b68a7",
+          "files": [
+            "apps/miniprogram/pages/initial-statement/current-case.ts",
+            "apps/miniprogram/pages/initial-statement/fresh-statement.ts",
+            "apps/miniprogram/pages/initial-statement/index.json",
+            "apps/miniprogram/pages/initial-statement/index.ts",
+            "apps/miniprogram/pages/initial-statement/index.wxml",
+            "apps/miniprogram/pages/initial-statement/index.wxss",
+            "apps/miniprogram/pages/initial-statement/receipt-memory.ts",
+            "apps/miniprogram/pages/initial-statement/screen.ts",
+            "tests/fe-004/case-statement.test.mjs",
+            "tests/initial-statement/statement.test.mjs"
+          ]
+        },
+        "T002": {
+          "taskDigest": "291a15414f1769c34fabd4a63ac44a45f75d53ce14624a4f649d521e60f6b3e1",
+          "files": [
+            "apps/miniprogram/pages/initial-statement/current-case.ts",
+            "apps/miniprogram/pages/initial-statement/fresh-statement.ts",
+            "apps/miniprogram/pages/initial-statement/index.json",
+            "apps/miniprogram/pages/initial-statement/index.ts",
+            "apps/miniprogram/pages/initial-statement/index.wxml",
+            "apps/miniprogram/pages/initial-statement/index.wxss",
+            "apps/miniprogram/pages/initial-statement/receipt-memory.ts",
+            "apps/miniprogram/pages/initial-statement/screen.ts",
+            "tests/fe-004/case-statement.test.mjs",
+            "tests/initial-statement/statement.test.mjs"
+          ]
+        },
+        "T003": {
+          "taskDigest": "c42445e987e8e335b56fb4664541397b9fc6e41717d2e69cc226762fac871aca",
+          "files": [
+            "apps/miniprogram/pages/initial-statement/current-case.ts",
+            "apps/miniprogram/pages/initial-statement/fresh-statement.ts",
+            "apps/miniprogram/pages/initial-statement/index.json",
+            "apps/miniprogram/pages/initial-statement/index.ts",
+            "apps/miniprogram/pages/initial-statement/index.wxml",
+            "apps/miniprogram/pages/initial-statement/index.wxss",
+            "apps/miniprogram/pages/initial-statement/receipt-memory.ts",
+            "apps/miniprogram/pages/initial-statement/screen.ts",
+            "tests/fe-004/case-statement.test.mjs",
+            "tests/initial-statement/statement.test.mjs"
+          ]
+        },
+        "T004": {
+          "taskDigest": "7069f0d6484c66259ca21c53952fa1c626dd31c4167c80321e47e6aa0a962571",
+          "files": [
+            "apps/miniprogram/pages/first-problem/index.json",
+            "apps/miniprogram/pages/first-problem/index.ts",
+            "apps/miniprogram/pages/first-problem/index.wxml",
+            "tests/first-problem/component.test.mjs"
+          ]
+        },
+        "T005": {
+          "taskDigest": "6ad2f2b6c054742744395dca3e456dde4e4d7d1f7d44291786b3094ed59c9e7a",
+          "files": [
+            "apps/miniprogram/pages/initial-statement/current-case.ts",
+            "apps/miniprogram/pages/initial-statement/fresh-statement.ts",
+            "apps/miniprogram/pages/initial-statement/index.json",
+            "apps/miniprogram/pages/initial-statement/index.ts",
+            "apps/miniprogram/pages/initial-statement/index.wxml",
+            "apps/miniprogram/pages/initial-statement/index.wxss",
+            "apps/miniprogram/pages/initial-statement/receipt-memory.ts",
+            "apps/miniprogram/pages/initial-statement/screen.ts",
+            "tests/fe-004/case-statement.test.mjs",
+            "tests/initial-statement/statement.test.mjs"
+          ]
+        },
+        "T006": {
+          "taskDigest": "9d20feaf531a146f54a708e68aeaefa84f7c9a90c0be09edc906ebd5a2a80664",
+          "files": [
+            "apps/miniprogram/pages/initial-assessment-start/index.json",
+            "apps/miniprogram/pages/initial-assessment-start/index.ts",
+            "apps/miniprogram/pages/initial-assessment-start/index.wxml",
+            "apps/miniprogram/pages/prior-assessment-start/index.json",
+            "apps/miniprogram/pages/prior-assessment-start/index.ts",
+            "apps/miniprogram/pages/prior-assessment-start/index.wxml",
+            "apps/miniprogram/pages/prior-assessment-start/screen.ts",
+            "tests/family-entry/current-assessment-choices.test.mjs",
+            "tests/family-entry/prior-assessment-start.test.mjs"
+          ]
+        },
+        "T007": {
+          "taskDigest": "13e1bd4083c30dd9d62e34b258441f8454711b3caac8ddef93e0485653def97c",
+          "files": [
+            "apps/miniprogram/pages/a2001-first-answer/answer.ts",
+            "apps/miniprogram/pages/a2001-first-answer/index.json",
+            "apps/miniprogram/pages/a2001-first-answer/index.ts",
+            "apps/miniprogram/pages/a2001-first-answer/index.wxml",
+            "apps/miniprogram/pages/assessment-recovery/panel.wxml",
+            "apps/miniprogram/pages/assessment-recovery/reader.ts",
+            "apps/miniprogram/pages/assessment-response/command.ts",
+            "apps/miniprogram/pages/assessment-response/index.json",
+            "apps/miniprogram/pages/assessment-response/index.ts",
+            "apps/miniprogram/pages/assessment-response/index.wxml",
+            "apps/miniprogram/pages/assessment-response/prompt.ts",
+            "tests/a2001-first-answer/answer.test.mjs",
+            "tests/family-entry/assessment-answer.test.mjs",
+            "tests/family-entry/assessment-fixtures.mjs",
+            "tests/family-entry/assessment-recovery.test.mjs",
+            "tests/family-entry/assessment.test.mjs",
+            "tests/family-entry/build-replay.mjs",
+            "tests/family-entry/replay.mjs"
+          ]
+        }
+      }
+    },
+    "005-fe-current-understanding": {
+      "tasks": {
+        "T101": {
+          "taskDigest": "6f600fabae79599e36f9f4ef4779bb010776e2d564814210f1b407e094daaacc",
+          "files": [
+            "apps/miniprogram/pages/understanding-goal/formulation-panel.json",
+            "apps/miniprogram/pages/understanding-goal/formulation-panel.ts",
+            "apps/miniprogram/pages/understanding-goal/formulation-panel.wxml",
+            "apps/miniprogram/pages/understanding-goal/formulation.ts",
+            "tests/fe-005/current-understanding.test.mjs",
+            "tests/understanding-goal/formulation.test.mjs"
+          ]
+        },
+        "T102": {
+          "taskDigest": "c346d64096ca5c19a2e10e2d4ae6c7ad8140da1b1e440ac6540100f58e74ce03",
+          "files": [
+            "apps/miniprogram/pages/understanding-goal/formulation-panel.json",
+            "apps/miniprogram/pages/understanding-goal/formulation-panel.ts",
+            "apps/miniprogram/pages/understanding-goal/formulation-panel.wxml",
+            "apps/miniprogram/pages/understanding-goal/formulation.ts",
+            "tests/fe-005/current-understanding.test.mjs",
+            "tests/understanding-goal/formulation.test.mjs"
+          ]
+        },
+        "T103": {
+          "taskDigest": "05ae05b23d7bac54067b6392c88f1603ec6a36df9be88b3b97c51a1664351b0c",
+          "files": [
+            "apps/miniprogram/pages/understanding-goal/formulation-panel.json",
+            "apps/miniprogram/pages/understanding-goal/formulation-panel.ts",
+            "apps/miniprogram/pages/understanding-goal/formulation-panel.wxml",
+            "apps/miniprogram/pages/understanding-goal/formulation.ts",
+            "tests/fe-005/current-understanding.test.mjs",
+            "tests/understanding-goal/formulation.test.mjs"
+          ]
+        },
+        "T104": {
+          "taskDigest": "b5145e97c4d6a1b012a01c02928b584a3b007962adb6d10bb614db916d55b111",
+          "files": [
+            "apps/miniprogram/pages/understanding-goal/formulation-panel.json",
+            "apps/miniprogram/pages/understanding-goal/formulation-panel.ts",
+            "apps/miniprogram/pages/understanding-goal/formulation-panel.wxml",
+            "apps/miniprogram/pages/understanding-goal/formulation.ts",
+            "tests/fe-005/current-understanding.test.mjs",
+            "tests/understanding-goal/formulation.test.mjs"
+          ]
+        }
+      }
+    },
+    "006-fe-goal-solution-direction": {
+      "tasks": {
+        "T101": {
+          "taskDigest": "c2174641a5592958060b15d38c380a01313e3a34fe78bd4519ed597bf06f4ee0",
+          "files": [
+            "apps/miniprogram/pages/understanding-goal/goal-panel.json",
+            "apps/miniprogram/pages/understanding-goal/goal-panel.ts",
+            "apps/miniprogram/pages/understanding-goal/goal-panel.wxml",
+            "apps/miniprogram/pages/understanding-goal/goal.ts",
+            "apps/miniprogram/pages/understanding-goal/index.json",
+            "apps/miniprogram/pages/understanding-goal/index.ts",
+            "apps/miniprogram/pages/understanding-goal/index.wxml",
+            "apps/miniprogram/pages/understanding-goal/index.wxss",
+            "tests/fe-006/existing-goal.test.mjs",
+            "tests/understanding-goal/draft.test.mjs",
+            "tests/understanding-goal/goal.test.mjs"
+          ]
+        },
+        "T102": {
+          "taskDigest": "ab3949977d8f59bbc9b88f0a46300f1ef554b91a07abc6c3052865fb2c7c37b3",
+          "files": [
+            "apps/miniprogram/pages/understanding-goal/goal-panel.json",
+            "apps/miniprogram/pages/understanding-goal/goal-panel.ts",
+            "apps/miniprogram/pages/understanding-goal/goal-panel.wxml",
+            "apps/miniprogram/pages/understanding-goal/goal.ts",
+            "apps/miniprogram/pages/understanding-goal/index.json",
+            "apps/miniprogram/pages/understanding-goal/index.ts",
+            "apps/miniprogram/pages/understanding-goal/index.wxml",
+            "apps/miniprogram/pages/understanding-goal/index.wxss",
+            "tests/fe-006/existing-goal.test.mjs",
+            "tests/understanding-goal/draft.test.mjs",
+            "tests/understanding-goal/goal.test.mjs"
+          ]
+        },
+        "T103": {
+          "taskDigest": "00be16c69e2ee0a00da4e23c4d96f9486751020539675ce0cc1c327281c96cc7",
+          "files": [
+            "apps/miniprogram/pages/understanding-goal/goal-panel.json",
+            "apps/miniprogram/pages/understanding-goal/goal-panel.ts",
+            "apps/miniprogram/pages/understanding-goal/goal-panel.wxml",
+            "apps/miniprogram/pages/understanding-goal/goal.ts",
+            "apps/miniprogram/pages/understanding-goal/index.json",
+            "apps/miniprogram/pages/understanding-goal/index.ts",
+            "apps/miniprogram/pages/understanding-goal/index.wxml",
+            "apps/miniprogram/pages/understanding-goal/index.wxss",
+            "tests/fe-006/existing-goal.test.mjs",
+            "tests/understanding-goal/draft.test.mjs",
+            "tests/understanding-goal/goal.test.mjs"
+          ]
+        },
+        "T104": {
+          "taskDigest": "985efb135eebaf5edcaaf618daf8854b8dc95c9876edf0cb02ce4c53bd43fd75",
+          "files": [
+            "apps/miniprogram/pages/understanding-goal/goal-panel.json",
+            "apps/miniprogram/pages/understanding-goal/goal-panel.ts",
+            "apps/miniprogram/pages/understanding-goal/goal-panel.wxml",
+            "apps/miniprogram/pages/understanding-goal/goal.ts",
+            "apps/miniprogram/pages/understanding-goal/index.json",
+            "apps/miniprogram/pages/understanding-goal/index.ts",
+            "apps/miniprogram/pages/understanding-goal/index.wxml",
+            "apps/miniprogram/pages/understanding-goal/index.wxss",
+            "tests/fe-006/existing-goal.test.mjs",
+            "tests/understanding-goal/draft.test.mjs",
+            "tests/understanding-goal/goal.test.mjs"
+          ]
+        },
+        "T105": {
+          "taskDigest": "601710a91805965f8e1100c1ae9ed5621461dd138cc53011d215d635bd2ca8fc",
+          "files": [
+            "apps/miniprogram/pages/understanding-goal/goal-panel.json",
+            "apps/miniprogram/pages/understanding-goal/goal-panel.ts",
+            "apps/miniprogram/pages/understanding-goal/goal-panel.wxml",
+            "apps/miniprogram/pages/understanding-goal/goal.ts",
+            "apps/miniprogram/pages/understanding-goal/index.json",
+            "apps/miniprogram/pages/understanding-goal/index.ts",
+            "apps/miniprogram/pages/understanding-goal/index.wxml",
+            "apps/miniprogram/pages/understanding-goal/index.wxss",
+            "tests/fe-006/existing-goal.test.mjs",
+            "tests/understanding-goal/draft.test.mjs",
+            "tests/understanding-goal/goal.test.mjs"
+          ]
+        }
+      }
+    },
+    "007-fe-caregiver-intervention-plan": {
+      "tasks": {
+        "T001": {
+          "taskDigest": "c301b292f6dabd938fa999cce2112742598cefea6e325bebe025b349a2adfd18",
+          "files": [
+            "apps/miniprogram/pages/action-feedback/command-key.ts",
+            "apps/miniprogram/pages/action-feedback/current-scope.ts",
+            "apps/miniprogram/pages/action-feedback/draft-receipt.ts",
+            "apps/miniprogram/pages/action-feedback/plan.json",
+            "apps/miniprogram/pages/action-feedback/plan.ts",
+            "apps/miniprogram/pages/action-feedback/plan.wxml",
+            "apps/miniprogram/pages/action-feedback/plan.wxss",
+            "apps/miniprogram/pages/action-feedback/planning.ts",
+            "tests/action-feedback/plan.test.mjs",
+            "tests/fe-007/caregiver-plan.test.mjs"
+          ]
+        },
+        "T002": {
+          "taskDigest": "37c92db59b5c20fadfa863a4fd6c962dcdc982a0a384a21bf4583cd1025355a6",
+          "files": [
+            "apps/miniprogram/pages/action-feedback/command-key.ts",
+            "apps/miniprogram/pages/action-feedback/current-scope.ts",
+            "apps/miniprogram/pages/action-feedback/draft-receipt.ts",
+            "apps/miniprogram/pages/action-feedback/plan.json",
+            "apps/miniprogram/pages/action-feedback/plan.ts",
+            "apps/miniprogram/pages/action-feedback/plan.wxml",
+            "apps/miniprogram/pages/action-feedback/plan.wxss",
+            "apps/miniprogram/pages/action-feedback/planning.ts",
+            "tests/action-feedback/plan.test.mjs",
+            "tests/fe-007/caregiver-plan.test.mjs"
+          ]
+        },
+        "T003": {
+          "taskDigest": "8c4d660dbf8726fa6f3f0cece845b574e09e7678d85459c85f0917a9c8bb0b0e",
+          "files": [
+            "apps/miniprogram/pages/action-feedback/command-key.ts",
+            "apps/miniprogram/pages/action-feedback/current-scope.ts",
+            "apps/miniprogram/pages/action-feedback/draft-receipt.ts",
+            "apps/miniprogram/pages/action-feedback/plan.json",
+            "apps/miniprogram/pages/action-feedback/plan.ts",
+            "apps/miniprogram/pages/action-feedback/plan.wxml",
+            "apps/miniprogram/pages/action-feedback/plan.wxss",
+            "apps/miniprogram/pages/action-feedback/planning.ts",
+            "tests/action-feedback/plan.test.mjs",
+            "tests/fe-007/caregiver-plan.test.mjs"
+          ]
+        },
+        "T004": {
+          "taskDigest": "d8d7a2460eb6f8b5b85ff4bb4b898896b9d7d0f90e66287e0e59376f91ded24f",
+          "files": [
+            "apps/miniprogram/pages/action-feedback/command-key.ts",
+            "apps/miniprogram/pages/action-feedback/current-scope.ts",
+            "apps/miniprogram/pages/action-feedback/draft-receipt.ts",
+            "apps/miniprogram/pages/action-feedback/plan.json",
+            "apps/miniprogram/pages/action-feedback/plan.ts",
+            "apps/miniprogram/pages/action-feedback/plan.wxml",
+            "apps/miniprogram/pages/action-feedback/plan.wxss",
+            "apps/miniprogram/pages/action-feedback/planning.ts",
+            "tests/action-feedback/plan.test.mjs",
+            "tests/fe-007/caregiver-plan.test.mjs"
+          ]
+        }
+      }
+    },
+    "008-fe-family-alliance-preparation": {
+      "tasks": {
+        "T001": {
+          "taskDigest": "a73b2835f0d6c4deaa007b11c4ebdd3d10c90b02a68c6b32363e60ee4f268bbb",
+          "files": [
+            "apps/miniprogram/pages/action-feedback/preparation-content.ts",
+            "apps/miniprogram/pages/action-feedback/preparation-reader.ts",
+            "apps/miniprogram/pages/action-feedback/preparation.json",
+            "apps/miniprogram/pages/action-feedback/preparation.ts",
+            "apps/miniprogram/pages/action-feedback/preparation.wxml",
+            "tests/fe-008/alliance-preparation.test.mjs"
+          ]
+        },
+        "T002": {
+          "taskDigest": "5dc57b891b93a6abe3d18d115582124ffdcf90b08fc66abb8ccbea535ff2aee0",
+          "files": [
+            "apps/miniprogram/pages/action-feedback/preparation-content.ts",
+            "apps/miniprogram/pages/action-feedback/preparation-reader.ts",
+            "apps/miniprogram/pages/action-feedback/preparation.json",
+            "apps/miniprogram/pages/action-feedback/preparation.ts",
+            "apps/miniprogram/pages/action-feedback/preparation.wxml",
+            "tests/fe-008/alliance-preparation.test.mjs"
+          ]
+        }
+      }
+    },
+    "009-fe-family-alliance-action": {
+      "tasks": {
+        "T001": {
+          "taskDigest": "501be0e9378c8fc605c24ddf01243b80b3b6141f41f5ba67c7896970c03ef72e",
+          "files": [
+            "apps/miniprogram/pages/action-feedback/alliance-report.ts",
+            "apps/miniprogram/pages/action-feedback/execution.json",
+            "apps/miniprogram/pages/action-feedback/execution.ts",
+            "apps/miniprogram/pages/action-feedback/execution.wxml",
+            "apps/miniprogram/pages/action-feedback/index.json",
+            "apps/miniprogram/pages/action-feedback/index.ts",
+            "apps/miniprogram/pages/action-feedback/index.wxml",
+            "apps/miniprogram/pages/action-feedback/index.wxss",
+            "apps/miniprogram/pages/action-feedback/reader.ts",
+            "apps/miniprogram/pages/action-feedback/selection.json",
+            "apps/miniprogram/pages/action-feedback/selection.ts",
+            "apps/miniprogram/pages/action-feedback/selection.wxml",
+            "apps/miniprogram/pages/action-feedback/target-actions.json",
+            "apps/miniprogram/pages/action-feedback/target-actions.ts",
+            "apps/miniprogram/pages/action-feedback/target-actions.wxml",
+            "apps/miniprogram/pages/action-feedback/target-selection.ts",
+            "apps/miniprogram/pages/action-feedback/target-step.ts",
+            "apps/miniprogram/pages/action-feedback/task-feedback.ts",
+            "tests/action-feedback/reader.test.mjs",
+            "tests/action-feedback/selection.test.mjs",
+            "tests/fe-009/alliance-targets.test.mjs",
+            "tests/fe-009/caregiver-execution.test.mjs",
+            "tests/fe-009/progress-entry.test.mjs"
+          ]
+        },
+        "T002": {
+          "taskDigest": "0d74022944935a01d2ff3bfdf4332fd954644811fed0d1ea801242b69ae8b49d",
+          "files": [
+            "apps/miniprogram/pages/action-feedback/alliance-report.ts",
+            "apps/miniprogram/pages/action-feedback/execution.json",
+            "apps/miniprogram/pages/action-feedback/execution.ts",
+            "apps/miniprogram/pages/action-feedback/execution.wxml",
+            "apps/miniprogram/pages/action-feedback/index.json",
+            "apps/miniprogram/pages/action-feedback/index.ts",
+            "apps/miniprogram/pages/action-feedback/index.wxml",
+            "apps/miniprogram/pages/action-feedback/index.wxss",
+            "apps/miniprogram/pages/action-feedback/reader.ts",
+            "apps/miniprogram/pages/action-feedback/selection.json",
+            "apps/miniprogram/pages/action-feedback/selection.ts",
+            "apps/miniprogram/pages/action-feedback/selection.wxml",
+            "apps/miniprogram/pages/action-feedback/target-actions.json",
+            "apps/miniprogram/pages/action-feedback/target-actions.ts",
+            "apps/miniprogram/pages/action-feedback/target-actions.wxml",
+            "apps/miniprogram/pages/action-feedback/target-selection.ts",
+            "apps/miniprogram/pages/action-feedback/target-step.ts",
+            "apps/miniprogram/pages/action-feedback/task-feedback.ts",
+            "tests/action-feedback/reader.test.mjs",
+            "tests/action-feedback/selection.test.mjs",
+            "tests/fe-009/alliance-targets.test.mjs",
+            "tests/fe-009/caregiver-execution.test.mjs",
+            "tests/fe-009/progress-entry.test.mjs"
+          ]
+        },
+        "T003": {
+          "taskDigest": "13eed0a7ed3b1a8b00036033ef403de7312e80fbfaffc92e7b91991c224ef78a",
+          "files": [
+            "apps/miniprogram/pages/action-feedback/alliance-report.ts",
+            "apps/miniprogram/pages/action-feedback/execution.json",
+            "apps/miniprogram/pages/action-feedback/execution.ts",
+            "apps/miniprogram/pages/action-feedback/execution.wxml",
+            "apps/miniprogram/pages/action-feedback/index.json",
+            "apps/miniprogram/pages/action-feedback/index.ts",
+            "apps/miniprogram/pages/action-feedback/index.wxml",
+            "apps/miniprogram/pages/action-feedback/index.wxss",
+            "apps/miniprogram/pages/action-feedback/reader.ts",
+            "apps/miniprogram/pages/action-feedback/selection.json",
+            "apps/miniprogram/pages/action-feedback/selection.ts",
+            "apps/miniprogram/pages/action-feedback/selection.wxml",
+            "apps/miniprogram/pages/action-feedback/target-actions.json",
+            "apps/miniprogram/pages/action-feedback/target-actions.ts",
+            "apps/miniprogram/pages/action-feedback/target-actions.wxml",
+            "apps/miniprogram/pages/action-feedback/target-selection.ts",
+            "apps/miniprogram/pages/action-feedback/target-step.ts",
+            "apps/miniprogram/pages/action-feedback/task-feedback.ts",
+            "tests/action-feedback/reader.test.mjs",
+            "tests/action-feedback/selection.test.mjs",
+            "tests/fe-009/alliance-targets.test.mjs",
+            "tests/fe-009/caregiver-execution.test.mjs",
+            "tests/fe-009/progress-entry.test.mjs"
+          ]
+        },
+        "T004": {
+          "taskDigest": "16d60247ac65032c53f46b4c79834cc14ec1a135633bc39508076355cf3a1c11",
+          "files": [
+            "apps/miniprogram/pages/action-feedback/alliance-report.ts",
+            "apps/miniprogram/pages/action-feedback/execution.json",
+            "apps/miniprogram/pages/action-feedback/execution.ts",
+            "apps/miniprogram/pages/action-feedback/execution.wxml",
+            "apps/miniprogram/pages/action-feedback/index.json",
+            "apps/miniprogram/pages/action-feedback/index.ts",
+            "apps/miniprogram/pages/action-feedback/index.wxml",
+            "apps/miniprogram/pages/action-feedback/index.wxss",
+            "apps/miniprogram/pages/action-feedback/reader.ts",
+            "apps/miniprogram/pages/action-feedback/selection.json",
+            "apps/miniprogram/pages/action-feedback/selection.ts",
+            "apps/miniprogram/pages/action-feedback/selection.wxml",
+            "apps/miniprogram/pages/action-feedback/target-actions.json",
+            "apps/miniprogram/pages/action-feedback/target-actions.ts",
+            "apps/miniprogram/pages/action-feedback/target-actions.wxml",
+            "apps/miniprogram/pages/action-feedback/target-selection.ts",
+            "apps/miniprogram/pages/action-feedback/target-step.ts",
+            "apps/miniprogram/pages/action-feedback/task-feedback.ts",
+            "tests/action-feedback/reader.test.mjs",
+            "tests/action-feedback/selection.test.mjs",
+            "tests/fe-009/alliance-targets.test.mjs",
+            "tests/fe-009/caregiver-execution.test.mjs",
+            "tests/fe-009/progress-entry.test.mjs"
+          ]
+        },
+        "T005": {
+          "taskDigest": "210bdfab0471e7f03a311700d0ab0ce576fc10ac078b01d65c49c8cbe8e908f5",
+          "files": [
+            "apps/miniprogram/pages/action-feedback/alliance-report.ts",
+            "apps/miniprogram/pages/action-feedback/execution.json",
+            "apps/miniprogram/pages/action-feedback/execution.ts",
+            "apps/miniprogram/pages/action-feedback/execution.wxml",
+            "apps/miniprogram/pages/action-feedback/index.json",
+            "apps/miniprogram/pages/action-feedback/index.ts",
+            "apps/miniprogram/pages/action-feedback/index.wxml",
+            "apps/miniprogram/pages/action-feedback/index.wxss",
+            "apps/miniprogram/pages/action-feedback/reader.ts",
+            "apps/miniprogram/pages/action-feedback/selection.json",
+            "apps/miniprogram/pages/action-feedback/selection.ts",
+            "apps/miniprogram/pages/action-feedback/selection.wxml",
+            "apps/miniprogram/pages/action-feedback/target-actions.json",
+            "apps/miniprogram/pages/action-feedback/target-actions.ts",
+            "apps/miniprogram/pages/action-feedback/target-actions.wxml",
+            "apps/miniprogram/pages/action-feedback/target-selection.ts",
+            "apps/miniprogram/pages/action-feedback/target-step.ts",
+            "apps/miniprogram/pages/action-feedback/task-feedback.ts",
+            "tests/action-feedback/reader.test.mjs",
+            "tests/action-feedback/selection.test.mjs",
+            "tests/fe-009/alliance-targets.test.mjs",
+            "tests/fe-009/caregiver-execution.test.mjs",
+            "tests/fe-009/progress-entry.test.mjs"
+          ]
+        },
+        "T006": {
+          "taskDigest": "b60d70eee165fe6e308503b900e5c2c6b05810b386a8e595a52d5777339af3f6",
+          "files": [
+            "apps/miniprogram/pages/action-feedback/alliance-report.ts",
+            "apps/miniprogram/pages/action-feedback/execution.json",
+            "apps/miniprogram/pages/action-feedback/execution.ts",
+            "apps/miniprogram/pages/action-feedback/execution.wxml",
+            "apps/miniprogram/pages/action-feedback/index.json",
+            "apps/miniprogram/pages/action-feedback/index.ts",
+            "apps/miniprogram/pages/action-feedback/index.wxml",
+            "apps/miniprogram/pages/action-feedback/index.wxss",
+            "apps/miniprogram/pages/action-feedback/reader.ts",
+            "apps/miniprogram/pages/action-feedback/selection.json",
+            "apps/miniprogram/pages/action-feedback/selection.ts",
+            "apps/miniprogram/pages/action-feedback/selection.wxml",
+            "apps/miniprogram/pages/action-feedback/target-actions.json",
+            "apps/miniprogram/pages/action-feedback/target-actions.ts",
+            "apps/miniprogram/pages/action-feedback/target-actions.wxml",
+            "apps/miniprogram/pages/action-feedback/target-selection.ts",
+            "apps/miniprogram/pages/action-feedback/target-step.ts",
+            "apps/miniprogram/pages/action-feedback/task-feedback.ts",
+            "tests/action-feedback/reader.test.mjs",
+            "tests/action-feedback/selection.test.mjs",
+            "tests/fe-009/alliance-targets.test.mjs",
+            "tests/fe-009/caregiver-execution.test.mjs",
+            "tests/fe-009/progress-entry.test.mjs"
+          ]
+        }
+      }
+    },
+    "010-fe-child-participation": {
+      "tasks": {
+        "T101": {
+          "taskDigest": "ad584e962867b056f599a3c4a37bc8874b267b0c062fe7b09cd230cafb71b78a",
+          "files": [
+            "apps/miniprogram/pages/binding-confirmation/commands.ts",
+            "apps/miniprogram/pages/binding-confirmation/index.json",
+            "apps/miniprogram/pages/binding-confirmation/index.ts",
+            "apps/miniprogram/pages/binding-confirmation/index.wxml",
+            "apps/miniprogram/pages/identity-pairing/material.ts",
+            "apps/miniprogram/pages/parent-invite/index.json",
+            "apps/miniprogram/pages/parent-invite/index.ts",
+            "apps/miniprogram/pages/parent-invite/index.wxml",
+            "apps/miniprogram/pages/parent-invite/share-card.png",
+            "apps/miniprogram/pages/parent-invite/share-card.ts",
+            "apps/miniprogram/pages/participation-invite/index.json",
+            "apps/miniprogram/pages/participation-invite/index.ts",
+            "apps/miniprogram/pages/participation-invite/index.wxml",
+            "apps/miniprogram/pages/participation/binding.ts",
+            "apps/miniprogram/pages/participation/index.json",
+            "apps/miniprogram/pages/participation/index.ts",
+            "apps/miniprogram/pages/participation/index.wxml",
+            "apps/miniprogram/pages/participation/index.wxss",
+            "apps/miniprogram/pages/participation/pairing-qr.ts",
+            "apps/miniprogram/pages/participation/private-reply.ts",
+            "apps/miniprogram/pages/participation/screen.ts",
+            "bun.lock",
+            "package.json",
+            "tests/binding-confirmation/component.test.mjs",
+            "tests/parent-invite/component.test.mjs",
+            "tests/participation/binding.test.mjs",
+            "tests/participation/invite-page.test.mjs",
+            "tests/participation/participation.test.mjs",
+            "tests/participation/private-reply.test.mjs"
+          ]
+        },
+        "T102": {
+          "taskDigest": "3d8353900c02057acd1e641b156c5819194fc55d3fbc3fddf0fe4e60396e56b1",
+          "files": [
+            "apps/miniprogram/pages/binding-confirmation/commands.ts",
+            "apps/miniprogram/pages/binding-confirmation/index.json",
+            "apps/miniprogram/pages/binding-confirmation/index.ts",
+            "apps/miniprogram/pages/binding-confirmation/index.wxml",
+            "apps/miniprogram/pages/identity-pairing/material.ts",
+            "apps/miniprogram/pages/parent-invite/index.json",
+            "apps/miniprogram/pages/parent-invite/index.ts",
+            "apps/miniprogram/pages/parent-invite/index.wxml",
+            "apps/miniprogram/pages/parent-invite/share-card.png",
+            "apps/miniprogram/pages/parent-invite/share-card.ts",
+            "apps/miniprogram/pages/participation-invite/index.json",
+            "apps/miniprogram/pages/participation-invite/index.ts",
+            "apps/miniprogram/pages/participation-invite/index.wxml",
+            "apps/miniprogram/pages/participation/binding.ts",
+            "apps/miniprogram/pages/participation/index.json",
+            "apps/miniprogram/pages/participation/index.ts",
+            "apps/miniprogram/pages/participation/index.wxml",
+            "apps/miniprogram/pages/participation/index.wxss",
+            "apps/miniprogram/pages/participation/pairing-qr.ts",
+            "apps/miniprogram/pages/participation/private-reply.ts",
+            "apps/miniprogram/pages/participation/screen.ts",
+            "bun.lock",
+            "package.json",
+            "tests/binding-confirmation/component.test.mjs",
+            "tests/parent-invite/component.test.mjs",
+            "tests/participation/binding.test.mjs",
+            "tests/participation/invite-page.test.mjs",
+            "tests/participation/participation.test.mjs",
+            "tests/participation/private-reply.test.mjs"
+          ]
+        },
+        "T103": {
+          "taskDigest": "e32dded97a32d5815d00dd985acdbd8a8b28cd0b5fc29e580e5bb2c12e5cbeac",
+          "files": [
+            "apps/miniprogram/pages/binding-confirmation/commands.ts",
+            "apps/miniprogram/pages/binding-confirmation/index.json",
+            "apps/miniprogram/pages/binding-confirmation/index.ts",
+            "apps/miniprogram/pages/binding-confirmation/index.wxml",
+            "apps/miniprogram/pages/identity-pairing/material.ts",
+            "apps/miniprogram/pages/parent-invite/index.json",
+            "apps/miniprogram/pages/parent-invite/index.ts",
+            "apps/miniprogram/pages/parent-invite/index.wxml",
+            "apps/miniprogram/pages/parent-invite/share-card.png",
+            "apps/miniprogram/pages/parent-invite/share-card.ts",
+            "apps/miniprogram/pages/participation-invite/index.json",
+            "apps/miniprogram/pages/participation-invite/index.ts",
+            "apps/miniprogram/pages/participation-invite/index.wxml",
+            "apps/miniprogram/pages/participation/binding.ts",
+            "apps/miniprogram/pages/participation/index.json",
+            "apps/miniprogram/pages/participation/index.ts",
+            "apps/miniprogram/pages/participation/index.wxml",
+            "apps/miniprogram/pages/participation/index.wxss",
+            "apps/miniprogram/pages/participation/pairing-qr.ts",
+            "apps/miniprogram/pages/participation/private-reply.ts",
+            "apps/miniprogram/pages/participation/screen.ts",
+            "bun.lock",
+            "package.json",
+            "tests/binding-confirmation/component.test.mjs",
+            "tests/parent-invite/component.test.mjs",
+            "tests/participation/binding.test.mjs",
+            "tests/participation/invite-page.test.mjs",
+            "tests/participation/participation.test.mjs",
+            "tests/participation/private-reply.test.mjs"
+          ]
+        },
+        "T104": {
+          "taskDigest": "4805c78003ba9f28e89485de9f4610d6c1f7238e1f0b5a2660d189b0f8d3dbed",
+          "files": [
+            "apps/miniprogram/pages/binding-confirmation/commands.ts",
+            "apps/miniprogram/pages/binding-confirmation/index.json",
+            "apps/miniprogram/pages/binding-confirmation/index.ts",
+            "apps/miniprogram/pages/binding-confirmation/index.wxml",
+            "apps/miniprogram/pages/identity-pairing/material.ts",
+            "apps/miniprogram/pages/parent-invite/index.json",
+            "apps/miniprogram/pages/parent-invite/index.ts",
+            "apps/miniprogram/pages/parent-invite/index.wxml",
+            "apps/miniprogram/pages/parent-invite/share-card.png",
+            "apps/miniprogram/pages/parent-invite/share-card.ts",
+            "apps/miniprogram/pages/participation-invite/index.json",
+            "apps/miniprogram/pages/participation-invite/index.ts",
+            "apps/miniprogram/pages/participation-invite/index.wxml",
+            "apps/miniprogram/pages/participation/binding.ts",
+            "apps/miniprogram/pages/participation/index.json",
+            "apps/miniprogram/pages/participation/index.ts",
+            "apps/miniprogram/pages/participation/index.wxml",
+            "apps/miniprogram/pages/participation/index.wxss",
+            "apps/miniprogram/pages/participation/pairing-qr.ts",
+            "apps/miniprogram/pages/participation/private-reply.ts",
+            "apps/miniprogram/pages/participation/screen.ts",
+            "bun.lock",
+            "package.json",
+            "tests/binding-confirmation/component.test.mjs",
+            "tests/parent-invite/component.test.mjs",
+            "tests/participation/binding.test.mjs",
+            "tests/participation/invite-page.test.mjs",
+            "tests/participation/participation.test.mjs",
+            "tests/participation/private-reply.test.mjs"
+          ]
+        }
+      }
+    },
+    "011-fe-phone-contract-preparation": {
+      "tasks": {
+        "T101": {
+          "taskDigest": "f55665192f68f2be08cca2bdfdf51322f0e611a9bd589a81222db05b8328b1f1",
+          "files": [
+            "apps/miniprogram/pages/phone-contract-preparation/index.json",
+            "apps/miniprogram/pages/phone-contract-preparation/index.ts",
+            "apps/miniprogram/pages/phone-contract-preparation/index.wxml",
+            "apps/miniprogram/pages/phone-contract-preparation/index.wxss",
+            "apps/miniprogram/pages/phone-contract-preparation/quiz.ts",
+            "apps/miniprogram/pages/phone-contract-preparation/reader.ts",
+            "apps/miniprogram/pages/phone-contract-preparation/roleplay.ts",
+            "apps/miniprogram/pages/phone-contract-preparation/tools.ts",
+            "tests/phone-contract-preparation/reader.test.mjs",
+            "tests/phone-contract-preparation/roleplay.test.mjs",
+            "tests/phone-contract-preparation/tools.test.mjs"
+          ]
+        },
+        "T102": {
+          "taskDigest": "6f1a232df43fcb44ef39147b8ff410d79c4dd1de40fce5b71cf0b660593b484b",
+          "files": [
+            "apps/miniprogram/pages/phone-contract-preparation/index.json",
+            "apps/miniprogram/pages/phone-contract-preparation/index.ts",
+            "apps/miniprogram/pages/phone-contract-preparation/index.wxml",
+            "apps/miniprogram/pages/phone-contract-preparation/index.wxss",
+            "apps/miniprogram/pages/phone-contract-preparation/quiz.ts",
+            "apps/miniprogram/pages/phone-contract-preparation/reader.ts",
+            "apps/miniprogram/pages/phone-contract-preparation/roleplay.ts",
+            "apps/miniprogram/pages/phone-contract-preparation/tools.ts",
+            "tests/phone-contract-preparation/reader.test.mjs",
+            "tests/phone-contract-preparation/roleplay.test.mjs",
+            "tests/phone-contract-preparation/tools.test.mjs"
+          ]
+        },
+        "T103": {
+          "taskDigest": "e967053c4bcab9d3fd6f8b3c95f28b691efb48718b993104d4da25e68c8baf6b",
+          "files": [
+            "apps/miniprogram/pages/phone-contract-preparation/index.json",
+            "apps/miniprogram/pages/phone-contract-preparation/index.ts",
+            "apps/miniprogram/pages/phone-contract-preparation/index.wxml",
+            "apps/miniprogram/pages/phone-contract-preparation/index.wxss",
+            "apps/miniprogram/pages/phone-contract-preparation/quiz.ts",
+            "apps/miniprogram/pages/phone-contract-preparation/reader.ts",
+            "apps/miniprogram/pages/phone-contract-preparation/roleplay.ts",
+            "apps/miniprogram/pages/phone-contract-preparation/tools.ts",
+            "tests/phone-contract-preparation/reader.test.mjs",
+            "tests/phone-contract-preparation/roleplay.test.mjs",
+            "tests/phone-contract-preparation/tools.test.mjs"
+          ]
+        }
+      }
+    },
+    "012-fe-phone-contract-execution": {
+      "tasks": {
+        "T101": {
+          "taskDigest": "d3e748adac87fa37614c6df7ebc1053999b1654146ff9442217e7a78ff307c77",
+          "files": [
+            "apps/miniprogram/pages/participation/phone-agreement.ts",
+            "apps/miniprogram/pages/phone-contract-preparation/first-draft.ts",
+            "apps/miniprogram/pages/phone-contract/editor.ts",
+            "apps/miniprogram/pages/phone-contract/faq.ts",
+            "apps/miniprogram/pages/phone-contract/index.json",
+            "apps/miniprogram/pages/phone-contract/index.ts",
+            "apps/miniprogram/pages/phone-contract/index.wxml",
+            "apps/miniprogram/pages/phone-contract/index.wxss",
+            "apps/miniprogram/pages/phone-contract/reader.ts",
+            "apps/miniprogram/pages/phone-contract/terms.ts",
+            "tests/participation/return.test.mjs",
+            "tests/phone-contract/reader.test.mjs"
+          ]
+        },
+        "T102": {
+          "taskDigest": "4e01d913d61ef273d17346f51f7b94d3caea31848460f97a06f51dddbf0d4a4a",
+          "files": [
+            "apps/miniprogram/pages/participation/phone-agreement.ts",
+            "apps/miniprogram/pages/phone-contract-preparation/first-draft.ts",
+            "apps/miniprogram/pages/phone-contract/editor.ts",
+            "apps/miniprogram/pages/phone-contract/faq.ts",
+            "apps/miniprogram/pages/phone-contract/index.json",
+            "apps/miniprogram/pages/phone-contract/index.ts",
+            "apps/miniprogram/pages/phone-contract/index.wxml",
+            "apps/miniprogram/pages/phone-contract/index.wxss",
+            "apps/miniprogram/pages/phone-contract/reader.ts",
+            "apps/miniprogram/pages/phone-contract/terms.ts",
+            "tests/participation/return.test.mjs",
+            "tests/phone-contract/reader.test.mjs"
+          ]
+        },
+        "T103": {
+          "taskDigest": "9cd0b1dbf6ab7ee8c83d1f8bdac0c21d55d6a35efa1f44ca9610db3f18436536",
+          "files": [
+            "apps/miniprogram/pages/participation/phone-agreement.ts",
+            "apps/miniprogram/pages/phone-contract-preparation/first-draft.ts",
+            "apps/miniprogram/pages/phone-contract/editor.ts",
+            "apps/miniprogram/pages/phone-contract/faq.ts",
+            "apps/miniprogram/pages/phone-contract/index.json",
+            "apps/miniprogram/pages/phone-contract/index.ts",
+            "apps/miniprogram/pages/phone-contract/index.wxml",
+            "apps/miniprogram/pages/phone-contract/index.wxss",
+            "apps/miniprogram/pages/phone-contract/reader.ts",
+            "apps/miniprogram/pages/phone-contract/terms.ts",
+            "tests/participation/return.test.mjs",
+            "tests/phone-contract/reader.test.mjs"
+          ]
+        }
+      }
+    },
+    "013-fe-digital-use-independent-review": {
+      "tasks": {
+        "T101": {
+          "taskDigest": "7a936d8ed9fe71ad0f9824f48544882fc141c006ea9fb69fd754137741305797",
+          "files": [
+            "apps/miniprogram/pages/action-feedback/plan-review-panel.json",
+            "apps/miniprogram/pages/action-feedback/plan-review-panel.ts",
+            "apps/miniprogram/pages/action-feedback/plan-review-panel.wxml",
+            "apps/miniprogram/pages/action-feedback/plan-review.ts",
+            "tests/action-feedback/plan-review.test.mjs"
+          ]
+        },
+        "T102": {
+          "taskDigest": "be7ac98bf58d22c4b7ad15b96b6c80559b63b053690e6af54c29f75bbf6d0eb1",
+          "files": [
+            "apps/miniprogram/pages/action-feedback/plan-review-panel.json",
+            "apps/miniprogram/pages/action-feedback/plan-review-panel.ts",
+            "apps/miniprogram/pages/action-feedback/plan-review-panel.wxml",
+            "apps/miniprogram/pages/action-feedback/plan-review.ts",
+            "tests/action-feedback/plan-review.test.mjs"
+          ]
+        },
+        "T103": {
+          "taskDigest": "47cbf7455eb66c58e5ca680b4ba7d55bb541271cfab6ded4d16c74933e09f8c4",
+          "files": [
+            "apps/miniprogram/pages/family-review/index.json",
+            "apps/miniprogram/pages/family-review/index.ts",
+            "apps/miniprogram/pages/family-review/index.wxml",
+            "apps/miniprogram/pages/family-review/index.wxss",
+            "apps/miniprogram/pages/family-review/reader.ts",
+            "tests/family-review/history.test.mjs"
+          ]
+        }
+      }
+    },
+    "014-fe-case-continuity-history": {
+      "tasks": {
+        "T001": {
+          "taskDigest": "57a5cc1a8ea40ab1c4d0ff7ee7b2b182f369faa6aa080c69a363ee993d328c72",
+          "files": [
+            "apps/miniprogram/pages/case-history/index.json",
+            "apps/miniprogram/pages/case-history/index.ts",
+            "apps/miniprogram/pages/case-history/index.wxml",
+            "apps/miniprogram/pages/case-history/index.wxss",
+            "apps/miniprogram/pages/case-history/primary-switch.ts",
+            "apps/miniprogram/pages/case-history/reader.ts",
+            "apps/miniprogram/pages/case-history/recurrence.ts",
+            "tests/case-history/history.test.mjs",
+            "tests/case-history/recurrence.test.mjs",
+            "tests/fe-014/history-read.test.mjs"
+          ]
+        },
+        "T002": {
+          "taskDigest": "7fc6c771ba7087e78e337daea5de8b8aa5065550733e77a6c52b7212f6eb5578",
+          "files": [
+            "apps/miniprogram/pages/case-history/index.json",
+            "apps/miniprogram/pages/case-history/index.ts",
+            "apps/miniprogram/pages/case-history/index.wxml",
+            "apps/miniprogram/pages/case-history/index.wxss",
+            "apps/miniprogram/pages/case-history/primary-switch.ts",
+            "apps/miniprogram/pages/case-history/reader.ts",
+            "apps/miniprogram/pages/case-history/recurrence.ts",
+            "tests/case-history/history.test.mjs",
+            "tests/case-history/recurrence.test.mjs",
+            "tests/fe-014/history-read.test.mjs"
+          ]
+        },
+        "T103": {
+          "taskDigest": "3e305472e953917b878abac60bf9817fd1bcb5a1a9f58724498167ce77696713",
+          "files": [
+            "apps/miniprogram/pages/case-history/index.json",
+            "apps/miniprogram/pages/case-history/index.ts",
+            "apps/miniprogram/pages/case-history/index.wxml",
+            "apps/miniprogram/pages/case-history/index.wxss",
+            "apps/miniprogram/pages/case-history/primary-switch.ts",
+            "apps/miniprogram/pages/case-history/reader.ts",
+            "apps/miniprogram/pages/case-history/recurrence.ts",
+            "tests/case-history/history.test.mjs",
+            "tests/case-history/recurrence.test.mjs",
+            "tests/fe-014/history-read.test.mjs"
+          ]
+        },
+        "T104": {
+          "taskDigest": "a47a67ce5cf779085ecabc41ec94fec03c8b7e343a35abbb4a540df64bf56043",
+          "files": [
+            "apps/miniprogram/pages/plan-followups/index.json",
+            "apps/miniprogram/pages/plan-followups/index.ts",
+            "apps/miniprogram/pages/plan-followups/index.wxml",
+            "apps/miniprogram/pages/plan-followups/reader.ts",
+            "tests/plan-followups/reader.test.mjs"
+          ]
+        },
+        "T105": {
+          "taskDigest": "259e672f176aa74e8970e632ec81a2a833cd23645e285e716e7c4dd9ac7ea385",
+          "files": [
+            "apps/miniprogram/pages/case-closure/index.json",
+            "apps/miniprogram/pages/case-closure/index.ts",
+            "apps/miniprogram/pages/case-closure/index.wxml",
+            "apps/miniprogram/pages/case-closure/reader.ts",
+            "tests/case-closure/component.test.mjs"
+          ]
+        }
+      }
+    },
+    "015-fe-data-rights": {
+      "tasks": {
+        "T101": {
+          "taskDigest": "08c430ca612c318ce209dcf97d206c3202fb5793121c529d44f4a93892788abe",
+          "files": [
+            "apps/miniprogram/pages/guardian-consent/consent.ts",
+            "apps/miniprogram/pages/guardian-consent/index.json",
+            "apps/miniprogram/pages/guardian-consent/index.ts",
+            "apps/miniprogram/pages/guardian-consent/index.wxml",
+            "apps/miniprogram/pages/guardian-consent/index.wxss",
+            "apps/miniprogram/pages/guardian-consent/notice-hash.ts",
+            "apps/miniprogram/pages/parent-data-rights/index.json",
+            "apps/miniprogram/pages/parent-data-rights/index.ts",
+            "apps/miniprogram/pages/parent-data-rights/index.wxml",
+            "apps/miniprogram/pages/parent-data-rights/index.wxss",
+            "apps/miniprogram/pages/parent-data-rights/reader.ts",
+            "tests/guardian-consent/consent.test.mjs",
+            "tests/parent-data-rights/panel.test.mjs"
+          ]
+        },
+        "T102": {
+          "taskDigest": "90e8a52fbf558198d208fb47ded2c64fe7e0b8aa51016e344eadaaa4606c8a4a",
+          "files": [
+            "apps/miniprogram/pages/guardian-consent/consent.ts",
+            "apps/miniprogram/pages/guardian-consent/index.json",
+            "apps/miniprogram/pages/guardian-consent/index.ts",
+            "apps/miniprogram/pages/guardian-consent/index.wxml",
+            "apps/miniprogram/pages/guardian-consent/index.wxss",
+            "apps/miniprogram/pages/guardian-consent/notice-hash.ts",
+            "apps/miniprogram/pages/parent-data-rights/index.json",
+            "apps/miniprogram/pages/parent-data-rights/index.ts",
+            "apps/miniprogram/pages/parent-data-rights/index.wxml",
+            "apps/miniprogram/pages/parent-data-rights/index.wxss",
+            "apps/miniprogram/pages/parent-data-rights/reader.ts",
+            "tests/guardian-consent/consent.test.mjs",
+            "tests/parent-data-rights/panel.test.mjs"
+          ]
+        },
+        "T103": {
+          "taskDigest": "2a3a6ab86177a21dceb223b511efd1c660ad0e79971e4323560b2fb4f1416218",
+          "files": [
+            "apps/miniprogram/pages/guardian-consent/consent.ts",
+            "apps/miniprogram/pages/guardian-consent/index.json",
+            "apps/miniprogram/pages/guardian-consent/index.ts",
+            "apps/miniprogram/pages/guardian-consent/index.wxml",
+            "apps/miniprogram/pages/guardian-consent/index.wxss",
+            "apps/miniprogram/pages/guardian-consent/notice-hash.ts",
+            "apps/miniprogram/pages/parent-data-rights/index.json",
+            "apps/miniprogram/pages/parent-data-rights/index.ts",
+            "apps/miniprogram/pages/parent-data-rights/index.wxml",
+            "apps/miniprogram/pages/parent-data-rights/index.wxss",
+            "apps/miniprogram/pages/parent-data-rights/reader.ts",
+            "tests/guardian-consent/consent.test.mjs",
+            "tests/parent-data-rights/panel.test.mjs"
+          ]
+        }
+      }
+    },
+    "016-fe-family-safety-referral": {
+      "tasks": {
+        "T101": {
+          "taskDigest": "7abc0034779644928335b96da69c74e18a2623046f43234f7f5ce4ba6d40bcd7",
+          "files": [
+            "apps/miniprogram/pages/family-referrals/index.json",
+            "apps/miniprogram/pages/family-referrals/index.ts",
+            "apps/miniprogram/pages/family-referrals/index.wxml",
+            "apps/miniprogram/pages/family-referrals/index.wxss",
+            "apps/miniprogram/pages/family-referrals/referrals.ts",
+            "tests/family-referrals/component.test.mjs"
+          ]
+        },
+        "T102": {
+          "taskDigest": "799f92537894b0a7a986b594a627d1f4147f4bc2415356fd60a5ebe13dd487fb",
+          "files": [
+            "apps/miniprogram/pages/family-referrals/index.json",
+            "apps/miniprogram/pages/family-referrals/index.ts",
+            "apps/miniprogram/pages/family-referrals/index.wxml",
+            "apps/miniprogram/pages/family-referrals/index.wxss",
+            "apps/miniprogram/pages/family-referrals/referrals.ts",
+            "tests/family-referrals/component.test.mjs"
+          ]
+        }
+      }
     }
-  }
+  },
+  "binding": "9fd9fc4733b22df66539ac3cee3d3bad2a4a7e8785c06ff44b91df03570c411a"
 }

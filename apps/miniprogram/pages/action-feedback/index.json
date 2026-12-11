@@ -1,0 +1,4 @@
+{
+  "component": true,
+  "usingComponents": { "alliance-selection": "./selection", "alliance-preparation": "./preparation", "alliance-target": "./target-actions" }
+}

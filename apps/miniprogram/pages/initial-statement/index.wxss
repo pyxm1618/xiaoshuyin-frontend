@@ -1,0 +1,34 @@
+.statement {
+  border-top: 1rpx solid #dce5db;
+  margin-top: 32rpx;
+  padding-top: 32rpx;
+}
+
+.statement-title {
+  display: block;
+  font-size: 34rpx;
+  font-weight: 600;
+  line-height: 1.45;
+}
+
+.statement-copy {
+  margin-top: 12rpx;
+  color: #496151;
+  line-height: 1.6;
+}
+
+.statement-input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 220rpx;
+  margin-top: 20rpx;
+  padding: 20rpx;
+  border: 2rpx solid #c9d7ca;
+  border-radius: 16rpx;
+  background: #fff;
+  line-height: 1.6;
+}
+
+.statement button {
+  margin-top: 24rpx;
+}

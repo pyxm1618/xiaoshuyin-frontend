@@ -1,0 +1,28 @@
+<view wx:if="{{view.kind !== 'hidden'}}">
+  <button wx:if="{{view.kind === 'ready'}}" bindtap="openSelection">查看和选择家庭联盟目标</button>
+  <view wx:elif="{{view.kind === 'loading'}}">正在核对目标清单…</view>
+  <block wx:elif="{{view.kind === 'catalog'}}">
+    <view>家庭联盟目标清单</view>
+    <view>{{view.question}}</view>
+    <view wx:if="{{view.mandatoryCount}}">按本案目前的评估结果，至少保留这 {{view.mandatoryCount}} 个必选目标。</view>
+    <view wx:if="{{view.missingEvidence}}">测评证据尚不足，暂时无法核对必选目标。</view>
+    <view wx:elif="{{!view.editable}}">目前还不能修改目标清单。</view>
+    <checkbox-group bindchange="selectTargets">
+      <label wx:for="{{view.targets}}" wx:key="code" style="display: block">
+        <checkbox value="{{item.code}}" checked="{{checked[item.code]}}" disabled="{{!view.editable}}" />
+        <text>{{item.displayName}}</text><text wx:if="{{item.mandatory}}"> · 必选</text>
+      </label>
+    </checkbox-group>
+    <view wx:if="{{message}}">{{message}}</view>
+    <button wx:if="{{view.editable}}" bindtap="saveSelection">确认并保存目标</button>
+    <button bindtap="openSelection">重新核对目标清单</button>
+  </block>
+  <block wx:elif="{{view.kind === 'retry'}}">
+    <view>还没有核实本次目标选择。</view>
+    <button bindtap="sendSelection">重新核对同一次选择</button>
+  </block>
+  <block wx:else>
+    <view>{{view.kind === 'changed' ? '目标清单版本已变化，请重新查看。' : '暂时无法查看本案目标清单。'}}</view>
+    <button bindtap="openSelection">重新查看目标清单</button>
+  </block>
+</view>

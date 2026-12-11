@@ -1,0 +1,172 @@
+<view wx:if="{{view.kind !== 'hidden'}}" class="contract-preparation">
+  <button data-step="understanding" bindtap="openPreparation">查看约定准备与理解题</button>
+  <button data-step="template" bindtap="openPreparation">查看约定模板</button>
+  <button data-step="examples" bindtap="openPreparation">查看四个约定示范</button>
+  <button bindtap="openTool" data-code="A4004">查看约定准备工具</button>
+  <button wx:if="{{showFirstDraft}}" bindtap="openFirstDraft">拟定第一份约定</button>
+  <button bindtap="openRoleplay">查看沟通练习</button>
+  <view wx:if="{{view.kind === 'loading'}}">正在核对当前进度…</view>
+  <view wx:elif="{{view.kind === 'not-reached'}}">当前进度还无法查看这一步。</view>
+  <view wx:elif="{{view.kind === 'unavailable'}}">暂时无法查看，请重新打开。</view>
+  <block wx:elif="{{view.kind === 'understanding'}}">
+    <view>{{view.heading}}</view>
+    <view>题目版本 {{view.version}}</view>
+    <view wx:if="{{view.completed}}">理解题已完成。</view>
+    <view wx:elif="{{!view.quiz}}">目前可阅读题目，提交答题暂未开放。</view>
+    <text wx:if="{{view.body}}" class="contract-preparation-text">{{view.body}}</text>
+    <view wx:for="{{view.questions}}" wx:key="id" wx:for-index="question">
+      <view>{{question + 1}}. {{item.statement}}</view>
+      <view wx:if="{{view.quiz && !view.completed}}">
+        <button wx:for="{{view.options}}" wx:key="*this" wx:for-item="optionLabel" wx:for-index="option"
+          data-question="{{question}}" data-option="{{option}}" bindtap="chooseAnswer"
+          disabled="{{quizStatus === 'submitting'}}">{{optionLabel}}{{answers[question] === view.quiz.optionValues[option] ? '（已选）' : ''}}</button>
+      </view>
+      <block wx:for="{{view.quiz.feedback}}" wx:key="id" wx:for-item="feedback">
+        <view wx:if="{{feedback.id === item.id}}">{{feedback.explanation}}</view>
+      </block>
+    </view>
+    <button wx:if="{{view.quiz && !view.completed}}" bindtap="submitAnswers"
+      disabled="{{quizStatus === 'submitting' || answers[0] === null || answers[1] === null || answers[2] === null || answers[3] === null || answers[4] === null}}">
+      {{view.quiz.feedback.length ? '重新提交五题答案' : '提交五题答案'}}
+    </button>
+    <view wx:if="{{quizStatus === 'submitting'}}">正在提交并查看反馈。</view>
+    <view wx:elif="{{quizStatus === 'changed'}}">题目或当前进度已变化，请核对后重新作答。</view>
+    <view wx:elif="{{quizStatus === 'unconfirmed'}}">暂未核实本次提交，请重新查看理解题。</view>
+    <view wx:elif="{{quizStatus === 'not-submitted'}}">本次答案未提交，可以再试一次。</view>
+  </block>
+  <block wx:elif="{{view.kind === 'first-draft'}}">
+    <view wx:if="{{firstDraft.kind === 'loading'}}">正在核对草稿。</view>
+    <block wx:elif="{{firstDraft.kind === 'ready'}}">
+      <view>和对方讨论后，可以把现在拟定的内容写下来。保存后仍需双方分别确认。</view>
+      <view>模板版本 {{firstDraft.templateVersion}}</view>
+      <view wx:for="{{termFields}}" wx:key="field">
+        <view>{{item.label}}</view>
+        <textarea data-field="{{item.field}}" value="{{firstDraftInput[item.field]}}" maxlength="8000"
+          bindinput="updateFirstDraft" placeholder="还没谈妥的条款可以留空"></textarea>
+      </view>
+      <view wx:if="{{firstDraftIncomplete}}">请先填写至少一项可讨论的具体行动条款。</view>
+      <button bindtap="saveFirstDraft">保存为共同待确认草案</button>
+    </block>
+    <block wx:elif="{{firstDraft.kind === 'saved'}}">
+      <view>第 {{firstDraft.version}} 版（修订 {{firstDraft.revision}}）草案已保存，尚未签署或生效。</view>
+      <view>可从「查看手机使用约定」打开这份草案。</view>
+    </block>
+    <view wx:elif="{{firstDraft.kind === 'unconfirmed'}}">暂未核实这次保存，请查看是否已有草案。</view>
+    <view wx:else>目前无法新建约定，请先核对准备进度或已经保存的草案。</view>
+  </block>
+  <block wx:elif="{{view.kind === 'tools'}}">
+    <button wx:if="{{toolView.code !== 'A4004'}}" bindtap="openTool" data-code="A4004">回到工具列表</button>
+    <view wx:if="{{fromActiveContract}}">监督工具记录用于核对做法，不会记为已履行约定。</view>
+    <view wx:if="{{toolView.kind === 'loading'}}">正在核对工具状态。</view>
+    <view wx:elif="{{toolView.kind === 'unavailable'}}">当前无法打开这项工具，请查看约定准备进度。</view>
+    <block wx:else>
+      <view>{{toolView.title}}</view>
+      <text wx:if="{{toolView.guidance}}" class="contract-preparation-text">{{toolView.guidance}}</text>
+      <view wx:if="{{toolView.saved}}">已有保存记录。</view>
+      <text wx:for="{{toolView.savedNotes}}" wx:key="id" class="contract-preparation-text">{{item.text}}</text>
+      <button wx:if="{{toolView.code === 'A4007' || toolView.code === 'A4008'}}"
+        data-step="examples" bindtap="openPreparation">查看正式约定示范</button>
+      <block wx:if="{{toolView.code === 'A4004'}}">
+        <view wx:for="{{preparationTools}}" wx:key="code">
+          <button wx:if="{{toolView.kind === 'ready'}}" bindtap="selectToolChoice" data-choice="{{item.choice}}">
+            {{item.label}}{{toolChoice === item.choice ? '（已选）' : ''}}
+          </button>
+          <button wx:if="{{toolView.saved}}" bindtap="openTool" data-code="{{item.code}}">查看{{item.label}}</button>
+        </view>
+      </block>
+      <block wx:elif="{{toolView.kind === 'ready'}}">
+        <block wx:if="{{toolView.code === 'A4005'}}">
+          <view>记录你的想法或讨论情况。最后的使用时长由双方一起商定。</view>
+          <button data-choice="PARENT_INPUT" bindtap="selectToolChoice">家长初步想法</button>
+          <button data-choice="PARENT_REPORT_OF_CHILD_VIEW" bindtap="selectToolChoice">家长转述孩子意见</button>
+          <button data-choice="JOINT_DISCUSSION_REPORTED_BY_PARENT" bindtap="selectToolChoice">家长记录共同讨论</button>
+          <view wx:if="{{toolChoice}}">已选：{{toolChoice === 'PARENT_INPUT' ? '家长初步想法' : toolChoice === 'PARENT_REPORT_OF_CHILD_VIEW' ? '家长转述孩子意见' : '家长记录共同讨论'}}</view>
+        </block>
+        <block wx:elif="{{toolView.code === 'A4006'}}">
+          <view>监督措施由双方一起商定。你也可以记录实际执行情况。</view>
+          <button data-choice="CONFIGURE" bindtap="selectToolChoice">记录监督措施{{toolChoice === 'CONFIGURE' ? '（已选）' : ''}}</button>
+          <button data-choice="LOG" bindtap="selectToolChoice">写执行记录{{toolChoice === 'LOG' ? '（已选）' : ''}}</button>
+        </block>
+        <view wx:elif="{{toolView.code === 'A4007' || toolView.code === 'A4008'}}">记录要和对方讨论的方案。</view>
+        <view wx:elif="{{toolView.code === 'A4009'}}">写下你愿意做的事和你自己会用的方法。</view>
+        <textarea maxlength="{{toolView.code === 'A4009' ? 2000 : toolView.code === 'A4006' ? (toolChoice === 'LOG' ? 4000 : 2000) : 8000}}"
+          value="{{toolText}}" bindinput="writeToolText" disabled="{{toolStatus === 'submitting'}}"
+          placeholder="{{toolView.code === 'A4009' ? '我愿意做什么' : '填写你的记录'}}"></textarea>
+        <textarea wx:if="{{toolView.code === 'A4009'}}" maxlength="2000" value="{{toolExtra}}"
+          bindinput="writeToolExtra" disabled="{{toolStatus === 'submitting'}}" placeholder="我会用什么方法"></textarea>
+      </block>
+      <view wx:else>当前可查看这些准备项目。</view>
+      <button wx:if="{{toolView.kind === 'ready'}}" bindtap="saveTool" disabled="{{toolStatus === 'submitting'}}">
+        {{toolView.code === 'A4004' ? '确认工具选择' : '保存我的记录'}}
+      </button>
+    </block>
+  </block>
+  <block wx:elif="{{view.kind === 'roleplay'}}">
+    <view>沟通模拟练习。你扮演孩子，AI 模拟家长。练习内容只供参考。</view>
+    <button wx:if="{{practice.kind === 'ready'}}" bindtap="startPractice">开始练习</button>
+    <view wx:elif="{{practice.kind === 'loading'}}">正在核对练习状态。</view>
+    <block wx:elif="{{practice.kind === 'hold'}}">
+      <view wx:if="{{practice.reason === 'PROFESSIONAL_CONTENT_NOT_VERIFIED'}}">练习暂未开放。可以继续查看模板或示范。</view>
+      <view wx:else>{{practice.reason === 'PROFESSIONAL_CONTENT_UNAVAILABLE' ? '这项练习的专业内容暂未开放。' : 'AI 模拟暂时无法使用。'}}</view>
+      <button wx:if="{{practice.canResume}}" bindtap="retryPractice">再试一次</button>
+    </block>
+    <view wx:elif="{{practice.kind === 'unavailable'}}">当前无法开始练习，可以继续查看模板或示范。</view>
+    <view wx:elif="{{practice.kind === 'unconfirmed'}}">本次操作暂未核实。你可以退出练习。</view>
+    <block wx:elif="{{practice.kind === 'open'}}">
+      <view>练习内容版本 {{practice.version}}</view>
+      <view wx:for="{{practice.turns}}" wx:key="id" wx:for-item="turn">
+        <view>第 {{turn.roundNumber}} 轮</view>
+        <text class="contract-preparation-text">你的模拟表达：{{turn.simulatedChildInput}}</text>
+        <text class="contract-preparation-text">AI 模拟回复：{{turn.simulatedParentOutput}}</text>
+        <view wx:if="{{turn.userRating}}">你的评分 {{turn.userRating}} 分</view>
+        <button wx:for="{{[1,2,3,4,5]}}" wx:key="*this" wx:for-item="rating"
+          data-rating="{{rating}}" data-turn-id="{{turn.id}}" bindtap="ratePractice">评分 {{rating}}</button>
+        <button wx:if="{{turn.userRating && practice.turns.length >= 2}}" data-turn-id="{{turn.id}}"
+          bindtap="selectPractice">保存这轮作为参考</button>
+      </view>
+      <textarea bindinput="updatePracticeInput" value="{{practiceInput}}" maxlength="8000"
+        placeholder="写下你模拟孩子时会说的话"></textarea>
+      <button bindtap="submitPracticeTurn" disabled="{{!practiceInput}}">发送模拟表达</button>
+    </block>
+    <block wx:elif="{{practice.kind === 'saved-reference'}}">
+      <view>已保存第 {{practice.round}} 轮作为模拟参考。</view>
+      <view>练习内容版本 {{practice.version}}。当前无法重新读取该轮模拟原文。</view>
+    </block>
+    <block wx:elif="{{practice.kind === 'saved'}}">
+      <view>已保存第 {{practice.selected.roundNumber}} 轮作为模拟参考</view>
+      <text class="contract-preparation-text">{{practice.selected.simulatedParentOutput}}</text>
+    </block>
+    <button bindtap="closePreparation">退出练习</button>
+  </block>
+  <block wx:elif="{{view.kind === 'examples'}}">
+    <view>示范版本 {{view.version}}</view>
+    <view>这些示范供你了解如何填写约定。</view>
+    <view wx:for="{{view.examples}}" wx:key="id">
+      <button data-id="{{item.id}}" bindtap="toggleExample">{{item.title}}</button>
+      <text wx:if="{{section === item.id}}" class="contract-preparation-text">{{item.sourceText}}</text>
+    </view>
+  </block>
+  <block wx:elif="{{view.kind === 'template'}}">
+    <view>模板版本 {{view.version}}</view>
+    <button wx:if="{{canAcknowledge}}" bindtap="acknowledgeTemplate" disabled="{{toolStatus === 'submitting'}}">确认已阅读模板</button>
+    <view wx:for="{{view.sections}}" wx:key="code">
+      <button data-section="{{item.code}}" bindtap="toggleSection">{{item.label}}</button>
+      <block wx:if="{{section === item.code}}">
+        <text wx:if="{{item.body}}" class="contract-preparation-text">{{item.body}}</text>
+        <view wx:elif="{{item.body === ''}}">模板此项留空，供双方填写。</view>
+        <view wx:else>请查看模板原文中的这一项。</view>
+      </block>
+    </view>
+    <button bindtap="toggleSource">{{sourceOpen ? '收起模板原文' : '查看模板原文'}}</button>
+    <text wx:if="{{sourceOpen}}" class="contract-preparation-text">{{view.sourceText}}</text>
+  </block>
+  <view wx:if="{{toolStatus === 'submitting'}}">正在提交并核对结果。</view>
+  <view wx:elif="{{toolStatus === 'saved'}}">服务端已记录。</view>
+  <view wx:elif="{{toolStatus === 'changed'}}">当前条件已变化，请重新查看。</view>
+  <view wx:elif="{{toolStatus === 'unconfirmed'}}">本次提交未能核实，请重新查看。</view>
+  <view wx:elif="{{toolStatus === 'not-submitted'}}">本次未提交，可以再试一次。</view>
+  <view wx:elif="{{toolStatus === 'incomplete'}}">请填写这项工具所需的选择和内容。</view>
+  <button wx:if="{{hasToolReturn}}" bindtap="returnToTool">返回刚才的工具</button>
+  <button wx:elif="{{fromActiveContract}}" bindtap="returnToContract">返回这版手机使用约定</button>
+  <button wx:elif="{{view.kind !== 'ready' && view.kind !== 'roleplay'}}" bindtap="closePreparation">返回约定准备</button>
+</view>

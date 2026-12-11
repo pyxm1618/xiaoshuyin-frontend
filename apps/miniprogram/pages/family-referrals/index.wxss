@@ -1,0 +1,16 @@
+.referrals {
+  margin-top: 24rpx;
+}
+
+.referral-heading {
+  font-weight: 600;
+}
+
+.referral-detail {
+  margin-top: 16rpx;
+  padding: 16rpx;
+}
+
+.referrals button {
+  margin: 12rpx 0;
+}

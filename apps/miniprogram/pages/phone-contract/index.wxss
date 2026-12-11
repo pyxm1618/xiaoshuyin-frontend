@@ -1,0 +1,13 @@
+.phone-contract {
+  margin: 32rpx 0;
+  line-height: 1.6;
+}
+
+.phone-contract-heading {
+  font-weight: 600;
+}
+
+.phone-contract-term {
+  margin: 12rpx 0;
+  white-space: pre-line;
+}

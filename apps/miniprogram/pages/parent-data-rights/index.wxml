@@ -1,0 +1,68 @@
+<view class="rights-panel">
+  <block wx:if="{{section === 'menu'}}">
+    <button bindtap="openProfile">本人及家庭资料</button>
+    <button bindtap="openPurposes">用途授权</button>
+    <button bindtap="openRights">资料权利</button>
+  </block>
+
+  <block wx:elif="{{section === 'profile'}}">
+    <text class="rights-heading">本人及家庭资料</text>
+    <text wx:if="{{loading}}">正在核对资料</text>
+    <text wx:elif="{{profile.kind === 'unavailable'}}">暂时无法核实本人资料。</text>
+    <block wx:elif="{{profile.kind === 'ready'}}">
+      <text>本人的成人年龄段 · {{profile.ageSource}}</text>
+      <text wx:if="{{!profile.names.length}}">当前无可显示的本人称呼。</text>
+      <text wx:if="{{profile.names.length > 1}}">本人称呼有多条来源记录，分别显示。</text>
+      <view class="rights-record" wx:for="{{profile.names}}">
+        <text>{{item.text}}</text>
+        <text>{{item.source}} · {{item.recordedAt}}</text>
+      </view>
+      <text wx:if="{{profile.family}}">当前家庭{{profile.family.name ? ' · ' + profile.family.name : ''}} · {{profile.family.role}}</text>
+      <text wx:else>暂时无法核实当前家庭。</text>
+      <text>此处展示本人资料及当前家庭摘要。</text>
+
+      <button wx:if="{{profile.canCorrectName && !editing}}" bindtap="editName">更正本人称呼</button>
+      <text wx:elif="{{!editing && !feedback}}">当前只可查看，可更正的字段为本人称呼。</text>
+      <view class="rights-record" wx:if="{{editing && !reviewing}}">
+        <text>本人陈述的称呼</text>
+        <input value="{{draftName}}" bindinput="updateDraft" maxlength="120" placeholder="输入本人使用的称呼"/>
+        <button bindtap="reviewName">核对更正</button>
+        <button bindtap="cancelName">取消</button>
+      </view>
+      <view class="rights-record" wx:if="{{reviewing}}">
+        <text>确认以本人陈述记录您的称呼</text>
+        <text>{{draftName}}</text>
+        <text>此操作会更新本人陈述的称呼，其他来源记录仍可查看。</text>
+        <button bindtap="confirmName" loading="{{submitting}}" disabled="{{submitting}}">确认更正</button>
+        <button bindtap="cancelName" disabled="{{submitting}}">取消</button>
+      </view>
+    </block>
+    <text wx:if="{{feedback}}">{{feedback}}</text>
+    <button bindtap="openProfile" disabled="{{loading || editing || submitting}}">刷新本人资料</button>
+  </block>
+
+  <block wx:elif="{{section === 'purposes'}}">
+    <text class="rights-heading">用途授权</text>
+    <text>入口必要授权</text>
+    <text wx:if="{{loading}}">正在核对当前入口说明</text>
+    <block wx:elif="{{purposes.kind === 'entry-unavailable'}}">
+      <text>{{purposes.scope}}</text>
+      <text>说明版本 {{purposes.version}}</text>
+      <text>入口必要授权范围待确认，暂时无法办理。</text>
+    </block>
+    <text wx:elif="{{purposes.kind === 'unavailable'}}">暂时无法核实当前入口说明。</text>
+    <text>可选用途的个人隐私选择目前无法在此办理。</text>
+    <text>不满 14 岁的监护同意单独管理。</text>
+    <button bindtap="openConsent">查看正式告知和监护同意记录</button>
+  </block>
+
+  <block wx:elif="{{section === 'rights'}}">
+    <text class="rights-heading">资料权利</text>
+    <button bindtap="openProfile">查看本人资料和适用的称呼更正</button>
+    <button bindtap="openHistory">查看本人获准访问的过往问题</button>
+    <text>全量资料导出、删除申请和处理进度目前无法在此办理。</text>
+    <text>资料删除需要另行提出并核验范围。关闭页面或结束一个问题会保留档案。</text>
+  </block>
+
+  <button wx:if="{{section !== 'menu'}}" bindtap="back" disabled="{{submitting}}">返回我的资料菜单</button>
+</view>

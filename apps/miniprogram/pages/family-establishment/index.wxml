@@ -1,0 +1,24 @@
+<view wx:if="{{stage !== 'hidden'}}">
+  <view>我的家庭</view>
+  <block wx:if="{{stage === 'ready' || stage === 'submitting'}}">
+    <view>建立家庭后，你可以管理自己的家庭资料。孩子的资料和参与另需相应授权。</view>
+    <view>家庭称呼（选填）</view>
+    <input maxlength="60" value="{{familyName}}" disabled="{{stage === 'submitting'}}" bindinput="enterName" />
+    <checkbox-group bindchange="confirmAdult">
+      <label><checkbox value="adult" checked="{{adultConfirmed}}" disabled="{{stage === 'submitting'}}" />我确认自己已年满 18 周岁</label>
+    </checkbox-group>
+    <button bindtap="createFamily" loading="{{stage === 'submitting'}}" disabled="{{!adultConfirmed || stage === 'submitting'}}">建立我的家庭</button>
+  </block>
+  <block wx:elif="{{stage === 'created' || stage === 'existing'}}">
+    <view wx:if="{{stage === 'created'}}">你的家庭已建立。</view>
+    <view wx:else>已找到当前家庭。</view>
+    <view wx:if="{{displayName}}">{{displayName}}</view>
+  </block>
+  <view wx:elif="{{stage === 'loading'}}">正在核对当前家庭…</view>
+  <view wx:elif="{{stage === 'denied'}}">当前会话无法办理家庭建立。</view>
+  <view wx:elif="{{stage === 'ambiguous'}}">暂时无法确定当前家庭。</view>
+  <view wx:elif="{{stage === 'unconfirmed'}}">暂时无法确认建立结果。请重新核对当前家庭。</view>
+  <view wx:else>暂时无法读取当前家庭。</view>
+  <view wx:if="{{feedback}}">{{feedback}}</view>
+  <button wx:if="{{stage === 'unconfirmed' || stage === 'unknown' || stage === 'ambiguous'}}" bindtap="refreshFamily">重新核对</button>
+</view>

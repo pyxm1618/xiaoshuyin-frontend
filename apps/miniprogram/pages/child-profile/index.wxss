@@ -1,0 +1,21 @@
+.child-profile {
+  display: flex;
+  flex-direction: column;
+  gap: 16rpx;
+  padding: 24rpx 0;
+}
+
+.child-profile-heading {
+  font-size: 32rpx;
+  font-weight: 600;
+}
+
+.child-profile-notice {
+  line-height: 1.65;
+  white-space: pre-wrap;
+}
+
+.child-profile button {
+  width: 100%;
+  margin: 0;
+}

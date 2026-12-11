@@ -1,0 +1,404 @@
+import { createKey } from './command-key';
+import { createRequestOwner } from '../../transport/lifecycle';
+import type { RequestOwner } from '../../transport/lifecycle';
+import type { PlanReviewReturn } from './plan-review-panel';
+import type { Transport } from '../../transport/index';
+import { createCurrentScope } from './current-scope';
+import type { CaseLocator } from './current-scope';
+import { prepareDraftRevision, readDraft, readKnownPredecessor, readPlanning, writeDraft, submitPlanDecision } from './planning';
+import { bindCaregiverPlanReceipt } from './draft-receipt';
+import type { DraftIntent, DraftRead, DraftReceipt, DraftResult, PlanDecision, Planning, PlanningContext, Execution, PlanAdjustment } from './planning';
+
+type SavedAttempt = {
+  scope: string; intent?: DraftIntent; decision?: PlanDecision; busy?: boolean; conflict?: boolean;
+  selection?: NonNullable<DraftIntent['selection']> & { optionCode: string };
+};
+type PanelView = Planning | Omit<Extract<DraftRead, { status: string }>, 'predecessorId' | 'historicalReceipt'> | DraftResult | { kind: 'hidden' | 'ready' | 'loading' | 'draft-unavailable' | 'retry' | 'decision-retry' | 'decision-conflict' | 'decision-blocked' };
+type Binding = {
+  transport: Transport; context: PlanningContext; locator: CaseLocator; attempt: SavedAttempt; owner?: RequestOwner;
+  predecessorId?: string;
+  adjustmentBasis?: PlanAdjustment;
+  receiptSlot: ReturnType<typeof bindCaregiverPlanReceipt>;
+  focusTask?: string;
+  focusCheckin?: string;
+};
+interface FollowupsComponent {
+  configure(transport: Transport, context: PlanningContext, locator: CaseLocator, receiptSlot: Binding['receiptSlot'], historicalReceipt?: DraftReceipt): void;
+  clear(): void;
+  openTasks?(focusTask?: string, focusCheckin?: string): Promise<void>;
+}
+
+const bindings = new WeakMap<object, Binding>();
+const attempts = new WeakMap<object, SavedAttempt>();
+
+function trimmed(value: unknown): string {
+  return typeof value === 'string' ? value.trim() : '';
+}
+
+type AdjustmentNotes = Execution & { reviewAt: string };
+const initial = { planningSuccessor: false, picked: -1, reviewDate: '', reviewTime: '', formMessage: '', mayCreate: false, mayDecide: false, constraintNote: '', canReadPredecessor: false, historical: false, optionMessage: '' };
+
+Component({
+  data: { view: { kind: 'hidden' } as PanelView, ...initial, adjustment: null as AdjustmentNotes | null, editingAdjustment: false },
+  methods: {
+    configure(transport: Transport, context: PlanningContext, locator: CaseLocator, focusTask?: string): void {
+      this.clear();
+      const scope = JSON.stringify([context.accountId, context.personId, context.familyId, locator.caseId, locator.version]);
+      const previous = attempts.get(this);
+      const attempt = previous?.scope === scope ? previous : { scope };
+      if (context.readOnly) {
+        delete attempt.intent;
+        delete attempt.selection;
+        delete attempt.decision;
+      }
+      attempts.set(this, attempt);
+      const receiptSlot = bindCaregiverPlanReceipt(context, locator);
+      bindings.set(this, { transport, context, locator, attempt, receiptSlot, ...(focusTask ? { focusTask } : {}) });
+      this.setData({ view: { kind: 'ready' } });
+      if (receiptSlot.receipt) void this.loadPlan();
+    },
+    async loadPlan(): Promise<void> {
+      const binding = bindings.get(this);
+      if (!binding || !binding.receiptSlot.current || binding.attempt.busy) return;
+      this.planChild('#plan-followups')?.clear();
+      this.planChild('#plan-execution')?.clear();
+      this.planChild('#plan-review')?.clear();
+      if (binding.attempt.conflict) {
+        this.setData({ view: { kind: 'PLAN_VERSION_CONFLICT' } });
+        return;
+      }
+      if (binding.attempt.decision) {
+        this.setData({ view: { kind: 'decision-retry' } });
+        return;
+      }
+      if (binding.attempt.intent) {
+        this.setData({ view: { kind: 'retry' } });
+        return;
+      }
+      binding.owner?.cancel();
+      const owner = createRequestOwner();
+      binding.owner = owner;
+      this.setData({ view: { kind: 'loading' }, ...initial, adjustment: null, editingAdjustment: false });
+      const { transport, context, locator, receiptSlot } = binding;
+      const receipt = receiptSlot.receipt;
+      if (receipt && !binding.adjustmentBasis) {
+        const draft = await readDraft(transport, context, locator, receipt, owner.signal);
+        if (!owner.active || !receiptSlot.current) return;
+        if (!('status' in draft)) {
+          if (draft.kind === 'unavailable') receiptSlot.forget(receipt);
+          this.setData({ view: { kind: 'draft-unavailable' } });
+          return;
+        }
+        const { predecessorId, ...view } = draft;
+        if (predecessorId) binding.predecessorId = predecessorId;
+        else delete binding.predecessorId;
+        this.setData({ view, canReadPredecessor: !!predecessorId, mayDecide: !context.readOnly }, () => {
+          if (owner.active && receiptSlot.current && receiptSlot.receipt === receipt) {
+            if (draft.status !== 'SUPERSEDED') this.planChild('#plan-followups')?.configure(transport, context, locator, receiptSlot);
+            if ('status' in draft && (draft.status === 'ACTIVE' || draft.status === 'PAUSED')) {
+              const execution = this.planChild('#plan-execution');
+              execution?.configure(transport, context, locator, receiptSlot);
+              if (binding.focusTask || binding.focusCheckin) {
+                const focusTask = binding.focusTask;
+                const focusCheckin = binding.focusCheckin;
+                delete binding.focusTask;
+                delete binding.focusCheckin;
+                void execution?.openTasks?.(focusTask, focusCheckin);
+              }
+              this.planChild('#plan-review')?.configure(transport, context, locator, receiptSlot);
+            }
+          }
+        });
+        return;
+      }
+      const view = await readPlanning(transport, context, locator, owner.signal, binding.adjustmentBasis);
+      if (owner.active && receiptSlot.current) this.setData({
+        view, planningSuccessor: !!binding.adjustmentBasis, mayCreate: !context.readOnly && view.kind === 'goal' && view.catalog.kind === 'available',
+      });
+    },
+    async returnFromReview(event: WechatMiniprogram.CustomEvent<PlanReviewReturn>): Promise<void> {
+      const binding = bindings.get(this);
+      const receipt = binding?.receiptSlot.receipt;
+      const detail = event.detail;
+      if (!binding || !receipt || !binding.receiptSlot.current || detail.planId !== receipt.id
+        || detail.planVersion !== receipt.version || detail.contentHash !== receipt.contentHash
+        || !Number.isSafeInteger(detail.caseVersion) || detail.caseVersion < binding.locator.version) return;
+      binding.locator = { ...binding.locator, version: detail.caseVersion };
+      if (detail.adjustReviewId && !binding.context.readOnly) {
+        binding.adjustmentBasis = { predecessor: receipt, reviewId: detail.adjustReviewId };
+      } else delete binding.adjustmentBasis;
+      if (detail.taskId) binding.focusTask = detail.taskId;
+      else delete binding.focusTask;
+      if (detail.checkinId) binding.focusCheckin = detail.checkinId;
+      else delete binding.focusCheckin;
+      await this.loadPlan();
+    },
+
+    async returnToPausedPlan(): Promise<void> {
+      const binding = bindings.get(this);
+      if (!binding || !binding.adjustmentBasis || binding.attempt.busy || binding.attempt.intent) return;
+      delete binding.adjustmentBasis;
+      delete binding.attempt.selection;
+      delete binding.attempt.conflict;
+      await this.loadPlan();
+    },
+    async readPredecessor(): Promise<void> {
+      const binding = bindings.get(this);
+      const receipt = binding?.receiptSlot.receipt;
+      if (!binding || !receipt || !binding.predecessorId || binding.attempt.busy || this.data.historical) return;
+      binding.owner?.cancel();
+      const owner = createRequestOwner();
+      binding.owner = owner;
+      this.planChild('#plan-followups')?.clear();
+      this.planChild('#plan-execution')?.clear();
+      this.planChild('#plan-review')?.clear();
+      this.setData({ view: { kind: 'loading' }, ...initial, historical: true });
+      const predecessor = await readKnownPredecessor(binding.transport, binding.context, binding.locator, receipt,
+        binding.predecessorId, owner.signal);
+      if (!owner.active || binding.receiptSlot.receipt !== receipt) return;
+      if (predecessor.kind === 'known-plan' || predecessor.kind === 'draft') {
+        const { predecessorId: _previous, historicalReceipt, ...view } = predecessor;
+        this.setData({ view }, () => {
+          if (historicalReceipt && owner.active && binding.receiptSlot.current && binding.receiptSlot.receipt === receipt) {
+            this.planChild('#plan-review')?.configure(binding.transport, binding.context, binding.locator, binding.receiptSlot, historicalReceipt);
+          }
+        });
+      } else this.setData({ view: { kind: 'draft-unavailable' } });
+    },
+    deferOption(): void {
+      if (this.data.view.kind === 'goal') this.setData({ picked: -1, reviewDate: '', reviewTime: '', formMessage: '',
+        optionMessage: '可以稍后回来查看照护建议。' });
+    },
+    skipOption(): void {
+      if (this.data.view.kind === 'goal') this.setData({ picked: -1, reviewDate: '', reviewTime: '', formMessage: '',
+        optionMessage: '你可以重新查看建议，或返回当前问题。' });
+    },
+    choose(event: WechatMiniprogram.BaseEvent): void {
+      const picked: unknown = event.currentTarget.dataset.index;
+      const view = this.data.view;
+      if (!this.data.mayCreate || view.kind !== 'goal' || view.catalog.kind !== 'available'
+        || typeof picked !== 'number' || !view.catalog.options[picked]) return;
+      this.setData({ picked, formMessage: '', optionMessage: '' });
+    },
+    setDate(event: WechatMiniprogram.PickerChange): void {
+      this.setData({ reviewDate: trimmed(event.detail.value) });
+    },
+    setTime(event: WechatMiniprogram.PickerChange): void {
+      this.setData({ reviewTime: trimmed(event.detail.value) });
+    },
+    async submitDraft(event: WechatMiniprogram.CustomEvent<{ value: Record<string, unknown> }>): Promise<void> {
+      const binding = bindings.get(this);
+      const { picked, reviewDate, reviewTime, view } = this.data;
+      if (!binding || !binding.receiptSlot.current || binding.context.readOnly || binding.attempt.busy
+        || binding.attempt.intent
+        || binding.receiptSlot.receipt !== binding.adjustmentBasis?.predecessor || view.kind !== 'goal' || view.catalog.kind !== 'available') return;
+      const option = view.catalog.options[picked];
+      const input = event.detail.value;
+      const execution = {
+        triggerOrCadence: trimmed(input.triggerOrCadence), burden: trimmed(input.burden), barrierPlan: trimmed(input.barrierPlan),
+      };
+      const review = new Date(reviewDate + 'T' + reviewTime + ':00');
+      if (!option || Object.values(execution).some(value => !value) || !Number.isFinite(review.getTime()) || review.getTime() <= Date.now()) {
+        this.setData({ formMessage: '请选择建议，填写执行安排，并选择未来的回顾日期和时间。' });
+        return;
+      }
+      binding.attempt.busy = true;
+      const key = await createKey();
+      binding.attempt.busy = false;
+      if (bindings.get(this) !== binding) return;
+      if (!key) {
+        this.setData({ formMessage: '当前设备无法安全发起创建，请稍后重试。' });
+        return;
+      }
+      const previous = binding.attempt.selection;
+      const selection = previous?.optionCode === option.interventionCode && previous.goal.id === view.goal.id
+        && previous.goal.version === view.goal.version && previous.release.definitionId === option.definitionId
+        && previous.release.definitionVersion === option.definitionVersion && previous.release.contentHash === option.contentHash
+        ? previous : undefined;
+      binding.attempt.intent = {
+        caseVersion: binding.locator.version, goal: view.goal, option, execution, reviewAt: review.toISOString(),
+        selectKey: key + '-select', proposeKey: key + '-propose', ...(selection ? { selection } : {}), ...(binding.adjustmentBasis ? { adjustment: binding.adjustmentBasis } : {}),
+      };
+      await this.runDraft();
+    },
+    async runDraft(): Promise<void> {
+      const binding = bindings.get(this);
+      if (!binding || !binding.receiptSlot.current || binding.attempt.busy || binding.context.readOnly) return;
+      const { transport, context, locator, attempt, receiptSlot } = binding;
+      const intent = attempt.intent;
+      if (!intent) return;
+      attempt.busy = true;
+      binding.owner?.cancel();
+      const owner = createRequestOwner();
+      binding.owner = owner;
+      this.setData({ view: { kind: 'loading' }, ...initial, adjustment: null, editingAdjustment: false });
+      const result = await writeDraft(transport, context, locator, intent, owner.signal);
+      attempt.busy = false;
+      if (result.kind === 'created' && (!(intent.draftPredecessor ?? intent.adjustment?.predecessor)
+        || receiptSlot.receipt === (intent.draftPredecessor ?? intent.adjustment?.predecessor))) {
+        delete attempt.intent;
+        delete attempt.selection;
+        delete binding.adjustmentBasis;
+        receiptSlot.save(result.receipt);
+        if (owner.active) await this.loadPlan();
+      } else if (owner.active && receiptSlot.current) {
+        if (result.kind === 'PLAN_VERSION_CONFLICT') attempt.conflict = true;
+        if (result.kind === 'PLAN_REVIEW_WINDOW_INVALID' && intent.selection) {
+          attempt.selection = { ...intent.selection, optionCode: intent.option.interventionCode };
+        }
+        if (result.kind !== 'uncertain') delete attempt.intent;
+        this.setData({ view: result, planningSuccessor: !!binding.adjustmentBasis });
+      }
+    },
+    beginAdjustment(): void {
+      const { view, adjustment } = this.data;
+      const binding = bindings.get(this);
+      if (!binding?.receiptSlot.current || !binding.receiptSlot.receipt || !this.data.mayDecide
+        || this.data.historical || (view.kind !== 'draft' && view.kind !== 'known-plan')
+        || !view.canReportFeasibility || view.feasibility !== 'NEEDS_ADJUSTMENT') return;
+      const first = view.tasks[0];
+      const cadence = first && view.tasks.every(task => task.triggerOrCadence === first.triggerOrCadence)
+        ? first.triggerOrCadence : '';
+      this.setData({ editingAdjustment: true, adjustment: adjustment ?? {
+        triggerOrCadence: cadence, burden: '', barrierPlan: '', reviewAt: view.reviewAt,
+      } });
+    },
+    updateAdjustment(event: WechatMiniprogram.Input): void {
+      const { adjustment, editingAdjustment } = this.data;
+      const field = event.currentTarget.dataset.field;
+      if (!adjustment || !editingAdjustment
+        || (field !== 'triggerOrCadence' && field !== 'burden' && field !== 'barrierPlan' && field !== 'reviewAt')) return;
+      this.setData({ adjustment: { ...adjustment, [field]: event.detail.value } });
+    },
+    async saveDraftAdjustment(): Promise<void> {
+      const binding = bindings.get(this);
+      const { view, adjustment, editingAdjustment } = this.data;
+      const receipt = binding?.receiptSlot.receipt;
+      if (!binding || !receipt || !adjustment || !editingAdjustment || binding.context.readOnly
+        || binding.attempt.busy || binding.attempt.intent || view.kind !== 'draft'
+        || view.status !== 'DRAFT' || view.feasibility !== 'NEEDS_ADJUSTMENT' || this.data.historical) return;
+      const execution = { triggerOrCadence: adjustment.triggerOrCadence.trim(), burden: adjustment.burden.trim(),
+        barrierPlan: adjustment.barrierPlan.trim() };
+      const stamp = adjustment.reviewAt.trim();
+      const date = new Date(stamp.replace(' ', 'T'));
+      const expected = stamp.match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})$/);
+      const actual = [date.getFullYear(), date.getMonth() + 1, date.getDate(), date.getHours(), date.getMinutes()];
+      if (!Object.values(execution).every(Boolean) || !expected
+        || expected.slice(1).some((part, index) => Number(part) !== actual[index]) || date.getTime() <= Date.now()) {
+        this.setData({ formMessage: '请填完整安排，并用年-月-日 时:分填写未来的回顾时间。' });
+        return;
+      }
+      binding.attempt.busy = true;
+      binding.owner?.cancel();
+      const owner = createRequestOwner();
+      binding.owner = owner;
+      const key = await createKey();
+      const intent = key && owner.active ? await prepareDraftRevision(binding.transport, binding.context, binding.locator,
+        receipt, execution, date.toISOString(), key, owner.signal) : undefined;
+      binding.attempt.busy = false;
+      if (!owner.active || !binding.receiptSlot.current || binding.receiptSlot.receipt !== receipt) return;
+      if (!intent) { this.setData({ formMessage: '暂时无法核对原草稿、当前目标或照护建议。请重新查看。' }); return; }
+      binding.attempt.intent = intent;
+      await this.runDraft();
+    },
+    returnFromAdjustment(): void {
+      this.setData({ editingAdjustment: false });
+    },
+    discardAdjustment(): void {
+      this.setData({ editingAdjustment: false, adjustment: null });
+    },
+    setConstraint(event: WechatMiniprogram.Input): void {
+      this.setData({ constraintNote: trimmed(event.detail.value) });
+    },
+    reportFeasibility(event: WechatMiniprogram.BaseEvent): void {
+      const answer: unknown = event.currentTarget.dataset.answer;
+      if (answer !== 'CAN_EXECUTE' && answer !== 'NEEDS_ADJUSTMENT' && answer !== 'UNSURE') return;
+      void this.startDecision(answer);
+    },
+    confirmPlan(): void { void this.startDecision('confirm'); },
+    async startDecision(answer: 'CAN_EXECUTE' | 'NEEDS_ADJUSTMENT' | 'UNSURE' | 'confirm'): Promise<void> {
+      const binding = bindings.get(this);
+      const { view, constraintNote } = this.data;
+      if (!binding || !binding.receiptSlot.receipt || binding.attempt.busy
+        || binding.context.readOnly || (view.kind !== 'draft' && view.kind !== 'known-plan')
+        || !view.canReportFeasibility || (answer === 'confirm' && !view.canConfirm)) return;
+      binding.attempt.busy = true;
+      const key = await createKey();
+      binding.attempt.busy = false;
+      if (bindings.get(this) !== binding || !binding.receiptSlot.current) return;
+      if (!key) {
+        this.setData({ formMessage: '当前设备无法安全提交，请稍后重试。' });
+        return;
+      }
+      const caseVersion = binding.locator.version;
+      binding.attempt.decision = answer === 'confirm' ? { kind: 'confirm', key, caseVersion }
+        : { kind: 'feasibility', answer, key, caseVersion, ...(constraintNote ? { constraintNote } : {}) };
+      await this.runPlanDecision();
+    },
+    async runPlanDecision(): Promise<void> {
+      const binding = bindings.get(this);
+      if (!binding || !binding.receiptSlot.current || binding.context.readOnly
+        || binding.attempt.busy || !binding.attempt.decision || !binding.receiptSlot.receipt) return;
+      const { transport, context, attempt, receiptSlot, locator } = binding;
+      const decision = attempt.decision;
+      const receipt = receiptSlot.receipt;
+      if (!decision || !receipt) return;
+      attempt.busy = true;
+      binding.owner?.cancel();
+      const owner = createRequestOwner();
+      binding.owner = owner;
+      this.planChild('#plan-followups')?.clear();
+      this.planChild('#plan-execution')?.clear();
+      this.planChild('#plan-review')?.clear();
+      this.setData({ view: { kind: 'loading' }, ...initial, adjustment: null, editingAdjustment: false });
+      let result = await submitPlanDecision(transport, context, locator, receipt, decision, owner.signal);
+      if (owner.active && receiptSlot.current && decision.kind === 'confirm' && result.kind !== 'recorded') {
+        const current = await createCurrentScope(transport).readAuthorisedCurrent(context, owner.signal);
+        if (current.kind === 'current' && current.caseId === locator.caseId && current.version > locator.version) {
+          const currentLocator = { caseId: current.caseId, version: current.version };
+          const latest = await readDraft(transport, context, currentLocator, receipt, owner.signal);
+          if (latest.kind === 'known-plan' && latest.status === 'ACTIVE') {
+            binding.locator = currentLocator;
+            result = { kind: 'activated' };
+          } else if (result.kind === 'activated') {
+            result = { kind: 'uncertain' };
+          }
+        } else if (result.kind === 'activated') {
+          result = { kind: 'uncertain' };
+        }
+      }
+      attempt.busy = false;
+      if (!owner.active || !receiptSlot.current) return;
+      if (result.kind !== 'uncertain') delete attempt.decision;
+      if (result.kind === 'recorded' || result.kind === 'activated') {
+        await this.loadPlan();
+        return;
+      }
+      this.setData({ view: { kind: result.kind === 'uncertain' ? 'decision-retry'
+        : result.kind === 'conflict' ? 'decision-conflict' : 'decision-blocked' } });
+    },
+    planChild(id: '#plan-followups' | '#plan-execution' | '#plan-review'): FollowupsComponent | undefined {
+      const child: unknown = this.selectComponent(id);
+      if (child && typeof child === 'object' && 'configure' in child && 'clear' in child
+        && typeof child.configure === 'function' && typeof child.clear === 'function') {
+        return child as FollowupsComponent;
+      }
+      return undefined;
+    },
+    clear(): void {
+      this.planChild('#plan-followups')?.clear();
+      this.planChild('#plan-execution')?.clear();
+      this.planChild('#plan-review')?.clear();
+      bindings.get(this)?.owner?.cancel();
+      bindings.delete(this);
+      this.setData({ view: { kind: 'hidden' }, ...initial, adjustment: null, editingAdjustment: false });
+    },
+  },
+  lifetimes: {
+    detached(): void {
+      this.clear();
+      attempts.delete(this);
+    },
+  },
+  pageLifetimes: { hide(): void { this.clear(); } },
+});

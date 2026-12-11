@@ -1,0 +1,40 @@
+<view wx:if="{{view.kind !== 'hidden'}}" class="family-review">
+  <button data-path="A5001" bindtap="selectPath">查看家庭联盟复盘</button>
+  <button data-path="A5002" bindtap="selectPath">查看手机使用约定复盘</button>
+  <view wx:if="{{path}}" class="family-review-heading">{{path === 'A5001' ? '家庭联盟复盘' : '手机使用约定复盘'}}</view>
+    <block wx:if="{{view.targets.length}}">
+      <view>当前已选的家庭联盟目标</view>
+      <view wx:for="{{view.targets}}" wx:for-item="target" wx:key="id">
+        <view>{{target.label}} · 目标修订 {{target.revision}}（选择修订 {{target.selectionRevision}}）</view>
+        <button data-id="{{target.id}}" bindtap="returnToSubject">返回{{target.label}}的行动和反馈</button>
+      </view>
+    </block>
+    <block wx:if="{{view.contract}}">
+      <view>当前生效的约定 · 第 {{view.contract.version}} 版（修订 {{view.contract.revision}}）</view>
+      <button bindtap="returnToSubject">返回这版生效约定</button>
+    </block>
+  <view wx:if="{{view.kind === 'loading'}}">正在读取这条路径的复盘记录…</view>
+  <view wx:elif="{{view.kind === 'unavailable'}}">暂时无法查看这条路径的复盘记录。</view>
+  <view wx:elif="{{view.kind === 'unreachable'}}">这条路径尚未到可打开复盘的步骤。</view>
+  <view wx:elif="{{view.kind === 'stale'}}">当前记录的版本已变化，请返回当前问题重新打开。</view>
+  <view wx:elif="{{view.kind === 'safety'}}">普通复盘已暂停，请返回当前问题查看支持信息。</view>
+  <block wx:elif="{{view.kind === 'history'}}">
+    <view wx:if="{{view.contentPending}}">这条路径的专业复盘内容暂未正式开放。</view>
+    <view wx:elif="{{view.contentUnavailable}}">当前没有可查看的专业复盘内容。</view>
+    <view wx:if="{{view.historyOnly}}">下方是当时的复盘记录。</view>
+    <view wx:for="{{view.records}}" wx:for-item="review" wx:key="id" class="family-review-receipt">
+      <view>{{review.date}} · 已记录复盘（修订 {{review.revision}}）</view>
+      <block wx:if="{{review.path === 'A5001'}}">
+        <view>当时的目标选择 · 修订 {{review.selectionRevision}}</view>
+        <view wx:for="{{review.targets}}" wx:for-item="target" wx:key="id">{{target.label}} · 修订 {{target.revision}}</view>
+      </block>
+      <view wx:else>当时的手机使用约定 · 第 {{review.version}} 版（修订 {{review.contractRevision}}）</view>
+    </view>
+    <view wx:if="{{!view.records.length}}">这里还没有可查看的复盘记录。</view>
+  </block>
+  <button wx:if="{{path && view.kind !== 'loading' && view.kind !== 'safety' && view.kind !== 'stale'
+    && (path === 'A5001' ? !view.targets.length : !view.contract)}}" bindtap="returnToSubject">
+    {{path === 'A5001' ? '返回家庭联盟行动' : '返回手机使用约定'}}
+  </button>
+  <button wx:if="{{path}}" bindtap="returnToReviewChoices">返回复盘入口</button>
+</view>

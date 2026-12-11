@@ -1,0 +1,8 @@
+{
+  "component": true,
+  "usingComponents": {
+    "plan-followups": "/pages/plan-followups/index",
+    "plan-execution": "./execution",
+    "plan-review": "./plan-review-panel"
+  }
+}
