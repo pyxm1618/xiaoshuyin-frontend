@@ -275,3 +275,21 @@ FR 7／7、AC 9／9 与既有 T015／T016 的通用类型／响应覆盖保持�
 当前同步范围内无未关闭 finding；FR 7／7、AC 9／9 和原 24 项任务覆盖维持，未新增或修改任务。Tasks 的 24 个既有勾选与索引 23／24、T023 DEFERRED 记述差异原样保留，不重判或宣称本轮真机切网通过。ENGINEERING／NONE／NOT APPLICABLE／Step 4 NONE 依实际纯通用传输范围成立。FE-003／FE-006、FE-009、FE-013、FE-014 的业务、专业、权限、真实联验及发布仍分别负责。
 
 本次独立 Audit 1 可签 PASS，仅绑定当前五份规划和上述 Authority 影响，由 `audit1.json` 记录真实身份／证据及准确摘要；不是 Audit 2 或 MERGE SAFE。最终正式 remote、最终 Exact Head CI、全新独立 Audit 2、适用讨论解决及 Owner 合并决定仍待后续门禁。
+
+## 2026-12-10 Case 回访摘要合同同步候选影响
+
+正式预览从后端 GitHub 提交 `45ace996e6306ff50e930e32add69e8c2349b62d` 取得两份官方生成件，且报告唯一新增 `GET /api/v1/cases/{id}/return-summary`，移除 0。将新合同仅移除新增路径及 `CaseReturnSummaryResponse`、`CasePhaseConflictError` 后，完整 OpenAPI 与冻结基线结构相等，原 72 操作、全局安全／服务器及传递组件闭包均保留。
+
+沿用原 FE-001 生成器与严格响应解码器。派生范围从 70 路径、72 操作、400 JSON、575 schema 增至 71 路径、73 操作、405 JSON、612 schema；唯一无正文响应仍为 logout 204。现有全量等值断言保持，只按实刷新数量。权威镜像、Plan、Checklist、Tasks、Ownership、工程批准与历史证据保持。此次对当前冻结范围的影响是共享合同输入变更，实施范围继续为 ENGINEERING／Business Semantics NONE／Phase NOT APPLICABLE／Step 4 NONE，FR 7 项、AC 9 项及 24 个任务均保留，拒绝、删除与未知 0。T023 外部实际切网义务与历史索引记载继续适用。
+
+FE-003 可审阅正式回访读取合同。业务接入准入、目标后端与微信真机验证、独立 Audit 1 续期、Exact Head CI、独立 Audit 2 及 Owner 合并决定仍待各自取得。本记录为开发者对同步候选的事实分析。
+
+## 2026-12-10 首答合同同步影响
+
+后端 #399 的固定生成 JSON／TypeScript 与正式 preview 逐字节相同，两份 blob 与后端 Main `e5cab73d3772255faf3bcca356179f975ab237d7` 相同。相对已审回访候选，变更仅涉及已有 `getDigitalUseSceneNode`、`createCaseMessage` 和相关 schema。原生成器的派生 schema 从 612 增至 614，现有 73 操作、405 JSON 和 1 个无正文断言适用。FE-001 任务、权属、验收定义和历史证据保持。此联合候选须独立续签 Audit 1，再按其准确 head 独立审查及运行正式 CI。家庭首答业务接入及验收按业务 Slice 另行准入。
+
+### 2026-12-11 正式合同同步影响
+
+前端基线为 `94d10eaadeb5971fb192f16a64641dd8c70666c1`。候选两份生成件的 Git blob 与后端 Main `fedff1331474ec97f30926ec8cdaed0761c5e0c5` 完整一致，摘要见合同来源清单。相对基线新增回访读、结案、复发以及八项家庭和工作人员转介操作。六项已有操作的直接声明变化涉及 Case 消息提交、评估启动、Digital Use 节点详情、手机合约版本及两项复盘操作。无 operation 移除。相对集中交付原候选 `bfed8aa60627985215ebb8531744d818ce1beb27` 的唯一新增直接操作为工作人员读取本人分派个案的转介列表。
+
+沿用 FE-001 既有生成器和全量响应约束断言。派生索引包含 657 个 schema，唯一无正文响应仍为 logout 204。保留 Plan、Checklist、Tasks、既有验收证据和权限。同步范围限于正式合同、派生 Transport 和相关影响记录。
