@@ -312,6 +312,79 @@ test('a valid staged Spec and a fresh authorized implementation both pass', asyn
   assert.equal(await f.validate(), 1);
 });
 
+test('multi-Slice delivery keeps exact path, task and baseline admission per Slice', async (t) => {
+  const first = fixture(t);
+  const secondFeature = '002-fe-fixture';
+  const secondFolder = `specs/${secondFeature}`;
+  const secondCode = 'apps/miniprogram/second-fixture.ts';
+  const secondTest = 'tests/second-fixture.test.mjs';
+  const second = fixture(t, {sliceNumber: '002', applicationFile: secondCode, verificationPath: secondTest});
+
+  mkdirSync(join(first.root, secondFolder));
+  for (const file of [...planningFiles, 'audit1.json']) {
+    first.write(`${secondFolder}/${file}`, second.read(`${secondFolder}/${file}`));
+  }
+  const registry = JSON.parse(first.read(ownership));
+  registry.owners[secondCode] = [secondFeature];
+  registry.owners[secondTest] = [secondFeature];
+  first.json(ownership, registry);
+  const base = first.commit();
+
+  first.delivery();
+  second.delivery();
+  for (const file of [secondCode, secondTest, `${secondFolder}/tasks.md`]) first.write(file, second.read(file));
+  const firstBinding = JSON.parse(first.read(bindingPath));
+  const secondBinding = JSON.parse(second.read(bindingPath));
+  const binding = {repository: REPOSITORY, kind: 'multi-slice', slices: {
+    [feature]: {kind: firstBinding.kind, files: firstBinding.files},
+    [secondFeature]: {kind: secondBinding.kind, files: secondBinding.files},
+  }};
+  const evidence = {repository: REPOSITORY, kind: 'multi-slice', base, slices: {
+    [feature]: {tasks: JSON.parse(first.read(evidencePath)).tasks},
+    [secondFeature]: {tasks: JSON.parse(second.read(evidencePath)).tasks},
+  }};
+  const verify = () => validateGovernance(first.root, {base, repository: REPOSITORY});
+  const submit = (candidateBinding, candidateEvidence) => {
+    first.json(bindingPath, candidateBinding);
+    first.json(evidencePath, {...candidateEvidence, binding: digest(first.read(bindingPath))});
+    first.commit();
+  };
+  submit(binding, evidence);
+  assert.equal(await verify(), 2);
+
+  const missingPath = structuredClone(binding);
+  delete missingPath.slices[feature].files[applicationPath];
+  submit(missingPath, evidence);
+  await assert.rejects(verify(), /exact partition/);
+
+  const duplicate = structuredClone(binding);
+  duplicate.slices[secondFeature].files[applicationPath] = binding.slices[feature].files[applicationPath];
+  submit(duplicate, evidence);
+  await assert.rejects(verify(), /exact partition/);
+
+  const wrongOwner = structuredClone(binding);
+  delete wrongOwner.slices[feature].files[applicationPath];
+  wrongOwner.slices[secondFeature].files[applicationPath] = binding.slices[feature].files[applicationPath];
+  const matchingProof = structuredClone(evidence);
+  matchingProof.slices[feature].tasks.T001.files = [testPath];
+  matchingProof.slices[secondFeature].tasks.T001.files.push(applicationPath);
+  submit(wrongOwner, matchingProof);
+  await assert.rejects(verify(), /Unauthorized implementation path/);
+
+  submit(binding, {...evidence, base: first.base});
+  await assert.rejects(verify(), /different candidate\/base/);
+
+  const foreignProof = structuredClone(evidence);
+  foreignProof.slices[secondFeature].tasks.T001.files.push(applicationPath);
+  submit(binding, foreignProof);
+  await assert.rejects(verify(), /Invalid or historical Task Evidence/);
+
+  submit(binding, evidence);
+  first.write(`${secondFolder}/plan.md`, second.read(`${secondFolder}/plan.md`).toString() + '\n');
+  first.commit();
+  await assert.rejects(verify(), /frozen Spec, plan, governance, CI/);
+});
+
 test('a Spec must cite real Authority', async (t) => {
   const f = fixture(t);
   f.write(`${folder}/spec.md`, f.spec.replace('[AUTH:V1-TECHNICAL] V1-C36', '[AUTH:V1-TECHNICAL] missing selector'));
