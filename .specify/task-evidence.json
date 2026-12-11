@@ -1,7 +1,7 @@
 {
   "repository": "pyxm1618/xiaoshuyin-frontend",
   "feature": "013-fe-digital-use-independent-review",
-  "base": "e55dc77cad4dc1d3300e8c0fa3eb3d1752252dbe",
+  "base": "686b4d14f0c3910910128144dd1f39b91523baab",
   "binding": "4bb3f0908a06e6d1c0935d5c6d57653e53c641b5be242b7a0a0453305d8eb413",
   "tasks": {
     "T104": {
