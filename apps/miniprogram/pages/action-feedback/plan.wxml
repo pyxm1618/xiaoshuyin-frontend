@@ -1,4 +1,6 @@
 <view wx:if="{{view.kind !== 'hidden'}}" class="caregiver-plan">
+  <view wx:if="{{voluntaryNotice}}" role="status">{{voluntaryNotice}}</view>
+  <voluntary-review wx:if="{{mayReadCasePause}}" id="case-voluntary-review" bind:voluntarychange="applyVoluntaryStatus"></voluntary-review>
   <button wx:if="{{view.kind === 'ready'}}" bindtap="loadPlan">查看照护计划</button>
   <view wx:elif="{{view.kind === 'loading'}}">正在核对本案资料…</view>
   <block wx:elif="{{view.kind === 'goal'}}">
@@ -46,7 +48,7 @@
     <view wx:for="{{view.adjustConditions}}" wx:key="*this">调整条件：{{item}}</view>
     <view wx:for="{{view.pauseConditions}}" wx:key="*this">暂停条件：{{item}}</view>
     <view wx:for="{{view.safetyConditions}}" wx:key="*this">安全条件：{{item}}</view>
-    <view>计划回顾时间：{{view.reviewAt}}</view>
+    <view>原计划记载的回顾时间：{{view.reviewAt}}</view>
     <view wx:for="{{view.tasks}}" wx:key="key" class="plan-item">
       <view>{{item.action}}</view>
       <view>行动时机：{{item.triggerOrCadence}}</view>
@@ -86,7 +88,7 @@
       <view wx:if="{{formMessage}}">{{formMessage}}</view>
     </block>
     <plan-execution wx:if="{{view.status === 'ACTIVE' || view.status === 'PAUSED'}}" id="plan-execution"></plan-execution>
-    <plan-review wx:if="{{view.status === 'ACTIVE' || view.status === 'PAUSED'}}" id="plan-review" bind:reviewreturn="returnFromReview"></plan-review>
+    <plan-review wx:if="{{view.status === 'ACTIVE' || view.status === 'PAUSED'}}" id="plan-review" bind:reviewreturn="returnFromReview" bind:voluntarychange="applyVoluntaryStatus"></plan-review>
     <plan-followups id="plan-followups" bind:opendueplan="loadPlan"></plan-followups>
     <button wx:if="{{canReadPredecessor && !historical}}" bindtap="readPredecessor">查看此前的计划版本</button>
     <button bindtap="loadPlan">{{historical ? '返回刚才的计划版本' : '重新查看这版计划'}}</button>

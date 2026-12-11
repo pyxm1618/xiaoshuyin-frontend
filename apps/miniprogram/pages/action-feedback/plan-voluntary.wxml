@@ -1,0 +1,31 @@
+<view wx:if="{{view.kind !== 'hidden'}}">
+  <view wx:if="{{notice}}" role="status">{{notice}}</view>
+  <button wx:if="{{view.kind === 'ready'}}" bindtap="loadVoluntary">查看暂停与恢复</button>
+  <view wx:elif="{{view.kind === 'loading'}}" role="status">正在核对暂停与恢复记录。</view>
+  <block wx:elif="{{view.kind === 'available'}}">
+    <view>照护计划第 {{view.planVersion}} 版 · {{view.statusLabel}}</view>
+    <view wx:for="{{view.history}}" wx:key="key">
+      <view>本人暂停：{{item.pausedAt}}</view>
+      <view wx:if="{{item.resumedAt}}">本人恢复：{{item.resumedAt}}</view>
+      <view wx:if="{{item.nextReview}}">恢复时安排的回顾时间：{{item.nextReview}}</view>
+    </view>
+    <view wx:if="{{view.status === 'PAUSED' && !view.action}}">当前只能查看记录，尚不能恢复这版计划。</view>
+    <button wx:if="{{view.action && !confirming}}" bindtap="beginVoluntary">{{view.action === 'PAUSE_PLAN' ? '暂停这版计划' : '恢复同一版计划'}}</button>
+    <block wx:if="{{confirming}}">
+      <view wx:if="{{view.action === 'PAUSE_PLAN'}}">暂停后，先前仍有效的回访安排会取消，已有反馈和回顾记录会保留。</view>
+      <block wx:else>
+        <view>请选择恢复后的下次自行回顾时间（设备时区 {{timezone}}）。</view>
+        <picker mode="date" value="{{reviewDate}}" bindchange="enterVoluntaryDate"><view>{{reviewDate || '选择回顾日期'}}</view></picker>
+        <picker mode="time" value="{{reviewTime}}" bindchange="enterVoluntaryTime"><view>{{reviewTime || '选择回顾时间'}}</view></picker>
+      </block>
+      <button bindtap="confirmVoluntary">{{view.action === 'PAUSE_PLAN' ? '确认暂停这版计划' : '确认恢复并记录回顾时间'}}</button>
+      <button bindtap="cancelVoluntary">先不提交</button>
+    </block>
+  </block>
+  <view wx:elif="{{view.kind === 'failed'}}">暂时无法读取暂停与恢复记录。</view>
+  <view wx:elif="{{view.kind === 'unavailable'}}">当前没有可查看的暂停与恢复记录或操作。</view>
+  <block wx:if="{{view.kind !== 'ready' && view.kind !== 'loading' && !confirming}}">
+    <button bindtap="loadVoluntary">重新读取暂停与恢复</button>
+    <button bindtap="closeVoluntary">收起暂停与恢复</button>
+  </block>
+</view>

@@ -1,4 +1,5 @@
 <view wx:if="{{view.kind !== 'hidden'}}">
+  <voluntary-review id="voluntary-review" bind:voluntarychange="voluntaryChanged"></voluntary-review>
   <view wx:if="{{notice}}" role="status">{{notice}}</view>
   <button wx:if="{{view.kind === 'ready'}}" bindtap="loadReview">查看计划回顾</button>
   <view wx:elif="{{view.kind === 'loading'}}" role="status">正在核对计划回顾。</view>
@@ -37,7 +38,8 @@
         <view wx:if="{{item.completion.action === 'REASSESS' && view.phase === 'ASSESSMENT'}}">本案已回到了解问题。可从进展查看当前问题和可用的评估入口。</view>
       </block>
       <block wx:else>
-        <view>这次记录尚未评估计划效果。</view>
+        <view wx:if="{{item.voluntaryPauseRecorded}}">这次回顾以本人暂停结束，可查看暂停与恢复记录。</view>
+        <view wx:else>这次记录尚未评估计划效果。</view>
         <view wx:if="{{item.noSelectableFeedback}}">这次回顾暂无可选的本人反馈。你可以继续查看已保存的记录。</view>
         <button wx:if="{{item.canComplete && !completing}}" bindtap="beginCompletion">填写回顾与下一步</button>
         <block wx:if="{{item.canComplete && completing}}">

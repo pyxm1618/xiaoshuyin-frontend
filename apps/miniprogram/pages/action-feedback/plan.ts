@@ -22,6 +22,11 @@ type Binding = {
   focusTask?: string;
   focusCheckin?: string;
 };
+interface VoluntaryReviewComponent {
+  configure(transport: Transport, context: PlanningContext, locator: CaseLocator, receipt: undefined, isCurrent: () => boolean): void;
+  clear(): void;
+}
+
 interface FollowupsComponent {
   configure(transport: Transport, context: PlanningContext, locator: CaseLocator, receiptSlot: Binding['receiptSlot'], historicalReceipt?: DraftReceipt): void;
   clear(): void;
@@ -39,7 +44,7 @@ type AdjustmentNotes = Execution & { reviewAt: string };
 const initial = { planningSuccessor: false, picked: -1, reviewDate: '', reviewTime: '', formMessage: '', mayCreate: false, mayDecide: false, constraintNote: '', canReadPredecessor: false, historical: false, optionMessage: '' };
 
 Component({
-  data: { view: { kind: 'hidden' } as PanelView, ...initial, adjustment: null as AdjustmentNotes | null, editingAdjustment: false },
+  data: { view: { kind: 'hidden' } as PanelView, mayReadCasePause: false, voluntaryNotice: '', ...initial, adjustment: null as AdjustmentNotes | null, editingAdjustment: false },
   methods: {
     configure(transport: Transport, context: PlanningContext, locator: CaseLocator, focusTask?: string): void {
       this.clear();
@@ -54,7 +59,10 @@ Component({
       attempts.set(this, attempt);
       const receiptSlot = bindCaregiverPlanReceipt(context, locator);
       bindings.set(this, { transport, context, locator, attempt, receiptSlot, ...(focusTask ? { focusTask } : {}) });
-      this.setData({ view: { kind: 'ready' } });
+      this.setData({ view: { kind: 'ready' }, mayReadCasePause: !receiptSlot.receipt }, () => {
+        if (bindings.get(this)?.receiptSlot !== receiptSlot || !receiptSlot.current || receiptSlot.receipt) return;
+        this.caseVoluntaryReview()?.configure(transport, context, locator, undefined, () => receiptSlot.current && !receiptSlot.receipt);
+      });
       if (receiptSlot.receipt) void this.loadPlan();
     },
     async loadPlan(): Promise<void> {
@@ -92,7 +100,8 @@ Component({
         const { predecessorId, ...view } = draft;
         if (predecessorId) binding.predecessorId = predecessorId;
         else delete binding.predecessorId;
-        this.setData({ view, canReadPredecessor: !!predecessorId, mayDecide: !context.readOnly }, () => {
+        this.caseVoluntaryReview()?.clear();
+        this.setData({ view, mayReadCasePause: false, canReadPredecessor: !!predecessorId, mayDecide: !context.readOnly }, () => {
           if (owner.active && receiptSlot.current && receiptSlot.receipt === receipt) {
             if (draft.status !== 'SUPERSEDED') this.planChild('#plan-followups')?.configure(transport, context, locator, receiptSlot);
             if ('status' in draft && (draft.status === 'ACTIVE' || draft.status === 'PAUSED')) {
@@ -116,6 +125,31 @@ Component({
         view, planningSuccessor: !!binding.adjustmentBasis, mayCreate: !context.readOnly && view.kind === 'goal' && view.catalog.kind === 'available',
       });
     },
+    async applyVoluntaryStatus(event: WechatMiniprogram.CustomEvent<{
+      plan: DraftReceipt; status: 'ACTIVE' | 'PAUSED' | 'SUPERSEDED'; caseVersion: number; confirmedResume: boolean;
+    }>): Promise<void> {
+      const binding = bindings.get(this);
+      const receipt = binding?.receiptSlot.receipt;
+      const { plan, status, caseVersion, confirmedResume } = event.detail;
+      if (!binding || binding.context.readOnly || !binding.receiptSlot.current
+        || !Number.isSafeInteger(caseVersion) || caseVersion < binding.locator.version
+        || (receipt && (receipt.id !== plan.id || receipt.version !== plan.version || receipt.contentHash !== plan.contentHash))) return;
+      if (status === 'ACTIVE' && confirmedResume) {
+        binding.locator = { ...binding.locator, version: caseVersion };
+        if (!receipt) binding.receiptSlot.save(plan);
+        this.setData({ voluntaryNotice: '已恢复同一版计划，并记录新的回顾时间。' });
+        await this.loadPlan();
+        return;
+      }
+
+      const view = this.data.view;
+      if (!receipt || !('status' in view) || !('version' in view)) return;
+      binding.locator = { ...binding.locator, version: caseVersion };
+      this.planChild('#plan-execution')?.clear();
+      this.planChild('#plan-followups')?.clear();
+      this.setData({ view: { ...view, status }, mayDecide: false, voluntaryNotice: '' });
+    },
+
     async returnFromReview(event: WechatMiniprogram.CustomEvent<PlanReviewReturn>): Promise<void> {
       const binding = bindings.get(this);
       const receipt = binding?.receiptSlot.receipt;
@@ -385,13 +419,19 @@ Component({
       }
       return undefined;
     },
+    caseVoluntaryReview(): VoluntaryReviewComponent | undefined {
+      const child = this.selectComponent?.('#case-voluntary-review') as VoluntaryReviewComponent | null;
+      return child ?? undefined;
+    },
+
     clear(): void {
+      this.caseVoluntaryReview()?.clear();
       this.planChild('#plan-followups')?.clear();
       this.planChild('#plan-execution')?.clear();
       this.planChild('#plan-review')?.clear();
       bindings.get(this)?.owner?.cancel();
       bindings.delete(this);
-      this.setData({ view: { kind: 'hidden' }, ...initial, adjustment: null, editingAdjustment: false });
+      this.setData({ view: { kind: 'hidden' }, mayReadCasePause: false, voluntaryNotice: '', ...initial, adjustment: null, editingAdjustment: false });
     },
   },
   lifetimes: {
