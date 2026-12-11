@@ -3,6 +3,7 @@ import { createRequestOwner } from '../../transport/lifecycle';
 import type { RequestOwner } from '../../transport/lifecycle';
 import type { CaseLocator } from '../family-entry/journey';
 import { createKey } from './command-key';
+import { currentTimezone, nextReviewAt } from './review-time';
 import type { bindCaregiverPlanReceipt } from './draft-receipt';
 import type { DraftReceipt, PlanningContext } from './planning';
 import { completePlanReview, openPlanReview, readPlanReview, reviewActionLabels } from './plan-review';
@@ -17,26 +18,6 @@ type Panel = ReviewView | { kind: 'hidden' | 'ready' | 'loading' };
 const actions = (Object.keys(reviewActionLabels) as ReviewAction[]).map(value => ({ value, label: reviewActionLabels[value] }));
 const emptyCompletion = { completing: false, action: '' as ReviewAction | '', rationale: '',
   feedbackIds: [] as string[], reviewDate: '', reviewTime: '', timezone: '' };
-
-function nextReviewAt(date: string, time: string, timezone: string) {
-  if (!timezone || !/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^\d{2}:\d{2}$/.test(time)) return;
-  const wallTime = `${date}T${time}`;
-  const instant = new Date(wallTime);
-  const due = instant.getTime();
-  if (!Number.isFinite(due) || due <= Date.now()) return;
-  const pad = (part: number) => String(part).padStart(2, '0');
-  const display = (value: Date) => `${value.getFullYear()}-${pad(value.getMonth() + 1)}-${pad(value.getDate())}T${pad(value.getHours())}:${pad(value.getMinutes())}`;
-  if (display(instant) !== wallTime) return;
-  // A repeated wall time can map to a second instant after a timezone transition.
-  const followingDay = new Date(due + 86_400_000);
-  const repeatedMinutes = followingDay.getTimezoneOffset() - instant.getTimezoneOffset();
-  if (repeatedMinutes > 0 && display(new Date(due + repeatedMinutes * 60_000)) === wallTime) return;
-  return { dueAt: instant.toISOString(), timezone };
-}
-
-function currentTimezone(): string {
-  return typeof Intl === 'undefined' ? '' : Intl.DateTimeFormat().resolvedOptions().timeZone || '';
-}
 
 type Binding = {
   transport: Transport; context: PlanningContext; locator: CaseLocator;
@@ -56,7 +37,11 @@ Component({
         transport, context: historicalReceipt ? { ...context, readOnly: true } : context, locator,
         receipt: historicalReceipt ?? currentReceipt, receiptIsCurrent: () => slot.current && slot.receipt === currentReceipt,
       });
-      this.setData({ historical: !!historicalReceipt, view: { kind: 'ready' } });
+      this.setData({ historical: !!historicalReceipt, view: { kind: 'ready' } }, () => {
+        const binding = bindings.get(this);
+        if (binding?.receipt !== (historicalReceipt ?? currentReceipt) || !binding.receiptIsCurrent()) return;
+        this.selectComponent?.('#voluntary-review')?.configure(transport, binding.context, locator, binding.receipt, binding.receiptIsCurrent);
+      });
     },
     async loadReview(): Promise<void> {
       const binding = bindings.get(this);
@@ -181,7 +166,17 @@ Component({
         ...(adjustReviewId ? { adjustReviewId } : {}), ...(taskId ? { taskId } : {}), ...(checkinId ? { checkinId } : {}) };
       this.triggerEvent('reviewreturn', detail);
     },
+    voluntaryChanged(event: WechatMiniprogram.CustomEvent): void {
+      const binding = bindings.get(this);
+      if (!binding?.receiptIsCurrent()) return;
+      binding.owner?.cancel();
+      delete binding.snapshot;
+      this.setData({ view: { kind: 'ready' }, reviewing: false, notice: '', ...emptyCompletion });
+      this.triggerEvent('voluntarychange', event.detail);
+    },
+
     clear(): void {
+      this.selectComponent?.('#voluntary-review')?.clear();
       bindings.get(this)?.owner?.cancel();
       bindings.delete(this);
       this.setData({ historical: false, view: { kind: 'hidden' }, reviewing: false, notice: '', ...emptyCompletion });
