@@ -7,17 +7,17 @@
   "planningHead": "0139fd47af5511645052f95a09609ba789c2d88e",
   "backendMain": "c0fbcd822a740cdd55e3f17531be8b3d8588f6f8",
   "contractSource": "af60173aefcf3540dc4f3cf3181c141ac80b74c9",
-  "evidence": "2026-12-11，独立 Plan AI 2（Codex /root/remaining_front）复核 Plan AI 1 /root/sync_plan_review 的冻结 0139fd47af5511645052f95a09609ba789c2d88e（tree 0719eba81728613e0ff501e7fcf37d21a210d501），共同技术父 362a42de4eda2fc16d920c867b27ad75c0332f04。Authority、现有共享宿主及已审核旧条目按原范围。七组 prerequisites 与认证远端 Spec Governance 通过。当前后端 main 的生成件与已发布 #414 同源；JSON 799f8bf9a63a3556fc2cc3bcf08d76845afb344b、类型 f35813e7a50fc61d78254dec87754a625f2f36c1。共同父新增 41 条精确归属，其中矩阵缺 17 生产和 9 原根测试，另 15 条来自三份旧规格；与 FE002–004 的 51 条无重复，77 条矩阵差额全部有去向。七组共十项真实增量，已核旧任务行。另按 53d76f2 原件核十套定向测试字节并实跑 120/120，证据为合成请求与原生组件。共同父已有未登记的 fixtures.mjs 由普通入口组完成正式准入，整体 verify-all 依组合实施候选重新运行。 核 77ad758 的 T101/T102 原任务；8f81a05 已有整案继续、调整/新旧往返、重评。T103 复用稳定 family-review 的正式节点读取和现有 history 根 12 项，历史只读；合成复演无新题面、专业内容或写入证据。",
+  "evidence": "2026-12-11，独立 Plan AI 2（Codex /root/remaining_front）复核 Plan AI 1 /root/sync_plan_review 的冻结 0139fd47af5511645052f95a09609ba789c2d88e（tree 0719eba81728613e0ff501e7fcf37d21a210d501），共同技术父 362a42de4eda2fc16d920c867b27ad75c0332f04。Authority、现有共享宿主及已审核旧条目按原范围。七组 prerequisites 与认证远端 Spec Governance 通过。当前后端 main 的生成件与已发布 #414 同源；JSON 799f8bf9a63a3556fc2cc3bcf08d76845afb344b、类型 f35813e7a50fc61d78254dec87754a625f2f36c1。共同父新增 41 条精确归属，其中矩阵缺 17 生产和 9 原根测试，另 15 条来自三份旧规格；与 FE002–004 的 51 条无重复，77 条矩阵差额全部有去向。七组共十项真实增量，已核旧任务行。另按 53d76f2 原件核十套定向测试字节并实跑 120/120，证据为合成请求与原生组件。共同父已有未登记的 fixtures.mjs 由普通入口组完成正式准入，整体 verify-all 依组合实施候选重新运行。 核 77ad758 的 T101/T102 原任务；8f81a05 已有整案继续、调整/新旧往返、重评。T103 复用稳定 family-review 的正式节点读取和现有 history 根 12 项，历史只读；合成复演无新题面、专业内容或写入证据。 2026-12-11，独立 Plan AI 2（Codex /root）在前端基线 50414a2d0fd1ae2b5ac27bb8289ed1f71b0833c5 定向续签本次 T104 五份工件。核对后端 #420 已审 Head 0b0678d07704e53124b690eb1ceb360830111d95 与正式合入 d216e1274f7db7a58cced6a927a46360928c6ae6，前端正式固定 reviews GET/POST 合同。核 13 条已有实现及测试路径，保留 Main 原响应形状守卫与 T101/T102/T103 原任务，三个共用宿主文件保全两名原责任域，五条新增位置逐一登记。Developer 在 db3b7bf 的适用实现复跑 TypeScript 和四套定向应用测试 66/66。",
   "artifacts": {
-    "spec.md": "bcede9a651100d67f0b0ba6b124563e4f818482d8a22f566d6a7404501055517",
-    "plan.md": "c4cfee951e6f5ea645589bdb2b15baa357026d1059697270027edc66b84f3ad1",
-    "checklist.md": "9822c944c8d9083de65f082192eb2ec6e372cc9f48e8a14087fef9659af508c7",
-    "tasks.md": "4bb171e2ee8ac525b54e05f0a75cf4422ac69d5124425115dfdc711e57aa2159",
-    "analyze.md": "1dc9445a0636edd571b78614fa0e141240d692953f1ca0d78a74a7dd805ed50e"
+    "spec.md": "762ff44397f3695ecc93e1072648c14ca2038aeb05828dbddae6c0efbf185345",
+    "plan.md": "27fd675f87a4192aeef6096f1154e01342aa3caf882d14c2b262481e310c1655",
+    "checklist.md": "4a20a7c2c1c9dd20760fdd7417e1bb767d2d374a88745066c310fc953299c83f",
+    "tasks.md": "9337f205f4dfb9c06cbd444fc7574498a5b53082ddc8da19bc7f69b6d513d692",
+    "analyze.md": "0fa2222493035c0a17d32ee2f0c04b20d873e0b23770a08414d96a42f3110a20"
   },
   "semanticAssessment": {
     "businessSemantics": "CHANGED",
-    "rationale": "U15 的整案回顾根据本人确切版 Plan、现实反馈和明确下一步，历史保留原版。V1-D27/D28/D29 的两条专题各自独立，只呈现当前有权且本 Account/Person 的完成历史，按对应当前目标或生效约定返回。",
-    "evidence": "核 77ad758 的 T101/T102 原任务；8f81a05 已有整案继续、调整/新旧往返、重评。T103 复用稳定 family-review 的正式节点读取和现有 history 根 12 项，历史只读；合成复演无新题面、专业内容或写入证据。"
+    "rationale": "U15 的整案回顾根据本人确切版 Plan、现实反馈和明确下一步，历史保留原版。V1-D27/D28/D29 的两条专题各自独立，只呈现当前有权且本 Account/Person 的完成历史，按对应当前目标或生效约定返回。 T104 沿已发布 087 合同，由当前本人明确暂停或恢复准确方案版本，重登回看不自动恢复。恢复目标来自已授权服务，日期、时间和时区由家长主动核对输入。",
+    "evidence": "核 77ad758 的 T101/T102 原任务；8f81a05 已有整案继续、调整/新旧往返、重评。T103 复用稳定 family-review 的正式节点读取和现有 history 根 12 项，历史只读；合成复演无新题面、专业内容或写入证据。 087 的后端正式发布和独立结论见 #420。前端交付按实际基线独立核验，与旧回顾、既有计划入口及原三种 COMPLETE 行动并存。"
   }
 }
