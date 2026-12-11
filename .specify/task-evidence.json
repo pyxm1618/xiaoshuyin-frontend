@@ -1,17 +1,20 @@
 {
   "repository": "pyxm1618/xiaoshuyin-frontend",
-  "feature": "017-fe-staff-authority-operations",
-  "base": "692f64a9ab6e919c6f792feb7c7df14421eef516",
-  "binding": "77a42195c1d567f0e8c25689c98bf1e6757b7ea6b1f91b64ce4be0a3512c76d8",
+  "feature": "004-fe-assessment-triage",
+  "base": "20d22bb3966750ebc3f26a1fea07a37c3ef09816",
+  "binding": "1771795faf8a47b96c2a9945bf1f3b6ea9b77cae7c06ba6a993e712e910b6d67",
   "tasks": {
-    "T004": {
-      "taskDigest": "0707c7b5ec713ac28d77c8749f9c53913050334a3d246ad29ea537c95e9b34a0",
+    "T008": {
+      "taskDigest": "95672de2b5e722d8102b45513dee988dbad0725f47b954f2f555d8abb2e10ed6",
       "files": [
-        "apps/operations/assigned-referrals.ts",
-        "apps/operations/operations.tsx",
-        "apps/operations/staff-session.ts",
-        "apps/operations/tests/assigned-referrals.test.ts",
-        "tests/fe-017/account-session-host.test.mjs"
+        "apps/miniprogram/pages/family-entry/entry-screen.ts",
+        "apps/miniprogram/pages/family-entry/index.ts",
+        "apps/miniprogram/pages/family-entry/index.wxml",
+        "apps/miniprogram/pages/family-entry/journey.ts",
+        "apps/miniprogram/pages/understanding-goal/formulation-panel.ts",
+        "apps/miniprogram/pages/understanding-goal/formulation.ts",
+        "apps/miniprogram/pages/understanding-goal/index.ts",
+        "tests/family-entry/assessment-understanding.test.mjs"
       ]
     }
   }

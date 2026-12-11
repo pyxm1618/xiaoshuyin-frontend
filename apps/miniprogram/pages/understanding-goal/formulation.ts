@@ -1,6 +1,6 @@
 import type { components } from '../../../../packages/generated/openapi';
 import { createJourney } from '../family-entry/journey';
-import type { CaseLocator } from '../family-entry/journey';
+import type { CaseLocator, PresentedUnderstanding } from '../family-entry/journey';
 import type { Transport, TransportSignal } from '../../transport/index';
 import type { UnderstandingGoalContext } from './goal';
 
@@ -95,11 +95,14 @@ const evidenceLabels = { DIALOGUE_MESSAGE: '对话记录', ASSERTION: '陈述记
 
 async function readExact(
   transport: Transport, context: FormulationContext, locator: CaseLocator, signal: TransportSignal,
+  presented?: PresentedUnderstanding,
 ): Promise<{ snapshot: Snapshot; formulation?: Formulation; caseVersion?: number; mayReview?: boolean; inGoals?: boolean }> {
   if (signal.cancelled) return { snapshot: hidden };
   const current = await createJourney(transport).readAuthorisedCurrent(context, signal, context.readOnly !== true);
   if (current.kind !== 'current' || current.caseId !== locator.caseId || current.version < locator.version
     || current.status === 'SAFETY_HOLD' || signal.cancelled) return { snapshot: hidden };
+  if (presented && (current.version !== locator.version || current.status !== 'OPEN'
+    || current.phase !== 'PROBLEM_FORMULATION')) return { snapshot: hidden };
   const response = await transport.request('/api/v1/cases/{id}/problem-formulations/current', 'get', {
     bearerToken: context.bearerToken, pathParams: { id: current.caseId }, signal,
   });
@@ -108,6 +111,8 @@ async function readExact(
   if (!formulation || formulation.caseId !== current.caseId
     || formulation.status === 'DRAFT' || formulation.status === 'SUPERSEDED') return { snapshot: hidden };
 
+  if (presented && (formulation.id !== presented.id || formulation.version !== presented.version
+    || formulation.status !== 'PRESENTED' || formulation.reviewState !== 'CURRENT')) return { snapshot: hidden };
   const mayReview = context.readOnly !== true && current.status === 'OPEN' && current.phase === 'PROBLEM_FORMULATION'
     && formulation.reviewState === 'CURRENT';
   return { formulation, caseVersion: current.version, mayReview, inGoals: current.status === 'OPEN'
@@ -167,8 +172,9 @@ function projectFormulation(context: FormulationContext, formulation: Formulatio
 
 export async function readProblemFormulation(
   transport: Transport, context: FormulationContext, locator: CaseLocator, signal: TransportSignal,
+  presented?: PresentedUnderstanding,
 ): Promise<Snapshot> {
-  return (await readExact(transport, context, locator, signal)).snapshot;
+  return (await readExact(transport, context, locator, signal, presented)).snapshot;
 }
 
 function ownResponse(

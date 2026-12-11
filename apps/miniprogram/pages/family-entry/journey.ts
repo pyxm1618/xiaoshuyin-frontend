@@ -26,6 +26,7 @@ export interface CaseLocator {
   version: number;
 }
 
+export type PresentedUnderstanding = { kind: 'presented'; id: string; version: number };
 type SessionUnavailable = { kind: 'session-unavailable'; reason?: 'no-family' };
 
 export type OwnProfile = {
@@ -208,17 +209,35 @@ export function createJourney(transport: Transport) {
     };
   }
 
+  async function readPresentedUnderstanding(
+    context: AuthorisedReadContext, locator: CaseLocator, signal?: TransportSignal,
+  ): Promise<PresentedUnderstanding | SessionUnavailable | undefined> {
+    const result = await transport.request('/api/v1/cases/{id}/problem-formulations/current', 'get', {
+      bearerToken: context.bearerToken, pathParams: { id: locator.caseId }, ...(signal ? { signal } : {}),
+    });
+    if (result.kind === 'http' && result.status === 401) return sessionUnavailable;
+    if (result.kind !== 'data' || result.status !== 200 || result.data.caseVersion !== locator.version) return undefined;
+    const row = result.data.current;
+    if (row?.caseId !== locator.caseId || row.status !== 'PRESENTED' || row.reviewState !== 'CURRENT'
+      || !row.primaryProblem.text.trim()) return undefined;
+    return { kind: 'presented', id: row.id, version: row.version };
+  }
+
   async function readAuthorisedAssessment(
     context: AuthorisedReadContext,
     locator: CaseLocator,
     signal?: TransportSignal,
     correction?: string,
-  ): Promise<Assessment> {
+  ): Promise<Assessment & { presentedUnderstanding?: PresentedUnderstanding }> {
     const current = await openAuthorisedCurrent(context, locator, signal);
     if (current.kind === 'session-unavailable') return current;
     if (current.kind !== 'current' || current.status !== 'OPEN' || (current.phase !== 'ASSESSMENT' && current.phase !== 'PROBLEM_FORMULATION' && current.phase !== 'GOALS')) return unknown;
-    return readAssessmentScene(transport, context, current, signal, correction);
+    const assessment = await readAssessmentScene(transport, context, current, signal, correction);
+    if (assessment.kind !== 'assessment' || current.phase !== 'PROBLEM_FORMULATION') return assessment;
+    const presentedUnderstanding = await readPresentedUnderstanding(context, current, signal);
+    if (presentedUnderstanding?.kind === 'session-unavailable') return presentedUnderstanding;
+    return presentedUnderstanding ? { ...assessment, presentedUnderstanding } : assessment;
   }
 
-  return { readPublicEntry, readOwnProfile, readAuthorisedCurrent, openAuthorisedCurrent, readAuthorisedReturn, readAuthorisedAssessment };
+  return { readPublicEntry, readOwnProfile, readAuthorisedCurrent, openAuthorisedCurrent, readAuthorisedReturn, readAuthorisedAssessment, readPresentedUnderstanding };
 }
