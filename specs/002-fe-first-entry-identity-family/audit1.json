@@ -2,13 +2,13 @@
   "feature": "002-fe-first-entry-identity-family",
   "role": "Plan AI 2",
   "decision": "PASS",
-  "evidence": "2026-12-11T02:39:03.313Z。独立 Plan AI 2（Codex /root/sync_plan_review）核 Plan AI 1（/root/remaining_front）精确本地冻结 b0caf06c300a21b3331df51ded6b0de7c2d7e3e8，tree 297e3ae546076c63beba6d00aa3fddf3a498b17f，共同技术父 362a42de4eda2fc16d920c867b27ad75c0332f04。后端正式 #414 生成 JSON 和类型与技术父、稳定产品来源 2d8214af37a7d768242e38b64eacf4657863e73e 字节一致。对 51 条新增路径逐项追到源树，与其它七包登记增量没有交集。12 条原根应用文件在稳定源码中实跑 144 项，全通过。新增任务须由实际实施候选逐一完成。",
+  "evidence": "2026-12-11T02:39:03.313Z。独立 Plan AI 2（Codex /root/sync_plan_review）核 Plan AI 1（/root/remaining_front）精确本地冻结 b0caf06c300a21b3331df51ded6b0de7c2d7e3e8，tree 297e3ae546076c63beba6d00aa3fddf3a498b17f，共同技术父 362a42de4eda2fc16d920c867b27ad75c0332f04。后端正式 #414 生成 JSON 和类型与技术父、稳定产品来源 2d8214af37a7d768242e38b64eacf4657863e73e 字节一致。对 51 条新增路径逐项追到源树，与其它七包登记增量没有交集。12 条原根应用文件在稳定源码中实跑 144 项，全通过。新增任务须由实际实施候选逐一完成。 2026-12-11，独立 Plan AI 2（Codex /root/plan_audit）对准入候选 565714e 与实施输入 e198fce 的已有开发路径补录作定向续审。核对具体实现、两份工件准确摘要及其他冻结工件，既有合同操作、任务及验收义务保持。",
   "artifacts": {
     "spec.md": "322c334505c88befdd1158a358af3e21453a461e3174ce844359e07deeeb251c",
-    "plan.md": "65b59fd2fc5c5b0ef9a425ee5f63d758cd1cc496e1e01045b52c68e7838f2237",
+    "plan.md": "c2976bfb5b2532256afde1847682815dadc8d35d36eb762fc1e021f4fa58b58c",
     "checklist.md": "ae8641fc86dda52ffd0c3595476b7acd2547beb89da11dc55574904b3c8fc6f2",
     "tasks.md": "4dc1e76e845aa5b2f51c1892dc70594aa2d6d4bcca9f5e65f1331fb812b53d9c",
-    "analyze.md": "dc50cc8e80c3a8f3978d4e1b36e877918857b63d8e458529f0f054ef9310f0c2"
+    "analyze.md": "bbe8bb0201d51877d8710ddb1311f8b407d60fcc4491a0f70d01d9fd8d55ab35"
   },
   "semanticAssessment": {
     "businessSemantics": "CHANGED",

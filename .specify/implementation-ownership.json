@@ -29,10 +29,12 @@
       "001-fe-wechat-runtime-transport"
     ],
     "package.json": [
-      "001-fe-wechat-runtime-transport"
+      "001-fe-wechat-runtime-transport",
+      "010-fe-child-participation"
     ],
     "bun.lock": [
-      "001-fe-wechat-runtime-transport"
+      "001-fe-wechat-runtime-transport",
+      "010-fe-child-participation"
     ],
     "tests/fe-001/": [
       "001-fe-wechat-runtime-transport"
@@ -764,6 +766,20 @@
     ],
     "tests/a2001-first-answer/answer.test.mjs": [
       "004-fe-assessment-triage"
+    ],
+    "apps/miniprogram/pages/bootstrap/index.ts": [
+      "001-fe-wechat-runtime-transport",
+      "002-fe-first-entry-identity-family"
+    ],
+    "apps/miniprogram/pages/bootstrap/index.wxml": [
+      "001-fe-wechat-runtime-transport",
+      "002-fe-first-entry-identity-family"
+    ],
+    "apps/operations/tests/account-session-host.test.ts": [
+      "017-fe-staff-authority-operations"
+    ],
+    "apps/operations/tests/staff-session.test.ts": [
+      "017-fe-staff-authority-operations"
     ]
   }
 }

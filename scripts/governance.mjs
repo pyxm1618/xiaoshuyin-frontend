@@ -926,8 +926,62 @@ async function validateDelivery(root, base, changed, features, ownership, valida
   check(changed.includes(bindingPath) && changed.includes(evidencePath), 'Missing current Change Binding or Task Evidence');
   const binding = readJson(root, bindingPath);
   const evidence = readJson(root, evidencePath);
+  if (binding.kind === 'multi-slice') {
+    validateMultiSliceDelivery(root, {base, changed, features, ownership, implementation, completed, binding, evidence, syncKinds});
+    return;
+  }
   const paths = Object.keys(binding.files);
   check(binding.repository === REPOSITORY && features.has(binding.feature) && sameSet(paths, implementation), 'Invalid Change Binding');
+  const featurePath = `specs/${binding.feature}/`;
+  const protectedPaths = changed.filter((path) => !isImplementation(path) && !evidenceFiles.includes(path));
+  check(protectedPaths.every((path) => path === featurePath + 'tasks.md'),
+    'Implementation cannot change frozen Spec, plan, governance, CI or unrelated files');
+  const taskOnly = binding.kind === streamEvidenceKind;
+  if (taskOnly) validateStreamEvidenceScope(root, {base, changed, completed, binding, paths, remote});
+  const bindingDigest = sha256(readFileSync(join(root, bindingPath)));
+  const activeOperations = validateSliceDelivery(root,
+    {base, features, ownership, binding, evidence, completed, paths, taskOnly, bindingDigest});
+  if (binding.feature !== streamFeature && activeOperations.size && paths.every((path) =>
+    !['shared', 'governance'].includes(pathClass(path)) &&
+    !path.startsWith('packages/') && !path.startsWith('apps/miniprogram/transport/') &&
+    !/^apps\/miniprogram\/app\./.test(path) && !path.endsWith('.d.ts') &&
+    ownership.owners[registeredOwner(ownership, path)].length === 1)) {
+    return activeOperations;
+  }
+}
+
+function validateMultiSliceDelivery(root, {base, changed, features, ownership, implementation, completed, binding, evidence, syncKinds}) {
+  check(!syncKinds.length, 'Multi-Slice implementation requires a separate contract and Authority sync');
+  check(binding.repository === REPOSITORY && evidence.repository === REPOSITORY &&
+    evidence.kind === binding.kind && evidence.base === base &&
+    evidence.binding === sha256(readFileSync(join(root, evidenceFiles[0]))),
+    'Multi-Slice evidence belongs to a different candidate/base');
+  const slices = Object.keys(binding.slices ?? {});
+  check(slices.length >= 2 && slices.every((slice) => features.has(slice)) &&
+    sameSet(slices, [...new Set(completed.map(({feature}) => feature))]) &&
+    sameSet(slices, Object.keys(evidence.slices ?? {})), 'Invalid Multi-Slice feature coverage');
+  check(completed.every(({verifyType}) => verifyType === 'test'),
+    'Multi-Slice delivery requires automated tasks; other evidence follows its existing delivery gate');
+  const protectedPaths = changed.filter((path) => !isImplementation(path) && !evidenceFiles.includes(path));
+  check(protectedPaths.every((path) => slices.some((slice) => path === `specs/${slice}/tasks.md`)),
+    'Implementation cannot change frozen Spec, plan, governance, CI or unrelated files');
+  const batches = slices.map((feature) => {
+    const sliceBinding = binding.slices[feature];
+    const paths = Object.keys(sliceBinding.files ?? {});
+    check(paths.length > 0, `Empty Multi-Slice implementation: ${feature}`);
+    return {binding: {...sliceBinding, feature}, evidence: evidence.slices[feature],
+      completed: completed.filter((task) => task.feature === feature), paths};
+  });
+  const covered = batches.flatMap(({paths}) => paths);
+  check(covered.length === new Set(covered).size && sameSet(covered, implementation),
+    'Multi-Slice implementation paths must form an exact partition');
+  for (const batch of batches) {
+    for (const path of batch.paths) exactCheckoutFile(root, 'HEAD', path);
+    validateSliceDelivery(root, {base, features, ownership, ...batch, taskOnly: false});
+  }
+}
+
+function validateSliceDelivery(root, {base, features, ownership, binding, evidence, completed, paths, taskOnly, bindingDigest}) {
   validateAuditAdmission(root, binding.feature, (path) => {
     check(spawnSync('git', ['cat-file', '-e', `${base}:${path}`], { cwd: root }).status === 0, `Missing Audit 1 base artifact: ${path}`);
     return git(root, 'show', `${base}:${path}`);
@@ -936,12 +990,6 @@ async function validateDelivery(root, base, changed, features, ownership, valida
   check(!feature.commonGap && (!feature.contractGap || feature.groups.size),
     `Contract gap blocks implementation: ${binding.feature}`);
   const activeOperations = new Set();
-  const featurePath = `specs/${binding.feature}/`;
-  const protectedPaths = changed.filter((path) => !isImplementation(path) && !evidenceFiles.includes(path));
-  check(protectedPaths.every((path) => path === featurePath + 'tasks.md'),
-    'Implementation cannot change frozen Spec, plan, governance, CI or unrelated files');
-  const taskOnly = binding.kind === streamEvidenceKind;
-  if (taskOnly) validateStreamEvidenceScope(root, {base, changed, completed, binding, paths, remote});
   check(taskOnly || binding.kind === (paths.some((path) => pathClass(path) === 'shared') ? 'shared-engineering' : 'implementation'), 'Invalid Change Binding kind');
   for (const path of paths) {
     const owner = registeredOwner(ownership, path);
@@ -954,9 +1002,11 @@ async function validateDelivery(root, base, changed, features, ownership, valida
     }
     check(existsSync(join(root, path)) && binding.files[path] === sha256(readFileSync(join(root, path))), `Change Binding content mismatch: ${path}`);
   }
-  check(evidence.repository === REPOSITORY && evidence.feature === binding.feature &&
-    evidence.base === base && evidence.binding === sha256(readFileSync(join(root, bindingPath))) &&
-    completed.every((task) => task.feature === binding.feature), 'Task Evidence belongs to a different candidate/base');
+  if (bindingDigest) {
+    check(evidence.repository === REPOSITORY && evidence.feature === binding.feature &&
+      evidence.base === base && evidence.binding === bindingDigest &&
+      completed.every((task) => task.feature === binding.feature), 'Task Evidence belongs to a different candidate/base');
+  }
   check(sameSet(Object.keys(evidence.tasks), completed.map(({ id }) => id)), 'Task Evidence must cover exactly the current completed tasks');
   const evidencedPaths = new Set();
   for (const { id, digest, verifyType, verify } of completed) {
@@ -987,13 +1037,7 @@ async function validateDelivery(root, base, changed, features, ownership, valida
     for (const path of proof.files) evidencedPaths.add(path);
   }
   check(sameSet([...evidencedPaths], paths), 'Uncovered implementation changes');
-  if (binding.feature !== streamFeature && activeOperations.size && paths.every((path) =>
-    !['shared', 'governance'].includes(pathClass(path)) &&
-    !path.startsWith('packages/') && !path.startsWith('apps/miniprogram/transport/') &&
-    !/^apps\/miniprogram\/app\./.test(path) && !path.endsWith('.d.ts') &&
-    ownership.owners[registeredOwner(ownership, path)].length === 1)) {
-    return activeOperations;
-  }
+  return activeOperations;
 }
 
 export async function validateGovernance(root, { base, repository, remote = false, verifyPinnedRemote = false } = {}) {

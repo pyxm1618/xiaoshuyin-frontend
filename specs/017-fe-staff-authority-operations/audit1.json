@@ -2,13 +2,13 @@
   "feature": "017-fe-staff-authority-operations",
   "role": "Plan AI 2",
   "decision": "PASS",
-  "evidence": "2026-12-10，独立 Plan AI 2（Codex 任务 /root/sync_plan_review）复核冻结输入 c6b3a7984e6c7421f9d4a3aedb64d7e9edc75585，tree 4f18a16f4f95216ccbeb32ed3f48f52454f17a76，受控工程基线 e8bd03b10d23ce2306ac42a291bf90efc1917466。Plan AI 1 /root/previsual_admission 在 21:17:28 +08:00 签发准确 FR-01 冻结记录，Spec blob f3e209f8c25bcc17455ffec999c25d1a37755407。复算五件 planDigest 并逐一核对冻结交接。正式后端 6df6aaa0c7cf4de73a21a51e1f2fb219841d8e48 及两份生成 blob 绑定唯一 getStaffMe。对照预审输入 777ef64b6615ceb39b0006c2338b8409fb79b36f，现行范围、合同来源及 T003 的同一候选证据顺序已澄清。核实十三个工件路径各自排他、任务组路径闭合。独立审查 e8bd03b 的最小路径治理、既有六项检查及仅在存在运营端清单时执行的 Static Checks 步骤，路径准入定向自测 1/1 及精确基线远端治理通过。",
+  "evidence": "2026-12-10，独立 Plan AI 2（Codex 任务 /root/sync_plan_review）复核冻结输入 c6b3a7984e6c7421f9d4a3aedb64d7e9edc75585，tree 4f18a16f4f95216ccbeb32ed3f48f52454f17a76，受控工程基线 e8bd03b10d23ce2306ac42a291bf90efc1917466。Plan AI 1 /root/previsual_admission 在 21:17:28 +08:00 签发准确 FR-01 冻结记录，Spec blob f3e209f8c25bcc17455ffec999c25d1a37755407。复算五件 planDigest 并逐一核对冻结交接。正式后端 6df6aaa0c7cf4de73a21a51e1f2fb219841d8e48 及两份生成 blob 绑定唯一 getStaffMe。对照预审输入 777ef64b6615ceb39b0006c2338b8409fb79b36f，现行范围、合同来源及 T003 的同一候选证据顺序已澄清。核实十三个工件路径各自排他、任务组路径闭合。独立审查 e8bd03b 的最小路径治理、既有六项检查及仅在存在运营端清单时执行的 Static Checks 步骤，路径准入定向自测 1/1 及精确基线远端治理通过。 2026-12-11，独立 Plan AI 2（Codex /root/plan_audit）对原签发输入 c6b3a798 和本候选作定向续审。确认唯一分析改动为历史日志引文去除工作站绝对路径，事实与行号保持。其余四份工件摘要一致，GET /api/v1/staff/me 及共享认证与错误合同在复查基线 af960f7 等价。T003 的获准目标浏览器证据待正式实施候选。 2026-12-11，独立 Plan AI 2（Codex /root/plan_audit）对准入候选 565714e 与实施输入 e198fce 的已有开发路径补录作定向续审。核对具体实现、两份工件准确摘要及其他冻结工件，既有合同操作、任务及验收义务保持。",
   "artifacts": {
     "spec.md": "388e0b9bd45d4e46210430bcdacd8a88b835117694127e45a887ff5cb9b4864a",
-    "plan.md": "d315d48cb34274c827426ffe78c212cfe63894cfac2fa299ce96e2081079c29a",
+    "plan.md": "3ab0adac0745f5dfcfe3c15c8ba0bdc52a4f5a15f05d0d01ef0e60a201dced67",
     "checklist.md": "e6d945b60c7817d4fffab8d2edaa84a94175f821ec50264dbaf63d082678c799",
     "tasks.md": "bd68790acc0be19b5c82e41c51b33409b6f35e9d86bb00e024d1004e5193840e",
-    "analyze.md": "c838f25abde3c602e190a1e081181c592d37e9968f88d3e96728a4c43df8a9d4"
+    "analyze.md": "11fcb7aeaccea152aa82c67a139f0ef9c22aea70275826076f747f133dd1ee08"
   },
   "semanticAssessment": {
     "businessSemantics": "CHANGED",
