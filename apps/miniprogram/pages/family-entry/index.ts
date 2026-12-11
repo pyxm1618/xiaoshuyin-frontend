@@ -134,7 +134,7 @@ interface GuardianConsentComponent extends OwnSectionComponent {
 }
 
 interface FollowupsComponent {
-  configure(transport: Transport, context: PlanningContext, locator: CaseLocator, slot: ReturnType<typeof bindCaregiverPlanReceipt>): void;
+  configure(transport: Transport, context: PlanningContext, locator: CaseLocator, slot?: ReturnType<typeof bindCaregiverPlanReceipt>): void;
   openFollowups(): Promise<void>;
   clear(): void;
 }
@@ -150,7 +150,7 @@ type PlanResume = {
 };
 
 Page({
-  data: { wechatRetry: false, wechatEntry: 'idle' as 'idle' | 'available' | 'checking', sessionNotice: '', mayLogOut: false, closureNotice: '', myFollowups: 'closed' as 'closed' | 'loading' | 'unavailable' | 'ready', entry: { kind: 'loading' } as EntryView & { section?: ParentSection; canEstablishFamily?: true; canStartProblem?: true; canCreateChildProfile?: true; canInviteNewChild?: true; canConfirmNewChildBinding?: true; homeActionLabel?: string; homeActionText?: string; canCloseCase?: true } },
+  data: { wechatRetry: false, wechatEntry: 'idle' as 'idle' | 'available' | 'checking', sessionNotice: '', mayLogOut: false, closureNotice: '', myFollowupPlanAvailable: false, myFollowups: 'closed' as 'closed' | 'loading' | 'unavailable' | 'ready', entry: { kind: 'loading' } as EntryView & { section?: ParentSection; canEstablishFamily?: true; canStartProblem?: true; canCreateChildProfile?: true; canInviteNewChild?: true; canConfirmNewChildBinding?: true; homeActionLabel?: string; homeActionText?: string; canCloseCase?: true } },
   visibleSection: undefined as ParentSection | undefined,
   screen: undefined as ReturnType<typeof createEntryScreen> | undefined,
   viewSequence: 0,
@@ -576,17 +576,13 @@ Page({
     }
     const locator = { caseId: current.caseId, version: current.version };
     const slot = bindCaregiverPlanReceipt(context, locator);
-    if (!slot.receipt) {
-      this.followupOwner = undefined;
-      this.setData({ myFollowups: 'unavailable' });
-      return;
-    }
-    this.myFollowupLocator = locator;
-    this.setData({ myFollowups: 'ready' }, () => {
-      if (!owner.active || context !== this.connectedContext || this.myFollowupLocator !== locator) return;
+    const exact = slot.current && !!slot.receipt;
+    this.myFollowupLocator = exact ? locator : undefined;
+    this.setData({ myFollowups: 'ready', myFollowupPlanAvailable: exact }, () => {
+      if (!owner.active || context !== this.connectedContext) return;
       this.followupOwner = undefined;
       const followups = this.connectedComponent<FollowupsComponent>('#my-followups');
-      followups?.configure(transport, context, locator, slot);
+      followups?.configure(transport, context, locator, exact ? slot : undefined);
       void followups?.openFollowups();
     });
   },
@@ -596,7 +592,7 @@ Page({
     this.followupOwner = undefined;
     this.myFollowupLocator = undefined;
     this.connectedComponent<FollowupsComponent>('#my-followups')?.clear();
-    if (this.data.myFollowups !== 'closed') this.setData({ myFollowups: 'closed' });
+    if (this.data.myFollowups !== 'closed') this.setData({ myFollowups: 'closed', myFollowupPlanAvailable: false });
   },
 
   openMyFollowupPlan(): void {
