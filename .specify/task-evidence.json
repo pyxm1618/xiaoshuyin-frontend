@@ -1,18 +1,43 @@
 {
   "repository": "pyxm1618/xiaoshuyin-frontend",
-  "feature": "001-fe-wechat-runtime-transport",
-  "base": "8c8b0db4802c7f8c2213fd47f9ce1374588e0045",
-  "binding": "1680d321c11e25d97d19eab6cfd1b2bf9ef4a71f138a2c7c169ff1d6922ec95f",
+  "feature": "017-fe-staff-authority-operations",
+  "base": "276de658f379fe0e1f06bb4f113bc22f56a1ab5f",
+  "binding": "58e74ce35498463627b1a251ec4fc4c608968952ca619ba7b2135ecb35117808",
   "tasks": {
-    "T023": {
-      "taskDigest": "0efd9d3c3cde9faf8b6c96fa41ee25335e00664b1baaa8f8c05037c484a0f382",
+    "T001": {
+      "taskDigest": "fa101c5b5fccdd09f878f8c4243a8806d5bb21d74c29d9b87222484d8955feee",
       "files": [
-        "tests/evidence/fe-001/correction-2026-11-29/chunk-device.json",
-        "tests/evidence/fe-001/correction-2026-11-29/t023-2026-12-01-iphone-formal-summary.png",
-        "tests/evidence/fe-001/correction-2026-11-29/t023-2026-12-01-iphone-preflight.png",
-        "tests/evidence/fe-001/correction-2026-11-29/t023-2026-12-01-client-results.log",
-        "tests/evidence/fe-001/correction-2026-11-29/t023-2026-12-01-fixture-timeline.log",
-        "tests/evidence/fe-001/correction-2026-11-29/t023-2026-12-01-preflight.txt"
+        "apps/operations/README.md",
+        "apps/operations/account-session-host.ts",
+        "apps/operations/bun.lock",
+        "apps/operations/index.html",
+        "apps/operations/main.tsx",
+        "apps/operations/operations.tsx",
+        "apps/operations/package.json",
+        "apps/operations/staff-session.ts",
+        "apps/operations/tests/account-session-host.test.ts",
+        "apps/operations/tests/staff-session.test.ts",
+        "apps/operations/tsconfig.json",
+        "apps/operations/vite.config.mjs",
+        "tests/fe-017/staff-session.test.mjs"
+      ]
+    },
+    "T002": {
+      "taskDigest": "572203b8469e0000f2889163c08f9e473bedfe4116c200daec41ed4e22d05e33",
+      "files": [
+        "apps/operations/README.md",
+        "apps/operations/account-session-host.ts",
+        "apps/operations/bun.lock",
+        "apps/operations/index.html",
+        "apps/operations/main.tsx",
+        "apps/operations/operations.tsx",
+        "apps/operations/package.json",
+        "apps/operations/staff-session.ts",
+        "apps/operations/tests/account-session-host.test.ts",
+        "apps/operations/tests/staff-session.test.ts",
+        "apps/operations/tsconfig.json",
+        "apps/operations/vite.config.mjs",
+        "tests/fe-017/account-session-host.test.mjs"
       ]
     }
   }
