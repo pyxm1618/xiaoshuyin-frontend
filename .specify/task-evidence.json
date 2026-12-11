@@ -1,18 +1,49 @@
 {
   "repository": "pyxm1618/xiaoshuyin-frontend",
-  "feature": "014-fe-case-continuity-history",
-  "base": "74d0fd19ab9ac0c934c3c38d8fbb4177460aeae8",
-  "binding": "02bb6ba9d82d01fc1e803bb05e42ca6ab97e12886de3c394661a87307d65cde6",
+  "feature": "017-fe-staff-authority-operations",
+  "base": "1bf20b2b58ca19359e2de6674306cf52bade05b3",
+  "binding": "3e6cfe2f45a0aa5493092919c01e33397f01b262f939f76c4625aa572ae96bb1",
   "tasks": {
-    "T106": {
-      "taskDigest": "957130f0d927b1988c9a8d657d02945f90428199f8276ade790c776e027ff5f9",
+    "T001": {
+      "taskDigest": "fa101c5b5fccdd09f878f8c4243a8806d5bb21d74c29d9b87222484d8955feee",
       "files": [
-        "apps/miniprogram/pages/family-entry/index.ts",
-        "apps/miniprogram/pages/family-entry/index.wxml",
-        "apps/miniprogram/pages/plan-followups/index.ts",
-        "apps/miniprogram/pages/plan-followups/index.wxml",
-        "apps/miniprogram/pages/plan-followups/reader.ts",
-        "tests/plan-followups/reader.test.mjs"
+        "apps/operations/README.md",
+        "apps/operations/account-session-host.ts",
+        "apps/operations/bun.lock",
+        "apps/operations/index.html",
+        "apps/operations/main.tsx",
+        "apps/operations/operations.tsx",
+        "apps/operations/package.json",
+        "apps/operations/staff-session.ts",
+        "apps/operations/tests/account-session-host.test.ts",
+        "apps/operations/tests/staff-session.test.ts",
+        "apps/operations/tsconfig.json",
+        "apps/operations/vite.config.mjs",
+        "tests/fe-017/staff-session.test.mjs"
+      ]
+    },
+    "T002": {
+      "taskDigest": "572203b8469e0000f2889163c08f9e473bedfe4116c200daec41ed4e22d05e33",
+      "files": [
+        "apps/operations/README.md",
+        "apps/operations/account-session-host.ts",
+        "apps/operations/bun.lock",
+        "apps/operations/index.html",
+        "apps/operations/main.tsx",
+        "apps/operations/operations.tsx",
+        "apps/operations/package.json",
+        "apps/operations/staff-session.ts",
+        "apps/operations/tests/account-session-host.test.ts",
+        "apps/operations/tests/staff-session.test.ts",
+        "apps/operations/tsconfig.json",
+        "apps/operations/vite.config.mjs",
+        "tests/fe-017/account-session-host.test.mjs"
+      ]
+    },
+    "T003": {
+      "taskDigest": "ddb1890f20bb3de25e893383ca8603069e31b21b2437a7f5ac279516e389f287",
+      "files": [
+        "tests/evidence/fe-017/staff-me-browser.json"
       ]
     }
   }
