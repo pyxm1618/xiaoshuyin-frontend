@@ -2,18 +2,18 @@
   "feature": "001-fe-wechat-runtime-transport",
   "role": "Plan AI 2",
   "decision": "PASS",
-  "evidence": "2026-12-11，独立 Plan AI 2（Codex /root/plan_audit）续审。以合入的前端 Main af960f7ec906ff22c469ce9f7a67c590ab566b44 对照后端 Main d216e1274f7db7a58cced6a927a46360928c6ae6。重算两份正式生成件 blob db41397e8d205cae3a0a19b2e860838465c7d8a0 和 f1e1ba4a99ee3457d0851a645f39f651cad7ce8d，独立重生两侧索引，核对冻结范围与以下五份工件。",
+  "evidence": "2026-12-11，独立 Plan AI 2（Codex /root/plan_audit）对齐前端 Main 8451e1968e61c9ccad0a9557961282eea1c5f337 和同源后端正式 0936da22c0b6a08b42bef76d7ac9b20ae168c1b3，续签五工件和准确 Authority tuple。核验官方技术设计及两份生成件 blob、17 个下游处分、前后 Transport 索引逐字节再生、正式增删操作与计数、受控维护范围和绑定。核实按 Plan ID 的原历史类型及分支拒绝继续在正式 schema 验证之后确认。现有断言和真机义务保持。开发者实跑严格类型检查及 FE-001 和现有随访共八套 166/166，独审与正式 CI 分别以准确 Head 为准。",
   "artifacts": {
-    "spec.md": "17845c9a60a48a89ee8e0c07894e5bf45f8473e4fdd3b5c324c25dff4c2afd86",
+    "spec.md": "df56fa6e3f23b50b5cd49c09f3a596f29bc9be7d4dcee4c01fed1ea6ea5705b3",
     "plan.md": "a65b1fda93413b43bb54670eeb9301a950820610f57a4e30e7b860be8a0db8f0",
     "checklist.md": "a4c8c6b09bcc697e582eead2de3a70408f61322d97e5d88c1571b352aa548249",
     "tasks.md": "b00aed227a3967fe5a96bf7972f02d564d39ee783607c2444dfc1a7d077bf5ac",
-    "analyze.md": "77fb16b0c0fd30cbaa4479586d6897393f707e352b1a0a60f19ea47da748a397"
+    "analyze.md": "5117cfe6240592c4847db892f77f315166cd8581b41a223ce95af6db90f3428c"
   },
-  "authorityImpact": "6b2a0fee9527308faf2fc7a3e9c969e049eda2f5556a99774f19c00ce1cf2c6e",
+  "authorityImpact": "305473f5353286d2ac51cac9a94f72709e4284176ff211ff2295b9d8cee50186",
   "semanticAssessment": {
     "businessSemantics": "NONE",
-    "rationale": "受控同步共享生成合同与派生索引，前端业务入口、现有验收断言及冻结任务保持。",
-    "evidence": "仅两个既有 Case 复盘操作直接声明变更。派生 schema 从 657 增至 683，操作和响应数量不变。新增暂停与恢复的正式合同声明，前端界面和行为仍随独立工作线。"
+    "rationale": "仅同源同步已批准技术设计及正式生成件，允许已登记 Transport 保持原精确历史请求和响应类型。没有小程序业务路径接入、授权或任务变更。",
+    "evidence": "独立核对 #418 的回访查询和成功响应 opt-in、#424 最小本人参与标识 GET、两份正式同源生成件，原 Plan ID 历史和其他已登记消费路径均保留。"
   }
 }
