@@ -15,3 +15,9 @@
 后端 [#420 正式合入](https://github.com/pyxm1618/xiaoshuyin/pull/420) 固定于 `d216e1274f7db7a58cced6a927a46360928c6ae6`，前端 #57 已同步。FE Main `50414a2d0fd1ae2b5ac27bb8289ed1f71b0833c5` 的生成件已经包含 reviews 两项正式读写合同。继承 [087 最新独立审核](https://github.com/pyxm1618/xiaoshuyin/pull/420#issuecomment-7615613873) 的后端真实 HTTP、PostgreSQL、正式版本及排期证据。
 
 原前端实施 `290adfa` 和收尾 `94f8781` 的 13 个应用及测试路径按当前 Main 重放。仅 `plan-review.ts` 有三个重叠区，保留 Main 对正式响应形状的原处理。已在隔离拟交付树通过 TypeScript 和四套定向应用测试 66/66（整案回顾、计划、FE-007 和随访）。这次准入只更新五份工件、独立签审和精确归属；既有完成任务保持。真实目标部署和专业保护另按正式流程验证。
+
+## 2026-12-12 重登后回原方案的增量
+
+- 前端 Main `57446008089462d37746b95e794f12e628e22501` 已有 #63 本人暂停和恢复。现有 `loadPlan` 在旧会话 Plan 定位缺失时走原规划读取。它目前只用当次恢复的准确写入回执挂原版。重登后的纯读取可提供已记录状态，与当次恢复结果分别呈现。
+- 正式后端 `0936da22c0b6a08b42bef76d7ac9b20ae168c1b3` 的 `VOLUNTARY_PAUSE` 省略 Plan ID 时仅查当前案本人最新版本。可交付范围包括有真实同版恢复历史且 ACTIVE，以及无历史但当前案为 OPEN/REVIEW 并有获准暂停目标的 ACTIVE。缺少两者时不补 Plan ID。#418 的回访时间保持独立。 [后端定位、权限和投影](https://github.com/pyxm1618/xiaoshuyin/blob/0936da22c0b6a08b42bef76d7ac9b20ae168c1b3/apps/server/api/src/services/caregiver-action-plan.ts#L2426-L2464)
+- 三个实现路径已有相应所有权。T104 及其证据维持原 #63，独立审核只核 T105 和直接影响。候选验证和实际部署证据沿现有入口。

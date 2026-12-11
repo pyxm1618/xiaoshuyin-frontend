@@ -21,3 +21,9 @@
 现有 `tests/understanding-goal/{draft,goal}.test.mjs` 合计实跑 14 项。独立旧 `f53e06e` 保留强读回与本次写归因，需与普通原生控件核对。首次正式基线仍等待已批准材料及服务端正式可提交依据。
 
 规划父 `362a42de4eda2fc16d920c867b27ad75c0332f04`，实现证据源 `53d76f2a3cb0bc5acb9a6b737d19325f45de0af7`。源测试结果只用于已覆盖行为。各原任务及独立审查保留在 `f53e06e`，新提交按共同技术父上的真实差异登记。
+
+## 2026-12-12 第一次服务器保存的有限增量
+
+- 前端 Main `57446008089462d37746b95e794f12e628e22501` 的既有新目标草案无真实基线。现行 `getCurrentGoal.save.basis` 只有 Case 版和理解 ID/版。旧 `evidenceRefs` 说明理解的材料来源，缺少供当前目标辨认和选择基线的依据。历史分支未发现实际已交付的本人基线保存。
+- 正式后端 `0936da22` 的消息 raw 分支可由当前授权本人把这次明确输入保存在所选案，返回消息 ID、Case ID 和时间。Goal 服务以真实证据解析验证同案与当时可用性，以确切理解验证依赖覆盖，并在首次使用 201 发行 v1。V1 产品 §2.6 要求当前基线和本人行动。用本人明确采用的当前消息补足该范围。 [消息落库和幂等](https://github.com/pyxm1618/xiaoshuyin/blob/0936da22c0b6a08b42bef76d7ac9b20ae168c1b3/apps/server/api/src/routes/messages.ts#L476-L528) · [依据与引用约束](https://github.com/pyxm1618/xiaoshuyin/blob/0936da22c0b6a08b42bef76d7ac9b20ae168c1b3/packages/domain/src/goal-runtime.ts#L164-L219) · [对外理解披露](https://github.com/pyxm1618/xiaoshuyin/blob/0936da22c0b6a08b42bef76d7ac9b20ae168c1b3/apps/server/api/src/services/problem-formulations.ts#L598-L618)
+- 实现范围为已有 `understanding-goal` 的 `goal.ts`、`index.ts`、`index.wxml`，以及该组件的 `first-goal.ts` 和一套定向测试。已有 `goal.test.mjs` 的组件清理断言覆盖新增数据。既有修订、确认、理解展示和 A2010 证据按其旧范围使用。前端合成候选及目标实际环境验收分别取证。

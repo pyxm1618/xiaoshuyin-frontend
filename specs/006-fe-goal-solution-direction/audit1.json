@@ -2,22 +2,22 @@
   "feature": "006-fe-goal-solution-direction",
   "role": "Plan AI 2",
   "decision": "PASS",
-  "checkedAt": "2026-12-11T02:37:39.652Z",
-  "frontendBase": "362a42de4eda2fc16d920c867b27ad75c0332f04",
-  "planningHead": "0139fd47af5511645052f95a09609ba789c2d88e",
-  "backendMain": "c0fbcd822a740cdd55e3f17531be8b3d8588f6f8",
-  "contractSource": "af60173aefcf3540dc4f3cf3181c141ac80b74c9",
-  "evidence": "2026-12-11，独立 Plan AI 2（Codex /root/remaining_front）复核 Plan AI 1 /root/sync_plan_review 的冻结 0139fd47af5511645052f95a09609ba789c2d88e（tree 0719eba81728613e0ff501e7fcf37d21a210d501），共同技术父 362a42de4eda2fc16d920c867b27ad75c0332f04。Authority、现有共享宿主及已审核旧条目按原范围。七组 prerequisites 与认证远端 Spec Governance 通过。当前后端 main 的生成件与已发布 #414 同源；JSON 799f8bf9a63a3556fc2cc3bcf08d76845afb344b、类型 f35813e7a50fc61d78254dec87754a625f2f36c1。共同父新增 41 条精确归属，其中矩阵缺 17 生产和 9 原根测试，另 15 条来自三份旧规格；与 FE002–004 的 51 条无重复，77 条矩阵差额全部有去向。七组共十项真实增量，已核旧任务行。另按 53d76f2 原件核十套定向测试字节并实跑 120/120，证据为合成请求与原生组件。共同父已有未登记的 fixtures.mjs 由普通入口组完成正式准入，整体 verify-all 依组合实施候选重新运行。 核对 f53e06e 三项原任务与其 Goal 独立原件，稳定根 draft 与 goal 共 14 项。T104/T105 登记已做的现有组合和目标根测试；保留 FE-005 组件与普通宿主已有路径。",
+  "checkedAt": "2026-12-11T23:31:13.300Z",
+  "frontendBase": "57446008089462d37746b95e794f12e628e22501",
+  "planningHead": "7af971b2d31da67c959e5406f3bbc83443656035",
+  "backendMain": "0936da22c0b6a08b42bef76d7ac9b20ae168c1b3",
+  "contractSource": "0936da22c0b6a08b42bef76d7ac9b20ae168c1b3",
+  "evidence": "2026-12-11，独立 Plan AI 2（Codex /root/remaining_front）复核 Plan AI 1 /root/sync_plan_review 的冻结 0139fd47af5511645052f95a09609ba789c2d88e（tree 0719eba81728613e0ff501e7fcf37d21a210d501），共同技术父 362a42de4eda2fc16d920c867b27ad75c0332f04。Authority、现有共享宿主及已审核旧条目按原范围。七组 prerequisites 与认证远端 Spec Governance 通过。当前后端 main 的生成件与已发布 #414 同源；JSON 799f8bf9a63a3556fc2cc3bcf08d76845afb344b、类型 f35813e7a50fc61d78254dec87754a625f2f36c1。共同父新增 41 条精确归属，其中矩阵缺 17 生产和 9 原根测试，另 15 条来自三份旧规格；与 FE002–004 的 51 条无重复，77 条矩阵差额全部有去向。七组共十项真实增量，已核旧任务行。另按 53d76f2 原件核十套定向测试字节并实跑 120/120，证据为合成请求与原生组件。共同父已有未登记的 fixtures.mjs 由普通入口组完成正式准入，整体 verify-all 依组合实施候选重新运行。 核对 f53e06e 三项原任务与其 Goal 独立原件，稳定根 draft 与 goal 共 14 项。T104/T105 登记已做的现有组合和目标根测试；保留 FE-005 组件与普通宿主已有路径。 2026-12-12，独立 Plan AI 2 /root/plan_assurance 通过 /root/entry_scope 的 T106 增量 7af971b2d31da67c959e5406f3bbc83443656035（tree 214856fd91562a6f9c6017047c32438861d16f59，父 57446008089462d37746b95e794f12e628e22501）。原完整 FE006 未覆盖项及原 T101–T105 结论各保留。核 U07、产品 §2.6、冻结 IA §8.3 和交互 §22.2、当前目标及理解读取、原目标草案和修订入口。核正式后端 0936da22c0b6a08b42bef76d7ac9b20ae168c1b3 的 messages.ts 无 mode 内容分支，事务内复核同案当前授权、单独按原键保存并返回 id/caseId/recordedAt；消息无 If-Match。核 goals.ts 的可读资格、同案证据解析、理解依赖覆盖、案版锁、独立 SAVE/CONFIRM 与首版 201，及 problem-formulations.ts 的受限字段披露。新增两条归属、一个原消息操作、一个任务；全组 13 条路径、10 项操作。Spec Kit prerequisites、认证远端 Spec Governance（17 Slice）通过；锁定工具链在原代码复跑两套理解目标测试及 existing-goal，3 文件 24/24 通过。两次独立写入、准确回执实现、并发和部分完成仍须由实施候选及独立 Audit 2 取证。",
   "artifacts": {
-    "spec.md": "fb0b4646f9d522b7fc90f9f071eb5a4f708268c60de375da83b105c6ec3e62bc",
-    "plan.md": "add5f3c75e8c6cce8cd05319333bbc51a906b9c50eea4180faea2f9eba57d8d6",
-    "checklist.md": "5c62815d026f3811f799169f562ffd22a968b1ca5f502849ede26b931217dee4",
-    "tasks.md": "b7c16829706d280a763b59a879d3e844286bf97c49f0a0c502f5c6c24edf3a06",
-    "analyze.md": "22533168f28ef17d8ff01248606310fe268b5fbbdaf239cc44da2b42e6505002"
+    "spec.md": "d0e0259f307ffe0b85c980f658775a38533c94ba980866377e55b2360c84f5f6",
+    "plan.md": "482cc2e8c9f9973018574f72e6c6ae0c810f99ea3ef4b867015e21e1723723e6",
+    "checklist.md": "146519d1f1245c79376ef0e29c3565602e4fa3f0c9a83e3e87b4e79c5794683b",
+    "tasks.md": "eed732050f892182f66a1a3482b5b17dec44f66f866bd7d4e957a2a7d5071361",
+    "analyze.md": "f53170a0bde06521937bee97a6bcf023a5dd23be07edd4eb97002f97cd8d40e3"
   },
   "semanticAssessment": {
     "businessSemantics": "CHANGED",
-    "rationale": "U07 保留准确已确认理解与已保存目标的资格。本人可改自己负责的字段，并据正式 SAVE/CONFIRM 的不同依据分别确认。首份想法仍属本地草案；写入许可取确切服务器基线。写入回执及独立读回各自归因。",
-    "evidence": "核对 f53e06e 三项原任务与其 Goal 独立原件，稳定根 draft 与 goal 共 14 项。T104/T105 登记已做的现有组合和目标根测试；保留 FE-005 组件与普通宿主已有路径。"
+    "rationale": "U07 保留准确已确认理解与已保存目标的资格。本人可改自己负责的字段，并据正式 SAVE/CONFIRM 的不同依据分别确认。首份想法仍属本地草案；写入许可取确切服务器基线。写入回执及独立读回各自归因。 T106 只收家长本次明确记录并选定的同案基线。原话记录和保存目标各有本人手势与幂等键。初次 SAVE 还要求 OPEN/GOALS、当前获准完整理解及确认状态、目标 ABSENT、服务端 SAVE 明确 ALLOWED，并使用该案当次 If-Match。初版保存成功会产生未确认的 v1；确认资格和操作独立。",
+    "evidence": "核对 f53e06e 三项原任务与其 Goal 独立原件，稳定根 draft 与 goal 共 14 项。T104/T105 登记已做的现有组合和目标根测试；保留 FE-005 组件与普通宿主已有路径。 正式消息回执没有正文，准确归因须将已提交的同一正文与同键 201 对上，再由本人选作 DIALOGUE_MESSAGE。后端 Goal 核对准确理解及其全部 EVIDENCE/CONSENT/PACKAGE，另解算同案当前可用的基线；本人责任由 parentActions 承载。消息可能先写入原案，若之后案、理解、目标或权限变化，页面保留该消息已知结果并停下首次 SAVE。"
   }
 }

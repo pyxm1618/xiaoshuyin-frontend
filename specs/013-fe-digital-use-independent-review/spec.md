@@ -15,10 +15,13 @@
 - 保存、断线、冲突、再次进入和退出时，按准确回执及该版回顾历史确认。历史只读可区分本次采用的反馈和其他获准观察。从确有前版关系的新草稿能打开原暂停版回顾，返回当前草稿。换案、失权、旧回包和安全暂停后不得保留可写状态。
 
 - 当前普通家长在准确本人方案的 CASE_OVERALL 回顾中明确暂停，并可从同案重新登录后回看同一暂停。服务端提供准确可用的恢复目标后，家长填写并核对下一次回顾的日期、时间和时区，再明确提交一次恢复。准确回执与读回一致后恢复同一版本的原执行、反馈和随访入口。保持旧回顾和已取消随访历史；实际资格、保护及新排期由服务端裁定。
+- 家长重登后，可从原问题的「查看照护计划」打开同案仍有效的本人原版。缺少本机会话中的版次时，服务端的同版 ACTIVE 投影须附可核的本人恢复历史，或提供当前可执行的 `PAUSE_PLAN` 目标。核对当前案及准确 Plan 后，接回原版执行、反馈、回顾和随访入口。该次导航为本人明确选择的读取。
 
 ## Non-goals
 
 A5001/A5002 的正式专业内容与各自写入按原范围独立办理。可行性报告后的首份草案调整由 FE-007 持有。系统主动建议暂停、关案、维持、转介、安全解除、专业效果与真实通知依各自服务证据。
+
+缺少本人恢复历史和当前暂停目标时的通用计划查找仍待正式来源。随访时间不作为计划版次来源。
 
 ## Upstream Traceability
 
@@ -55,6 +58,7 @@ A5001 与 A5002 的对象、受众、可达性、内容版本和历史结果各�
 [CONTRACT] GET /api/v1/cases/{id}/reviews
 [CONTRACT] POST /api/v1/cases/{id}/reviews
 [CONTRACT] GET /api/v1/cases/{id}/followups
+[CONTRACT] GET /api/v1/cases/{id}/tasks
 [CONTRACT] GET /api/v1/cases/{id}/goals/current
 [CONTRACT] GET /api/v1/cases/{id}/interventions
 [CONTRACT] POST /api/v1/cases/{id}/plans/propose
@@ -63,6 +67,8 @@ A5001 与 A5002 的对象、受众、可达性、内容版本和历史结果各�
 [CONTRACT] GET /api/v1/cases/{id}/digital-use/contract/current/versions
 
 正式 #420 已发布既有 reviews 读写入口的可选 `VOLUNTARY_PAUSE` 读分支和 `PAUSE_PLAN`、`RESUME_PLAN` 命令。前端 Main 已经 [#57](https://github.com/pyxm1618/xiaoshuyin-frontend/pull/57) 同步后端正式合同 `d216e1274f7db7a58cced6a927a46360928c6ae6`。 [后端冻结与交付](https://github.com/pyxm1618/xiaoshuyin/pull/420)
+
+T105 以当前前端 Main `57446008089462d37746b95e794f12e628e22501` 锁定的后端 `0936da22c0b6a08b42bef76d7ac9b20ae168c1b3` 为准。发现读取不带 `planVersionId`，服务端在本人当前案内定位已有计划。随后读明确定版的 Plan，并复核当前同案。复用准确 Plan 的现有任务读取和其他入口。 [正式定位实现](https://github.com/pyxm1618/xiaoshuyin/blob/0936da22c0b6a08b42bef76d7ac9b20ae168c1b3/apps/server/api/src/services/caregiver-action-plan.ts#L2426-L2464)
 
 ## Acceptance Scenarios
 
@@ -74,6 +80,7 @@ A5001 与 A5002 的对象、受众、可达性、内容版本和历史结果各�
 | 两条专题历史 | 分别打开 A5001/A5002，各读原始目标或约定事实。返回真实当前目标，专业内容未开或不可达显示适用停点，安全无历史泄露。 |
 | 本人暂停与重登回看 | 同案同版可明确暂停。重新登录时按以 Case 为范围的正式可选分支读获准暂停记录，读取不恢复执行，失权或无可披露结果时保留原入口的适用空态。 |
 | 显式恢复 | 仅对服务返回的准确原版和恢复目标提交；确认回执与读回一致后回到原版反馈、回顾和随访。换案、Safety、只读、冲突或依据不足时保留服务端事实，不在本地创建新的排期。 |
+| 重登后打开仍生效的原版 | 从原问题主动查看后，以同案、当前本人、准确 Plan 和 ACTIVE 投影接回原版。当前暂停目标可独立提供发现依据。无投影、版本不符、失权、安全或迟到时不挂旧计划。整个查看操作零业务写，不把历史恢复当成本次操作回执。 |
 
 ## Acceptance Evidence
 
