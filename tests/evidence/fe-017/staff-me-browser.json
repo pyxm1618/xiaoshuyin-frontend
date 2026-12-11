@@ -26,7 +26,7 @@
       "sha256": "8b96c28bbf109d763aadfec5f235754e147dee6ac1cb5e29144f038db5a998cf"
     }
   ],
-  "observedAt": "2026-12-11T12:44:13.114Z",
+  "observedAt": "2026-12-11T12:46:07.155Z",
   "environment": "https://localhost:8443, Google Chrome 158.0.8127.108 (浏览器仅放行本次证书的 SPKI)，Stage A Fastify 0936da22c0b6a08b42bef76d7ac9b20ae168c1b3，隔离 PostgreSQL 18 和已迁移数据库，既有测试 WeChat provider 签发服务端会话。无生产数据及权限。",
   "operations": [
     {
@@ -42,7 +42,12 @@
     {
       "action": "暂存 A 的真实 200 响应，切到 B 并释放响应",
       "expected": "旧响应不得覆盖当前主体",
-      "actual": "B 的分派已显示，释放 A 的真实 200 后 B 保持可见，A 的标识未重新出现。"
+      "actual": "B 的分派已显示。释放 A 的真实 200 并等待其响应体被前端读取及下一任务后，B 保持可见，A 的标识未重新出现。"
+    },
+    {
+      "action": "在 A 的正常读取开始后、发出网络请求前暂停传输，切到 B 再继续",
+      "expected": "旧请求失效，B 的分派可用",
+      "actual": "B 的真实分派已显示；继续被取消的 A 请求并等待浏览器读取结束后，A 的标识未出现。"
     },
     {
       "action": "普通试验账户及仅有过期分派的试验账户依次进入",
@@ -57,7 +62,7 @@
     {
       "action": "键盘访问导航、重新读取及退出",
       "expected": "焦点可达，刷新和退出按键有效",
-      "actual": "Tab 到导航链接；Enter 触发真实 GET 200 及退出，返回尚未进入。"
+      "actual": "只用 Tab 到达导航链接和重新读取；Enter 触发真实 GET 200，再用 Tab 到达退出按钮并按 Enter 返回尚未进入。"
     },
     {
       "action": "检查网络和存储",
@@ -67,5 +72,12 @@
   ],
   "artifacts": [],
   "defects": [],
-  "unverified": []
+  "unverified": [],
+  "servedAssetsSha256": {
+    "index.html": "d5df40856bae71c5b75761a39125a8ad193599b02f44f92bee3969b416e1b031",
+    "account-session-host.js": "023b7ba0c67ac392821b28fc96a97679104cc094a1e18dd98141fdda5137dc87",
+    "assets/operations-B_S1cgT7.js": "e9b97ded7841c90e8a4cca440a5e06a7967cb1411686e2964eed29e3ce9e6752",
+    "assets/staff-session-D0KTsE8M.js": "5a12956584bffd2c85e04ec33203d49048ee7a2c37037eb204ea30c7e1614078"
+  },
+  "certificateFingerprint": "D0:EE:01:A1:F6:11:7F:47:0C:37:1A:9A:7F:CF:C0:11:EC:16:4F:30:34:80:74:4A:A5:55:C8:BB:B4:8F:D4:85"
 }

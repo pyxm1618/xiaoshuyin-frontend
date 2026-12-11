@@ -17,6 +17,6 @@
     "apps/operations/vite.config.mjs": "5349253d2512b78ca87577649fc79c6ffed30f285b9fa470717d72346f891302",
     "tests/fe-017/account-session-host.test.mjs": "4b45ce69dd25669df453576b6d07be1ca9bcda04337450c0733cce1acdfdaef2",
     "tests/fe-017/staff-session.test.mjs": "d196faa5acb13e2da0088014644e4572d92ef58f87e4848de8a6c785f027d58e",
-    "tests/evidence/fe-017/staff-me-browser.json": "b95697940850e19b7911b5dfccc718e6d645875da439e2e79e22e603ac879756"
+    "tests/evidence/fe-017/staff-me-browser.json": "05987fbda6cc47c863aabc85a6ae807f77921e7207ba1598fc7e746e2b87eda9"
   }
 }
