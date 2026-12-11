@@ -1,7 +1,7 @@
 {
   "repository": "pyxm1618/xiaoshuyin-frontend",
   "feature": "014-fe-case-continuity-history",
-  "base": "5fe7fb52cfb142fe3d09a5e889199320831f7926",
+  "base": "74d0fd19ab9ac0c934c3c38d8fbb4177460aeae8",
   "binding": "02bb6ba9d82d01fc1e803bb05e42ca6ab97e12886de3c394661a87307d65cde6",
   "tasks": {
     "T106": {
