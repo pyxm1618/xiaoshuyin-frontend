@@ -1,15 +1,16 @@
 {
   "repository": "pyxm1618/xiaoshuyin-frontend",
-  "feature": "004-fe-assessment-triage",
+  "feature": "010-fe-child-participation",
   "kind": "implementation",
   "files": {
-    "apps/miniprogram/pages/family-entry/entry-screen.ts": "e068c90e669516e8912905ce5848885acadaeee9bf2cf46de288f2852f1f15da",
-    "apps/miniprogram/pages/family-entry/index.ts": "6fed3c8809cb45a422a534f4d85579ac16b3eab314001510af20adfd99bbc659",
-    "apps/miniprogram/pages/family-entry/index.wxml": "dce7a6992defc8e22682872481578be0154d449e9a6cce0ee48035db135461e3",
-    "apps/miniprogram/pages/family-entry/journey.ts": "bb87dc4efcd2a3be19655b02b829a27ed1570a0ca89e3ee589fdb84cbb1d0d0e",
-    "apps/miniprogram/pages/understanding-goal/formulation-panel.ts": "9d26b1a29a558e9be8562eca170aa36bdc501ebdfe315bcf4c7df2e1aa200038",
-    "apps/miniprogram/pages/understanding-goal/formulation.ts": "b9336cdcdf54e6c80e6b927f2d49118a06ee354434afac961f46db68b0785467",
-    "apps/miniprogram/pages/understanding-goal/index.ts": "70d1c467f4a51093223913a2523b25f4297b1df1b13617d1e164b2424839e022",
-    "tests/family-entry/assessment-understanding.test.mjs": "8f479176f18fc4241ffd95ec8d628a7039a4919b437b577bbdc2c00a51819f69"
+    "apps/miniprogram/pages/family-entry/index.json": "0b5069ae6cc8fd8a47504c24771ad8073e8c46fe8205b3f910130602986aa89d",
+    "apps/miniprogram/pages/family-entry/index.ts": "10a75aed8172d092a4967cb0d1b88edd522821b8843315520afa7f8ef693cd97",
+    "apps/miniprogram/pages/family-entry/index.wxml": "cb4b4faf8318d2549f95d67014e2f4b92d521c998e4d354385187640bc908ac3",
+    "apps/miniprogram/pages/family-entry/session.ts": "003e412bbeec4416eee09757c3862005b48f333a0c22bfcc30e359619f5abc3c",
+    "apps/miniprogram/pages/participation/active-reentry.json": "3cac147888c7f1804ca5c8fd5aeca071cc29e1a776c6c7c6d52d823c4f568ef3",
+    "apps/miniprogram/pages/participation/active-reentry.ts": "05f532719a4c4a9d2580ba88d011987670ea44f3cddda8256d465291b71d7b1f",
+    "apps/miniprogram/pages/participation/active-reentry.wxml": "24c4386a38d58671f1d1bd4bc497f81da06b2caaa6c2638d25886b9c9cef3dcb",
+    "apps/miniprogram/pages/participation/screen.ts": "8ba9d76f8c9ca8c72f7d52384e50abf2c9467891de467b59667597f21d2e291c",
+    "tests/family-entry/child-active-reentry.test.mjs": "b90b0c1efc871030ee1d65e07a371f73f485eed9fed1bb7d695dca17eb85b4c1"
   }
 }

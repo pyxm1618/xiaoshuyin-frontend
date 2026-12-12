@@ -1,0 +1,20 @@
+<view>
+  <view>我的参与</view>
+  <view wx:if="{{stage === 'loading'}}" role="status">正在核对你的参与。</view>
+  <view wx:elif="{{stage === 'empty'}}" role="status">现在没有可以查看的参与。</view>
+  <view wx:elif="{{stage === 'ambiguous'}}" role="status">你有多条参与记录。目前无法分辨是哪一条，暂时不能退出其中一条。</view>
+  <view wx:elif="{{stage === 'active'}}" role="status">你有一条正在进行的参与。</view>
+  <view wx:elif="{{stage === 'withdrawn'}}" role="status">你已退出这次参与。</view>
+  <view wx:elif="{{stage === 'unavailable'}}" role="status">这条参与现在无法打开。你可以重新查看。</view>
+  <view wx:elif="{{stage === 'unknown'}}" role="status">暂时无法核对你的参与。你可以重新查看。</view>
+  <view wx:elif="{{stage === 'unconfirmed'}}" role="status">暂时无法确认是否已退出。请先重新查看。</view>
+  <view wx:elif="{{stage === 'submitting'}}" role="status">正在提交你的退出决定。</view>
+
+  <button wx:if="{{stage === 'active'}}" bindtap="chooseWithdrawal">退出这次参与</button>
+  <block wx:elif="{{stage === 'confirm'}}">
+    <view>你要退出这次参与吗？</view>
+    <button bindtap="confirmWithdrawal">确认退出参与</button>
+    <button bindtap="reload">继续参与</button>
+  </block>
+  <button wx:if="{{stage !== 'loading' && stage !== 'submitting' && stage !== 'confirm'}}" bindtap="reload">重新查看我的参与</button>
+</view>

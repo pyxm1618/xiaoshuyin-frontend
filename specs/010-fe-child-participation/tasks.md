@@ -4,6 +4,6 @@
 - [x] T102 按正式 pending 和 pairing-decision 接回普通第二方窗口，验证扫码、手输、不同微信、显式确认或拒绝及旧消息隔离 [REQ:V1-C20] [VERIFY:test:tests/binding-confirmation/component.test.mjs]
 - [x] T103 用已注册真实邀请页接本人核验与接受、拒绝、暂离、返回和退出，核对错本人、撤权或过期清理 [REQ:U11] [VERIFY:test:tests/participation/invite-page.test.mjs]
 - [x] T104 按当前 ACTIVE 和披露说明服务本人明确私答，核对一次真实收据、按原意图重试及成人无正文 [REQ:V1-C21] [VERIFY:test:tests/participation/private-reply.test.mjs]
-- [ ] T105 将已绑定 14–17 岁孩子的普通微信重登接入本人参与的发现和准确退出，覆盖空、多项不可辨、取消、幂等、失权和切换账号 [REQ:U11] [VERIFY:test:tests/family-entry/child-active-reentry.test.mjs]
+- [x] T105 将已绑定 14–17 岁孩子的普通微信重登接入本人参与的发现和准确退出，覆盖空、多项不可辨、取消、幂等、失权和切换账号 [REQ:U11] [VERIFY:test:tests/family-entry/child-active-reentry.test.mjs]
 
 T101–T104 的完成依据留在原交付。T105 的完成状态见任务复选框，目标环境与独立验收各自留证。

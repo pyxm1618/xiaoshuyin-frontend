@@ -1,20 +1,21 @@
 {
   "repository": "pyxm1618/xiaoshuyin-frontend",
-  "feature": "004-fe-assessment-triage",
-  "base": "781a81f4cac9f630f5054066fe37111d2d856fc8",
-  "binding": "5b6ec6ae35fdce7b5ba64a8f9295d36e47b6888e8e2b2417aedce88cc14df342",
+  "feature": "010-fe-child-participation",
+  "base": "ab51ed32776aa378aeab9af46df30be66fc4cb34",
+  "binding": "9ecf74f2b488a616e73f6e0188bf0de7a600633573ed5d2c25e2a914bb73e757",
   "tasks": {
-    "T008": {
-      "taskDigest": "95672de2b5e722d8102b45513dee988dbad0725f47b954f2f555d8abb2e10ed6",
+    "T105": {
+      "taskDigest": "429045331b99dcb620c6723f98b239620eb565e2a4002c6a6375aa5564bd2aa6",
       "files": [
-        "apps/miniprogram/pages/family-entry/entry-screen.ts",
+        "apps/miniprogram/pages/family-entry/index.json",
         "apps/miniprogram/pages/family-entry/index.ts",
         "apps/miniprogram/pages/family-entry/index.wxml",
-        "apps/miniprogram/pages/family-entry/journey.ts",
-        "apps/miniprogram/pages/understanding-goal/formulation-panel.ts",
-        "apps/miniprogram/pages/understanding-goal/formulation.ts",
-        "apps/miniprogram/pages/understanding-goal/index.ts",
-        "tests/family-entry/assessment-understanding.test.mjs"
+        "apps/miniprogram/pages/family-entry/session.ts",
+        "apps/miniprogram/pages/participation/active-reentry.json",
+        "apps/miniprogram/pages/participation/active-reentry.ts",
+        "apps/miniprogram/pages/participation/active-reentry.wxml",
+        "apps/miniprogram/pages/participation/screen.ts",
+        "tests/family-entry/child-active-reentry.test.mjs"
       ]
     }
   }
