@@ -184,3 +184,20 @@ it.each([
   expect(result.context?.familyId).toBeUndefined();
   expect(calls.map(call => [call.path, call.query])).toEqual([['/api/v1/me', []], ['/api/v1/families/current', []]]);
 });
+
+it('does not install the receipt reader in a restricted family handoff', async () => {
+  let definition;
+  vi.resetModules();
+  vi.stubGlobal('Component', options => { definition = options; });
+  try { await import('../../apps/miniprogram/pages/parent-data-rights/index'); }
+  finally { vi.unstubAllGlobals(); }
+  const configure = vi.fn();
+  const panel = { ...definition.methods, data: structuredClone(definition.data),
+    setData(update) { Object.assign(this.data, update); }, selectComponent: () => ({ configure }) };
+  const { transport, calls } = await contractFixture(() => [500, { code: 'INTERNAL_ERROR', message: 'unexpected' }]);
+  panel.configure(transport, { ...subject, familyId: first.id, readOnly: true });
+  panel.openRights();
+  panel.configureReceipts();
+  expect(configure).not.toHaveBeenCalled();
+  expect(calls).toEqual([]);
+});
