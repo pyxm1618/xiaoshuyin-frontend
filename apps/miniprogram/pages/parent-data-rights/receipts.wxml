@@ -1,0 +1,31 @@
+<view wx:if="{{view.kind !== 'hidden'}}">
+  <button wx:if="{{view.kind === 'closed'}}" bindtap="openReceipts">查看本人申请回执</button>
+  <block wx:else>
+    <text>本人申请回执</text>
+    <text wx:if="{{view.kind === 'loading'}}">正在核对本人申请回执。</text>
+    <text wx:elif="{{view.kind === 'expired'}}">当前会话或本人资格已无法核实。请重新登录后查看。</text>
+    <block wx:elif="{{view.kind === 'unavailable'}}">
+      <text>暂时无法读取本人申请回执。</text>
+      <button bindtap="openReceipts">重新查看</button>
+    </block>
+    <block wx:elif="{{view.kind === 'list'}}">
+      <text wx:if="{{!view.items.length && !view.hasMore}}">没有可显示的本人申请回执。</text>
+      <button wx:for="{{view.items}}" wx:key="index" data-index="{{item.index}}" bindtap="selectReceipt">
+        {{item.title}} · {{item.submittedAt}}
+      </button>
+      <text wx:if="{{view.more === 'unavailable'}}">暂时无法读取更多回执。</text>
+      <button wx:if="{{view.hasMore}}" bindtap="loadMore" disabled="{{view.more === 'loading'}}">查看更多回执</button>
+    </block>
+    <block wx:else>
+      <text wx:if="{{view.kind === 'detail-loading'}}">正在核对这条回执。</text>
+      <text wx:elif="{{view.kind === 'detail-unavailable'}}">暂时无法核实这条回执。</text>
+      <block wx:elif="{{view.kind === 'detail'}}">
+        <text>{{view.receipt.title}} · {{view.receipt.scope}}</text>
+        <text>提交时间 {{view.receipt.submittedAt}}</text>
+        <text>已收到，待核对范围。</text>
+      </block>
+      <button bindtap="backToReceipts">返回回执列表</button>
+    </block>
+    <button bindtap="closeReceipts">关闭回执</button>
+  </block>
+</view>
