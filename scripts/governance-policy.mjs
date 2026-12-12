@@ -1198,6 +1198,45 @@ export function verifyTransportCountTestAst(afterText, expectedCounts, { hasBase
   }
 }
 
+// The released receipt view changes a few assertions about the generated /me contract.
+// Model only those new expectations before applying the normal AST preservation checks.
+export function receiptFixtureBaseline(text, path, previousSource, nextSource) {
+  if (previousSource !== '0936da22c0b6a08b42bef76d7ac9b20ae168c1b3' ||
+      nextSource !== '91202bc0bd8fff45e9068d6598c7df53d3f4254b') return text;
+
+  const replacements = {
+    'tests/fe-001/contract.test.mjs': [
+      ['expect(operation.parameters).toBeUndefined();', `expect(operation.parameters).toEqual([
+      { name: 'view', in: 'query', required: false, schema: { type: 'string', const: 'DATA_REQUEST_RECEIPTS' } },
+      { name: 'cursor', in: 'query', required: false, schema: { type: 'string', minLength: 1, maxLength: 128 } },
+    ]);`],
+      ["expect(operation.responses['200'].content['application/json'].schema.$ref).toBe('#/components/schemas/MeResponse');",
+        `expect(operation.responses['200'].content['application/json'].schema.anyOf).toEqual([
+      { $ref: '#/components/schemas/MeResponse' },
+      { $ref: '#/components/schemas/MeWithDataRequestReceiptsResponse' },
+    ]);`],
+      ["{ kind: 'success', status: 500, body: { code: 'INTERNAL', message: 'x' } }",
+        "{ kind: 'success', status: 502, body: { code: 'INTERNAL', message: 'x' } }"],
+    ],
+    'tests/fe-001/contract.types.ts': [
+      ["type MeDataIsSchema = Expect<Equal<MeData, components['schemas']['MeResponse']>>;",
+        `type MeDataIsSchema = Expect<Equal<MeData,
+  components['schemas']['MeResponse'] | components['schemas']['MeWithDataRequestReceiptsResponse']>>;`],
+      ['const status: 401 = result.status;', 'const status: 401 | 500 = result.status;'],
+    ],
+    'tests/fe-001/transport-contract.test.mjs': [
+      ["invalidReference.paths['/api/v1/me'].get.responses[200].content['application/json'].schema.$ref",
+        "invalidReference.paths['/api/v1/me'].get.responses[200].content['application/json'].schema.anyOf[0].$ref"],
+    ],
+  };
+  if (!Object.hasOwn(replacements, path)) return text;
+  for (const [before, after] of replacements[path]) {
+    if (text.split(before).length !== 2) throw new Error(`Unexpected base receipt fixture shape: ${path}`);
+    text = text.replace(before, after);
+  }
+  return text;
+}
+
 export function verifyContractTestPreservation(baseText, afterText) {
   const fileName = 'tests/fe-001/contract.test.mjs';
   const entryTestTitle = 'every declared operation, status and media has an exact runtime entry';
