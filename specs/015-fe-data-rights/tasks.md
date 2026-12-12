@@ -4,4 +4,9 @@
 - [x] T102 接普通监护人对可辨当前有效记录的看声明、确认撤回和同一链回读，覆盖只读、多对象、撤权或晚到 [REQ:U02] [VERIFY:test:tests/guardian-consent/consent.test.mjs]
 - [x] T103 同一已建档孩子可辨撤回后只以 Mode B 正式确认。验接受所见当前告知及原撤回链准确匹配、取消和失权零写、原键恢复、请求与 GRANTED successor 对应及投影不明。 [REQ:U02] [VERIFY:test:tests/guardian-consent/consent.test.mjs]
 
+- [ ] T104 从同一在场普通成人的 A2001 真实持久首答回执进入单条明确删除申请。共用请求确认、原键恢复及资格失效清屏。运行失败但已持久仍可用，原答和申请结果分别表达。 [REQ:U18] [VERIFY:test:tests/a2001-first-answer/answer.test.mjs]
+- [ ] T105 普通成年本人重登后主动找回已提交申请，从有家庭、无家庭或家庭读取被拒的当次入口核本人索引和精确详情。核默认身份形状不变、真空、游标、相近时间不串详情、原时间、无旧键、退出及撤权清屏。 [REQ:U18] [VERIFY:test:tests/parent-data-rights/receipts.test.mjs]
+- [ ] T106 从本案本人首述的当次 201 或同一提交原键授权读回进入单条申请。核无回执、旧主体、撤权和晚到。原首述及起评延续原动作。 [REQ:U18] [VERIFY:test:tests/initial-statement/statement.test.mjs]
+- [ ] T107 从首版目标仍可辨的已保存现况回执进入单条申请。核原消息精确 ID、原键、撤权清屏、首版保存或放弃后的入口撤下。目标 SAVE／CONFIRM 的独立资格及原回执保持。 [REQ:U18] [VERIFY:test:tests/fe-006/first-goal.test.mjs]
+
 本冻结范围的任务按各自实现候选及当前有效证据登记。

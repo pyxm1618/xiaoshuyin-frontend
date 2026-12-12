@@ -51,24 +51,28 @@
     "apps/miniprogram/pages/family-entry/index.json": [
       "002-fe-first-entry-identity-family",
       "003-fe-current-problem-journey-entry",
-      "010-fe-child-participation"
+      "010-fe-child-participation",
+      "015-fe-data-rights"
     ],
     "apps/miniprogram/pages/family-entry/index.ts": [
       "002-fe-first-entry-identity-family",
       "014-fe-case-continuity-history",
       "004-fe-assessment-triage",
-      "010-fe-child-participation"
+      "010-fe-child-participation",
+      "015-fe-data-rights"
     ],
     "apps/miniprogram/pages/family-entry/index.wxml": [
       "002-fe-first-entry-identity-family",
       "003-fe-current-problem-journey-entry",
       "014-fe-case-continuity-history",
       "004-fe-assessment-triage",
-      "010-fe-child-participation"
+      "010-fe-child-participation",
+      "015-fe-data-rights"
     ],
     "apps/miniprogram/pages/family-entry/session.ts": [
       "002-fe-first-entry-identity-family",
-      "010-fe-child-participation"
+      "010-fe-child-participation",
+      "015-fe-data-rights"
     ],
     "tests/fe-002/ordinary-entry.test.mjs": [
       "002-fe-first-entry-identity-family"
@@ -98,16 +102,19 @@
       "004-fe-assessment-triage"
     ],
     "apps/miniprogram/pages/initial-statement/index.ts": [
-      "004-fe-assessment-triage"
+      "004-fe-assessment-triage",
+      "015-fe-data-rights"
     ],
     "apps/miniprogram/pages/initial-statement/index.wxml": [
-      "004-fe-assessment-triage"
+      "004-fe-assessment-triage",
+      "015-fe-data-rights"
     ],
     "apps/miniprogram/pages/initial-statement/receipt-memory.ts": [
       "004-fe-assessment-triage"
     ],
     "apps/miniprogram/pages/initial-statement/screen.ts": [
-      "004-fe-assessment-triage"
+      "004-fe-assessment-triage",
+      "015-fe-data-rights"
     ],
     "tests/fe-004/case-statement.test.mjs": [
       "004-fe-assessment-triage"
@@ -563,10 +570,12 @@
     ],
     "apps/miniprogram/pages/understanding-goal/index.ts": [
       "006-fe-goal-solution-direction",
-      "004-fe-assessment-triage"
+      "004-fe-assessment-triage",
+      "015-fe-data-rights"
     ],
     "apps/miniprogram/pages/understanding-goal/index.wxml": [
-      "006-fe-goal-solution-direction"
+      "006-fe-goal-solution-direction",
+      "015-fe-data-rights"
     ],
     "apps/miniprogram/pages/understanding-goal/index.wxss": [
       "006-fe-goal-solution-direction"
@@ -694,7 +703,8 @@
       "004-fe-assessment-triage"
     ],
     "tests/initial-statement/statement.test.mjs": [
-      "004-fe-assessment-triage"
+      "004-fe-assessment-triage",
+      "015-fe-data-rights"
     ],
     "apps/miniprogram/pages/first-problem/index.json": [
       "004-fe-assessment-triage"
@@ -736,16 +746,19 @@
       "004-fe-assessment-triage"
     ],
     "apps/miniprogram/pages/a2001-first-answer/answer.ts": [
-      "004-fe-assessment-triage"
+      "004-fe-assessment-triage",
+      "015-fe-data-rights"
     ],
     "apps/miniprogram/pages/a2001-first-answer/index.json": [
       "004-fe-assessment-triage"
     ],
     "apps/miniprogram/pages/a2001-first-answer/index.ts": [
-      "004-fe-assessment-triage"
+      "004-fe-assessment-triage",
+      "015-fe-data-rights"
     ],
     "apps/miniprogram/pages/a2001-first-answer/index.wxml": [
-      "004-fe-assessment-triage"
+      "004-fe-assessment-triage",
+      "015-fe-data-rights"
     ],
     "apps/miniprogram/pages/assessment-recovery/panel.wxml": [
       "004-fe-assessment-triage"
@@ -787,7 +800,8 @@
       "004-fe-assessment-triage"
     ],
     "tests/a2001-first-answer/answer.test.mjs": [
-      "004-fe-assessment-triage"
+      "004-fe-assessment-triage",
+      "015-fe-data-rights"
     ],
     "apps/miniprogram/pages/bootstrap/index.ts": [
       "001-fe-wechat-runtime-transport",
@@ -825,7 +839,8 @@
       "006-fe-goal-solution-direction"
     ],
     "tests/fe-006/first-goal.test.mjs": [
-      "006-fe-goal-solution-direction"
+      "006-fe-goal-solution-direction",
+      "015-fe-data-rights"
     ],
     "apps/miniprogram/pages/participation/active-reentry.json": [
       "010-fe-child-participation"
@@ -838,6 +853,24 @@
     ],
     "tests/family-entry/child-active-reentry.test.mjs": [
       "010-fe-child-participation"
+    ],
+    "apps/miniprogram/pages/parent-data-rights/receipt-reader.ts": [
+      "015-fe-data-rights"
+    ],
+    "apps/miniprogram/pages/parent-data-rights/receipts.json": [
+      "015-fe-data-rights"
+    ],
+    "apps/miniprogram/pages/parent-data-rights/receipts.ts": [
+      "015-fe-data-rights"
+    ],
+    "apps/miniprogram/pages/parent-data-rights/receipts.wxml": [
+      "015-fe-data-rights"
+    ],
+    "tests/parent-data-rights/receipts.test.mjs": [
+      "015-fe-data-rights"
+    ],
+    "apps/miniprogram/pages/parent-data-rights/own-message-deletion.ts": [
+      "015-fe-data-rights"
     ]
   }
 }

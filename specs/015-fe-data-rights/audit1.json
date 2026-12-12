@@ -2,22 +2,22 @@
   "feature": "015-fe-data-rights",
   "role": "Plan AI 2",
   "decision": "PASS",
-  "checkedAt": "2026-12-11T02:37:39.659Z",
-  "frontendBase": "362a42de4eda2fc16d920c867b27ad75c0332f04",
-  "planningHead": "0139fd47af5511645052f95a09609ba789c2d88e",
-  "backendMain": "c0fbcd822a740cdd55e3f17531be8b3d8588f6f8",
-  "contractSource": "af60173aefcf3540dc4f3cf3181c141ac80b74c9",
-  "evidence": "2026-12-11，独立 Plan AI 2（Codex /root/remaining_front）复核 Plan AI 1 /root/sync_plan_review 的冻结 0139fd47af5511645052f95a09609ba789c2d88e（tree 0719eba81728613e0ff501e7fcf37d21a210d501），共同技术父 362a42de4eda2fc16d920c867b27ad75c0332f04。Authority、现有共享宿主及已审核旧条目按原范围。七组 prerequisites 与认证远端 Spec Governance 通过。当前后端 main 的生成件与已发布 #414 同源；JSON 799f8bf9a63a3556fc2cc3bcf08d76845afb344b、类型 f35813e7a50fc61d78254dec87754a625f2f36c1。共同父新增 41 条精确归属，其中矩阵缺 17 生产和 9 原根测试，另 15 条来自三份旧规格；与 FE002–004 的 51 条无重复，77 条矩阵差额全部有去向。七组共十项真实增量，已核旧任务行。另按 53d76f2 原件核十套定向测试字节并实跑 120/120，证据为合成请求与原生组件。共同父已有未登记的 fixtures.mjs 由普通入口组完成正式准入，整体 verify-all 依组合实施候选重新运行。 核原本人资料、明确撤回和真实受众边界。只增 T103 并复用原登记组件、真实告知与正式源。53d76f2 的 consent 根 23 项含不可辨、弱网沿原键和先撤权检查。",
+  "checkedAt": "2026-12-12T01:56:17Z",
+  "frontendBase": "d99538fed03934fc4685ab4ca9703165406c9a3f",
+  "planningHead": "0ccaf4afd916c273db0bd92517ed3fc006c4cc5b",
+  "backendMain": "91202bc0bd8fff45e9068d6598c7df53d3f4254b",
+  "contractSource": "91202bc0bd8fff45e9068d6598c7df53d3f4254b",
+  "evidence": "独立审核人 Codex /root/rights_a1，规划作者 /root/entry_scope。已核冻结五件及树 a4343823c7f2ed031eefd3283bd1da0fa0990c34、四份 Docs 与后端 #432 正式版本。按 ab84b2fe8784fc1f3c54eb2c27dee41d89fc4533 的实际产品差额逐项核对 24 个文件，两个任务组各含其中 12 项，互不重叠。3 项原属 FE-015，21 项增加 FE-015，原共有人全部保留。原 T101–103 任务行逐字相同，新增四项各绑定本组实际测试路径，23 个登记操作均有正式合同。Spec Kit 规划前置通过。正式双生成 blob 86e028810319e0635b991f2dd7b2e93e39929e2c 和 7cc715f02824121405d1347e4f01b32e80346091 与 FE-001 本地同步候选 e829270c2ffbc808adb99ab4087dbf61fe440c39 一致。前端基线仍固定在 0936da22，本次结论限规划、任务及所有权。FE-001 正式同步生效后须复跑机器门禁，产品实施与最终独审依各自证据验收。仅基线后移时，复核五件、受影响所有权和实际合同均无实质变化即可继承。",
   "artifacts": {
-    "spec.md": "f51da1a1ac46aadbe8d91043fde8321b1341badd80bf00250410120692bccf7b",
-    "plan.md": "d7051f2a570397282a4b554c33e67632f2eb8add9909dce74ec5d69c20dc7d83",
-    "checklist.md": "3d928d89982df1217629f03d26d6c81290eb95abd7a56e2be7ea1eeec3b98485",
-    "tasks.md": "f82bde584afc98999f8ca8c75dcb642fce6542f69666435372cfa97b4c78c464",
-    "analyze.md": "94558cbeb664cdd86ba409ff17984c8e00c133ce1b7ace96acd7f4c1cdacf28c"
+    "spec.md": "06384c33e4f602ba19c588b89211127681a9e6ced66f603dfcc50707992776ee",
+    "plan.md": "7818bdf553aeb1e8a54aa8b1e071cdecb63eee75d962bb0ed72e7c9a6fce204e",
+    "checklist.md": "927f3384693fa0a778cefd8e9b5bc1b6ce17705210ef7ceed1aba7e3584dbacb",
+    "tasks.md": "46cce7e1f50a2f1ba976a9d6d7975f26bac71b29cd9fd27bf7fedcb402e81a3a",
+    "analyze.md": "41ff084545b375b90429279437eab81fe969090b3fe01f519879b8518f69cc68"
   },
   "semanticAssessment": {
     "businessSemantics": "CHANGED",
-    "rationale": "U02 与 V1-C39 约束既存孩子的同一有效监护关系和可辨撤回记录。Mode B 只经明确同意当下告知、正式请求带 existingSubjectPersonId、服务人/家/版权裁定及读取。首次未绑定同意和建档属 FE-002。",
-    "evidence": "核原本人资料、明确撤回和真实受众边界。只增 T103 并复用原登记组件、真实告知与正式源。53d76f2 的 consent 根 23 项含不可辨、弱网沿原键和先撤权检查。"
+    "rationale": "U18、本版 C20/C21/C28/C33 与 V1 技术设计 Phase 5 支持当前获准成年人对本人一条原始消息提出删除申请并读取本人申请进度。实际数据处理及对外承诺取决于后续范围核验。原 T101–103 的称呼和监护同意保留前次审核。",
+    "evidence": "T104、T106、T107 分别以已持久的同案 A2001 首答、本次首述 201 或同次合法原键回读、刚提交目标现况的普通消息 201 确认来源。家长另行明确选择后按独立幂等键提交 DELETE／OWN_DIALOGUE_MESSAGE。服务核对当前家庭及 Case 读取权限和原消息的 Account、Person，受理仅到 PENDING。T105 的普通成人在有家庭、无当前家庭或其家庭访问被拒时，均可按自身授权主动查询回执，仅以当次索引的精确 ID 和原时间核验详情。换人、失权、离页和晚回包有明确处理。原消息正文、目标保存和同意链各循原合同。"
   }
 }

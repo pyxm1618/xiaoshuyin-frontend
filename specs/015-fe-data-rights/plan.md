@@ -16,6 +16,12 @@ Mode B 与撤回共用已经登记的 guardian-consent 组件、已校验告知�
 
 共用 App、父级 ordinary 宿主和进展路由由现有接线人维护。共享 command-key 继续消费 FE-007，使用已准入的根测试断言。历史测试 fixture 如只存在于稳定整合，复用其适用的合成输入后放入本组测试。
 
+T104／T106／T107 沿现有 A2001、首述和首版目标三个成功回执接共同的单条申请确认。一个共享命令处理同一活跃普通家长的来源、独立幂等键和实际接件。保留回执的次级入口，主流程的同意、起评、目标 SAVE／CONFIRM 保持原顺序。申请只提交 Case ID 和原消息 ID。请求未知仍以同一键和范围重试。退出、失权、换案、离页或目标草案结束清掉不再可用的上下文。401/403 的来源清理覆盖原显示和在途结果。
+
+T105 在原「资料权利」挂本人索引和详情。在普通登录已核实成人且无当前家庭或家庭读取确实被拒时，沿既有家庭入口只开放回执。这两个分支只开启本人回执，个案与家庭访问仍沿正式授权。登录、家庭与失权回返只接下面四个已核共享文件。先有当前身份和主动手势再读索引，明选后核精确 ID、原时间和当前状态。退出、换号、失权或旧回包按既有取消边界清屏。
+
+原 parent-data-rights 组件与 T101–103 有实际共用文件，T105 保持同一准入组。三种申请来源共享单条命令，用一个独立准入组和三个有各自回归的任务。具体应用路径由 FE-015 承接，FE-002／004／006 及同一路径的原共有人复核。原家庭宿主、首述、A2001 和目标所有权保留。FE-001 另行同步合同及传输。
+
 [ALLOW] apps/miniprogram/pages/parent-data-rights/index.json
 [ALLOW] apps/miniprogram/pages/parent-data-rights/index.ts
 [ALLOW] apps/miniprogram/pages/parent-data-rights/index.wxml
@@ -29,10 +35,32 @@ Mode B 与撤回共用已经登记的 guardian-consent 组件、已校验告知�
 [ALLOW] apps/miniprogram/pages/guardian-consent/consent.ts
 [ALLOW] tests/parent-data-rights/panel.test.mjs
 [ALLOW] tests/guardian-consent/consent.test.mjs
+[ALLOW] apps/miniprogram/pages/family-entry/index.json
+[ALLOW] apps/miniprogram/pages/family-entry/index.ts
+[ALLOW] apps/miniprogram/pages/family-entry/index.wxml
+[ALLOW] apps/miniprogram/pages/family-entry/session.ts
+[ALLOW] apps/miniprogram/pages/parent-data-rights/receipt-reader.ts
+[ALLOW] apps/miniprogram/pages/parent-data-rights/receipts.json
+[ALLOW] apps/miniprogram/pages/parent-data-rights/receipts.ts
+[ALLOW] apps/miniprogram/pages/parent-data-rights/receipts.wxml
+[ALLOW] tests/parent-data-rights/receipts.test.mjs
+[ALLOW] apps/miniprogram/pages/a2001-first-answer/answer.ts
+[ALLOW] apps/miniprogram/pages/a2001-first-answer/index.ts
+[ALLOW] apps/miniprogram/pages/a2001-first-answer/index.wxml
+[ALLOW] apps/miniprogram/pages/initial-statement/index.ts
+[ALLOW] apps/miniprogram/pages/initial-statement/index.wxml
+[ALLOW] apps/miniprogram/pages/initial-statement/screen.ts
+[ALLOW] apps/miniprogram/pages/parent-data-rights/own-message-deletion.ts
+[ALLOW] apps/miniprogram/pages/understanding-goal/index.ts
+[ALLOW] apps/miniprogram/pages/understanding-goal/index.wxml
+[ALLOW] tests/a2001-first-answer/answer.test.mjs
+[ALLOW] tests/initial-statement/statement.test.mjs
+[ALLOW] tests/fe-006/first-goal.test.mjs
 [FORBID] apps/miniprogram/app.ts
 [FORBID] apps/miniprogram/app.json
 [FORBID] apps/miniprogram/family-entry-host.ts
-[FORBID] apps/miniprogram/pages/family-entry/
+[FORBID] apps/miniprogram/pages/family-entry/entry-screen.ts
+[FORBID] apps/miniprogram/pages/family-entry/journey.ts
 [FORBID] apps/miniprogram/pages/current-problem/
 [FORBID] apps/miniprogram/pages/action-feedback/
 [FORBID] apps/miniprogram/transport/
@@ -41,7 +69,8 @@ Mode B 与撤回共用已经登记的 guardian-consent 组件、已校验告知�
 [FORBID] apps/miniprogram/pages/child-profile/
 [FORBID] apps/miniprogram/pages/case-history/
 
-[ADMISSION] {"tasks":["T101","T102","T103"],"paths":["apps/miniprogram/pages/parent-data-rights/index.json","apps/miniprogram/pages/parent-data-rights/index.ts","apps/miniprogram/pages/parent-data-rights/index.wxml","apps/miniprogram/pages/parent-data-rights/index.wxss","apps/miniprogram/pages/parent-data-rights/reader.ts","apps/miniprogram/pages/guardian-consent/index.json","apps/miniprogram/pages/guardian-consent/index.ts","apps/miniprogram/pages/guardian-consent/index.wxml","apps/miniprogram/pages/guardian-consent/index.wxss","apps/miniprogram/pages/guardian-consent/notice-hash.ts","apps/miniprogram/pages/guardian-consent/consent.ts","tests/parent-data-rights/panel.test.mjs","tests/guardian-consent/consent.test.mjs"],"operations":["GET /api/v1/me","GET /api/v1/families/current","GET /api/v1/service-entry","PATCH /api/v1/families/{id}/members/{personId}","GET /api/v1/compliance/notices","GET /api/v1/consents","POST /api/v1/consents/{id}/revoke","POST /api/v1/compliance/guardian-consents/requests","POST /api/v1/compliance/guardian-consents"],"gaps":[]}
+[ADMISSION] {"tasks":["T101","T102","T103","T105"],"paths":["apps/miniprogram/pages/parent-data-rights/index.json","apps/miniprogram/pages/parent-data-rights/index.ts","apps/miniprogram/pages/parent-data-rights/index.wxml","apps/miniprogram/pages/parent-data-rights/index.wxss","apps/miniprogram/pages/parent-data-rights/reader.ts","apps/miniprogram/pages/guardian-consent/index.json","apps/miniprogram/pages/guardian-consent/index.ts","apps/miniprogram/pages/guardian-consent/index.wxml","apps/miniprogram/pages/guardian-consent/index.wxss","apps/miniprogram/pages/guardian-consent/notice-hash.ts","apps/miniprogram/pages/guardian-consent/consent.ts","tests/parent-data-rights/panel.test.mjs","tests/guardian-consent/consent.test.mjs","apps/miniprogram/pages/family-entry/index.json","apps/miniprogram/pages/family-entry/index.ts","apps/miniprogram/pages/family-entry/index.wxml","apps/miniprogram/pages/family-entry/session.ts","apps/miniprogram/pages/parent-data-rights/receipt-reader.ts","apps/miniprogram/pages/parent-data-rights/receipts.json","apps/miniprogram/pages/parent-data-rights/receipts.ts","apps/miniprogram/pages/parent-data-rights/receipts.wxml","tests/parent-data-rights/receipts.test.mjs"],"operations":["GET /api/v1/me","GET /api/v1/families/current","GET /api/v1/service-entry","PATCH /api/v1/families/{id}/members/{personId}","GET /api/v1/compliance/notices","GET /api/v1/consents","POST /api/v1/consents/{id}/revoke","POST /api/v1/compliance/guardian-consents/requests","POST /api/v1/compliance/guardian-consents","POST /api/v1/auth/wechat","POST /api/v1/auth/logout","GET /api/v1/compliance/profile","GET /api/v1/cases","GET /api/v1/data-requests/{id}"],"gaps":[]}
+[ADMISSION] {"tasks":["T104","T106","T107"],"paths":["apps/miniprogram/pages/a2001-first-answer/answer.ts","apps/miniprogram/pages/a2001-first-answer/index.ts","apps/miniprogram/pages/a2001-first-answer/index.wxml","apps/miniprogram/pages/initial-statement/index.ts","apps/miniprogram/pages/initial-statement/index.wxml","apps/miniprogram/pages/initial-statement/screen.ts","apps/miniprogram/pages/parent-data-rights/own-message-deletion.ts","apps/miniprogram/pages/understanding-goal/index.ts","apps/miniprogram/pages/understanding-goal/index.wxml","tests/a2001-first-answer/answer.test.mjs","tests/initial-statement/statement.test.mjs","tests/fe-006/first-goal.test.mjs"],"operations":["POST /api/v1/auth/wechat","POST /api/v1/auth/logout","GET /api/v1/me","GET /api/v1/families/current","GET /api/v1/service-entry","GET /api/v1/cases","GET /api/v1/cases/{id}","GET /api/v1/cases/{id}/return-summary","GET /api/v1/cases/{id}/scene/nodes/{nodeCode}","POST /api/v1/cases/{id}/messages","GET /api/v1/cases/{id}/messages/initial-statement-receipt","GET /api/v1/cases/{id}/problem-formulations/current","GET /api/v1/cases/{id}/goals/current","POST /api/v1/cases/{id}/goals","POST /api/v1/data-requests"],"gaps":[]}
 
 ## Verification Plan
 
@@ -49,6 +78,10 @@ Mode B 与撤回共用已经登记的 guardian-consent 组件、已校验告知�
 
 使用锁定 Node/Bun 运行本组定向、verify-all 和认证远端治理。独立 Audit 2 与目标渠道验收绑定最终实施候选。
 
+本次使用四个任务的定向路径。合成 HTTPS 与微信开发者工具核同一成人退出再登录的三路。使用真实 HTTP 和隔离 PostgreSQL 核三种持久来源精确申请、受理幂等、零原资料写入及撤权。目标环境验收使用获准部署与账号，正式生成合同、真实设备和发布结论各有证据。
+
 ## STOP Conditions
 
 实际受众、具体业务权限或精确数据不足时只停对应动作，保留其他可用读取。正式实现按冻结复核、已有 Owner 开发授权和生效 Ownership。获准部署、微信与视觉按各自验收。
+
+前端正式顺序为 FE-001 同源合同和传输同步，FE-015 按本批已有 Owner 授权核准冻结五件及有限所有权，独立 Audit 1 通过后再消费隔离候选的 24 项应用及测试差额。五件可以先审核准确范围。同源同步和机器门禁通过前，候选仍属预接。应用实现完成后依原规则核精确候选及独立 Audit 2。
