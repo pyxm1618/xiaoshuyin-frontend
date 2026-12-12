@@ -4,6 +4,7 @@
     "active-child-reentry": "/pages/participation/active-reentry",
     "plan-followups": "/pages/plan-followups/index",
     "parent-data-rights": "/pages/parent-data-rights/index",
+    "own-request-receipts": "/pages/parent-data-rights/receipts",
     "case-closure": "/pages/case-closure/index",
     "family-referrals": "/pages/family-referrals/index",
     "first-problem": "/pages/first-problem/index",

@@ -1,9 +1,11 @@
-import { rememberFreshInitialStatement } from './fresh-statement';
+import { forgetFreshInitialStatement, rememberFreshInitialStatement } from './fresh-statement';
 import type { AuthorisedReadContext, CaseLocator } from '../family-entry/journey';
 import { createJourney } from '../family-entry/journey';
 import type { Transport, TransportSignal } from '../../transport/index';
 import { createRequestOwner } from '../../transport/lifecycle';
 import type { createReceiptMemory } from './receipt-memory';
+import { createOwnMessageDeletion } from '../parent-data-rights/own-message-deletion';
+import type { OwnMessageDeletionView } from '../parent-data-rights/own-message-deletion';
 
 export type InitialStatementContext = AuthorisedReadContext;
 export type CheckWriteAdmission = (
@@ -13,9 +15,9 @@ export type CheckWriteAdmission = (
 ) => Promise<boolean>;
 
 export type StatementView =
-  | { kind: 'hidden' | 'submitting' | 'checking' | 'unconfirmed' | 'conflict' | 'unavailable' | 'already-recorded' }
+  | { kind: 'hidden' | 'submitting' | 'checking' | 'unconfirmed' | 'conflict' | 'unavailable' | 'already-recorded' | 'session-unavailable' }
   | { kind: 'draft'; ready: boolean }
-  | { kind: 'recorded'; recordedAt: string };
+  | { kind: 'recorded'; recordedAt: string; deletion?: OwnMessageDeletionView; canCheckOwnReceipt?: true };
 
 const messagePath = '/api/v1/cases/{id}/messages';
 const knownRecordedCases = new WeakMap<InitialStatementContext, Set<string>>();
@@ -29,6 +31,7 @@ export function createInitialStatementScreen(
   receipts: ReturnType<typeof createReceiptMemory>,
   render: (view: StatementView) => void,
   createKey: () => Promise<string | undefined>,
+  allowOwnRecordDeletion = false,
 ) {
   const { readAuthorisedCurrent } = createJourney(transport);
   const owner = createRequestOwner();
@@ -43,6 +46,14 @@ export function createInitialStatementScreen(
   let opened = false;
   let busy = false;
   let editing = false;
+  let recordedAt: string | undefined;
+  const deletion = createOwnMessageDeletion(transport, context, view => {
+    if (recordedAt) show({ kind: 'recorded', recordedAt, ...(view ? { deletion: view } : {}) });
+  }, createKey, () => {
+    receipts.forget();
+    forgetFreshInitialStatement(context);
+    clear('session-unavailable');
+  });
 
   function show(view: StatementView): void {
     if (owner.active) render(view);
@@ -64,7 +75,7 @@ export function createInitialStatementScreen(
       return;
     }
     if (receipts.read(context, locator.caseId)) {
-      await checkReceipt();
+      await checkReceipt(false);
       return;
     }
     if (!await writeAllowed()) return;
@@ -104,7 +115,7 @@ export function createInitialStatementScreen(
     try {
       if (receipts.read(context, locator.caseId)) {
         busy = false;
-        await checkReceipt();
+        await checkReceipt(false);
         return;
       }
       const key = await createKey();
@@ -117,7 +128,7 @@ export function createInitialStatementScreen(
       // by GET with this same key. A null receipt does not authorize a new POST.
       if (!receipts.record(context, locator.caseId, key, locator.version)) {
         busy = false;
-        await checkReceipt();
+        await checkReceipt(false);
         return;
       }
       if (!owner.active) return;
@@ -137,7 +148,9 @@ export function createInitialStatementScreen(
           receipts.rememberStatementId(context, locator.caseId, key, response.data.id);
           rememberFreshInitialStatement(context, words);
         }
-        show({ kind: 'recorded', recordedAt: response.data.recordedAt });
+        recordedAt = response.data.recordedAt;
+        if (!allowOwnRecordDeletion || response.status !== 201 || !owner.active
+          || !deletion.offer({ caseId: locator.caseId, messageId: response.data.id })) show({ kind: 'recorded', recordedAt });
       } else if (response.kind === 'http' && response.status === 409
         && response.error.code === 'INITIAL_STATEMENT_ALREADY_RECORDED') {
         const cases = knownRecordedCases.get(context) ?? new Set<string>();
@@ -163,7 +176,7 @@ export function createInitialStatementScreen(
       ? { kind: 'already-recorded' } : { kind: 'unavailable' });
   }
 
-  async function checkReceipt(): Promise<void> {
+  async function checkReceipt(explicit = true): Promise<void> {
     if (busy || !owner.active || context.readOnly) return;
     busy = true;
     try {
@@ -185,9 +198,12 @@ export function createInitialStatementScreen(
         header: { 'Idempotency-Key': key },
       });
       if (!owner.active || receipts.read(context, locator.caseId) !== key) return;
-      if (response.kind === 'data' && response.data.receipt?.caseId === locator.caseId) {
+      if (response.kind === 'data' && response.status === 200 && response.data.receipt?.caseId === locator.caseId) {
         receipts.rememberStatementId(context, locator.caseId, key, response.data.receipt.id);
-        show({ kind: 'recorded', recordedAt: response.data.receipt.recordedAt });
+        recordedAt = response.data.receipt.recordedAt;
+        if (!allowOwnRecordDeletion || !explicit || !deletion.offer({ caseId: locator.caseId, messageId: response.data.receipt.id })) {
+          show({ kind: 'recorded', recordedAt, ...(allowOwnRecordDeletion && !explicit ? { canCheckOwnReceipt: true } : {}) });
+        }
       } else if (response.kind === 'http' && response.status < 500) {
         if ([401, 403, 404].includes(response.status)) receipts.forget();
         show({ kind: 'unavailable' });
@@ -199,12 +215,15 @@ export function createInitialStatementScreen(
     }
   }
 
-  function clear(): void {
+  function clear(next: 'hidden' | 'session-unavailable' = 'hidden'): void {
     draft = '';
     purpose = '';
     owner.cancel();
-    render({ kind: 'hidden' });
+    deletion.clear();
+    recordedAt = undefined;
+    render({ kind: next });
   }
 
-  return { open, edit, editPurpose, submit, checkReceipt, clear };
+  return { open, edit, editPurpose, submit, checkReceipt, clear,
+    chooseDeletion: deletion.choose, cancelDeletion: deletion.cancel, submitDeletion: deletion.submit };
 }

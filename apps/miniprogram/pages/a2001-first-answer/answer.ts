@@ -4,6 +4,8 @@ import type { RequestOwner } from '../../transport/lifecycle';
 import type { Transport, TransportSignal } from '../../transport/index';
 import { createJourney } from '../family-entry/journey';
 import type { AuthorisedReadContext, CaseLocator } from '../family-entry/journey';
+import { createOwnMessageDeletion } from '../parent-data-rights/own-message-deletion';
+import type { OwnMessageDeletionView } from '../parent-data-rights/own-message-deletion';
 
 type DialogueRequest = Extract<components['schemas']['CreateCaseMessageRequest'], { mode: 'DIALOGUE' }>;
 type Prompt = {
@@ -16,7 +18,8 @@ type Prompt = {
 };
 type Attempt = { content: string; challenge: string; key: string };
 export type AnswerView =
-  | { kind: 'hidden' | 'loading' | 'blocked' | 'recorded' }
+  | { kind: 'hidden' | 'loading' | 'blocked' | 'session-unavailable' }
+  | { kind: 'recorded'; deletion?: OwnMessageDeletionView['status']; submittedAt?: string }
   | { kind: 'answer'; body: string; question: string; option: string; draft: string; review: boolean;
       status: 'ready' | 'submitting' | 'unconfirmed' | 'retry-key' | 'unavailable' };
 
@@ -34,6 +37,14 @@ export function createFirstAnswerScreen(
   let draft = '';
   let review = false;
   let writing = false;
+  const deletion = createOwnMessageDeletion(transport, context, view => {
+    if (!owner?.active) return;
+    if (!view) {
+      clear();
+      return;
+    }
+    render({ kind: 'recorded', deletion: view.status, ...(view.submittedAt ? { submittedAt: view.submittedAt } : {}) });
+  }, createKey, () => clear('session-unavailable'));
 
   async function readPrompt(signal: TransportSignal, afterConflict: boolean): Promise<Prompt | undefined> {
     const current = await journey.readAuthorisedCurrent(context, signal);
@@ -78,14 +89,19 @@ export function createFirstAnswerScreen(
     }
   }
 
-  function clear(next: 'hidden' | 'blocked' | 'recorded' = 'hidden'): void {
-    owner?.cancel();
-    owner = undefined;
+  function resetAnswer(): void {
     prompt = undefined;
     pending = undefined;
     draft = '';
     review = false;
     writing = false;
+  }
+
+  function clear(next: 'hidden' | 'blocked' | 'recorded' | 'session-unavailable' = 'hidden'): void {
+    owner?.cancel();
+    owner = undefined;
+    resetAnswer();
+    deletion.clear();
     render({ kind: next });
   }
 
@@ -156,7 +172,8 @@ export function createFirstAnswerScreen(
     if (!submission.active) return;
     writing = false;
     if (result.kind === 'data' && result.status === 201 && 'persisted' in result.data && result.data.persisted) {
-      clear('recorded');
+      resetAnswer();
+      if (!deletion.offer({ caseId: locator.caseId, messageId: result.data.message_id })) clear('recorded');
     } else if (result.kind === 'http' && result.status === 409) {
       writing = true;
       await reloadAfterConflict(current, submission);
@@ -167,5 +184,6 @@ export function createFirstAnswerScreen(
     }
   }
 
-  return { open, chooseOption, setDraft, submit, clear };
+  return { open, chooseOption, setDraft, submit, clear,
+    chooseDeletion: deletion.choose, cancelDeletion: deletion.cancel, submitDeletion: deletion.submit };
 }

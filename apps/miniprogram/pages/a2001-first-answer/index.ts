@@ -22,6 +22,9 @@ Component({
     },
     chooseAnswerOption(): void { screens.get(this)?.chooseOption(); },
     submitAnswer(): void { void screens.get(this)?.submit(); },
+    chooseDeletion(): void { screens.get(this)?.chooseDeletion(); },
+    cancelDeletion(): void { screens.get(this)?.cancelDeletion(); },
+    submitDeletion(): void { void screens.get(this)?.submitDeletion(); },
     closeAnswer(): void { this.clear(); },
     clear(): void {
       screens.get(this)?.clear();

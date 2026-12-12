@@ -1,10 +1,31 @@
 {
   "repository": "pyxm1618/xiaoshuyin-frontend",
-  "feature": "013-fe-digital-use-independent-review",
+  "feature": "015-fe-data-rights",
   "kind": "implementation",
   "files": {
-    "apps/miniprogram/pages/action-feedback/plan.ts": "4a8f01a2ee2c6b54442a7bcc3ba121e93621287357c9362f1c14174936f4e491",
-    "apps/miniprogram/pages/action-feedback/voluntary-review.ts": "ef87ace4514c366f0a2353cfb66382e331cd0fa26154a10a53373b212b27184e",
-    "tests/action-feedback/plan-review.test.mjs": "4e05bbeaea214262baee0279a26d0ce1d181e3aac81c378a39ad9316f56bbc9a"
+    "apps/miniprogram/pages/a2001-first-answer/answer.ts": "0c972bcb4f7acf86b05b095aecf278a763e123f7b932f423de02f4fbb536d934",
+    "apps/miniprogram/pages/a2001-first-answer/index.ts": "56073cc89ebd2766fe188a4aa54a708ebd3333e36b639e97cc8b8e23354304cc",
+    "apps/miniprogram/pages/a2001-first-answer/index.wxml": "fc4dd25a1f815a13980c667faa97bc76b8cc61d0ab72a098b190c6cf9ff65720",
+    "apps/miniprogram/pages/family-entry/index.json": "ace8b3ba759bf38f1c36bf3517374522b56a5eea21d83a960766549f72456a3f",
+    "apps/miniprogram/pages/family-entry/index.ts": "febeca129207852fbcea2f6fbc2609fe584fbf8f1a10e7abcce652a26eb9ea04",
+    "apps/miniprogram/pages/family-entry/index.wxml": "ba8f5577146155d3965244121ed066e0541a08a6cdf5c628dcae9f2a1a971440",
+    "apps/miniprogram/pages/family-entry/session.ts": "dba156bddd2b7ebd617fdb7a9ea7925a6bdee132d22a1319391dc317ba9e2b4f",
+    "apps/miniprogram/pages/initial-statement/index.ts": "8ae1faa6518078c03984084020c2b3e9dbadcb9af96e0320087c3d6998d83ee2",
+    "apps/miniprogram/pages/initial-statement/index.wxml": "db94d2670d346ff1eda71ba574cc86e2e798545ea44c4a0402f4f9d3d6927208",
+    "apps/miniprogram/pages/initial-statement/screen.ts": "0728ffcb0e5bfd22a2aba6d24fee9919f4e94a42c4335f622b113da3dd084782",
+    "apps/miniprogram/pages/parent-data-rights/index.json": "dc7759a09686a61bdcbf179b053b14a9f621cb3acdec37643848badd0c1f1dad",
+    "apps/miniprogram/pages/parent-data-rights/index.ts": "57c7dfe0828c7c242e7fcb6c27805e159df09a4a168c8ea0700a0d79563ba266",
+    "apps/miniprogram/pages/parent-data-rights/index.wxml": "cc520e18973f3db1177cd5149ebd6d1f69f88ecffc825ae62fac65874b960d3f",
+    "apps/miniprogram/pages/parent-data-rights/own-message-deletion.ts": "23ef9194b544464fc510ccab294be81348d50dc119248296698f6154eae00a01",
+    "apps/miniprogram/pages/parent-data-rights/receipt-reader.ts": "95f50d047d3a934a8c9114cc286ec78a37e881a93fa5f4d09514262cb7d820b7",
+    "apps/miniprogram/pages/parent-data-rights/receipts.json": "e7b657f5a4b032a68e9e084639b3a5564ce552896d269c3f8c4463bf7a7fa3b5",
+    "apps/miniprogram/pages/parent-data-rights/receipts.ts": "e692d00d9543f05ac30b795770a9178d66f024dacbd2f8e8488bf77f53c6ef23",
+    "apps/miniprogram/pages/parent-data-rights/receipts.wxml": "87d4cd0b9f270c260bd528a5b099db196a0c7b993b2041fb3d6ca27344f7f83c",
+    "apps/miniprogram/pages/understanding-goal/index.ts": "a20d49c7dd65977c9a8168abc8ff07f5f924ea7a68f6950d0233bca3329e1949",
+    "apps/miniprogram/pages/understanding-goal/index.wxml": "2814be24917e1cea4452a866b7c9640f53deafe47731499e5f8e785e172698c3",
+    "tests/a2001-first-answer/answer.test.mjs": "b4b99b08619d4c34fb9e5b1cad978f0e51576ef9ee88ba813997e11cafa3e914",
+    "tests/fe-006/first-goal.test.mjs": "20b7837947cc5460274da4718683491809ecab1e11e352b6a20d6e5d6b12386b",
+    "tests/initial-statement/statement.test.mjs": "03ddcc5ec577b474c684f1066275b312126b04470bd0d537c56376f75e831455",
+    "tests/parent-data-rights/receipts.test.mjs": "0faaae83f25a548229480044187000cdfe12aea7140f93de92b9698950d26ada"
   }
 }

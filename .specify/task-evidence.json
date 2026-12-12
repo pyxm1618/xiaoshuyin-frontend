@@ -1,15 +1,53 @@
 {
   "repository": "pyxm1618/xiaoshuyin-frontend",
-  "feature": "013-fe-digital-use-independent-review",
-  "base": "f8db17da023ae124dc5f8e541cf71d553f4c384d",
-  "binding": "a86e4bfcb9a61fe59c514231633d177e34877ccdc45489ee622c3b5508c738f5",
+  "feature": "015-fe-data-rights",
+  "base": "74853f9d74ce0cb03cfb79d57dfc013319266a29",
+  "binding": "6e3011f23e4514350c2e55f39838f1e5b7797eeedc6d62677ab1f04cf8f8bc1f",
   "tasks": {
-    "T105": {
-      "taskDigest": "5901b4cf86e8c7cc066e440e2bcd17ea54098a996e3edb299741e94560bc71c3",
+    "T104": {
+      "taskDigest": "6d9ceedc24f85d7820e39d20cd1293ec7ac30812239eaad9ccdd0593eb7be207",
       "files": [
-        "apps/miniprogram/pages/action-feedback/plan.ts",
-        "apps/miniprogram/pages/action-feedback/voluntary-review.ts",
-        "tests/action-feedback/plan-review.test.mjs"
+        "apps/miniprogram/pages/a2001-first-answer/answer.ts",
+        "apps/miniprogram/pages/a2001-first-answer/index.ts",
+        "apps/miniprogram/pages/a2001-first-answer/index.wxml",
+        "apps/miniprogram/pages/parent-data-rights/own-message-deletion.ts",
+        "tests/a2001-first-answer/answer.test.mjs"
+      ]
+    },
+    "T105": {
+      "taskDigest": "1c5b65e73358b0dd500addc3f02a5c289d981d54b0bb8ccf2e847c59b9ee7629",
+      "files": [
+        "apps/miniprogram/pages/family-entry/index.json",
+        "apps/miniprogram/pages/family-entry/index.ts",
+        "apps/miniprogram/pages/family-entry/index.wxml",
+        "apps/miniprogram/pages/family-entry/session.ts",
+        "apps/miniprogram/pages/parent-data-rights/index.json",
+        "apps/miniprogram/pages/parent-data-rights/index.ts",
+        "apps/miniprogram/pages/parent-data-rights/index.wxml",
+        "apps/miniprogram/pages/parent-data-rights/receipt-reader.ts",
+        "apps/miniprogram/pages/parent-data-rights/receipts.json",
+        "apps/miniprogram/pages/parent-data-rights/receipts.ts",
+        "apps/miniprogram/pages/parent-data-rights/receipts.wxml",
+        "tests/parent-data-rights/receipts.test.mjs"
+      ]
+    },
+    "T106": {
+      "taskDigest": "b3f5442bf92ba3cb820241db328d1aa4e13db533c927c3dcc245866080c63133",
+      "files": [
+        "apps/miniprogram/pages/initial-statement/index.ts",
+        "apps/miniprogram/pages/initial-statement/index.wxml",
+        "apps/miniprogram/pages/initial-statement/screen.ts",
+        "apps/miniprogram/pages/parent-data-rights/own-message-deletion.ts",
+        "tests/initial-statement/statement.test.mjs"
+      ]
+    },
+    "T107": {
+      "taskDigest": "07931e008d791fc1f4d06ec2e8ad1826914a03044dddd9c7c25db8c9a47bdd93",
+      "files": [
+        "apps/miniprogram/pages/parent-data-rights/own-message-deletion.ts",
+        "apps/miniprogram/pages/understanding-goal/index.ts",
+        "apps/miniprogram/pages/understanding-goal/index.wxml",
+        "tests/fe-006/first-goal.test.mjs"
       ]
     }
   }

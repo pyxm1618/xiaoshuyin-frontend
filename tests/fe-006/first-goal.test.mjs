@@ -9,6 +9,9 @@ const formulationId = 'f0000000-0000-4000-8000-000000000005';
 const messageId = 'f0000000-0000-4000-8000-000000000006';
 const goalId = 'f0000000-0000-4000-8000-000000000007';
 const previous = { type: 'PACKAGE', key: 'DIGITAL_USE', version: 'v1' };
+const deletionPath = '/api/v1/data-requests';
+const deletionReceipt = { id: 'f0000000-0000-4000-8000-000000000009', type: 'DELETE', scopeKind: 'OWN_DIALOGUE_MESSAGE',
+  submittedAt: date, statusAtSubmission: 'PENDING' };
 const observation = '这周一到周三，睡前关屏以后我们有两次争执。';
 const binding = { state: 'AVAILABLE', formulationId, formulationVersion: 3 };
 const evidence = { type: 'DIALOGUE_MESSAGE', id: messageId };
@@ -21,6 +24,7 @@ function server(options = {}) {
   let goal = { state: 'ABSENT' };
   let message;
   let goalWrite;
+  let deletionWrite;
   let loseReadback = options.loseReadback;
   const transport = createTransport({ baseUrl: 'https://fixture.invalid', platform: { request(request) {
     const path = new URL(request.url).pathname;
@@ -38,8 +42,10 @@ function server(options = {}) {
         }), header: { 'content-type': 'application/json' } }));
       return { abort() {} };
     }
-    if (path === '/api/v1/me') reply = [200, { account: { id: accountId, status: 'ACTIVE', createdAt: date },
-      person: { id: personId, createdAt: date, profile: { ageBand: 'ADULT', minorMode: false, verifiedSource: 'SELF_STATEMENT' } } }];
+    if (path === '/api/v1/me') reply = options.expired
+      ? [401, { code: 'UNAUTHENTICATED', message: 'synthetic expiry' }]
+      : [200, { account: { id: options.otherAccount ?? accountId, status: 'ACTIVE', createdAt: date },
+        person: { id: personId, createdAt: date, profile: { ageBand: 'ADULT', minorMode: false, verifiedSource: 'SELF_STATEMENT' } } }];
     else if (path === '/api/v1/families/current') reply = [200, { id: familyId, createdAt: date, isManager: !options.noManager }];
     else if (path === '/api/v1/cases') {
       if (options.changedVersion) {
@@ -72,6 +78,14 @@ function server(options = {}) {
       } else {
         expect({ key, body }).toEqual(message);
         reply = [201, { id: messageId, caseId, recordedAt: date }];
+      }
+    } else if (path === deletionPath) {
+      if (deletionWrite) {
+        expect({ key, body }).toEqual(deletionWrite);
+        reply = [200, deletionReceipt];
+      } else {
+        deletionWrite = { key, body };
+        if (!options.deletionReceiptLost) reply = [201, deletionReceipt];
       }
     } else if (body.operation === 'SAVE') {
       if (options.saveConflict) {
@@ -132,7 +146,8 @@ it('records the caregiver’s current observation, saves a distinct first versio
   await panel.submitFirstGoal();
   expect(writes()).toEqual([]);
   await panel.submitBaseline();
-  expect(panel.data.baseline).toEqual({ content: observation, status: 'recorded', recordedAt: date });
+  expect(panel.data.baseline).toEqual({ content: observation, status: 'recorded', recordedAt: date,
+    deletion: { status: 'available' } });
   expect(writes().map(call => call.body)).toEqual([{ content: observation }]);
   await panel.submitBaseline();
   await panel.submitFirstGoal();
@@ -264,7 +279,9 @@ it.each([
   options.preflightFailure = { endpoint, kind };
   await panel.submitFirstGoal();
   expect(panel.data.draft).toEqual(draft);
-  expect(panel.data.baseline).toEqual(baseline);
+  const { deletion, ...recorded } = baseline;
+  expect(deletion).toEqual({ status: 'available' });
+  expect(panel.data.baseline).toEqual(recorded);
   expect(panel.data.firstSavePending).toBe(true);
   expect(panel.data.notice).toContain('目标尚未提交');
   expect(writes().map(call => call.path)).toEqual([casePath + '/messages']);
@@ -296,3 +313,97 @@ it.each([{ noManager: true }, { otherCase: 'f0000000-0000-4000-8000-000000000010
     else expect(panel.data.notice).not.toContain('情况已记录');
   },
 );
+
+it.each([false, true])('uses only the observation receipt and a separate key for an explicitly requested deletion, lost receipt %s', async deletionReceiptLost => {
+  const { panel, writes } = await nativePanel({ deletionReceiptLost });
+  await panel.submitBaselineDeletion();
+  expect(writes()).toEqual([]);
+  await panel.submitBaseline();
+  expect(panel.data.baseline.deletion).toEqual({ status: 'available' });
+  expect(JSON.stringify(panel.data.baseline)).not.toContain(messageId);
+  panel.chooseBaselineDeletion();
+  panel.cancelBaselineDeletion();
+  await panel.submitBaselineDeletion();
+  expect(writes()).toHaveLength(1);
+  panel.chooseBaselineDeletion();
+  await panel.submitBaselineDeletion();
+  expect(writes()[1]).toMatchObject({ path: deletionPath, key: '02'.repeat(16), ifMatch: undefined,
+    body: { type: 'DELETE', scope: { kind: 'OWN_DIALOGUE_MESSAGE', caseId, messageId } } });
+  if (deletionReceiptLost) {
+    expect(panel.data.baseline.deletion).toEqual({ status: 'unknown' });
+    await panel.submitBaselineDeletion();
+    expect(writes()[2]).toEqual(writes()[1]);
+  }
+  expect(panel.data.baseline.deletion).toEqual({ status: 'received', submittedAt: date });
+  await panel.submitFirstGoal();
+  expect(writes().at(-1)).toMatchObject({ path: casePath + '/goals', key: '03'.repeat(16),
+    body: { operation: 'SAVE', baselineRefs: [evidence] } });
+  expect(panel.data.baseline.deletion).toBeUndefined();
+  panel.openDraft();
+  panel.chooseBaselineDeletion();
+  await panel.submitBaselineDeletion();
+  expect(writes().filter(call => call.path === deletionPath)).toHaveLength(deletionReceiptLost ? 2 : 1);
+});
+
+it.each(['discard', 'leave', 'identity-change', 'case-change', 'save-preflight-failure'])(
+  'withdraws the locally offered deletion source on %s without another observation write', async event => {
+    const options = {};
+    const { panel, writes } = await nativePanel(options);
+    await panel.submitBaseline();
+    panel.chooseBaselineDeletion();
+    if (event === 'discard') panel.discardDraft();
+    if (event === 'leave') panel.clear();
+    if (event === 'identity-change') options.otherAccount = goalId;
+    if (event === 'case-change') options.otherCase = goalId;
+    if (event === 'save-preflight-failure') {
+      options.preflightFailure = { endpoint: '/goals/current', kind: '500' };
+      await panel.submitFirstGoal();
+      expect(panel.data.firstSavePending).toBe(true);
+      expect(panel.data.baseline).toMatchObject({ status: 'recorded', content: observation });
+    }
+    await panel.submitBaselineDeletion();
+    expect(writes().map(call => call.path)).toEqual([casePath + '/messages']);
+    expect(panel.data.baseline.deletion).toBeUndefined();
+  },
+);
+
+it('keeps the deletion action absent when the observation has not been confirmed by its own 201', async () => {
+  const { panel, writes } = await nativePanel({ messageLost: true });
+  await panel.submitBaseline();
+  expect(panel.data.baseline.status).toBe('unknown');
+  expect(panel.data.baseline.deletion).toBeUndefined();
+  panel.chooseBaselineDeletion();
+  await panel.submitBaselineDeletion();
+  expect(writes().map(call => call.path)).toEqual([casePath + '/messages']);
+});
+
+it('clears the observation, draft and previous actions after the active-session read returns 401', async () => {
+  const options = {};
+  const { panel, writes } = await nativePanel(options);
+  await panel.submitBaseline();
+  panel.chooseBaselineDeletion();
+  options.expired = true;
+  await panel.submitBaselineDeletion();
+  expect(panel.data.view).toEqual({ kind: 'session-unavailable' });
+  expect(panel.data.baseline).toEqual({ content: '', status: 'editing' });
+  expect(panel.data.draft).toBeNull();
+  expect(panel.data.firstSavePending).toBe(false);
+  await panel.submitBaselineDeletion();
+  await panel.submitFirstGoal();
+  expect(writes().map(call => call.path)).toEqual([casePath + '/messages']);
+});
+
+it('preserves the six goal fields and the observation when the application identity read has a temporary failure', async () => {
+  const options = {};
+  const { panel, writes } = await nativePanel(options);
+  await panel.submitBaseline();
+  const draft = structuredClone(panel.data.draft);
+  panel.chooseBaselineDeletion();
+  options.preflightFailure = { endpoint: '/api/v1/me', kind: '500' };
+  await panel.submitBaselineDeletion();
+  expect(panel.data.baseline).toMatchObject({ content: observation, status: 'recorded', deletion: { status: 'confirm' } });
+  expect(panel.data.draft).toEqual(draft);
+  expect(writes().map(call => call.path)).toEqual([casePath + '/messages']);
+  await panel.submitBaselineDeletion();
+  expect(panel.data.baseline.deletion.status).toBe('received');
+});

@@ -16,9 +16,27 @@
   </block>
   <view wx:elif="{{view.kind === 'submitting'}}" class="statement-copy">正在提交你写下的内容。</view>
   <view wx:elif="{{view.kind === 'checking'}}" class="statement-copy">正在核对这次提交的回执。</view>
+  <view wx:elif="{{view.kind === 'session-unavailable'}}" class="statement-copy" role="status">当前会话或权限已失效，请重新登录后查看。</view>
   <block wx:elif="{{view.kind === 'recorded'}}">
     <view class="statement-title">已收到你写下的内容</view>
     <view class="statement-copy">记录于 {{timeLabel}}</view>
+    <button wx:if="{{view.canCheckOwnReceipt}}" bindtap="checkStatement">核对这次提交的回执</button>
+    <button wx:if="{{view.deletion.status === 'available'}}" bindtap="chooseDeletion">这条记录的资料权利</button>
+    <block wx:if="{{view.deletion.status === 'confirm'}}">
+      <view>申请删除你刚提交的这条最初描述。提交后会等待核对范围。</view>
+      <button bindtap="submitDeletion">确认提交删除申请</button>
+      <button bindtap="cancelDeletion">取消</button>
+    </block>
+    <view wx:if="{{view.deletion.status === 'submitting'}}" role="status">正在核对并提交申请。</view>
+    <block wx:if="{{view.deletion.status === 'unknown'}}">
+      <view>暂时无法确认是否收到申请。</view>
+      <button bindtap="submitDeletion">重试核对这份申请</button>
+    </block>
+    <block wx:if="{{view.deletion.status === 'received'}}">
+      <view role="status">已收到，待核对范围。</view>
+      <view wx:if="{{view.deletion.submittedAt}}">申请提交时间 {{view.deletion.submittedAt}}</view>
+    </block>
+    <view wx:if="{{view.deletion.status === 'unavailable'}}" role="status">当前无法提交这条描述的删除申请。</view>
   </block>
   <view wx:elif="{{view.kind === 'already-recorded'}}" class="statement-copy">这件事已有最初描述的记录。请返回进展，查看当前可以做的下一步。</view>
   <block wx:elif="{{view.kind === 'unconfirmed' || view.kind === 'conflict'}}">

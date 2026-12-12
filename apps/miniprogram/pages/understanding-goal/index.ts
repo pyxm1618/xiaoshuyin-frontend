@@ -2,12 +2,14 @@ import type { Transport } from '../../transport/index';
 import type { RequestOwner } from '../../transport/lifecycle';
 import { createRequestOwner } from '../../transport/lifecycle';
 import type { CaseLocator, PresentedUnderstanding } from '../family-entry/journey';
+import { createOwnMessageDeletion } from '../parent-data-rights/own-message-deletion';
+import type { OwnMessageDeletionView } from '../parent-data-rights/own-message-deletion';
 import type { DraftFields, GoalView, UnderstandingGoalContext } from './goal';
 import { confirmDisplayedGoal, readUnderstandingGoal, saveRevisedGoal } from './goal';
 import { firstDraftFieldsValid, recordGoalBaseline, saveFirstGoal } from './first-goal';
 import type { BaselineReceipt, BaselineSubmission, FirstSaveSubmission } from './first-goal';
 
-type Panel = { kind: 'hidden' | 'ready' | 'loading' | 'submitting' | 'formulation-only' } | GoalView;
+type Panel = { kind: 'hidden' | 'ready' | 'loading' | 'submitting' | 'formulation-only' | 'session-unavailable' } | GoalView;
 type FormulationPanel = {
   load(transport: Transport, context: UnderstandingGoalContext, locator: CaseLocator, presented?: PresentedUnderstanding): Promise<void>;
   clear(): void;
@@ -24,6 +26,7 @@ type Binding = {
   baseline?: BaselineReceipt;
   pendingBaseline?: BaselineSubmission;
   pendingFirstSave?: FirstSaveSubmission;
+  baselineDeletion: ReturnType<typeof createOwnMessageDeletion>;
 };
 const bindings = new WeakMap<object, Binding>();
 
@@ -37,7 +40,7 @@ const draftFields = [
 ] as const;
 type DraftInput = { key: keyof DraftFields; label: string; value: string; locked: boolean };
 type DraftPanel = { stage: 'editing' | 'considering' | 'deferred'; revision: boolean; fields: DraftInput[] };
-type BaselineView = { content: string; status: 'editing' | 'recording' | 'recorded' | 'unknown'; recordedAt?: string };
+type BaselineView = { content: string; status: 'editing' | 'recording' | 'recorded' | 'unknown'; recordedAt?: string; deletion?: OwnMessageDeletionView };
 const emptyBaseline: BaselineView = { content: '', status: 'editing' };
 
 function collectDraft(fields: DraftInput[]): DraftFields | undefined {
@@ -71,7 +74,19 @@ Component({
   methods: {
     configure(transport: Transport, context: UnderstandingGoalContext, locator: CaseLocator): void {
       this.clear();
-      bindings.set(this, { transport, context, locator });
+      const binding: Binding = {
+        transport, context, locator,
+        baselineDeletion: createOwnMessageDeletion(transport, context, deletion => {
+          if (bindings.get(this) !== binding) return;
+          const { deletion: previous, ...baseline } = this.data.baseline;
+          if (deletion || previous) this.setData({ baseline: deletion ? { ...baseline, deletion } : baseline });
+        }, createConfirmationKey, () => {
+          if (bindings.get(this) !== binding) return;
+          this.clear();
+          this.setData({ view: { kind: 'session-unavailable' } });
+        }),
+      };
+      bindings.set(this, binding);
       this.setData({ view: { kind: 'ready' } });
     },
     async loadPresentedUnderstanding(presented: PresentedUnderstanding): Promise<void> {
@@ -98,6 +113,7 @@ Component({
       delete binding.baseline;
       delete binding.pendingBaseline;
       delete binding.pendingFirstSave;
+      binding.baselineDeletion.clear();
       this.setData({ view: { kind: 'loading' }, reviewing: false, notice: '', draft: null,
         baseline: emptyBaseline, firstSavePending: false });
       const snapshot = await readUnderstandingGoal(binding.transport, binding.context, binding.locator, owner.signal, true);
@@ -154,6 +170,7 @@ Component({
       if (!binding || binding.submitting || binding.pendingBaseline || binding.pendingFirstSave) return;
       const recorded = Boolean(binding.baseline);
       delete binding.baseline;
+      binding.baselineDeletion.clear();
       this.setData({ draft: null, baseline: emptyBaseline,
         notice: recorded ? '目标草稿已放弃。你先前描述的情况已记录在原问题下。' : '' });
     },
@@ -191,6 +208,7 @@ Component({
         delete binding.pendingBaseline;
         this.setData({ baseline: { content: outcome.receipt.content, status: 'recorded', recordedAt: outcome.receipt.recordedAt },
           working: false, notice: '已记录你描述的当前情况。目标还没有保存。' });
+        binding.baselineDeletion.offer({ caseId: outcome.receipt.caseId, messageId: outcome.receipt.id });
         return;
       }
       if (outcome.kind === 'denied') {
@@ -208,6 +226,15 @@ Component({
       this.setData({ baseline: { content, status: 'editing' }, working: false,
         notice: '当前问题或依据已变化。请重新查看进展。' });
     },
+    chooseBaselineDeletion(): void {
+      if (this.data.draft?.stage === 'considering' && !this.data.working) bindings.get(this)?.baselineDeletion.choose();
+    },
+    cancelBaselineDeletion(): void {
+      bindings.get(this)?.baselineDeletion.cancel();
+    },
+    async submitBaselineDeletion(): Promise<void> {
+      if (this.data.draft?.stage === 'considering' && !this.data.working) await bindings.get(this)?.baselineDeletion.submit();
+    },
     async submitFirstGoal(): Promise<void> {
       const binding = bindings.get(this);
       const { draft } = this.data;
@@ -215,6 +242,7 @@ Component({
       const fields = collectDraft(draft.fields);
       if (!fields) return;
       binding.submitting = true;
+      binding.baselineDeletion.clear();
       binding.owner?.cancel();
       const owner = createRequestOwner();
       binding.owner = owner;
@@ -310,8 +338,10 @@ Component({
     },
     clear(): void {
       this.formulationPanel()?.clear();
-      bindings.get(this)?.owner?.cancel();
+      const binding = bindings.get(this);
       bindings.delete(this);
+      binding?.owner?.cancel();
+      binding?.baselineDeletion.clear();
       this.setData({ view: { kind: 'hidden' }, reviewing: false, notice: '', draft: null, baseline: emptyBaseline,
         firstSavePending: false, working: false });
     },

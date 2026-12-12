@@ -46,6 +46,7 @@ Component({
         transport, context, locator, checkWriteAdmission, receipts,
         view => this.setData({ view, timeLabel: view.kind === 'recorded' ? formatRecordedAt(view.recordedAt) : '' }),
         createKey,
+        true,
       );
       screens.set(this, screen);
       void screen.open();
@@ -66,6 +67,10 @@ Component({
     checkStatement(): void {
       void screens.get(this)?.checkReceipt();
     },
+
+    chooseDeletion(): void { screens.get(this)?.chooseDeletion(); },
+    cancelDeletion(): void { screens.get(this)?.cancelDeletion(); },
+    submitDeletion(): void { void screens.get(this)?.submitDeletion(); },
 
     forgetReceipt(): void {
       this.clear();

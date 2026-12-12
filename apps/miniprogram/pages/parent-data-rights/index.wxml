@@ -60,7 +60,8 @@
     <text class="rights-heading">资料权利</text>
     <button bindtap="openProfile">查看本人资料和适用的称呼更正</button>
     <button bindtap="openHistory">查看本人获准访问的过往问题</button>
-    <text>全量资料导出、删除申请和处理进度目前无法在此办理。</text>
+    <own-request-receipts id="own-request-receipts" bind:receiptready="configureReceipts"></own-request-receipts>
+    <text>全量资料导出及删除办理目前无法在此完成。</text>
     <text>资料删除需要另行提出并核验范围。关闭页面或结束一个问题会保留档案。</text>
   </block>
 
