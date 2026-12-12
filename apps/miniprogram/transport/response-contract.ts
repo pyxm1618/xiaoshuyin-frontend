@@ -159,6 +159,7 @@ function isJsonMediaType(headers?: Record<string, unknown>): boolean {
 }
 
 export const followupsPath = '/api/v1/cases/{id}/followups';
+export const mePath = '/api/v1/me';
 
 export function decodeResponse(
   path: string,
@@ -188,6 +189,11 @@ export function decodeResponse(
   if (path === followupsPath && method === 'get' && status === 200
     && requestUrl && /[?&]planVersionId=/.test(requestUrl)
     && (!isObject(payload) || !Object.prototype.hasOwnProperty.call(payload, 'items'))) return { kind: 'invalid' };
+  if (path === mePath && method === 'get') {
+    const receiptsRequested = /[?&]view=DATA_REQUEST_RECEIPTS(?:&|$)/.test(requestUrl ?? '');
+    if ((status === 200 && (!isObject(payload) || hasOwn(payload, 'dataRequestReceipts') !== receiptsRequested))
+      || (!receiptsRequested && (status === 403 || status === 422))) return { kind: 'invalid' };
+  }
   return status >= 200 && status < 300
     ? { kind: 'data', status, data: payload, error: undefined }
     : { kind: 'http', status, data: undefined, error: payload };

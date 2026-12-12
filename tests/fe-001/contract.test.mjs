@@ -152,9 +152,15 @@ describe('typed transport contract', () => {
     const operation = pathItem.get;
     expect(operation.operationId).toBe('getMe');
     expect(operation.requestBody).toBeUndefined();
-    expect(operation.parameters).toBeUndefined();
+    expect(operation.parameters).toEqual([
+      { name: 'view', in: 'query', required: false, schema: { type: 'string', const: 'DATA_REQUEST_RECEIPTS' } },
+      { name: 'cursor', in: 'query', required: false, schema: { type: 'string', minLength: 1, maxLength: 128 } },
+    ]);
     expect(operation.security).toEqual([{ bearerAuth: [] }]);
-    expect(operation.responses['200'].content['application/json'].schema.$ref).toBe('#/components/schemas/MeResponse');
+    expect(operation.responses['200'].content['application/json'].schema.anyOf).toEqual([
+      { $ref: '#/components/schemas/MeResponse' },
+      { $ref: '#/components/schemas/MeWithDataRequestReceiptsResponse' },
+    ]);
     expect(operation.responses['401'].content['application/json'].schema.$ref).toBe('#/components/schemas/Error');
   });
 });
@@ -441,7 +447,7 @@ describe('response status contract', () => {
   });
 
   test('a contract-undeclared error status is invalid, never a declared error', async () => {
-    const fake = platform([{ kind: 'success', status: 500, body: { code: 'INTERNAL', message: 'x' } }]);
+    const fake = platform([{ kind: 'success', status: 502, body: { code: 'INTERNAL', message: 'x' } }]);
     const transport = createTransport({ baseUrl: 'https://api.test.invalid', platform: fake });
     await expect(transport.request('/api/v1/me', 'get')).resolves.toEqual({ kind: 'invalid' });
   });
