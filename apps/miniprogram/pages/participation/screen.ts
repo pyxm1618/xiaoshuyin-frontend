@@ -17,7 +17,7 @@ export interface ParticipationEntry {
   session?: { accountId: string; personId: string; bearerToken: string };
   activeReentry?: {
     onSessionLost(): void;
-    verifyAgreementSelection(id: string): Promise<'current' | 'changed' | 'unknown'>;
+    verifyParticipationSelection(id: string, signal?: TransportSignal): Promise<'current' | 'changed' | 'unknown'>;
   };
 }
 
@@ -144,7 +144,7 @@ export function createParticipationScreen(
       kind: 'state',
       state: participation.record.state,
       actions: allowedDecisions(participation),
-      ...(!activeReentry && participation.record.state === 'ACTIVE' && participation.verifiedTeen
+      ...(participation.record.state === 'ACTIVE' && participation.verifiedTeen
         ? { canOpenPrivateReply: true } : {}),
       ...(participation.notice ? { notice: participation.notice } : {}),
     };
@@ -162,7 +162,7 @@ export function createParticipationScreen(
     try {
       const result = await load();
       own = result.participation;
-      if (result.view.kind !== 'unknown' && (own?.record.state !== 'ACTIVE' || !own.verifiedTeen)) {
+      if (activeReentry || (result.view.kind !== 'unknown' && (own?.record.state !== 'ACTIVE' || !own.verifiedTeen))) {
         pendingReply = undefined;
       }
       show(result.view);
@@ -174,7 +174,7 @@ export function createParticipationScreen(
   async function readScopedAgreement(previous: Participation) {
     if (!session) return undefined;
     if (activeReentry) {
-      const selection = await activeReentry.verifyAgreementSelection(previous.id);
+      const selection = await activeReentry.verifyParticipationSelection(previous.id);
       if (!owner.active || selection === 'changed') return undefined;
       if (selection === 'unknown') return 'unknown' as const;
     }
@@ -190,7 +190,7 @@ export function createParticipationScreen(
     if (current.record.caseId !== fresh.record.caseId || current.record.state !== 'ACTIVE'
       || !!fresh.verifiedTeen !== !!current.verifiedTeen) return undefined;
     if (activeReentry) {
-      const selection = await activeReentry.verifyAgreementSelection(current.record.id);
+      const selection = await activeReentry.verifyParticipationSelection(current.record.id);
       if (!owner.active || selection === 'changed') return undefined;
       if (selection === 'unknown') return 'unknown' as const;
     }
@@ -319,7 +319,7 @@ export function createParticipationScreen(
         return;
       }
       if (activeReentry) {
-        const selection = await activeReentry.verifyAgreementSelection(own.record.id);
+        const selection = await activeReentry.verifyParticipationSelection(own.record.id);
         if (!owner.active) return;
         if (selection === 'unknown') { showAgreementRecovery(); return; }
         if (selection !== 'current') { hideUnavailableAgreement(); return; }
@@ -422,12 +422,13 @@ export function createParticipationScreen(
     show({ kind: 'private-reply', reply: next });
   }
 
-  async function refreshReplyScope(previous: Participation): Promise<Participation | undefined> {
+  async function refreshReplyScope(previous: Participation, receiptRecorded = false): Promise<Participation | undefined> {
+    const unknownView = receiptRecorded ? 'receipt-check' : pendingReply ? 'retry' : 'unavailable';
     const fresh = await readOwn(previous.id, owner.signal);
     if (!owner.active) return undefined;
     if (fresh === 'unknown') {
       replyDraft = '';
-      showReply({ kind: pendingReply ? 'retry' : 'unavailable' });
+      showReply({ kind: unknownView });
       return undefined;
     }
     if (!fresh || fresh.record.caseId !== previous.caseId || fresh.record.state !== 'ACTIVE' || !fresh.verifiedTeen) {
@@ -437,13 +438,24 @@ export function createParticipationScreen(
       showReply({ kind: 'unavailable' });
       return undefined;
     }
+    if (activeReentry) {
+      const selection = await activeReentry.verifyParticipationSelection(fresh.record.id, owner.signal);
+      if (!owner.active) return undefined;
+      if (selection !== 'current') {
+        if (selection === 'changed') pendingReply = undefined;
+        replyDraft = '';
+        showReply({ kind: selection === 'unknown' ? unknownView : 'unavailable' });
+        return undefined;
+      }
+    }
     own = fresh;
     return fresh.record;
   }
 
   async function openPrivateReply(): Promise<void> {
     const previous = own?.record;
-    if (activeReentry || busy || requested || reply || !owner.active || !session || previous?.state !== 'ACTIVE'
+    if (busy || requested || reply || (activeReentry && (displayedAgreement || pendingAgreement))
+      || !owner.active || !session || previous?.state !== 'ACTIVE'
       || !own?.verifiedTeen) return;
     busy = true;
     showReply({ kind: 'checking' });
@@ -475,8 +487,6 @@ export function createParticipationScreen(
     busy = true;
     showReply({ kind: 'submitting' });
     try {
-      const fresh = await refreshReplyScope(previous);
-      if (!fresh || !owner.active) return;
       const key = pendingReply?.key ?? await newKey();
       if (!owner.active) return;
       if (!key || key.length < 8 || key.length > 128) {
@@ -484,20 +494,43 @@ export function createParticipationScreen(
         showReply({ kind: 'unavailable' });
         return;
       }
+      const fresh = await refreshReplyScope(previous);
+      if (!fresh || !owner.active) return;
       pendingReply = { content, key };
       replyDraft = '';
       const outcome = await recordPrivateReply(transport, fresh, session.bearerToken, content, key, owner.signal);
       if (!owner.active) return;
+      if (outcome === 'session-lost' && activeReentry) {
+        pendingReply = undefined;
+        activeReentry.onSessionLost();
+        return;
+      }
       if (outcome !== 'retry') pendingReply = undefined;
-      showReply({ kind: outcome });
+      if (activeReentry && !await refreshReplyScope(fresh, outcome === 'recorded')) return;
+      showReply({ kind: outcome === 'session-lost' ? 'unavailable' : outcome });
     } finally {
       busy = false;
     }
   }
 
-  function closePrivateReply(): void {
+  async function recheckPrivateReplyReceipt(): Promise<void> {
+    if (busy || !owner.active || reply?.kind !== 'receipt-check' || !own) return;
+    busy = true;
+    showReply({ kind: 'checking' });
+    try {
+      if (await refreshReplyScope(own.record, true)) showReply({ kind: 'recorded' });
+    } finally {
+      busy = false;
+    }
+  }
+
+  function closePrivateReply(returnToParticipation = refresh): void {
     if (busy || !reply) return;
-    void refresh();
+    if (activeReentry) {
+      pendingReply = undefined;
+      replyDraft = '';
+    }
+    void returnToParticipation();
   }
 
   function clear(): void {
@@ -519,5 +552,5 @@ export function createParticipationScreen(
 
   return { refresh, choose, confirm, openAgreement, closeAgreement, chooseAgreementSignature,
     cancelAgreementSignature, recheckAgreementSignature, cancelAgreementRetry, submitAgreementSignature, openPrivateReply,
-    startPrivateReply, editPrivateReply, submitPrivateReply, closePrivateReply, clear, leave };
+    startPrivateReply, editPrivateReply, submitPrivateReply, recheckPrivateReplyReceipt, closePrivateReply, clear, leave };
 }
