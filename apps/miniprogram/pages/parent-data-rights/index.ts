@@ -71,7 +71,7 @@ Component({
     openRights(): void { this.selectSection('rights'); },
     configureReceipts(): void {
       const binding = bindings.get(this);
-      if (!binding || this.data.section !== 'rights') return;
+      if (!binding || binding.context.readOnly || this.data.section !== 'rights') return;
       const panel = this.selectComponent('#own-request-receipts') as { configure(reads: ReceiptReads): void } | null;
       panel?.configure(createOwnReceiptReads(binding.transport, binding.context));
     },

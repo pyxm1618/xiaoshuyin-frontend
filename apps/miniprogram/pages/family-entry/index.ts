@@ -473,7 +473,8 @@ Page({
       // Cancel any confirmation before another result can replace the selected Case.
       if (!canCloseCase) this.connectedComponent<CaseClosureComponent>('#case-closure')?.clear();
       const canEstablishFamily = preFamily && entry.kind !== 'loading' && entry.kind !== 'unconfigured';
-      const canReadOwnReceipts = personalContext?.dataReceiptEntry && entry.kind !== 'loading' && entry.kind !== 'unconfigured';
+      const canReadOwnReceipts = personalContext?.dataReceiptEntry && !personalContext.readOnly
+        && entry.kind !== 'loading' && entry.kind !== 'unconfigured';
       const firstProblem = entry.kind === 'no-current' && !context?.readOnly ? context : undefined;
       if (!firstProblem) this.connectedComponent<FirstProblemComponent>('#first-problem')?.clear();
       if (!canEstablishFamily) this.connectedComponent<EstablishmentComponent>('#family-establishment')?.clear();
@@ -716,7 +717,8 @@ Page({
   configureOwnReceipts(): void {
     const context = this.connectedContext;
     const transport = this.connectedTransport;
-    if (!this.data.entry.canReadOwnReceipts || !transport || !context || context.familyId !== undefined || !context.dataReceiptEntry) return;
+    if (!this.data.entry.canReadOwnReceipts || !transport || !context || context.familyId !== undefined
+      || context.readOnly || !context.dataReceiptEntry) return;
     this.connectedComponent<OwnReceiptsComponent>('#own-request-receipts')?.configure(createOwnReceiptReads(transport, context));
   },
 
