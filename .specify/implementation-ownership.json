@@ -519,6 +519,21 @@
     "apps/miniprogram/pages/action-feedback/plan-review.ts": [
       "013-fe-digital-use-independent-review"
     ],
+    "apps/miniprogram/pages/action-feedback/review-wait-form.json": [
+      "013-fe-digital-use-independent-review"
+    ],
+    "apps/miniprogram/pages/action-feedback/review-wait-form.ts": [
+      "013-fe-digital-use-independent-review"
+    ],
+    "apps/miniprogram/pages/action-feedback/review-wait-form.wxml": [
+      "013-fe-digital-use-independent-review"
+    ],
+    "apps/miniprogram/pages/action-feedback/review-wait.ts": [
+      "013-fe-digital-use-independent-review"
+    ],
+    "tests/action-feedback/review-wait-form.test.mjs": [
+      "013-fe-digital-use-independent-review"
+    ],
     "tests/action-feedback/plan-review.test.mjs": [
       "013-fe-digital-use-independent-review"
     ],
