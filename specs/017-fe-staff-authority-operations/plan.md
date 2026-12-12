@@ -1,11 +1,11 @@
-# Plan — FE-017 本人权限只读
+# Plan — FE-017 本人分派与范围核对接手
 
-**状态**：本轮 [Spec](spec.md) 已由 Plan AI 1 冻结 FR-01 本人只读范围。五份工件及限域登记交独立 Audit 1。FR-02–04 保留原验收义务，完整 FE-017 正式验收 0/4。
+**状态**：FR-01 本人只读沿用原冻结。本批 [Spec](spec.md) 仅增本人有效 DATA_RIGHTS 个案分派内的 T005 接手登记，五份工件及限域登记交独立 Audit 1。FR-02–04 保留原验收义务，完整 FE-017 正式验收 0/4。
 
 ## Upstream Traceability
 
 - 规格父提交 `87bad37d91be36cb97a52005092acc2975df99e6`，原 Spec blob `e4161ac0ce019d4594ffcb8b26872c80cf08e714`。沿用 V1-C34、技术 Phase 5 / §§28.10、28A 和 C3。原 BUSINESS / CHANGED 仍适用。
-- 前端工程准入候选 `e8bd03b10d23ce2306ac42a291bf90efc1917466` 继承合同父 `f6500cc9489229e0eb95fbdc21cee6f03e9e9c2c`。后端发布提交 `6df6aaa0c7cf4de73a21a51e1f2fb219841d8e48`，JSON blob `06d2a48c39c52d7c5363448a4d5b54d8cc565e7f`，TypeScript blob `b10c697392dc6d4bf236b9feba00c28765b4a9e6`。本轮只消费 `getStaffMe`。 [正式合同](https://github.com/pyxm1618/xiaoshuyin/blob/6df6aaa0c7cf4de73a21a51e1f2fb219841d8e48/packages/generated/openapi.json)
+- 前端工程准入候选 `e8bd03b10d23ce2306ac42a291bf90efc1917466` 继承合同父 `f6500cc9489229e0eb95fbdc21cee6f03e9e9c2c`。后端发布提交 `6df6aaa0c7cf4de73a21a51e1f2fb219841d8e48`，JSON blob `06d2a48c39c52d7c5363448a4d5b54d8cc565e7f`，TypeScript blob `b10c697392dc6d4bf236b9feba00c28765b4a9e6`。原 FR-01 只消费 `getStaffMe`。 [正式合同](https://github.com/pyxm1618/xiaoshuyin/blob/6df6aaa0c7cf4de73a21a51e1f2fb219841d8e48/packages/generated/openapi.json)
 
 ## Constitution Check
 
@@ -21,7 +21,7 @@ T004 继承原隔离实现与两份验证入口的计划。正式接入复用运
 
 ### Paths
 
-本轮使用上述已发布快照中的 Staff 本人读取合同。浏览器通过同文档 Account 宿主使用当前受控会话。显示 capability、GLOBAL/CASE 与必要家庭及个案标识，assignment ID 仅作列表键，parentGrantId 不呈现。401 与运营保护层 403 分开。实际宿主、字段披露、失效及环境由运营与认证负责人确认。
+原 Staff 分派继续使用上述已发布快照，T005 另采用 #440 正式合同。浏览器通过同文档 Account 宿主使用当前受控会话。显示 capability、GLOBAL/CASE 与必要家庭及个案标识，assignment ID 仅作列表键，parentGrantId 不呈现。401 与运营保护层 403 分开。实际宿主、字段披露、失效及环境由运营与认证负责人确认。
 
 [ALLOW] apps/operations/tests/account-session-host.test.ts
 [ALLOW] apps/operations/tests/staff-session.test.ts

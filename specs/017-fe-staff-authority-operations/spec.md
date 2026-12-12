@@ -4,13 +4,13 @@
 **Kind**: BUSINESS
 **Business Semantics**: CHANGED
 **Phase**: Phase 5：长期资料、安全运营与权利
-**状态**：本轮 Plan AI 1 已冻结 FR-01 本人只读范围。
+**状态**：FR-01 本人只读沿用原冻结。本批只新增本人有效 DATA_RIGHTS 个案分派内的 T005 接手登记。
 
 ## Scope
 
 - 工作人员通过现有 Account 会话宿主进入独立运营端，查看服务端返回的本人当前有效分派。沿用 capability、GLOBAL／CASE 作用域及获准的家庭与个案标识。分派 ID 用于列表识别，`parentGrantId` 仅属于批准接收的原始响应。
 - 核对当前宿主绑定的 Account／Person。登录、切换账号及失效由现有宿主承接。只在内存保有当前会话数据。换人、会话失效或退出时清屏并取消旧读取。采用响应前再次核对会话，丢弃在途或已回包尚未采用的旧结果。
-- 本轮覆盖运营端本人读取和恢复状态、独立浏览器应用与适用验证。目标运营流程、会话来源、接收字段和展示范围按 Owner、运营及认证负责人的批准执行。
+- 原 FR-01 覆盖运营端本人读取和恢复状态、独立浏览器应用与适用验证。目标运营流程、会话来源、接收字段和展示范围按 Owner、运营及认证负责人的批准执行。
 
 - T004 从本人当前分派主动打开获准个案，仅显示服务端返回的待处理转介状态、版本与记录时间。按当前会话和个案采用结果，换号、失效或返回后清除。
 
@@ -29,7 +29,7 @@ V1 产品 §22.2；V1 技术 §§4、28.10 D8、28A；C3-01–07、C3-09 及其�
 
 ## Business Semantics Assessment
 
-运营端展示工作人员本人当前有效分派，属于用户可观察业务投影。服务端裁定身份、权限、作用域、有效期和失效。只读分派不会授予其它操作。独立运营端沿既有工程设计前进，实际目标会话、受众和披露由对应负责人批准。 [前端工程技术设计](https://github.com/pyxm1618/xiaoshuyin-frontend/blob/94d10eaadeb5971fb192f16a64641dd8c70666c1/Docs/frontend/engineering/V1%E5%89%8D%E7%AB%AF%E5%B7%A5%E7%A8%8B%E6%8A%80%E6%9C%AF%E8%AE%BE%E8%AE%A1.md#v1-最小运营端工程归属)
+运营端展示工作人员本人当前有效分派，属于用户可观察业务投影。服务端裁定身份、权限、作用域、有效期和失效。只读分派不会授予其它操作。T005 的接手登记由服务核验，申请仍为 PENDING。独立运营端沿既有工程设计前进，实际目标会话、受众和披露由对应负责人批准。 [前端工程技术设计](https://github.com/pyxm1618/xiaoshuyin-frontend/blob/94d10eaadeb5971fb192f16a64641dd8c70666c1/Docs/frontend/engineering/V1%E5%89%8D%E7%AB%AF%E5%B7%A5%E7%A8%8B%E6%8A%80%E6%9C%AF%E8%AE%BE%E8%AE%A1.md#v1-最小运营端工程归属)
 
 ## Backend and Contract Dependencies
 
