@@ -4,7 +4,7 @@
 **Kind**: BUSINESS
 **Business Semantics**: CHANGED
 
-完整 U18 权利需求和原隔离证据保留在 `a387035`。本轮接现有可操作的本人资料与监护同意范围。
+完整 U18 权利需求和原隔离证据保留在 `a387035`。保留已交付的本人资料和监护同意。此次增量接本人对一条刚提交消息的删除申请及重登查回执。
 
 ## Scope
 
@@ -14,9 +14,12 @@
 - 从「我的 → 监护同意」读现行获准告知、同意范围和本人的管理投影。对于普通非只读会话，当前本人、家庭、当前有效授权记录、用途、绑定对象、版本和撤回声明都可独立复核，而且家长能辨认确切对象时，允许查看声明后明确撤回。多对象无法辨认、专项只读、未取得当前投影或声明时停在获准读取，忽略旧回包。
 - 撤回只经 `revokeConsent` 对服务端精确同意 ID 发出。只在重新读取获得同一受众、绑定对象、supersedesId 和下一版本的 REVOKED 后确认结果。拒绝、提交未知、旧记录和退出分别表达。
 
+- 在普通成人家长可辨认的一条当前案记录的成功回执上，从次级入口明确申请删除。范围限 A2001 本人首答、本人首述、本人刚记录的首版目标现况。A2001 取同案成功 201 且实际持久的 `message_id`。AI 运行失败时仍以持久事实为准。首述和目标现况取同案 201 的原消息 ID。首述还可用同一有效会话、同一实际提交的原键从既有回执读取确认。换案、失去当前权限、离页、换号、退出或缺少准确回执时清理相应候选。仅在当前页面内保留准确的案与消息引用，另一步明确确认才发送申请。真实受理后显示「已收到，待核对范围」。首述、起评、目标保存和确认继续沿各自原入口。
+- 同一普通成人从「我的 → 资料权利」主动查本人申请。无当前家庭或当前家庭读取明确被拒时，已核实成人从普通登录页的仅本人入口读取。沿同一 Account／Person 的按需索引辨认提交时间和类别，选择后再读准确回执。当前身份、受众或授权失效时清屏并忽略晚到响应。普通身份读取、原称呼和监护同意继续沿各自已交付路径。
+
 ## Non-goals
 
-新成员身份及首次 Mode A 监护授予保留 FE-002。Mode B 只对已存在的同一位孩子和可辨认的原撤回记录。正式资料查阅套餐、争议链、导出、删除、处理与清除证明继续按原 U18 规格，取消处理或退出登录各由原操作管理。没有实际资料办理进度来源时只提供已获准资料与现有返回。
+新成员身份及首次 Mode A 监护授予保留 FE-002。Mode B 只对已存在的同一位孩子和可辨认的原撤回记录。资料查阅套餐、争议链、导出、删除范围核验、执行与清除证明继续按原 U18 规格。Staff 办理、代理申请、整案或整户删除和跨会话找回旧消息仍在本组之外。已受理状态只到 PENDING。
 
 ## Upstream Traceability
 
@@ -25,6 +28,11 @@
 [AUTH:V1-PRODUCT] U18
 [AUTH:V1-PRODUCT] V1-C20
 [AUTH:V1-PRODUCT] V1-C21
+[AUTH:V1-PRODUCT] V1-C27
+[AUTH:V1-PRODUCT] V1-C28
+[AUTH:V1-PRODUCT] V1-C29
+[AUTH:V1-PRODUCT] V1-C31
+[AUTH:V1-PRODUCT] V1-C33
 [AUTH:V1-TECHNICAL] Phase 5：长期资料、安全运营与权利
 [AUTH:FE-EXPERIENCE] 16. Rights Neutrality Guard
 [AUTH:FE-IA] 12. Me / Ownership / Rights / Settings
@@ -35,11 +43,13 @@ Mode B 只复核同一既存孩子的已撤回同意链，再形成新一版。�
 
 让当前有权本人看和更正自己的称呼，能基于服务端当前的监护关系、适用声明和可辨记录明确撤回准确同意。本人自述资料和原 Consent 记录各从当前服务核实，保留来源及真实状态。
 
+新增操作只记录当前成年本人针对一条有准确归属的原始消息提出的申请。服务器核验当前家庭、Case 读取权限、消息记录与会话 Account／Person 的匹配。受理和进度以实际 PENDING 记录为准。本人回执的读取独立于家庭和 Case 的操作权限，数据主体仍由当次普通会话和服务裁定。原消息、首述、起评、目标及同意历史各保留实际记录。
+
 ## Backend and Contract Dependencies
 
-当前公共技术父 `362a42de4eda2fc16d920c867b27ad75c0332f04` 已同步后端 `af60173aefcf3540dc4f3cf3181c141ac80b74c9`。历史版本保留原证据。 [当前正式生成合同](https://github.com/pyxm1618/xiaoshuyin/blob/af60173aefcf3540dc4f3cf3181c141ac80b74c9/packages/generated/openapi.json)
+原称呼和监护同意的技术父 `362a42de4eda2fc16d920c867b27ad75c0332f04` 已同步后端 `af60173aefcf3540dc4f3cf3181c141ac80b74c9`。历史版本保留原证据。 [当期正式生成合同](https://github.com/pyxm1618/xiaoshuyin/blob/af60173aefcf3540dc4f3cf3181c141ac80b74c9/packages/generated/openapi.json)
 
-前端正式同步父 `01989610893a953884bb112c9c6f8300b4a92119` 对应后端主线 `af60173aefcf3540dc4f3cf3181c141ac80b74c9`。OpenAPI JSON 与生成声明 blob 分别为 `799f8bf9a63a3556fc2cc3bcf08d76845afb344b`、`f35813e7a50fc61d78254dec87754a625f2f36c1`。 [生成合同](https://github.com/pyxm1618/xiaoshuyin/blob/af60173aefcf3540dc4f3cf3181c141ac80b74c9/packages/generated/openapi.json)
+原称呼和监护同意的前端同步父 `01989610893a953884bb112c9c6f8300b4a92119` 对应后端主线 `af60173aefcf3540dc4f3cf3181c141ac80b74c9`。OpenAPI JSON 与生成声明 blob 分别为 `799f8bf9a63a3556fc2cc3bcf08d76845afb344b`、`f35813e7a50fc61d78254dec87754a625f2f36c1`。 [生成合同](https://github.com/pyxm1618/xiaoshuyin/blob/af60173aefcf3540dc4f3cf3181c141ac80b74c9/packages/generated/openapi.json)
 
 [CONTRACT] GET /api/v1/me
 [CONTRACT] GET /api/v1/families/current
@@ -55,6 +65,25 @@ Mode B 只复核同一既存孩子的已撤回同意链，再形成新一版。�
 
 服务在申请、授权各自事务中重验本人家庭及孩子当前资格，按真实 existing subject 生成已绑定的同一记录链后继。 [申请](https://github.com/pyxm1618/xiaoshuyin/blob/af60173aefcf3540dc4f3cf3181c141ac80b74c9/apps/server/api/src/routes/compliance.ts#L151-L193) · [授权](https://github.com/pyxm1618/xiaoshuyin/blob/af60173aefcf3540dc4f3cf3181c141ac80b74c9/apps/server/api/src/routes/compliance.ts#L264-L331)
 
+后端 #432 已合入实际 Main `91202bc0bd8fff45e9068d6598c7df53d3f4254b`。生成 JSON blob 为 `86e028810319e0635b991f2dd7b2e93e39929e2c`，TS 声明 blob 为 `7cc715f02824121405d1347e4f01b32e80346091`。FE-001 先独立同步经核对的正式来源、索引与按需身份响应，业务实现从该同步已生效的基线承接。 [#432 正式生成合同](https://github.com/pyxm1618/xiaoshuyin/blob/91202bc0bd8fff45e9068d6598c7df53d3f4254b/packages/generated/openapi.json) · [038 规格](https://github.com/pyxm1618/xiaoshuyin/blob/91202bc0bd8fff45e9068d6598c7df53d3f4254b/specs/038-data-rights-request-intake/spec.md)
+
+[CONTRACT] POST /api/v1/auth/wechat
+[CONTRACT] POST /api/v1/auth/logout
+[CONTRACT] GET /api/v1/cases
+[CONTRACT] GET /api/v1/cases/{id}
+[CONTRACT] GET /api/v1/cases/{id}/return-summary
+[CONTRACT] GET /api/v1/cases/{id}/scene/nodes/{nodeCode}
+[CONTRACT] POST /api/v1/cases/{id}/messages
+[CONTRACT] GET /api/v1/cases/{id}/messages/initial-statement-receipt
+[CONTRACT] GET /api/v1/cases/{id}/problem-formulations/current
+[CONTRACT] GET /api/v1/cases/{id}/goals/current
+[CONTRACT] POST /api/v1/cases/{id}/goals
+[CONTRACT] POST /api/v1/data-requests
+[CONTRACT] GET /api/v1/compliance/profile
+[CONTRACT] GET /api/v1/data-requests/{id}
+
+沿原单条 DELETE／OWN_DIALOGUE_MESSAGE 请求。受理的 200/201 给原提交时间和 statusAtSubmission=PENDING。用 GET /me?view=DATA_REQUEST_RECEIPTS 按需查本人索引，原默认 /me 仍是普通身份。用户选择后以精确 ID 和原提交时间核 GET /data-requests/{id}，才显示真实 PENDING。索引只传可辨回执的最小字段和不透明游标。
+
 ## Acceptance Scenarios
 
 | 场景 | 可观察结果 |
@@ -63,9 +92,14 @@ Mode B 只复核同一既存孩子的已撤回同意链，再形成新一版。�
 | 普通监护人撤回 | 实际登录交接进入 My，服务确认为当前本人的可辨对象，读取该条声明及用途，明确确认才提交。取消或专项只读零写，多条难以区分时零写。 |
 | 权限与回执 | 同意链变化、已撤回记录、错家庭、失败与网络未知按真实结果显示。退出、换人或晚到不会展示旧记录或重复发送。 |
 | 同一孩子重新同意 | 只对本人可辨的当前已撤回链确认。同一孩子的新告知和记录精确匹配才可申请及授权。暂未取得读回只保留未知，刷新零写。 |
+| 刚提交的一条本人消息 | 三条入口各从自己的同案原消息回执取得准确 ID。取消或无可核记录时零写。晚到响应不更新失效视图，未知状态用原键核对同一范围。原业务动作仍可按原资格继续。 |
+| 普通成人重登只查本人 | 有家庭、无当前家庭、家庭读取明确被拒三路可主动打开。只用新会话和当次选出的 ID 核对相应回执。真空、失权、换号或状态未知分别表达。 |
+| 权限撤下 | 已打开的申请确认、原来源界面或回执读取在服务确认本人身份或授权失效时清除对应数据，并拒收晚到信息。申请受理后仍采纳原消息、目标与同意的原服务结果。 |
 
 ## Acceptance Evidence
 
 复用原生源码与测试来源 `53d76f2a3cb0bc5acb9a6b737d19325f45de0af7`。按原路径重跑，并核对合法普通入口与有意动作、版本变化、拒绝及撤场。待独立 Audit 1 与候选交付核验。
 
 原生和应用证据按各自真实候选与开发环境使用。现冻结提交不包含业务实现。详见 [Analyze](analyze.md)。
+
+新增两个任务组的候选自动和开发者工具证据在 [Analyze](analyze.md) 留档。真实后端 HTTP/隔离数据库、目标部署的家庭入口及设备证据按实际环境分别记录。确切提交的正式验收仍需补齐。
