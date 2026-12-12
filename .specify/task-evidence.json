@@ -1,20 +1,17 @@
 {
   "repository": "pyxm1618/xiaoshuyin-frontend",
-  "feature": "004-fe-assessment-triage",
-  "base": "781a81f4cac9f630f5054066fe37111d2d856fc8",
-  "binding": "5b6ec6ae35fdce7b5ba64a8f9295d36e47b6888e8e2b2417aedce88cc14df342",
+  "feature": "012-fe-phone-contract-execution",
+  "base": "ab51ed32776aa378aeab9af46df30be66fc4cb34",
+  "binding": "5211518f89fe7341d1d2e7a99f2ec8075f23f344f41396025019afc02b601116",
   "tasks": {
-    "T008": {
-      "taskDigest": "95672de2b5e722d8102b45513dee988dbad0725f47b954f2f555d8abb2e10ed6",
+    "T104": {
+      "taskDigest": "4d9287ed363a18bd9f3b2594e4557fd8ace02d52015bdda946d1a6da6cb7654b",
       "files": [
-        "apps/miniprogram/pages/family-entry/entry-screen.ts",
-        "apps/miniprogram/pages/family-entry/index.ts",
-        "apps/miniprogram/pages/family-entry/index.wxml",
-        "apps/miniprogram/pages/family-entry/journey.ts",
-        "apps/miniprogram/pages/understanding-goal/formulation-panel.ts",
-        "apps/miniprogram/pages/understanding-goal/formulation.ts",
-        "apps/miniprogram/pages/understanding-goal/index.ts",
-        "tests/family-entry/assessment-understanding.test.mjs"
+        "apps/miniprogram/pages/phone-contract/editor.ts",
+        "apps/miniprogram/pages/phone-contract/index.ts",
+        "apps/miniprogram/pages/phone-contract/index.wxml",
+        "apps/miniprogram/pages/phone-contract/reader.ts",
+        "tests/phone-contract/reader.test.mjs"
       ]
     }
   }

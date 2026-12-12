@@ -1,15 +1,12 @@
 {
   "repository": "pyxm1618/xiaoshuyin-frontend",
-  "feature": "004-fe-assessment-triage",
+  "feature": "012-fe-phone-contract-execution",
   "kind": "implementation",
   "files": {
-    "apps/miniprogram/pages/family-entry/entry-screen.ts": "e068c90e669516e8912905ce5848885acadaeee9bf2cf46de288f2852f1f15da",
-    "apps/miniprogram/pages/family-entry/index.ts": "6fed3c8809cb45a422a534f4d85579ac16b3eab314001510af20adfd99bbc659",
-    "apps/miniprogram/pages/family-entry/index.wxml": "dce7a6992defc8e22682872481578be0154d449e9a6cce0ee48035db135461e3",
-    "apps/miniprogram/pages/family-entry/journey.ts": "bb87dc4efcd2a3be19655b02b829a27ed1570a0ca89e3ee589fdb84cbb1d0d0e",
-    "apps/miniprogram/pages/understanding-goal/formulation-panel.ts": "9d26b1a29a558e9be8562eca170aa36bdc501ebdfe315bcf4c7df2e1aa200038",
-    "apps/miniprogram/pages/understanding-goal/formulation.ts": "b9336cdcdf54e6c80e6b927f2d49118a06ee354434afac961f46db68b0785467",
-    "apps/miniprogram/pages/understanding-goal/index.ts": "70d1c467f4a51093223913a2523b25f4297b1df1b13617d1e164b2424839e022",
-    "tests/family-entry/assessment-understanding.test.mjs": "8f479176f18fc4241ffd95ec8d628a7039a4919b437b577bbdc2c00a51819f69"
+    "apps/miniprogram/pages/phone-contract/editor.ts": "19dd53e3ccd38ae79b715f50ebf9d2556d54ae55bfb060d0a64c9fb2daa910d5",
+    "apps/miniprogram/pages/phone-contract/index.ts": "13c6ec051516e76cf17378c3cab3e3e14bbdf930a02b80ee0935d5de1de94751",
+    "apps/miniprogram/pages/phone-contract/index.wxml": "ab85f31ef88a33a3f71c172daa084b1ea73c3b7691e0ede9ff266102643988c6",
+    "apps/miniprogram/pages/phone-contract/reader.ts": "6d5c28a2afe41cca99dfcc879ae3a717253fe480db3c3ad419c4582103f2ae35",
+    "tests/phone-contract/reader.test.mjs": "49266a46e41d472e2a613566628f0d90c34ae075ce3987d4b453a5b790cb7501"
   }
 }

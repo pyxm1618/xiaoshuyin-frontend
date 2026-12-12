@@ -3,6 +3,6 @@
 - [x] T101 以当前本人准备、模板和已授权对象接首稿、成人改稿和本人确切签署，核对已存在/版本冲突以及只写获准的一笔 [REQ:A4010] [VERIFY:test:tests/phone-contract/reader.test.mjs]
 - [x] T102 接孩子受限入口的当前两槽、#410 当次案版本和本人主动签署；覆盖两种签署先后、断网未知原键、缺权限和退出 [REQ:A4010] [VERIFY:test:tests/participation/return.test.mjs]
 - [x] T103 接并列版本、经批准 FAQ 与同版监督返回、复核和修订；核原生可达退出、执行 BLOCKED、权限变动和准确读回 [REQ:A4012] [VERIFY:test:tests/phone-contract/reader.test.mjs]
-- [ ] T104 在获准成人已保存的未签草稿中编辑同一条的正文、不适用理由或留待商量，核准确修订、其余条款、零额外写及原签署条件 [REQ:V1-D36] [VERIFY:test:tests/phone-contract/reader.test.mjs]
+- [x] T104 在获准成人已保存的未签草稿中编辑同一条的正文、不适用理由或留待商量，核准确修订、其余条款、零额外写及原签署条件 [REQ:V1-D36] [VERIFY:test:tests/phone-contract/reader.test.mjs]
 
 T101–T103 的完成依据留在原交付。T104 的状态见复选框，实际环境及独立验收按候选留证。
