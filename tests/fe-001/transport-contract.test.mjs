@@ -429,3 +429,24 @@ test('decodes only the identity or receipt shape selected by the GET /me query',
   expect(decodeResponse(path, 'get', 200, receipts, headers, receiptsUrl)).toMatchObject({ kind: 'data', data: receipts });
   expect(decodeResponse(path, 'get', 500, error, headers, ordinaryUrl)).toMatchObject({ kind: 'http', status: 500, error });
 });
+
+test('keeps the published task and follow-up projections bound to their requested view', () => {
+  const headers = { 'Content-Type': 'application/json' };
+  const planVersionId = '00000000-0000-4000-8000-000000000001';
+  const tasks = '/api/v1/cases/{id}/tasks';
+  const plan = { view: 'CURRENT_CAREGIVER_PLAN', state: 'UNAVAILABLE' };
+  const exact = { planVersionId, items: [], checkins: [] };
+  const taskUrl = 'https://api.test.invalid/api/v1/cases/1/tasks';
+  expect(decodeResponse(tasks, 'get', 200, plan, headers, taskUrl + '?view=CURRENT_CAREGIVER_PLAN')).toMatchObject({ kind: 'data', data: plan });
+  expect(decodeResponse(tasks, 'get', 200, plan, headers, taskUrl + '?planVersionId=' + planVersionId)).toEqual({ kind: 'invalid' });
+  expect(decodeResponse(tasks, 'get', 200, exact, headers, taskUrl + '?planVersionId=' + planVersionId)).toMatchObject({ kind: 'data', data: exact });
+  expect(decodeResponse(tasks, 'get', 200, exact, headers, taskUrl + '?view=CURRENT_CAREGIVER_PLAN')).toEqual({ kind: 'invalid' });
+
+  const followups = '/api/v1/cases/{id}/followups';
+  const ret = { view: 'CURRENT_CONFIRMED_RETURN', state: 'UNAVAILABLE' };
+  const review = { view: 'CURRENT_CONFIRMED_RETURN_REVIEW_ENTRY', state: 'UNAVAILABLE' };
+  const followupUrl = 'https://api.test.invalid/api/v1/cases/1/followups?view=';
+  expect(decodeResponse(followups, 'get', 200, review, headers, followupUrl + review.view)).toMatchObject({ kind: 'data', data: review });
+  expect(decodeResponse(followups, 'get', 200, review, headers, followupUrl + ret.view)).toEqual({ kind: 'invalid' });
+  expect(decodeResponse(followups, 'get', 200, ret, headers, followupUrl + review.view)).toEqual({ kind: 'invalid' });
+});

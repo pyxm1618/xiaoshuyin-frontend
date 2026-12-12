@@ -195,3 +195,24 @@ async function meRejectsUnsupportedOptions(): Promise<void> {
   await transport.request('/api/v1/me', 'get', receiptPath);
 }
 void meRejectsUnsupportedOptions;
+
+async function releasedPlanViews(): Promise<void> {
+  const pathParams = { id: 'synthetic-case' };
+  const tasks = '/api/v1/cases/{id}/tasks';
+  const followups = '/api/v1/cases/{id}/followups';
+  const current = await transport.request(tasks, 'get', { pathParams, query: { view: 'CURRENT_CAREGIVER_PLAN' } });
+  if (current.kind === 'data') {
+    const view: 'CURRENT_CAREGIVER_PLAN' = current.data.view;
+    void view;
+  }
+  const review = await transport.request(followups, 'get', { pathParams, query: { view: 'CURRENT_CONFIRMED_RETURN_REVIEW_ENTRY' } });
+  if (review.kind === 'data') {
+    const view: 'CURRENT_CONFIRMED_RETURN_REVIEW_ENTRY' = review.data.view;
+    void view;
+  }
+  // @ts-expect-error plan history and current Tasks are mutually exclusive
+  await transport.request(tasks, 'get', { pathParams, query: { planVersionId: 'plan-id', view: 'CURRENT_CAREGIVER_PLAN' } });
+  // @ts-expect-error plan history and the Review return view are mutually exclusive
+  await transport.request(followups, 'get', { pathParams, query: { planVersionId: 'plan-id', view: 'CURRENT_CONFIRMED_RETURN_REVIEW_ENTRY' } });
+}
+void releasedPlanViews;

@@ -159,6 +159,7 @@ function isJsonMediaType(headers?: Record<string, unknown>): boolean {
 }
 
 export const followupsPath = '/api/v1/cases/{id}/followups';
+export const tasksPath = '/api/v1/cases/{id}/tasks';
 export const mePath = '/api/v1/me';
 
 export function decodeResponse(
@@ -184,11 +185,14 @@ export function decodeResponse(
       return { kind: 'invalid' };
     }
   }
-  // A verified Plan-ID read can only return exact history. The OpenAPI
-  // success union also contains the explicitly selected current-return view.
-  if (path === followupsPath && method === 'get' && status === 200
-    && requestUrl && /[?&]planVersionId=/.test(requestUrl)
-    && (!isObject(payload) || !Object.prototype.hasOwnProperty.call(payload, 'items'))) return { kind: 'invalid' };
+  if ((path === followupsPath || path === tasksPath) && method === 'get' && status === 200 && requestUrl) {
+    const requestedView = /[?&]view=([^&]*)/.exec(requestUrl)?.[1];
+    const exactPlanRequested = /[?&]planVersionId=/.test(requestUrl);
+    if ((requestedView && (!isObject(payload) || payload.view !== requestedView))
+      || (exactPlanRequested && (!isObject(payload) || hasOwn(payload, 'view') || !hasOwn(payload, 'items')))) {
+      return { kind: 'invalid' };
+    }
+  }
   if (path === mePath && method === 'get') {
     const receiptsRequested = /[?&]view=DATA_REQUEST_RECEIPTS(?:&|$)/.test(requestUrl ?? '');
     if ((status === 200 && (!isObject(payload) || hasOwn(payload, 'dataRequestReceipts') !== receiptsRequested))
