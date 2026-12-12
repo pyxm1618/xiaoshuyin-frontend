@@ -5,7 +5,9 @@ import { readConfiguredTransport } from '../../configured-api';
 import { createRequestOwner } from '../../transport/lifecycle';
 import type { RequestOwner } from '../../transport/lifecycle';
 import { readFamilySession, signInToFamily } from './session';
-import type { ApprovedOrdinaryWechatEntry, ChildParticipationSession, FamilySignIn } from './session';
+import type { ApprovedOrdinaryWechatEntry, ChildParticipationSession, EntryContext as OrdinaryEntryContext, FamilySignIn } from './session';
+import { createOwnReceiptReads } from '../parent-data-rights/receipt-reader';
+import type { ReceiptReads } from '../parent-data-rights/receipt-reader';
 import type { ActiveReentryComponent } from '../participation/active-reentry';
 import type { Transport } from '../../transport/index';
 import { forgetFreshInitialStatement } from '../initial-statement/fresh-statement';
@@ -37,6 +39,10 @@ import type { AuthorisedReadContext, CaseLocator, PresentedUnderstanding } from 
 
 interface OwnSectionComponent {
   configure(transport: Transport, context: AuthorisedReadContext): void;
+  clear(): void;
+}
+interface OwnReceiptsComponent {
+  configure(reads: ReceiptReads): void;
   clear(): void;
 }
 
@@ -100,7 +106,7 @@ interface PriorAssessmentComponent {
 
 type PageContext = PriorAssessmentContext & InitialStatementContext & PhoneContractContext & PlanningContext & UnderstandingGoalContext & FamilyReviewContext & GuardianConsentContext & CaseHistoryContext & FirstProblemContext & ChildProfileContext & ParentInviteContext & BindingConfirmationContext & CaseClosureContext;
 
-type PreFamilyContext = FamilyEstablishmentContext & { familyId?: never };
+type PreFamilyContext = FamilyEstablishmentContext & { familyId?: never } & Pick<OrdinaryEntryContext, 'dataReceiptEntry'>;
 export type EntryContext = PageContext | PreFamilyContext;
 
 interface EstablishmentComponent {
@@ -158,7 +164,7 @@ type PlanResume = {
 };
 
 Page({
-  data: { childEntryVisible: false, wechatRetry: false, wechatEntry: 'idle' as 'idle' | 'available' | 'checking', sessionNotice: '', mayLogOut: false, closureNotice: '', myFollowupPlanAvailable: false, myFollowups: 'closed' as 'closed' | 'loading' | 'unavailable' | 'ready', entry: { kind: 'loading' } as EntryView & { section?: ParentSection; canEstablishFamily?: true; canStartProblem?: true; canCreateChildProfile?: true; canInviteNewChild?: true; canConfirmNewChildBinding?: true; homeActionLabel?: string; homeActionText?: string; canCloseCase?: true } },
+  data: { childEntryVisible: false, wechatRetry: false, wechatEntry: 'idle' as 'idle' | 'available' | 'checking', sessionNotice: '', mayLogOut: false, closureNotice: '', myFollowupPlanAvailable: false, myFollowups: 'closed' as 'closed' | 'loading' | 'unavailable' | 'ready', entry: { kind: 'loading' } as EntryView & { section?: ParentSection; canReadOwnReceipts?: true; canEstablishFamily?: true; canStartProblem?: true; canCreateChildProfile?: true; canInviteNewChild?: true; canConfirmNewChildBinding?: true; homeActionLabel?: string; homeActionText?: string; canCloseCase?: true } },
   visibleSection: undefined as ParentSection | undefined,
   screen: undefined as ReturnType<typeof createEntryScreen> | undefined,
   viewSequence: 0,
@@ -316,6 +322,7 @@ Page({
       host.provideFamilyEntry(signedIn);
     } else this.connectJourney(offer.transport, result.context);
     if (result.kind === 'no-family') this.setData({ sessionNotice: '已核对本人。当前没有关联的家庭。' });
+    if (result.kind === 'own-receipts-only') this.setData({ sessionNotice: '已核对本人。当前无法查看家庭资料。' });
   },
 
   refreshChildEntry(): void {
@@ -408,7 +415,10 @@ Page({
   },
 
   connectJourney(transport?: Transport, session?: EntryContext, openedCase?: CaseLocator): void {
-    if (this.connectedContext !== session) this.clearFreshConcern();
+    if (this.connectedContext !== session) {
+      this.clearFreshConcern();
+      this.connectedComponent<OwnReceiptsComponent>('#own-request-receipts')?.clear();
+    }
     if (session) {
       this.loginOwner?.cancel();
       this.loginOwner = undefined;
@@ -420,7 +430,9 @@ Page({
       }
     }
     const context = session?.familyId !== undefined ? session as PageContext : undefined;
-    const preFamily = session && !context && !session.readOnly ? session : undefined;
+    const personalContext = session && session.familyId === undefined ? session : undefined;
+    const preFamily = personalContext && !personalContext.readOnly
+      && personalContext.dataReceiptEntry !== 'FAMILY_ACCESS_DENIED' ? personalContext : undefined;
     if (!context || this.connectedContext !== session) clearCaregiverPlanReceipt();
     this.clearInitialAssessment();
     this.connectedContext = session;
@@ -461,6 +473,7 @@ Page({
       // Cancel any confirmation before another result can replace the selected Case.
       if (!canCloseCase) this.connectedComponent<CaseClosureComponent>('#case-closure')?.clear();
       const canEstablishFamily = preFamily && entry.kind !== 'loading' && entry.kind !== 'unconfigured';
+      const canReadOwnReceipts = personalContext?.dataReceiptEntry && entry.kind !== 'loading' && entry.kind !== 'unconfigured';
       const firstProblem = entry.kind === 'no-current' && !context?.readOnly ? context : undefined;
       if (!firstProblem) this.connectedComponent<FirstProblemComponent>('#first-problem')?.clear();
       if (!canEstablishFamily) this.connectedComponent<EstablishmentComponent>('#family-establishment')?.clear();
@@ -492,6 +505,7 @@ Page({
         ...view,
         ...(canCloseCase ? { canCloseCase: true } : {}),
         ...(this.visibleSection ? { section: this.visibleSection } : {}),
+        ...(canReadOwnReceipts ? { canReadOwnReceipts: true } : {}),
         ...(canEstablishFamily ? { canEstablishFamily: true } : {}),
         ...(firstProblem ? { canStartProblem: true } : {}),
         ...(entry.kind === 'mine' && context && !context.readOnly ? { canCreateChildProfile: true } : {}),
@@ -580,7 +594,7 @@ Page({
       if (reason === 'no-family' && previous?.kind === 'session' && previous.source === 'ordinary'
         && previous.context === session && host?.readFamilyEntry() === previous) {
         const { accountId, personId, bearerToken } = previous.context;
-        const verified: EntryContext = { accountId, personId, bearerToken };
+        const verified: EntryContext = { accountId, personId, bearerToken, dataReceiptEntry: 'NO_CURRENT_FAMILY' };
         const updated: FamilyEntryHandoff = { ...previous, context: verified };
         this.runtimeEntry = updated;
         this.receiptSubject = undefined;
@@ -697,6 +711,13 @@ Page({
 
   scrollToSection(selector: string): void {
     if (typeof wx !== 'undefined' && typeof wx.pageScrollTo === 'function') wx.pageScrollTo({ selector, duration: 0 });
+  },
+
+  configureOwnReceipts(): void {
+    const context = this.connectedContext;
+    const transport = this.connectedTransport;
+    if (!this.data.entry.canReadOwnReceipts || !transport || !context || context.familyId !== undefined || !context.dataReceiptEntry) return;
+    this.connectedComponent<OwnReceiptsComponent>('#own-request-receipts')?.configure(createOwnReceiptReads(transport, context));
   },
 
   openDataRightsUnit(event: WechatMiniprogram.CustomEvent<{ unit: 'consent' | 'history' }>): void {
@@ -833,6 +854,7 @@ Page({
 
   onHide(): void {
     this.connectedComponent<ActiveReentryComponent>('#active-child-reentry')?.clear();
+    this.connectedComponent<OwnReceiptsComponent>('#own-request-receipts')?.clear();
     this.clearInitialAssessment();
     this.clearFreshConcern();
     this.viewSequence++;

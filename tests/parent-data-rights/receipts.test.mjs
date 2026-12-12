@@ -112,3 +112,75 @@ it('forgets the previously authorized list after detail authorization expires', 
   await panel.selectReceipt(select(0));
   expect(reads.readDetail).toHaveBeenCalledTimes(1);
 });
+
+const accountId = 'c0000000-0000-4000-8000-000000000011';
+const personId = 'c0000000-0000-4000-8000-000000000012';
+const subject = { accountId, personId, bearerToken: 'isolated-person-session' };
+const identity = {
+  account: { id: accountId, status: 'ACTIVE', createdAt: first.submittedAt },
+  person: { id: personId, createdAt: first.submittedAt, profile: {
+    ageBand: 'ADULT', minorMode: false, verifiedSource: 'SELF_STATEMENT',
+  } },
+};
+
+async function contractFixture(handle) {
+  const { createTransport } = await import('../../apps/miniprogram/transport/index');
+  const calls = [];
+  const transport = createTransport({ baseUrl: 'https://fixture.invalid', platform: {
+    request(options) {
+      const url = new URL(options.url);
+      calls.push({ path: url.pathname, query: [...url.searchParams], method: options.method, authorization: options.header.Authorization });
+      const [statusCode, body] = handle(url);
+      queueMicrotask(() => options.success({ statusCode, data: JSON.stringify(body), header: {
+        'content-type': 'application/json', 'cache-control': 'private, no-store',
+      } }));
+      return { abort() {} };
+    },
+  } });
+  return { transport, calls };
+}
+
+it('follows the generated ordinary opt-in contract with only the current adult identity and clicked ID', async () => {
+  const { createOwnReceiptReads } = await import('../../apps/miniprogram/pages/parent-data-rights/receipt-reader');
+  const { panel } = await mount();
+  const detailPath = '/api/v1/data-requests/' + first.id;
+  const { transport, calls } = await contractFixture(url => url.pathname === '/api/v1/me'
+    ? [200, { ...identity, dataRequestReceipts: { items: [first], nextCursor: null } }]
+    : [200, { ...first, status: 'PENDING' }]);
+  panel.configure(createOwnReceiptReads(transport, subject));
+  await panel.openReceipts();
+  expect(calls).toEqual([{ path: '/api/v1/me', method: 'GET', query: [['view', 'DATA_REQUEST_RECEIPTS']],
+    authorization: 'Bearer ' + subject.bearerToken }]);
+  await panel.selectReceipt(select(0));
+  expect(calls.at(-1)).toEqual({ path: detailPath, method: 'GET', query: [], authorization: 'Bearer ' + subject.bearerToken });
+  expect(panel.data.view.kind).toBe('detail');
+});
+
+it('blocks a mismatched identity at opt-in read after any ordinary family access result', async () => {
+  const { createOwnReceiptReads } = await import('../../apps/miniprogram/pages/parent-data-rights/receipt-reader');
+  const { panel } = await mount();
+  const { transport, calls } = await contractFixture(() => [200, {
+    ...identity, person: { ...identity.person, id: first.id }, dataRequestReceipts: { items: [first], nextCursor: null },
+  }]);
+  panel.configure(createOwnReceiptReads(transport, subject));
+  await panel.openReceipts();
+  await panel.selectReceipt(select(0));
+  expect(panel.data.view).toEqual({ kind: 'expired' });
+  expect(calls.map(call => call.path)).toEqual(['/api/v1/me']);
+});
+
+it.each([
+  [404, 'CURRENT_FAMILY_NOT_FOUND', 'no-family', 'NO_CURRENT_FAMILY'],
+  [403, 'NOT_FAMILY_MEMBER', 'own-receipts-only', 'FAMILY_ACCESS_DENIED'],
+  [401, 'UNAUTHENTICATED', 'unavailable', undefined],
+])('retains only the verified adult personal route after a family status %d', async (status, code, kind, entry) => {
+  const { readFamilySession } = await import('../../apps/miniprogram/pages/family-entry/session');
+  const { createRequestOwner } = await import('../../apps/miniprogram/transport/lifecycle');
+  const { transport, calls } = await contractFixture(url => url.pathname === '/api/v1/me'
+    ? [200, identity] : [status, { code, message: 'fixture' }]);
+  const result = await readFamilySession(transport, subject, Date.now() + 60_000, createRequestOwner().signal);
+  expect(result.kind).toBe(kind);
+  expect(result.context?.dataReceiptEntry).toBe(entry);
+  expect(result.context?.familyId).toBeUndefined();
+  expect(calls.map(call => [call.path, call.query])).toEqual([['/api/v1/me', []], ['/api/v1/families/current', []]]);
+});

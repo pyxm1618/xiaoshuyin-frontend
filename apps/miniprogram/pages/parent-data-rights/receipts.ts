@@ -1,20 +1,6 @@
 import { createRequestOwner } from '../../transport/lifecycle';
 import type { RequestOwner } from '../../transport/lifecycle';
-import type { TransportSignal } from '../../transport/index';
-
-export type ReceiptItem = {
-  id: string;
-  type: 'DELETE';
-  scopeKind: 'OWN_DIALOGUE_MESSAGE';
-  submittedAt: string;
-};
-type ReceiptDetail = ReceiptItem & { status: 'PENDING' };
-type ReadFailure = { kind: 'expired' | 'unavailable' };
-export type ReceiptReads = {
-  readPage(cursor: string | undefined, signal: TransportSignal): Promise<
-    { kind: 'page'; items: ReceiptItem[]; nextCursor: string | null } | ReadFailure>;
-  readDetail(id: string, signal: TransportSignal): Promise<{ kind: 'detail'; receipt: ReceiptDetail } | ReadFailure>;
-};
+import type { ReceiptItem, ReceiptReads } from './receipt-reader';
 
 type ReceiptLabel = { index: number; title: string; scope: string; submittedAt: string };
 type ReceiptView =
@@ -137,6 +123,9 @@ Component({
       this.setData({ view: { kind: 'hidden' } });
     },
   },
-  lifetimes: { detached(): void { this.clear(); } },
+  lifetimes: {
+    ready(): void { this.triggerEvent('receiptready'); },
+    detached(): void { this.clear(); },
+  },
   pageLifetimes: { hide(): void { this.clear(); } },
 });

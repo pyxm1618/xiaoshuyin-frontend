@@ -11,6 +11,8 @@
     <button size="mini" data-section="progress" bindtap="selectSection" disabled="{{entry.section === 'progress'}}">进展</button>
     <button size="mini" data-section="mine" bindtap="selectSection" disabled="{{entry.section === 'mine'}}">我的</button>
   </view>
+  <own-request-receipts wx:if="{{entry.canReadOwnReceipts}}" id="own-request-receipts"
+    bind:receiptready="configureOwnReceipts"></own-request-receipts>
   <family-establishment wx:if="{{entry.canEstablishFamily}}" id="family-establishment" bind:familyconfirmed="familyConfirmed"></family-establishment>
   <first-problem wx:if="{{entry.canStartProblem}}" id="first-problem" bind:opencurrent="openVerifiedCurrent"></first-problem>
   <block wx:if="{{entry.kind === 'unavailable'}}">

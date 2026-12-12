@@ -7,6 +7,7 @@ export type EntryContext = {
   bearerToken: string;
   familyId?: string;
   readOnly?: true;
+  dataReceiptEntry?: 'NO_CURRENT_FAMILY' | 'FAMILY_ACCESS_DENIED';
 };
 type FamilySummary = operations['getCurrentFamily']['responses'][200]['content']['application/json'];
 
@@ -19,7 +20,7 @@ export type FamilySignIn =
   | { kind: 'unavailable' }
   | { kind: 'home'; session: IssuedSession; context: EntryContext & { familyId: string }; family: FamilySummary }
   | { kind: 'child'; session: IssuedSession; context: ChildParticipationSession }
-  | { kind: 'no-family'; session: IssuedSession; context: Omit<EntryContext, 'familyId'> & { familyId?: never } }
+  | { kind: 'no-family' | 'own-receipts-only'; session: IssuedSession; context: Omit<EntryContext, 'familyId'> & { familyId?: never } }
   | { kind: 'identity-unconfirmed' | 'family-unconfirmed'; session: IssuedSession; context: EntryContext };
 
 function wechatCode(): Promise<string | undefined> {
@@ -71,9 +72,13 @@ export async function readFamilySession(
     if (context.familyId && context.familyId !== family.data.id) return { kind: 'unavailable' };
     return { kind: 'home', session, context: { ...context, familyId: family.data.id }, family: family.data };
   }
+  if (family.kind === 'http' && family.status === 403 && profile?.ageBand === 'ADULT' && profile.minorMode === false) {
+    return { kind: 'own-receipts-only', session, context: { accountId, personId, bearerToken, dataReceiptEntry: 'FAMILY_ACCESS_DENIED' } };
+  }
   if (family.kind === 'http' && [401, 403].includes(family.status)) return { kind: 'unavailable' };
   if (family.kind === 'http' && family.status === 404 && family.error.code === 'CURRENT_FAMILY_NOT_FOUND') {
-    return { kind: 'no-family', session, context: { accountId, personId, bearerToken } };
+    return { kind: 'no-family', session, context: { accountId, personId, bearerToken,
+      ...(profile?.ageBand === 'ADULT' && profile.minorMode === false ? { dataReceiptEntry: 'NO_CURRENT_FAMILY' } : {}) } };
   }
   return { kind: 'family-unconfirmed', session, context };
 }

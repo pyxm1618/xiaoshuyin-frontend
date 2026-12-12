@@ -5,6 +5,8 @@ import type { AuthorisedReadContext } from '../family-entry/journey';
 import { createKey } from '../action-feedback/command-key';
 import { correctOwnName, readOwnDataForReview, readPurposeAvailability } from './reader';
 import type { OwnDataView, PurposeView } from './reader';
+import { createOwnReceiptReads } from './receipt-reader';
+import type { ReceiptReads } from './receipt-reader';
 
 type Section = 'menu' | 'profile' | 'purposes' | 'rights';
 type Binding = {
@@ -67,6 +69,12 @@ Component({
     },
 
     openRights(): void { this.selectSection('rights'); },
+    configureReceipts(): void {
+      const binding = bindings.get(this);
+      if (!binding || this.data.section !== 'rights') return;
+      const panel = this.selectComponent('#own-request-receipts') as { configure(reads: ReceiptReads): void } | null;
+      panel?.configure(createOwnReceiptReads(binding.transport, binding.context));
+    },
     back(): void { this.selectSection('menu'); },
 
     openHistory(): void {
