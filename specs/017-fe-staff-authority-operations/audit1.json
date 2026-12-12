@@ -2,17 +2,23 @@
   "feature": "017-fe-staff-authority-operations",
   "role": "Plan AI 2",
   "decision": "PASS",
-  "evidence": "2026-12-10，独立 Plan AI 2（Codex 任务 /root/sync_plan_review）复核冻结输入 c6b3a7984e6c7421f9d4a3aedb64d7e9edc75585，tree 4f18a16f4f95216ccbeb32ed3f48f52454f17a76，受控工程基线 e8bd03b10d23ce2306ac42a291bf90efc1917466。Plan AI 1 /root/previsual_admission 在 21:17:28 +08:00 签发准确 FR-01 冻结记录，Spec blob f3e209f8c25bcc17455ffec999c25d1a37755407。复算五件 planDigest 并逐一核对冻结交接。正式后端 6df6aaa0c7cf4de73a21a51e1f2fb219841d8e48 及两份生成 blob 绑定唯一 getStaffMe。对照预审输入 777ef64b6615ceb39b0006c2338b8409fb79b36f，现行范围、合同来源及 T003 的同一候选证据顺序已澄清。核实十三个工件路径各自排他、任务组路径闭合。独立审查 e8bd03b 的最小路径治理、既有六项检查及仅在存在运营端清单时执行的 Static Checks 步骤，路径准入定向自测 1/1 及精确基线远端治理通过。 2026-12-11，独立 Plan AI 2（Codex /root/plan_audit）对原签发输入 c6b3a798 和本候选作定向续审。确认唯一分析改动为历史日志引文去除工作站绝对路径，事实与行号保持。其余四份工件摘要一致，GET /api/v1/staff/me 及共享认证与错误合同在复查基线 af960f7 等价。T003 的获准目标浏览器证据待正式实施候选。 2026-12-11，独立 Plan AI 2（Codex /root/plan_audit）对准入候选 565714e 与实施输入 e198fce 的已有开发路径补录作定向续审。核对具体实现、两份工件准确摘要及其他冻结工件，既有合同操作、任务及验收义务保持。 独立 Plan AI 2（Codex /root/plan_audit）于 2026-12-11 对 #419 已发布后的 T004 增量执行定向复核，输入 202a45a16f7e69c826d61bbe53df0afbb3d57317，基线 50414a2d0fd1ae2b5ac27bb8289ed1f71b0833c5。原本地规划审查 5b13331，隔离实现 b9b8373。正式合同 d216e127 已纳入后端 #419 fedff133 的 listStaffCaseReferrals，核对 CaseId、bearer、200 投影和 401/404/422/500/503。两条精确 Ownership 新增，T001–T003 和 T003 独立组保留，T004 只与现有两条 GET 共用组。",
+  "checkedAt": "2026-12-12T07:30:16.992Z",
+  "frontendBase": "6d627c903dbd52aea8d3f34929084252d4112a94",
+  "planningHead": "3c171057963324235bf1f4fc2843398a3d97cded",
+  "planningTree": "0420f7925f6e3d36fb42c3e66de7b936d6bbfa48",
+  "backendMain": "3b4564373447c38409d2451cf836546695d4d99c",
+  "contractSource": "3b4564373447c38409d2451cf836546695d4d99c",
+  "evidence": "独立 Plan AI 2 审核人 Codex /root/plan_c。审核输入、树及前端实际目标基线见本记录。按后端 [#440](https://github.com/pyxm1618/xiaoshuyin/pull/440) 的正式服务及 [前端 #84](https://github.com/pyxm1618/xiaoshuyin-frontend/pull/84) 已合入契约核对。OpenAPI JSON blob a32415578f16439136040674663954bf48c6c8cb、TypeScript blob c908f327fa29dd1eaffd69395d1dd5b83d0145dd；前端基线 Git 对象与后端正式来源一致。独立复核五份工件，既有任务行和所有权保持。按产品候选 f1bee899435e11937573b615777e7f62624b892a 对照本 Slice 的 5 条实际应用及测试路径，均由 T005 组覆盖并获明确允许和登记。合同组的 4 个操作存在于正式合同，补核共用身份与传输依赖。继承原合成回放和产品移植审查的适用结论。此回签限规划。正式开发依 Owner 授权和规划合入后的有效登记，实施候选、正式 CI、独立 Audit 2 与目标环境验收分别绑定实际证据。",
   "artifacts": {
-    "spec.md": "8707849ab11b53434d953f1e4b17e57920fb9e8ecfb65b045af652010cd2dd04",
-    "plan.md": "89005d9c8d25f68873ee99c1bc1bf34c68f9718ef414cd9ab7e87a2e33e70c93",
-    "checklist.md": "232b634ffc8d28b36929d66fc9e016f251560164036ba87b6a43744240065413",
-    "tasks.md": "544be367987632cc8f48f9e5ab8f5137f07abec8c50047e8c1752caf5e0fcdfe",
-    "analyze.md": "2fd1aafdb40d6016d949431c2dc987c6aa8c294af9f15214ac1321b1deb8cfc2"
+    "spec.md": "5c51a2bf0e5c6b456e9d7076592f55abff0604db874b506eb5bab0d77e97e4b9",
+    "plan.md": "5e6cd0c519b3b6f62a4dd400dd1c78cac0ffd56c873ecc6056009751044c7f44",
+    "checklist.md": "0cb2baaf986a442b2674bea03c92ef44257c2894ee4bb6d7ef8b0f92b2531bb0",
+    "tasks.md": "76a952748dff8e4d8ec30b3af7891570ddb704c64f9f43331cb9b6aef7357914",
+    "analyze.md": "d3f4c804c55417d64328dedd641f373046036ba2df9cac5666e6a1c0a667b540"
   },
   "semanticAssessment": {
     "businessSemantics": "CHANGED",
-    "rationale": "FR-01 将服务端的本人当前有效 Staff 分派投影至独立运营端，属于可观察业务变化。V1-C34 与技术 Phase 5 支持限域分派。唯一业务请求为 GET /api/v1/staff/me，无目标查找、授权、撤销或其它操作。正式响应为 200、401、500，运营保护层的 403 单独归类。200 空分派维持现有宿主的身份事实，非空主体核对宿主 Account／Person。浏览器接收完整响应的批准和可见字段的批准分别兑现。新会话、失效或退出清除旧数据并拒绝过期响应，分派不推导其它权限。 T004 的增量仅为在受控运营会话主动选择本人分派 Case 后读取获准最小转介投影。对应 V1-C34 最小 scope 规则，服务端执行当前父授权、个案及可披露判断。",
-    "evidence": "预审范围冲突已关闭，FR-02–04 和首授保留原后续责任。T001/T002 在实际候选用独立运营构建和根测试核验。T003 绑定具有实际应用变更且尚未合入的同一候选，匹配批准的浏览器和会话，绑定真实操作与候选文件。环境暂缺时 T003 继续待验，原 FE-017 正式 0/4 保持。规划 PASS 后，Owner 明确开发范围和登记正式生效是项目开发准入条件。接入真实浏览器前，由运营及认证责任人确认受众、流程、同一 Account／Person 宿主、完整响应披露与失效方式。实施、独立 Audit 2、实际试点与合并各自取证。 T004 沿原 T003 真实环境许可，后续实现须使用已发布生成合同及 typed Transport，补齐根验证，T004 仍未勾选。此次仅作规格与路径准入。"
+    "rationale": "V1-C34 与 V1 技术设计 Phase 5 要求 Staff 最小授权。T005 增加受控运营端本人获准分派内的主动接手登记，属于可观察业务语义变化。",
+    "evidence": "正式端点验证当前全局 DATA_RIGHTS 父授权及本人唯一精确个案分派。显示获准最小待接手列表，工作人员明确选条并确认后用严格空对象和独立幂等键提交，成功以准确 200 回执为准。未知原键重试、409 重读、撤权和切换会话清除、原转介保留均在冻结验收范围。接手只表示范围核对已接手，申请仍为 PENDING，实际删除和最终处置沿各自批准。"
   }
 }

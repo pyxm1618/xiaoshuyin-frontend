@@ -2,22 +2,23 @@
   "feature": "015-fe-data-rights",
   "role": "Plan AI 2",
   "decision": "PASS",
-  "checkedAt": "2026-12-12T01:56:17Z",
-  "frontendBase": "d99538fed03934fc4685ab4ca9703165406c9a3f",
-  "planningHead": "0ccaf4afd916c273db0bd92517ed3fc006c4cc5b",
-  "backendMain": "91202bc0bd8fff45e9068d6598c7df53d3f4254b",
-  "contractSource": "91202bc0bd8fff45e9068d6598c7df53d3f4254b",
-  "evidence": "独立审核人 Codex /root/rights_a1，规划作者 /root/entry_scope。已核冻结五件及树 a4343823c7f2ed031eefd3283bd1da0fa0990c34、四份 Docs 与后端 #432 正式版本。按 ab84b2fe8784fc1f3c54eb2c27dee41d89fc4533 的实际产品差额逐项核对 24 个文件，两个任务组各含其中 12 项，互不重叠。3 项原属 FE-015，21 项增加 FE-015，原共有人全部保留。原 T101–103 任务行逐字相同，新增四项各绑定本组实际测试路径，23 个登记操作均有正式合同。Spec Kit 规划前置通过。正式双生成 blob 86e028810319e0635b991f2dd7b2e93e39929e2c 和 7cc715f02824121405d1347e4f01b32e80346091 与 FE-001 本地同步候选 e829270c2ffbc808adb99ab4087dbf61fe440c39 一致。前端基线仍固定在 0936da22，本次结论限规划、任务及所有权。FE-001 正式同步生效后须复跑机器门禁，产品实施与最终独审依各自证据验收。仅基线后移时，复核五件、受影响所有权和实际合同均无实质变化即可继承。",
+  "checkedAt": "2026-12-12T07:30:16.910Z",
+  "frontendBase": "6d627c903dbd52aea8d3f34929084252d4112a94",
+  "planningHead": "3c171057963324235bf1f4fc2843398a3d97cded",
+  "planningTree": "0420f7925f6e3d36fb42c3e66de7b936d6bbfa48",
+  "backendMain": "3b4564373447c38409d2451cf836546695d4d99c",
+  "contractSource": "3b4564373447c38409d2451cf836546695d4d99c",
+  "evidence": "独立 Plan AI 2 审核人 Codex /root/plan_c。审核输入、树及前端实际目标基线见本记录。按后端 [#440](https://github.com/pyxm1618/xiaoshuyin/pull/440) 的正式服务及 [前端 #84](https://github.com/pyxm1618/xiaoshuyin-frontend/pull/84) 已合入契约核对。OpenAPI JSON blob a32415578f16439136040674663954bf48c6c8cb、TypeScript blob c908f327fa29dd1eaffd69395d1dd5b83d0145dd；前端基线 Git 对象与后端正式来源一致。独立复核五份工件，既有任务行和所有权保持。按产品候选 f1bee899435e11937573b615777e7f62624b892a 对照本 Slice 的 4 条实际应用及测试路径，均由 T108 组覆盖并获明确允许和登记。合同组的 14 个操作存在于正式合同，补核共用身份与传输依赖。继承原合成回放和产品移植审查的适用结论。此回签限规划。正式开发依 Owner 授权和规划合入后的有效登记，实施候选、正式 CI、独立 Audit 2 与目标环境验收分别绑定实际证据。",
   "artifacts": {
-    "spec.md": "06384c33e4f602ba19c588b89211127681a9e6ced66f603dfcc50707992776ee",
-    "plan.md": "7818bdf553aeb1e8a54aa8b1e071cdecb63eee75d962bb0ed72e7c9a6fce204e",
-    "checklist.md": "927f3384693fa0a778cefd8e9b5bc1b6ce17705210ef7ceed1aba7e3584dbacb",
-    "tasks.md": "46cce7e1f50a2f1ba976a9d6d7975f26bac71b29cd9fd27bf7fedcb402e81a3a",
-    "analyze.md": "41ff084545b375b90429279437eab81fe969090b3fe01f519879b8518f69cc68"
+    "spec.md": "a1f1b1c81471d902e08287d11a40abed425584b6dde9a0a366bc114c40f8dc1a",
+    "plan.md": "449638321f56114d0b75f69f935f96ac10c67fe33f0ce9449af2a66e234b4845",
+    "checklist.md": "df060c82497a70c08e6fbf432594134012f40393889701b6d80457ea375ca867",
+    "tasks.md": "138a2fcd3bdffd15c7c8c0599246c83ebd6de0b2556129afe5cd95b368417178",
+    "analyze.md": "f39d320d5997967c23ea34adf1cac47243142a953eb9475e472d569384bda503"
   },
   "semanticAssessment": {
     "businessSemantics": "CHANGED",
-    "rationale": "U18、本版 C20/C21/C28/C33 与 V1 技术设计 Phase 5 支持当前获准成年人对本人一条原始消息提出删除申请并读取本人申请进度。实际数据处理及对外承诺取决于后续范围核验。原 T101–103 的称呼和监护同意保留前次审核。",
-    "evidence": "T104、T106、T107 分别以已持久的同案 A2001 首答、本次首述 201 或同次合法原键回读、刚提交目标现况的普通消息 201 确认来源。家长另行明确选择后按独立幂等键提交 DELETE／OWN_DIALOGUE_MESSAGE。服务核对当前家庭及 Case 读取权限和原消息的 Account、Person，受理仅到 PENDING。T105 的普通成人在有家庭、无当前家庭或其家庭访问被拒时，均可按自身授权主动查询回执，仅以当次索引的精确 ID 和原时间核验详情。换人、失权、离页和晚回包有明确处理。原消息正文、目标保存和同意链各循原合同。"
+    "rationale": "U18 与 V1 技术设计 Phase 5 支持向申请人披露本人获准申请的进度。T108 将已接手与未登记接手投影到本人选定的原申请回执，属于可观察业务语义增量。",
+    "evidence": "单条详情按需 GET view=SCOPE_REVIEW_CLAIM，由服务端确认 Account、Person 及该条本人回执。前端依原提交时间和准确 ID 采用结果，变更会话或失权清理详情。PENDING 保持原义，接手仅以服务端原时间表示，不披露 Staff 身份，不宣告范围核对结果或删除完成。"
   }
 }

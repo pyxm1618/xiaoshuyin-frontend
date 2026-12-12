@@ -4,19 +4,21 @@
 **Kind**: BUSINESS
 **Business Semantics**: CHANGED
 **Phase**: Phase 5：长期资料、安全运营与权利
-**状态**：本轮 Plan AI 1 已冻结 FR-01 本人只读范围。
+**状态**：FR-01 本人只读沿用原冻结。本批只新增本人有效 DATA_RIGHTS 个案分派内的 T005 接手登记。
 
 ## Scope
 
 - 工作人员通过现有 Account 会话宿主进入独立运营端，查看服务端返回的本人当前有效分派。沿用 capability、GLOBAL／CASE 作用域及获准的家庭与个案标识。分派 ID 用于列表识别，`parentGrantId` 仅属于批准接收的原始响应。
 - 核对当前宿主绑定的 Account／Person。登录、切换账号及失效由现有宿主承接。只在内存保有当前会话数据。换人、会话失效或退出时清屏并取消旧读取。采用响应前再次核对会话，丢弃在途或已回包尚未采用的旧结果。
-- 本轮覆盖运营端本人读取和恢复状态、独立浏览器应用与适用验证。目标运营流程、会话来源、接收字段和展示范围按 Owner、运营及认证负责人的批准执行。
+- 原 FR-01 覆盖运营端本人读取和恢复状态、独立浏览器应用与适用验证。目标运营流程、会话来源、接收字段和展示范围按 Owner、运营及认证负责人的批准执行。
 
 - T004 从本人当前分派主动打开获准个案，仅显示服务端返回的待处理转介状态、版本与记录时间。按当前会话和个案采用结果，换号、失效或返回后清除。
 
+- T005 当前工作人员从本人有效 DATA_RIGHTS 精确个案分派打开待核对申请，由本人明确选中并接手一条。接手只登记范围核对，现有转介沿原入口。
+
 ## Non-goals
 
-FR-02 权限授予与撤销、FR-03 重放及审计、FR-04 首授与同环境准确读回各保留原责任及验收。Safety、权利处理、专业审发、质量抽查、开放管理及业务处理另依各自批准。家庭侧 Journey 和 Step 4 归其原工作线。
+FR-02 权限授予与撤销、FR-03 重放及审计、FR-04 首授与同环境准确读回各保留原责任及验收。Safety、资料核对后续处置、专业审发、质量抽查、开放管理及其他业务处理各依原批准。家庭侧 Journey 和 Step 4 归其原工作线。
 
 ## Upstream Traceability
 
@@ -27,7 +29,7 @@ V1 产品 §22.2；V1 技术 §§4、28.10 D8、28A；C3-01–07、C3-09 及其�
 
 ## Business Semantics Assessment
 
-运营端展示工作人员本人当前有效分派，属于用户可观察业务投影。服务端裁定身份、权限、作用域、有效期和失效。只读分派不会授予其它操作。独立运营端沿既有工程设计前进，实际目标会话、受众和披露由对应负责人批准。 [前端工程技术设计](https://github.com/pyxm1618/xiaoshuyin-frontend/blob/94d10eaadeb5971fb192f16a64641dd8c70666c1/Docs/frontend/engineering/V1%E5%89%8D%E7%AB%AF%E5%B7%A5%E7%A8%8B%E6%8A%80%E6%9C%AF%E8%AE%BE%E8%AE%A1.md#v1-最小运营端工程归属)
+运营端展示工作人员本人当前有效分派，属于用户可观察业务投影。服务端裁定身份、权限、作用域、有效期和失效。只读分派不会授予其它操作。T005 的接手登记由服务核验，申请仍为 PENDING。独立运营端沿既有工程设计前进，实际目标会话、受众和披露由对应负责人批准。 [前端工程技术设计](https://github.com/pyxm1618/xiaoshuyin-frontend/blob/94d10eaadeb5971fb192f16a64641dd8c70666c1/Docs/frontend/engineering/V1%E5%89%8D%E7%AB%AF%E5%B7%A5%E7%A8%8B%E6%8A%80%E6%9C%AF%E8%AE%BE%E8%AE%A1.md#v1-最小运营端工程归属)
 
 ## Backend and Contract Dependencies
 
@@ -39,6 +41,11 @@ FR-01 的本人分派操作是 `getStaffMe`。前端以工程准入候选 `e8bd0
 
 后端 #419 已合入 `fedff1331474ec97f30926ec8cdaed0761c5e0c5`，本仓 Main 的正式生成合同已有 `listStaffCaseReferrals`。按当前认证的同案本人分派读取，只返回可披露的 ACCEPTED、CONTACTED 项及服务端记录时间。401 表示会话失效，404 为统一不可见，授权空、错误与失效分别处理。
 
+[CONTRACT] GET /api/v1/staff/cases/{caseId}/data-requests
+[CONTRACT] POST /api/v1/staff/cases/{caseId}/data-requests/{requestId}/claim
+
+#440 已发布于 `3b4564373447c38409d2451cf836546695d4d99c`。工作人员必须持有对应的当前全局 DATA_RIGHTS 授予和本人唯一精确 CASE 分派，最终由服务判断。列表只返回待接手的申请编号、类型、范围和提交时间及不透明游标。接手 POST 发送严格空对象和该次独立幂等键，成功仅以 200 回执中准确申请编号和服务时间为准。申请仍待范围核对。 [正式路由](https://github.com/pyxm1618/xiaoshuyin/blob/3b4564373447c38409d2451cf836546695d4d99c/apps/server/api/src/routes/data-requests.ts)
+
 ## Acceptance Scenarios
 
 | ID | 需求与最小验收 |
@@ -46,6 +53,7 @@ FR-01 的本人分派操作是 `getStaffMe`。前端以工程准入候选 `e8bd0
 | FR-01 | 有效 200 仅展示当前主体的获准分派，非空主体必须匹配宿主绑定。200 的 `staffPrincipal: null, assignments: []` 表示当前无有效分派，身份仍以宿主为准。未读取、请求中、401 会话失效、运营入口的 403、服务或网络失败按实际结果处理。验换人、失效、退出及迟到响应。正式目标浏览器使用两个测试 Staff、一个普通 Account、到期或失效分派及无会话，核对本人隔离、页面状态和键盘可达。 |
 
 | T004 本人按案转介只读 | 当前获准分派后读回，空态、拒绝、失效、错案及异常分别核对。切换账户后旧响应不可采用。真实目标环境沿用 T003 确立的会话和批准，有效分派与空态分别取证。 |
+| T005 本人分派内接手 | 明确选择和确认，核准确 200、同案列表重读和未决结果原键恢复。冲突重读，条目消失不表示本人成功；撤权和换人收起。 |
 
 ## Acceptance Evidence
 

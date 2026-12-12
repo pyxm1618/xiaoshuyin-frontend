@@ -1,11 +1,11 @@
-# Plan — FE-017 本人权限只读
+# Plan — FE-017 本人分派与范围核对接手
 
-**状态**：本轮 [Spec](spec.md) 已由 Plan AI 1 冻结 FR-01 本人只读范围。五份工件及限域登记交独立 Audit 1。FR-02–04 保留原验收义务，完整 FE-017 正式验收 0/4。
+**状态**：FR-01 本人只读沿用原冻结。本批 [Spec](spec.md) 仅增本人有效 DATA_RIGHTS 个案分派内的 T005 接手登记，五份工件及限域登记交独立 Audit 1。FR-02–04 保留原验收义务，完整 FE-017 正式验收 0/4。
 
 ## Upstream Traceability
 
 - 规格父提交 `87bad37d91be36cb97a52005092acc2975df99e6`，原 Spec blob `e4161ac0ce019d4594ffcb8b26872c80cf08e714`。沿用 V1-C34、技术 Phase 5 / §§28.10、28A 和 C3。原 BUSINESS / CHANGED 仍适用。
-- 前端工程准入候选 `e8bd03b10d23ce2306ac42a291bf90efc1917466` 继承合同父 `f6500cc9489229e0eb95fbdc21cee6f03e9e9c2c`。后端发布提交 `6df6aaa0c7cf4de73a21a51e1f2fb219841d8e48`，JSON blob `06d2a48c39c52d7c5363448a4d5b54d8cc565e7f`，TypeScript blob `b10c697392dc6d4bf236b9feba00c28765b4a9e6`。本轮只消费 `getStaffMe`。 [正式合同](https://github.com/pyxm1618/xiaoshuyin/blob/6df6aaa0c7cf4de73a21a51e1f2fb219841d8e48/packages/generated/openapi.json)
+- 前端工程准入候选 `e8bd03b10d23ce2306ac42a291bf90efc1917466` 继承合同父 `f6500cc9489229e0eb95fbdc21cee6f03e9e9c2c`。后端发布提交 `6df6aaa0c7cf4de73a21a51e1f2fb219841d8e48`，JSON blob `06d2a48c39c52d7c5363448a4d5b54d8cc565e7f`，TypeScript blob `b10c697392dc6d4bf236b9feba00c28765b4a9e6`。原 FR-01 只消费 `getStaffMe`。 [正式合同](https://github.com/pyxm1618/xiaoshuyin/blob/6df6aaa0c7cf4de73a21a51e1f2fb219841d8e48/packages/generated/openapi.json)
 
 ## Constitution Check
 
@@ -21,7 +21,7 @@ T004 继承原隔离实现与两份验证入口的计划。正式接入复用运
 
 ### Paths
 
-本轮使用上述已发布快照中的 Staff 本人读取合同。浏览器通过同文档 Account 宿主使用当前受控会话。显示 capability、GLOBAL/CASE 与必要家庭及个案标识，assignment ID 仅作列表键，parentGrantId 不呈现。401 与运营保护层 403 分开。实际宿主、字段披露、失效及环境由运营与认证负责人确认。
+原 Staff 分派继续使用上述已发布快照，T005 另采用 #440 正式合同。浏览器通过同文档 Account 宿主使用当前受控会话。显示 capability、GLOBAL/CASE 与必要家庭及个案标识，assignment ID 仅作列表键，parentGrantId 不呈现。401 与运营保护层 403 分开。实际宿主、字段披露、失效及环境由运营与认证负责人确认。
 
 [ALLOW] apps/operations/tests/account-session-host.test.ts
 [ALLOW] apps/operations/tests/staff-session.test.ts
@@ -40,11 +40,16 @@ T004 继承原隔离实现与两份验证入口的计划。正式接入复用运
 [ALLOW] tests/evidence/fe-017/staff-me-browser.json
 [ALLOW] apps/operations/assigned-referrals.ts
 [ALLOW] apps/operations/tests/assigned-referrals.test.ts
+[ALLOW] apps/operations/assigned-data-requests.ts
+[ALLOW] apps/operations/tests/assigned-data-requests.test.ts
+[ALLOW] tests/fe-017/assigned-data-requests.test.mjs
 [FORBID] apps/miniprogram/
 [FORBID] .specify/
 [FORBID] packages/generated/
-[ADMISSION] {"tasks":["T001","T002","T004"],"paths":["apps/operations/README.md","apps/operations/account-session-host.ts","apps/operations/bun.lock","apps/operations/index.html","apps/operations/main.tsx","apps/operations/operations.tsx","apps/operations/package.json","apps/operations/staff-session.ts","apps/operations/tsconfig.json","apps/operations/vite.config.mjs","tests/fe-017/staff-session.test.mjs","tests/fe-017/account-session-host.test.mjs","apps/operations/tests/account-session-host.test.ts","apps/operations/tests/staff-session.test.ts","apps/operations/assigned-referrals.ts","apps/operations/tests/assigned-referrals.test.ts"],"operations":["GET /api/v1/staff/me","GET /api/v1/staff/cases/{id}/referrals"],"gaps":[]}
+[ADMISSION] {"tasks":["T001","T002","T004","T005"],"paths":["apps/operations/README.md","apps/operations/account-session-host.ts","apps/operations/bun.lock","apps/operations/index.html","apps/operations/main.tsx","apps/operations/operations.tsx","apps/operations/package.json","apps/operations/staff-session.ts","apps/operations/tsconfig.json","apps/operations/vite.config.mjs","tests/fe-017/staff-session.test.mjs","tests/fe-017/account-session-host.test.mjs","apps/operations/tests/account-session-host.test.ts","apps/operations/tests/staff-session.test.ts","apps/operations/assigned-referrals.ts","apps/operations/tests/assigned-referrals.test.ts","apps/operations/assigned-data-requests.ts","apps/operations/tests/assigned-data-requests.test.ts","tests/fe-017/assigned-data-requests.test.mjs"],"operations":["GET /api/v1/staff/me","GET /api/v1/staff/cases/{id}/referrals","GET /api/v1/staff/cases/{caseId}/data-requests","POST /api/v1/staff/cases/{caseId}/data-requests/{requestId}/claim"],"gaps":[]}
 [ADMISSION] {"tasks":["T003"],"paths":["tests/evidence/fe-017/staff-me-browser.json"],"operations":["GET /api/v1/staff/me"],"gaps":[]}
+
+T005 复用同文档 Account 宿主和现有 Staff 列表；精确复核本人分派项与父授予。打开案内列表才读申请，分页使用当次游标。明确选中后再次确认并发空 JSON 和幂等键。200 精确回执才报告接手并重读；未知保留原键并由本人主动重试。409 只提示冲突并重读；撤权和换会话清除回执与入口。现有转介保持。原独审运营应用测试经一条根用例入口复用。
 
 ## Verification Plan
 
