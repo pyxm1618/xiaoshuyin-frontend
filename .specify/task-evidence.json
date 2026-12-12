@@ -1,35 +1,25 @@
 {
   "repository": "pyxm1618/xiaoshuyin-frontend",
-  "kind": "multi-slice",
-  "base": "2ef4ce9e2e3b37ad749bd0c33666b9c07212333a",
-  "binding": "2e6144a1c1b0a93f49ebc88715eeb183eda2f15e7f18631b4149405dee64b46f",
-  "slices": {
-    "015-fe-data-rights": {
-      "tasks": {
-        "T108": {
-          "taskDigest": "e2148e9c547b3cf5d11467517a7086ef9dcd845556ae22f800d49c0015366dde",
-          "files": [
-            "apps/miniprogram/pages/parent-data-rights/receipt-reader.ts",
-            "apps/miniprogram/pages/parent-data-rights/receipts.ts",
-            "apps/miniprogram/pages/parent-data-rights/receipts.wxml",
-            "tests/parent-data-rights/receipts.test.mjs"
-          ]
-        }
-      }
-    },
-    "017-fe-staff-authority-operations": {
-      "tasks": {
-        "T005": {
-          "taskDigest": "bcfc0aaca92f3ab802523beed6097cfb465ca26f4bb7ed905038d6d732fe22ca",
-          "files": [
-            "apps/operations/assigned-data-requests.ts",
-            "apps/operations/operations.tsx",
-            "apps/operations/staff-session.ts",
-            "apps/operations/tests/assigned-data-requests.test.ts",
-            "tests/fe-017/assigned-data-requests.test.mjs"
-          ]
-        }
-      }
+  "feature": "013-fe-digital-use-independent-review",
+  "base": "cc1092ea20a89cbed6ba00abd9cb3c67a9f725f4",
+  "binding": "85e62618c9713d0f62ef76de5c76a517b446afb468d39721c4ac142f478b1167",
+  "tasks": {
+    "T107": {
+      "taskDigest": "803b5199ca499e242e4bd0463e779457f27905ee2229d55aea27a5438b28158c",
+      "files": [
+        "apps/miniprogram/pages/action-feedback/plan-review-panel.json",
+        "apps/miniprogram/pages/action-feedback/plan-review-panel.ts",
+        "apps/miniprogram/pages/action-feedback/plan-review-panel.wxml",
+        "apps/miniprogram/pages/action-feedback/plan-review.ts",
+        "apps/miniprogram/pages/action-feedback/plan.ts",
+        "apps/miniprogram/pages/action-feedback/plan.wxml",
+        "apps/miniprogram/pages/action-feedback/review-wait-form.json",
+        "apps/miniprogram/pages/action-feedback/review-wait-form.ts",
+        "apps/miniprogram/pages/action-feedback/review-wait-form.wxml",
+        "apps/miniprogram/pages/action-feedback/review-wait.ts",
+        "tests/action-feedback/plan-review.test.mjs",
+        "tests/action-feedback/review-wait-form.test.mjs"
+      ]
     }
   }
 }

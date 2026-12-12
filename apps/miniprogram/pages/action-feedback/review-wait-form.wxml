@@ -1,0 +1,45 @@
+<view wx:if="{{view.kind !== 'hidden'}}">
+  <view wx:if="{{view.kind === 'loading'}}" role="status">正在核对复盘的等待记录。</view>
+  <block wx:elif="{{view.kind === 'failed'}}">
+    <view role="status">暂时无法读取复盘的等待记录。</view>
+    <button bindtap="retryRead">重新读取</button>
+  </block>
+  <view wx:elif="{{view.kind === 'unavailable'}}">当前没有可查看的等待记录或操作。</view>
+  <block wx:elif="{{view.kind === 'available'}}">
+    <view wx:for="{{view.history}}" wx:key="key">
+      <view>等待原因：{{item.reason}}</view>
+      <view>观察方式：{{item.observationMethod}}</view>
+      <view>{{item.reportLabel}}</view>
+      <text wx:if="{{item.statement}}" user-select="true">{{item.statement}}</text>
+      <view wx:if="{{item.resumed}}">已恢复这次复盘。</view>
+    </view>
+    <view wx:if="{{notice}}" role="status">{{notice}}</view>
+    <block wx:if="{{view.action.operation === 'WAIT'}}">
+      <view>选择一条已提交的任务反馈，说明你正在等什么。</view>
+      <button wx:for="{{view.action.choices}}" wx:key="key" data-index="{{index}}" bindtap="chooseTask"
+        disabled="{{sent}}" aria-pressed="{{choiceIndex === index}}">{{item.label}}</button>
+      <view wx:if="{{choiceIndex >= 0}}">观察方式：{{view.action.choices[choiceIndex].observationMethod}}</view>
+      <textarea value="{{reason}}" placeholder="写下暂时等待的原因" maxlength="8000" bindinput="enterReason" disabled="{{sent}}"/>
+      <button bindtap="submitWait" disabled="{{sent}}">记录等待原因</button>
+    </block>
+    <block wx:elif="{{view.action.operation === 'REPORT_WAIT_OBSERVATION'}}">
+      <view>观察方式：{{view.action.observationMethod}}</view>
+      <radio-group bindchange="chooseObservation">
+        <label wx:for="{{answers}}" wx:key="state">
+          <radio value="{{item.state}}" checked="{{answerState === item.state}}" disabled="{{sent}}"/>{{item.label}}
+        </label>
+      </radio-group>
+      <textarea wx:if="{{answerState}}" value="{{statement}}" maxlength="8000" bindinput="enterObservation" disabled="{{sent}}"
+        placeholder="{{answerState === 'OBSERVED_CHANGE' ? '写下你观察到的变化' : '有需要可以补充说明'}}"/>
+      <button bindtap="submitObservation" disabled="{{sent}}">提交我的观察</button>
+    </block>
+    <block wx:elif="{{view.action.operation === 'RESUME_AFTER_INFORMATION'}}">
+      <button wx:if="{{!confirmingResume}}" bindtap="reviewResume" disabled="{{sent}}">恢复这次复盘</button>
+      <block wx:else>
+        <view>确认后可以继续这次复盘。</view>
+        <button bindtap="submitResume" disabled="{{sent}}">确认恢复这次复盘</button>
+        <button bindtap="cancelResume" disabled="{{sent}}">先不恢复</button>
+      </block>
+    </block>
+  </block>
+</view>

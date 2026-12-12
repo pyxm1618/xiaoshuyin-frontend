@@ -6,6 +6,8 @@ import type { CaseLocator } from '../family-entry/journey';
 import type { DraftReceipt, PlanningContext } from './planning';
 import { readConfirmedReturnReviewTarget, sameConfirmedReturn } from '../plan-followups/reader';
 import type { ConfirmedReturnReviewTarget } from '../plan-followups/reader';
+import { readReviewWait, resumedObservationSources } from './review-wait';
+import type { WaitSnapshot } from './review-wait';
 
 type HistoryItem = components['schemas']['CaregiverReviewFullHistoryCollection']['items'][number];
 type OpenReview = Extract<HistoryItem, { version: 1 }>;
@@ -213,6 +215,7 @@ export async function openPlanReview(
 
 export type CompletionInput = {
   action: ReviewAction; rationale: string; feedbackIds: string[];
+  observationIds?: string[];
   nextReview?: { dueAt: string; timezone: string };
 };
 
@@ -220,7 +223,7 @@ export async function completePlanReview(
   transport: Transport, context: PlanningContext, locator: CaseLocator, receipt: DraftReceipt,
   displayed: Snapshot, input: CompletionInput, key: string, signal: TransportSignal,
   receiptIsCurrent: () => boolean,
-): Promise<ReviewResult> {
+): Promise<ReviewResult & { waitDisclosure?: WaitSnapshot }> {
   const expected = displayed.openReview;
   const version = displayed.caseVersion;
   const rationale = input.rationale.trim();
@@ -233,8 +236,19 @@ export async function completePlanReview(
   if (!open || open.id !== expected.id || open.version !== expected.version || before.caseVersion !== version) {
     return { ...before, notice: '计划或回顾状态已变化，请核对当前记录。' };
   }
-  const sourceRefs = checkinRefs(open).filter(ref => input.feedbackIds.includes(ref.id));
-  if (!sourceRefs.length || sourceRefs.length !== input.feedbackIds.length
+  const selectedFeedback = checkinRefs(open).filter(ref => input.feedbackIds.includes(ref.id));
+  const observationIds = input.observationIds ?? [];
+  const observation = observationIds.length ? await readReviewWait(transport, context, { ...locator, version }, signal) : undefined;
+  const selectedObservations = observation?.kind === 'available' && observation.caseVersion === version
+    ? resumedObservationSources(observation, open).filter(ref => observationIds.includes(ref.id)).map(({ id }) => ({ type: 'ASSERTION' as const, id })) : [];
+  if (!receiptIsCurrent() || signal.cancelled) return { ...unavailable, notice: '' };
+  if (selectedObservations.length !== observationIds.length && observation
+    && (observation.kind === 'unavailable' || observation.kind === 'denied'
+      || (observation.kind === 'available' && observation.caseVersion === version))) {
+    return { ...before, notice: '这次补报目前无法作为依据。请重新选择可用的反馈。', waitDisclosure: observation };
+  }
+  const sourceRefs = [...selectedFeedback, ...selectedObservations];
+  if (!sourceRefs.length || selectedFeedback.length !== input.feedbackIds.length || selectedObservations.length !== observationIds.length
     || (input.action === 'CONTINUE' && !input.nextReview)) {
     return { ...before, notice: '请核对所选反馈和下次回顾时间。' };
   }

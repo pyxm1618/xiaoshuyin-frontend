@@ -4,6 +4,7 @@ import { createRequestOwner } from '../../apps/miniprogram/transport/lifecycle';
 import { bindCaregiverPlanReceipt, clearCaregiverPlanReceipt } from '../../apps/miniprogram/pages/action-feedback/draft-receipt';
 import { readPlanning, writeDraft } from '../../apps/miniprogram/pages/action-feedback/planning';
 import { readVoluntaryReview, submitVoluntaryDecision } from '../../apps/miniprogram/pages/action-feedback/voluntary-review';
+import { projectReviewWait, readReviewWait, recordedWaitResult, resumedObservationSources, reviewWaitCommand } from '../../apps/miniprogram/pages/action-feedback/review-wait';
 import { completePlanReview, openPlanReview, readPlanReview } from '../../apps/miniprogram/pages/action-feedback/plan-review';
 import { caseId, date, overview, person, scenario, testReadContext } from '../family-entry/fixtures.mjs';
 
@@ -55,7 +56,8 @@ function replay(options = {}) {
   let version = options.version ?? (reviews.length ? locator.version + 1 : locator.version);
   let planStatus = options.plan?.status ?? 'ACTIVE';
   let pause, resume, resumeCommand;
-  const record = () => ({ ...overview, status: 'OPEN', phase, version });
+  let caseStatus = 'OPEN';
+  const record = () => ({ ...overview, status: caseStatus, phase, version });
   const reviewRef = { id: openReview.id, version: 2 };
   const nextVoluntaryRead = () => ({
     view: 'VOLUNTARY_PAUSE', state: 'AVAILABLE', review_scope: 'CASE_OVERALL', plan: receipt,
@@ -100,6 +102,10 @@ function replay(options = {}) {
       calls.push({ path: url.pathname, planVersionId: url.searchParams.get('planVersionId'), view: url.searchParams.get('view'), method: request.method,
         header: request.header, body: request.data && JSON.parse(request.data) });
       const reply = options.routes?.[request.method + ' ' + url.pathname]
+        ?? (url.pathname.endsWith('/reviews') ? options.reviewWait?.(calls.at(-1), version, status => {
+          caseStatus = status;
+          version++;
+        }) : undefined)
         ?? voluntaryReply(request.method, url, calls.at(-1).body, request.header) ?? (url.pathname.startsWith('/api/v1/plans/')
         ? [200, { ...plan, status: planStatus, caseVersion: version, ...(reviews.length && !resume ? { reviewState: 'NEEDS_REVIEW' } : {}),
           intervention: { ...plan.intervention, caseVersion: version }, ...options.plan }]
@@ -741,3 +747,191 @@ it.each(['confirmed', 'open review', 'empty', 'another person', 'superseded'])(
     panel.clear();
   },
 );
+
+const waitView = 'WAIT_FOR_OWN_OBSERVATION';
+const waitPlan = { planVersionId: receipt.id, review: { id: openReview.id, version: 1 } };
+const waitPair = { taskId: uid(1), checkinId: uid(2), observationMethod: tasks[0].observationMethod };
+const waitBasis = { ...openReview, executionSnapshot: {
+  ...openReview.executionSnapshot,
+  items: [{ ...tasks[0], id: waitPair.taskId, state: 'PARTIAL', reviewState: 'CURRENT' }],
+  checkins: [{ id: waitPair.checkinId, taskId: waitPair.taskId, planVersionId: receipt.id, caseId, submittedByPersonId: person,
+    submittedAt: date, executionState: 'PARTIAL', observedChanges: ['合成变化'], barriers: [], newConcerns: [] }],
+} };
+
+it.each(['valid', 'missing etag', 'stale etag', 'duplicate etag', 'unavailable'])(
+  'reads the exact Case-only waiting view and original checkin choice (%s)', async variant => {
+    const etag = '"case-v' + locator.version + '"';
+    const data = variant === 'unavailable' ? { view: waitView, state: 'UNAVAILABLE' } : {
+      view: waitView, state: 'AVAILABLE', review_scope: 'CASE_OVERALL', history: [],
+      target: { operation: 'WAIT', ...waitPlan, items: [waitPair] },
+    };
+    const headers = variant === 'missing etag' ? {} : variant === 'stale etag' ? { ETag: '"case-v1"' }
+      : variant === 'duplicate etag' ? { ETag: etag, etag } : { ETag: etag };
+    const { transport, calls } = replay({ phase: 'REVIEW', routes: { ['GET /api/v1/cases/' + caseId + '/reviews']: [200, data, headers] } });
+    const snapshot = await readReviewWait(transport, context, locator, signal());
+    expect(calls[0]).toMatchObject({ method: 'GET', view: waitView, planVersionId: null });
+    expect(calls.every(call => call.method === 'GET')).toBe(true);
+    expect(snapshot.kind).toBe(variant === 'valid' ? 'available' : variant === 'unavailable' ? 'unavailable' : 'failed');
+    if (snapshot.kind !== 'available') return;
+    const action = projectReviewWait(snapshot, waitBasis).action;
+    expect(action).toMatchObject({ operation: 'WAIT', choices: [{ observationMethod: waitPair.observationMethod }] });
+    expect(action.choices[0]).not.toHaveProperty('taskId');
+    expect(reviewWaitCommand(snapshot.projection.target, { operation: 'WAIT', choiceKey: action.choices[0].key, reason: ' 需要补报 ' }, waitBasis))
+      .toEqual({ operation: 'WAIT', ...waitPlan, taskId: waitPair.taskId, checkinId: waitPair.checkinId, reason: '需要补报' });
+    expect(projectReviewWait(snapshot, { ...waitBasis, id: uid(9) }).action).toBeUndefined();
+  },
+);
+
+it.each(['valid', 'not reported', 'wrong person', 'wrong case', 'wrong wait', 'wrong plan', 'wrong review',
+  'before wait', 'after current version'])('validates disclosed resume identity when a historic observation is unavailable (%s)', async variant => {
+  const waitId = uid(2);
+  const version = locator.version + 4;
+  const priorReview = { id: uid(7), version: 1 };
+  const wait = { ...waitPlan, review: priorReview, ...waitPair, operation: 'WAIT', caseId, waitId, caseVersion: version - 2,
+    actorPersonId: person, recordedAt: date, reason: '需要再观察', nextAction: 'WAIT',
+    expectedInformation: 'CAREGIVER_OBSERVATION_REPORT', reentryCondition: 'CAREGIVER_REPORT_AND_CONFIRM_RESUME' };
+  const resume = { ...waitPlan, review: priorReview, operation: 'RESUME_AFTER_INFORMATION', caseId, waitId, caseVersion: version,
+    actorPersonId: person, recordedAt: date, reportId: uid(3),
+    ...({
+      'wrong person': { actorPersonId: uid(9) }, 'wrong case': { caseId: uid(9) }, 'wrong wait': { waitId: uid(9) },
+      'wrong plan': { planVersionId: uid(9) }, 'wrong review': { review: { id: uid(9), version: 1 } },
+      'before wait': { caseVersion: wait.caseVersion }, 'after current version': { caseVersion: version + 1 },
+    }[variant] ?? {}),
+  };
+  const report = { state: variant === 'not reported' ? 'NOT_REPORTED' : 'UNAVAILABLE' };
+  const target = { operation: 'WAIT', ...waitPlan, items: [waitPair] };
+  const { transport, calls } = replay({ phase: 'REVIEW', version, routes: {
+    ['GET /api/v1/cases/' + caseId + '/reviews']: [200, {
+      view: waitView, state: 'AVAILABLE', review_scope: 'CASE_OVERALL', history: [{ wait, report, resume }], target,
+    }, { ETag: '"case-v' + version + '"' }],
+  } });
+  const snapshot = await readReviewWait(transport, context, locator, signal());
+  if (variant === 'valid') {
+    expect(snapshot).toMatchObject({ kind: 'available', projection: { target, history: [{ report, resume }] } });
+    expect(projectReviewWait(snapshot, waitBasis)).toMatchObject({
+      history: [{ reportState: 'UNAVAILABLE', resumed: true }], action: { operation: 'WAIT' },
+    });
+    expect(projectReviewWait(snapshot, waitBasis).history[0]).not.toHaveProperty('statement');
+    expect(resumedObservationSources(snapshot, { ...waitBasis, id: priorReview.id })).toEqual([]);
+  } else {
+    expect(snapshot).toEqual({ kind: 'failed' });
+  }
+  expect(calls.every(call => call.method === 'GET')).toBe(true);
+});
+
+it('uses only the same resumed review’s disclosed assertion as optional completion evidence', () => {
+  const waitId = uid(2);
+  const reportId = uid(3);
+  const sourceRef = { type: 'ASSERTION', id: uid(4) };
+  const wait = { ...waitPlan, caseId, actorPersonId: person, waitId, caseVersion: 3 };
+  const report = { state: 'REPORTED', receipt: { actorPersonId: person, caseId, waitId, reportId, caseVersion: 4,
+    result: { state: 'OBSERVED_CHANGE', statement: '合成观察', sourceRef } } };
+  const resume = { ...waitPlan, caseId, actorPersonId: person, waitId, reportId, caseVersion: 5 };
+  const projection = { view: waitView, state: 'AVAILABLE', history: [{ wait, report, resume }], target: null };
+  const snapshot = { kind: 'available', caseVersion: 5, caseEtag: '"case-v5"', projection };
+  expect(resumedObservationSources(snapshot, waitBasis)).toEqual([{ id: sourceRef.id, statement: '合成观察' }]);
+  expect(resumedObservationSources(snapshot, { ...waitBasis, id: uid(9) })).toEqual([]);
+  expect(resumedObservationSources({ ...snapshot, projection: { ...projection, history: [{ wait, report: { state: 'UNAVAILABLE' }, resume: null }] } }, waitBasis)).toEqual([]);
+  const previous = { ...snapshot, caseVersion: 4, caseEtag: '"case-v4"', projection: { ...projection,
+    target: { operation: 'RESUME_AFTER_INFORMATION', ...waitPlan, waitId, reportId }, history: [{ wait, report, resume: null }] } };
+  expect(recordedWaitResult(snapshot, previous, { operation: 'RESUME_AFTER_INFORMATION', waitId, reportId })).toEqual({ wait, report, resume });
+  expect(recordedWaitResult(snapshot, previous, { operation: 'RESUME_AFTER_INFORMATION', waitId, reportId: uid(9) })).toBeUndefined();
+});
+
+it('keeps the scheduled review on the same page through wait, report and explicit resume', async () => {
+  const target = { planVersionId: receipt.id, caseEtag, dueAt: '2099-01-02T09:00:00.000000Z', timezone: 'Asia/Shanghai' };
+  const followupsPath = '/api/v1/cases/' + caseId + '/followups';
+  const checkin = {
+    ...waitBasis.executionSnapshot.checkins[0], clientSubmissionId: uid(4), sourceRefs: [],
+  };
+  const { requiredCollaboratorPersonIds: _collaborators, ...task } = waitBasis.executionSnapshot.items[0];
+  const reviewOpened = {
+    ...openReview, checkinRefs: [{ type: 'CHECKIN', id: checkin.id }],
+    executionSnapshot: { ...openReview.executionSnapshot, items: [task], checkins: [checkin] },
+  };
+  let wait, report, resumed;
+  const reportId = uid(8);
+  const waitId = uid(9);
+  const routes = {
+    ['GET ' + followupsPath]: [200, { view: 'CURRENT_CONFIRMED_RETURN_REVIEW_ENTRY', state: 'SCHEDULED',
+      planVersionId: receipt.id, dueAt: target.dueAt, timezone: target.timezone,
+      trackingMode: 'USER_INITIATED_RETURN' }, { ETag: caseEtag }],
+    ['GET /api/v1/cases/' + caseId + '/tasks']: [200, {
+      planVersionId: receipt.id, items: [task], checkins: [checkin],
+    }],
+  };
+  const { transport, calls } = replay({
+    routes,
+    write(store) { store(reviewOpened); return [200, reviewOpened]; },
+    reviewWait(call, version, transition) {
+      if (call.method === 'GET' && call.view === waitView) {
+        const target = resumed ? null : report ? { operation: 'RESUME_AFTER_INFORMATION', ...waitPlan, waitId, reportId }
+          : wait ? { operation: 'REPORT_WAIT_OBSERVATION', ...waitPlan, waitId, taskId: task.id, observationMethod: task.observationMethod }
+            : { operation: 'WAIT', ...waitPlan, items: [waitPair] };
+        const history = wait ? [{ wait, report: report ? { state: 'REPORTED', receipt: report } : { state: 'NOT_REPORTED' },
+          resume: resumed ?? null }] : [];
+        return [200, { view: waitView, state: 'AVAILABLE', review_scope: 'CASE_OVERALL', target, history },
+          { ETag: '"case-v' + version + '"' }];
+      }
+      if (call.method !== 'POST' || !['WAIT', 'REPORT_WAIT_OBSERVATION', 'RESUME_AFTER_INFORMATION'].includes(call.body?.operation)) return;
+      expect(call.header['If-Match']).toBe('"case-v' + version + '"');
+      const fact = { caseId, caseVersion: version + 1, actorPersonId: person, waitId, recordedAt: date };
+      if (call.body.operation === 'WAIT') {
+        transition('WAITING');
+        wait = { ...fact, ...waitPlan, ...waitPair, operation: 'WAIT', reason: call.body.reason,
+          nextAction: 'WAIT', expectedInformation: 'CAREGIVER_OBSERVATION_REPORT', reentryCondition: 'CAREGIVER_REPORT_AND_CONFIRM_RESUME' };
+        return [200, wait];
+      }
+      if (call.body.operation === 'REPORT_WAIT_OBSERVATION') {
+        transition('WAITING');
+        report = { ...fact, operation: 'REPORT_WAIT_OBSERVATION', reportId, result: { state: 'NO_CHANGE' } };
+        return [200, report];
+      }
+      transition('OPEN');
+      resumed = { ...fact, ...waitPlan, operation: 'RESUME_AFTER_INFORMATION', reportId };
+      return [200, resumed];
+    },
+  });
+  let definition;
+  vi.stubGlobal('Component', options => { definition = options; });
+  vi.stubGlobal('wx', { getRandomValues: ({ success }) => success({ randomValues: new Uint8Array(16).buffer }) });
+  const mount = () => ({ ...definition.methods, data: { ...definition.data },
+    setData(fields, done) { this.data = { ...this.data, ...fields }; done?.(); } });
+  let handoff;
+  const waitForm = { show: vi.fn(), clear: vi.fn() };
+  await import('../../apps/miniprogram/pages/action-feedback/plan-review-panel');
+  const review = { ...mount(), selectComponent: id => id === '#review-wait-form' ? waitForm : undefined,
+    triggerEvent: (_name, detail) => { handoff = parent.reopenWaitReview({ detail }); } };
+  await import('../../apps/miniprogram/pages/action-feedback/execution');
+  const execution = mount();
+  await import('../../apps/miniprogram/pages/action-feedback/plan');
+  const parent = { ...mount(), selectComponent: id => ({ '#plan-review': review, '#plan-execution': execution })[id] };
+  parent.configure(transport, context, locator, undefined, target);
+  await vi.waitFor(() => expect(review.data.view).toMatchObject({ kind: 'empty', canOpen: true }));
+  review.reviewOpen();
+  await review.submitOpen();
+  expect(review.data.view).toMatchObject({ kind: 'history', canOpen: false });
+  await review.loadWait();
+  const [shown] = waitForm.show.mock.lastCall;
+  expect(shown.action).toMatchObject({ operation: 'WAIT', choices: [{ observationMethod: task.observationMethod }] });
+  await review.submitWaitDecision({ detail: { operation: 'WAIT', choiceKey: shown.action.choices[0].key, reason: '继续观察一次' } });
+  expect(waitForm.show.mock.lastCall[0].action).toMatchObject({ operation: 'REPORT_WAIT_OBSERVATION' });
+  await review.submitWaitDecision({ detail: { operation: 'REPORT_WAIT_OBSERVATION', answer: { state: 'NO_CHANGE' } } });
+  expect(waitForm.show.mock.lastCall[0].action).toMatchObject({ operation: 'RESUME_AFTER_INFORMATION' });
+  expect(handoff).toBeUndefined();
+
+  const oldAppointmentReads = calls.filter(call => call.path === followupsPath).length;
+  routes['GET ' + followupsPath] = [200, { view: 'CURRENT_CONFIRMED_RETURN_REVIEW_ENTRY', state: 'UNAVAILABLE' }];
+  await review.submitWaitDecision({ detail: { operation: 'RESUME_AFTER_INFORMATION' } });
+  await handoff;
+  await vi.waitFor(() => expect(review.data.view).toMatchObject({ kind: 'history', phase: 'REVIEW', canOpen: false }));
+  expect(parent.data).toMatchObject({ voluntaryNotice: '已回到同一次回顾。', view: { status: 'ACTIVE', version: receipt.version } });
+  expect(resumed.review).toEqual(waitPlan.review);
+  await execution.openTasks();
+  expect(execution.data.view).toMatchObject({ kind: 'tasks', items: [{ id: task.id, records: [{ id: checkin.id }] }] });
+  await review.submitOpen();
+  expect(calls.filter(call => call.path === followupsPath)).toHaveLength(oldAppointmentReads);
+  expect(calls.filter(call => call.method === 'POST').map(call => call.body.operation))
+    .toEqual(['OPEN', 'WAIT', 'REPORT_WAIT_OBSERVATION', 'RESUME_AFTER_INFORMATION']);
+  parent.clear();
+});
