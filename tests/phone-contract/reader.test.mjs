@@ -244,7 +244,8 @@ const childSigned = {
 };
 const signedActive = { ...childSigned, parentConfirmation: adultSigned.parentConfirmation, status: 'ACTIVE', activatedAt: date };
 async function mountSignPanel({ initial = unsigned, before = initial, after = adultSigned, receipt = after,
-  readOnly = false, isManager = true, caseVersion = locator.version, extraReplies = {}, caseStatus = 'OPEN', connectionLost = false } = {}) {
+  readOnly = false, isManager = true, caseVersion = locator.version, extraReplies = {}, caseStatus = 'OPEN', connectionLost = false,
+  active = version } = {}) {
   let registration;
   vi.resetModules();
   vi.stubGlobal('Component', options => { registration = options; });
@@ -265,8 +266,9 @@ async function mountSignPanel({ initial = unsigned, before = initial, after = ad
           return;
         }
         const current = [initial, initial, before, after][reads] ?? after;
-        const payload = path === signPath || path === editPath ? receipt : {
-          activeVersion: { contract: current.status === 'ACTIVE' ? current : version, execution: { status: 'EXECUTABLE' } },
+        const activeContract = current.status === 'ACTIVE' ? current : active;
+        const payload = path === signPath || options.method === 'PATCH' ? receipt : {
+          activeVersion: activeContract ? { contract: activeContract, execution: { status: 'EXECUTABLE' } } : null,
           openRevision: current.status === 'ACTIVE' ? null : current,
         };
         if (path === versionsPath) reads++;
@@ -498,7 +500,8 @@ describe('edit the adult’s support measure in the current authorized draft', (
       expect(panel.data.editStatus).toBe('confirm');
       await panel.saveTerm();
       expect(posts).toHaveLength(0);
-      panel.writeSupportMeasure({ detail: { value: editInput } });
+      panel.chooseTermState({ detail: { value: 'VALUE' } });
+      panel.writeTermInput({ detail: { value: editInput } });
       await panel.saveTerm();
       expect(posts).toHaveLength(1);
       const [[path, patch]] = posts;
@@ -524,10 +527,77 @@ describe('edit the adult’s support measure in the current authorized draft', (
       const { panel, posts } = await mountSignPanel({ initial: editInitial, ...options });
       await openDraft(panel);
       panel.openTermEdit();
-      panel.writeSupportMeasure({ detail: { value: editInput } });
+      panel.chooseTermState({ detail: { value: 'VALUE' } });
+      panel.writeTermInput({ detail: { value: editInput } });
       await panel.saveTerm();
       expect(panel.data.editStatus).toBe(status);
       expect(posts).toHaveLength(0);
+    } finally { vi.unstubAllGlobals(); }
+  });
+});
+
+describe('set the disposition of a term in an unsigned draft', () => {
+  const notApplicable = { state: 'NOT_APPLICABLE', reason: '先不单独约定这项。' };
+  const value = { state: 'VALUE', value: '晚饭后再一起使用手机。' };
+  const rule = { currentTarget: { dataset: { field: 'phoneUseRules' } } };
+  it.each([
+    [2, value, notApplicable, '不适用：先不单独约定这项。', null],
+    [2, notApplicable, pending, '待填写', null],
+    [1, pending, value, value.value, 'available'],
+  ])('preserves the other terms while editing a version %s draft from %j to %j', async (draftVersion, previous, next, label, signature) => {
+    const initial = { ...editInitial, version: draftVersion, terms: { ...editInitial.terms,
+      purpose: { state: 'VALUE', value: '共同讨论' },
+      executionPeriod: { state: 'NOT_APPLICABLE', reason: '执行周期待双方另议' },
+      phoneUseRules: previous,
+    } };
+    const after = { ...initial, draftRevision: initial.draftRevision + 1, terms: { ...initial.terms, phoneUseRules: next } };
+    try {
+      const { panel, posts } = await mountSignPanel({ initial, after, active: draftVersion === 1 ? null : version });
+      await panel.loadVersions({ slot: 'open', version: draftVersion, revision: initial.draftRevision });
+      panel.openTermEdit(rule);
+      expect(panel.data.draftTermState).toBe(previous.state);
+      expect(panel.data.draftTermReason).toBe(previous.state === 'NOT_APPLICABLE' ? previous.reason : '');
+      await panel.saveTerm();
+      expect(posts).toHaveLength(0);
+      panel.chooseTermState({ detail: { value: next.state } });
+      if (next.state === 'NOT_APPLICABLE') {
+        panel.writeTermInput({ detail: { value: '   ' } });
+        await panel.saveTerm();
+        expect(posts).toHaveLength(0);
+        panel.writeTermInput({ detail: { value: '甲'.repeat(2001) } });
+        expect(panel.data.draftTermCanSave).toBe(false);
+        await panel.saveTerm();
+        expect(posts).toHaveLength(0);
+        panel.writeTermInput({ detail: { value: ' ' + next.reason + ' ' } });
+      }
+      if (next.state === 'VALUE') panel.writeTermInput({ detail: { value: next.value } });
+      await panel.saveTerm();
+      expect(posts).toHaveLength(1);
+      const [[path, patch]] = posts;
+      expect(path).toBe(editPath.replace(/2$/, String(draftVersion)));
+      expect(patch.method).toBe('PATCH');
+      expect(JSON.parse(patch.data)).toEqual({ expectedCaseVersion: locator.version, expectedDraftRevision: initial.draftRevision,
+        dependencyRefs: initial.dependencyRefs, terms: after.terms });
+      expect(panel.data.editStatus).toBe('verified');
+      expect(panel.data.view.open).toMatchObject({ version: draftVersion, revision: after.draftRevision, signature,
+        pendingConfirmation: false });
+      expect(panel.data.view.open.terms).toContainEqual({ label: '手机使用细则', value: label });
+      expect(panel.data.view.active?.revision ?? null).toBe(draftVersion === 1 ? null : version.draftRevision);
+    } finally { vi.unstubAllGlobals(); }
+  });
+
+  it('does not attribute the edit to this save if the receipt contains a different reason', async () => {
+    const after = { ...editInitial, draftRevision: 2, terms: { ...editInitial.terms, phoneUseRules: notApplicable } };
+    const receipt = { ...after, terms: { ...after.terms, phoneUseRules: { ...notApplicable, reason: '不同理由' } } };
+    try {
+      const { panel, posts } = await mountSignPanel({ initial: editInitial, after, receipt });
+      await openDraft(panel);
+      panel.openTermEdit(rule);
+      panel.chooseTermState({ detail: { value: 'NOT_APPLICABLE' } });
+      panel.writeTermInput({ detail: { value: notApplicable.reason } });
+      await panel.saveTerm();
+      expect(posts).toHaveLength(1);
+      expect(panel.data.editStatus).toBe('unconfirmed');
     } finally { vi.unstubAllGlobals(); }
   });
 });
@@ -568,7 +638,7 @@ it('edits a shared draft rule as the current adult party while the explicit read
     await openDraft(joint.panel);
     expect(joint.panel.data.view.open.editableTerms).toHaveLength(7);
     joint.panel.openTermEdit(chooseRule);
-    joint.panel.writeSupportMeasure({ detail: { value: next.terms.phoneUseRules.value } });
+    joint.panel.writeTermInput({ detail: { value: next.terms.phoneUseRules.value } });
     await joint.panel.saveTerm();
     expect(joint.posts).toHaveLength(1);
     expect(JSON.parse(joint.posts[0][1].data).terms).toEqual(next.terms);

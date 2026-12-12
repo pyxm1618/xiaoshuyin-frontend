@@ -1,21 +1,17 @@
 {
   "repository": "pyxm1618/xiaoshuyin-frontend",
-  "feature": "010-fe-child-participation",
-  "base": "b3533cfb2cd2184f047d9142f963c6c5ecc4107a",
-  "binding": "9ecf74f2b488a616e73f6e0188bf0de7a600633573ed5d2c25e2a914bb73e757",
+  "feature": "012-fe-phone-contract-execution",
+  "base": "2a5f0bbab0ec54401f8990ecc64fe9f6612b4648",
+  "binding": "5211518f89fe7341d1d2e7a99f2ec8075f23f344f41396025019afc02b601116",
   "tasks": {
-    "T105": {
-      "taskDigest": "429045331b99dcb620c6723f98b239620eb565e2a4002c6a6375aa5564bd2aa6",
+    "T104": {
+      "taskDigest": "4d9287ed363a18bd9f3b2594e4557fd8ace02d52015bdda946d1a6da6cb7654b",
       "files": [
-        "apps/miniprogram/pages/family-entry/index.json",
-        "apps/miniprogram/pages/family-entry/index.ts",
-        "apps/miniprogram/pages/family-entry/index.wxml",
-        "apps/miniprogram/pages/family-entry/session.ts",
-        "apps/miniprogram/pages/participation/active-reentry.json",
-        "apps/miniprogram/pages/participation/active-reentry.ts",
-        "apps/miniprogram/pages/participation/active-reentry.wxml",
-        "apps/miniprogram/pages/participation/screen.ts",
-        "tests/family-entry/child-active-reentry.test.mjs"
+        "apps/miniprogram/pages/phone-contract/editor.ts",
+        "apps/miniprogram/pages/phone-contract/index.ts",
+        "apps/miniprogram/pages/phone-contract/index.wxml",
+        "apps/miniprogram/pages/phone-contract/reader.ts",
+        "tests/phone-contract/reader.test.mjs"
       ]
     }
   }
