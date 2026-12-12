@@ -23,11 +23,12 @@ function matchesHistory(entry: History, context: PlanningContext, locator: CaseL
     fact.caseId === locator.caseId && fact.actorPersonId === context.personId && fact.caseVersion <= caseVersion
     && fact.waitId === wait.waitId;
   if (!matches(wait)) return false;
-  if (report.state !== 'REPORTED') return resume === null;
+  if (resume && (!matches(resume) || resume.caseVersion <= wait.caseVersion
+    || resume.planVersionId !== wait.planVersionId || !sameReview(resume.review, wait.review))) return false;
+  if (report.state !== 'REPORTED') return report.state === 'UNAVAILABLE' || resume === null;
   const evidence = report.receipt;
-  if (!matches(evidence) || evidence.caseVersion <= wait.caseVersion) return false;
-  return !resume || (matches(resume) && resume.reportId === evidence.reportId && resume.caseVersion > evidence.caseVersion
-    && resume.planVersionId === wait.planVersionId && sameReview(resume.review, wait.review));
+  return matches(evidence) && evidence.caseVersion > wait.caseVersion
+    && (!resume || (resume.reportId === evidence.reportId && resume.caseVersion > evidence.caseVersion));
 }
 
 export async function readReviewWait(

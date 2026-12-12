@@ -12,8 +12,8 @@
     "apps/miniprogram/pages/action-feedback/review-wait-form.json": "e7b657f5a4b032a68e9e084639b3a5564ce552896d269c3f8c4463bf7a7fa3b5",
     "apps/miniprogram/pages/action-feedback/review-wait-form.ts": "2e3ae06413e37f6621db81b4074bef2f4573cbbb1f2b2dfd3d291dfaea921fb9",
     "apps/miniprogram/pages/action-feedback/review-wait-form.wxml": "3fdedb6dd91644ce0c613f5bc41033d1c0e2a7e304894ca4e5e99c14ef79c865",
-    "apps/miniprogram/pages/action-feedback/review-wait.ts": "e3e779faf3044a01b92f66a13498918ab2c255cd580174f496c72a176c4ebc94",
-    "tests/action-feedback/plan-review.test.mjs": "fad99903428b33097b0faabb2bb720fd7e32ff54e67bf554010791233a1bf644",
+    "apps/miniprogram/pages/action-feedback/review-wait.ts": "6d6e7e7cc439df12b38e89faaffb7c9991eadc0affb85f9b7862e4c1721f6e3a",
+    "tests/action-feedback/plan-review.test.mjs": "8ce4aec6e5d103e913032e8798c87fa3a970f9bc58fbdb284fc5448931386fee",
     "tests/action-feedback/review-wait-form.test.mjs": "75b1c6b7e3a0f464c89545267b58aca2b2b7fd584d5e47ebcb182f979892663d"
   }
 }

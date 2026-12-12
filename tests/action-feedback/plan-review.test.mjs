@@ -782,6 +782,43 @@ it.each(['valid', 'missing etag', 'stale etag', 'duplicate etag', 'unavailable']
   },
 );
 
+it.each(['valid', 'not reported', 'wrong person', 'wrong case', 'wrong wait', 'wrong plan', 'wrong review',
+  'before wait', 'after current version'])('validates disclosed resume identity when a historic observation is unavailable (%s)', async variant => {
+  const waitId = uid(2);
+  const version = locator.version + 4;
+  const priorReview = { id: uid(7), version: 1 };
+  const wait = { ...waitPlan, review: priorReview, ...waitPair, operation: 'WAIT', caseId, waitId, caseVersion: version - 2,
+    actorPersonId: person, recordedAt: date, reason: '需要再观察', nextAction: 'WAIT',
+    expectedInformation: 'CAREGIVER_OBSERVATION_REPORT', reentryCondition: 'CAREGIVER_REPORT_AND_CONFIRM_RESUME' };
+  const resume = { ...waitPlan, review: priorReview, operation: 'RESUME_AFTER_INFORMATION', caseId, waitId, caseVersion: version,
+    actorPersonId: person, recordedAt: date, reportId: uid(3),
+    ...({
+      'wrong person': { actorPersonId: uid(9) }, 'wrong case': { caseId: uid(9) }, 'wrong wait': { waitId: uid(9) },
+      'wrong plan': { planVersionId: uid(9) }, 'wrong review': { review: { id: uid(9), version: 1 } },
+      'before wait': { caseVersion: wait.caseVersion }, 'after current version': { caseVersion: version + 1 },
+    }[variant] ?? {}),
+  };
+  const report = { state: variant === 'not reported' ? 'NOT_REPORTED' : 'UNAVAILABLE' };
+  const target = { operation: 'WAIT', ...waitPlan, items: [waitPair] };
+  const { transport, calls } = replay({ phase: 'REVIEW', version, routes: {
+    ['GET /api/v1/cases/' + caseId + '/reviews']: [200, {
+      view: waitView, state: 'AVAILABLE', review_scope: 'CASE_OVERALL', history: [{ wait, report, resume }], target,
+    }, { ETag: '"case-v' + version + '"' }],
+  } });
+  const snapshot = await readReviewWait(transport, context, locator, signal());
+  if (variant === 'valid') {
+    expect(snapshot).toMatchObject({ kind: 'available', projection: { target, history: [{ report, resume }] } });
+    expect(projectReviewWait(snapshot, waitBasis)).toMatchObject({
+      history: [{ reportState: 'UNAVAILABLE', resumed: true }], action: { operation: 'WAIT' },
+    });
+    expect(projectReviewWait(snapshot, waitBasis).history[0]).not.toHaveProperty('statement');
+    expect(resumedObservationSources(snapshot, { ...waitBasis, id: priorReview.id })).toEqual([]);
+  } else {
+    expect(snapshot).toEqual({ kind: 'failed' });
+  }
+  expect(calls.every(call => call.method === 'GET')).toBe(true);
+});
+
 it('uses only the same resumed review’s disclosed assertion as optional completion evidence', () => {
   const waitId = uid(2);
   const reportId = uid(3);
