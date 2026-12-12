@@ -42,6 +42,8 @@ async function mount() {
   let recoverWrite;
   let holdDiscovery;
   let holdAgreement;
+  let agreementReadFails = false;
+  let signatureTimesOut = false;
   let expectedCaseVersion = 4;
   let agreement = firstAgreement;
   const agreementIncludes = [];
@@ -80,11 +82,17 @@ async function mount() {
         reply = [200, record()];
       } else if (authenticated && path === agreementPath) {
         agreementIncludes.push(url.searchParams.get('include'));
-        reply = agreement.status === 'ACTIVE'
+        reply = agreementReadFails ? [500, { code: 'INTERNAL_ERROR', message: 'synthetic read failure' }]
+          : agreement.status === 'ACTIVE'
           ? [200, { activeVersion: { contract: agreement, execution: { status: 'EXECUTABLE' } }, openRevision: null, expectedCaseVersion: null }]
           : [200, { activeVersion: null, openRevision: agreement, expectedCaseVersion }];
       } else if (authenticated && path === confirmPath) {
         agreementKeys.push(options.header['Idempotency-Key']);
+        if (signatureTimesOut) {
+          signatureTimesOut = false;
+          queueMicrotask(() => options.fail({ errMsg: 'request:fail timeout' }));
+          return { abort() {} };
+        }
         agreement = { ...agreement, status: 'ACTIVE', childParticipationId: participationId, activatedAt: date,
           childConfirmation: { kind: 'CHILD', accountId: account, personId: person, draftRevision: agreement.draftRevision,
             confirmedAt: date, authorizationAction: 'PHONE_USE_CONTRACT_CONFIRM_SELF', participationId } };
@@ -132,6 +140,8 @@ async function mount() {
   };
   const finish = () => page.onUnload();
   return { calls, page, component, stage, signIn, finish, agreementIncludes, agreementKeys,
+    failAgreementReads() { agreementReadFails = true; },
+    timeoutNextSignature() { signatureTimesOut = true; },
     limitToRead() { expectedCaseVersion = null; },
     holdAgreementRead() { holdAgreement = true; },
     async waitUntilAgreementHeld() { await wait(() => expect(typeof holdAgreement).toBe('function')); },
@@ -401,5 +411,66 @@ it('drops a late agreement when re-discovery is ambiguous and rechecks unique sc
     await runtime.stage('empty');
     expect(component.data.view).toBeNull();
     expect(calls.filter(call => call.path === confirmPath)).toEqual([]);
+  } finally { runtime.finish(); }
+});
+
+it('retains the original signature key if a reentry reload is attempted while reconfirming an unresolved signature', async () => {
+  const runtime = await mount();
+  const { component, calls, agreementKeys } = runtime;
+  try {
+    await runtime.signIn('active');
+    component.openAgreement();
+    await vi.waitFor(() => expect(component.data.view.canSignAgreement).toBe(true));
+    component.chooseAgreementSignature();
+    runtime.timeoutNextSignature();
+    component.submitAgreementSignature();
+    await runtime.stage('agreement-recovery');
+    expect(component.data.view.pendingSignature).toBe(true);
+    component.closeAgreement();
+    expect(component.data.view.pendingSignature).toBe(true);
+
+    component.recheckAgreementSignature();
+    await vi.waitFor(() => expect(component.data.view.agreementStatus).toBe('retry-confirm'));
+    const beforeReload = calls.length;
+    component.reload();
+    expect(component.data.view.agreementStatus).toBe('retry-confirm');
+    expect(calls).toHaveLength(beforeReload);
+    expect(agreementKeys).toEqual(['01'.repeat(16)]);
+
+    component.submitAgreementSignature();
+    await vi.waitFor(() => expect(component.data.view.agreement?.active?.signature).toBe('active'));
+    expect(agreementKeys).toEqual(['01'.repeat(16), '01'.repeat(16)]);
+    const signatures = calls.filter(call => call.path === confirmPath);
+    expect(signatures).toHaveLength(2);
+    expect(signatures[0]).toEqual(signatures[1]);
+  } finally { runtime.finish(); }
+});
+
+it('returns to fresh participation and permits explicit withdrawal despite persistent agreement reads failing', async () => {
+  const runtime = await mount();
+  const { component, calls } = runtime;
+  try {
+    await runtime.signIn('active');
+    runtime.failAgreementReads();
+    component.openAgreement();
+    await runtime.stage('agreement-recovery');
+    expect(component.data.view.pendingSignature).toBe(false);
+    component.openAgreement();
+    await vi.waitFor(() => expect(calls.filter(call => call.path === agreementPath)).toHaveLength(2));
+    await runtime.stage('agreement-recovery');
+    expect(markup('participation/active-reentry.wxml')).toContain('allowReturnToParticipation: true');
+    expect(markup('participation/index.wxml')).toContain('bindtap="closeAgreement">返回我的参与');
+    const readsBeforeReturn = calls.filter(call => call.path === activePath).length;
+    component.closeAgreement();
+    await runtime.stage('active');
+    expect(calls.filter(call => call.path === activePath)).toHaveLength(readsBeforeReturn + 1);
+    expect(component.data.view.agreement).toBeUndefined();
+    expect(calls.filter(call => call.path === confirmPath)).toEqual([]);
+    expect(writes(calls)).toEqual([]);
+    component.chooseWithdrawal();
+    expect(component.data.stage).toBe('confirm');
+    component.confirmWithdrawal();
+    await runtime.stage('withdrawn');
+    expect(writes(calls)).toHaveLength(1);
   } finally { runtime.finish(); }
 });

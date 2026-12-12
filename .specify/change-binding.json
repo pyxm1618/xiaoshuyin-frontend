@@ -3,10 +3,10 @@
   "feature": "012-fe-phone-contract-execution",
   "kind": "implementation",
   "files": {
-    "apps/miniprogram/pages/participation/active-reentry.ts": "2a6788ea2f81b2d2283be62da61dbf5665784b1932e783600b51deb6c066e2e9",
-    "apps/miniprogram/pages/participation/active-reentry.wxml": "88cbe7c582b5f884201d7f1659f8bf3415aca9931be58f039499a54724d4e77b",
-    "apps/miniprogram/pages/participation/index.wxml": "894992755638e7c97a597d53cfc98cd565f7d5987b46be11e38da7f50817683b",
+    "apps/miniprogram/pages/participation/active-reentry.ts": "3d796bc72f347ca0afeef39409e5519cf4036ea59837def7e3dcf302e06e8a63",
+    "apps/miniprogram/pages/participation/active-reentry.wxml": "f7c9431a6afbbc516b575b9d3305302317e4ff94b8db4cc580e17c249497a404",
+    "apps/miniprogram/pages/participation/index.wxml": "f82aa3ab2bf2f37cf907cd4ae63440d59bb392d82699d1a510a6cf51222f954d",
     "apps/miniprogram/pages/participation/screen.ts": "1bf4a15a8e328f69dd675fef1298a3f82107398ddb5d273ffff2892360932951",
-    "tests/family-entry/child-active-reentry.test.mjs": "ba103aedebfa431ed0c1d0b378015d947592345987244aa5f93fd65dcc3be693"
+    "tests/family-entry/child-active-reentry.test.mjs": "d33aa175140f334b8c951340cb94e78acfe680559bc3c8dd491b7db868d7a3f6"
   }
 }

@@ -12,7 +12,7 @@
   <view wx:elif="{{stage === 'submitting'}}" role="status">正在提交你的退出决定。</view>
 
   <template wx:if="{{stage === 'active'}}" is="phone-agreement" data="{{view: view}}" />
-  <template wx:elif="{{stage === 'agreement-recovery'}}" is="phone-agreement-recovery" data="{{view: view}}" />
+  <template wx:elif="{{stage === 'agreement-recovery'}}" is="phone-agreement-recovery" data="{{view: view, allowReturnToParticipation: true}}" />
 
   <button wx:if="{{stage === 'active' && !view.agreement}}" bindtap="chooseWithdrawal">退出这次参与</button>
   <block wx:elif="{{stage === 'confirm'}}">
@@ -20,5 +20,5 @@
     <button bindtap="confirmWithdrawal">确认退出参与</button>
     <button bindtap="reload">继续参与</button>
   </block>
-  <button wx:if="{{stage !== 'loading' && stage !== 'submitting' && stage !== 'confirm' && stage !== 'agreement-recovery' && view.agreement.kind !== 'loading'}}" bindtap="reload">重新查看我的参与</button>
+  <button wx:if="{{stage !== 'loading' && stage !== 'submitting' && stage !== 'confirm' && stage !== 'agreement-recovery' && view.agreement.kind !== 'loading' && view.agreementStatus !== 'retry-confirm'}}" bindtap="reload">重新查看我的参与</button>
 </view>

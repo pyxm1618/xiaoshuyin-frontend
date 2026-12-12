@@ -155,7 +155,8 @@ Component({
     reload(): void {
       const { stage, view } = this.data;
       if (stage === 'loading' || stage === 'submitting' || stage === 'agreement-recovery'
-        || (view?.kind === 'state' && view.agreement?.kind === 'loading')) return;
+        || (view?.kind === 'state' && (view.agreement?.kind === 'loading'
+          || view.agreementStatus === 'retry-confirm'))) return;
       void reentries.get(this)?.refresh();
     },
     chooseWithdrawal(): void {
@@ -170,7 +171,15 @@ Component({
     recheckAgreementSignature(): void { void reentries.get(this)?.agreementScreen()?.recheckAgreementSignature(); },
     cancelAgreementRetry(): void { reentries.get(this)?.agreementScreen()?.cancelAgreementRetry(); },
     submitAgreementSignature(): void { void reentries.get(this)?.agreementScreen()?.submitAgreementSignature(); },
-    closeAgreement(): void { reentries.get(this)?.agreementScreen()?.closeAgreement(); },
+    closeAgreement(): void {
+      const reentry = reentries.get(this);
+      const { view } = this.data;
+      if (view?.kind === 'agreement-recovery' && !view.pendingSignature) {
+        void reentry?.refresh();
+        return;
+      }
+      reentry?.agreementScreen()?.closeAgreement();
+    },
     clear(): void {
       reentries.get(this)?.clear();
       reentries.delete(this);

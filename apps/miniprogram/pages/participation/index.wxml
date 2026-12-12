@@ -52,6 +52,7 @@
   <view class="participation-copy">{{view.pendingSignature ? '暂未核实本次签署。' : '暂时无法核对手机约定。'}}</view>
   <button wx:if="{{view.pendingSignature}}" bindtap="recheckAgreementSignature">重新核对这次签署</button>
   <button wx:else bindtap="openAgreement">重新查看手机约定</button>
+  <button wx:if="{{allowReturnToParticipation && !view.pendingSignature}}" bindtap="closeAgreement">返回我的参与</button>
 </template>
 
 <view class="participation" wx:if="{{view.kind !== 'hidden'}}">
