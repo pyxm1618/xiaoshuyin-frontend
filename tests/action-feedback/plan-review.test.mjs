@@ -556,3 +556,59 @@ it('recovers the original resume receipt and restores execution after relogin wi
     { caseId, version: original.caseVersion + 2 }, expect.objectContaining({ receipt }));
   parent.clear();
 });
+
+it.each(['confirmed', 'open review', 'empty', 'another person', 'superseded'])(
+  'reopens the active plan after relogin only with confirmed personal history or a current review target (%s)', async history => {
+    const routes = {};
+    const { transport, calls } = replay({ items: [openReview], voluntary: true, routes });
+    const original = await readVoluntaryReview(transport, context, locator, signal(), receipt);
+    let beforeRelogin = original;
+    if (history !== 'open review') {
+      const paused = await submitVoluntaryDecision(transport, context, locator, original, original.projection.target,
+        undefined, key, signal(), () => true);
+      const resumed = await submitVoluntaryDecision(transport, context, locator, paused.snapshot, paused.snapshot.projection.target,
+        { dueAt: '2099-01-02T09:00:00.000Z', timezone: 'Asia/Shanghai' }, 'r'.repeat(32), signal(), () => true);
+      expect(resumed.confirmedResume).toBe(true);
+      beforeRelogin = resumed.snapshot;
+    }
+
+    const canReopen = history === 'confirmed' || history === 'open review';
+    if (!canReopen) {
+      const projection = structuredClone(beforeRelogin.projection);
+      if (history === 'empty') projection.history = [];
+      if (history === 'another person') projection.history[0].resume.actorPersonId = uid(9);
+      if (history === 'superseded') projection.planStatus = 'SUPERSEDED';
+      routes['GET /api/v1/cases/' + caseId + '/reviews'] = [200, projection];
+    }
+    calls.length = 0;
+    const newSession = { ...context, bearerToken: 'reentered-synthetic' };
+    const current = { caseId, version: beforeRelogin.caseVersion };
+    const slot = bindCaregiverPlanReceipt(newSession, current);
+    expect(slot.receipt).toBeUndefined();
+    let definition;
+    vi.stubGlobal('Component', options => { definition = options; });
+    await import('../../apps/miniprogram/pages/action-feedback/plan');
+    const execution = { configure: vi.fn(), clear: vi.fn() };
+    const review = { configure: vi.fn(), clear: vi.fn() };
+    const panel = { ...definition.methods, data: { ...definition.data },
+      setData(fields, done) { this.data = { ...this.data, ...fields }; done?.(); },
+      selectComponent(id) { return id === '#plan-execution' ? execution : id === '#plan-review' ? review : undefined; } };
+    panel.configure(transport, newSession, current);
+    expect(calls).toHaveLength(0);
+    await panel.loadPlan();
+
+    expect(panel.data.voluntaryNotice).toBe('');
+    expect(calls).toContainEqual(expect.objectContaining({ method: 'GET', view: 'VOLUNTARY_PAUSE', planVersionId: null }));
+    expect(calls.every(call => call.method === 'GET')).toBe(true);
+    if (canReopen) {
+      expect(panel.data.view).toMatchObject({ status: 'ACTIVE', version: receipt.version });
+      expect(execution.configure).toHaveBeenCalledWith(transport, newSession, current, expect.objectContaining({ receipt }));
+      expect(review.configure).toHaveBeenCalledWith(transport, newSession, current, expect.objectContaining({ receipt }));
+    } else {
+      expect(slot.receipt).toBeUndefined();
+      expect(execution.configure).not.toHaveBeenCalled();
+      expect(review.configure).not.toHaveBeenCalled();
+    }
+    panel.clear();
+  },
+);

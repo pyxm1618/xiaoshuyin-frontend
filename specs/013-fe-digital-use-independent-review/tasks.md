@@ -7,4 +7,4 @@
 技术任务和证据在该轮实施候选完成后登记。
 
 - [x] T104 复用正式 087 合同完成本人同案准确方案的暂停、重登只读与显式同版恢复。核原三动作和历史、错案失权零写、准确回读与原版反馈入口。 [REQ:U15] [VERIFY:test:tests/action-feedback/plan-review.test.mjs]
-- [ ] T105 重登后按获准恢复历史或现行暂停目标重读本人当前 ACTIVE 原方案并接回现有入口。核无来源、权限、版本与零业务写。 [REQ:U15] [VERIFY:test:tests/action-feedback/plan-review.test.mjs]
+- [x] T105 重登后按获准恢复历史或现行暂停目标重读本人当前 ACTIVE 原方案并接回现有入口。核无来源、权限、版本与零业务写。 [REQ:U15] [VERIFY:test:tests/action-feedback/plan-review.test.mjs]

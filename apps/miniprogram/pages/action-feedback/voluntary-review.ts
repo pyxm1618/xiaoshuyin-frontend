@@ -8,7 +8,7 @@ type Projection = Extract<components['schemas']['CaregiverVoluntaryPlanView'], {
 type Receipt = Projection['history'][number]['pause'] | NonNullable<Projection['history'][number]['resume']>;
 type Target = NonNullable<Projection['target']>;
 type ScopedRead = { kind: 'available'; projection: Projection } | { kind: 'unavailable' | 'failed' };
-export type VoluntarySnapshot = (Extract<ScopedRead, { kind: 'available' }> & { caseVersion: number; phase: string })
+export type VoluntarySnapshot = (Extract<ScopedRead, { kind: 'available' }> & { caseVersion: number; caseStatus: string; phase: string })
   | Extract<ScopedRead, { kind: 'unavailable' | 'failed' }>;
 export type ReviewTime = { dueAt: string; timezone: string };
 
@@ -69,7 +69,8 @@ export async function readVoluntaryReview(
     && (target?.operation === 'PAUSE_PLAN' && plan.status === 'ACTIVE'
       || target?.operation === 'RESUME_PLAN' && plan.status === 'PAUSED'
         && projection.history.some(entry => entry.pause.review.id === target.review.id && !entry.resume));
-  return { kind: 'available', caseVersion: latest.version, phase: latest.phase, projection: { ...projection, target: canDecide ? target : null } };
+  return { kind: 'available', caseVersion: latest.version, caseStatus: latest.status, phase: latest.phase,
+    projection: { ...projection, target: canDecide ? target : null } };
 }
 
 export async function submitVoluntaryDecision(
