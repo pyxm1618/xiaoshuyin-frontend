@@ -398,7 +398,8 @@
       "010-fe-child-participation"
     ],
     "apps/miniprogram/pages/participation/index.wxml": [
-      "010-fe-child-participation"
+      "010-fe-child-participation",
+      "012-fe-phone-contract-execution"
     ],
     "apps/miniprogram/pages/participation/index.wxss": [
       "010-fe-child-participation"
@@ -410,7 +411,8 @@
       "010-fe-child-participation"
     ],
     "apps/miniprogram/pages/participation/screen.ts": [
-      "010-fe-child-participation"
+      "010-fe-child-participation",
+      "012-fe-phone-contract-execution"
     ],
     "apps/miniprogram/pages/identity-pairing/material.ts": [
       "010-fe-child-participation"
@@ -842,17 +844,23 @@
       "006-fe-goal-solution-direction",
       "015-fe-data-rights"
     ],
+    "apps/miniprogram/pages/participation/phone-agreement-panel.wxml": [
+      "012-fe-phone-contract-execution"
+    ],
     "apps/miniprogram/pages/participation/active-reentry.json": [
       "010-fe-child-participation"
     ],
     "apps/miniprogram/pages/participation/active-reentry.ts": [
-      "010-fe-child-participation"
+      "010-fe-child-participation",
+      "012-fe-phone-contract-execution"
     ],
     "apps/miniprogram/pages/participation/active-reentry.wxml": [
-      "010-fe-child-participation"
+      "010-fe-child-participation",
+      "012-fe-phone-contract-execution"
     ],
     "tests/family-entry/child-active-reentry.test.mjs": [
-      "010-fe-child-participation"
+      "010-fe-child-participation",
+      "012-fe-phone-contract-execution"
     ],
     "apps/miniprogram/pages/parent-data-rights/receipt-reader.ts": [
       "015-fe-data-rights"

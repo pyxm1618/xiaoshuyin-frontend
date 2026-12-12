@@ -22,6 +22,14 @@ T104 使用既有成人可编辑草稿入口及单条显式保存。提交前复
 
 原准备页已说明保存后的首版可从「查看手机使用约定」重开。该入口和后续开放修订共用当前编辑。首稿创建 POST 继续沿准备事实与现有表单约束。签署与确认保留原独立条件，包括至少一条实质行动 `VALUE`。本项实现差异限既有 `phone-contract/{editor.ts,index.ts,index.wxml,reader.ts}` 与 `tests/phone-contract/reader.test.mjs`。
 
+T105 仅把「我的参与」的本人唯一 ACTIVE 记录接到既有约定显示和本人签署。普通重登入口和路由保持原有，#424 的唯一 ID 来自服务，参与详情继续核本人及准确 Case。从已核本人记录明确打开约定。展示、提交前与读回均核该选择仍获准，并由原 #410 请求决定当前案版、约定版、修订和签署资格；空资格仅可读。原约定区提为共用 WXML 以避免行为分叉。原邀请及退出保持原行为，孩子可收起约定后按原手势退出。页面隐藏、离开、换人、重读不再匹配时清除旧约定；无数据、不可辨和未知沿原参与及约定反馈。保留原准确回执核对及同一意图的重试，禁止凭列表消失推定签署。成年 Case 无新增读写。普通宿主的 service-entry、微信登入与登出作为回归验证的现有传递依赖登记。
+
+[ALLOW] apps/miniprogram/pages/participation/active-reentry.ts
+[ALLOW] apps/miniprogram/pages/participation/active-reentry.wxml
+[ALLOW] apps/miniprogram/pages/participation/index.wxml
+[ALLOW] apps/miniprogram/pages/participation/screen.ts
+[ALLOW] apps/miniprogram/pages/participation/phone-agreement-panel.wxml
+[ALLOW] tests/family-entry/child-active-reentry.test.mjs
 [ALLOW] apps/miniprogram/pages/phone-contract/editor.ts
 [ALLOW] apps/miniprogram/pages/phone-contract/faq.ts
 [ALLOW] apps/miniprogram/pages/phone-contract/index.json
@@ -45,11 +53,15 @@ T104 使用既有成人可编辑草稿入口及单条显式保存。提交前复
 [FORBID] .github/
 [ADMISSION] {"tasks":["T101","T102","T103","T104"],"paths":["apps/miniprogram/pages/phone-contract/editor.ts","apps/miniprogram/pages/phone-contract/faq.ts","apps/miniprogram/pages/phone-contract/index.json","apps/miniprogram/pages/phone-contract/index.ts","apps/miniprogram/pages/phone-contract/index.wxml","apps/miniprogram/pages/phone-contract/index.wxss","apps/miniprogram/pages/phone-contract/reader.ts","apps/miniprogram/pages/phone-contract/terms.ts","apps/miniprogram/pages/participation/phone-agreement.ts","apps/miniprogram/pages/phone-contract-preparation/first-draft.ts","tests/phone-contract/reader.test.mjs","tests/participation/return.test.mjs"],"operations":["GET /api/v1/me","GET /api/v1/families/current","GET /api/v1/cases","GET /api/v1/cases/{id}","GET /api/v1/participations/{id}","GET /api/v1/cases/{id}/scene","GET /api/v1/cases/{id}/scene/nodes/{nodeCode}","POST /api/v1/cases/{id}/scene/nodes/{nodeCode}/responses","GET /api/v1/cases/{id}/digital-use/contract/template","GET /api/v1/cases/{id}/digital-use/contract/current/versions","POST /api/v1/cases/{id}/digital-use/contract/drafts","PATCH /api/v1/cases/{id}/digital-use/contract/drafts/{version}","POST /api/v1/cases/{id}/digital-use/contract/{version}/confirm","GET /api/v1/cases/{id}/digital-use/contract/faq","POST /api/v1/cases/{id}/digital-use/contract/{version}/review","POST /api/v1/cases/{id}/digital-use/contract/{version}/revise"],"gaps":[]}
 
+[ADMISSION] {"tasks":["T105"],"paths":["apps/miniprogram/pages/participation/active-reentry.ts","apps/miniprogram/pages/participation/active-reentry.wxml","apps/miniprogram/pages/participation/index.wxml","apps/miniprogram/pages/participation/screen.ts","apps/miniprogram/pages/participation/phone-agreement-panel.wxml","tests/family-entry/child-active-reentry.test.mjs"],"operations":["GET /api/v1/service-entry","POST /api/v1/auth/wechat","POST /api/v1/auth/logout","GET /api/v1/me","GET /api/v1/participations/self/active","GET /api/v1/participations/{id}","POST /api/v1/participations/{id}/withdraw","GET /api/v1/cases/{id}/digital-use/contract/current/versions","POST /api/v1/cases/{id}/digital-use/contract/{version}/confirm"],"gaps":[]}
+
 ## Verification Plan
 
 同一授权合成家庭两个独立角色运行真实原生组件及严格请求断言。两种签名先后交叉验证 v1 和 v2 的分别可见、旧键回复，当前服务决定切版，撤权后收起内容与操作。发布前另验真实 HTTPS、目标微信及已批准视觉。 根测试复用 `735b78e` 的真实断言。测试只使用既有允许的共用输入，原组合 fixture 若依赖未入基线的路由，取其最小合成输入并接到当前受审 Transport，保留原验证的所有关键断言。使用锁定 Node/Bun 运行定向测试、`verify-all` 和正式远端治理。
 
 T104 定向复验普通入口、已保存 v1 及后续修订，核对本人保存三态、无效理由与取消零写、其余六项及依赖准确保留、读回回执、丢失资格与陈旧结果。最后一条实质行动改为留待商量后，草稿读回仍可见，签署依原条件。相邻签署和生效槽原用例继续运行。
+
+T105 使用正常微信重登入口，在合成 HTTPS 分别验证唯一参与到可读当前约定、明确签署及准确读回、空签署上下文仅可读、重新发现时失权或出现歧义、退出及清理。原邀请签署及本人退出既有用例继续回归。
 
 ## STOP Conditions
 

@@ -13,3 +13,9 @@
 - 前端 Main `57446008089462d37746b95e794f12e628e22501` 在 `terms.ts` 已显示不适用的理由和待填写，`reader.ts` 目前给编辑的是文本，`editor.ts` 写入只构造 `VALUE`。V1 原需求确认项目可随家庭实情留空，同时条款结构和双方重新确认仍适用。 [V1 原件](https://github.com/pyxm1618/xiaoshuyin/blob/0936da22c0b6a08b42bef76d7ac9b20ae168c1b3/Docs/V1%E4%BA%A7%E5%93%81%E9%9C%80%E6%B1%82.md#L4936-L4942)
 - 前端 #65 同步的后端 `0936da22` 合同三态对七项一致。原服务先核 Case、成人授权、目标和依赖，更新后案内该约定的草稿修订递增。更新 API 可接受 v1 和后续。原前端仅给 `DRAFT` 且双方均无签署的指定成人编辑，沿用该界限。实质行动 `VALUE` 为签署检查，独立于草稿编辑。 [正式 PATCH 路由](https://github.com/pyxm1618/xiaoshuyin/blob/0936da22c0b6a08b42bef76d7ac9b20ae168c1b3/apps/server/api/src/routes/digital-use-phone-contract.ts#L150-L156) · [草稿 CAS](https://github.com/pyxm1618/xiaoshuyin/blob/0936da22c0b6a08b42bef76d7ac9b20ae168c1b3/packages/domain/src/phone-use-contract-repository.ts#L121-L136)
 - 五个实现和测试路径已有 FE-012 的所有权，新增 T104 与原任务共用单组范围和现有操作。原 T101–T103 和原始验收证据各自保留。
+
+## 已绑定孩子普通微信重登接续
+
+- 前端基线 `ba93d7e74340e40209616b0df190b0e0101a3dc3` 的 `active-reentry.wxml:13–19` 只有退出和重读。原 `screen.ts:201–202` 在普通重登时拦住本人约定。历史微信重登回放证明了本人参与的发现、退出和失权；原邀请微信回放独立证明了孩子看准确约定与显式签署。两个入口的确认版本合同已存在。
+- [#424](https://github.com/pyxm1618/xiaoshuyin/pull/424) 在正式主线 `0936da22c0b6a08b42bef76d7ac9b20ae168c1b3` 提供本人 ACTIVE 参与 ID；只能用当次唯一值与本人参与详情识别同案。[#410](https://github.com/pyxm1618/xiaoshuyin/pull/410) 提供孩子本人按需的当次 Case 版本、约定版和修订。空上下文只有获准读取，现有明确签署仍走同一生成操作。
+- FE-010 T105 仍记录既有普通重登发现与本人退出的已交付范围。FE-012 T105 只在该已核入口接续原约定，四个参与实现路径和一个测试与 FE-010 共同登记。原家长和原邀约条件、私下答复及既有业务操作由相邻任务继续负责。正式合规、发布和真实环境验收沿原要求。
