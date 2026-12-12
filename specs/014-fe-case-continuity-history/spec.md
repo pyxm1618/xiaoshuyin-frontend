@@ -17,6 +17,8 @@
 - 普通家长从可辨的已结束案件明确打开「开新一轮」，核实同一家庭的本人授权、源案关闭状态及准确版本，再提交 createCaseRecurrence。取消不写。再次确认后可用同一意图、请求体和键核对尚未知的提交。已取得 201 时重查新案当前状态。收到 409 或源案不符时重新核对并等待明确操作。
 - 新案若当前为主案，可回原「进展」写本轮首述。当前为候选时可进入该新案历史详情，仍由既有两案准确版本、同家管理权限及本人显式切主判断是否可进入主案。新案状态以重新读取为准，已有旧案和既有活动主案保留服务端事实。
 
+- 同一成人以有效普通会话重新登录后，从「我的 → 过往问题」明确选择仍可读的原已关闭案，按需取得本人主动结束的正式记录，只显示原案的退出事实及原 UTC 毫秒时间。
+
 ## Non-goals
 
 #414 起评选人、维持方案、独立修改回访安排、提醒许可与发送或送达、跨周期历史明细继续沿各自批准范围。新一轮按自己的首述、用途及评估前提办理。
@@ -65,6 +67,12 @@
 已有自行回访由服务端 `listCaregiverPlanFollowups` 提供。本人主动结案沿发布的 #406 命令。 [回访读取](https://github.com/pyxm1618/xiaoshuyin/blob/af60173aefcf3540dc4f3cf3181c141ac80b74c9/apps/server/api/src/routes/caregiver-action-plan.ts#L198-L215) · [正式 #406](https://github.com/pyxm1618/xiaoshuyin/pull/406)
 
 
+## #435 本人结案历史
+
+后端 [#435](https://github.com/pyxm1618/xiaoshuyin/pull/435) 正式 Main `9cd65106f125e95b081b9b862bfda322554d9b25` 发布 [冻结规格](https://github.com/pyxm1618/xiaoshuyin/blob/9cd65106f125e95b081b9b862bfda322554d9b25/specs/036-caregiver-case-closure/spec-withdrawal-history.md)；规格 Git blob `b4063701a56b73bad7bda4f60050f3ffcc745108`，规划经 [#431](https://github.com/pyxm1618/xiaoshuyin/pull/431) 生效。服务核实当下成人管理资格、精确 Account／Person、原案及同一关闭版本的真实本人 USER_WITHDREW。仅对获准详情叠加已披露的本人退出和原时间，不依据案更新时间、普通 CLOSED 状态、历史本机回执或新案推断。404 仅隐藏退出投影，401 清失效会话及旧数据，故障可主动只读重试；换主体、换案、取消及晚到作废。旧案历史与关联新一轮各沿原权限与事实。
+
+[CONTRACT] GET /api/v1/cases/{id}/closure
+
 ## Acceptance Scenarios
 
 | 场景 | 可观察结果 |
@@ -75,6 +83,8 @@
 | 自行回访安排 | 读准确 Plan 版本上已安排、到期或取消记录。明确点击回当版，版变或失权清理。 |
 | 主动结束当前问题 | 按真实同案可辨资料先核对，再确认。Safety 或版本变化时停步。历史读回与当次写入归因独立。 |
 | 重新登录后看回访 | 指定当前案的本人明确点击后只读。按服务时区显示时间，运行端不支持时标 UTC。取消与不可核实分别说明。仅有最小投影时不呈现计划链接。 |
+
+| 重登核本人主动结案 | 普通获准本人选择原已结束案，精确核 Case ID、USER_WITHDREW 与原 UTC 毫秒时间；无披露时保留独立获准原详情，已失效会话清屏；读失败可重试；切换后拒收晚到，整个核对零业务写入。 |
 
 ## Acceptance Evidence
 

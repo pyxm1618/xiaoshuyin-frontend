@@ -28,3 +28,9 @@ T106 保持本人主动只读，T104 的已完成状态和用例保持。两条�
 Backend Main `f0b21072a33db21baa50d35cdd034a1c9d20dd04` / frontend contract candidate `7ced9e3bc5175d5982c56e7b955b3cb31b535a76`.
 
 正式 091 真库 TCP 见 [独立复审](https://github.com/pyxm1618/xiaoshuyin/pull/425#issuecomment-7642358544)。旧约 SCHEDULED、新投影同版 UNAVAILABLE、直接 OPEN 409 REVIEW_ALREADY_OPEN，获准历史无旧占位。复用 e5858378ca69154de9e1be42e7d2c16592130313 原日期、取消、失权、换约与同版无结果回放，正式候选补 091 回归。
+
+## #435 差额
+
+现有实施源 `4ac3885573db00223a8b0932188a1234bc45b7fb`。原有限独审及本机合成微信回放索引 `2026-12-10/new-chat/work/audit2-fe014-fe017/withdrawal-entry-4ac3885.json`、同名 `.log`；前置纯投影证据 `withdrawal-53ea3c4.json`。重登四路、零业务写及历史、传输、独审的原验证按原候选事实继承。正式前端接入绑定合同同步生效后的实际 Main，独立 Audit 2 只复核接入与证据差额。当前保持正式目标环境联验为单独验收。
+
+增量只触及七条产品及测试路径。历史宿主继续依既有共有人范围，唯新加 `case-history/withdrawal.ts` 和 `tests/case-history/withdrawal.test.mjs` 两条精确 FE-014 所有权。T108 连通既有历史详情、家庭入口和事务独立的复发读取；准入路径不得重叠，以原历史组和回访宿主组的并集覆盖传递依赖，T105 保持单组与原结案写职责。原任务行及审核证据继续保留。

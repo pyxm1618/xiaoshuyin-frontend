@@ -236,6 +236,9 @@
     "tests/fe-009/progress-entry.test.mjs": [
       "009-fe-family-alliance-action"
     ],
+    "apps/miniprogram/pages/case-history/withdrawal.ts": [
+      "014-fe-case-continuity-history"
+    ],
     "apps/miniprogram/pages/case-history/reader.ts": [
       "014-fe-case-continuity-history"
     ],
@@ -261,6 +264,9 @@
       "014-fe-case-continuity-history"
     ],
     "tests/case-history/history.test.mjs": [
+      "014-fe-case-continuity-history"
+    ],
+    "tests/case-history/withdrawal.test.mjs": [
       "014-fe-case-continuity-history"
     ],
     "tests/case-history/recurrence.test.mjs": [

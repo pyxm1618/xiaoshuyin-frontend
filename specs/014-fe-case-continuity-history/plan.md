@@ -22,6 +22,14 @@ T106 与 T104 共用原 plan-followups 组件、读层和定向根测试。两�
 
 T107 沿 T106 另查 CURRENT_CONFIRMED_RETURN_REVIEW_ENTRY，核同案 ETag、六位 UTC 瞬时、时区和精确 Plan ID。合法同版 UNAVAILABLE 保留原时间且无返路，091 不借当前计划替补。取消不查开启参数，失权或可信换版清旧期，普通协议或服务故障保留获准日期并可重读。明确点返路才交 FE-007/013，本组零写。
 
+### T108
+
+沿普通历史详情的 Case、Account／Person 和当下授权，仅在本人明确选中仍获准的关闭案时按需 GET closure。使用服务披露的本案 USER_WITHDREW 与原毫秒时间；404 隐去投影而保留独立获准详情，401 清会话，错误明确重试，迟到、取消、换人或换案丢弃。无旧键、跨会话回执或案更新时间推断，历史读取零写。
+
+继承 `4ac3885573db00223a8b0932188a1234bc45b7fb` 的三条历史产品路径、三条历史测试路径和一条 Family 宿主路径。宿主接线只复用普通历史面板的现有失效会话清理，原共同所有权保留并由触点共有人复核。因历史详情和同一 family-entry/index.ts 分属原两组且本任务横跨两组，准入并入两组的既有路径和 operation 并集，仅增 closure GET 和两个新的精确路径；不扩大原任务或证据。T105 主动结束命令继续独立。
+
+[ALLOW] apps/miniprogram/pages/case-history/withdrawal.ts
+[ALLOW] tests/case-history/withdrawal.test.mjs
 [ALLOW] apps/miniprogram/pages/case-history/reader.ts
 [ALLOW] apps/miniprogram/pages/case-history/recurrence.ts
 [ALLOW] apps/miniprogram/pages/case-history/primary-switch.ts
@@ -54,8 +62,7 @@ T107 沿 T106 另查 CURRENT_CONFIRMED_RETURN_REVIEW_ENTRY，核同案 ETag、�
 [FORBID] .github/
 [FORBID] apps/miniprogram/pages/initial-assessment-start/
 
-[ADMISSION] {"tasks":["T001","T002","T103"],"paths":["apps/miniprogram/pages/case-history/reader.ts","apps/miniprogram/pages/case-history/recurrence.ts","apps/miniprogram/pages/case-history/primary-switch.ts","apps/miniprogram/pages/case-history/index.json","apps/miniprogram/pages/case-history/index.ts","apps/miniprogram/pages/case-history/index.wxml","apps/miniprogram/pages/case-history/index.wxss","tests/fe-014/history-read.test.mjs","tests/case-history/history.test.mjs","tests/case-history/recurrence.test.mjs"],"operations":["GET /api/v1/me","GET /api/v1/families/current","GET /api/v1/cases","GET /api/v1/cases/{id}","POST /api/v1/cases/{id}/recurrences","POST /api/v1/cases/{id}/switch-primary"],"gaps":[]}
-[ADMISSION] {"tasks":["T104","T106","T107"],"paths":["apps/miniprogram/pages/plan-followups/index.json","apps/miniprogram/pages/plan-followups/index.ts","apps/miniprogram/pages/plan-followups/index.wxml","apps/miniprogram/pages/plan-followups/reader.ts","tests/plan-followups/reader.test.mjs","apps/miniprogram/pages/family-entry/index.ts","apps/miniprogram/pages/family-entry/index.wxml"],"operations":["GET /api/v1/me","GET /api/v1/families/current","GET /api/v1/cases","GET /api/v1/cases/{id}","GET /api/v1/plans/{id}","GET /api/v1/cases/{id}/followups","GET /api/v1/cases/{id}/reviews","GET /api/v1/cases/{id}/return-summary"],"gaps":[]}
+[ADMISSION] {"tasks":["T001","T002","T103","T104","T106","T107","T108"],"paths":["apps/miniprogram/pages/case-history/reader.ts","apps/miniprogram/pages/case-history/recurrence.ts","apps/miniprogram/pages/case-history/primary-switch.ts","apps/miniprogram/pages/case-history/index.json","apps/miniprogram/pages/case-history/index.ts","apps/miniprogram/pages/case-history/index.wxml","apps/miniprogram/pages/case-history/index.wxss","tests/fe-014/history-read.test.mjs","tests/case-history/history.test.mjs","tests/case-history/recurrence.test.mjs","apps/miniprogram/pages/plan-followups/index.json","apps/miniprogram/pages/plan-followups/index.ts","apps/miniprogram/pages/plan-followups/index.wxml","apps/miniprogram/pages/plan-followups/reader.ts","tests/plan-followups/reader.test.mjs","apps/miniprogram/pages/family-entry/index.ts","apps/miniprogram/pages/family-entry/index.wxml","apps/miniprogram/pages/case-history/withdrawal.ts","tests/case-history/withdrawal.test.mjs"],"operations":["GET /api/v1/me","GET /api/v1/families/current","GET /api/v1/cases","GET /api/v1/cases/{id}","POST /api/v1/cases/{id}/recurrences","POST /api/v1/cases/{id}/switch-primary","GET /api/v1/plans/{id}","GET /api/v1/cases/{id}/followups","GET /api/v1/cases/{id}/reviews","GET /api/v1/cases/{id}/return-summary","GET /api/v1/cases/{id}/closure"],"gaps":[]}
 [ADMISSION] {"tasks":["T105"],"paths":["apps/miniprogram/pages/case-closure/index.json","apps/miniprogram/pages/case-closure/index.ts","apps/miniprogram/pages/case-closure/index.wxml","apps/miniprogram/pages/case-closure/reader.ts","tests/case-closure/component.test.mjs"],"operations":["GET /api/v1/me","GET /api/v1/families/current","GET /api/v1/cases","GET /api/v1/cases/{id}","POST /api/v1/cases/{id}/close"],"gaps":[]}
 
 ## Verification Plan
@@ -63,6 +70,8 @@ T107 沿 T106 另查 CURRENT_CONFIRMED_RETURN_REVIEW_ENTRY，核同案 ETag、�
 沿同一已注册入口复验取消、201 后读回、无在办主案和有在办主案、未知先重读再同键、所选案变化和旧案保全。按两个历史原任务及新建轮任务选择真实根测试。
 
 使用锁定 Node/Bun 运行本组定向、verify-all 和认证远端治理。独立 Audit 2 与目标渠道验收绑定最终实施候选。
+
+T108 沿原 withdrawal 和 history 定向测试及 recurrence 回归，覆盖同案原时间、缺披露、失效、可重读、错案或晚到、只读与零写。正式同源合同及最新 Main 上，仅复核实际接缝和受影响的既有入口；微信开发者工具的合成 HTTPS 观察按原候选事实继承，目标部署验收另行依实际环境。
 
 ## STOP Conditions
 
