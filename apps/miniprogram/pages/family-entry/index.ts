@@ -32,7 +32,7 @@ import type { PriorAssessmentContext } from '../prior-assessment-start/screen';
 import { createEntryScreen } from './entry-screen';
 import type { EntryView, ParentSection } from './entry-screen';
 import { createJourney } from './journey';
-import type { AuthorisedReadContext, CaseLocator } from './journey';
+import type { AuthorisedReadContext, CaseLocator, PresentedUnderstanding } from './journey';
 
 interface OwnSectionComponent {
   configure(transport: Transport, context: AuthorisedReadContext): void;
@@ -72,6 +72,7 @@ interface PlanComponent {
 
 interface UnderstandingGoalComponent {
   configure(transport: Transport, context: UnderstandingGoalContext, locator: CaseLocator): void;
+  loadPresentedUnderstanding(presented: PresentedUnderstanding): Promise<void>;
   clear(): void;
 }
 
@@ -384,7 +385,7 @@ Page({
     this.setData({ closureNotice: '' });
     this.screen?.clear();
     const journey = transport && createJourney(transport);
-    this.screen = createEntryScreen(journey, (entry, locator, prompt) => {
+    this.screen = createEntryScreen(journey, (entry, locator, prompt, presented) => {
       const sequence = ++this.viewSequence;
       this.clearMyFollowups();
       if (entry.kind === 'unavailable' || entry.kind === 'safety' || entry.kind === 'no-current'
@@ -402,7 +403,7 @@ Page({
       this.homeRead?.cancel();
       this.homePlan = undefined;
       this.closureLocator = undefined;
-      const canCloseCase = entry.kind === 'detail' && entry.statusLabel === '处理中'
+      const canCloseCase = entry.kind === 'detail' && !entry.focusUnderstanding && entry.statusLabel === '处理中'
         && !!context && !context.readOnly;
       // Cancel any confirmation before another result can replace the selected Case.
       if (!canCloseCase) this.connectedComponent<CaseClosureComponent>('#case-closure')?.clear();
@@ -473,6 +474,12 @@ Page({
           }
           return;
         }
+        const understanding = this.connectedComponent<UnderstandingGoalComponent>('#understanding-goal');
+        if (entry.kind === 'detail') understanding?.configure(transport, context, locator);
+        if (entry.kind === 'detail' && entry.focusUnderstanding) {
+          if (presented) void understanding?.loadPresentedUnderstanding(presented);
+          return;
+        }
         const pending = this.pendingPlan;
         this.pendingPlan = undefined;
         this.connectedComponent<FamilyReviewComponent>('#family-referrals')?.configure(transport, context, locator);
@@ -495,7 +502,6 @@ Page({
           plan?.configure(transport, context, locator, pending.taskId);
           if (plan && typeof wx.pageScrollTo === 'function') wx.pageScrollTo({ selector: '#caregiver-plan', duration: 0 });
         } else plan?.configure(transport, context, locator);
-        this.connectedComponent<UnderstandingGoalComponent>('#understanding-goal')?.configure(transport, context, locator);
         this.connectedComponent<FamilyReviewComponent>('#family-review')?.configure(transport, context, locator);
         if (entry.kind === 'detail' && entry.canCheckPriorAssessment) {
           this.connectedComponent<InitialAssessmentComponent>('#initial-assessment-start')?.configure(
@@ -844,6 +850,13 @@ Page({
 
   continueAssessment(): void {
     void this.screen?.continueAssessment();
+  },
+
+  async openAssessmentUnderstanding(): Promise<void> {
+    if (await this.screen?.openAssessmentUnderstanding() === 'unavailable') {
+      this.setData({ 'entry.canOpenUnderstanding': false });
+      wx.showToast({ title: '当前没有可核对的理解，请重新查看进展。', icon: 'none' });
+    }
   },
 
   openAssessmentCorrection(): void {

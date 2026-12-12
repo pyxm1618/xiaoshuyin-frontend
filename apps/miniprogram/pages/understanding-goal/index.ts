@@ -1,13 +1,13 @@
 import type { Transport } from '../../transport/index';
 import type { RequestOwner } from '../../transport/lifecycle';
 import { createRequestOwner } from '../../transport/lifecycle';
-import type { CaseLocator } from '../family-entry/journey';
+import type { CaseLocator, PresentedUnderstanding } from '../family-entry/journey';
 import type { DraftFields, GoalView, UnderstandingGoalContext } from './goal';
 import { confirmDisplayedGoal, readUnderstandingGoal, saveRevisedGoal } from './goal';
 
-type Panel = { kind: 'hidden' | 'ready' | 'loading' | 'submitting' } | GoalView;
+type Panel = { kind: 'hidden' | 'ready' | 'loading' | 'submitting' | 'formulation-only' } | GoalView;
 type FormulationPanel = {
-  load(transport: Transport, context: UnderstandingGoalContext, locator: CaseLocator): Promise<void>;
+  load(transport: Transport, context: UnderstandingGoalContext, locator: CaseLocator, presented?: PresentedUnderstanding): Promise<void>;
   clear(): void;
 };
 type Snapshot = Awaited<ReturnType<typeof readUnderstandingGoal>>;
@@ -65,6 +65,12 @@ Component({
       this.clear();
       bindings.set(this, { transport, context, locator });
       this.setData({ view: { kind: 'ready' } });
+    },
+    async loadPresentedUnderstanding(presented: PresentedUnderstanding): Promise<void> {
+      const binding = bindings.get(this);
+      if (!binding) return;
+      this.setData({ view: { kind: 'formulation-only' } });
+      await this.formulationPanel()?.load(binding.transport, binding.context, binding.locator, presented);
     },
     async loadGoal(): Promise<void> {
       const binding = bindings.get(this);

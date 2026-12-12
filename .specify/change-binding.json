@@ -1,12 +1,15 @@
 {
   "repository": "pyxm1618/xiaoshuyin-frontend",
-  "feature": "017-fe-staff-authority-operations",
+  "feature": "004-fe-assessment-triage",
   "kind": "implementation",
   "files": {
-    "apps/operations/assigned-referrals.ts": "026f19417c1d74cf41a030ba8c4492f500d95c4a4617d270c1948bf9b48e6ffc",
-    "apps/operations/operations.tsx": "b36fd93037f58366c80664f459f6d7b09537d01a1ca8b9623011493caeab2355",
-    "apps/operations/staff-session.ts": "d9c0379a149ddae6820f7850bbad560ec45da1d87a2888cc321e13fab69d97c1",
-    "apps/operations/tests/assigned-referrals.test.ts": "10dc8c0a99876acc5a9691bcef7632c6e8654f43e9da101e5126268ceb5b48d8",
-    "tests/fe-017/account-session-host.test.mjs": "485b4a69b7c67ace2fa7f23b2aaf85a3fc523a4c2a8063b5c59756cdc43bf8ce"
+    "apps/miniprogram/pages/family-entry/entry-screen.ts": "e068c90e669516e8912905ce5848885acadaeee9bf2cf46de288f2852f1f15da",
+    "apps/miniprogram/pages/family-entry/index.ts": "6fed3c8809cb45a422a534f4d85579ac16b3eab314001510af20adfd99bbc659",
+    "apps/miniprogram/pages/family-entry/index.wxml": "dce7a6992defc8e22682872481578be0154d449e9a6cce0ee48035db135461e3",
+    "apps/miniprogram/pages/family-entry/journey.ts": "bb87dc4efcd2a3be19655b02b829a27ed1570a0ca89e3ee589fdb84cbb1d0d0e",
+    "apps/miniprogram/pages/understanding-goal/formulation-panel.ts": "9d26b1a29a558e9be8562eca170aa36bdc501ebdfe315bcf4c7df2e1aa200038",
+    "apps/miniprogram/pages/understanding-goal/formulation.ts": "b9336cdcdf54e6c80e6b927f2d49118a06ee354434afac961f46db68b0785467",
+    "apps/miniprogram/pages/understanding-goal/index.ts": "15f359d8c4ee87acfe4a841663b17498760d28436e18c32414f930bc7b8f8cb4",
+    "tests/family-entry/assessment-understanding.test.mjs": "c7a325a97540f3001d29e9348f8dafdf040c2980403859d8b71814d144b092ee"
   }
 }

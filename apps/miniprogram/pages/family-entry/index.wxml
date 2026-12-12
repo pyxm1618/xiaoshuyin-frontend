@@ -19,36 +19,42 @@
     <view wx:elif="{{wechatEntry === 'idle' && !mayLogOut}}" class="family-copy">开始使用所需的授权范围尚未批准。</view>
   </block>
   <block wx:elif="{{entry.kind === 'current' || entry.kind === 'detail'}}">
-    <view class="family-copy">{{entry.statusLabel === '已结束' ? '主要问题已结束' : '当前问题'}}</view>
-    <view class="family-copy">当前状态：{{entry.statusLabel}}</view>
-    <view class="family-copy">当前阶段：{{entry.phaseLabel}}</view>
-    <view class="family-copy" wx:if="{{entry.statusLabel === '等待中'}}">当前问题在等待中。你可以查看已有进展。</view>
-    <view class="family-copy" wx:elif="{{entry.statusLabel === '联系中断'}}">当前问题的联系已中断。你可以查看已有记录。</view>
-    <view class="family-copy" wx:if="{{entry.homeActionText}}">{{entry.homeActionText}}</view>
-    <view class="family-copy" wx:if="{{entry.caseChanges}}">{{entry.caseChanges}}</view>
-    <view class="family-copy" wx:if="{{entry.supportText}}">{{entry.supportText}}</view>
-    <button wx:if="{{entry.canReadAssessment}}" bindtap="readAssessment">核对当前评估</button>
-    <a2001-first-answer wx:if="{{entry.kind === 'detail' && entry.canReadAssessment}}" id="a2001-first-answer"></a2001-first-answer>
-    <view class="family-copy" wx:if="{{entry.kind === 'detail' && !entry.canReadAssessment && !entry.canWriteInitialStatement && !entry.canCheckPriorAssessment}}">暂时无法确认可以继续的步骤。</view>
-    <prior-assessment-start wx:if="{{entry.kind === 'detail' && entry.canCheckPriorAssessment}}"
-      id="prior-assessment-start" bind:checkprogress="refreshEntry"></prior-assessment-start>
+    <block wx:if="{{!entry.focusUnderstanding}}">
+      <view class="family-copy">{{entry.statusLabel === '已结束' ? '主要问题已结束' : '当前问题'}}</view>
+      <view class="family-copy">当前状态：{{entry.statusLabel}}</view>
+      <view class="family-copy">当前阶段：{{entry.phaseLabel}}</view>
+      <view class="family-copy" wx:if="{{entry.statusLabel === '等待中'}}">当前问题在等待中。你可以查看已有进展。</view>
+      <view class="family-copy" wx:elif="{{entry.statusLabel === '联系中断'}}">当前问题的联系已中断。你可以查看已有记录。</view>
+      <view class="family-copy" wx:if="{{entry.homeActionText}}">{{entry.homeActionText}}</view>
+      <view class="family-copy" wx:if="{{entry.caseChanges}}">{{entry.caseChanges}}</view>
+      <view class="family-copy" wx:if="{{entry.supportText}}">{{entry.supportText}}</view>
+      <button wx:if="{{entry.canReadAssessment}}" bindtap="readAssessment">核对当前评估</button>
+      <a2001-first-answer wx:if="{{entry.kind === 'detail' && entry.canReadAssessment}}" id="a2001-first-answer"></a2001-first-answer>
+      <view class="family-copy" wx:if="{{entry.kind === 'detail' && !entry.canReadAssessment && !entry.canWriteInitialStatement && !entry.canCheckPriorAssessment}}">暂时无法确认可以继续的步骤。</view>
+      <prior-assessment-start wx:if="{{entry.kind === 'detail' && entry.canCheckPriorAssessment}}"
+        id="prior-assessment-start" bind:checkprogress="refreshEntry"></prior-assessment-start>
+      <block wx:if="{{entry.kind === 'detail'}}">
+        <view class="family-copy">家长最初描述的记录</view>
+        <view class="family-copy">提交结果可按本人回执核对。</view>
+        <initial-statement id="initial-statement"></initial-statement>
+        <initial-assessment-start wx:if="{{entry.canCheckPriorAssessment}}" id="initial-assessment-start"
+          bind:checkprogress="refreshEntry"></initial-assessment-start>
+      </block>
+    </block>
     <block wx:if="{{entry.kind === 'detail'}}">
-      <view class="family-copy">家长最初描述的记录</view>
-      <view class="family-copy">提交结果可按本人回执核对。</view>
-      <initial-statement id="initial-statement"></initial-statement>
-      <initial-assessment-start wx:if="{{entry.canCheckPriorAssessment}}" id="initial-assessment-start"
-        bind:checkprogress="refreshEntry"></initial-assessment-start>
       <view class="family-copy">当前对问题的理解</view>
       <view class="family-copy" wx:if="{{entry.understandingLabel}}">{{entry.understandingLabel}}</view>
       <understanding-goal id="understanding-goal"></understanding-goal>
     </block>
-    <phone-contract wx:if="{{entry.kind === 'detail'}}" id="phone-contract" bind:returntoalliance="returnToAlliance" bind:opensupervision="openContractSupervision"></phone-contract>
-    <phone-contract-preparation wx:if="{{entry.kind === 'detail'}}" id="phone-contract-preparation" bind:returntoactivecontract="returnToActiveContract"></phone-contract-preparation>
-    <action-feedback wx:if="{{entry.kind === 'detail'}}" id="action-feedback"></action-feedback>
-    <caregiver-plan wx:if="{{entry.kind === 'detail'}}" id="caregiver-plan"></caregiver-plan>
-    <family-review wx:if="{{entry.kind === 'detail'}}" id="family-review" bind:returntoreviewsubject="returnToReviewSubject"></family-review>
-    <button wx:if="{{entry.kind === 'current' && entry.statusLabel !== '已结束'}}" bindtap="openCurrent">{{entry.homeActionLabel || (entry.statusLabel === '处理中' ? '查看当前问题' : '查看已有进展')}}</button>
-    <button wx:if="{{entry.kind === 'current' && entry.statusLabel === '已结束'}}" data-section="mine" bindtap="selectSection">去我的查看过往问题</button>
+    <block wx:if="{{!entry.focusUnderstanding}}">
+      <phone-contract wx:if="{{entry.kind === 'detail'}}" id="phone-contract" bind:returntoalliance="returnToAlliance" bind:opensupervision="openContractSupervision"></phone-contract>
+      <phone-contract-preparation wx:if="{{entry.kind === 'detail'}}" id="phone-contract-preparation" bind:returntoactivecontract="returnToActiveContract"></phone-contract-preparation>
+      <action-feedback wx:if="{{entry.kind === 'detail'}}" id="action-feedback"></action-feedback>
+      <caregiver-plan wx:if="{{entry.kind === 'detail'}}" id="caregiver-plan"></caregiver-plan>
+      <family-review wx:if="{{entry.kind === 'detail'}}" id="family-review" bind:returntoreviewsubject="returnToReviewSubject"></family-review>
+      <button wx:if="{{entry.kind === 'current' && entry.statusLabel !== '已结束'}}" bindtap="openCurrent">{{entry.homeActionLabel || (entry.statusLabel === '处理中' ? '查看当前问题' : '查看已有进展')}}</button>
+      <button wx:if="{{entry.kind === 'current' && entry.statusLabel === '已结束'}}" data-section="mine" bindtap="selectSection">去我的查看过往问题</button>
+    </block>
   </block>
   <block wx:elif="{{entry.kind === 'safety'}}">
     <view class="family-copy">出于安全原因，当前问题已停止推进。</view>
@@ -86,6 +92,7 @@
     <view class="family-copy" wx:if="{{entry.body}}">{{entry.body}}</view>
     <view class="family-copy" wx:elif="{{entry.stopMessage}}">{{entry.stopMessage}}</view>
     <view class="family-copy" wx:elif="{{!entry.hasPrompt}}">当前没有可展示的评估内容。</view>
+    <button wx:if="{{entry.canOpenUnderstanding}}" bindtap="openAssessmentUnderstanding">核对当前问题理解</button>
     <assessment-response wx:if="{{entry.hasPrompt}}" id="assessment-response"
       bind:continueassessment="continueAssessment" bind:assessmenthome="assessmentHome"></assessment-response>
   </block>
@@ -96,7 +103,7 @@
   <view class="family-copy" wx:elif="{{entry.kind === 'loading'}}">正在确认服务状态…</view>
   <view class="family-copy" wx:elif="{{entry.kind === 'unconfigured'}}">当前小程序尚未连接服务，请稍后再试。</view>
   <view class="family-copy" wx:else>暂时无法确认当前状态，请重新查看。</view>
-  <family-referrals wx:if="{{entry.kind === 'detail' || (entry.kind === 'safety' && entry.canReadReferral)}}" id="family-referrals"></family-referrals>
+  <family-referrals wx:if="{{(entry.kind === 'detail' && !entry.focusUnderstanding) || (entry.kind === 'safety' && entry.canReadReferral)}}" id="family-referrals"></family-referrals>
   <case-closure wx:if="{{entry.canCloseCase}}" id="case-closure"
     bind:viewclosed="viewClosedRecord" bind:returnprogress="returnCurrentProblem"></case-closure>
   <button wx:if="{{entry.kind === 'detail' || entry.kind === 'assessment' || entry.kind === 'assessment-recovery'}}" bindtap="goBack">返回</button>
