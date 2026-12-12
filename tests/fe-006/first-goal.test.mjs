@@ -1,0 +1,241 @@
+import { afterEach, expect, it, vi } from 'vitest';
+import { createTransport } from '../../apps/miniprogram/transport/index';
+import { caseId, date, overview, testReadContext } from '../family-entry/fixtures.mjs';
+
+const { accountId, personId, familyId } = testReadContext;
+const casePath = '/api/v1/cases/' + caseId;
+const locator = { caseId, version: 2 };
+const formulationId = 'f0000000-0000-4000-8000-000000000005';
+const messageId = 'f0000000-0000-4000-8000-000000000006';
+const goalId = 'f0000000-0000-4000-8000-000000000007';
+const previous = { type: 'PACKAGE', key: 'DIGITAL_USE', version: 'v1' };
+const observation = '这周一到周三，睡前关屏以后我们有两次争执。';
+const binding = { state: 'AVAILABLE', formulationId, formulationVersion: 3 };
+const evidence = { type: 'DIALOGUE_MESSAGE', id: messageId };
+const values = ['共同商量睡前关屏', '记有无争执', '一周', '我先听完孩子的意见', '留出必要的学习联系', '下周一回顾'];
+
+function server(options = {}) {
+  const calls = [];
+  let version = locator.version;
+  let phase = 'GOALS';
+  let goal = { state: 'ABSENT' };
+  let message;
+  let goalWrite;
+  let loseReadback = options.loseReadback;
+  const transport = createTransport({ baseUrl: 'https://fixture.invalid', platform: { request(request) {
+    const path = new URL(request.url).pathname;
+    const body = request.data && JSON.parse(request.data);
+    const key = request.header['Idempotency-Key'];
+    calls.push({ path, method: request.method, body, key, ifMatch: request.header['If-Match'] });
+    let reply;
+    if (path === '/api/v1/me') reply = [200, { account: { id: accountId, status: 'ACTIVE', createdAt: date },
+      person: { id: personId, createdAt: date, profile: { ageBand: 'ADULT', minorMode: false, verifiedSource: 'SELF_STATEMENT' } } }];
+    else if (path === '/api/v1/families/current') reply = [200, { id: familyId, createdAt: date, isManager: !options.noManager }];
+    else if (path === '/api/v1/cases') {
+      if (options.changedVersion) {
+        version++;
+        options.changedVersion = false;
+      }
+      reply = [200, { items: [{ ...overview, status: 'OPEN', id: options.otherCase ?? caseId, version, phase }] }];
+    }
+    else if (path.endsWith('/problem-formulations/current')) reply = [200, { caseVersion: version, current: {
+      id: formulationId, caseId, version: 3, status: 'CONFIRMED', reviewState: 'CURRENT',
+      primaryProblem: { text: '晚间家庭冲突', evidenceRefs: [evidence] }, keyFactors: [], evidenceRefs: [evidence],
+      unknowns: [], conflicts: [], sceneFit: 'DIGITAL_USE', alternativeExplanations: [], reassessmentConditions: [],
+      exitConditions: [], dependencyRefs: options.dependencies ?? [previous], supersedesVersion: null,
+      userResponse: null, confirmedBy: personId, confirmedAt: date, createdAt: date, updatedAt: date,
+    } }];
+    else if (path.endsWith('/goals/current') && goal.state === 'PRESENT' && loseReadback) {
+      loseReadback = false;
+      reply = [500, { code: 'INTERNAL_ERROR', message: 'isolated failed readback' }];
+    } else if (path.endsWith('/goals/current')) reply = [200, {
+      caseId, caseVersion: version, currentFormulation: { ...binding, status: 'CONFIRMED', reviewState: 'CURRENT' },
+      goal, save: options.noSave || phase !== 'GOALS' ? { decision: 'BLOCKED' }
+        : { decision: 'ALLOWED', basis: { caseVersion: version, formulationId, formulationVersion: 3 } },
+      confirm: options.noConfirm || phase !== 'GOALS' || goal.state === 'ABSENT' ? { decision: 'BLOCKED' }
+        : { decision: 'ALLOWED', basis: { caseVersion: version, goalId, goalVersion: 1 } },
+    }];
+    else if (path.endsWith('/messages')) {
+      if (!message) {
+        message = { key, body };
+        if (!options.messageLost) reply = [201, { id: messageId, caseId, recordedAt: date }];
+      } else {
+        expect({ key, body }).toEqual(message);
+        reply = [201, { id: messageId, caseId, recordedAt: date }];
+      }
+    } else if (body.operation === 'SAVE') {
+      if (options.saveConflict) {
+        version++;
+        reply = [409, { code: 'STALE_CASE_VERSION', message: 'isolated conflicting update' }];
+      } else if (options.saveLostBeforeWrite && !goalWrite) {
+        goalWrite = { key, body };
+      } else {
+        if (goalWrite) expect({ key, body }).toEqual(goalWrite);
+        const { operation, problemFormulationId, problemFormulationVersion, ...fields } = body;
+        const wrap = value => ({ state: 'AVAILABLE', value });
+        goal = { state: 'PRESENT', goalId, goalVersion: 1, lifecycleStatus: 'ACTIVE', confirmationState: 'UNCONFIRMED',
+          reviewState: 'CURRENT', boundFormulation: binding, confirmation: { state: 'UNAVAILABLE' },
+          content: wrap({ ...fields, baselineRefs: wrap(fields.baselineRefs),
+            dependencyRefs: wrap([...fields.dependencyRefs].reverse()), participantResponsibilities: wrap(fields.participantResponsibilities) }) };
+        version++;
+        if (!options.saveLostAfterWrite) reply = [201, { operation, goalId, goalVersion: 1, caseVersion: version,
+          phase, confirmationState: 'UNCONFIRMED' }];
+      }
+    } else if (body.operation === 'CONFIRM') {
+      version++;
+      phase = 'PLANNING';
+      goal = { ...goal, confirmationState: 'CONFIRMED', confirmation: { state: 'AVAILABLE', confirmedBy: personId, confirmedAt: date } };
+      reply = [200, { operation: 'CONFIRM', goalId, goalVersion: 1, caseVersion: version, phase,
+        confirmationState: 'CONFIRMED', confirmedBy: personId, confirmedAt: date }];
+    }
+    queueMicrotask(() => reply
+      ? request.success({ statusCode: reply[0], data: JSON.stringify(reply[1]), header: { 'content-type': 'application/json' } })
+      : request.fail({ errMsg: 'request:fail timeout' }));
+    return { abort() {} };
+  } } });
+  return { transport, writes: () => calls.filter(call => call.method === 'POST') };
+}
+
+async function nativePanel(options) {
+  let registered;
+  let random = 0;
+  vi.stubGlobal('Component', component => { registered = component; });
+  vi.stubGlobal('wx', { getRandomValues({ success }) { success({ randomValues: new Uint8Array(16).fill(++random).buffer }); } });
+  await import('../../apps/miniprogram/pages/understanding-goal/index');
+  const { transport, writes } = server(options);
+  const panel = { ...registered.methods, data: registered.data, setData(patch) { this.data = { ...this.data, ...patch }; } };
+  panel.configure(transport, testReadContext, locator);
+  await panel.loadGoal();
+  panel.openDraft();
+  values.forEach((value, index) => panel.updateDraft({ detail: { value }, currentTarget: { dataset: { index } } }));
+  panel.considerDraft();
+  panel.updateBaseline({ detail: { value: observation } });
+  return { panel, writes };
+}
+
+afterEach(() => { vi.unstubAllGlobals(); vi.resetModules(); });
+
+it('records the caregiver’s current observation, saves a distinct first version, then separately confirms it', async () => {
+  const { panel, writes } = await nativePanel();
+  expect(panel.data.view).toMatchObject({ firstSaveOffered: true, canConfirm: false });
+  expect(writes()).toEqual([]);
+  await panel.submitFirstGoal();
+  expect(writes()).toEqual([]);
+  await panel.submitBaseline();
+  expect(panel.data.baseline).toEqual({ content: observation, status: 'recorded', recordedAt: date });
+  expect(writes().map(call => call.body)).toEqual([{ content: observation }]);
+  await panel.submitBaseline();
+  await panel.submitFirstGoal();
+  expect(panel.data.notice).toBe('已保存第 1 版目标，仍待你另行确认。');
+  const [recorded, saved] = writes();
+  expect(writes()).toHaveLength(2);
+  expect(recorded.path).toBe(casePath + '/messages');
+  expect(saved.key).not.toBe(recorded.key);
+  expect(saved.ifMatch).toBe('"case-v2"');
+  expect(saved.body).toMatchObject({ operation: 'SAVE', problemFormulationId: formulationId, problemFormulationVersion: 3,
+    baselineRefs: [evidence], dependencyRefs: [previous, { type: 'EVIDENCE', evidence }],
+    parentActions: [values[3]], participantResponsibilities: [] });
+  await panel.submitConfirmation();
+  expect(writes()).toHaveLength(2);
+  panel.reviewConfirmation();
+  await panel.submitConfirmation();
+  expect(panel.data.notice).toBe('已核实你确认了第 1 版目标。');
+  expect(writes()[2]).toMatchObject({ path: casePath + '/goals', ifMatch: '"case-v3"', body: { operation: 'CONFIRM', goalVersion: 1 } });
+});
+
+it('reuses the exact baseline and goal commands after an uncertain receipt', async () => {
+  const { panel, writes } = await nativePanel({ messageLost: true, saveLostBeforeWrite: true });
+  await panel.submitBaseline();
+  expect(panel.data.baseline.status).toBe('unknown');
+  panel.updateBaseline({ detail: { value: '不能替换原请求' } });
+  await panel.submitFirstGoal();
+  expect(writes()).toHaveLength(1);
+  await panel.submitBaseline();
+  expect(panel.data.baseline.status).toBe('recorded');
+  expect(writes()[1]).toEqual(writes()[0]);
+  await panel.submitFirstGoal();
+  expect(panel.data.firstSavePending).toBe(true);
+  await panel.submitFirstGoal();
+  expect(writes()[3]).toEqual(writes()[2]);
+  expect(panel.data.notice).toBe('已保存第 1 版目标，仍待你另行确认。');
+});
+
+it('shows a matching saved version without attributing a lost receipt to the current request', async () => {
+  const { panel, writes } = await nativePanel({ saveLostAfterWrite: true, noConfirm: true });
+  await panel.submitBaseline();
+  await panel.submitFirstGoal();
+  expect(panel.data.view).toMatchObject({ goal: { version: 1, status: '待确认' }, canConfirm: false });
+  expect(panel.data.notice).toBe('当前已读到相同的第 1 版待确认目标，本次提交的回执暂无法核实。');
+  await panel.submitFirstGoal();
+  expect(writes()).toHaveLength(2);
+});
+
+it('recovers a previously saved first version by reading after both the receipt and initial readback fail', async () => {
+  const { panel, writes } = await nativePanel({ saveLostAfterWrite: true, loseReadback: true });
+  await panel.submitBaseline();
+  await panel.submitFirstGoal();
+  expect(panel.data.firstSavePending).toBe(true);
+  await panel.submitFirstGoal();
+  expect(writes()).toHaveLength(2);
+  expect(panel.data.notice).toBe('当前已读到相同的第 1 版待确认目标，本次提交的回执暂无法核实。');
+  expect(panel.data.view).toMatchObject({ goal: { version: 1, status: '待确认' } });
+});
+
+it.each([{ noSave: true }, { noManager: true }, { dependencies: [{ type: 'POLICY', key: 'p', version: 'v1' }] }])(
+  'does not record or save without an authorized exact goal and supported dependency bundle', async options => {
+    const { panel, writes } = await nativePanel(options);
+    await panel.submitBaseline();
+    await panel.submitFirstGoal();
+    expect(writes()).toHaveLength(0);
+  },
+);
+
+it.each([{ changedVersion: true }, { otherCase: 'f0000000-0000-4000-8000-000000000010' }])(
+  'keeps the independent recorded observation and stops a stale or switched case before SAVE', async change => {
+    const options = {};
+    const { panel, writes } = await nativePanel(options);
+    await panel.submitBaseline();
+    expect(panel.data.baseline.status).toBe('recorded');
+    Object.assign(options, change);
+    await panel.submitFirstGoal();
+    expect(writes()).toHaveLength(1);
+    expect(panel.data.notice).toContain('暂未提交目标');
+    expect(panel.data.baseline.content).toBe('');
+    if (change.changedVersion) expect(panel.data.notice).toContain('情况已记录');
+    else expect(panel.data.notice).not.toContain('情况已记录');
+  },
+);
+
+it('retires entered text and its unknown receipt when the user leaves or changes session', async () => {
+  const { panel, writes } = await nativePanel({ messageLost: true });
+  await panel.submitBaseline();
+  expect(panel.data.baseline).toMatchObject({ status: 'unknown', content: observation });
+  panel.clear();
+  expect(panel.data.baseline).toEqual({ status: 'editing', content: '' });
+  expect(panel.data.draft).toBeNull();
+  expect(panel.data.firstSavePending).toBe(false);
+  await panel.submitBaseline();
+  await panel.submitFirstGoal();
+  expect(writes()).toHaveLength(1);
+});
+
+it('lets a new draft select its own observation after the previous draft is discarded', async () => {
+  const { panel, writes } = await nativePanel();
+  await panel.submitBaseline();
+  panel.discardDraft();
+  expect(panel.data.notice).toContain('已记录在原问题');
+  expect(panel.data.baseline).toEqual({ status: 'editing', content: '' });
+  panel.openDraft();
+  panel.updateBaseline({ detail: { value: '新一轮的独立观察' } });
+  expect(panel.data.baseline).toEqual({ status: 'editing', content: '新一轮的独立观察' });
+  expect(writes()).toHaveLength(1);
+});
+
+it('preserves the recorded fact after SAVE is refused for a concurrent case update', async () => {
+  const { panel, writes } = await nativePanel({ saveConflict: true });
+  await panel.submitBaseline();
+  await panel.submitFirstGoal();
+  expect(writes()).toHaveLength(2);
+  expect(panel.data.notice).toContain('已记录在当前问题下。本次目标未保存');
+  expect(panel.data.baseline.content).toBe('');
+});

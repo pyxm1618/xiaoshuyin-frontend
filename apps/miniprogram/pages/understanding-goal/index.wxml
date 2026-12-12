@@ -8,12 +8,12 @@
   <view wx:if="{{view.kind === 'submitting'}}" role="status">正在提交并读取结果</view>
   <block wx:if="{{view.kind === 'unavailable'}}">
     <view>暂时无法查看当前目标。</view>
-    <button bindtap="loadGoal">重新读取</button>
+    <button wx:if="{{baseline.status !== 'unknown' && !firstSavePending}}" disabled="{{working}}" bindtap="loadGoal">重新读取</button>
   </block>
 
   <block wx:if="{{view.kind === 'failed'}}">
     <view>本次目标读取未成功。</view>
-    <button bindtap="loadGoal">重新读取</button>
+    <button wx:if="{{baseline.status !== 'unknown' && !firstSavePending}}" disabled="{{working}}" bindtap="loadGoal">重新读取</button>
   </block>
 
   <block wx:if="{{view.kind === 'available'}}">
@@ -45,12 +45,25 @@
           <view wx:else>{{item.value}}</view>
         </view>
       </block>
-      <view wx:if="{{!draft.revision}}">正式保存还需要本案获准使用的基线和依赖材料。</view>
+      <view wx:if="{{!draft.revision && !view.firstSaveOffered}}">正式保存还需要本案获准使用的基线和依赖材料。</view>
+      <block wx:if="{{!draft.revision && view.firstSaveOffered && draft.stage === 'considering'}}">
+        <view>记录你现在观察到的情况</view>
+        <view>这段文字会记录在当前问题下，作为第 {{view.formulation.version}} 版问题理解所对应目标的起点。请写你自己观察到的情况和时间。</view>
+        <textarea wx:if="{{baseline.status === 'editing'}}" value="{{baseline.content}}" bindinput="updateBaseline" maxlength="8000"/>
+        <text wx:else class="goal-value" user-select="true">{{baseline.content}}</text>
+        <button wx:if="{{baseline.status === 'editing'}}" disabled="{{working || !baseline.content}}" bindtap="submitBaseline">记录我现在看到的情况</button>
+        <view wx:if="{{baseline.status === 'recording'}}" role="status">正在记录</view>
+        <button wx:if="{{baseline.status === 'unknown'}}" disabled="{{working}}" bindtap="submitBaseline">重试核对这条记录</button>
+        <block wx:if="{{baseline.status === 'recorded'}}">
+          <view>已记录 · {{baseline.recordedAt}}</view>
+          <button disabled="{{working}}" bindtap="submitFirstGoal">{{firstSavePending ? '重试核对第 1 版目标' : '正式保存第 1 版目标'}}</button>
+        </block>
+      </block>
       <button wx:if="{{draft.stage === 'editing'}}" bindtap="considerDraft">核对填写内容</button>
-      <button wx:if="{{draft.stage !== 'editing'}}" bindtap="openDraft">继续填写</button>
+      <button wx:if="{{draft.stage !== 'editing' && !firstSavePending}}" disabled="{{working}}" bindtap="openDraft">继续填写</button>
       <button wx:if="{{draft.stage === 'considering' && draft.revision}}" bindtap="saveDraftRevision">正式保存新版目标</button>
       <button wx:if="{{draft.stage !== 'deferred'}}" bindtap="deferDraft">稍后再看</button>
-      <button bindtap="discardDraft">放弃本次修改</button>
+      <button wx:if="{{baseline.status !== 'unknown' && !firstSavePending}}" disabled="{{working}}" bindtap="discardDraft">放弃本次修改</button>
     </block>
     <button wx:if="{{view.canConfirm && !reviewing && !draft}}" bindtap="reviewConfirmation">核对这一版目标</button>
     <block wx:if="{{view.canConfirm && reviewing && !draft}}">
@@ -58,6 +71,6 @@
       <button bindtap="submitConfirmation">确认第 {{view.goal.version}} 版目标</button>
       <button bindtap="deferConfirmation">暂不确认</button>
     </block>
-    <button bindtap="loadGoal">重新读取</button>
+    <button wx:if="{{baseline.status !== 'unknown' && !firstSavePending}}" disabled="{{working}}" bindtap="loadGoal">重新读取</button>
   </block>
 </view>

@@ -1,20 +1,18 @@
 {
   "repository": "pyxm1618/xiaoshuyin-frontend",
-  "feature": "004-fe-assessment-triage",
-  "base": "781a81f4cac9f630f5054066fe37111d2d856fc8",
-  "binding": "5b6ec6ae35fdce7b5ba64a8f9295d36e47b6888e8e2b2417aedce88cc14df342",
+  "feature": "006-fe-goal-solution-direction",
+  "base": "ab51ed32776aa378aeab9af46df30be66fc4cb34",
+  "binding": "7831d31c7b84af083b6ccbf891d8db0843f0b67d2208546fb782aaee466d7c4e",
   "tasks": {
-    "T008": {
-      "taskDigest": "95672de2b5e722d8102b45513dee988dbad0725f47b954f2f555d8abb2e10ed6",
+    "T106": {
+      "taskDigest": "ed616b8169337faecc10b4f9e9664b06ef01c8f81e5a6193685f81a0db3272b1",
       "files": [
-        "apps/miniprogram/pages/family-entry/entry-screen.ts",
-        "apps/miniprogram/pages/family-entry/index.ts",
-        "apps/miniprogram/pages/family-entry/index.wxml",
-        "apps/miniprogram/pages/family-entry/journey.ts",
-        "apps/miniprogram/pages/understanding-goal/formulation-panel.ts",
-        "apps/miniprogram/pages/understanding-goal/formulation.ts",
+        "apps/miniprogram/pages/understanding-goal/first-goal.ts",
+        "apps/miniprogram/pages/understanding-goal/goal.ts",
         "apps/miniprogram/pages/understanding-goal/index.ts",
-        "tests/family-entry/assessment-understanding.test.mjs"
+        "apps/miniprogram/pages/understanding-goal/index.wxml",
+        "tests/fe-006/first-goal.test.mjs",
+        "tests/understanding-goal/goal.test.mjs"
       ]
     }
   }
