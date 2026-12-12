@@ -57,6 +57,22 @@
         <block wx:if="{{baseline.status === 'recorded'}}">
           <view>已记录 · {{baseline.recordedAt}}</view>
           <button disabled="{{working}}" bindtap="submitFirstGoal">{{firstSavePending ? '重试核对第 1 版目标' : '正式保存第 1 版目标'}}</button>
+          <button wx:if="{{baseline.deletion.status === 'available'}}" disabled="{{working}}" bindtap="chooseBaselineDeletion">申请删除刚记录的这条情况</button>
+          <block wx:if="{{baseline.deletion.status === 'confirm'}}">
+            <view>你申请删除的是刚才在当前问题下记录的这条本人情况。收到申请后，仍需核对删除范围。</view>
+            <button disabled="{{working}}" bindtap="submitBaselineDeletion">确认提交删除申请</button>
+            <button bindtap="cancelBaselineDeletion">取消</button>
+          </block>
+          <view wx:if="{{baseline.deletion.status === 'submitting'}}" role="status">正在核对并提交申请。</view>
+          <block wx:if="{{baseline.deletion.status === 'unknown'}}">
+            <view role="status">暂时无法核实是否收到申请。</view>
+            <button disabled="{{working}}" bindtap="submitBaselineDeletion">重试核对这份申请</button>
+          </block>
+          <block wx:if="{{baseline.deletion.status === 'received'}}">
+            <view role="status">已收到删除申请，待核对范围。删除结果以办理进度为准。</view>
+            <view>受理时间（UTC）{{baseline.deletion.submittedAt}}</view>
+          </block>
+          <view wx:if="{{baseline.deletion.status === 'unavailable'}}" role="status">当前无法提交这条记录的删除申请。</view>
         </block>
       </block>
       <button wx:if="{{draft.stage === 'editing'}}" bindtap="considerDraft">核对填写内容</button>
