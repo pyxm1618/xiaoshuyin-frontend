@@ -14,6 +14,7 @@ export function createOwnMessageDeletion(
   context: AuthorisedReadContext,
   render: (view: OwnMessageDeletionView | null) => void,
   createKey: () => Promise<string | undefined>,
+  onAccessLost: () => void,
 ) {
   const journey = createJourney(transport);
   let owner: ReturnType<typeof createRequestOwner> | undefined;
@@ -37,6 +38,11 @@ export function createOwnMessageDeletion(
   function clear(): void {
     reset();
     render(null);
+  }
+
+  function loseAccess(): void {
+    reset();
+    onAccessLost();
   }
 
   function offer(source: OwnMessage): boolean {
@@ -75,6 +81,10 @@ export function createOwnMessageDeletion(
       show(key ? 'unknown' : 'confirm');
       return;
     }
+    if (current.kind === 'session-unavailable') {
+      loseAccess();
+      return;
+    }
     if (current.kind !== 'current' || current.caseId !== source.caseId) {
       clear();
       return;
@@ -95,9 +105,9 @@ export function createOwnMessageDeletion(
     if (result.kind === 'data' && (result.status === 200 || result.status === 201)) {
       key = undefined;
       show('received', result.data.submittedAt);
-    } else if (result.kind === 'http' && result.status === 401) {
-      clear();
-    } else if (result.kind === 'http' && [403, 404, 409, 422].includes(result.status)) {
+    } else if (result.kind === 'http' && (result.status === 401 || result.status === 403)) {
+      loseAccess();
+    } else if (result.kind === 'http' && [404, 409, 422].includes(result.status)) {
       key = undefined;
       show('unavailable');
     } else show('unknown');

@@ -18,7 +18,7 @@ type Prompt = {
 };
 type Attempt = { content: string; challenge: string; key: string };
 export type AnswerView =
-  | { kind: 'hidden' | 'loading' | 'blocked' }
+  | { kind: 'hidden' | 'loading' | 'blocked' | 'session-unavailable' }
   | { kind: 'recorded'; deletion?: OwnMessageDeletionView['status']; submittedAt?: string }
   | { kind: 'answer'; body: string; question: string; option: string; draft: string; review: boolean;
       status: 'ready' | 'submitting' | 'unconfirmed' | 'retry-key' | 'unavailable' };
@@ -44,7 +44,7 @@ export function createFirstAnswerScreen(
       return;
     }
     render({ kind: 'recorded', deletion: view.status, ...(view.submittedAt ? { submittedAt: view.submittedAt } : {}) });
-  }, createKey);
+  }, createKey, () => clear('session-unavailable'));
 
   async function readPrompt(signal: TransportSignal, afterConflict: boolean): Promise<Prompt | undefined> {
     const current = await journey.readAuthorisedCurrent(context, signal);
@@ -97,7 +97,7 @@ export function createFirstAnswerScreen(
     writing = false;
   }
 
-  function clear(next: 'hidden' | 'blocked' | 'recorded' = 'hidden'): void {
+  function clear(next: 'hidden' | 'blocked' | 'recorded' | 'session-unavailable' = 'hidden'): void {
     owner?.cancel();
     owner = undefined;
     resetAnswer();

@@ -199,7 +199,7 @@ it.each(['expired-session', 'another-account', 'another-case', 'leave'])('retire
   if (change === 'another-case') responses['/api/v1/cases'] = [200, { items: [{ ...openAssessment, id: receipt.message_id }] }];
   if (change === 'leave') screen.clear();
   await screen.submitDeletion();
-  expect(views.at(-1)).toEqual({ kind: 'hidden' });
+  expect(views.at(-1)).toEqual({ kind: change === 'expired-session' || change === 'another-account' ? 'session-unavailable' : 'hidden' });
   expect(deletion).not.toHaveBeenCalled();
 });
 
@@ -261,7 +261,7 @@ it('clears the selection and receipt when the intake endpoint rejects the sessio
   await screen.submit();
   screen.chooseDeletion();
   await screen.submitDeletion();
-  expect(views.at(-1)).toEqual({ kind: 'hidden' });
+  expect(views.at(-1)).toEqual({ kind: 'session-unavailable' });
   await screen.submitDeletion();
   expect(deleteRequest).toHaveBeenCalledTimes(1);
 });

@@ -6,6 +6,7 @@
   <button wx:if="{{view.kind === 'ready'}}" bindtap="loadGoal">查看问题理解与目标</button>
   <view wx:if="{{view.kind === 'loading'}}" role="status">正在读取当前版本</view>
   <view wx:if="{{view.kind === 'submitting'}}" role="status">正在提交并读取结果</view>
+  <view wx:if="{{view.kind === 'session-unavailable'}}" role="status">当前会话或权限已失效，请重新登录后查看。</view>
   <block wx:if="{{view.kind === 'unavailable'}}">
     <view>暂时无法查看当前目标。</view>
     <button wx:if="{{baseline.status !== 'unknown' && !firstSavePending}}" disabled="{{working}}" bindtap="loadGoal">重新读取</button>

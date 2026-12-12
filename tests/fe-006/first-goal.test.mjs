@@ -42,8 +42,10 @@ function server(options = {}) {
         }), header: { 'content-type': 'application/json' } }));
       return { abort() {} };
     }
-    if (path === '/api/v1/me') reply = [200, { account: { id: options.otherAccount ?? accountId, status: 'ACTIVE', createdAt: date },
-      person: { id: personId, createdAt: date, profile: { ageBand: 'ADULT', minorMode: false, verifiedSource: 'SELF_STATEMENT' } } }];
+    if (path === '/api/v1/me') reply = options.expired
+      ? [401, { code: 'UNAUTHENTICATED', message: 'synthetic expiry' }]
+      : [200, { account: { id: options.otherAccount ?? accountId, status: 'ACTIVE', createdAt: date },
+        person: { id: personId, createdAt: date, profile: { ageBand: 'ADULT', minorMode: false, verifiedSource: 'SELF_STATEMENT' } } }];
     else if (path === '/api/v1/families/current') reply = [200, { id: familyId, createdAt: date, isManager: !options.noManager }];
     else if (path === '/api/v1/cases') {
       if (options.changedVersion) {
@@ -373,4 +375,35 @@ it('keeps the deletion action absent when the observation has not been confirmed
   panel.chooseBaselineDeletion();
   await panel.submitBaselineDeletion();
   expect(writes().map(call => call.path)).toEqual([casePath + '/messages']);
+});
+
+it('clears the observation, draft and previous actions after the active-session read returns 401', async () => {
+  const options = {};
+  const { panel, writes } = await nativePanel(options);
+  await panel.submitBaseline();
+  panel.chooseBaselineDeletion();
+  options.expired = true;
+  await panel.submitBaselineDeletion();
+  expect(panel.data.view).toEqual({ kind: 'session-unavailable' });
+  expect(panel.data.baseline).toEqual({ content: '', status: 'editing' });
+  expect(panel.data.draft).toBeNull();
+  expect(panel.data.firstSavePending).toBe(false);
+  await panel.submitBaselineDeletion();
+  await panel.submitFirstGoal();
+  expect(writes().map(call => call.path)).toEqual([casePath + '/messages']);
+});
+
+it('preserves the six goal fields and the observation when the application identity read has a temporary failure', async () => {
+  const options = {};
+  const { panel, writes } = await nativePanel(options);
+  await panel.submitBaseline();
+  const draft = structuredClone(panel.data.draft);
+  panel.chooseBaselineDeletion();
+  options.preflightFailure = { endpoint: '/api/v1/me', kind: '500' };
+  await panel.submitBaselineDeletion();
+  expect(panel.data.baseline).toMatchObject({ content: observation, status: 'recorded', deletion: { status: 'confirm' } });
+  expect(panel.data.draft).toEqual(draft);
+  expect(writes().map(call => call.path)).toEqual([casePath + '/messages']);
+  await panel.submitBaselineDeletion();
+  expect(panel.data.baseline.deletion.status).toBe('received');
 });

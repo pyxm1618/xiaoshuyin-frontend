@@ -1,4 +1,4 @@
-import { rememberFreshInitialStatement } from './fresh-statement';
+import { forgetFreshInitialStatement, rememberFreshInitialStatement } from './fresh-statement';
 import type { AuthorisedReadContext, CaseLocator } from '../family-entry/journey';
 import { createJourney } from '../family-entry/journey';
 import type { Transport, TransportSignal } from '../../transport/index';
@@ -15,7 +15,7 @@ export type CheckWriteAdmission = (
 ) => Promise<boolean>;
 
 export type StatementView =
-  | { kind: 'hidden' | 'submitting' | 'checking' | 'unconfirmed' | 'conflict' | 'unavailable' | 'already-recorded' }
+  | { kind: 'hidden' | 'submitting' | 'checking' | 'unconfirmed' | 'conflict' | 'unavailable' | 'already-recorded' | 'session-unavailable' }
   | { kind: 'draft'; ready: boolean }
   | { kind: 'recorded'; recordedAt: string; deletion?: OwnMessageDeletionView; canCheckOwnReceipt?: true };
 
@@ -48,7 +48,11 @@ export function createInitialStatementScreen(
   let recordedAt: string | undefined;
   const deletion = createOwnMessageDeletion(transport, context, view => {
     if (recordedAt) show({ kind: 'recorded', recordedAt, ...(view ? { deletion: view } : {}) });
-  }, createKey);
+  }, createKey, () => {
+    receipts.forget();
+    forgetFreshInitialStatement(context);
+    clear('session-unavailable');
+  });
 
   function show(view: StatementView): void {
     if (owner.active) render(view);
@@ -210,13 +214,13 @@ export function createInitialStatementScreen(
     }
   }
 
-  function clear(): void {
+  function clear(next: 'hidden' | 'session-unavailable' = 'hidden'): void {
     draft = '';
     purpose = '';
     owner.cancel();
     deletion.clear();
     recordedAt = undefined;
-    render({ kind: 'hidden' });
+    render({ kind: next });
   }
 
   return { open, edit, editPurpose, submit, checkReceipt, clear,

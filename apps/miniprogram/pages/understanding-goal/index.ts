@@ -9,7 +9,7 @@ import { confirmDisplayedGoal, readUnderstandingGoal, saveRevisedGoal } from './
 import { firstDraftFieldsValid, recordGoalBaseline, saveFirstGoal } from './first-goal';
 import type { BaselineReceipt, BaselineSubmission, FirstSaveSubmission } from './first-goal';
 
-type Panel = { kind: 'hidden' | 'ready' | 'loading' | 'submitting' | 'formulation-only' } | GoalView;
+type Panel = { kind: 'hidden' | 'ready' | 'loading' | 'submitting' | 'formulation-only' | 'session-unavailable' } | GoalView;
 type FormulationPanel = {
   load(transport: Transport, context: UnderstandingGoalContext, locator: CaseLocator, presented?: PresentedUnderstanding): Promise<void>;
   clear(): void;
@@ -80,7 +80,11 @@ Component({
           if (bindings.get(this) !== binding) return;
           const { deletion: previous, ...baseline } = this.data.baseline;
           if (deletion || previous) this.setData({ baseline: deletion ? { ...baseline, deletion } : baseline });
-        }, createConfirmationKey),
+        }, createConfirmationKey, () => {
+          if (bindings.get(this) !== binding) return;
+          this.clear();
+          this.setData({ view: { kind: 'session-unavailable' } });
+        }),
       };
       bindings.set(this, binding);
       this.setData({ view: { kind: 'ready' } });

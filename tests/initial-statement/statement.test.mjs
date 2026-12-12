@@ -31,7 +31,7 @@ function scenario({ write = [201, receipt], lookup = [200, { receipt }],
         requests.push(options);
         const path = new URL(options.url).pathname;
         const [statusCode, response] = ({
-          '/api/v1/me': [200, {
+          '/api/v1/me': state.expired ? [401, { code: 'UNAUTHENTICATED', message: 'synthetic expiry' }] : [200, {
             account: { id: context.accountId, status: 'ACTIVE', createdAt: date },
             person: { id: person, createdAt: date, profile: { ageBand: 'ADULT', minorMode: false, verifiedSource: 'SELF_STATEMENT' } },
           }],
@@ -248,4 +248,25 @@ it('requires an explicit same-session receipt opt-in after re-entry and drops Ca
   reopened.clear();
   await reopened.submitDeletion();
   expect(flow.deletes()).toHaveLength(0);
+});
+
+it.each(['preflight', 'intake'])('removes saved content and its authority when the %s proves the session expired', async location => {
+  const flow = scenario({ deletionReplies: [[401, { code: 'UNAUTHENTICATED', message: 'synthetic expiry' }]] });
+  const subject = { ...context };
+  const screen = flow.make(subject);
+  await prepare(screen);
+  await screen.submit();
+  expect(readFreshInitialStatement(subject, caseId)?.concern).toBe('合成自述');
+  screen.chooseDeletion();
+  if (location === 'preflight') flow.state.expired = true;
+  await screen.submitDeletion();
+  expect(flow.view()).toEqual({ kind: 'session-unavailable' });
+  expect(readFreshInitialStatement(subject, caseId)).toBeUndefined();
+  flow.state.expired = false;
+  await screen.submitDeletion();
+  await screen.checkReceipt();
+  await flow.make(subject).open();
+  expect(flow.view()).toEqual({ kind: 'draft', ready: false });
+  expect(flow.checks()).toHaveLength(0);
+  expect(flow.deletes()).toHaveLength(location === 'preflight' ? 0 : 1);
 });

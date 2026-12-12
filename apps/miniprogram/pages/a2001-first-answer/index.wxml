@@ -18,6 +18,7 @@
 </block>
 <view wx:elif="{{view.kind === 'loading'}}">正在重新核对当前问题…</view>
 <view wx:elif="{{view.kind === 'blocked'}}">当前无法继续这轮回答。</view>
+<view wx:elif="{{view.kind === 'session-unavailable'}}" role="status">当前会话或权限已失效，请重新登录后查看。</view>
 <block wx:elif="{{view.kind === 'recorded'}}">
   <view>已记录你的回答。暂时无法继续对话。</view>
   <button wx:if="{{view.deletion === 'available'}}" bindtap="chooseDeletion">申请删除刚提交的这条回答</button>
