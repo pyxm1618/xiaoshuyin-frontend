@@ -56,6 +56,8 @@
 [CONTRACT] POST /api/v1/cases/{id}/switch-primary
 [CONTRACT] GET /api/v1/plans/{id}
 [CONTRACT] GET /api/v1/cases/{id}/followups
+[CONTRACT] GET /api/v1/cases/{id}/reviews
+[CONTRACT] GET /api/v1/cases/{id}/return-summary
 [CONTRACT] POST /api/v1/cases/{id}/close
 
 #411 的 [复发合同](https://github.com/pyxm1618/xiaoshuyin/blob/5eb7c00eacd5a48bea148bab38d31c4025956317/specs/037-case-recurrence/contracts/case-recurrence-api.openapi.yaml) 在当前同步源仍可用。普通列表、详情分别授权，Case DTO 无家属身份。切主是历史组件既有运行依赖，保留其独立手势和鉴权，使用现有共享的原进展回返。
@@ -79,3 +81,7 @@
 复用原生源码与测试来源 `53d76f2a3cb0bc5acb9a6b737d19325f45de0af7`。按原路径重跑，并核对合法普通入口与有意动作、版本变化、拒绝及撤场。待独立 Audit 1 与候选交付核验。
 
 原生和应用证据按各自真实候选与开发环境使用。现冻结提交不包含业务实现。详见 [Analyze](analyze.md)。
+
+## #425
+
+「我的 → 回访与提醒」保留原已约回访。仅当正式按需响应给同版 SCHEDULED、同一精确时点和时区、Plan ID 与同次 ETag 时提供回原复盘。091 旧未结算占位无开启目标，仍显示获准原约期；UNAVAILABLE 不披露具体原因。取消沿原时间，确认失权或换版时清旧显示，仅资格核实失败且原时间仍合法时给重试。 [正式规格](https://github.com/pyxm1618/xiaoshuyin/blob/f0b21072a33db21baa50d35cdd034a1c9d20dd04/specs/phase4-caregiver-action-plan/spec-confirmed-return-review-entry.md)

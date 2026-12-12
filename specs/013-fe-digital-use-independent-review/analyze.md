@@ -21,3 +21,9 @@
 - 前端 Main `57446008089462d37746b95e794f12e628e22501` 已有 #63 本人暂停和恢复。现有 `loadPlan` 在旧会话 Plan 定位缺失时走原规划读取。它目前只用当次恢复的准确写入回执挂原版。重登后的纯读取可提供已记录状态，与当次恢复结果分别呈现。
 - 正式后端 `0936da22c0b6a08b42bef76d7ac9b20ae168c1b3` 的 `VOLUNTARY_PAUSE` 省略 Plan ID 时仅查当前案本人最新版本。可交付范围包括有真实同版恢复历史且 ACTIVE，以及无历史但当前案为 OPEN/REVIEW 并有获准暂停目标的 ACTIVE。缺少两者时不补 Plan ID。#418 的回访时间保持独立。 [后端定位、权限和投影](https://github.com/pyxm1618/xiaoshuyin/blob/0936da22c0b6a08b42bef76d7ac9b20ae168c1b3/apps/server/api/src/services/caregiver-action-plan.ts#L2426-L2464)
 - 三个实现路径已有相应所有权。T104 及其证据维持原 #63，独立审核只核 T105 和直接影响。候选验证和实际部署证据沿现有入口。
+
+## #425
+
+Backend Main `f0b21072a33db21baa50d35cdd034a1c9d20dd04` / frontend contract candidate `7ced9e3bc5175d5982c56e7b955b3cb31b535a76`.
+
+沿用 e5858378ca69154de9e1be42e7d2c16592130313 正常开启、最后读取失败及重新两步确认的隔离证据。实际实施仅本组原复盘和测试，FE-007/014 按共同宿主及回访范围精确分区。

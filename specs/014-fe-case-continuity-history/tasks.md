@@ -8,3 +8,5 @@
 - [x] T106 普通家长重新登录后在「我的」主动读同一获准当前案的已约自行回访。验最小投影、准确时区、取消、不可核实及账号或 Case 变化后拒收。原同版回访路继续依实际回执。 [REQ:U17] [VERIFY:test:tests/plan-followups/reader.test.mjs]
 
 本冻结范围的任务按各自实现候选及当前有效证据登记。
+
+- [ ] T107 从本人已约回访核同版预约与复盘定位，验 091 旧占位、取消、失权、换版、同版不可用、失败重读和零写。 [REQ:U17] [VERIFY:test:tests/plan-followups/reader.test.mjs]

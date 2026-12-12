@@ -87,3 +87,7 @@ T105 以当前前端 Main `57446008089462d37746b95e794f12e628e22501` 锁定的�
 复用原生源码与测试来源 `53d76f2a3cb0bc5acb9a6b737d19325f45de0af7`。按原路径重跑，并核对合法普通入口与有意动作、版本变化、拒绝及撤场。待独立 Audit 1 与候选交付核验。
 
 `8f81a05` 的本地独立复演覆盖继续、调整、原版与后继草案往返及重评，专业版本与正式联调仍按各自证据。详见 [Analyze](analyze.md)。
+
+## #425
+
+从本人当前已约回访定位到同案确切计划，先看获准的原整案复盘。仅在本人另行明确确认且提交前重读仍给同一预约、同一计划和当前 ETag 时发原 OPEN。已开则读实际记录；同版不可用时无开启动作；核实失败给重试机会，真实换约和失权按实际状态显示。后端裁定触发来源。 [正式规格](https://github.com/pyxm1618/xiaoshuyin/blob/f0b21072a33db21baa50d35cdd034a1c9d20dd04/specs/phase4-caregiver-action-plan/spec-confirmed-return-review-entry.md)
