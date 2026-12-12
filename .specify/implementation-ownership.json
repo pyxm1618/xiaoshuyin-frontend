@@ -525,6 +525,15 @@
     "apps/operations/README.md": [
       "017-fe-staff-authority-operations"
     ],
+    "apps/operations/assigned-data-requests.ts": [
+      "017-fe-staff-authority-operations"
+    ],
+    "apps/operations/tests/assigned-data-requests.test.ts": [
+      "017-fe-staff-authority-operations"
+    ],
+    "tests/fe-017/assigned-data-requests.test.mjs": [
+      "017-fe-staff-authority-operations"
+    ],
     "apps/operations/assigned-referrals.ts": [
       "017-fe-staff-authority-operations"
     ],

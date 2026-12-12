@@ -6,3 +6,5 @@ T001/T002 按实际技术证据核验。T003 以有实际应用变更的同一�
 - [x] T002 在同一入口验证会话换人、失效、退出清除旧数据，旧请求飞行中或已结算尚未采用时均不得覆盖当前主体，验证当前请求结果仍可采用 [REQ:V1-C34] [VERIFY:test:tests/fe-017/account-session-host.test.mjs]
 - [x] T003 在批准的运营浏览器用两个测试 Staff、一个普通 Account、到期或失效分配与无会话完成 FR-01 实际只读和键盘核对，保存脱敏证据并绑定同一实际应用变更候选及批准环境 [REQ:V1-C34] [VERIFY:manual:tests/evidence/fe-017/staff-me-browser.json]
 - [x] T004 从运营端本人分派主动打开获准 Case 的待处理转介，读取最小系统状态。复用原应用定向用例，根回归验换号或失效后拒收旧响应、准确当前结果仍可采用及零写。 [REQ:V1-C34] [VERIFY:test:tests/fe-017/account-session-host.test.mjs]
+
+- [ ] T005 工作人员从本人有效 DATA_RIGHTS 个案分派按需读取待核对申请、明确接手所选一条并读回，覆盖冲突、原键恢复、撤权及原转介保留 [REQ:V1-C34] [VERIFY:test:tests/fe-017/assigned-data-requests.test.mjs]
