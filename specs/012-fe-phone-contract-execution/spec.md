@@ -49,6 +49,9 @@ V1 产品需求《手机合约里所有的项目都要填写吗？》允许家�
 [CONTRACT] GET /api/v1/families/current
 [CONTRACT] GET /api/v1/cases
 [CONTRACT] GET /api/v1/cases/{id}
+[CONTRACT] GET /api/v1/service-entry
+[CONTRACT] POST /api/v1/auth/wechat
+[CONTRACT] POST /api/v1/auth/logout
 [CONTRACT] GET /api/v1/participations/self/active
 [CONTRACT] GET /api/v1/participations/{id}
 [CONTRACT] POST /api/v1/participations/{id}/withdraw
