@@ -3,6 +3,7 @@ import { createRequestOwner } from '../../transport/lifecycle';
 import { createKey } from '../action-feedback/command-key';
 import type { ChildParticipationSession } from '../family-entry/session';
 import { createParticipationScreen } from './screen';
+import { privateReplyLimit } from './private-reply';
 import type { ParticipationView } from './screen';
 
 export interface ActiveReentryComponent {
@@ -11,7 +12,7 @@ export interface ActiveReentryComponent {
 }
 
 type Stage = 'loading' | 'empty' | 'ambiguous' | 'active' | 'confirm' | 'submitting'
-  | 'withdrawn' | 'unavailable' | 'unknown' | 'unconfirmed' | 'agreement-recovery';
+  | 'withdrawn' | 'unavailable' | 'unknown' | 'unconfirmed' | 'agreement-recovery' | 'private-reply';
 
 type ActiveDiscovery = { kind: 'selected'; id: string } | { kind: 'empty' | 'ambiguous' | 'unknown' | 'lost' };
 
@@ -23,6 +24,7 @@ function projectStage(view: ParticipationView): Stage {
     case 'submitting':
     case 'unconfirmed':
     case 'agreement-recovery':
+    case 'private-reply':
     case 'unknown': return view.kind;
     default: return 'unavailable';
   }
@@ -70,7 +72,7 @@ function createReentry(
     present(discovery.kind);
   }
 
-  async function verifyAgreementSelection(id: string): Promise<'current' | 'changed' | 'unknown'> {
+  async function verifyParticipationSelection(id: string): Promise<'current' | 'changed' | 'unknown'> {
     if (!owner.active || selected?.id !== id) return 'changed';
     const discovery = await readSelectableParticipation();
     if (!owner.active || selected?.id !== id) return 'changed';
@@ -98,7 +100,7 @@ function createReentry(
         resetSelection();
         const screen = createParticipationScreen(
           transport,
-          { session, participationId: id, activeReentry: { onSessionLost, verifyAgreementSelection } },
+          { session, participationId: id, activeReentry: { onSessionLost, verifyParticipationSelection } },
           view => { if (owner.active && view.kind !== 'hidden') present(projectStage(view), view); },
           () => {},
           createKey,
@@ -135,7 +137,7 @@ function createReentry(
     refresh,
     chooseWithdrawal() { selected?.screen.choose('withdraw'); },
     confirmWithdrawal,
-    agreementScreen: () => reading ? undefined : selected?.screen,
+    currentScreen: () => reading ? undefined : selected?.screen,
     clear() { owner.cancel(); resetSelection(); },
   };
 }
@@ -143,7 +145,7 @@ function createReentry(
 const reentries = new WeakMap<object, ReturnType<typeof createReentry>>();
 
 Component({
-  data: { stage: 'loading' as Stage, view: null as ParticipationView | null },
+  data: { stage: 'loading' as Stage, view: null as ParticipationView | null, privateReplyLimit },
   methods: {
     configure(transport: Transport, session: ChildParticipationSession, onSessionLost: () => void): void {
       this.clear();
@@ -154,7 +156,7 @@ Component({
     },
     reload(): void {
       const { stage, view } = this.data;
-      if (stage === 'loading' || stage === 'submitting' || stage === 'agreement-recovery'
+      if (stage === 'loading' || stage === 'submitting' || stage === 'agreement-recovery' || stage === 'private-reply'
         || (view?.kind === 'state' && (view.agreement?.kind === 'loading'
           || view.agreementStatus === 'retry-confirm'))) return;
       void reentries.get(this)?.refresh();
@@ -165,12 +167,12 @@ Component({
     confirmWithdrawal(): void {
       if (this.data.stage === 'confirm') void reentries.get(this)?.confirmWithdrawal();
     },
-    openAgreement(): void { void reentries.get(this)?.agreementScreen()?.openAgreement(); },
-    chooseAgreementSignature(): void { reentries.get(this)?.agreementScreen()?.chooseAgreementSignature(); },
-    cancelAgreementSignature(): void { reentries.get(this)?.agreementScreen()?.cancelAgreementSignature(); },
-    recheckAgreementSignature(): void { void reentries.get(this)?.agreementScreen()?.recheckAgreementSignature(); },
-    cancelAgreementRetry(): void { reentries.get(this)?.agreementScreen()?.cancelAgreementRetry(); },
-    submitAgreementSignature(): void { void reentries.get(this)?.agreementScreen()?.submitAgreementSignature(); },
+    openAgreement(): void { void reentries.get(this)?.currentScreen()?.openAgreement(); },
+    chooseAgreementSignature(): void { reentries.get(this)?.currentScreen()?.chooseAgreementSignature(); },
+    cancelAgreementSignature(): void { reentries.get(this)?.currentScreen()?.cancelAgreementSignature(); },
+    recheckAgreementSignature(): void { void reentries.get(this)?.currentScreen()?.recheckAgreementSignature(); },
+    cancelAgreementRetry(): void { reentries.get(this)?.currentScreen()?.cancelAgreementRetry(); },
+    submitAgreementSignature(): void { void reentries.get(this)?.currentScreen()?.submitAgreementSignature(); },
     closeAgreement(): void {
       const reentry = reentries.get(this);
       const { view } = this.data;
@@ -178,7 +180,22 @@ Component({
         void reentry?.refresh();
         return;
       }
-      reentry?.agreementScreen()?.closeAgreement();
+      reentry?.currentScreen()?.closeAgreement();
+    },
+    openPrivateReply(): void {
+      const { stage, view } = this.data;
+      if (stage === 'active' && view?.kind === 'state' && view.canOpenPrivateReply && !view.agreement) {
+        void reentries.get(this)?.currentScreen()?.openPrivateReply();
+      }
+    },
+    startPrivateReply(): void { reentries.get(this)?.currentScreen()?.startPrivateReply(); },
+    editPrivateReply(event: WechatMiniprogram.Input): void {
+      reentries.get(this)?.currentScreen()?.editPrivateReply(event.detail.value);
+    },
+    submitPrivateReply(): void { void reentries.get(this)?.currentScreen()?.submitPrivateReply(); },
+    closePrivateReply(): void {
+      const reentry = reentries.get(this);
+      reentry?.currentScreen()?.closePrivateReply(reentry.refresh);
     },
     clear(): void {
       reentries.get(this)?.clear();

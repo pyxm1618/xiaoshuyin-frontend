@@ -1,3 +1,25 @@
+<template name="private-reply">
+  <view class="participation-title">我的私下答复</view>
+  <view wx:if="{{view.reply.kind === 'checking'}}">正在查看你现在能否答复。</view>
+  <view wx:elif="{{view.reply.kind === 'unavailable'}}">你现在无法提交私下答复，可以返回参与页。</view>
+  <block wx:else>
+    <view class="participation-copy">你的答复会以你本人的名义记在这次参与中。这里把它作为私下答复记录，家长和其他参与者不会通过这个操作看到原话，答复也不会加入共同方案。</view>
+    <button wx:if="{{view.reply.kind === 'notice'}}" bindtap="startPrivateReply">开始填写</button>
+    <block wx:elif="{{view.reply.kind === 'writing'}}">
+      <textarea maxlength="{{privateReplyLimit}}" aria-label="私下答复" bindinput="editPrivateReply" placeholder="写下你想私下说的话"></textarea>
+      <button bindtap="submitPrivateReply" disabled="{{!view.reply.canSubmit}}">提交我的私下答复</button>
+    </block>
+    <view wx:elif="{{view.reply.kind === 'submitting'}}">正在提交你的私下答复。</view>
+    <view wx:elif="{{view.reply.kind === 'recorded'}}">本次私下答复已按你本人的表达记录。</view>
+    <block wx:elif="{{view.reply.kind === 'retry'}}">
+      <view>暂时无法确认是否记录成功。</view>
+      <button bindtap="submitPrivateReply">重试同一条答复</button>
+    </block>
+  </block>
+  <button wx:if="{{allowSkip && (view.reply.kind === 'notice' || view.reply.kind === 'writing')}}" bindtap="closePrivateReply">略过</button>
+  <button wx:elif="{{view.reply.kind !== 'submitting'}}" bindtap="closePrivateReply">返回参与页</button>
+</template>
+
 <template name="phone-agreement">
   <block wx:if="{{view.state === 'ACTIVE'}}">
     <button wx:if="{{!view.agreement}}" bindtap="openAgreement">查看与我有关的手机约定</button>
@@ -105,26 +127,7 @@
       <button wx:else bindtap="withdraw">退出参与</button>
     </block>
   </block>
-  <block wx:elif="{{view.kind === 'private-reply'}}">
-    <view class="participation-title">我的私下答复</view>
-    <view wx:if="{{view.reply.kind === 'checking'}}">正在查看你现在能否答复。</view>
-    <view wx:elif="{{view.reply.kind === 'unavailable'}}">你现在无法提交私下答复，可以返回参与页。</view>
-    <block wx:else>
-      <view class="participation-copy">你的答复会以你本人的名义记在这次参与中。这里把它作为私下答复记录，家长和其他参与者不会通过这个操作看到原话，答复也不会加入共同方案。</view>
-      <button wx:if="{{view.reply.kind === 'notice'}}" bindtap="startPrivateReply">开始填写</button>
-      <block wx:elif="{{view.reply.kind === 'writing'}}">
-        <textarea maxlength="{{privateReplyLimit}}" aria-label="私下答复" bindinput="editPrivateReply" placeholder="写下你想私下说的话"></textarea>
-        <button bindtap="submitPrivateReply" disabled="{{!view.reply.canSubmit}}">提交我的私下答复</button>
-      </block>
-      <view wx:elif="{{view.reply.kind === 'submitting'}}">正在提交你的私下答复。</view>
-      <view wx:elif="{{view.reply.kind === 'recorded'}}">本次私下答复已按你本人的表达记录。</view>
-      <block wx:elif="{{view.reply.kind === 'retry'}}">
-        <view>暂时无法确认是否记录成功。</view>
-        <button bindtap="submitPrivateReply">重试同一条答复</button>
-      </block>
-    </block>
-    <button wx:if="{{view.reply.kind !== 'submitting'}}" bindtap="closePrivateReply">返回参与页</button>
-  </block>
+  <template wx:elif="{{view.kind === 'private-reply'}}" is="private-reply" data="{{view: view, privateReplyLimit: privateReplyLimit}}" />
   <block wx:elif="{{view.kind === 'agreement-recovery'}}">
     <template is="phone-agreement-recovery" data="{{view: view}}" />
   </block>

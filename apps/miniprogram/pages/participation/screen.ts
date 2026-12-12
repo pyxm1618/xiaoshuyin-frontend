@@ -17,7 +17,7 @@ export interface ParticipationEntry {
   session?: { accountId: string; personId: string; bearerToken: string };
   activeReentry?: {
     onSessionLost(): void;
-    verifyAgreementSelection(id: string): Promise<'current' | 'changed' | 'unknown'>;
+    verifyParticipationSelection(id: string): Promise<'current' | 'changed' | 'unknown'>;
   };
 }
 
@@ -144,7 +144,7 @@ export function createParticipationScreen(
       kind: 'state',
       state: participation.record.state,
       actions: allowedDecisions(participation),
-      ...(!activeReentry && participation.record.state === 'ACTIVE' && participation.verifiedTeen
+      ...(participation.record.state === 'ACTIVE' && participation.verifiedTeen
         ? { canOpenPrivateReply: true } : {}),
       ...(participation.notice ? { notice: participation.notice } : {}),
     };
@@ -162,7 +162,7 @@ export function createParticipationScreen(
     try {
       const result = await load();
       own = result.participation;
-      if (result.view.kind !== 'unknown' && (own?.record.state !== 'ACTIVE' || !own.verifiedTeen)) {
+      if (activeReentry || (result.view.kind !== 'unknown' && (own?.record.state !== 'ACTIVE' || !own.verifiedTeen))) {
         pendingReply = undefined;
       }
       show(result.view);
@@ -174,7 +174,7 @@ export function createParticipationScreen(
   async function readScopedAgreement(previous: Participation) {
     if (!session) return undefined;
     if (activeReentry) {
-      const selection = await activeReentry.verifyAgreementSelection(previous.id);
+      const selection = await activeReentry.verifyParticipationSelection(previous.id);
       if (!owner.active || selection === 'changed') return undefined;
       if (selection === 'unknown') return 'unknown' as const;
     }
@@ -190,7 +190,7 @@ export function createParticipationScreen(
     if (current.record.caseId !== fresh.record.caseId || current.record.state !== 'ACTIVE'
       || !!fresh.verifiedTeen !== !!current.verifiedTeen) return undefined;
     if (activeReentry) {
-      const selection = await activeReentry.verifyAgreementSelection(current.record.id);
+      const selection = await activeReentry.verifyParticipationSelection(current.record.id);
       if (!owner.active || selection === 'changed') return undefined;
       if (selection === 'unknown') return 'unknown' as const;
     }
@@ -319,7 +319,7 @@ export function createParticipationScreen(
         return;
       }
       if (activeReentry) {
-        const selection = await activeReentry.verifyAgreementSelection(own.record.id);
+        const selection = await activeReentry.verifyParticipationSelection(own.record.id);
         if (!owner.active) return;
         if (selection === 'unknown') { showAgreementRecovery(); return; }
         if (selection !== 'current') { hideUnavailableAgreement(); return; }
@@ -437,13 +437,23 @@ export function createParticipationScreen(
       showReply({ kind: 'unavailable' });
       return undefined;
     }
+    if (activeReentry) {
+      const selection = await activeReentry.verifyParticipationSelection(fresh.record.id);
+      if (!owner.active) return undefined;
+      if (selection !== 'current') {
+        replyDraft = '';
+        showReply({ kind: pendingReply ? 'retry' : 'unavailable' });
+        return undefined;
+      }
+    }
     own = fresh;
     return fresh.record;
   }
 
   async function openPrivateReply(): Promise<void> {
     const previous = own?.record;
-    if (activeReentry || busy || requested || reply || !owner.active || !session || previous?.state !== 'ACTIVE'
+    if (busy || requested || reply || (activeReentry && (displayedAgreement || pendingAgreement))
+      || !owner.active || !session || previous?.state !== 'ACTIVE'
       || !own?.verifiedTeen) return;
     busy = true;
     showReply({ kind: 'checking' });
@@ -475,8 +485,6 @@ export function createParticipationScreen(
     busy = true;
     showReply({ kind: 'submitting' });
     try {
-      const fresh = await refreshReplyScope(previous);
-      if (!fresh || !owner.active) return;
       const key = pendingReply?.key ?? await newKey();
       if (!owner.active) return;
       if (!key || key.length < 8 || key.length > 128) {
@@ -484,20 +492,33 @@ export function createParticipationScreen(
         showReply({ kind: 'unavailable' });
         return;
       }
+      const fresh = await refreshReplyScope(previous);
+      if (!fresh || !owner.active) return;
       pendingReply = { content, key };
       replyDraft = '';
       const outcome = await recordPrivateReply(transport, fresh, session.bearerToken, content, key, owner.signal);
       if (!owner.active) return;
+      if (outcome === 'session-lost' && activeReentry) {
+        pendingReply = undefined;
+        activeReentry.onSessionLost();
+        return;
+      }
+      if (outcome === 'unavailable') pendingReply = undefined;
+      if (activeReentry && !await refreshReplyScope(fresh)) return;
       if (outcome !== 'retry') pendingReply = undefined;
-      showReply({ kind: outcome });
+      showReply({ kind: outcome === 'session-lost' ? 'unavailable' : outcome });
     } finally {
       busy = false;
     }
   }
 
-  function closePrivateReply(): void {
+  function closePrivateReply(returnToParticipation = refresh): void {
     if (busy || !reply) return;
-    void refresh();
+    if (activeReentry) {
+      pendingReply = undefined;
+      replyDraft = '';
+    }
+    void returnToParticipation();
   }
 
   function clear(): void {

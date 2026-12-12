@@ -26,6 +26,7 @@ export async function recordPrivateReply(
       && receipt.caseId === participation.caseId && receipt.participationId === participation.id
       && receipt.content === content) return 'recorded';
   }
-  if (response.kind === 'http' && [401, 403, 404, 409, 422].includes(response.status)) return 'unavailable';
+  if (response.kind === 'http' && response.status === 401) return 'session-lost';
+  if (response.kind === 'http' && [403, 404, 409, 422].includes(response.status)) return 'unavailable';
   return 'retry';
 }

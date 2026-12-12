@@ -8,6 +8,9 @@ const activePath = '/api/v1/participations/self/active';
 const participationId = 'f0000000-0000-4000-8000-000000000005';
 const unrelatedId = 'f0000000-0000-4000-8000-000000000006';
 const recordPath = '/api/v1/participations/' + participationId;
+const responsePath = recordPath + '/responses';
+const privateText = '我想先说说自己的想法。';
+const receiptId = 'f0000000-0000-4000-8000-000000000008';
 const agreementPath = '/api/v1/cases/' + caseId + '/digital-use/contract/current/versions';
 const confirmPath = '/api/v1/cases/' + caseId + '/digital-use/contract/1/confirm';
 const pendingTerm = { state: 'PENDING' };
@@ -37,6 +40,9 @@ async function mount() {
   let actor = person;
   let listed = true;
   let participationState = 'ACTIVE';
+  let participationCaseId = caseId;
+  let privateReplyMode;
+  let holdPrivateReply;
   let discoveryError;
   let writeRejected = false;
   let recoverWrite;
@@ -52,7 +58,7 @@ async function mount() {
   let componentDefinition;
   const wait = work => vi.waitFor(work);
   const session = () => 'synthetic-child-' + issuance;
-  const record = () => ({ id: participationId, caseId, personId: actor, state: participationState, createdAt: date });
+  const record = () => ({ id: participationId, caseId: participationCaseId, personId: actor, state: participationState, createdAt: date });
   vi.stubGlobal('getApp', () => host);
   vi.stubGlobal('Page', definition => { pageDefinition = definition; });
   vi.stubGlobal('Component', definition => { componentDefinition = definition; });
@@ -80,6 +86,16 @@ async function mount() {
         reply = discoveryError ?? [200, { participationIds: listed ? ids : [] }];
       } else if (authenticated && path === recordPath) {
         reply = [200, record()];
+      } else if (authenticated && path === responsePath) {
+        const mode = privateReplyMode;
+        privateReplyMode = undefined;
+        if (mode === 'expired') reply = [401, { code: 'UNAUTHENTICATED', message: 'synthetic expiry' }];
+        else if (mode === 'denied') reply = [403, { code: 'PARTICIPATION_PROCESSING_DISALLOWED', message: 'synthetic denial' }];
+        else if (mode === 'timeout') {
+          queueMicrotask(() => options.fail({ errMsg: 'request:fail timeout' }));
+          return { abort() {} };
+        } else reply = [201, { id: receiptId, caseId, participationId,
+          authorPersonId: mode === 'mismatch' ? unrelatedId : person, content: body.content, createdAt: date }];
       } else if (authenticated && path === agreementPath) {
         agreementIncludes.push(url.searchParams.get('include'));
         reply = agreementReadFails ? [500, { code: 'INTERNAL_ERROR', message: 'synthetic read failure' }]
@@ -116,6 +132,8 @@ async function mount() {
         : options.fail({ errMsg: 'unexpected synthetic route' });
       if (path === activePath && holdDiscovery) {
         holdDiscovery = resolve;
+      } else if (path === responsePath && holdPrivateReply) {
+        holdPrivateReply = resolve;
       } else if (path === agreementPath && holdAgreement) {
         holdAgreement = resolve;
       } else queueMicrotask(resolve);
@@ -150,6 +168,11 @@ async function mount() {
       approval: { ordinaryWechatLogin: 'APPROVED_ACCOUNT_CREATION_OR_REUSE' } }); },
     discover(idsToList) { ids = idsToList; },
     mismatchRecord() { actor = unrelatedId; },
+    changeRecordCase() { participationCaseId = unrelatedId; },
+    nextPrivateReply(mode) { privateReplyMode = mode; },
+    holdPrivateReply() { holdPrivateReply = true; },
+    async waitUntilPrivateReplyHeld() { await wait(() => expect(typeof holdPrivateReply).toBe('function')); },
+    releasePrivateReply() { const release = holdPrivateReply; holdPrivateReply = undefined; release(); },
     revoke() { listed = false; },
     expireRecord() { participationState = 'EXPIRED'; },
     rejectNextWrite() { writeRejected = true; },
@@ -309,7 +332,7 @@ it('keeps a service conflict separate from a withdrawal receipt and shows only t
     runtime.discover([]);
     await runtime.signIn('empty');
     expect(calls.filter(call => call.path === activePath).at(-1).bearer).toBe('Bearer synthetic-child-2');
-    expect(component.data).toEqual({ stage: 'empty', view: null });
+    expect(component.data).toEqual({ stage: 'empty', view: null, privateReplyLimit: 2000 });
   } finally { runtime.finish(); }
 });
 
@@ -384,7 +407,7 @@ it('shows only readable terms when the child confirmation context is null, then 
     component.submitAgreementSignature();
     expect(calls.filter(call => call.path === confirmPath)).toEqual([]);
     await runtime.page.logOut();
-    expect(component.data).toEqual({ stage: 'loading', view: null });
+    expect(component.data).toEqual({ stage: 'loading', view: null, privateReplyLimit: 2000 });
   } finally { runtime.finish(); }
 });
 
@@ -473,4 +496,126 @@ it('returns to fresh participation and permits explicit withdrawal despite persi
     await runtime.stage('withdrawn');
     expect(writes(calls)).toHaveLength(1);
   } finally { runtime.finish(); }
+});
+
+function privateReplyWrites(calls) {
+  return calls.filter(call => call.path === responsePath && call.method === 'POST');
+}
+
+function privateReplyStage(native, kind) {
+  return vi.waitFor(() => expect(native.component.data.view?.reply?.kind).toBe(kind));
+}
+
+async function composePrivateReply(native) {
+  native.component.openPrivateReply();
+  await privateReplyStage(native, 'notice');
+  native.component.startPrivateReply();
+  native.component.editPrivateReply({ detail: { value: privateText } });
+}
+
+it('opens the shared private reply notice from ordinary sign-in, lets the child skip, and records only the explicit submission', async () => {
+  const reentry = markup('participation/active-reentry.wxml');
+  const original = markup('participation/index.wxml');
+  expect(reentry).toContain('<import src="./index.wxml"');
+  expect(reentry).toContain('is="private-reply"');
+  const panel = original.match(/<template name="private-reply">([\s\S]*?)<\/template>/)?.[1];
+  expect(panel).toContain('答复也不会加入共同方案');
+  const button = (template, label) => template.match(new RegExp('<button [^>]*bindtap="([^"]+)"[^>]*>' + label + '</button>'))?.[1];
+  const native = await mount();
+  const tap = (template, label) => {
+    const handler = button(template, label);
+    expect(handler).toBeTruthy();
+    native.component[handler]();
+  };
+  try {
+    await native.signIn('active');
+    tap(reentry, '我的私下答复');
+    await privateReplyStage(native, 'notice');
+    tap(panel, '略过');
+    await native.stage('active');
+    expect(privateReplyWrites(native.calls)).toEqual([]);
+    tap(reentry, '我的私下答复');
+    await privateReplyStage(native, 'notice');
+    tap(panel, '开始填写');
+    const input = panel.match(/<textarea[^>]*bindinput="([^"]+)"/)?.[1];
+    native.component[input]({ detail: { value: privateText } });
+    expect(privateReplyWrites(native.calls)).toEqual([]);
+    tap(panel, '提交我的私下答复');
+    await privateReplyStage(native, 'recorded');
+    expect(privateReplyWrites(native.calls)).toEqual([
+      { method: 'POST', path: responsePath, bearer: 'Bearer synthetic-child-1',
+        body: { content: privateText, idempotencyKey: expect.any(String) } },
+    ]);
+    expect(JSON.stringify(native.component.data)).not.toContain(privateText);
+    expect(native.calls.every(call => !/\/participation-invites\/|\/families\/|\/cases\//.test(call.path))).toBe(true);
+  } finally { native.finish(); }
+});
+
+it.each(['ambiguous', 'changed case'])('does not write a private reply when the verified scope becomes %s', async change => {
+  const native = await mount();
+  try {
+    await native.signIn('active');
+    await composePrivateReply(native);
+    if (change === 'ambiguous') native.discover([participationId, unrelatedId]);
+    else native.changeRecordCase();
+    native.component.submitPrivateReply();
+    if (change === 'ambiguous') await native.stage('ambiguous');
+    else await privateReplyStage(native, 'unavailable');
+    expect(privateReplyWrites(native.calls)).toEqual([]);
+  } finally { native.finish(); }
+});
+
+it('requires the original intent for an explicit retry and discards it when the child returns to participation', async () => {
+  const native = await mount();
+  try {
+    await native.signIn('active');
+    await composePrivateReply(native);
+    native.nextPrivateReply('timeout');
+    native.component.submitPrivateReply();
+    await privateReplyStage(native, 'retry');
+    native.nextPrivateReply('mismatch');
+    native.component.submitPrivateReply();
+    await vi.waitFor(() => expect(privateReplyWrites(native.calls)).toHaveLength(2));
+    await privateReplyStage(native, 'retry');
+    const [first, retry] = privateReplyWrites(native.calls);
+    expect(retry.body).toEqual(first.body);
+    native.component.closePrivateReply();
+    await native.stage('active');
+    await composePrivateReply(native);
+    native.component.submitPrivateReply();
+    await privateReplyStage(native, 'recorded');
+    expect(privateReplyWrites(native.calls)[2].body.idempotencyKey).not.toBe(first.body.idempotencyKey);
+  } finally { native.finish(); }
+});
+
+it('returns to sign-in on a private reply 401 and does not revive the old intent', async () => {
+  const native = await mount();
+  try {
+    await native.signIn('active');
+    await composePrivateReply(native);
+    native.nextPrivateReply('expired');
+    native.component.submitPrivateReply();
+    await vi.waitFor(() => expect(native.page.data.childEntryVisible).toBe(false));
+    expect(privateReplyWrites(native.calls)).toHaveLength(1);
+    await native.signIn('active');
+    native.component.openPrivateReply();
+    await privateReplyStage(native, 'notice');
+    expect(privateReplyWrites(native.calls)).toHaveLength(1);
+  } finally { native.finish(); }
+});
+
+it('drops an exact private reply receipt when the sole participation becomes ambiguous while the write is in flight', async () => {
+  const native = await mount();
+  try {
+    await native.signIn('active');
+    await composePrivateReply(native);
+    native.holdPrivateReply();
+    native.component.submitPrivateReply();
+    await native.waitUntilPrivateReplyHeld();
+    native.discover([participationId, unrelatedId]);
+    native.releasePrivateReply();
+    await native.stage('ambiguous');
+    expect(native.component.data.view).toBeNull();
+    expect(privateReplyWrites(native.calls)).toHaveLength(1);
+  } finally { native.finish(); }
 });
