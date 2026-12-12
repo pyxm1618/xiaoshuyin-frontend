@@ -1,18 +1,15 @@
 {
   "repository": "pyxm1618/xiaoshuyin-frontend",
-  "feature": "006-fe-goal-solution-direction",
-  "base": "ab51ed32776aa378aeab9af46df30be66fc4cb34",
-  "binding": "024e3c19d7fcbe2fefdf5b4ac87ffa5299547167515448a60cb6e76853c9ae00",
+  "feature": "009-fe-family-alliance-action",
+  "base": "b5b0f03a304897dec17dc76b91d4bff188af8dc1",
+  "binding": "ed5fdb61bebe8ac48a6c0de0546245eebac5ee533fefefbf01dfaa640ad248a3",
   "tasks": {
-    "T106": {
-      "taskDigest": "ed616b8169337faecc10b4f9e9664b06ef01c8f81e5a6193685f81a0db3272b1",
+    "T007": {
+      "taskDigest": "4b40480a0a426525816ef40978a2bde4728191128b2dc651a8bba316bac3bd88",
       "files": [
-        "apps/miniprogram/pages/understanding-goal/first-goal.ts",
-        "apps/miniprogram/pages/understanding-goal/goal.ts",
-        "apps/miniprogram/pages/understanding-goal/index.ts",
-        "apps/miniprogram/pages/understanding-goal/index.wxml",
-        "tests/fe-006/first-goal.test.mjs",
-        "tests/understanding-goal/goal.test.mjs"
+        "apps/miniprogram/pages/action-feedback/target-actions.ts",
+        "apps/miniprogram/pages/action-feedback/target-step.ts",
+        "tests/fe-009/alliance-targets.test.mjs"
       ]
     }
   }
