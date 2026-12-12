@@ -1,7 +1,7 @@
 {
   "repository": "pyxm1618/xiaoshuyin-frontend",
   "feature": "012-fe-phone-contract-execution",
-  "base": "ab51ed32776aa378aeab9af46df30be66fc4cb34",
+  "base": "2a5f0bbab0ec54401f8990ecc64fe9f6612b4648",
   "binding": "5211518f89fe7341d1d2e7a99f2ec8075f23f344f41396025019afc02b601116",
   "tasks": {
     "T104": {
