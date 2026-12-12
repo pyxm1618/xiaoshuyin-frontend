@@ -57,7 +57,7 @@ test('every declared response preserves the full reachable OpenAPI schema and re
     }
   }
   expect({ operationCount, jsonCount, contentlessCount }).toEqual({
-    operationCount: 86, jsonCount: 501, contentlessCount: 1,
+    operationCount: 88, jsonCount: 514, contentlessCount: 1,
   });
 });
 
@@ -478,4 +478,27 @@ test('exposes one strong Case ETag only from the two new explicitly selected vie
   const body = { view, state: 'UNAVAILABLE' };
   expect(decodeResponse(path, 'get', 200, body, { ...headers, ETag: caseEtag }, 'https://api.test.invalid' + path + '?view=' + view))
     .toEqual({ kind: 'data', status: 200, data: body, error: undefined });
+});
+
+test('decodes only the own receipt shape selected by its claim view', () => {
+  const path = '/api/v1/data-requests/{id}';
+  const headers = { 'Content-Type': 'application/json' };
+  const url = 'https://api.test.invalid/api/v1/data-requests/00000000-0000-4000-8000-000000000001';
+  const claimUrl = url + '?view=SCOPE_REVIEW_CLAIM';
+  const receipt = {
+    id: '00000000-0000-4000-8000-000000000001',
+    type: 'DELETE',
+    scopeKind: 'OWN_DIALOGUE_MESSAGE',
+    submittedAt: '2026-12-12T01:00:00Z',
+    status: 'PENDING',
+  };
+  expect(decodeResponse(path, 'get', 200, receipt, headers, url)).toMatchObject({ kind: 'data', data: receipt });
+  expect(decodeResponse(path, 'get', 200, receipt, headers, claimUrl)).toEqual({ kind: 'invalid' });
+  for (const scopeReviewClaim of [null, { claimedAt: '2026-12-12T01:10:00Z' }]) {
+    const claimed = { ...receipt, scopeReviewClaim };
+    expect(decodeResponse(path, 'get', 200, claimed, headers, url)).toEqual({ kind: 'invalid' });
+    expect(decodeResponse(path, 'get', 200, claimed, headers, claimUrl)).toMatchObject({ kind: 'data', data: claimed });
+  }
+  const staffDetails = { ...receipt, scopeReviewClaim: { claimedAt: '2026-12-12T01:10:00Z', staffId: receipt.id } };
+  expect(decodeResponse(path, 'get', 200, staffDetails, headers, claimUrl)).toEqual({ kind: 'invalid' });
 });

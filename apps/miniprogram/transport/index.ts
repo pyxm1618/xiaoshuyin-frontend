@@ -1,7 +1,7 @@
 import type { operations, paths } from '../../../packages/generated/openapi';
 import { createRequestOwner, runOwnedRequest } from './lifecycle';
 import type { CancellationSignal } from './lifecycle';
-import { decodeResponse, followupsPath, mePath, tasksPath } from './response-contract';
+import { decodeResponse, followupsPath, mePath, ownDataRequestPath, tasksPath } from './response-contract';
 import { operationResponses } from './contract-statuses';
 
 type OperationMethods<Path extends keyof paths> = {
@@ -148,7 +148,17 @@ type MeIdentityResult = Exclude<MeResult, { kind: 'data' } | { status: 403 | 422
 type MeReceiptsOptions = RequestOptions<typeof mePath, 'get'> & { query: MeReceiptQuery };
 type MeIdentityOptions = RequestOptions<typeof mePath, 'get'> & { query?: { view?: never; cursor?: never } };
 
+type OwnDataRequestResult = TransportResult<typeof ownDataRequestPath, 'get'>;
+type OwnDataRequestSuccess = Extract<OwnDataRequestResult, { kind: 'data' }>;
+type OwnDataRequestOptions = RequestOptions<typeof ownDataRequestPath, 'get'>;
+type OwnClaimOptions = OwnDataRequestOptions & { query: { view: 'SCOPE_REVIEW_CLAIM' } };
+type OwnReceiptOptions = OwnDataRequestOptions & { query?: { view?: never } };
+type OwnClaimDetail = Extract<OwnDataRequestSuccess['data'], { scopeReviewClaim: unknown }>;
+type OwnDetailResult<Detail> = Exclude<OwnDataRequestResult, { kind: 'data' }> | (OwnDataRequestSuccess & { data: Detail });
+
 export interface Transport {
+  request(path: typeof ownDataRequestPath, method: 'get', options: OwnClaimOptions): Promise<OwnDetailResult<OwnClaimDetail>>;
+  request(path: typeof ownDataRequestPath, method: 'get', options: OwnReceiptOptions): Promise<OwnDetailResult<Exclude<OwnDataRequestSuccess['data'], OwnClaimDetail>>>;
   request(path: typeof followupsPath, method: 'get', options: FollowupHistoryOptions): Promise<FollowupHistoryResult>;
   request<View extends FollowupView>(path: typeof followupsPath, method: 'get', options: FollowupViewOptions<View>): Promise<FollowupViewResult<View>>;
   request(path: typeof tasksPath, method: 'get', options: TaskOptions<TaskHistoryQuery>): Promise<TaskResult<TaskHistoryQuery>>;
@@ -338,6 +348,8 @@ export function createTransport(config: TransportConfig): Transport {
   const baseUrl = config.baseUrl.replace(/\/+$/, '');
   const platform = config.platform ?? wechatPlatform;
 
+  function request(path: typeof ownDataRequestPath, method: 'get', options: OwnClaimOptions): Promise<OwnDetailResult<OwnClaimDetail>>;
+  function request(path: typeof ownDataRequestPath, method: 'get', options: OwnReceiptOptions): Promise<OwnDetailResult<Exclude<OwnDataRequestSuccess['data'], OwnClaimDetail>>>;
   function request(path: typeof followupsPath, method: 'get', options: FollowupHistoryOptions): Promise<FollowupHistoryResult>;
   function request<View extends FollowupView>(path: typeof followupsPath, method: 'get', options: FollowupViewOptions<View>): Promise<FollowupViewResult<View>>;
   function request(path: typeof tasksPath, method: 'get', options: TaskOptions<TaskHistoryQuery>): Promise<TaskResult<TaskHistoryQuery>>;
