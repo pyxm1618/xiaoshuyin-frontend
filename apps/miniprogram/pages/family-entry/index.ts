@@ -134,6 +134,7 @@ interface BindingConfirmationComponent {
 }
 
 interface CaseHistoryComponent extends OwnSectionComponent {
+  bindSessionExpiry?(sessionExpired: () => void): void;
   readHistory(selectedId: string): Promise<void>;
   loadHistory(): Promise<void>;
 }
@@ -522,7 +523,9 @@ Page({
         if (!context) return;
         if (entry.kind === 'mine') {
           const history = this.connectedComponent<CaseHistoryComponent>('#case-history');
+          const runtimeEntry = this.runtimeEntry;
           history?.configure(transport, context);
+          history?.bindSessionExpiry?.(() => this.expireClosureSession(context, runtimeEntry));
           if (this.closedRecord) {
             const closedRecord = this.closedRecord;
             this.closedRecord = undefined;
