@@ -9,4 +9,4 @@
 
 本冻结范围的任务按各自实现候选及当前有效证据登记。
 
-- [ ] T107 从本人已约回访核同版预约与复盘定位，验 091 旧占位、取消、失权、换版、同版不可用、失败重读和零写。 [REQ:U17] [VERIFY:test:tests/plan-followups/reader.test.mjs]
+- [x] T107 从本人已约回访核同版预约与复盘定位，验 091 旧占位、取消、失权、换版、同版不可用、失败重读和零写。 [REQ:U17] [VERIFY:test:tests/plan-followups/reader.test.mjs]

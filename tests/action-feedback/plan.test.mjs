@@ -54,12 +54,12 @@ function server(overrides = {}) {
     ...overrides,
   };
   return { calls, transport: createTransport({ baseUrl: 'https://fixture.invalid', platform: { request(request) {
-    const path = new URL(request.url).pathname;
-    calls.push({ path, method: request.method, header: request.header, body: request.data && JSON.parse(request.data) });
+    const { pathname: path, search: query } = new URL(request.url);
+    calls.push({ path, query, method: request.method, header: request.header, body: request.data && JSON.parse(request.data) });
     const route = replies[request.method + ' ' + path];
     const result = typeof route === 'function' ? route() : route;
     queueMicrotask(() => result
-      ? request.success({ statusCode: result[0], header: { 'content-type': 'application/json' }, data: JSON.stringify(result[1]) })
+      ? request.success({ statusCode: result[0], header: { 'content-type': 'application/json', ...result[2] }, data: JSON.stringify(result[1]) })
       : request.fail({ errMsg: 'isolated network interruption' }));
     return { abort() {} };
   } } }) };
@@ -535,4 +535,85 @@ it('replays the same proposal after revising a DRAFT whose old feasibility is no
   expect(posts[1]).toEqual(posts[0]);
   expect(posts[0].body).toEqual({ goal, predecessorPlanVersionId: receipt.id,
     interventionInstanceId: selection.interventionInstanceId, caregiverExecution: execution, reviewAt });
+});
+
+const currentPlanView = 'CURRENT_CAREGIVER_PLAN';
+const currentCaseTag = '"case-v' + locator.version + '"';
+const executingCase = { ...planningCase, phase: 'EXECUTION' };
+const activePlan = { ...plan, status: 'ACTIVE', reviewState: 'CURRENT', confirmation: { actorPersonId: person, confirmedAt: date } };
+const currentPlanProjection = {
+  view: currentPlanView, state: 'AVAILABLE', planVersionId: planId, items: [], checkins: [],
+};
+
+it.each([
+  ['current', [200, currentPlanProjection, { ETag: currentCaseTag }], { kind: 'known-plan', status: 'ACTIVE', version: 1 }],
+  ['server failure', [500, { code: 'INTERNAL_ERROR', message: 'Synthetic failure' }], { kind: 'current-plan-unknown' }],
+  ['stale ETag', [200, currentPlanProjection, { ETag: '"case-v99"' }], { kind: 'current-plan-unknown' }],
+  ['duplicate ETag', [200, currentPlanProjection, { ETag: currentCaseTag, etag: currentCaseTag }], { kind: 'current-plan-unknown' }],
+  ['other owner', [200, currentPlanProjection, { ETag: currentCaseTag }], { kind: 'current-plan-unknown' }],
+  ['unavailable', [200, { view: currentPlanView, state: 'UNAVAILABLE' }, { ETag: currentCaseTag }], { kind: 'current-plan-unavailable' }],
+  ['lost scope', [404, { code: 'NOT_FOUND', message: 'Unavailable' }], { kind: 'draft-unavailable' }],
+])('keeps the cold-start execution and planning paths separate (%s)', async (variant, reply, view) => {
+  vi.resetModules();
+  let definition;
+  vi.stubGlobal('Component', options => { definition = options; });
+  try {
+    await import('../../apps/miniprogram/pages/action-feedback/plan');
+    const { transport, calls } = server({
+      'GET /api/v1/cases': [200, { items: [executingCase] }],
+      ['GET ' + base]: [200, executingCase],
+      ['GET ' + base + '/reviews']: [200, { view: 'VOLUNTARY_PAUSE', state: 'UNAVAILABLE' }],
+      ['GET ' + base + '/tasks']: reply,
+      ['GET ' + planPath]: [200, { ...activePlan, ...(variant === 'other owner' ? { ownerPersonId: formulation.formulationId } : {}) }],
+    });
+    const mounted = { configure: vi.fn(), clear: vi.fn() };
+    const panel = { ...definition.methods, data: { ...definition.data },
+      selectComponent(id) { return id === '#plan-execution' ? mounted : undefined; },
+      setData(fields, done) { this.data = { ...this.data, ...fields }; done?.(); } };
+    panel.configure(transport, { ...context }, locator);
+    await panel.loadPlan();
+    expect(panel.data.view).toMatchObject(view);
+    expect(mounted.configure).toHaveBeenCalledTimes(variant === 'current' ? 1 : 0);
+    expect(calls).toContainEqual(expect.objectContaining({ path: base + '/tasks', query: '?view=' + currentPlanView }));
+    expect(calls.some(call => call.path.endsWith('/goals/current'))).toBe(false);
+    expect(calls.every(call => call.method === 'GET')).toBe(true);
+    panel.clear();
+  } finally {
+    vi.unstubAllGlobals();
+    clearCaregiverPlanReceipt();
+  }
+});
+
+it('waits for a successful current Case reread after cold-start Case lookup failure', async () => {
+  vi.resetModules();
+  let definition;
+  vi.stubGlobal('Component', options => { definition = options; });
+  try {
+    await import('../../apps/miniprogram/pages/action-feedback/plan');
+    let caseReads = 0;
+    const { transport, calls } = server({
+      'GET /api/v1/cases': () => ++caseReads === 2 ? [500, { code: 'INTERNAL_ERROR', message: 'Synthetic failure' }]
+        : [200, { items: [executingCase] }],
+      ['GET ' + base]: [200, executingCase],
+      ['GET ' + base + '/reviews']: [200, { view: 'VOLUNTARY_PAUSE', state: 'UNAVAILABLE' }],
+      ['GET ' + base + '/tasks']: [200, currentPlanProjection, { ETag: currentCaseTag }],
+      ['GET ' + planPath]: [200, activePlan],
+    });
+    const panel = { ...definition.methods, data: { ...definition.data }, selectComponent: () => undefined,
+      setData(fields, done) { this.data = { ...this.data, ...fields }; done?.(); } };
+    panel.configure(transport, { ...context }, locator);
+    await panel.loadPlan();
+    expect(panel.data.view).toEqual({ kind: 'current-plan-unknown' });
+    expect(calls.some(call => call.path === base + '/tasks')).toBe(false);
+    expect(calls.some(call => call.path === base + '/goals/current')).toBe(false);
+
+    await panel.loadPlan();
+    expect(panel.data.view).toMatchObject({ kind: 'known-plan', status: 'ACTIVE', version: 1 });
+    expect(calls).toContainEqual(expect.objectContaining({ path: base + '/tasks', query: '?view=' + currentPlanView }));
+    expect(calls.every(call => call.method === 'GET')).toBe(true);
+    panel.clear();
+  } finally {
+    vi.unstubAllGlobals();
+    clearCaregiverPlanReceipt();
+  }
 });

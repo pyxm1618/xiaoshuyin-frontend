@@ -5,7 +5,7 @@ import type { bindCaregiverPlanReceipt } from '../action-feedback/draft-receipt'
 import type { DraftReceipt } from '../action-feedback/planning';
 import type { AuthorisedReadContext, CaseLocator } from '../family-entry/journey';
 import { readCurrentConfirmedReturn, readPlanFollowups } from './reader';
-import type { FollowupView } from './reader';
+import type { ConfirmedReturnReviewTarget, FollowupView } from './reader';
 
 type ReceiptSlot = ReturnType<typeof bindCaregiverPlanReceipt>;
 type Binding = {
@@ -14,12 +14,13 @@ type Binding = {
   locator: CaseLocator;
   exact?: { slot: ReceiptSlot; receipt: DraftReceipt };
   owner?: RequestOwner;
+  reviewTarget?: ConfirmedReturnReviewTarget;
 };
 type View = FollowupView | { kind: 'hidden' | 'ready' | 'loading' };
 const bindings = new WeakMap<object, Binding>();
 
 Component({
-  data: { caseOnly: false, view: { kind: 'hidden' } as View },
+  data: { caseOnly: false, mayReturnToReview: false, view: { kind: 'hidden' } as View },
   methods: {
     configure(transport: Transport, context: AuthorisedReadContext, locator: CaseLocator, slot?: ReceiptSlot): void {
       this.clear();
@@ -40,13 +41,21 @@ Component({
       }
       const owner = createRequestOwner();
       binding.owner = owner;
-      this.setData({ view: { kind: 'loading' } });
+      delete binding.reviewTarget;
+      this.setData({ view: { kind: 'loading' }, mayReturnToReview: false });
       const view = exact
         ? await readPlanFollowups(transport, context, locator, exact.receipt, owner.signal, receiptIsCurrent)
-        : await readCurrentConfirmedReturn(transport, context, locator, owner.signal);
+        : await readCurrentConfirmedReturn(transport, context, locator, owner.signal, target => {
+          if (owner.active) binding.reviewTarget = target;
+        });
       if (!owner.active) return;
       delete binding.owner;
-      this.setData({ view: receiptIsCurrent() ? view : { kind: 'denied' } });
+      this.setData({ view: receiptIsCurrent() ? view : { kind: 'denied' }, mayReturnToReview: !!binding.reviewTarget });
+    },
+    openScheduledReview(): void {
+      const binding = bindings.get(this);
+      if (!binding?.reviewTarget || binding.context.readOnly || binding.owner || !this.data.mayReturnToReview) return;
+      this.triggerEvent('opendueplan', { reviewTarget: binding.reviewTarget });
     },
     openDuePlan(event: WechatMiniprogram.BaseEvent): void {
       const binding = bindings.get(this);
@@ -60,7 +69,7 @@ Component({
     clear(): void {
       bindings.get(this)?.owner?.cancel();
       bindings.delete(this);
-      this.setData({ view: { kind: 'hidden' } });
+      this.setData({ view: { kind: 'hidden' }, mayReturnToReview: false });
     },
   },
   lifetimes: { detached(): void { this.clear(); } },

@@ -8,13 +8,19 @@ import type { CaseLocator } from './current-scope';
 import { prepareDraftRevision, readDraft, readKnownPredecessor, readPlanning, writeDraft, submitPlanDecision } from './planning';
 import { bindCaregiverPlanReceipt } from './draft-receipt';
 import { readVoluntaryReview } from './voluntary-review';
+import { readActiveReturnPlan, readCurrentCaregiverPlan } from './current-plan-return';
+import { readConfirmedReturnReviewTarget, sameConfirmedReturn } from '../plan-followups/reader';
+import type { ConfirmedReturnReviewTarget } from '../plan-followups/reader';
 import type { DraftIntent, DraftRead, DraftReceipt, DraftResult, PlanDecision, Planning, PlanningContext, Execution, PlanAdjustment } from './planning';
 
 type SavedAttempt = {
   scope: string; intent?: DraftIntent; decision?: PlanDecision; busy?: boolean; conflict?: boolean;
   selection?: NonNullable<DraftIntent['selection']> & { optionCode: string };
 };
-type PanelView = Planning | Omit<Extract<DraftRead, { status: string }>, 'predecessorId' | 'historicalReceipt'> | DraftResult | { kind: 'hidden' | 'ready' | 'loading' | 'draft-unavailable' | 'retry' | 'decision-retry' | 'decision-conflict' | 'decision-blocked' };
+type PanelView = Planning | Omit<Extract<DraftRead, { status: string }>, 'predecessorId' | 'historicalReceipt'> | DraftResult | {
+  kind: 'hidden' | 'ready' | 'loading' | 'draft-unavailable' | 'retry' | 'decision-retry' | 'decision-conflict' | 'decision-blocked'
+    | 'current-plan-unknown' | 'current-plan-unavailable';
+};
 type Binding = {
   transport: Transport; context: PlanningContext; locator: CaseLocator; attempt: SavedAttempt; owner?: RequestOwner;
   predecessorId?: string;
@@ -22,6 +28,7 @@ type Binding = {
   receiptSlot: ReturnType<typeof bindCaregiverPlanReceipt>;
   focusTask?: string;
   focusCheckin?: string;
+  reviewTarget?: ConfirmedReturnReviewTarget;
 };
 interface VoluntaryReviewComponent {
   configure(transport: Transport, context: PlanningContext, locator: CaseLocator, receipt: undefined, isCurrent: () => boolean): void;
@@ -29,9 +36,11 @@ interface VoluntaryReviewComponent {
 }
 
 interface FollowupsComponent {
-  configure(transport: Transport, context: PlanningContext, locator: CaseLocator, receiptSlot: Binding['receiptSlot'], historicalReceipt?: DraftReceipt): void;
+  configure(transport: Transport, context: PlanningContext, locator: CaseLocator, receiptSlot: Binding['receiptSlot'],
+    historicalReceipt?: DraftReceipt, reviewTarget?: ConfirmedReturnReviewTarget): void;
   clear(): void;
   openTasks?(focusTask?: string, focusCheckin?: string): Promise<void>;
+  loadReview?(): Promise<void>;
 }
 
 const bindings = new WeakMap<object, Binding>();
@@ -47,7 +56,7 @@ const initial = { planningSuccessor: false, picked: -1, reviewDate: '', reviewTi
 Component({
   data: { view: { kind: 'hidden' } as PanelView, mayReadCasePause: false, voluntaryNotice: '', ...initial, adjustment: null as AdjustmentNotes | null, editingAdjustment: false },
   methods: {
-    configure(transport: Transport, context: PlanningContext, locator: CaseLocator, focusTask?: string): void {
+    configure(transport: Transport, context: PlanningContext, locator: CaseLocator, focusTask?: string, reviewTarget?: ConfirmedReturnReviewTarget): void {
       this.clear();
       const scope = JSON.stringify([context.accountId, context.personId, context.familyId, locator.caseId, locator.version]);
       const previous = attempts.get(this);
@@ -59,12 +68,12 @@ Component({
       }
       attempts.set(this, attempt);
       const receiptSlot = bindCaregiverPlanReceipt(context, locator);
-      bindings.set(this, { transport, context, locator, attempt, receiptSlot, ...(focusTask ? { focusTask } : {}) });
+      bindings.set(this, { transport, context, locator, attempt, receiptSlot, ...(focusTask ? { focusTask } : {}), ...(reviewTarget ? { reviewTarget } : {}) });
       this.setData({ view: { kind: 'ready' }, mayReadCasePause: !receiptSlot.receipt }, () => {
         if (bindings.get(this)?.receiptSlot !== receiptSlot || !receiptSlot.current || receiptSlot.receipt) return;
         this.caseVoluntaryReview()?.configure(transport, context, locator, undefined, () => receiptSlot.current && !receiptSlot.receipt);
       });
-      if (receiptSlot.receipt) void this.loadPlan();
+      if (receiptSlot.receipt || reviewTarget) void this.loadPlan();
     },
     async loadPlan(): Promise<void> {
       const binding = bindings.get(this);
@@ -91,7 +100,20 @@ Component({
       const { transport, context, locator, receiptSlot } = binding;
       let receipt = receiptSlot.receipt;
       let discoveredActivePlan = false;
-      if (!receipt && !binding.adjustmentBasis && !context.readOnly) {
+      if (binding.reviewTarget) {
+        const review = await readConfirmedReturnReviewTarget(transport, context, locator, owner.signal);
+        if (review.kind !== 'available' || !sameConfirmedReturn(binding.reviewTarget, review.target)) {
+          if (owner.active && receiptSlot.current) this.setData({ view: { kind: 'draft-unavailable' } });
+          return;
+        }
+        receipt = await readActiveReturnPlan(transport, context, locator, review.target.planVersionId, owner.signal);
+        if (!owner.active || !receiptSlot.current) return;
+        if (!receipt) {
+          this.setData({ view: { kind: 'draft-unavailable' } });
+          return;
+        }
+        discoveredActivePlan = true;
+      } else if (!receipt && !binding.adjustmentBasis && !context.readOnly) {
         const review = await readVoluntaryReview(transport, context, locator, owner.signal);
         if (!owner.active || !receiptSlot.current) return;
         if (review.kind === 'available' && review.caseStatus === 'OPEN' && review.caseVersion === locator.version
@@ -99,6 +121,29 @@ Component({
             || review.projection.history.some(({ resume }) => resume))) {
           receipt = review.projection.plan;
           discoveredActivePlan = true;
+        }
+        if (!receipt) {
+          const current = await createCurrentScope(transport).readAuthorisedCurrent(context, owner.signal);
+          if (!owner.active || !receiptSlot.current) return;
+          if (current.kind !== 'current') {
+            this.setData({ view: { kind: current.kind === 'unknown' ? 'current-plan-unknown' : 'draft-unavailable' } });
+            return;
+          }
+          if (current.caseId !== locator.caseId || current.version !== locator.version) {
+            this.setData({ view: { kind: 'current-plan-unknown' } });
+            return;
+          }
+          if (current.status === 'OPEN' && current.phase === 'EXECUTION') {
+            const plan = await readCurrentCaregiverPlan(transport, context, locator, owner.signal);
+            if (!owner.active || !receiptSlot.current) return;
+            if (plan.kind !== 'available') {
+              this.setData({ view: { kind: plan.kind === 'failed' ? 'current-plan-unknown'
+                : plan.kind === 'unavailable' ? 'current-plan-unavailable' : 'draft-unavailable' } });
+              return;
+            }
+            receipt = plan.receipt;
+            discoveredActivePlan = true;
+          }
         }
       }
       if (receipt && !binding.adjustmentBasis) {
@@ -127,7 +172,13 @@ Component({
                 delete binding.focusCheckin;
                 void execution?.openTasks?.(focusTask, focusCheckin);
               }
-              this.planChild('#plan-review')?.configure(transport, context, locator, receiptSlot);
+              const reviewPanel = this.planChild('#plan-review');
+              if (binding.reviewTarget) {
+                reviewPanel?.configure(transport, context, locator, receiptSlot, undefined, binding.reviewTarget);
+                void reviewPanel?.loadReview?.();
+              } else {
+                reviewPanel?.configure(transport, context, locator, receiptSlot);
+              }
             }
           }
         });
@@ -150,6 +201,7 @@ Component({
       if (status === 'ACTIVE' && confirmedResume) {
         binding.locator = { ...binding.locator, version: caseVersion };
         if (!receipt) binding.receiptSlot.save(plan);
+        delete binding.reviewTarget;
         this.setData({ voluntaryNotice: '已恢复同一版计划，并记录新的回顾时间。' });
         await this.loadPlan();
         return;
@@ -171,6 +223,7 @@ Component({
         || detail.planVersion !== receipt.version || detail.contentHash !== receipt.contentHash
         || !Number.isSafeInteger(detail.caseVersion) || detail.caseVersion < binding.locator.version) return;
       binding.locator = { ...binding.locator, version: detail.caseVersion };
+      delete binding.reviewTarget;
       if (detail.adjustReviewId && !binding.context.readOnly) {
         binding.adjustmentBasis = { predecessor: receipt, reviewId: detail.adjustReviewId };
       } else delete binding.adjustmentBasis;

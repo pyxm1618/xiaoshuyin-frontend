@@ -4,6 +4,8 @@ import { readVoluntaryReviewProjection } from './voluntary-review';
 import { createJourney } from '../family-entry/journey';
 import type { CaseLocator } from '../family-entry/journey';
 import type { DraftReceipt, PlanningContext } from './planning';
+import { readConfirmedReturnReviewTarget, sameConfirmedReturn } from '../plan-followups/reader';
+import type { ConfirmedReturnReviewTarget } from '../plan-followups/reader';
 
 type HistoryItem = components['schemas']['CaregiverReviewFullHistoryCollection']['items'][number];
 type OpenReview = Extract<HistoryItem, { version: 1 }>;
@@ -160,6 +162,7 @@ function localDateTime(value: string): string {
 export async function openPlanReview(
   transport: Transport, context: PlanningContext, locator: CaseLocator, receipt: DraftReceipt,
   displayedCaseVersion: number, key: string, signal: TransportSignal, receiptIsCurrent: () => boolean = () => true,
+  reviewTarget?: ConfirmedReturnReviewTarget,
 ): Promise<ReviewResult> {
   if (context.readOnly === true || !/^[a-f0-9]{32}$/.test(key) || !receiptIsCurrent()) {
     return { ...unavailable, notice: '暂时无法开始计划回顾。' };
@@ -170,9 +173,22 @@ export async function openPlanReview(
   if ((before.view.kind !== 'empty' && before.view.kind !== 'history') || !before.view.canOpen || before.caseVersion !== displayedCaseVersion) {
     return { ...before, notice: '计划或问题状态已变化，请核对当前记录。' };
   }
+  let ifMatch = `"case-v${displayedCaseVersion}"`;
+  if (reviewTarget) {
+    const read = await readConfirmedReturnReviewTarget(transport, context, { ...locator, version: displayedCaseVersion }, signal);
+    if (!receiptIsCurrent() || signal.cancelled) return { ...unavailable, notice: '' };
+    if (read.kind === 'denied') return { ...unavailable, notice: '暂时无法开始计划回顾。' };
+    if (read.kind === 'failed') return { ...before, notice: '暂时无法核实当前回访安排。请重试。' };
+    if (read.kind !== 'available' || !sameConfirmedReturn(reviewTarget, read.target) || read.target.planVersionId !== receipt.id) {
+      const latest = await readPlanReview(transport, context, locator, receipt, signal);
+      const view = latest.view.kind === 'empty' || latest.view.kind === 'history' ? { ...latest.view, canOpen: false } : latest.view;
+      return { ...latest, view, notice: '计划或回访安排已变化，请返回重新查看。' };
+    }
+    ifMatch = read.target.caseEtag;
+  }
   const result = await transport.request('/api/v1/cases/{id}/reviews', 'post', {
     bearerToken: context.bearerToken, signal, pathParams: { id: locator.caseId },
-    header: { 'If-Match': `"case-v${displayedCaseVersion}"`, 'Idempotency-Key': key },
+    header: { 'If-Match': ifMatch, 'Idempotency-Key': key },
     body: { operation: 'OPEN', planVersionId: receipt.id },
   });
   if (signal.cancelled) return { ...unavailable, notice: '' };
