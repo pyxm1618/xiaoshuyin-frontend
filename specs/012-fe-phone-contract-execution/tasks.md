@@ -5,6 +5,6 @@
 - [x] T103 接并列版本、经批准 FAQ 与同版监督返回、复核和修订；核原生可达退出、执行 BLOCKED、权限变动和准确读回 [REQ:A4012] [VERIFY:test:tests/phone-contract/reader.test.mjs]
 - [x] T104 在获准成人已保存的未签草稿中编辑同一条的正文、不适用理由或留待商量，核准确修订、其余条款、零额外写及原签署条件 [REQ:V1-D36] [VERIFY:test:tests/phone-contract/reader.test.mjs]
 
-- [ ] T105 从普通重登的「我的参与」接续本人约定，按唯一 ACTIVE 参与、同案同版读与本人明确签署；覆盖仅可读、参与范围变化及退出清理 [REQ:A4010] [VERIFY:test:tests/family-entry/child-active-reentry.test.mjs]
+- [x] T105 从普通重登的「我的参与」接续本人约定，按唯一 ACTIVE 参与、同案同版读与本人明确签署；覆盖仅可读、参与范围变化及退出清理 [REQ:A4010] [VERIFY:test:tests/family-entry/child-active-reentry.test.mjs]
 
 T101–T103 的完成依据留在原交付。T104 的状态见复选框，实际环境及独立验收按候选留证。

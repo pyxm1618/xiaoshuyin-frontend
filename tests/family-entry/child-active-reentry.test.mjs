@@ -1,13 +1,28 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, expect, it, vi } from 'vitest';
 import { createFamilyEntryHost } from '../../apps/miniprogram/family-entry-host';
-import { account, caseId, date, person, service } from './fixtures.mjs';
+import { account, caseId, date, family, person, service } from './fixtures.mjs';
 
 const origin = 'https://fixture.invalid';
 const activePath = '/api/v1/participations/self/active';
 const participationId = 'f0000000-0000-4000-8000-000000000005';
 const unrelatedId = 'f0000000-0000-4000-8000-000000000006';
 const recordPath = '/api/v1/participations/' + participationId;
+const agreementPath = '/api/v1/cases/' + caseId + '/digital-use/contract/current/versions';
+const confirmPath = '/api/v1/cases/' + caseId + '/digital-use/contract/1/confirm';
+const pendingTerm = { state: 'PENDING' };
+const firstAgreement = {
+  id: 'f0000000-0000-4000-8000-000000000009', familyId: family, caseId, version: 1, draftRevision: 2,
+  status: 'PENDING_CONFIRMATION', reviewState: 'CURRENT', adultPartyPersonId: unrelatedId, childPartyPersonId: person,
+  childParticipationId: null, sourceTemplateVersion: 'synthetic', dependencyRefs: [], childConfirmation: null,
+  parentConfirmation: { kind: 'ADULT', accountId: unrelatedId, personId: unrelatedId, draftRevision: 2,
+    confirmedAt: date, authorizationAction: 'CASE_RESPOND_ASSESSMENT_SCENE' },
+  supersedesId: null, createdByPersonId: unrelatedId, updateReason: null, updateTrigger: null,
+  createdAt: date, updatedAt: date, activatedAt: null, supersededAt: null, pausedAt: null,
+  terms: { purpose: pendingTerm, phoneUseRules: { state: 'VALUE', value: '用餐时把手机放在桌外。' },
+    executionPeriod: pendingTerm, parentSupportMeasures: pendingTerm, supervisionMeasures: pendingTerm,
+    incentives: pendingTerm, breachResponsibilities: pendingTerm },
+};
 const logoutPath = '/api/v1/auth/logout';
 const markup = name => readFileSync(new URL('../../apps/miniprogram/pages/' + name, import.meta.url), 'utf8');
 
@@ -26,6 +41,13 @@ async function mount() {
   let writeRejected = false;
   let recoverWrite;
   let holdDiscovery;
+  let holdAgreement;
+  let agreementReadFails = false;
+  let signatureTimesOut = false;
+  let expectedCaseVersion = 4;
+  let agreement = firstAgreement;
+  const agreementIncludes = [];
+  const agreementKeys = [];
   let pageDefinition;
   let componentDefinition;
   const wait = work => vi.waitFor(work);
@@ -39,7 +61,8 @@ async function mount() {
     login({ success }) { success({ code: 'synthetic-code' }); },
     getRandomValues({ success }) { success({ randomValues: new Uint8Array(16).fill(++key).buffer }); },
     request(options) {
-      const path = new URL(options.url).pathname;
+      const url = new URL(options.url);
+      const path = url.pathname;
       const bearer = options.header.Authorization;
       const body = options.data && JSON.parse(options.data);
       calls.push({ method: options.method, path, bearer, body });
@@ -57,6 +80,23 @@ async function mount() {
         reply = discoveryError ?? [200, { participationIds: listed ? ids : [] }];
       } else if (authenticated && path === recordPath) {
         reply = [200, record()];
+      } else if (authenticated && path === agreementPath) {
+        agreementIncludes.push(url.searchParams.get('include'));
+        reply = agreementReadFails ? [500, { code: 'INTERNAL_ERROR', message: 'synthetic read failure' }]
+          : agreement.status === 'ACTIVE'
+          ? [200, { activeVersion: { contract: agreement, execution: { status: 'EXECUTABLE' } }, openRevision: null, expectedCaseVersion: null }]
+          : [200, { activeVersion: null, openRevision: agreement, expectedCaseVersion }];
+      } else if (authenticated && path === confirmPath) {
+        agreementKeys.push(options.header['Idempotency-Key']);
+        if (signatureTimesOut) {
+          signatureTimesOut = false;
+          queueMicrotask(() => options.fail({ errMsg: 'request:fail timeout' }));
+          return { abort() {} };
+        }
+        agreement = { ...agreement, status: 'ACTIVE', childParticipationId: participationId, activatedAt: date,
+          childConfirmation: { kind: 'CHILD', accountId: account, personId: person, draftRevision: agreement.draftRevision,
+            confirmedAt: date, authorizationAction: 'PHONE_USE_CONTRACT_CONFIRM_SELF', participationId } };
+        reply = [200, agreement];
       } else if (authenticated && path === recordPath + '/withdraw') {
         if (recoverWrite) {
           reply = [500, { code: 'INTERNAL_ERROR', message: 'synthetic uncertain write' }];
@@ -76,6 +116,8 @@ async function mount() {
         : options.fail({ errMsg: 'unexpected synthetic route' });
       if (path === activePath && holdDiscovery) {
         holdDiscovery = resolve;
+      } else if (path === agreementPath && holdAgreement) {
+        holdAgreement = resolve;
       } else queueMicrotask(resolve);
       return { abort() {} };
     },
@@ -97,7 +139,13 @@ async function mount() {
     expect(page.data.childEntryVisible).toBe(true);
   };
   const finish = () => page.onUnload();
-  return { calls, page, component, stage, signIn, finish,
+  return { calls, page, component, stage, signIn, finish, agreementIncludes, agreementKeys,
+    failAgreementReads() { agreementReadFails = true; },
+    timeoutNextSignature() { signatureTimesOut = true; },
+    limitToRead() { expectedCaseVersion = null; },
+    holdAgreementRead() { holdAgreement = true; },
+    async waitUntilAgreementHeld() { await wait(() => expect(typeof holdAgreement).toBe('function')); },
+    releaseAgreementRead() { const release = holdAgreement; holdAgreement = undefined; release(); },
     changeHostEntry() { host.provideFamilyEntry({ kind: 'sign-in', apiOrigin: origin,
       approval: { ordinaryWechatLogin: 'APPROVED_ACCOUNT_CREATION_OR_REUSE' } }); },
     discover(idsToList) { ids = idsToList; },
@@ -130,7 +178,7 @@ it('uses ordinary sign-in again, permits an explicit withdrawal and then sees th
     await runtime.signIn('active');
     expect(calls.filter(call => call.path === activePath).at(-1).bearer).toBe('Bearer synthetic-child-2');
     expect(page.connectedContext).toBeUndefined();
-    expect(component.data).toEqual({ stage: 'active' });
+    expect(component.data.view).toMatchObject({ kind: 'state', state: 'ACTIVE' });
     expect(calls.some(call => call.path.startsWith('/api/v1/cases') || call.path.includes('families')
       || call.path.includes('participation-invites'))).toBe(false);
     component.chooseWithdrawal();
@@ -261,7 +309,7 @@ it('keeps a service conflict separate from a withdrawal receipt and shows only t
     runtime.discover([]);
     await runtime.signIn('empty');
     expect(calls.filter(call => call.path === activePath).at(-1).bearer).toBe('Bearer synthetic-child-2');
-    expect(component.data).toEqual({ stage: 'empty' });
+    expect(component.data).toEqual({ stage: 'empty', view: null });
   } finally { runtime.finish(); }
 });
 
@@ -277,5 +325,152 @@ it('rechecks the sole discovered ID at confirmation and writes nothing if it bec
     await runtime.stage('ambiguous');
     expect(writes(calls)).toHaveLength(0);
     expect(calls.filter(call => call.path === recordPath)).toHaveLength(1);
+  } finally { runtime.finish(); }
+});
+
+
+it('continues from ordinary child reentry to exact agreement read, explicit signature and readback', async () => {
+  const runtime = await mount();
+  const { component, calls, page } = runtime;
+  try {
+    const reentryTemplate = markup('participation/active-reentry.wxml');
+    expect(reentryTemplate).toContain('<import src="./index.wxml" />');
+    expect(reentryTemplate).toContain('is="phone-agreement"');
+    const invited = markup('participation/index.wxml');
+    expect(invited).toContain('name="phone-agreement"');
+    expect(invited).toContain('bindtap="openAgreement">查看与我有关的手机约定');
+    expect(invited).toContain('bindtap="submitAgreementSignature">我同意这些条款并签署');
+    await runtime.signIn('active');
+    await page.logOut();
+    await runtime.signIn('active');
+    expect(calls.some(call => call.path === agreementPath)).toBe(false);
+    component.openAgreement();
+    await vi.waitFor(() => expect(component.data.view).toMatchObject({
+      agreement: { open: { version: 1, revision: 2, terms: expect.arrayContaining([{ label: '手机使用细则', value: '用餐时把手机放在桌外。' }]) } },
+      canSignAgreement: true,
+    }));
+    expect(runtime.agreementIncludes).toEqual(['CHILD_CONFIRMATION_CONTEXT']);
+    component.chooseAgreementSignature();
+    expect(component.data.view.agreementStatus).toBe('confirm');
+    expect(calls.filter(call => call.path === confirmPath)).toEqual([]);
+    component.submitAgreementSignature();
+    await vi.waitFor(() => expect(component.data.view).toMatchObject({
+      agreement: { active: { version: 1, revision: 2, signature: 'active' } },
+    }));
+    expect(calls.filter(call => call.path === confirmPath)).toEqual([{
+      method: 'POST', path: confirmPath, bearer: 'Bearer synthetic-child-2',
+      body: { expectedCaseVersion: 4, expectedDraftRevision: 2 },
+    }]);
+    expect(runtime.agreementKeys).toEqual(['01'.repeat(16)]);
+    expect(calls.filter(call => call.path === agreementPath)).toHaveLength(3);
+    expect(component.data.view.canSignAgreement).toBeUndefined();
+    component.closeAgreement();
+    expect(component.data.view.agreement).toBeUndefined();
+    component.chooseWithdrawal();
+    expect(component.data.stage).toBe('confirm');
+  } finally { runtime.finish(); }
+});
+
+it('shows only readable terms when the child confirmation context is null, then clears on logout', async () => {
+  const runtime = await mount();
+  const { component, calls } = runtime;
+  try {
+    runtime.limitToRead();
+    await runtime.signIn('active');
+    component.openAgreement();
+    await vi.waitFor(() => expect(component.data.view).toMatchObject({ agreement: { open: { version: 1, revision: 2 } } }));
+    expect(component.data.view.canSignAgreement).toBeUndefined();
+    component.chooseAgreementSignature();
+    component.submitAgreementSignature();
+    expect(calls.filter(call => call.path === confirmPath)).toEqual([]);
+    await runtime.page.logOut();
+    expect(component.data).toEqual({ stage: 'loading', view: null });
+  } finally { runtime.finish(); }
+});
+
+it('drops a late agreement when re-discovery is ambiguous and rechecks unique scope before submitting', async () => {
+  const runtime = await mount();
+  const { component, calls } = runtime;
+  try {
+    await runtime.signIn('active');
+    runtime.holdAgreementRead();
+    component.openAgreement();
+    await runtime.waitUntilAgreementHeld();
+    runtime.discover([participationId, unrelatedId]);
+    runtime.releaseAgreementRead();
+    await runtime.stage('ambiguous');
+    expect(component.data.view).toBeNull();
+    runtime.discover([participationId]);
+    component.reload();
+    await runtime.stage('active');
+    component.openAgreement();
+    await vi.waitFor(() => expect(component.data.view.canSignAgreement).toBe(true));
+    component.chooseAgreementSignature();
+    runtime.revoke();
+    component.submitAgreementSignature();
+    await runtime.stage('empty');
+    expect(component.data.view).toBeNull();
+    expect(calls.filter(call => call.path === confirmPath)).toEqual([]);
+  } finally { runtime.finish(); }
+});
+
+it('retains the original signature key if a reentry reload is attempted while reconfirming an unresolved signature', async () => {
+  const runtime = await mount();
+  const { component, calls, agreementKeys } = runtime;
+  try {
+    await runtime.signIn('active');
+    component.openAgreement();
+    await vi.waitFor(() => expect(component.data.view.canSignAgreement).toBe(true));
+    component.chooseAgreementSignature();
+    runtime.timeoutNextSignature();
+    component.submitAgreementSignature();
+    await runtime.stage('agreement-recovery');
+    expect(component.data.view.pendingSignature).toBe(true);
+    component.closeAgreement();
+    expect(component.data.view.pendingSignature).toBe(true);
+
+    component.recheckAgreementSignature();
+    await vi.waitFor(() => expect(component.data.view.agreementStatus).toBe('retry-confirm'));
+    const beforeReload = calls.length;
+    component.reload();
+    expect(component.data.view.agreementStatus).toBe('retry-confirm');
+    expect(calls).toHaveLength(beforeReload);
+    expect(agreementKeys).toEqual(['01'.repeat(16)]);
+
+    component.submitAgreementSignature();
+    await vi.waitFor(() => expect(component.data.view.agreement?.active?.signature).toBe('active'));
+    expect(agreementKeys).toEqual(['01'.repeat(16), '01'.repeat(16)]);
+    const signatures = calls.filter(call => call.path === confirmPath);
+    expect(signatures).toHaveLength(2);
+    expect(signatures[0]).toEqual(signatures[1]);
+  } finally { runtime.finish(); }
+});
+
+it('returns to fresh participation and permits explicit withdrawal despite persistent agreement reads failing', async () => {
+  const runtime = await mount();
+  const { component, calls } = runtime;
+  try {
+    await runtime.signIn('active');
+    runtime.failAgreementReads();
+    component.openAgreement();
+    await runtime.stage('agreement-recovery');
+    expect(component.data.view.pendingSignature).toBe(false);
+    component.openAgreement();
+    await vi.waitFor(() => expect(calls.filter(call => call.path === agreementPath)).toHaveLength(2));
+    await runtime.stage('agreement-recovery');
+    expect(markup('participation/active-reentry.wxml')).toContain('allowReturnToParticipation: true');
+    expect(markup('participation/index.wxml')).toContain('bindtap="closeAgreement">返回我的参与');
+    const readsBeforeReturn = calls.filter(call => call.path === activePath).length;
+    component.closeAgreement();
+    await runtime.stage('active');
+    expect(calls.filter(call => call.path === activePath)).toHaveLength(readsBeforeReturn + 1);
+    expect(component.data.view.agreement).toBeUndefined();
+    expect(calls.filter(call => call.path === confirmPath)).toEqual([]);
+    expect(writes(calls)).toEqual([]);
+    component.chooseWithdrawal();
+    expect(component.data.stage).toBe('confirm');
+    component.confirmWithdrawal();
+    await runtime.stage('withdrawn');
+    expect(writes(calls)).toHaveLength(1);
   } finally { runtime.finish(); }
 });

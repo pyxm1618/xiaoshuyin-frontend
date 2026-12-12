@@ -1,3 +1,60 @@
+<template name="phone-agreement">
+  <block wx:if="{{view.state === 'ACTIVE'}}">
+    <button wx:if="{{!view.agreement}}" bindtap="openAgreement">查看与我有关的手机约定</button>
+    <view wx:elif="{{view.agreement.kind === 'loading'}}" class="participation-copy">
+      {{view.agreementStatus === 'submitting' ? '正在核对并提交你的签署。' : '正在查看你的手机约定。'}}
+    </view>
+    <block wx:elif="{{view.agreement.kind === 'unavailable'}}">
+      <view class="participation-copy">你现在无法查看与你有关的手机约定。</view>
+      <button bindtap="openAgreement">重新查看手机约定</button>
+      <button bindtap="closeAgreement">收起</button>
+    </block>
+    <block wx:else>
+      <block wx:if="{{view.agreement.active}}">
+        <view class="participation-title">生效约定 · 第 {{view.agreement.active.version}} 版（修订 {{view.agreement.active.revision}}）</view>
+        <view wx:if="{{view.agreement.active.signature === 'active'}}">你和对方已签署这一版。</view>
+        <view wx:if="{{view.agreement.active.executionBlocked}}" class="participation-copy">这份约定目前暂不能执行。</view>
+        <view wx:for="{{view.agreement.active.terms}}" wx:key="label" class="participation-copy">
+          <text>{{item.label}}：</text><text>{{item.value}}</text>
+        </view>
+      </block>
+      <block wx:if="{{view.agreement.open}}">
+        <view class="participation-title">{{view.agreement.open.pending ? '待签修订' : '草稿'}} · 第 {{view.agreement.open.version}} 版（修订 {{view.agreement.open.revision}}）</view>
+        <view class="participation-copy">这一版还没有生效。</view>
+        <view wx:for="{{view.agreement.open.terms}}" wx:key="label" class="participation-copy">
+          <text>{{item.label}}：</text><text>{{item.value}}</text>
+        </view>
+        <view wx:if="{{view.agreement.open.signature === 'waiting'}}">你已签署，仍需等待对方本人签署。</view>
+        <block wx:if="{{view.canSignAgreement}}">
+          <block wx:if="{{view.agreementStatus === 'confirm'}}">
+            <view>请核对上面这一版。签署只表示你本人的同意。</view>
+            <button bindtap="submitAgreementSignature">我同意这些条款并签署</button>
+            <button bindtap="cancelAgreementSignature">暂不签</button>
+          </block>
+          <block wx:elif="{{view.agreementStatus === 'retry-confirm'}}">
+            <view>当前没有查到你的签署记录。请核对这一版，再决定是否重试刚才的签署。</view>
+            <button bindtap="submitAgreementSignature">我同意这些条款并重试签署</button>
+            <button bindtap="cancelAgreementRetry">暂不重试</button>
+          </block>
+          <button wx:else bindtap="chooseAgreementSignature">签署这一版</button>
+        </block>
+      </block>
+      <button bindtap="openAgreement">重新查看手机约定</button>
+      <button bindtap="closeAgreement">收起</button>
+    </block>
+  </block>
+  <view wx:if="{{view.agreementStatus === 'changed'}}">案情或条款已变化。请重新核对当前版本，再决定是否签署。</view>
+  <view wx:elif="{{view.agreementStatus === 'rejected'}}">当前无法签署，可以查看仍可读的约定。</view>
+  <view wx:elif="{{view.agreementStatus === 'not-submitted'}}">本次签署未提交，可以重新核对后再试。</view>
+</template>
+
+<template name="phone-agreement-recovery">
+  <view class="participation-copy">{{view.pendingSignature ? '暂未核实本次签署。' : '暂时无法核对手机约定。'}}</view>
+  <button wx:if="{{view.pendingSignature}}" bindtap="recheckAgreementSignature">重新核对这次签署</button>
+  <button wx:else bindtap="openAgreement">重新查看手机约定</button>
+  <button wx:if="{{allowReturnToParticipation && !view.pendingSignature}}" bindtap="closeAgreement">返回我的参与</button>
+</template>
+
 <view class="participation" wx:if="{{view.kind !== 'hidden'}}">
   <block wx:if="{{view.notice && bindingView.kind !== 'unavailable'}}">
     <view class="participation-title">{{view.notice.title}}</view>
@@ -41,53 +98,7 @@
     <view wx:elif="{{view.state === 'WITHDRAWN'}}" class="participation-title">你已退出参与</view>
     <view wx:elif="{{view.state === 'EXPIRED'}}" class="participation-title">这次邀请已到期</view>
     <button wx:if="{{view.canOpenPrivateReply}}" bindtap="openPrivateReply">我的私下答复</button>
-    <block wx:if="{{view.state === 'ACTIVE'}}">
-      <button wx:if="{{!view.agreement}}" bindtap="openAgreement">查看与我有关的手机约定</button>
-      <view wx:elif="{{view.agreement.kind === 'loading'}}" class="participation-copy">
-        {{view.agreementStatus === 'submitting' ? '正在核对并提交你的签署。' : '正在查看你的手机约定。'}}
-      </view>
-      <block wx:elif="{{view.agreement.kind === 'unavailable'}}">
-        <view class="participation-copy">你现在无法查看与你有关的手机约定。</view>
-        <button bindtap="openAgreement">重新查看手机约定</button>
-        <button bindtap="closeAgreement">收起</button>
-      </block>
-      <block wx:else>
-        <block wx:if="{{view.agreement.active}}">
-          <view class="participation-title">生效约定 · 第 {{view.agreement.active.version}} 版（修订 {{view.agreement.active.revision}}）</view>
-          <view wx:if="{{view.agreement.active.signature === 'active'}}">你和对方已签署这一版。</view>
-          <view wx:if="{{view.agreement.active.executionBlocked}}" class="participation-copy">这份约定目前暂不能执行。</view>
-          <view wx:for="{{view.agreement.active.terms}}" wx:key="label" class="participation-copy">
-            <text>{{item.label}}：</text><text>{{item.value}}</text>
-          </view>
-        </block>
-        <block wx:if="{{view.agreement.open}}">
-          <view class="participation-title">{{view.agreement.open.pending ? '待签修订' : '草稿'}} · 第 {{view.agreement.open.version}} 版（修订 {{view.agreement.open.revision}}）</view>
-          <view class="participation-copy">这一版还没有生效。</view>
-          <view wx:for="{{view.agreement.open.terms}}" wx:key="label" class="participation-copy">
-            <text>{{item.label}}：</text><text>{{item.value}}</text>
-          </view>
-          <view wx:if="{{view.agreement.open.signature === 'waiting'}}">你已签署，仍需等待对方本人签署。</view>
-          <block wx:if="{{view.canSignAgreement}}">
-            <block wx:if="{{view.agreementStatus === 'confirm'}}">
-              <view>请核对上面这一版。签署只表示你本人的同意。</view>
-              <button bindtap="submitAgreementSignature">我同意这些条款并签署</button>
-              <button bindtap="cancelAgreementSignature">暂不签</button>
-            </block>
-            <block wx:elif="{{view.agreementStatus === 'retry-confirm'}}">
-              <view>当前没有查到你的签署记录。请核对这一版，再决定是否重试刚才的签署。</view>
-              <button bindtap="submitAgreementSignature">我同意这些条款并重试签署</button>
-              <button bindtap="cancelAgreementRetry">暂不重试</button>
-            </block>
-            <button wx:else bindtap="chooseAgreementSignature">签署这一版</button>
-          </block>
-        </block>
-        <button bindtap="openAgreement">重新查看手机约定</button>
-        <button bindtap="closeAgreement">收起</button>
-      </block>
-    </block>
-    <view wx:if="{{view.agreementStatus === 'changed'}}">案情或条款已变化。请重新核对当前版本，再决定是否签署。</view>
-    <view wx:elif="{{view.agreementStatus === 'rejected'}}">当前无法签署，可以查看仍可读的约定。</view>
-    <view wx:elif="{{view.agreementStatus === 'not-submitted'}}">本次签署未提交，可以重新核对后再试。</view>
+    <template is="phone-agreement" data="{{view: view}}" />
     <block wx:for="{{view.actions}}" wx:key="*this">
       <button wx:if="{{item === 'accept'}}" bindtap="accept">接受邀请</button>
       <button wx:elif="{{item === 'decline'}}" bindtap="decline">拒绝邀请</button>
@@ -115,9 +126,7 @@
     <button wx:if="{{view.reply.kind !== 'submitting'}}" bindtap="closePrivateReply">返回参与页</button>
   </block>
   <block wx:elif="{{view.kind === 'agreement-recovery'}}">
-    <view class="participation-copy">{{view.pendingSignature ? '暂未核实本次签署。' : '暂时无法核对手机约定。'}}</view>
-    <button wx:if="{{view.pendingSignature}}" bindtap="recheckAgreementSignature">重新核对这次签署</button>
-    <button wx:else bindtap="openAgreement">重新查看手机约定</button>
+    <template is="phone-agreement-recovery" data="{{view: view}}" />
   </block>
   <block wx:elif="{{view.kind === 'confirm'}}">
     <view class="participation-title">{{view.decision === 'accept' ? '确认接受这次邀请？' : view.decision === 'decline' ? '确认拒绝这次邀请？' : '确认退出这次参与？'}}</view>
