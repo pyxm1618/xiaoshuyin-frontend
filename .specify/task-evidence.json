@@ -1,15 +1,16 @@
 {
   "repository": "pyxm1618/xiaoshuyin-frontend",
-  "feature": "012-fe-phone-contract-execution",
-  "base": "9862a2fd94e0ea0d99ed43c7779726293c5e8ea2",
-  "binding": "ea2844bf56076cce2df9742e2fd61ad1fd9ca5bf0a86e71294eaf72ba8493659",
+  "feature": "010-fe-child-participation",
+  "base": "6d627c903dbd52aea8d3f34929084252d4112a94",
+  "binding": "7f4354730145a0509d6bd28de5efda455aa8f8b5f00289f2422bb4111c4dd52b",
   "tasks": {
-    "T105": {
-      "taskDigest": "519003f8ba8a97b42162eecb2d4c7fb3266571cdc4c50d4156b27f841f1e0755",
+    "T106": {
+      "taskDigest": "8709ebd8961234bc567ffab990e7670b542e510a9a24da23dd2ef008a2a853c7",
       "files": [
         "apps/miniprogram/pages/participation/active-reentry.ts",
         "apps/miniprogram/pages/participation/active-reentry.wxml",
         "apps/miniprogram/pages/participation/index.wxml",
+        "apps/miniprogram/pages/participation/private-reply.ts",
         "apps/miniprogram/pages/participation/screen.ts",
         "tests/family-entry/child-active-reentry.test.mjs"
       ]
