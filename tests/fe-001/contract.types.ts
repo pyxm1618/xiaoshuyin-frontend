@@ -219,6 +219,10 @@ async function releasedPlanViews(): Promise<void> {
   }
   // @ts-expect-error a follow-up read requires an explicit selector
   await transport.request(followups, 'get', { pathParams });
+  // @ts-expect-error exact Tasks does not allow an unknown query parameter
+  await transport.request(tasks, 'get', { pathParams, query: { planVersionId: 'plan-id', extra: 'x' } });
+  // @ts-expect-error current Tasks does not allow an unknown query parameter
+  await transport.request(tasks, 'get', { pathParams, query: { view: 'CURRENT_CAREGIVER_PLAN', extra: 'x' } });
   // @ts-expect-error plan history and current Tasks are mutually exclusive
   await transport.request(tasks, 'get', { pathParams, query: { planVersionId: 'plan-id', view: 'CURRENT_CAREGIVER_PLAN' } });
   // @ts-expect-error plan history and the Review return view are mutually exclusive

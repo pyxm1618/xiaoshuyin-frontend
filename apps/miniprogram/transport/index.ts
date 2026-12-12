@@ -127,7 +127,9 @@ type FollowupViewResult<View extends FollowupView> = Exclude<FollowupsResult, { 
   error: undefined;
 } & (View extends 'CURRENT_CONFIRMED_RETURN_REVIEW_ENTRY' ? { caseEtag?: string } : unknown);
 type TasksResult = TransportResult<typeof tasksPath, 'get'>;
-type TaskQuery = { planVersionId: string; view?: never } | { view: 'CURRENT_CAREGIVER_PLAN'; planVersionId?: never };
+type TaskHistoryQuery = { planVersionId: string; view?: never };
+type CurrentTaskQuery = { view: 'CURRENT_CAREGIVER_PLAN'; planVersionId?: never };
+type TaskQuery = TaskHistoryQuery | CurrentTaskQuery;
 type TaskOptions<Query extends TaskQuery> = RequestOptions<typeof tasksPath, 'get'> & { query: Query };
 type TaskResult<Query extends TaskQuery> = Exclude<TasksResult, { kind: 'data' }> | {
   kind: 'data'; status: 200; data: Query extends { view: 'CURRENT_CAREGIVER_PLAN' }
@@ -149,7 +151,8 @@ type MeIdentityOptions = RequestOptions<typeof mePath, 'get'> & { query?: { view
 export interface Transport {
   request(path: typeof followupsPath, method: 'get', options: FollowupHistoryOptions): Promise<FollowupHistoryResult>;
   request<View extends FollowupView>(path: typeof followupsPath, method: 'get', options: FollowupViewOptions<View>): Promise<FollowupViewResult<View>>;
-  request<Query extends TaskQuery>(path: typeof tasksPath, method: 'get', options: TaskOptions<Query>): Promise<TaskResult<Query>>;
+  request(path: typeof tasksPath, method: 'get', options: TaskOptions<TaskHistoryQuery>): Promise<TaskResult<TaskHistoryQuery>>;
+  request(path: typeof tasksPath, method: 'get', options: TaskOptions<CurrentTaskQuery>): Promise<TaskResult<CurrentTaskQuery>>;
   request(path: typeof mePath, method: 'get', options: MeReceiptsOptions): Promise<MeReceiptsResult>;
   request(path: typeof mePath, method: 'get', options?: MeIdentityOptions): Promise<MeIdentityResult>;
   request<Path extends keyof paths, Method extends OperationMethods<Path>>(
@@ -337,7 +340,8 @@ export function createTransport(config: TransportConfig): Transport {
 
   function request(path: typeof followupsPath, method: 'get', options: FollowupHistoryOptions): Promise<FollowupHistoryResult>;
   function request<View extends FollowupView>(path: typeof followupsPath, method: 'get', options: FollowupViewOptions<View>): Promise<FollowupViewResult<View>>;
-  function request<Query extends TaskQuery>(path: typeof tasksPath, method: 'get', options: TaskOptions<Query>): Promise<TaskResult<Query>>;
+  function request(path: typeof tasksPath, method: 'get', options: TaskOptions<TaskHistoryQuery>): Promise<TaskResult<TaskHistoryQuery>>;
+  function request(path: typeof tasksPath, method: 'get', options: TaskOptions<CurrentTaskQuery>): Promise<TaskResult<CurrentTaskQuery>>;
   function request(path: typeof mePath, method: 'get', options: MeReceiptsOptions): Promise<MeReceiptsResult>;
   function request(path: typeof mePath, method: 'get', options?: MeIdentityOptions): Promise<MeIdentityResult>;
   function request<Path extends keyof paths, Method extends OperationMethods<Path>>(
