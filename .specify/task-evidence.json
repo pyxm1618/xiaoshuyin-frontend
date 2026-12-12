@@ -1,7 +1,7 @@
 {
   "repository": "pyxm1618/xiaoshuyin-frontend",
   "feature": "010-fe-child-participation",
-  "base": "ab51ed32776aa378aeab9af46df30be66fc4cb34",
+  "base": "b3533cfb2cd2184f047d9142f963c6c5ecc4107a",
   "binding": "9ecf74f2b488a616e73f6e0188bf0de7a600633573ed5d2c25e2a914bb73e757",
   "tasks": {
     "T105": {
