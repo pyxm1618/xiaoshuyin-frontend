@@ -91,3 +91,11 @@ T105 以当前前端 Main `57446008089462d37746b95e794f12e628e22501` 锁定的�
 ## #425
 
 从本人当前已约回访定位到同案确切计划，先看获准的原整案复盘。仅在本人另行明确确认且提交前重读仍给同一预约、同一计划和当前 ETag 时发原 OPEN。已开则读实际记录；同版不可用时无开启动作；核实失败给重试机会，真实换约和失权按实际状态显示。后端裁定触发来源。 [正式规格](https://github.com/pyxm1618/xiaoshuyin/blob/f0b21072a33db21baa50d35cdd034a1c9d20dd04/specs/phase4-caregiver-action-plan/spec-confirmed-return-review-entry.md)
+
+## #436 本人补报观察后恢复原复盘
+
+沿原 CASE_OVERALL 的 GET/POST reviews。本人在 OPEN／REVIEW 内从准确原版已有本人任务和部分执行或完成反馈中选一项已约定观察，填写等待原因并明确确认。无可核对目标时按服务实际状态展示。重登后在同一当前案可读本人原等待、观察方式与报告状态。补报明确区分实际变化、没有变化、暂无法判断、未观察和未提交，有获准原文才显示。补报保留 WAITING；只有本人确认、准确恢复回执与读回一致时才回同一 v1。原 COMPLETE 仍需独立确认和一次结算，实际获准的补报可作本人依据。
+
+按同次服务 ETag、准确身份、当前案、方案与复盘核验。失权、Safety、非本流程 WAITING、错案错版与迟到响应不提供可写入口。旧任务和已取消预约保持服务事实。与 #425 已交付入口共存，进入已约回访仍须按原要求明确 OPEN；已恢复并核实当前复盘时结束消耗过的原预约定位。保留原本人暂停／恢复和已有三个结算动作。
+
+沿用正式后端 [#436](https://github.com/pyxm1618/xiaoshuyin/pull/436) 的 `ed7ab380d0c7c250c74fe91fa1daca3f93aceee8` 及同源生成合同。新增 `WAIT_FOR_OWN_OBSERVATION` 读投影和 `WAIT`、`REPORT_WAIT_OBSERVATION`、`RESUME_AFTER_INFORMATION` 三个显式命令分支。冻结需求和业务边界来自 [上游正式规格](https://github.com/pyxm1618/xiaoshuyin/blob/9a758172e8410adb732f85be07b1c95e7a8a848f/specs/phase4-caregiver-action-plan/spec-review-wait-for-own-observation.md) 与 [Audit 1](https://github.com/pyxm1618/xiaoshuyin/pull/429#issuecomment-7639560181)。

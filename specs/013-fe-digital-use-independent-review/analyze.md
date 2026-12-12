@@ -27,3 +27,9 @@
 Backend Main `f0b21072a33db21baa50d35cdd034a1c9d20dd04` / frontend contract candidate `7ced9e3bc5175d5982c56e7b955b3cb31b535a76`.
 
 沿用 e5858378ca69154de9e1be42e7d2c16592130313 正常开启、最后读取失败及重新两步确认的隔离证据。实际实施仅本组原复盘和测试，FE-007/014 按共同宿主及回访范围精确分区。
+
+## #436
+
+上游冻结规格 `9a758172e8410adb732f85be07b1c95e7a8a848f`，规格 blob `cf33b6b321e3c699acc47025aeb0a58497ac961f`。正式后端 Main `ed7ab380d0c7c250c74fe91fa1daca3f93aceee8` 已提供原 reviews 两个方法的新增分支。继承 [正式发布](https://github.com/pyxm1618/xiaoshuyin/pull/436) 和 [上游冻结规格](https://github.com/pyxm1618/xiaoshuyin/blob/9a758172e8410adb732f85be07b1c95e7a8a848f/specs/phase4-caregiver-action-plan/spec-review-wait-for-own-observation.md)；前端实现只消费真实投影、版本及回执。
+
+原隔离实现 `c2b38c23f0b1c1ba89767257d259e535d3a2fce8` 对其独立技术父 `3fcd8e6` 的十二条应用及测试路径继续继承。隔离夹具合同、传输层及派生索引由独立正式同步处理。五条新增精准归属，既有七条保持原归属。#85 触达相同宿主、复盘组件及测试，需合并重叠后只测实际接缝。正常首次使用工作包在本项范围外。正式实施差额独审绑定当时实际 Main 和候选。
