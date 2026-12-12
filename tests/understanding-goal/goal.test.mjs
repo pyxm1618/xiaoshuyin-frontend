@@ -169,7 +169,8 @@ describe('authorized current goal confirmation', () => {
     await panel.submitConfirmation();
     panel.reviewConfirmation();
     registration.pageLifetimes.hide.call(panel);
-    expect(panel.data).toEqual({ view: { kind: 'hidden' }, reviewing: false, notice: '', draft: null });
+    expect(panel.data).toEqual({ view: { kind: 'hidden' }, reviewing: false, notice: '', draft: null,
+      baseline: { content: '', status: 'editing' }, firstSavePending: false, working: false });
     await panel.submitConfirmation();
     expect(requests.map(request => request.method)).toEqual(['GET']);
 

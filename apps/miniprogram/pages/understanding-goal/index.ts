@@ -4,6 +4,8 @@ import { createRequestOwner } from '../../transport/lifecycle';
 import type { CaseLocator, PresentedUnderstanding } from '../family-entry/journey';
 import type { DraftFields, GoalView, UnderstandingGoalContext } from './goal';
 import { confirmDisplayedGoal, readUnderstandingGoal, saveRevisedGoal } from './goal';
+import { firstDraftFieldsValid, recordGoalBaseline, saveFirstGoal } from './first-goal';
+import type { BaselineReceipt, BaselineSubmission, FirstSaveSubmission } from './first-goal';
 
 type Panel = { kind: 'hidden' | 'ready' | 'loading' | 'submitting' | 'formulation-only' } | GoalView;
 type FormulationPanel = {
@@ -19,6 +21,9 @@ type Binding = {
   snapshot?: Snapshot;
   reviewing?: boolean;
   submitting?: boolean;
+  baseline?: BaselineReceipt;
+  pendingBaseline?: BaselineSubmission;
+  pendingFirstSave?: FirstSaveSubmission;
 };
 const bindings = new WeakMap<object, Binding>();
 
@@ -32,6 +37,8 @@ const draftFields = [
 ] as const;
 type DraftInput = { key: keyof DraftFields; label: string; value: string; locked: boolean };
 type DraftPanel = { stage: 'editing' | 'considering' | 'deferred'; revision: boolean; fields: DraftInput[] };
+type BaselineView = { content: string; status: 'editing' | 'recording' | 'recorded' | 'unknown'; recordedAt?: string };
+const emptyBaseline: BaselineView = { content: '', status: 'editing' };
 
 function collectDraft(fields: DraftInput[]): DraftFields | undefined {
   if (fields.some(field => !field.value.trim())) return undefined;
@@ -59,7 +66,8 @@ function createConfirmationKey(): Promise<string | undefined> {
 }
 
 Component({
-  data: { view: { kind: 'hidden' } as Panel, reviewing: false, notice: '', draft: null as DraftPanel | null },
+  data: { view: { kind: 'hidden' } as Panel, reviewing: false, notice: '', draft: null as DraftPanel | null,
+    baseline: emptyBaseline, firstSavePending: false, working: false },
   methods: {
     configure(transport: Transport, context: UnderstandingGoalContext, locator: CaseLocator): void {
       this.clear();
@@ -87,7 +95,11 @@ Component({
       binding.owner = owner;
       delete binding.snapshot;
       binding.reviewing = false;
-      this.setData({ view: { kind: 'loading' }, reviewing: false, notice: '', draft: null });
+      delete binding.baseline;
+      delete binding.pendingBaseline;
+      delete binding.pendingFirstSave;
+      this.setData({ view: { kind: 'loading' }, reviewing: false, notice: '', draft: null,
+        baseline: emptyBaseline, firstSavePending: false });
       const snapshot = await readUnderstandingGoal(binding.transport, binding.context, binding.locator, owner.signal, true);
       if (!owner.active) return;
       binding.snapshot = snapshot;
@@ -96,7 +108,7 @@ Component({
     openDraft(): void {
       const binding = bindings.get(this);
       const offer = binding?.snapshot?.draft;
-      if (!offer || binding?.submitting) return;
+      if (!offer || binding?.submitting || binding?.pendingFirstSave) return;
       const pending = this.data.draft;
       const revision = offer.kind === 'revision';
       const fields = draftFields.map(({ key, label }, index) => {
@@ -111,7 +123,7 @@ Component({
       const { draft } = this.data;
       const value: unknown = event.detail?.value;
       const index: unknown = event.currentTarget.dataset.index;
-      if (draft?.stage !== 'editing' || typeof value !== 'string' || typeof index !== 'number'
+      if (bindings.get(this)?.submitting || draft?.stage !== 'editing' || typeof value !== 'string' || typeof index !== 'number'
         || !draft.fields[index] || draft.fields[index].locked) return;
       this.setData({ draft: { ...draft, fields: draft.fields.map((field, position) => position === index ? { ...field, value } : field) },
         notice: '' });
@@ -119,17 +131,116 @@ Component({
     considerDraft(): void {
       const { draft } = this.data;
       if (draft?.stage !== 'editing') return;
-      if (!collectDraft(draft.fields)) {
+      const fields = collectDraft(draft.fields);
+      if (!fields) {
         this.setData({ notice: '请先填写目标草案中的每一项。' });
+        return;
+      }
+      if (!draft.revision && !firstDraftFieldsValid(fields)) {
+        this.setData({ notice: '请缩短过长的填写项。希望的变化及观察方式各最多 4000 字符，其他各项最多 2000 字符。' });
         return;
       }
       this.setData({ draft: { ...draft, stage: 'considering' }, notice: '' });
     },
     deferDraft(): void {
       const { draft } = this.data;
-      if (draft) this.setData({ draft: { ...draft, stage: 'deferred' }, notice: '' });
+      const binding = bindings.get(this);
+      if (draft && !binding?.submitting && !binding?.pendingFirstSave) {
+        this.setData({ draft: { ...draft, stage: 'deferred' }, notice: '' });
+      }
     },
-    discardDraft(): void { this.setData({ draft: null, notice: '' }); },
+    discardDraft(): void {
+      const binding = bindings.get(this);
+      if (!binding || binding.submitting || binding.pendingBaseline || binding.pendingFirstSave) return;
+      const recorded = Boolean(binding.baseline);
+      delete binding.baseline;
+      this.setData({ draft: null, baseline: emptyBaseline,
+        notice: recorded ? '目标草稿已放弃。你先前描述的情况已记录在原问题下。' : '' });
+    },
+    updateBaseline(event: WechatMiniprogram.CustomEvent): void {
+      const value: unknown = event.detail?.value;
+      if (!bindings.get(this)?.submitting && this.data.baseline.status === 'editing' && typeof value === 'string') {
+        this.setData({ baseline: { content: value, status: 'editing' }, notice: '' });
+      }
+    },
+    async submitBaseline(): Promise<void> {
+      const binding = bindings.get(this);
+      const offer = binding?.snapshot?.draft;
+      const content = this.data.baseline.content.trim();
+      if (!binding || binding.submitting || binding.baseline || offer?.kind !== 'new'
+        || !offer.saveOffered || !content || content.length > 8000 || this.data.draft?.stage !== 'considering') return;
+      binding.submitting = true;
+      binding.owner?.cancel();
+      const owner = createRequestOwner();
+      binding.owner = owner;
+      this.setData({ baseline: { content, status: 'recording' }, working: true, notice: '' });
+
+      const key = binding.pendingBaseline?.key ?? await createConfirmationKey();
+      if (!owner.active) return;
+      if (!key) {
+        binding.submitting = false;
+        this.setData({ baseline: { content, status: 'editing' }, working: false, notice: '暂时无法记录，请稍后再试。' });
+        return;
+      }
+      const submission = binding.pendingBaseline ?? { basis: offer, content, key };
+      const outcome = await recordGoalBaseline(binding.transport, binding.context, binding.locator, submission, owner.signal);
+      if (!owner.active) return;
+      binding.submitting = false;
+      if (outcome.kind === 'recorded') {
+        binding.baseline = outcome.receipt;
+        delete binding.pendingBaseline;
+        this.setData({ baseline: { content: outcome.receipt.content, status: 'recorded', recordedAt: outcome.receipt.recordedAt },
+          working: false, notice: '已记录你描述的当前情况。目标还没有保存。' });
+        return;
+      }
+      if (outcome.kind === 'denied') {
+        this.clear();
+        this.setData({ view: { kind: 'unavailable' }, notice: '暂时无法查看或记录这份情况。' });
+        return;
+      }
+      if (outcome.kind === 'unknown' || binding.pendingBaseline) {
+        binding.pendingBaseline = submission;
+        this.setData({ baseline: { content: submission.content, status: 'unknown' }, working: false,
+          notice: outcome.kind === 'changed' ? '当前问题或依据已变化，仍无法核实原记录。'
+            : '暂时无法核实是否记录。重试会核对同一次提交。' });
+        return;
+      }
+      this.setData({ baseline: { content, status: 'editing' }, working: false,
+        notice: '当前问题或依据已变化。请重新查看进展。' });
+    },
+    async submitFirstGoal(): Promise<void> {
+      const binding = bindings.get(this);
+      const { draft } = this.data;
+      if (!binding?.baseline || binding.submitting || draft?.stage !== 'considering') return;
+      const fields = collectDraft(draft.fields);
+      if (!fields) return;
+      binding.submitting = true;
+      binding.owner?.cancel();
+      const owner = createRequestOwner();
+      binding.owner = owner;
+      this.setData({ working: true, notice: '' });
+      const key = binding.pendingFirstSave?.key ?? await createConfirmationKey();
+      if (!owner.active) return;
+      if (!key) {
+        binding.submitting = false;
+        this.setData({ working: false, notice: '暂时无法保存，请稍后再试。' });
+        return;
+      }
+      const submission = binding.pendingFirstSave ?? { baseline: binding.baseline, fields, key };
+      const outcome = await saveFirstGoal(binding.transport, binding.context, binding.locator, submission, owner.signal);
+      if (!owner.active) return;
+      binding.submitting = false;
+      if (outcome.retry) {
+        binding.pendingFirstSave = outcome.retry;
+        this.setData({ firstSavePending: true, working: false, notice: outcome.notice });
+        return;
+      }
+      binding.snapshot = outcome.snapshot;
+      delete binding.pendingFirstSave;
+      delete binding.baseline;
+      this.setData({ view: outcome.snapshot.view, draft: null, baseline: emptyBaseline,
+        firstSavePending: false, working: false, notice: outcome.notice });
+    },
     async saveDraftRevision(): Promise<void> {
       const binding = bindings.get(this);
       const previous = binding?.snapshot;
@@ -201,7 +312,8 @@ Component({
       this.formulationPanel()?.clear();
       bindings.get(this)?.owner?.cancel();
       bindings.delete(this);
-      this.setData({ view: { kind: 'hidden' }, reviewing: false, notice: '', draft: null });
+      this.setData({ view: { kind: 'hidden' }, reviewing: false, notice: '', draft: null, baseline: emptyBaseline,
+        firstSavePending: false, working: false });
     },
   },
   lifetimes: { detached(): void { this.clear(); } },
