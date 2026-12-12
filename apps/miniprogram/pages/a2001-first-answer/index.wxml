@@ -31,6 +31,9 @@
     <view role="status">暂时无法核实是否收到申请。</view>
     <button bindtap="submitDeletion">重试核对这份申请</button>
   </block>
-  <view wx:if="{{view.deletion === 'received'}}" role="status">已收到删除申请，待核对范围。删除结果以办理进度为准。</view>
+  <block wx:if="{{view.deletion === 'received'}}">
+    <view role="status">已收到删除申请，待核对范围。删除结果以办理进度为准。</view>
+    <view>受理时间（UTC）{{view.submittedAt}}</view>
+  </block>
   <view wx:if="{{view.deletion === 'unavailable'}}" role="status">当前无法提交这条回答的删除申请。</view>
 </block>

@@ -17,12 +17,9 @@ type Prompt = {
 type Attempt = { content: string; challenge: string; key: string };
 type OwnAnswer = { caseId: string; messageId: string };
 type DeletionStatus = 'available' | 'confirm' | 'submitting' | 'unknown' | 'received' | 'unavailable';
-export type RequestAnswerDeletion = (answer: OwnAnswer, key: string, signal: TransportSignal) => Promise<
-  'received' | 'unknown' | 'unavailable'
->;
 export type AnswerView =
   | { kind: 'hidden' | 'loading' | 'blocked' }
-  | { kind: 'recorded'; deletion?: DeletionStatus }
+  | { kind: 'recorded'; deletion?: DeletionStatus; submittedAt?: string }
   | { kind: 'answer'; body: string; question: string; option: string; draft: string; review: boolean;
       status: 'ready' | 'submitting' | 'unconfirmed' | 'retry-key' | 'unavailable' };
 
@@ -32,7 +29,6 @@ export function createFirstAnswerScreen(
   locator: CaseLocator,
   render: (view: AnswerView) => void,
   createKey: () => Promise<string | undefined>,
-  requestDeletion?: RequestAnswerDeletion,
 ) {
   const journey = createJourney(transport);
   let owner: RequestOwner | undefined;
@@ -106,9 +102,9 @@ export function createFirstAnswerScreen(
     render({ kind: next });
   }
 
-  function showDeletion(status: DeletionStatus): void {
+  function showDeletion(status: DeletionStatus, submittedAt?: string): void {
     deletion = status;
-    render({ kind: 'recorded', deletion: status });
+    render({ kind: 'recorded', deletion: status, ...(submittedAt ? { submittedAt } : {}) });
   }
 
   function chooseDeletion(): void {
@@ -122,7 +118,7 @@ export function createFirstAnswerScreen(
   async function submitDeletion(): Promise<void> {
     const request = owner;
     const answer = recorded;
-    if (!request?.active || !answer || !requestDeletion || (deletion !== 'confirm' && deletion !== 'unknown')) return;
+    if (!request?.active || !answer || (deletion !== 'confirm' && deletion !== 'unknown')) return;
     showDeletion('submitting');
     const current = await journey.readAuthorisedCurrent(context, request.signal);
     if (!request.active) return;
@@ -141,13 +137,25 @@ export function createFirstAnswerScreen(
       return;
     }
     deletionKey = key;
-    const outcome = await requestDeletion(answer, key, request.signal);
+    const result = await transport.request('/api/v1/data-requests', 'post', {
+      bearerToken: context.bearerToken, signal: request.signal,
+      header: { 'Idempotency-Key': key },
+      body: { type: 'DELETE', scope: { kind: 'OWN_DIALOGUE_MESSAGE', ...answer } },
+    });
     if (!request.active) return;
-    if (outcome === 'received' || outcome === 'unavailable') {
+    if (result.kind === 'data' && (result.status === 200 || result.status === 201)) {
       recorded = undefined;
       deletionKey = undefined;
+      showDeletion('received', result.data.submittedAt);
+    } else if (result.kind === 'http' && result.status === 401) {
+      clear();
+    } else if (result.kind === 'http' && [403, 404, 409, 422].includes(result.status)) {
+      recorded = undefined;
+      deletionKey = undefined;
+      showDeletion('unavailable');
+    } else {
+      showDeletion('unknown');
     }
-    showDeletion(outcome);
   }
 
   async function open(): Promise<void> {
@@ -218,7 +226,7 @@ export function createFirstAnswerScreen(
     writing = false;
     if (result.kind === 'data' && result.status === 201 && 'persisted' in result.data && result.data.persisted) {
       const messageId = result.data.message_id;
-      if (requestDeletion && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(messageId)) {
+      if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(messageId)) {
         resetAnswer();
         recorded = { caseId: locator.caseId, messageId };
         showDeletion('available');
