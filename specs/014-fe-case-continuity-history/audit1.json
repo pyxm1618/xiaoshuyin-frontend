@@ -2,22 +2,23 @@
   "feature": "014-fe-case-continuity-history",
   "role": "Plan AI 2",
   "decision": "PASS",
-  "checkedAt": "2026-12-11T02:37:39.656Z",
-  "frontendBase": "362a42de4eda2fc16d920c867b27ad75c0332f04",
-  "planningHead": "0139fd47af5511645052f95a09609ba789c2d88e",
-  "backendMain": "c0fbcd822a740cdd55e3f17531be8b3d8588f6f8",
-  "contractSource": "af60173aefcf3540dc4f3cf3181c141ac80b74c9",
-  "evidence": "2026-12-11，独立 Plan AI 2（Codex /root/remaining_front）复核 Plan AI 1 /root/sync_plan_review 的冻结 0139fd47af5511645052f95a09609ba789c2d88e（tree 0719eba81728613e0ff501e7fcf37d21a210d501），共同技术父 362a42de4eda2fc16d920c867b27ad75c0332f04。Authority、现有共享宿主及已审核旧条目按原范围。七组 prerequisites 与认证远端 Spec Governance 通过。当前后端 main 的生成件与已发布 #414 同源；JSON 799f8bf9a63a3556fc2cc3bcf08d76845afb344b、类型 f35813e7a50fc61d78254dec87754a625f2f36c1。共同父新增 41 条精确归属，其中矩阵缺 17 生产和 9 原根测试，另 15 条来自三份旧规格；与 FE002–004 的 51 条无重复，77 条矩阵差额全部有去向。七组共十项真实增量，已核旧任务行。另按 53d76f2 原件核十套定向测试字节并实跑 120/120，证据为合成请求与原生组件。共同父已有未登记的 fixtures.mjs 由普通入口组完成正式准入，整体 verify-all 依组合实施候选重新运行。 核原历史任务与 #411 T103 精确文本，沿用原独审与测试。T104 的 reader 7 项与 T105 的 closure 7 项已在稳定原件复跑。主案同名歧义、Safety、版变及零写条件沿真实实现；提醒发送及 #414 起评分别依各自合同。 2026-12-11，独立 Plan AI 2（Codex /root/plan_audit）定向预审 1793c70522f03be47cffe5cb1ee6f506c57f0ed0 对 8451e1968e61c9ccad0a9557961282eea1c5f337。核对后端合入 9c467d68、正式 Main 0936da22 以及原隔离合同 d43a51a，随访 Path Item、global security 与五项传递 schema 一致。复核 T106、原 T104 和六条现有实现路径，仅两条家长入口扩展共同归属。适用性须在受控同步合入后绑定实际 Main。 独立 Plan AI 2（reentry_a1）通过 FE-014 T107，U17 保留旧约期可见性及 091 不提供开启入口，五条实施路径。发布前复核冻结提交 2b0481d0cae337bf3ca638b7bc9d2f253b9523f9、tree 9098c4a553631f1d1417bb9881624528f1998582、直接父 9862a2fd94e0ea0d99ed43c7779726293c5e8ea2。三组共 12 条互不重叠路径及 17 项正式操作；三条 Specification Kit prerequisites 独立通过。正式后端 f0b21072a33db21baa50d35cdd034a1c9d20dd04 的 9 份 Authority 和 2 份生成合同原件已核对。",
+  "checkedAt": "2026-12-12T11:12:24.377Z",
+  "frontendBase": "2caa04d4262830c815c658678a7051c886c1352a",
+  "planningHead": "c158aeabbe365f016d4f4737acf9a6589562e288",
+  "planningTree": "26e149ab172190a0e86eb1562545289e90dc039d",
+  "backendMain": "9cd65106f125e95b081b9b862bfda322554d9b25",
+  "contractSource": "9cd65106f125e95b081b9b862bfda322554d9b25",
+  "evidence": "2026-12-11，独立 Plan AI 2（Codex /root/remaining_front）复核 Plan AI 1 /root/sync_plan_review 的冻结 0139fd47af5511645052f95a09609ba789c2d88e（tree 0719eba81728613e0ff501e7fcf37d21a210d501），共同技术父 362a42de4eda2fc16d920c867b27ad75c0332f04。Authority、现有共享宿主及已审核旧条目按原范围。七组 prerequisites 与认证远端 Spec Governance 通过。当前后端 main 的生成件与已发布 #414 同源；JSON 799f8bf9a63a3556fc2cc3bcf08d76845afb344b、类型 f35813e7a50fc61d78254dec87754a625f2f36c1。共同父新增 41 条精确归属，其中矩阵缺 17 生产和 9 原根测试，另 15 条来自三份旧规格；与 FE002–004 的 51 条无重复，77 条矩阵差额全部有去向。七组共十项真实增量，已核旧任务行。另按 53d76f2 原件核十套定向测试字节并实跑 120/120，证据为合成请求与原生组件。共同父已有未登记的 fixtures.mjs 由普通入口组完成正式准入，整体 verify-all 依组合实施候选重新运行。 核原历史任务与 #411 T103 精确文本，沿用原独审与测试。T104 的 reader 7 项与 T105 的 closure 7 项已在稳定原件复跑。主案同名歧义、Safety、版变及零写条件沿真实实现；提醒发送及 #414 起评分别依各自合同。 2026-12-11，独立 Plan AI 2（Codex /root/plan_audit）定向预审 1793c70522f03be47cffe5cb1ee6f506c57f0ed0 对 8451e1968e61c9ccad0a9557961282eea1c5f337。核对后端合入 9c467d68、正式 Main 0936da22 以及原隔离合同 d43a51a，随访 Path Item、global security 与五项传递 schema 一致。复核 T106、原 T104 和六条现有实现路径，仅两条家长入口扩展共同归属。适用性须在受控同步合入后绑定实际 Main。 独立 Plan AI 2（reentry_a1）通过 FE-014 T107，U17 保留旧约期可见性及 091 不提供开启入口，五条实施路径。发布前复核冻结提交 2b0481d0cae337bf3ca638b7bc9d2f253b9523f9、tree 9098c4a553631f1d1417bb9881624528f1998582、直接父 9862a2fd94e0ea0d99ed43c7779726293c5e8ea2。三组共 12 条互不重叠路径及 17 项正式操作；三条 Specification Kit prerequisites 独立通过。正式后端 f0b21072a33db21baa50d35cdd034a1c9d20dd04 的 9 份 Authority 和 2 份生成合同原件已核对。 2026-12-12 独立 Plan AI 2（Codex /root/audit1_t108）差额 Audit 1 通过 FE-014 T108，输入及树见本回执。基线为 #93 合并后的实际 Main，正式 Main CI 48966925919 成功，已与 #93 审定头比对文件树无差异。核后端 #435 正式 Main 和通过的 CI 48962013928、#431 生效规划及冻结规格 blob b4063701a56b73bad7bda4f60050f3ffcc745108。前端正式生成 JSON blob 3a538753cc57ff97ad1a8bd80a2cae8c5712147a、d.ts blob acd8ec5cd2efaf5a1fc2163c90db488ce222638d，按清单双重验证。新增 GET closure，200/401/404/500，原关闭 POST 逐项一致。七条既有候选 4ac3885573db00223a8b0932188a1234bc45b7fb 的产品及测试路径均受当前冻结范围和所有权覆盖，仅新增两个精确所有权。历史及家长回访两既有组取并集，共 19 路径、11 operations，T105 单组及全部原任务行保留。实际 Main 仅 family-entry/index.ts 与既有实现路径交叉，七路径原补丁在该基线应用预检成功。独立执行 Spec Kit prerequisites、本地及认证远端 Spec Governance 通过（17 slices）。原 withdrawal-entry-4ac3885.json、.log 确认两次普通登录后读回原 UTC 毫秒、读失败重试、换案晚到拒收、401 清屏及零业务写，照原合成范围继承。该回签限规划，实施接入、触点共同所有者复核、正式 CI、独立 Audit 2 及目标环境验收依各自受控阶段。",
   "artifacts": {
-    "spec.md": "c6f20bc93c5257c24badbc4034ebb9e5afbf99bd6148d5b8817d0ee69f8863e6",
-    "plan.md": "de87f8f3901f6f00a372ceabfd6e94e695e51e8ee03bba36188c80b7d4526e01",
-    "checklist.md": "000b4caeae714c9a30fdb85b3c0a6b55f1a6034bdf0dcf4a276eb6acce0c1d00",
-    "tasks.md": "3f9825469bf91b087a9fa79f03653db46191aeba6cc102b591abaf28514c60df",
-    "analyze.md": "1559fbbf8817dbfaf86dbb60f17a97fe9e6fbae42d4a77c1ba17f5c2947bda2f"
+    "spec.md": "1f208f18652aa9e913e21f3f01612e7d4f0ab505ecc8c7e276c6029c52d43f83",
+    "plan.md": "98505aebcae2a93fb521d7d9f3acc93745263cd4ffb2feef824e80bd97c8f464",
+    "checklist.md": "9abdfed4880e5276f9d24e9ea6888835d2fd53cd82c07b6cb7c42f3cb26a65ee",
+    "tasks.md": "7d78f3b94df0ee12ce2f658e3587f5e073949675e409e39525e663dc3f778715",
+    "analyze.md": "9c99ac31bb1df4a460008ec25da4d208584d9c1a5b5e3b4faafa3fe1ad74dc99"
   },
   "semanticAssessment": {
     "businessSemantics": "CHANGED",
-    "rationale": "U16/U17/U20 保留获准历史及另开一轮的原权限。现增量为已安排自行回访的读与到期返回，以及普通成人家长明确结束可辨的同案 OPEN 主案。回访绑定实际准确版；关案的 If-Match、原请求归因与历史读回保持可核。 T106 沿 U17／V1-C15 与 §28.11，本人显式读取获准当前案的最小回访事实，准确时间、取消及无法核实均由正式服务提供。最小结果不推导计划链接。 FE-014 T107，U17 保留旧约期可见性及 091 不提供开启入口，五条实施路径；本人操作资格由服务判定。",
-    "evidence": "核原历史任务与 #411 T103 精确文本，沿用原独审与测试。T104 的 reader 7 项与 T105 的 closure 7 项已在稳定原件复跑。主案同名歧义、Safety、版变及零写条件沿真实实现；提醒发送及 #414 起评分别依各自合同。 独立核对已发布 CURRENT_CONFIRMED_RETURN 的认证、Case 范围与响应闭包，保留旧版精确 Plan 读。 使用 #425 正式查询及同次响应。校验可披露 Plan ID、当前状态和同次 ETag，区分未知、受阻及错误，冲突后重读。旧窄查询沿现有契约。"
+    "rationale": "U16/U17/U20 保留获准历史及另开一轮的原权限。现增量为已安排自行回访的读与到期返回，以及普通成人家长明确结束可辨的同案 OPEN 主案。回访绑定实际准确版；关案的 If-Match、原请求归因与历史读回保持可核。 T106 沿 U17／V1-C15 与 §28.11，本人显式读取获准当前案的最小回访事实，准确时间、取消及无法核实均由正式服务提供。最小结果不推导计划链接。 FE-014 T107，U17 保留旧约期可见性及 091 不提供开启入口，五条实施路径；本人操作资格由服务判定。 T108 属 U16 与 V1 技术设计 Phase 5 的本人可观察历史语义增量；普通成人在重新登录后主动选择获准原关闭案，只按当前授权核本人原退出决定及服务保存的 UTC 毫秒时间。",
+    "evidence": "核原历史任务与 #411 T103 精确文本，沿用原独审与测试。T104 的 reader 7 项与 T105 的 closure 7 项已在稳定原件复跑。主案同名歧义、Safety、版变及零写条件沿真实实现；提醒发送及 #414 起评分别依各自合同。 独立核对已发布 CURRENT_CONFIRMED_RETURN 的认证、Case 范围与响应闭包，保留旧版精确 Plan 读。 使用 #425 正式查询及同次响应。校验可披露 Plan ID、当前状态和同次 ETag，区分未知、受阻及错误，冲突后重读。旧窄查询沿现有契约。 #435 新 GET 仅叠加官方严格三字段投影。404 隐去本人退出而保留经独立授权的普通原案详情，401 清除会话与旧内容，故障可重读，换案或换主体拒收晚到结果。原退出、历史回读、新一轮及 Outcome 各按原独立事实，历史核对零写。"
   }
 }

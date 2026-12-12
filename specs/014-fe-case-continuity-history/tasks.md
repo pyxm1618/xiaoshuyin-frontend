@@ -10,3 +10,5 @@
 本冻结范围的任务按各自实现候选及当前有效证据登记。
 
 - [x] T107 从本人已约回访核同版预约与复盘定位，验 091 旧占位、取消、失权、换版、同版不可用、失败重读和零写。 [REQ:U17] [VERIFY:test:tests/plan-followups/reader.test.mjs]
+
+- [ ] T108 普通成人重新登录，明确选择获准原已结束案，按需读取本人 USER_WITHDREW 和原毫秒时间。验 404 保留详情、401 清会话、故障重试、晚到错案拒收和零写。 [REQ:U16] [VERIFY:test:tests/case-history/withdrawal.test.mjs]
