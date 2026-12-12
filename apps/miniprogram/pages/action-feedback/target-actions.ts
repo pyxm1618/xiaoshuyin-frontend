@@ -5,12 +5,13 @@ import type { AuthorisedReadContext, CaseLocator } from '../family-entry/journey
 import { adjustOptions, buildAllianceReport, reportFields, savedFields, stateOptions } from './alliance-report';
 import type { AllianceReport } from './alliance-report';
 import { createKey } from './command-key';
-import { isTargetCode, readTargetStep, submitTargetStep } from './target-step';
+import { isTargetCode, isTargetJournalFull, readTargetStep, submitTargetStep } from './target-step';
 import type { AllianceReviewTarget } from '../family-review/reader';
-import type { TargetStep } from './target-step';
+import type { TargetStep, TargetStepReceipt } from './target-step';
 
 type View = TargetStep | { kind: 'hidden' | 'loading' | 'retry' | 'changed' };
-type Intent = { view: Extract<TargetStep, { kind: 'step' }>; key: string; answer: string | AllianceReport; replay?: true; committed?: { nodeRevision: number; targetRevision: number } };
+type Intent = { view: Extract<TargetStep, { kind: 'step' }>; key: string; answer: string | AllianceReport;
+  replay?: true; committed?: TargetStepReceipt };
 type Binding = { transport: Transport; context: AuthorisedReadContext; locator: CaseLocator;
   owner?: RequestOwner; busy?: boolean; intent?: Intent };
 const bindings = new WeakMap<object, Binding>();
@@ -62,7 +63,9 @@ Component({
         this.setData({ view, text: '', message, ...emptyForm });
         return;
       }
-      this.setData({ view, text: view.currentText ?? '', message, states: {}, adjustIndex: 0,
+      const journalLimitMessage = isTargetJournalFull(view) ? '这份日志已保存 64 条记录，暂不能再添加。' : '';
+      this.setData({ view, text: view.currentText ?? '', message: [message, journalLimitMessage].filter(Boolean).join(' '),
+        states: {}, adjustIndex: 0,
         fields: reportFields(view.code, view.stage),
         previousFields: savedFields(view.code, view.stage, view.stage === 'feasibility' ? view.feasibility : view.progress),
       });

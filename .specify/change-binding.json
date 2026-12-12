@@ -1,15 +1,10 @@
 {
   "repository": "pyxm1618/xiaoshuyin-frontend",
-  "feature": "004-fe-assessment-triage",
+  "feature": "009-fe-family-alliance-action",
   "kind": "implementation",
   "files": {
-    "apps/miniprogram/pages/family-entry/entry-screen.ts": "e068c90e669516e8912905ce5848885acadaeee9bf2cf46de288f2852f1f15da",
-    "apps/miniprogram/pages/family-entry/index.ts": "6fed3c8809cb45a422a534f4d85579ac16b3eab314001510af20adfd99bbc659",
-    "apps/miniprogram/pages/family-entry/index.wxml": "dce7a6992defc8e22682872481578be0154d449e9a6cce0ee48035db135461e3",
-    "apps/miniprogram/pages/family-entry/journey.ts": "bb87dc4efcd2a3be19655b02b829a27ed1570a0ca89e3ee589fdb84cbb1d0d0e",
-    "apps/miniprogram/pages/understanding-goal/formulation-panel.ts": "9d26b1a29a558e9be8562eca170aa36bdc501ebdfe315bcf4c7df2e1aa200038",
-    "apps/miniprogram/pages/understanding-goal/formulation.ts": "b9336cdcdf54e6c80e6b927f2d49118a06ee354434afac961f46db68b0785467",
-    "apps/miniprogram/pages/understanding-goal/index.ts": "70d1c467f4a51093223913a2523b25f4297b1df1b13617d1e164b2424839e022",
-    "tests/family-entry/assessment-understanding.test.mjs": "8f479176f18fc4241ffd95ec8d628a7039a4919b437b577bbdc2c00a51819f69"
+    "apps/miniprogram/pages/action-feedback/target-actions.ts": "72e6cf27e7f62dd67791771eb2562c0430539ce720e93d46d649e585304b3280",
+    "apps/miniprogram/pages/action-feedback/target-step.ts": "80353cec2b7cad30656b62aa98ab312a711c87c9f55036644aa178823a57474f",
+    "tests/fe-009/alliance-targets.test.mjs": "61e789caf8e4c9b5a85279188619693926dc9606ae3a7fdc25ec8ca5a60529d0"
   }
 }
