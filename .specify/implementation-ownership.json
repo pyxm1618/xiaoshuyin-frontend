@@ -136,6 +136,9 @@
       "009-fe-family-alliance-action",
       "013-fe-digital-use-independent-review"
     ],
+    "apps/miniprogram/pages/action-feedback/current-plan-return.ts": [
+      "007-fe-caregiver-intervention-plan"
+    ],
     "apps/miniprogram/pages/action-feedback/plan.ts": [
       "007-fe-caregiver-intervention-plan",
       "009-fe-family-alliance-action",

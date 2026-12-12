@@ -16,6 +16,10 @@
 
 沿用稳定树 `planning.ts`、`draft-receipt.ts`、`plan.*`、`command-key.ts` 和各子件原接线。原冻结 `tests/fe-007/caregiver-plan.test.mjs` 与现行 `tests/action-feedback/plan.test.mjs` 则按各自真实测试继续执行。共享合成数据由公共入口线一次登记。
 
+### T005
+
+T005 复用原计划按钮，确证 OPEN／EXECUTION 且无已知准确定位时，才读 GET tasks?view=CURRENT_CAREGIVER_PLAN。核同次 ETag、准确 Plan ID，再从原 Plan GET 和当前案核同人、同案、同版及 ACTIVE／CURRENT。失配或故障不回退到目标。FE-007 同次交付共享 plan.ts、plan.wxml，接 FE-013/014 的准确预约定位至原计划，由原共有人复核共同接缝。FE-009 保持原精确任务读取。
+
 [ALLOW] apps/miniprogram/pages/action-feedback/current-scope.ts
 [ALLOW] apps/miniprogram/pages/action-feedback/command-key.ts
 [ALLOW] apps/miniprogram/pages/action-feedback/draft-receipt.ts
@@ -26,13 +30,14 @@
 [ALLOW] apps/miniprogram/pages/action-feedback/plan.wxss
 [ALLOW] tests/fe-007/caregiver-plan.test.mjs
 [ALLOW] tests/action-feedback/plan.test.mjs
+[ALLOW] apps/miniprogram/pages/action-feedback/current-plan-return.ts
 [FORBID] apps/miniprogram/app.ts
 [FORBID] apps/miniprogram/app.json
 [FORBID] apps/miniprogram/transport/
 [FORBID] apps/miniprogram/pages/family-entry/
 [FORBID] packages/generated/
 [FORBID] .github/
-[ADMISSION] {"tasks":["T001","T002","T003","T004"],"paths":["apps/miniprogram/pages/action-feedback/current-scope.ts","apps/miniprogram/pages/action-feedback/command-key.ts","apps/miniprogram/pages/action-feedback/draft-receipt.ts","apps/miniprogram/pages/action-feedback/planning.ts","apps/miniprogram/pages/action-feedback/plan.json","apps/miniprogram/pages/action-feedback/plan.ts","apps/miniprogram/pages/action-feedback/plan.wxml","apps/miniprogram/pages/action-feedback/plan.wxss","tests/fe-007/caregiver-plan.test.mjs","tests/action-feedback/plan.test.mjs"],"operations":["GET /api/v1/me","GET /api/v1/families/current","GET /api/v1/cases","GET /api/v1/cases/{id}","GET /api/v1/cases/{id}/goals/current","GET /api/v1/cases/{id}/interventions","POST /api/v1/cases/{id}/interventions/{code}/select","POST /api/v1/cases/{id}/plans/propose","GET /api/v1/plans/{id}","POST /api/v1/plans/{id}/feasibility","POST /api/v1/plans/{id}/confirm","GET /api/v1/cases/{id}/return-summary","GET /api/v1/cases/{id}/reviews","POST /api/v1/cases/{id}/reviews","GET /api/v1/cases/{id}/followups","GET /api/v1/cases/{id}/tasks","POST /api/v1/cases/{id}/checkins"],"gaps":[]}
+[ADMISSION] {"tasks":["T001","T002","T003","T004","T005"],"paths":["apps/miniprogram/pages/action-feedback/current-scope.ts","apps/miniprogram/pages/action-feedback/command-key.ts","apps/miniprogram/pages/action-feedback/draft-receipt.ts","apps/miniprogram/pages/action-feedback/planning.ts","apps/miniprogram/pages/action-feedback/plan.json","apps/miniprogram/pages/action-feedback/plan.ts","apps/miniprogram/pages/action-feedback/plan.wxml","apps/miniprogram/pages/action-feedback/plan.wxss","tests/fe-007/caregiver-plan.test.mjs","tests/action-feedback/plan.test.mjs","apps/miniprogram/pages/action-feedback/current-plan-return.ts"],"operations":["GET /api/v1/me","GET /api/v1/families/current","GET /api/v1/cases","GET /api/v1/cases/{id}","GET /api/v1/cases/{id}/goals/current","GET /api/v1/cases/{id}/interventions","POST /api/v1/cases/{id}/interventions/{code}/select","POST /api/v1/cases/{id}/plans/propose","GET /api/v1/plans/{id}","POST /api/v1/plans/{id}/feasibility","POST /api/v1/plans/{id}/confirm","GET /api/v1/cases/{id}/return-summary","GET /api/v1/cases/{id}/reviews","POST /api/v1/cases/{id}/reviews","GET /api/v1/cases/{id}/followups","GET /api/v1/cases/{id}/tasks","POST /api/v1/cases/{id}/checkins"],"gaps":[]}
 
 ## Verification Plan
 

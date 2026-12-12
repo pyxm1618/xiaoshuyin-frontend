@@ -22,3 +22,9 @@
 后端 #418 合并提交 `9c467d68` 的 Main 后验收通过。后端 Main `0936da22` 正式生成件中，随访路径及其全部引用的 schema 与隔离回放源 `d43a51a` 一致。原实现 `30156b3` 的六个应用和测试路径已按前端 Main `8451e19` 重放至 `d44102f`，无冲突。用正式生成件在隔离目录完成严格类型检查和两套定向用例，23/23 通过。该结果只覆盖技术回放，正式实施证据须绑定同步与准入实际生效后的 Main。
 
 T106 保持本人主动只读，T104 的已完成状态和用例保持。两条家庭入口宿主路径只新增 FE-014 的共同 Ownership，原 Owner 均保留。目标渠道、视觉与真实微信验收沿用原门禁。
+
+## #425
+
+Backend Main `f0b21072a33db21baa50d35cdd034a1c9d20dd04` / frontend contract candidate `7ced9e3bc5175d5982c56e7b955b3cb31b535a76`.
+
+正式 091 真库 TCP 见 [独立复审](https://github.com/pyxm1618/xiaoshuyin/pull/425#issuecomment-7642358544)。旧约 SCHEDULED、新投影同版 UNAVAILABLE、直接 OPEN 409 REVIEW_ALREADY_OPEN，获准历史无旧占位。复用 e5858378ca69154de9e1be42e7d2c16592130313 原日期、取消、失权、换约与同版无结果回放，正式候选补 091 回归。
