@@ -9,6 +9,6 @@
 - [x] T106 从本案本人首述的当次 201 或同一提交原键授权读回进入单条申请。核无回执、旧主体、撤权和晚到。原首述及起评延续原动作。 [REQ:U18] [VERIFY:test:tests/initial-statement/statement.test.mjs]
 - [x] T107 从首版目标仍可辨的已保存现况回执进入单条申请。核原消息精确 ID、原键、撤权清屏、首版保存或放弃后的入口撤下。目标 SAVE／CONFIRM 的独立资格及原回执保持。 [REQ:U18] [VERIFY:test:tests/fe-006/first-goal.test.mjs]
 
-- [ ] T108 从原本人回执准确读取该条范围核对接手状态及原时间，核对空接手、会话变化和读失败，保留真实 PENDING [REQ:U18] [VERIFY:test:tests/parent-data-rights/receipts.test.mjs]
+- [x] T108 从原本人回执准确读取该条范围核对接手状态及原时间，核对空接手、会话变化和读失败，保留真实 PENDING [REQ:U18] [VERIFY:test:tests/parent-data-rights/receipts.test.mjs]
 
 本冻结范围的任务按各自实现候选及当前有效证据登记。

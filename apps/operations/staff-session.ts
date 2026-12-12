@@ -8,6 +8,11 @@ import { createRequestOwner } from '../miniprogram/transport/lifecycle';
 
 import { assignedReferralsPath, readExactAssignedReferrals, referralCaseIds, type AssignedReferralsResult } from './assigned-referrals';
 
+import {
+  claimDataRequestPath, dataRequestsPath, isCurrentDataRightsAssignment,
+  type ClaimResult, type PendingDataRequests,
+} from './assigned-data-requests';
+
 const staffMePath = '/api/v1/staff/me';
 type StaffMeResponse = Extract<TransportResult<typeof staffMePath, 'get'>, { kind: 'data' }>['data'];
 export type StaffAssignment = StaffMeResponse['assignments'][number];
@@ -19,6 +24,8 @@ export type StaffAssignmentsResult =
 export interface StaffSession {
   readAssignments(signal: TransportSignal): Promise<StaffAssignmentsResult>;
   readAssignedReferrals(caseId: string, signal: TransportSignal): Promise<AssignedReferralsResult>;
+  readDataRequests(assignment: StaffAssignment, cursor: string | undefined, signal: TransportSignal): Promise<PendingDataRequests>;
+  claimDataRequest(assignment: StaffAssignment, requestId: string, key: string, signal: TransportSignal): Promise<ClaimResult>;
 }
 
 export interface SessionSnapshot {
@@ -90,12 +97,12 @@ export function createBrowserStaffSession({
   bearerToken,
   request = globalThis.fetch.bind(globalThis),
 }: StaffSessionCredentials): StaffSession {
-  const readTransport = (recordStatus: (status: number) => void) => {
+  const browserTransport = (recordStatus: (status: number) => void) => {
     const platform: Platform = {
-      request({ url, method, header, success, fail }) {
+      request({ url, method, header, data, success, fail }) {
         const controller = new AbortController();
         void request(url, {
-          method, headers: header, credentials: 'omit', redirect: 'error', cache: 'no-store',
+          method, headers: header, body: data ?? null, credentials: 'omit', redirect: 'error', cache: 'no-store',
           signal: controller.signal,
         }).then(async (response) => {
           recordStatus(response.status);
@@ -110,10 +117,21 @@ export function createBrowserStaffSession({
     };
     return createTransport({ baseUrl: '', platform });
   };
+  async function checkDataRightsScope(assignment: StaffAssignment, signal: TransportSignal) {
+    if (signal.cancelled) return { kind: 'error' } as const;
+    const current = await session.readAssignments(signal);
+    if (signal.cancelled) return { kind: 'error' } as const;
+    if (current.kind !== 'ready') return { kind: current.kind } as const;
+    if (!assignment.caseId || !isCurrentDataRightsAssignment(assignment, current.assignments)) {
+      return { kind: 'forbidden' } as const;
+    }
+    return { kind: 'ready', caseId: assignment.caseId } as const;
+  }
+
   const session: StaffSession = {
     async readAssignments(signal) {
       let httpStatus: number | undefined;
-      const transport = readTransport(status => { httpStatus = status; });
+      const transport = browserTransport(status => { httpStatus = status; });
       const result = await transport.request(staffMePath, 'get', { bearerToken, signal });
       if (httpStatus === 401) return { kind: 'unauthenticated' };
       // The operation declares 401. A deployment access layer can also deny with 403.
@@ -130,6 +148,41 @@ export function createBrowserStaffSession({
       return { kind: 'ready', assignments };
     },
 
+    async readDataRequests(assignment, cursor, signal) {
+      const scope = await checkDataRightsScope(assignment, signal);
+      if (scope.kind !== 'ready') return { kind: scope.kind };
+      let status: number | undefined;
+      const result = await browserTransport(code => { status = code; }).request(dataRequestsPath, 'get', {
+        bearerToken, signal, pathParams: { caseId: scope.caseId }, query: cursor === undefined ? {} : { cursor },
+      });
+      if (signal.cancelled) return { kind: 'error' };
+      if (status === 401) return { kind: 'unauthenticated' };
+      if (status === 403 || status === 404) return { kind: 'forbidden' };
+      if (result.kind !== 'data') return { kind: 'error' };
+      const { items, nextCursor } = result.data;
+      if (new Set(items.map(item => item.requestId)).size !== items.length
+        || (nextCursor !== null && (!nextCursor.trim() || nextCursor.length > 128 || nextCursor === cursor))) {
+        return { kind: 'error' };
+      }
+      return { kind: 'ready', page: result.data };
+    },
+
+    async claimDataRequest(assignment, requestId, key, signal) {
+      const scope = await checkDataRightsScope(assignment, signal);
+      if (scope.kind !== 'ready') return { kind: scope.kind === 'error' ? 'unknown' : scope.kind };
+      let status: number | undefined;
+      const result = await browserTransport(code => { status = code; }).request(claimDataRequestPath, 'post', {
+        bearerToken, signal, pathParams: { caseId: scope.caseId, requestId }, header: { 'Idempotency-Key': key }, body: {},
+      });
+      if (signal.cancelled) return { kind: 'unknown' };
+      if (status === 401) return { kind: 'unauthenticated' };
+      if (status === 403 || status === 404) return { kind: 'forbidden' };
+      if (result.kind === 'http' && result.status === 409) return { kind: 'conflict' };
+      if (result.kind === 'http' && result.status === 422) return { kind: 'error' };
+      if (result.kind === 'data' && result.data.requestId === requestId) return { kind: 'claimed', receipt: result.data };
+      return { kind: 'unknown' };
+    },
+
     async readAssignedReferrals(caseId, signal) {
       if (signal.cancelled) return { kind: 'error' };
       const current = await session.readAssignments(signal);
@@ -138,7 +191,7 @@ export function createBrowserStaffSession({
       if (!referralCaseIds(current.assignments).has(caseId)) return { kind: 'forbidden' };
 
       let httpStatus: number | undefined;
-      const transport = readTransport(status => { httpStatus = status; });
+      const transport = browserTransport(status => { httpStatus = status; });
       const result = await transport.request(assignedReferralsPath, 'get', {
         bearerToken, pathParams: { id: caseId }, signal,
       });

@@ -1,13 +1,25 @@
 {
   "repository": "pyxm1618/xiaoshuyin-frontend",
-  "feature": "010-fe-child-participation",
-  "kind": "implementation",
-  "files": {
-    "apps/miniprogram/pages/participation/active-reentry.ts": "3dd3ee141bbd93b3d0723cbd5d34be191ed8bd96c3d4b0e7d78d08bb556878c1",
-    "apps/miniprogram/pages/participation/active-reentry.wxml": "4ce1d403624a2c6caa594972db37e78a5bceb7c84c7297b941777558a8538ea4",
-    "apps/miniprogram/pages/participation/index.wxml": "9e4226628ccd7db3e3373bfc0df33250c50eccf28a44fc9e66db12fade16a91c",
-    "apps/miniprogram/pages/participation/private-reply.ts": "6bcd91c0e79312a448fefbbb92681ab3c5abf73b71a1ebb0ee66977097bdbdf6",
-    "apps/miniprogram/pages/participation/screen.ts": "d6673eda2e9aa7ef7c00e39cd72a38b0aae77f74100259dde05ba281e257d6be",
-    "tests/family-entry/child-active-reentry.test.mjs": "98c25f9d855e86dafecde08f83eda3435d27aaa7477789e1f3de30c3969642f0"
+  "kind": "multi-slice",
+  "slices": {
+    "015-fe-data-rights": {
+      "kind": "implementation",
+      "files": {
+        "apps/miniprogram/pages/parent-data-rights/receipt-reader.ts": "1859f92d8fc1b7d7af7d4e474e9eac53e9a91514bea082bfd73c016cc15b160a",
+        "apps/miniprogram/pages/parent-data-rights/receipts.ts": "fe168958b57d13c47b3bc0546237a228b0d882314aebe78691bded557ba5dbea",
+        "apps/miniprogram/pages/parent-data-rights/receipts.wxml": "c5e6c48f264631b194239940e02a732bc24412eb8aacb66bf1cd622e6d64d839",
+        "tests/parent-data-rights/receipts.test.mjs": "2f2e2a13c31bb36a7b37008986d3b05e9514e7b8e2ac48e3e4f8d0f42985226d"
+      }
+    },
+    "017-fe-staff-authority-operations": {
+      "kind": "implementation",
+      "files": {
+        "apps/operations/assigned-data-requests.ts": "f560277aa6e54fead67c5075d4a487597a712c384ab3356c00d5ab9e4810cc7a",
+        "apps/operations/operations.tsx": "719a4f6e00fbb47c8c676a78a649ac314fa78e10da945ef8cbd6c844dec6f802",
+        "apps/operations/staff-session.ts": "20c4a6fccfc9a27e2b98a812052dc0dd4fee14d9f8eeaaa2b22de8d35be68451",
+        "apps/operations/tests/assigned-data-requests.test.ts": "3cb3d7e2f42748cc471ebf3be9a93a23c54c8823c0959a24137a3fcaf48e5a73",
+        "tests/fe-017/assigned-data-requests.test.mjs": "20dfdbb80ed4bcf414ccfce2a1a6dbf4f835f1abc3b21c0d98f223132772bfa4"
+      }
+    }
   }
 }

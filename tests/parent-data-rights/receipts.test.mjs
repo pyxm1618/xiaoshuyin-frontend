@@ -5,7 +5,7 @@ const receipt = (id, submittedAt = '2026-12-12T04:30:22.123456Z') =>
 const first = receipt('c0000000-0000-4000-8000-000000000001');
 const second = receipt('c0000000-0000-4000-8000-000000000002', '2026-12-12T04:31:22.123456Z');
 const pageOf = (items, nextCursor = null) => ({ kind: 'page', items, nextCursor });
-const detailOf = item => ({ kind: 'detail', receipt: { ...item, status: 'PENDING' } });
+const detailOf = item => ({ kind: 'detail', receipt: { ...item, status: 'PENDING', scopeReviewClaim: null } });
 const select = index => ({ currentTarget: { dataset: { index } } });
 
 async function mount() {
@@ -41,7 +41,7 @@ it('uses a new open to discover receipts, and reads only the item the adult expl
   expect(newSession.readDetail).not.toHaveBeenCalled();
   await panel.selectReceipt(select(1));
   expect(newSession.readDetail.mock.calls).toEqual([[second.id, expect.any(Object)]]);
-  expect(panel.data.view).toEqual({ kind: 'detail', receipt: {
+  expect(panel.data.view).toEqual({ kind: 'detail', claimedAt: null, receipt: {
     index: 1, title: '删除申请', scope: '本人提交的一条对话记录', submittedAt: second.submittedAt,
   } });
   panel.backToReceipts();
@@ -146,13 +146,13 @@ it('follows the generated ordinary opt-in contract with only the current adult i
   const detailPath = '/api/v1/data-requests/' + first.id;
   const { transport, calls } = await contractFixture(url => url.pathname === '/api/v1/me'
     ? [200, { ...identity, dataRequestReceipts: { items: [first], nextCursor: null } }]
-    : [200, { ...first, status: 'PENDING' }]);
+    : [200, { ...first, status: 'PENDING', scopeReviewClaim: null }]);
   panel.configure(createOwnReceiptReads(transport, subject));
   await panel.openReceipts();
   expect(calls).toEqual([{ path: '/api/v1/me', method: 'GET', query: [['view', 'DATA_REQUEST_RECEIPTS']],
     authorization: 'Bearer ' + subject.bearerToken }]);
   await panel.selectReceipt(select(0));
-  expect(calls.at(-1)).toEqual({ path: detailPath, method: 'GET', query: [], authorization: 'Bearer ' + subject.bearerToken });
+  expect(calls.at(-1)).toEqual({ path: detailPath, method: 'GET', query: [['view', 'SCOPE_REVIEW_CLAIM']], authorization: 'Bearer ' + subject.bearerToken });
   expect(panel.data.view.kind).toBe('detail');
 });
 
@@ -200,4 +200,24 @@ it('does not install the receipt reader in a restricted family handoff', async (
   panel.configureReceipts();
   expect(configure).not.toHaveBeenCalled();
   expect(calls).toEqual([]);
+});
+
+it('reads claim time only on explicit detail selection and keeps the original submitted time', async () => {
+  const { createOwnReceiptReads } = await import('../../apps/miniprogram/pages/parent-data-rights/receipt-reader');
+  const { panel } = await mount();
+  const claimedAt = '2026-12-12T04:35:00.123456Z';
+  let claim = null;
+  const { transport, calls } = await contractFixture(url => url.pathname === '/api/v1/me'
+    ? [200, { ...identity, dataRequestReceipts: { items: [first], nextCursor: null } }]
+    : [200, { ...first, status: 'PENDING', scopeReviewClaim: claim }]);
+  panel.configure(createOwnReceiptReads(transport, subject));
+  await panel.openReceipts();
+  expect(calls).toHaveLength(1);
+  await panel.selectReceipt(select(0));
+  expect(panel.data.view).toMatchObject({ kind: 'detail', claimedAt: null, receipt: { submittedAt: first.submittedAt } });
+  panel.backToReceipts();
+  claim = { claimedAt };
+  await panel.selectReceipt(select(0));
+  expect(panel.data.view).toMatchObject({ kind: 'detail', claimedAt, receipt: { submittedAt: first.submittedAt } });
+  expect(calls.slice(1).every(call => call.query[0]?.[1] === 'SCOPE_REVIEW_CLAIM')).toBe(true);
 });
