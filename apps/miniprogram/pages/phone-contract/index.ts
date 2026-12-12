@@ -1,7 +1,7 @@
 import type { Transport } from '../../transport/index';
 import { createRequestOwner } from '../../transport/lifecycle';
 import type { RequestOwner } from '../../transport/lifecycle';
-import { saveDraftTerm } from './editor';
+import { draftTermFromInput, sameDraftTerm, saveDraftTerm } from './editor';
 import { readPhoneContractFaq } from './faq';
 import type { ContractFaq } from './faq';
 import { readPreparationTool } from '../phone-contract-preparation/tools';
@@ -12,7 +12,7 @@ import type { CaseLocator } from '../family-entry/journey';
 import { isTermField } from './terms';
 import type { TermField } from './terms';
 import { canReadPhoneContracts, hasOwnSignature, readPhoneContractSnapshot, readPhoneContractVersions } from './reader';
-import type { PhoneContractContext, PhoneContractVersions, RevisionTrigger, Version } from './reader';
+import type { DraftTerm, PhoneContractContext, PhoneContractVersions, RevisionTrigger, Version } from './reader';
 
 type VersionSlot = 'active' | 'open';
 type VisibleVersions = Extract<PhoneContractVersions, { kind: 'available' }>;
@@ -24,7 +24,8 @@ type Binding = { transport: Transport; context: PhoneContractContext; locator: C
 const bindings = new WeakMap<object, Binding>();
 const closedFaq: ContractFaq = { kind: 'closed' };
 
-const emptyEdit = { editStatus: '' as CommandStatus, draftTermText: '', draftTermField: '' as TermField | '', draftTermLabel: '', draftTermOriginal: '' };
+const emptyEdit = { editStatus: '' as CommandStatus, draftTermState: 'PENDING' as DraftTerm['state'],
+  draftTermText: '', draftTermReason: '', draftTermField: '' as TermField | '', draftTermLabel: '', draftTermCanSave: false };
 const emptyRevision = { revisionStatus: '' as CommandStatus, revisionTrigger: '' as RevisionTrigger | '', revisionReason: '' };
 
 function commandStatus(verified: boolean, result: { kind: string; status?: number }): CommandStatus {
@@ -370,15 +371,33 @@ Component({
       const field: unknown = event?.currentTarget.dataset.field ?? 'parentSupportMeasures';
       const { view, expanded } = this.data;
       if (expanded !== 'open' || view.kind !== 'available' || !isTermField(field) || this.hasSubmission()) return;
-      const term = view.open?.editableTerms.find(item => item.field === field);
-      if (term) this.setData({ draftTermText: term.draft, draftTermField: field, draftTermLabel: term.label,
-        draftTermOriginal: term.draft, editStatus: 'confirm', signStatus: '' });
+      const edited = view.open?.editableTerms.find(item => item.field === field);
+      if (!edited) return;
+      const { term } = edited;
+      this.setData({ ...emptyEdit, draftTermField: field, draftTermLabel: edited.label, draftTermState: term.state,
+        draftTermText: term.state === 'VALUE' ? term.value : '',
+        draftTermReason: term.state === 'NOT_APPLICABLE' ? term.reason : '', editStatus: 'confirm', signStatus: '' });
     },
 
-    writeSupportMeasure(event: WechatMiniprogram.CustomEvent<{ value: string }>): void {
-      if (this.data.editStatus === 'confirm' || this.data.editStatus === 'retry-key') {
-        this.setData({ draftTermText: event.detail.value.slice(0, 8000) });
-      }
+    chooseTermState(event: WechatMiniprogram.CustomEvent<{ value: string }>): void {
+      const state = event.detail.value;
+      if (state !== 'VALUE' && state !== 'NOT_APPLICABLE' && state !== 'PENDING') return;
+      this.updateTermDraft(state, this.data.draftTermText, this.data.draftTermReason);
+    },
+
+    writeTermInput(event: WechatMiniprogram.CustomEvent<{ value: string }>): void {
+      const { draftTermState, draftTermText, draftTermReason } = this.data;
+      if (draftTermState === 'VALUE') this.updateTermDraft(draftTermState, event.detail.value, draftTermReason);
+      if (draftTermState === 'NOT_APPLICABLE') this.updateTermDraft(draftTermState, draftTermText, event.detail.value);
+    },
+
+    updateTermDraft(state: DraftTerm['state'], text: string, reason: string): void {
+      const { view, editStatus, draftTermField } = this.data;
+      if ((editStatus !== 'confirm' && editStatus !== 'retry-key') || view.kind !== 'available') return;
+      const original = view.open?.editableTerms.find(item => item.field === draftTermField)?.term;
+      const term = draftTermFromInput(state, state === 'NOT_APPLICABLE' ? reason : text);
+      this.setData({ draftTermState: state, draftTermText: text, draftTermReason: reason,
+        draftTermCanSave: !!original && !!term && !sameDraftTerm(original, term) });
     },
 
     cancelTermEdit(): void {
@@ -387,12 +406,12 @@ Component({
 
     async saveTerm(): Promise<void> {
       const binding = bindings.get(this);
-      const { view, expanded, editStatus, draftTermText, draftTermField } = this.data;
-      const text = draftTermText.trim();
+      const { view, expanded, editStatus, draftTermState, draftTermText, draftTermReason, draftTermField } = this.data;
       if (!binding || this.hasSubmission() || expanded !== 'open' || (editStatus !== 'confirm' && editStatus !== 'retry-key')
-        || view.kind !== 'available' || !view.open || !draftTermField || !text) return;
+        || view.kind !== 'available' || !view.open || !draftTermField) return;
       const edited = view.open.editableTerms.find(term => term.field === draftTermField);
-      if (!edited || text === edited.draft.trim()) return;
+      const term = draftTermFromInput(draftTermState, draftTermState === 'NOT_APPLICABLE' ? draftTermReason : draftTermText);
+      if (!edited || !term || sameDraftTerm(edited.term, term)) return;
       const { transport, context, locator } = binding;
       if (!canStillWrite(context)) return;
       const owner = createRequestOwner();
@@ -400,7 +419,7 @@ Component({
       binding.owner = owner;
       this.setData({ editStatus: 'submitting', faq: closedFaq });
 
-      const outcome = await saveDraftTerm(transport, context, locator, view.open, draftTermField, text, createKey, owner.signal);
+      const outcome = await saveDraftTerm(transport, context, locator, view.open, draftTermField, term, createKey, owner.signal);
       if (!owner.active) return;
       if (outcome.status === 'retry-key') {
         this.setData({ view: outcome.view, editStatus: 'retry-key' });

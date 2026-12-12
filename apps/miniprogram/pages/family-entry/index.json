@@ -1,6 +1,7 @@
 {
   "navigationBarTitleText": "小树荫助手",
   "usingComponents": {
+    "active-child-reentry": "/pages/participation/active-reentry",
     "plan-followups": "/pages/plan-followups/index",
     "parent-data-rights": "/pages/parent-data-rights/index",
     "case-closure": "/pages/case-closure/index",

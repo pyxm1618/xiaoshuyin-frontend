@@ -31,13 +31,25 @@ export function isTargetCode(code: unknown): code is TargetCode {
 
 type StepDetail = {
   kind: 'step'; code: TargetCode; stage: TargetStage; nodeCode: string; nodeRevision: number; targetRevision: number;
-  targetPersonId: string; targetId: string; selectionRevision: number; caseVersion: number;
+  targetPersonId: string; targetId: string; selectionRevision: number; caseId: string; caseVersion: number;
   body: string | null; currentText: string | null; viewed: number; maySubmit: boolean;
   feasibility: Feasibility | null; progress: Progress | null;
 };
 export type TargetStep = StepDetail | { kind: 'unavailable' | 'uncertain' | 'content-missing' };
-type Committed = { nodeRevision: number; targetRevision: number };
-type Result = { kind: 'saved'; step: StepDetail } | { kind: 'unavailable' | 'changed' } | { kind: 'uncertain'; committed?: Committed; replay?: true };
+export type TargetStepReceipt = { nodeRevision: number; targetRevision: number; targetId: string };
+type Result = { kind: 'saved'; step: StepDetail } | { kind: 'unavailable' | 'changed' }
+  | { kind: 'uncertain'; committed?: TargetStepReceipt; replay?: true };
+
+const journalEntryLimit = 64;
+
+function isJournalStep(step: Pick<StepDetail, 'code' | 'stage'>): boolean {
+  return step.code === 'EMOTION_REGULATION_2' && step.stage === 'feedback';
+}
+
+export function isTargetJournalFull(step: Pick<StepDetail, 'code' | 'stage' | 'progress'>): boolean {
+  return isJournalStep(step) && step.progress?.kind === 'EMOTION_REGULATION_2_LOG'
+    && step.progress.entries.length >= journalEntryLimit;
+}
 
 export async function readTargetStep(
   transport: Transport, context: AuthorisedReadContext, locator: CaseLocator, code: TargetCode,
@@ -68,11 +80,13 @@ export async function readTargetStep(
   const reachable = scene.reachableNodes.find(item => item.nodeCode === nodeCode && item.sourceNodeCode === node.sourceNodeCode);
   return {
     kind: 'step', code, stage, nodeCode, nodeRevision: node.revision, targetRevision: target.revision,
-    caseVersion: locator.version, selectionRevision: targetSelectionRevision, targetId: target.id, targetPersonId: scene.targetPersonId,
+    caseId: scene.caseId, caseVersion: scene.caseVersion, selectionRevision: targetSelectionRevision,
+    targetId: target.id, targetPersonId: scene.targetPersonId,
     body: content.body, currentText: target.concreteTargetText,
     feasibility: target.feasibility, progress: target.progress,
     viewed: target.helpHistoryRefs.filter(item => item.nodeCode === nodeCode).length,
-    maySubmit: !context.readOnly && current.status === 'OPEN' && scene.recovery === null && !!reachable
+    maySubmit: !isTargetJournalFull({ code, stage, progress: target.progress })
+      && !context.readOnly && current.status === 'OPEN' && scene.recovery === null && !!reachable
       && (stage !== 'help' || !!content.body)
       && (node.status === 'AVAILABLE' || node.status === 'IN_PROGRESS' || (node.status === 'COMPLETED'
         && (reachable.entryModes.some(mode => mode === 'USER_INITIATED' || mode === 'SCHEDULED')
@@ -82,28 +96,41 @@ export async function readTargetStep(
 
 export async function submitTargetStep(
   transport: Transport, context: AuthorisedReadContext, locator: CaseLocator, step: StepDetail,
-  key: string, answer: string | AllianceReport, signal?: TransportSignal, committed?: Committed, replay = false,
+  key: string, answer: string | AllianceReport, signal?: TransportSignal, committed?: TargetStepReceipt, replay = false,
 ): Promise<Result> {
-  if (locator.version !== step.caseVersion) return { kind: 'changed' };
+  if (locator.caseId !== step.caseId || locator.version !== step.caseVersion) return { kind: 'changed' };
   const expectsReport = step.stage === 'feasibility' || step.stage === 'feedback';
   if (expectsReport ? typeof answer === 'string' || answer.kind !== (step.stage === 'feasibility' ? 'FEASIBILITY' : 'PROGRESS')
     : typeof answer !== 'string') return { kind: 'unavailable' };
   const current = await readTargetStep(transport, context, locator, step.code, step.stage, signal);
   if (current.kind !== 'step') return { kind: current.kind === 'uncertain' ? 'uncertain' : 'unavailable' };
-  if (current.targetId !== step.targetId || current.targetPersonId !== step.targetPersonId
+  if (current.targetPersonId !== step.targetPersonId
     || current.selectionRevision !== step.selectionRevision) {
     return { kind: 'changed' };
   }
+  const journal = isJournalStep(step);
+  let response = answer;
+  if (journal) {
+    if (typeof answer === 'string' || answer.kind !== 'PROGRESS' || answer.progress.kind !== 'EMOTION_REGULATION_2_LOG'
+      || answer.progress.entries.length !== 1 || isTargetJournalFull(step)
+      || (step.progress !== null && step.progress.kind !== 'EMOTION_REGULATION_2_LOG')) return { kind: 'unavailable' };
+    // The original authorized snapshot and the one new row stay fixed on replay.
+    response = { kind: 'PROGRESS', progress: { ...answer.progress,
+      entries: [...(step.progress?.entries ?? []), ...answer.progress.entries] } };
+  }
   if (committed) {
-    const matches = typeof answer === 'string'
-      ? step.stage === 'define' ? current.currentText === answer : current.viewed === step.viewed + 1
-      : answer.kind === 'FEASIBILITY' ? sameAllianceRecord(current.feasibility, answer.feasibility)
-        : sameAllianceRecord(current.progress, answer.progress);
-    return current.targetRevision === committed.targetRevision && current.nodeRevision === committed.nodeRevision && matches
+    const matches = typeof response === 'string'
+      ? step.stage === 'define' ? current.currentText === response : current.viewed === step.viewed + 1
+      : response.kind === 'FEASIBILITY' ? sameAllianceRecord(current.feasibility, response.feasibility)
+        : sameAllianceRecord(current.progress, response.progress);
+    return current.targetId === committed.targetId && current.targetRevision === committed.targetRevision
+      && current.nodeRevision === committed.nodeRevision && matches
       ? { kind: 'saved', step: current } : { kind: 'uncertain', committed };
   }
   const revisionsChanged = current.nodeRevision !== step.nodeRevision || current.targetRevision !== step.targetRevision;
   if (revisionsChanged && !replay) return { kind: 'changed' };
+  if (!revisionsChanged && (current.targetId !== step.targetId
+    || (journal && !sameAllianceRecord(current.progress, step.progress)))) return { kind: 'changed' };
   // An uncertain POST can already have advanced both revisions. The server
   // reauthorizes and replays the original key and body before revision checks.
   if (signal?.cancelled || context.readOnly || (!revisionsChanged && !current.maySubmit)
@@ -113,8 +140,8 @@ export async function submitTargetStep(
     header: { 'Idempotency-Key': key },
     body: { targetPersonId: step.targetPersonId, expectedCaseVersion: locator.version, expectedNodeRevision: step.nodeRevision,
       expectedScenePackageVersion: 'v1', expectedSelectionRevision: step.selectionRevision, expectedTargetRevision: step.targetRevision,
-      response: typeof answer !== 'string' ? answer : step.stage === 'define'
-        ? { kind: 'TARGET_DEFINITION', concreteTargetText: answer } : { kind: 'HELP', action: 'VIEWED' } },
+      response: typeof response !== 'string' ? response : step.stage === 'define'
+        ? { kind: 'TARGET_DEFINITION', concreteTargetText: response } : { kind: 'HELP', action: 'VIEWED' } },
   });
   if (result.kind === 'http' && result.status < 500) return { kind: result.status === 409 ? 'changed' : 'unavailable' };
   if (result.kind !== 'data') return { kind: 'uncertain', replay: true };
@@ -123,9 +150,10 @@ export async function submitTargetStep(
   const target = scene.targets.find(row => row.targetCode === step.code && row.selected && row.selectionRevision === step.selectionRevision);
   if (scene.caseId !== locator.caseId || scene.caseVersion !== locator.version || scene.targetPersonId !== step.targetPersonId
     || scene.targetSelectionRevision !== step.selectionRevision || node?.status !== 'COMPLETED'
-    || node.revision !== step.nodeRevision + 1 || target?.id !== step.targetId
-    || target.revision !== step.targetRevision + 1) return { kind: 'uncertain', replay: true };
-  const receipt = { nodeRevision: node.revision, targetRevision: target.revision };
+    || node.revision !== step.nodeRevision + 1 || target?.revision !== step.targetRevision + 1
+    || (journal && typeof response !== 'string' && response.kind === 'PROGRESS'
+      && !sameAllianceRecord(target.progress, response.progress))) return { kind: 'uncertain', replay: true };
+  const receipt = { nodeRevision: node.revision, targetRevision: target.revision, targetId: target.id };
   const verified = await submitTargetStep(transport, context, locator, step, key, answer, signal, receipt);
   return verified.kind === 'uncertain' ? { ...verified, committed: receipt } : verified;
 }

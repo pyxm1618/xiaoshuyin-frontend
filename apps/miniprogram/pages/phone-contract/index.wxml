@@ -77,9 +77,19 @@
         <block wx:if="{{view.open.editableTerms.length}}">
           <block wx:if="{{editStatus === 'confirm' || editStatus === 'retry-key'}}">
             <view>拟修改：{{draftTermLabel}}</view>
-            <view>{{draftTermField === 'parentSupportMeasures' ? '写下你自己愿意怎样配合。' : '填写你拟和对方一起确认的内容。'}}这会保存为草稿，双方仍需对新修订重新确认。</view>
-            <textarea bindinput="writeSupportMeasure" value="{{draftTermText}}" maxlength="8000" placeholder="填写草案条款"></textarea>
-            <button bindtap="saveTerm" disabled="{{!draftTermText || draftTermText === draftTermOriginal}}">保存{{draftTermLabel}}</button>
+            <view>这会保存为草稿，双方仍需对新修订重新确认。</view>
+            <radio-group bindchange="chooseTermState">
+              <label><radio value="VALUE" checked="{{draftTermState === 'VALUE'}}"/>填写条款</label>
+              <label><radio value="NOT_APPLICABLE" checked="{{draftTermState === 'NOT_APPLICABLE'}}"/>不适用</label>
+              <label><radio value="PENDING" checked="{{draftTermState === 'PENDING'}}"/>待填写</label>
+            </radio-group>
+            <block wx:if="{{draftTermState === 'VALUE'}}">
+              <view wx:if="{{draftTermField === 'parentSupportMeasures'}}">写下你自己愿意怎样配合。</view>
+              <textarea bindinput="writeTermInput" value="{{draftTermText}}" maxlength="8000" placeholder="填写草案条款"></textarea>
+            </block>
+            <textarea wx:elif="{{draftTermState === 'NOT_APPLICABLE'}}" bindinput="writeTermInput"
+              value="{{draftTermReason}}" maxlength="2000" placeholder="填写不适用的理由"></textarea>
+            <button bindtap="saveTerm" disabled="{{!draftTermCanSave}}">保存{{draftTermLabel}}</button>
             <button bindtap="cancelTermEdit">取消</button>
           </block>
           <block wx:else>

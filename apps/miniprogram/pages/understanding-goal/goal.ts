@@ -7,12 +7,12 @@ export type UnderstandingGoalContext = AuthorisedReadContext & { understandingGo
 type CurrentGoal = components['schemas']['CurrentGoalResponse'];
 type Goal = Extract<CurrentGoal['goal'], { state: 'PRESENT' }>;
 type Formulation = Extract<CurrentGoal['currentFormulation'], { state: 'AVAILABLE' }>;
-type SaveRequest = Extract<operations['mutateGoal']['requestBody']['content']['application/json'], { operation: 'SAVE' }>;
+export type SaveRequest = Extract<operations['mutateGoal']['requestBody']['content']['application/json'], { operation: 'SAVE' }>;
 type GoalContent = Extract<Goal['content'], { state: 'AVAILABLE' }>['value'];
 export type DraftFields = Pick<GoalContent, 'targetDescription' | 'observationMethod' | 'observationWindow'
   | 'protectiveConditions' | 'parentActions' | 'reviewPoint'>;
 export type GoalDraft = { caseVersion: number; formulationId: string; formulationVersion: number } & (
-  { kind: 'new' } | { kind: 'revision'; goalId: string; goalVersion: number; source: SaveRequest }
+  { kind: 'new'; saveOffered: boolean } | { kind: 'revision'; goalId: string; goalVersion: number; source: SaveRequest }
 );
 type Confirmation = Extract<CurrentGoal['confirm'], { decision: 'ALLOWED' }>['basis'];
 
@@ -32,6 +32,7 @@ export type GoalView = {
   goalMessage: string;
   canConfirm: boolean;
   draftMode?: GoalDraft['kind'];
+  firstSaveOffered?: true;
 } | { kind: 'unavailable' | 'failed' };
 
 const unavailable = { kind: 'unavailable' } as const;
@@ -50,13 +51,13 @@ function draftFor(snapshot: CurrentGoal, context: UnderstandingGoalContext, canP
   const basis = { caseVersion: snapshot.caseVersion, formulationId: formulation.formulationId,
     formulationVersion: formulation.formulationVersion };
   const goal = snapshot.goal;
-  if (goal.state === 'ABSENT' && includeFirstDraft) return { kind: 'new', ...basis };
+  const save = snapshot.save;
+  const saveOffered = save.decision === 'ALLOWED' && save.basis.caseVersion === basis.caseVersion
+    && save.basis.formulationId === basis.formulationId && save.basis.formulationVersion === basis.formulationVersion;
+  if (goal.state === 'ABSENT' && includeFirstDraft) return { kind: 'new', ...basis, saveOffered };
   if (goal.state !== 'PRESENT' || goal.confirmationState !== 'UNCONFIRMED' || goal.reviewState !== 'CURRENT'
     || !sameFormulation(formulation, goal)) return undefined;
-  const save = snapshot.save;
-  if (save.decision !== 'ALLOWED' || save.basis.caseVersion !== basis.caseVersion
-    || save.basis.formulationId !== basis.formulationId || save.basis.formulationVersion !== basis.formulationVersion
-    || goal.content.state !== 'AVAILABLE') return undefined;
+  if (!saveOffered || goal.content.state !== 'AVAILABLE') return undefined;
   const { baselineRefs, dependencyRefs, participantResponsibilities, ...fields } = goal.content.value;
   if (baselineRefs.state !== 'AVAILABLE' || !baselineRefs.value.length || dependencyRefs.state !== 'AVAILABLE'
     || participantResponsibilities.state !== 'AVAILABLE'
@@ -73,7 +74,8 @@ function draftFor(snapshot: CurrentGoal, context: UnderstandingGoalContext, canP
 
 function project(snapshot: CurrentGoal, context: UnderstandingGoalContext, canPrepare: boolean, includeFirstDraft: boolean): Snapshot {
   const draft = draftFor(snapshot, context, canPrepare, includeFirstDraft);
-  const presentation = draft ? { draftMode: draft.kind } : {};
+  const presentation = draft ? { draftMode: draft.kind,
+    ...(draft.kind === 'new' && draft.saveOffered ? { firstSaveOffered: true as const } : {}) } : {};
   const current = snapshot.currentFormulation;
   const formulation = current.state === 'AVAILABLE' ? {
     version: current.formulationVersion, status: formulationStatus[current.status], needsReview: current.reviewState === 'NEEDS_REVIEW',
@@ -231,11 +233,7 @@ export async function saveRevisedGoal(
   const reread = await readUnderstandingGoal(transport, context, locator, signal);
   const saved = reread.savedGoal;
   const savedContent = saved?.content.state === 'AVAILABLE' ? saved.content.value : undefined;
-  const matchedContent = savedContent && savedContent.baselineRefs.state === 'AVAILABLE'
-    && savedContent.dependencyRefs.state === 'AVAILABLE' && savedContent.participantResponsibilities.state === 'AVAILABLE'
-    && contractFingerprint({ ...body, ...savedContent, baselineRefs: savedContent.baselineRefs.value,
-      dependencyRefs: savedContent.dependencyRefs.value, participantResponsibilities: savedContent.participantResponsibilities.value })
-      === contractFingerprint(body);
+  const matchedContent = matchesSavedGoalContent(savedContent, body);
   const confirmedSave = result.kind === 'data' && result.status === 201 && result.data.operation === 'SAVE'
     && result.data.goalId === next.goalId && result.data.goalVersion === next.goalVersion + 1
     && reread.caseVersion === result.data.caseVersion && result.data.caseVersion === next.caseVersion + 1
@@ -248,7 +246,22 @@ export async function saveRevisedGoal(
       : '暂时无法核实新版目标是否已保存。' };
 }
 
+export function matchesSavedGoalContent(content: GoalContent | undefined, request: SaveRequest): boolean {
+  return !!content && content.baselineRefs.state === 'AVAILABLE' && content.dependencyRefs.state === 'AVAILABLE'
+    && content.participantResponsibilities.state === 'AVAILABLE'
+    && contractFingerprint({ ...request, ...content, baselineRefs: content.baselineRefs.value,
+      dependencyRefs: content.dependencyRefs.value, participantResponsibilities: content.participantResponsibilities.value })
+      === contractFingerprint(request);
+}
+
 function contractFingerprint(contract: SaveRequest): string {
-  return JSON.stringify(contract, (_key, value: unknown) => value && typeof value === 'object' && !Array.isArray(value)
-    ? Object.fromEntries(Object.entries(value).sort(([left], [right]) => left.localeCompare(right))) : value);
+  return stableJson({ ...contract,
+    baselineRefs: contract.baselineRefs.map(stableJson).sort(),
+    dependencyRefs: contract.dependencyRefs.map(stableJson).sort(),
+  });
+}
+
+function stableJson(value: unknown): string {
+  return JSON.stringify(value, (_key, entry: unknown) => entry && typeof entry === 'object' && !Array.isArray(entry)
+    ? Object.fromEntries(Object.entries(entry).sort(([left], [right]) => left.localeCompare(right))) : entry);
 }
