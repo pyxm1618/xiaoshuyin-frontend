@@ -101,7 +101,7 @@ function replay(options = {}) {
         header: request.header, body: request.data && JSON.parse(request.data) });
       const reply = options.routes?.[request.method + ' ' + url.pathname]
         ?? voluntaryReply(request.method, url, calls.at(-1).body, request.header) ?? (url.pathname.startsWith('/api/v1/plans/')
-        ? [200, { ...plan, status: planStatus, caseVersion: version, ...(reviews.length ? { reviewState: 'NEEDS_REVIEW' } : {}),
+        ? [200, { ...plan, status: planStatus, caseVersion: version, ...(reviews.length && !resume ? { reviewState: 'NEEDS_REVIEW' } : {}),
           intervention: { ...plan.intervention, caseVersion: version }, ...options.plan }]
         : request.method === 'GET' ? [200, { planVersionId: receipt.id, items: reviews }]
           : options.write?.(store) ?? (store(), [200, openReview]));
@@ -112,7 +112,7 @@ function replay(options = {}) {
   } });
   return { calls, transport: {
     request(path, method, request) {
-      if (path === '/api/v1/plans/{id}' || path.endsWith('/reviews') || ['/goals/current', '/interventions', '/plans/propose', '/select', '/followups'].some(suffix => path.endsWith(suffix))) return network.request(path, method, request);
+      if (path === '/api/v1/plans/{id}' || path.endsWith('/reviews') || ['/tasks', '/goals/current', '/interventions', '/plans/propose', '/select', '/followups'].some(suffix => path.endsWith(suffix))) return network.request(path, method, request);
       return scenario({
         '/api/v1/cases': [200, { items: [record()] }],
         ['/api/v1/cases/' + caseId]: [200, record()],
@@ -560,6 +560,68 @@ it('pauses the exact review, rediscovers it without a receipt, and resumes the s
   ]);
   const reviewed = await readPlanReview(transport, freshSession, locator, receipt, signal());
   expect(reviewed.view).toMatchObject({ kind: 'history', canOpen: true, items: [{ voluntaryPauseRecorded: true }] });
+});
+
+it('returns from scheduled review through pause and confirmed resume to the same tasks and feedback', async () => {
+  const target = { planVersionId: receipt.id, caseEtag, dueAt: '2099-01-02T09:00:00.000000Z', timezone: 'Asia/Shanghai' };
+  const followupsPath = '/api/v1/cases/' + caseId + '/followups';
+  const task = { ...tasks[0], id: uid(8), state: 'PENDING', reviewState: 'CURRENT' };
+  delete task.requiredCollaboratorPersonIds;
+  const feedback = { id: uid(9), clientSubmissionId: uid(5), caseId, planVersionId: receipt.id,
+    taskId: task.id, submittedByPersonId: person, submittedAt: date, executionState: 'PARTIAL',
+    barriers: ['合成反馈'], observedChanges: [], newConcerns: [], sourceRefs: [] };
+  const routes = {
+    ['GET ' + followupsPath]: [200, { view: 'CURRENT_CONFIRMED_RETURN_REVIEW_ENTRY', state: 'SCHEDULED',
+      planVersionId: receipt.id, dueAt: target.dueAt, timezone: target.timezone,
+      trackingMode: 'USER_INITIATED_RETURN' }, { ETag: caseEtag }],
+    ['GET /api/v1/cases/' + caseId + '/tasks']: [200, { planVersionId: receipt.id, items: [task], checkins: [feedback] }],
+  };
+  const { transport, calls } = replay({ routes, voluntary: true });
+  let definition;
+  vi.stubGlobal('Component', options => { definition = options; });
+  vi.stubGlobal('wx', { getRandomValues: ({ success }) => success({ randomValues: new Uint8Array(16).buffer }) });
+  const mount = () => ({ ...definition.methods, data: { ...definition.data },
+    setData(fields, done) { this.data = { ...this.data, ...fields }; done?.(); } });
+  let handoff;
+  await import('../../apps/miniprogram/pages/action-feedback/plan-voluntary');
+  const voluntary = { ...mount(), triggerEvent: (_name, detail) => review.voluntaryChanged({ detail }) };
+  await import('../../apps/miniprogram/pages/action-feedback/plan-review-panel');
+  const review = { ...mount(), selectComponent: () => voluntary,
+    triggerEvent: (_name, detail) => { handoff = parent.applyVoluntaryStatus({ detail }); } };
+  await import('../../apps/miniprogram/pages/action-feedback/execution');
+  const execution = mount();
+  await import('../../apps/miniprogram/pages/action-feedback/plan');
+  const parent = { ...mount(), selectComponent: id => ({ '#plan-review': review, '#plan-execution': execution })[id] };
+  parent.configure(transport, context, locator, undefined, target);
+  await vi.waitFor(() => expect(review.data.view).toMatchObject({ kind: 'empty', canOpen: true }));
+  review.reviewOpen();
+  await review.submitOpen();
+  expect(review.data.notice).toBe('已开始回顾，可查看这次的回顾记录。');
+
+  await voluntary.loadVoluntary();
+  voluntary.beginVoluntary();
+  await voluntary.confirmVoluntary();
+  await handoff;
+  expect(parent.data.view).toMatchObject({ kind: 'known-plan', status: 'PAUSED' });
+  expect(execution.data.view.kind).toBe('hidden');
+
+  voluntary.beginVoluntary();
+  voluntary.enterVoluntaryDate({ detail: { value: '2099-01-03' } });
+  voluntary.enterVoluntaryTime({ detail: { value: '17:00' } });
+  routes['GET ' + followupsPath] = [200, { ...routes['GET ' + followupsPath][1],
+    dueAt: '2099-01-03T09:00:00.000000Z' }, { ETag: '"case-v' + (locator.version + 3) + '"' }];
+  const readsBeforeResume = calls.filter(call => call.path === followupsPath).length;
+  await voluntary.confirmVoluntary();
+  await handoff;
+  expect(parent.data.view).toMatchObject({ kind: 'known-plan', status: 'ACTIVE', version: receipt.version });
+  await execution.openTasks();
+  expect(execution.data.view).toMatchObject({ kind: 'tasks', items: [{
+    id: task.id, action: task.action, records: [{ id: feedback.id, barriers: feedback.barriers }],
+  }] });
+  await review.submitOpen();
+  expect(calls.filter(call => call.path === followupsPath)).toHaveLength(readsBeforeResume);
+  expect(calls.filter(call => call.method === 'POST').map(call => call.body.operation)).toEqual(['OPEN', 'PAUSE_PLAN', 'RESUME_PLAN']);
+  parent.clear();
 });
 
 it.each([401, 409])('does not report success or repeat a voluntary write after a %s', async rejection => {

@@ -2,7 +2,7 @@
   "repository": "pyxm1618/xiaoshuyin-frontend",
   "kind": "multi-slice",
   "base": "6d627c903dbd52aea8d3f34929084252d4112a94",
-  "binding": "ed472aae14660f70202c9e8ab7bdf66b006bf1d240319b1d407ea75098a2d8c9",
+  "binding": "c5ad2c932f6d6c21c9cb0578677ae7b3a94eecf2a90b7d57fcf5783f720fe9dc",
   "slices": {
     "007-fe-caregiver-intervention-plan": {
       "tasks": {

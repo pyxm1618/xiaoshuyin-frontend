@@ -201,6 +201,7 @@ Component({
       if (status === 'ACTIVE' && confirmedResume) {
         binding.locator = { ...binding.locator, version: caseVersion };
         if (!receipt) binding.receiptSlot.save(plan);
+        delete binding.reviewTarget;
         this.setData({ voluntaryNotice: '已恢复同一版计划，并记录新的回顾时间。' });
         await this.loadPlan();
         return;
