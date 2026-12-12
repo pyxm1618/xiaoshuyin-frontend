@@ -23,6 +23,7 @@
         <text>{{view.receipt.title}} · {{view.receipt.scope}}</text>
         <text>提交时间 {{view.receipt.submittedAt}}</text>
         <text>已收到，待核对范围。</text>
+        <text wx:if="{{view.claimedAt}}">已接手核对范围 · {{view.claimedAt}}</text>
       </block>
       <button bindtap="backToReceipts">返回回执列表</button>
     </block>

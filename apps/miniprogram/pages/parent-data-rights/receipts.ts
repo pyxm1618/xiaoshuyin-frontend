@@ -6,7 +6,7 @@ type ReceiptLabel = { index: number; title: string; scope: string; submittedAt: 
 type ReceiptView =
   | { kind: 'hidden' | 'closed' | 'loading' | 'expired' | 'unavailable' | 'detail-loading' | 'detail-unavailable' }
   | { kind: 'list'; items: ReceiptLabel[]; hasMore: boolean; more: 'idle' | 'loading' | 'unavailable' }
-  | { kind: 'detail'; receipt: ReceiptLabel };
+  | { kind: 'detail'; receipt: ReceiptLabel; claimedAt: string | null };
 
 type Binding = {
   reads: ReceiptReads;
@@ -106,7 +106,7 @@ Component({
       } else if (result.kind === 'detail' && result.receipt.id === item.id && result.receipt.type === item.type
         && result.receipt.scopeKind === item.scopeKind && result.receipt.submittedAt === item.submittedAt
         && result.receipt.status === 'PENDING') {
-        this.setData({ view: { kind: 'detail', receipt: label(item, index) } });
+        this.setData({ view: { kind: 'detail', receipt: label(item, index), claimedAt: result.receipt.scopeReviewClaim?.claimedAt ?? null } });
       } else this.setData({ view: { kind: 'detail-unavailable' } });
     },
 

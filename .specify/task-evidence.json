@@ -1,19 +1,35 @@
 {
   "repository": "pyxm1618/xiaoshuyin-frontend",
-  "feature": "010-fe-child-participation",
-  "base": "cd372a5350b77187cfbd72be9b3cb4c838258c68",
-  "binding": "7f4354730145a0509d6bd28de5efda455aa8f8b5f00289f2422bb4111c4dd52b",
-  "tasks": {
-    "T106": {
-      "taskDigest": "8709ebd8961234bc567ffab990e7670b542e510a9a24da23dd2ef008a2a853c7",
-      "files": [
-        "apps/miniprogram/pages/participation/active-reentry.ts",
-        "apps/miniprogram/pages/participation/active-reentry.wxml",
-        "apps/miniprogram/pages/participation/index.wxml",
-        "apps/miniprogram/pages/participation/private-reply.ts",
-        "apps/miniprogram/pages/participation/screen.ts",
-        "tests/family-entry/child-active-reentry.test.mjs"
-      ]
+  "kind": "multi-slice",
+  "base": "2ef4ce9e2e3b37ad749bd0c33666b9c07212333a",
+  "binding": "2e6144a1c1b0a93f49ebc88715eeb183eda2f15e7f18631b4149405dee64b46f",
+  "slices": {
+    "015-fe-data-rights": {
+      "tasks": {
+        "T108": {
+          "taskDigest": "e2148e9c547b3cf5d11467517a7086ef9dcd845556ae22f800d49c0015366dde",
+          "files": [
+            "apps/miniprogram/pages/parent-data-rights/receipt-reader.ts",
+            "apps/miniprogram/pages/parent-data-rights/receipts.ts",
+            "apps/miniprogram/pages/parent-data-rights/receipts.wxml",
+            "tests/parent-data-rights/receipts.test.mjs"
+          ]
+        }
+      }
+    },
+    "017-fe-staff-authority-operations": {
+      "tasks": {
+        "T005": {
+          "taskDigest": "bcfc0aaca92f3ab802523beed6097cfb465ca26f4bb7ed905038d6d732fe22ca",
+          "files": [
+            "apps/operations/assigned-data-requests.ts",
+            "apps/operations/operations.tsx",
+            "apps/operations/staff-session.ts",
+            "apps/operations/tests/assigned-data-requests.test.ts",
+            "tests/fe-017/assigned-data-requests.test.mjs"
+          ]
+        }
+      }
     }
   }
 }
