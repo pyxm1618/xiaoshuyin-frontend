@@ -1,39 +1,24 @@
 {
   "repository": "pyxm1618/xiaoshuyin-frontend",
   "snapshots": {
-    "authority": {
-      "previous": "54f622e990cd63152ea96d20bece05cc4da279c6",
-      "next": "0936da22c0b6a08b42bef76d7ac9b20ae168c1b3",
-      "files": [
-        "Docs/V1技术设计.md"
-      ],
-      "rationale": "后端 #424 在 V1 技术设计 §28.6 增列本人参与标识只读发现及认证、最小披露和 no-store 条件。其余八份导入 Authority 均保持字节，现有消费者契约与冻结范围按下游记录核对。",
-      "changedSpecArtifacts": [
-        "specs/001-fe-wechat-runtime-transport/analyze.md",
-        "specs/001-fe-wechat-runtime-transport/spec.md"
-      ]
-    },
     "contract": {
-      "previous": "d216e1274f7db7a58cced6a927a46360928c6ae6",
-      "next": "0936da22c0b6a08b42bef76d7ac9b20ae168c1b3",
+      "previous": "0936da22c0b6a08b42bef76d7ac9b20ae168c1b3",
+      "next": "91202bc0bd8fff45e9068d6598c7df53d3f4254b",
       "files": [
         "packages/generated/openapi.json",
         "packages/generated/openapi.d.ts"
       ],
-      "rationale": "后端 #418 扩展已登记随访 GET 的显式当前回访分支。#424 增加本人 ACTIVE 参与标识只读 GET。全部正式生成件与 Authority 固定同一后端 Main，现有已发布业务准入不变。覆盖 81 路径、84 操作、484 JSON 响应、1 无正文响应及 691 派生 schema。",
-      "changedSpecArtifacts": [
-        "specs/001-fe-wechat-runtime-transport/analyze.md",
-        "specs/001-fe-wechat-runtime-transport/spec.md",
-        "specs/001-fe-wechat-runtime-transport/audit1.json"
-      ],
+      "rationale": "#432 正式导出本人资料申请 POST、本人回执详情 GET 和 /me 的显式回执列表视图。默认身份读取不携带查询参数，旧消费者继续获得身份响应。启用视图才接受回执列表形状，并使用不含语义假设的不透明游标。其它操作与导入 Authority 保持原版本。此差量仅同步合同及兼容传输。",
+      "changedSpecArtifacts": [],
       "maintenance": {
         "feature": "001-fe-wechat-runtime-transport",
-        "rationale": "#418 使同一路径的 200 成为精确历史和当前回访两种正式响应。维持按 Plan ID 请求的原类型入口与运行时约束：统一解码后，若实际请求带 planVersionId，仅向消费方返回精确历史响应。新增当前回访请求仍可读取完整生成联合类型。用现有用例验证两分支及错配拒绝，旧断言维持。",
+        "rationale": "分开默认 /me 身份和显式列表读取的类型及响应。在同源 OpenAPI 解码后再核回执形状与请求视图是否一致。",
         "files": {
-          "apps/miniprogram/transport/index.ts": "6c73150a683a3cc1ae7896bc7d8acc485bebb37f3ec45e9ad7774fb29c6f622e",
-          "apps/miniprogram/transport/response-contract.ts": "dcdcb69cddcca3f06df886f13ac1353bd23e994ea0be2596f0a877c8d5c91ba9",
-          "tests/fe-001/contract.types.ts": "5af5670dbb9cad0e7b515e4b12e9aa948b03ac3de144ed7454e4a1217735c9e2",
-          "tests/fe-001/transport-contract.test.mjs": "51d49f65fe012a8c51e42e4abfd9bfe9330ffbf029818d2e315ed810a520c62a"
+          "apps/miniprogram/transport/index.ts": "2bc1b15f6240fe6bcfd4db3984f2e99dff11a3fc95490593b636345fa933d58f",
+          "apps/miniprogram/transport/response-contract.ts": "bc4885660a5a0ce88205d1b4af229be9fb9463dc2c413bb4e79a3a462bf6e53d",
+          "tests/fe-001/transport-contract.test.mjs": "261d7f39a49456039210f7b76e4a98ac8c87f672876f6b392da9bfcab6cfccc7",
+          "tests/fe-001/contract.test.mjs": "d44d79793c4471a472e9ca1f0fc207e46ae939603c92aae3169378238b879a15",
+          "tests/fe-001/contract.types.ts": "9f5abd659212c756e871d49c1c41bff2abfff9e4e68ad8a34cf513131adde802"
         }
       }
     }

@@ -1,7 +1,7 @@
 import type { operations, paths } from '../../../packages/generated/openapi';
 import { createRequestOwner, runOwnedRequest } from './lifecycle';
 import type { CancellationSignal } from './lifecycle';
-import { decodeResponse, followupsPath } from './response-contract';
+import { decodeResponse, followupsPath, mePath } from './response-contract';
 import { operationResponses } from './contract-statuses';
 
 type OperationMethods<Path extends keyof paths> = {
@@ -53,7 +53,8 @@ type HasAlternatives<Value, Whole = Value> = Value extends Whole
 
 type AlternativeOptions<Path, Method> = Path extends keyof paths
   ? Method extends OperationMethods<Path>
-    ? { accepts: (options: RequestOptions<Path, Method>) => void }
+    ? { accepts: (options: Path extends typeof mePath ? RequestOptions<Path, Method> & { query?: never }
+      : RequestOptions<Path, Method>) => void }
     : 'unsupported'
   : never;
 
@@ -87,11 +88,15 @@ type HttpResponseOf<Operation> = Operation extends unknown
 
 export type TransportSignal = CancellationSignal;
 
+type MeReceiptQuery = { view: 'DATA_REQUEST_RECEIPTS'; cursor?: string };
+
 export type RequestOptions<Path extends keyof paths, Method extends OperationMethods<Path>> = {
   bearerToken?: string;
   signal?: TransportSignal;
   timeoutMs?: number;
-} & ContractOptions<OperationFor<Path, Method>>;
+} & (Path extends typeof mePath
+  ? Omit<ContractOptions<OperationFor<Path, Method>>, 'query'> & { query?: MeReceiptQuery | { view?: never; cursor?: never } }
+  : ContractOptions<OperationFor<Path, Method>>);
 
 export type TransportResult<Path extends keyof paths, Method extends OperationMethods<Path>> =
   | HttpResponseOf<OperationFor<Path, Method>>
@@ -108,9 +113,21 @@ type FollowupHistoryResult = Exclude<FollowupsResult, { kind: 'data' }> | {
   kind: 'data'; status: 200; data: Extract<Extract<FollowupsResult, { kind: 'data' }>['data'], { planVersionId: string; items: unknown[] }>;
   error: undefined;
 };
+type MeResult = TransportResult<typeof mePath, 'get'>;
+type MeSuccess = Extract<MeResult, { kind: 'data' }>;
+type MeReceiptsResult = Exclude<MeResult, { kind: 'data' }> | (MeSuccess & {
+  data: Extract<MeSuccess['data'], { dataRequestReceipts: unknown }>;
+});
+type MeIdentityResult = Exclude<MeResult, { kind: 'data' } | { status: 403 | 422 }> | (MeSuccess & {
+  data: Exclude<MeSuccess['data'], { dataRequestReceipts: unknown }>;
+});
+type MeReceiptsOptions = RequestOptions<typeof mePath, 'get'> & { query: MeReceiptQuery };
+type MeIdentityOptions = RequestOptions<typeof mePath, 'get'> & { query?: { view?: never; cursor?: never } };
 
 export interface Transport {
   request(path: typeof followupsPath, method: 'get', options: FollowupHistoryOptions): Promise<FollowupHistoryResult>;
+  request(path: typeof mePath, method: 'get', options: MeReceiptsOptions): Promise<MeReceiptsResult>;
+  request(path: typeof mePath, method: 'get', options?: MeIdentityOptions): Promise<MeIdentityResult>;
   request<Path extends keyof paths, Method extends OperationMethods<Path>>(
     ...call: RequestCall<Path, Method>
   ): Promise<TransportResult<Path, Method>>;
@@ -295,6 +312,8 @@ export function createTransport(config: TransportConfig): Transport {
   const platform = config.platform ?? wechatPlatform;
 
   function request(path: typeof followupsPath, method: 'get', options: FollowupHistoryOptions): Promise<FollowupHistoryResult>;
+  function request(path: typeof mePath, method: 'get', options: MeReceiptsOptions): Promise<MeReceiptsResult>;
+  function request(path: typeof mePath, method: 'get', options?: MeIdentityOptions): Promise<MeIdentityResult>;
   function request<Path extends keyof paths, Method extends OperationMethods<Path>>(
     ...call: RequestCall<Path, Method>
   ): Promise<TransportResult<Path, Method>>;

@@ -24,7 +24,8 @@ type Equal<Left, Right> = (<T>() => T extends Left ? 1 : 2) extends <T>() => T e
   ? true
   : false;
 type MeData = paths['/api/v1/me']['get']['responses'][200]['content']['application/json'];
-type MeDataIsSchema = Expect<Equal<MeData, components['schemas']['MeResponse']>>;
+type MeDataIsSchema = Expect<Equal<MeData,
+  components['schemas']['MeResponse'] | components['schemas']['MeWithDataRequestReceiptsResponse']>>;
 type MeOperationIsGetMe = Expect<Equal<paths['/api/v1/me']['get'], operations['getMe']>>;
 
 declare const createCaseBody: components['schemas']['CreateCaseRequest'];
@@ -40,7 +41,7 @@ async function positiveContract(): Promise<void> {
     void status;
   } else if (result.kind === 'http') {
     acceptsError(result.error);
-    const status: 401 = result.status;
+    const status: 401 | 500 = result.status;
     void status;
   }
 
@@ -142,3 +143,55 @@ async function followupResponseOptions(): Promise<void> {
   }
 }
 void followupResponseOptions;
+
+
+async function meReceiptOptions(): Promise<void> {
+  const identity = await transport.request('/api/v1/me', 'get');
+  if (identity.kind === 'data') {
+    acceptsMe(identity.data);
+    // @ts-expect-error ordinary identity does not disclose a receipt list
+    void identity.data.dataRequestReceipts;
+  }
+
+  const receiptResult = await transport.request('/api/v1/me', 'get', {
+    query: { view: 'DATA_REQUEST_RECEIPTS', cursor: 'opaque' },
+  });
+  if (receiptResult.kind === 'data') {
+    const receipts: components['schemas']['MeWithDataRequestReceiptsResponse']['dataRequestReceipts'] =
+      receiptResult.data.dataRequestReceipts;
+    void receipts;
+  } else if (receiptResult.kind === 'http') {
+    const status: 401 | 403 | 422 | 500 = receiptResult.status;
+    void status;
+  }
+
+  // @ts-expect-error receipt pagination requires the opted-in view
+  await transport.request('/api/v1/me', 'get', { query: { cursor: 'opaque' } });
+}
+void meReceiptOptions;
+
+
+async function meRejectsUnsupportedOptions(): Promise<void> {
+  const body = { timeoutMs: 1500, body: { caption: 'synthetic' } };
+  const header = { timeoutMs: 1500, header: { 'X-Synthetic': 'value' } };
+  const pathParams = { timeoutMs: 1500, pathParams: { id: 'synthetic' } };
+
+  // @ts-expect-error the default identity request never accepts a body
+  await transport.request('/api/v1/me', 'get', body);
+  // @ts-expect-error the default identity request never accepts custom headers
+  await transport.request('/api/v1/me', 'get', header);
+  // @ts-expect-error the default identity request has no path parameters
+  await transport.request('/api/v1/me', 'get', pathParams);
+
+  const query = { view: 'DATA_REQUEST_RECEIPTS' } as const;
+  const receiptBody = { ...body, query };
+  const receiptHeader = { ...header, query };
+  const receiptPath = { ...pathParams, query };
+  // @ts-expect-error the receipt query does not authorize a GET request body
+  await transport.request('/api/v1/me', 'get', receiptBody);
+  // @ts-expect-error the receipt query does not authorize custom headers
+  await transport.request('/api/v1/me', 'get', receiptHeader);
+  // @ts-expect-error the receipt view has no path parameters
+  await transport.request('/api/v1/me', 'get', receiptPath);
+}
+void meRejectsUnsupportedOptions;

@@ -57,7 +57,7 @@ test('every declared response preserves the full reachable OpenAPI schema and re
     }
   }
   expect({ operationCount, jsonCount, contentlessCount }).toEqual({
-    operationCount: 84, jsonCount: 484, contentlessCount: 1,
+    operationCount: 86, jsonCount: 501, contentlessCount: 1,
   });
 });
 
@@ -76,7 +76,7 @@ test('generation rejects unrecognized formats, unresolved references and absent 
   expect(() => generateTransportContract(invalidFormat)).toThrow(/GET \/api\/v1\/me 200.*unsupported response format made-up/);
 
   const invalidReference = structuredClone(document);
-  invalidReference.paths['/api/v1/me'].get.responses[200].content['application/json'].schema.$ref =
+  invalidReference.paths['/api/v1/me'].get.responses[200].content['application/json'].schema.anyOf[0].$ref =
     '#/components/schemas/UnknownResponse';
   expect(() => generateTransportContract(invalidReference)).toThrow(/GET \/api\/v1\/me 200.*UnknownResponse.*unsupported response schema/);
 
@@ -409,4 +409,23 @@ test('keeps Plan-ID follow-up history distinct from the current-return projectio
   expect(decodeResponse(path, 'get', 200, history, headers, exactUrl)).toMatchObject({ kind: 'data', data: history });
   expect(decodeResponse(path, 'get', 200, current, headers, exactUrl)).toEqual({ kind: 'invalid' });
   expect(decodeResponse(path, 'get', 200, current, headers, currentUrl)).toMatchObject({ kind: 'data', data: current });
+});
+
+
+test('decodes only the identity or receipt shape selected by the GET /me query', () => {
+  const path = '/api/v1/me';
+  const headers = { 'Content-Type': 'application/json' };
+  const identity = {
+    account: { id: '00000000-0000-4000-8000-000000000001', status: 'ACTIVE', createdAt: '2026-01-01T00:00:00Z' },
+    person: { id: '00000000-0000-4000-8000-000000000002', createdAt: '2026-01-01T00:00:00Z' },
+  };
+  const receipts = { ...identity, dataRequestReceipts: { items: [], nextCursor: null } };
+  const ordinaryUrl = 'https://api.test.invalid/api/v1/me';
+  const receiptsUrl = 'https://api.test.invalid/api/v1/me?view=DATA_REQUEST_RECEIPTS&cursor=opaque%26more';
+  const error = { code: 'INTERNAL_ERROR', message: 'isolated' };
+  expect(decodeResponse(path, 'get', 200, identity, headers, ordinaryUrl)).toMatchObject({ kind: 'data', data: identity });
+  expect(decodeResponse(path, 'get', 200, receipts, headers, ordinaryUrl)).toEqual({ kind: 'invalid' });
+  expect(decodeResponse(path, 'get', 200, identity, headers, receiptsUrl)).toEqual({ kind: 'invalid' });
+  expect(decodeResponse(path, 'get', 200, receipts, headers, receiptsUrl)).toMatchObject({ kind: 'data', data: receipts });
+  expect(decodeResponse(path, 'get', 500, error, headers, ordinaryUrl)).toMatchObject({ kind: 'http', status: 500, error });
 });
