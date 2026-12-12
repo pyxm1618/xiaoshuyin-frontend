@@ -2,22 +2,20 @@
   "repository": "pyxm1618/xiaoshuyin-frontend",
   "snapshots": {
     "contract": {
-      "previous": "f0b21072a33db21baa50d35cdd034a1c9d20dd04",
-      "next": "3b4564373447c38409d2451cf836546695d4d99c",
+      "previous": "3b4564373447c38409d2451cf836546695d4d99c",
+      "next": "ed7ab380d0c7c250c74fe91fa1daca3f93aceee8",
       "files": [
         "packages/generated/openapi.json",
         "packages/generated/openapi.d.ts"
       ],
-      "rationale": "#440 正式添加 Staff 按已授权个案读取待处理申请及接手两项操作；本人原回执读取新增显式 SCOPE_REVIEW_CLAIM 视图，申请仍为 PENDING。导入两份同源生成件及传输索引，旧本人读取仍只接受原回执。Staff 和家长业务页面分开交付。",
+      "rationale": "后端 #436 扩展原整案复盘 GET/POST，增加本人观察等待投影和三个命令分支。现有分支、操作及响应状态数量保持，FE-013 新任务另行规划并交付。",
       "changedSpecArtifacts": [],
       "maintenance": {
         "feature": "001-fe-wechat-runtime-transport",
-        "rationale": "区分本人普通回执和显式接手进度的准确查询、类型与响应；默认读取拒绝接手视图响应。响应计数随生成合同更新。",
+        "rationale": "按显式查询严格匹配等待投影并复用单一强 Case ETag 核验，追加定向传输测试。",
         "files": {
-          "apps/miniprogram/transport/index.ts": "229c679316ab237f77822251b48a89b7e16fce1d9c87f67f886296c7e6f2dc13",
-          "apps/miniprogram/transport/response-contract.ts": "1808d2ae03f571be7d802d184228b83b58d99a720c12f97a9351d71a84069362",
-          "tests/fe-001/contract.types.ts": "b2ead0bc9660312b5743d64ae6c72559e35fe3831bf1e0c61a54d382a983a58a",
-          "tests/fe-001/transport-contract.test.mjs": "38e9c6b9224cda348f04a8311fce86845b85a3a1d9e001f56e71bf8b648418f7"
+          "apps/miniprogram/transport/response-contract.ts": "77f37a8e8b65b09e78a0ef6b9effeb611c6cfaf185c937f6d5299b3e7e0902c5",
+          "tests/fe-001/transport-contract.test.mjs": "a8ae558896244d6a2574dfaebfb7ca2ef7e00c66988e6e1f597a854172786eda"
         }
       }
     }

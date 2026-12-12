@@ -502,3 +502,18 @@ test('decodes only the own receipt shape selected by its claim view', () => {
   const staffDetails = { ...receipt, scopeReviewClaim: { claimedAt: '2026-12-12T01:10:00Z', staffId: receipt.id } };
   expect(decodeResponse(path, 'get', 200, staffDetails, headers, claimUrl)).toEqual({ kind: 'invalid' });
 });
+
+test('binds the wait observation response and strong Case ETag to its explicit review query', () => {
+  const path = '/api/v1/cases/{id}/reviews';
+  const url = 'https://api.test.invalid/api/v1/cases/1/reviews';
+  const query = url + '?view=WAIT_FOR_OWN_OBSERVATION';
+  const wait = { view: 'WAIT_FOR_OWN_OBSERVATION', state: 'UNAVAILABLE' };
+  const ordinary = { planVersionId: '00000000-0000-4000-8000-000000000001', items: [] };
+  const headers = { 'Content-Type': 'application/json', ETag: '"case-v15"' };
+  expect(decodeResponse(path, 'get', 200, wait, headers, query)).toMatchObject({ kind: 'data', caseEtag: '"case-v15"' });
+  expect(decodeResponse(path, 'get', 200, wait, headers, url)).toEqual({ kind: 'invalid' });
+  expect(decodeResponse(path, 'get', 200, ordinary, headers, query)).toEqual({ kind: 'invalid' });
+  expect(decodeResponse(path, 'get', 200, ordinary, headers, url)).toMatchObject({ kind: 'data', data: ordinary });
+  expect(decodeResponse(path, 'get', 200, wait, { ...headers, etag: '"case-v15"' }, query)).not.toHaveProperty('caseEtag');
+  expect(decodeResponse(path, 'get', 200, wait, { ...headers, ETag: 'W/"case-v15"' }, query)).not.toHaveProperty('caseEtag');
+});
