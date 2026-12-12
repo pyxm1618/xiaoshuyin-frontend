@@ -11,4 +11,4 @@
 
 - [x] T106 从获准本人回访定位同版复盘，经两步确认和同次 ETag 使用原 OPEN。核已开、冲突、取消、失权和失败须另行重试。 [REQ:U15] [VERIFY:test:tests/action-feedback/plan-review.test.mjs]
 
-- [ ] T107 从本人原 CASE_OVERALL 明确等待已约定的本人观察，重登读回、主动补报并另行恢复同一复盘。核真实报告状态、同次 ETag、本人／现案／版次与 #85 已约回访接缝。 [REQ:U15] [VERIFY:test:tests/action-feedback/review-wait-form.test.mjs]
+- [x] T107 从本人原 CASE_OVERALL 明确等待已约定的本人观察，重登读回、主动补报并另行恢复同一复盘。核真实报告状态、同次 ETag、本人／现案／版次与 #85 已约回访接缝。 [REQ:U15] [VERIFY:test:tests/action-feedback/review-wait-form.test.mjs]

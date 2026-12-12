@@ -2,6 +2,8 @@ import { createKey } from './command-key';
 import { createRequestOwner } from '../../transport/lifecycle';
 import type { RequestOwner } from '../../transport/lifecycle';
 import type { PlanReviewReturn } from './plan-review-panel';
+import type { WaitReviewResume } from './plan-review-panel';
+import { readPlanReview } from './plan-review';
 import type { Transport } from '../../transport/index';
 import { createCurrentScope } from './current-scope';
 import type { CaseLocator } from './current-scope';
@@ -29,9 +31,14 @@ type Binding = {
   focusTask?: string;
   focusCheckin?: string;
   reviewTarget?: ConfirmedReturnReviewTarget;
+  focusReview?: true;
 };
 interface VoluntaryReviewComponent {
   configure(transport: Transport, context: PlanningContext, locator: CaseLocator, receipt: undefined, isCurrent: () => boolean): void;
+  clear(): void;
+}
+interface CaseWaitReviewComponent {
+  configureWaiting(transport: Transport, context: PlanningContext, locator: CaseLocator, isCurrent: () => boolean): void;
   clear(): void;
 }
 
@@ -41,6 +48,7 @@ interface FollowupsComponent {
   clear(): void;
   openTasks?(focusTask?: string, focusCheckin?: string): Promise<void>;
   loadReview?(): Promise<void>;
+  loadWait?(): Promise<void>;
 }
 
 const bindings = new WeakMap<object, Binding>();
@@ -72,6 +80,7 @@ Component({
       this.setData({ view: { kind: 'ready' }, mayReadCasePause: !receiptSlot.receipt }, () => {
         if (bindings.get(this)?.receiptSlot !== receiptSlot || !receiptSlot.current || receiptSlot.receipt) return;
         this.caseVoluntaryReview()?.configure(transport, context, locator, undefined, () => receiptSlot.current && !receiptSlot.receipt);
+        this.caseWaitReview()?.configureWaiting(transport, context, locator, () => receiptSlot.current && !receiptSlot.receipt);
       });
       if (receiptSlot.receipt || reviewTarget) void this.loadPlan();
     },
@@ -159,6 +168,7 @@ Component({
         if (predecessorId) binding.predecessorId = predecessorId;
         else delete binding.predecessorId;
         this.caseVoluntaryReview()?.clear();
+        this.caseWaitReview()?.clear();
         this.setData({ view, mayReadCasePause: false, canReadPredecessor: !!predecessorId, mayDecide: !context.readOnly }, () => {
           if (owner.active && receiptSlot.current && receiptSlot.receipt === receipt) {
             if (draft.status !== 'SUPERSEDED') this.planChild('#plan-followups')?.configure(transport, context, locator, receiptSlot);
@@ -175,9 +185,14 @@ Component({
               const reviewPanel = this.planChild('#plan-review');
               if (binding.reviewTarget) {
                 reviewPanel?.configure(transport, context, locator, receiptSlot, undefined, binding.reviewTarget);
-                void reviewPanel?.loadReview?.();
               } else {
                 reviewPanel?.configure(transport, context, locator, receiptSlot);
+              }
+              if (binding.focusReview) {
+                delete binding.focusReview;
+                void reviewPanel?.loadReview?.().then(() => reviewPanel.loadWait?.());
+              } else if (binding.reviewTarget) {
+                void reviewPanel?.loadReview?.();
               }
             }
           }
@@ -188,6 +203,44 @@ Component({
       if (owner.active && receiptSlot.current) this.setData({
         view, planningSuccessor: !!binding.adjustmentBasis, mayCreate: !context.readOnly && view.kind === 'goal' && view.catalog.kind === 'available',
       });
+    },
+    async reopenWaitReview(event: WechatMiniprogram.CustomEvent<WaitReviewResume>): Promise<void> {
+      const binding = bindings.get(this);
+      if (!binding || binding.context.readOnly || !binding.receiptSlot.current) return;
+      const { caseVersion, planId, reviewId } = event.detail;
+      if (!Number.isSafeInteger(caseVersion) || caseVersion <= binding.locator.version) return;
+      const { transport, context, receiptSlot } = binding;
+      const existing = receiptSlot.receipt;
+      if (existing && existing.id !== planId) return;
+      binding.owner?.cancel();
+      const owner = createRequestOwner();
+      binding.owner = owner;
+      const locator = { caseId: binding.locator.caseId, version: caseVersion };
+      const result = await transport.request('/api/v1/plans/{id}', 'get', {
+        bearerToken: context.bearerToken, signal: owner.signal, pathParams: { id: planId },
+      });
+      if (!owner.active || !receiptSlot.current) return;
+      if (result.kind !== 'data' || result.data.id !== planId || result.data.caseId !== locator.caseId
+        || result.data.caseVersion !== caseVersion || result.data.ownerPersonId !== context.personId
+        || result.data.confirmation?.actorPersonId !== context.personId || result.data.status !== 'ACTIVE') {
+        this.setData({ voluntaryNotice: '暂时无法核实恢复后的计划。请重新查看。' });
+        return;
+      }
+      const receipt = { id: planId, version: result.data.version, contentHash: result.data.contentHash };
+      if (existing && (existing.version !== receipt.version || existing.contentHash !== receipt.contentHash)) return;
+      const review = await readPlanReview(transport, context, locator, receipt, owner.signal, true);
+      if (!owner.active || !receiptSlot.current) return;
+      if (review.caseVersion !== caseVersion || review.phase !== 'REVIEW'
+        || review.openReview?.id !== reviewId || review.openReview.version !== 1) {
+        this.setData({ voluntaryNotice: '暂时无法核实恢复后的回顾。请重新查看。' });
+        return;
+      }
+      binding.locator = locator;
+      delete binding.reviewTarget;
+      receiptSlot.save(receipt);
+      binding.focusReview = true;
+      this.setData({ voluntaryNotice: '已回到同一次回顾。' });
+      await this.loadPlan();
     },
     async applyVoluntaryStatus(event: WechatMiniprogram.CustomEvent<{
       plan: DraftReceipt; status: 'ACTIVE' | 'PAUSED' | 'SUPERSEDED'; caseVersion: number; confirmedResume: boolean;
@@ -489,9 +542,13 @@ Component({
       const child = this.selectComponent?.('#case-voluntary-review') as VoluntaryReviewComponent | null;
       return child ?? undefined;
     },
+    caseWaitReview(): CaseWaitReviewComponent | undefined {
+      return (this.selectComponent?.('#case-wait-review') as CaseWaitReviewComponent | null) ?? undefined;
+    },
 
     clear(): void {
       this.caseVoluntaryReview()?.clear();
+      this.caseWaitReview()?.clear();
       this.planChild('#plan-followups')?.clear();
       this.planChild('#plan-execution')?.clear();
       this.planChild('#plan-review')?.clear();

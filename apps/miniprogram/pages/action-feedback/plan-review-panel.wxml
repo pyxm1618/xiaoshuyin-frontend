@@ -1,3 +1,11 @@
+<view hidden="{{!waitEnabled || (view.kind !== 'hidden' && view.kind !== 'history')}}">
+  <button wx:if="{{waitState === 'ready'}}" bindtap="loadWait">查看这次回顾的观察与等待</button>
+  <view wx:if="{{waitState === 'loading'}}" role="status">正在核对这次回顾。</view>
+  <view wx:if="{{waitState === 'unavailable' || waitState === 'denied'}}">当前没有可查看的等待观察记录。</view>
+  <view wx:if="{{waitNotice}}" role="status">{{waitNotice}}</view>
+  <review-wait-form id="review-wait-form" bind:decision="submitWaitDecision" bind:retryread="loadWait"/>
+  <button wx:if="{{waitState !== 'ready' && waitState !== 'loading' && waitState !== 'failed'}}" bindtap="loadWait">重新读取等待与观察</button>
+</view>
 <view wx:if="{{view.kind !== 'hidden'}}">
   <voluntary-review id="voluntary-review" bind:voluntarychange="voluntaryChanged"></voluntary-review>
   <view wx:if="{{notice}}" role="status">{{notice}}</view>
@@ -52,6 +60,9 @@
               <view wx:for="{{source.newConcerns}}" wx:for-item="concern" wx:key="*this">担忧：{{concern}}</view>
             </label>
             </block>
+          </checkbox-group>
+          <checkbox-group wx:if="{{observationSources.length}}" bindchange="selectObservation">
+            <label wx:for="{{observationSources}}" wx:key="id"><checkbox value="{{item.id}}" /> 本次补报：{{item.statement}}</label>
           </checkbox-group>
           <view>这次想做什么？</view>
           <radio-group bindchange="selectAction">

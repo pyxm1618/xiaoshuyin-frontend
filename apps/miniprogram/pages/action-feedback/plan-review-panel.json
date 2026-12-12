@@ -1,1 +1,1 @@
-{"component":true,"usingComponents":{"voluntary-review":"./plan-voluntary"}}
+{"component":true,"usingComponents":{"voluntary-review":"./plan-voluntary","review-wait-form":"./review-wait-form"}}
