@@ -35,6 +35,7 @@ async function mount({ candidate = false, mode = 'normal', switching = false, re
     if (path === '/api/v1/families/current') return [200, { id: family, createdAt: date, isManager: manager }];
     if (path === listPath) return [200, { items: [source, ...(candidate ? [currentPrevious()] : []), ...(created ? [currentNew()] : [])] }];
     if (path === casePath(source.id)) return [200, source];
+    if (path === casePath(source.id) + '/closure') return [404, { code: 'CASE_NOT_FOUND', message: 'synthetic' }];
     if (path === casePath(oldPrimary.id)) return [200, currentPrevious()];
     if (path === casePath(newCase.id)) return canReadNew ? [200, currentNew()] : [404, { code: 'CASE_NOT_FOUND', message: 'synthetic' }];
     if (path === command) {

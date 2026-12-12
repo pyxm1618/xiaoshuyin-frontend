@@ -7,14 +7,17 @@ const closed = { ...overview, id: 'f0000000-0000-4000-8000-000000000009',
 const other = { ...overview, createdAt: '2026-12-09T00:00:00Z', id: 'f0000000-0000-4000-8000-000000000008', primary: false };
 const listPath = '/api/v1/cases';
 const closedPath = listPath + '/' + closed.id;
+const withdrawalPath = closedPath + '/closure';
+const withdrawalReceipt = { caseId: closed.id, closureReason: 'USER_WITHDREW', closedAt: '2026-12-11T19:53:04.327Z' };
 const fixtures = {
   [listPath]: [200, { items: [overview, closed, other] }],
   [closedPath]: [200, closed],
+  [withdrawalPath]: [404, { code: 'CASE_NOT_FOUND', message: 'Case not found' }],
 };
 
 afterEach(() => { vi.unstubAllGlobals(); vi.resetModules(); });
 
-async function mount(transport, context = testReadContext) {
+async function mount(transport, context = testReadContext, expire) {
   let options;
   vi.stubGlobal('Component', value => { options = value; });
   await import('../../apps/miniprogram/pages/case-history/index');
@@ -26,6 +29,7 @@ async function mount(transport, context = testReadContext) {
     hide() { options.pageLifetimes.hide.call(this); },
   };
   page.configure(transport, context);
+  if (expire) page.bindSessionExpiry(expire);
   return page;
 }
 
@@ -47,7 +51,7 @@ it('browses closed and other active cases, opens the same closed case, and retur
   await page.loadHistory();
   expect(page.data.view.kind).toBe('history');
   expect(await journey.readAuthorisedCurrent(testReadContext)).toMatchObject({ kind: 'current', caseId: overview.id });
-  expect(calls.map(call => call[0]).filter(path => path.startsWith(listPath + '/'))).toEqual([closedPath]);
+  expect(calls.map(call => call[0]).filter(path => path.startsWith(listPath + '/'))).toEqual([closedPath, withdrawalPath]);
   expect(calls.every(([, method, authorization]) => method === 'GET'
     && authorization === 'Bearer ' + testReadContext.bearerToken)).toBe(true);
 });
@@ -301,4 +305,65 @@ it('lets a same-family manager use the registered history controls to switch A t
   expect(fixture.posts.map(({ options }) => [options.pathParams.id, options.body.expectedPrimaryCaseId,
     options.body.expectedPrimaryVersion])).toEqual([[other.id, overview.id, overview.version],
     [overview.id, other.id, other.version + 1]]);
+});
+
+it('adds the confirmed UTC time only to the exact original detail and no later selection', async () => {
+  const { transport, calls } = scenario({ ...fixtures, [withdrawalPath]: [200, withdrawalReceipt], [listPath + '/' + other.id]: [200, other] });
+  const page = await mount(transport);
+  await page.loadHistory();
+  await select(page, closed);
+  expect(page.data.view).toMatchObject({ kind: 'detail', withdrawal: {
+    kind: 'recorded', decision: '你主动结束了这个问题', closedAt: '2026-12-11 19:53:04.327 UTC',
+  } });
+  await page.loadHistory();
+  expect(page.data.view).not.toHaveProperty('withdrawal');
+  await select(page, other);
+  expect(page.data.view).toMatchObject({ kind: 'detail', record: { id: other.id } });
+  expect(page.data.view).not.toHaveProperty('withdrawal');
+  expect(calls.filter(([path]) => path.endsWith('/closure'))).toHaveLength(1);
+  expect(calls.every(([, method]) => method === 'GET')).toBe(true);
+});
+
+it('preserves ordinary history after 404, makes 500 retry explicit, and clears the view on 401', async () => {
+  const replies = { ...fixtures, [withdrawalPath]: [500, { code: 'INTERNAL_ERROR', message: 'synthetic' }] };
+  const { transport } = scenario(replies);
+  const expired = vi.fn();
+  const page = await mount(transport, testReadContext, expired);
+  await page.loadHistory();
+  await select(page, closed);
+  expect(page.data.view).toMatchObject({ kind: 'detail', withdrawal: { kind: 'retry' } });
+  replies[withdrawalPath] = fixtures[withdrawalPath];
+  page.retryWithdrawal();
+  await vi.waitFor(() => expect(page.data.view).toMatchObject({ kind: 'detail', withdrawal: { kind: 'hidden' } }));
+  expect(expired).not.toHaveBeenCalled();
+  replies[withdrawalPath] = [401, { code: 'UNAUTHENTICATED', message: 'synthetic' }];
+  await page.loadHistory();
+  await select(page, closed);
+  expect(page.data.view).toEqual({ kind: 'unavailable' });
+  expect(expired).toHaveBeenCalledOnce();
+});
+
+it('ignores a late withdrawal response after changing the selected case or leaving', async () => {
+  for (const leave of [false, true]) {
+    vi.resetModules();
+    const { transport } = scenario({ ...fixtures, [listPath + '/' + other.id]: [200, other] });
+    let release;
+    const delayed = { request(path, ...args) {
+      if (path !== '/api/v1/cases/{id}/closure') return transport.request(path, ...args);
+      return new Promise(resolve => { release = () => resolve({ kind: 'data', status: 200, data: withdrawalReceipt }); });
+    } };
+    const page = await mount(delayed);
+    await page.loadHistory();
+    const pending = select(page, closed);
+    await vi.waitFor(() => expect(release).toBeTypeOf('function'));
+    if (leave) page.hide();
+    else {
+      await page.loadHistory();
+      await select(page, other);
+    }
+    release();
+    await pending;
+    expect(page.data.view.kind).toBe(leave ? 'hidden' : 'detail');
+    expect(page.data.view).not.toHaveProperty('withdrawal');
+  }
 });

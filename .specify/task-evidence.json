@@ -1,24 +1,19 @@
 {
   "repository": "pyxm1618/xiaoshuyin-frontend",
-  "feature": "013-fe-digital-use-independent-review",
-  "base": "cc1092ea20a89cbed6ba00abd9cb3c67a9f725f4",
-  "binding": "85e62618c9713d0f62ef76de5c76a517b446afb468d39721c4ac142f478b1167",
+  "feature": "014-fe-case-continuity-history",
+  "base": "4bcf2c88e725330b9a71276321bbf86bc63c009a",
+  "binding": "c704dd3dc270a6c576c934927f65d32b16cfb7f8585ec4db68d7202320b74412",
   "tasks": {
-    "T107": {
-      "taskDigest": "803b5199ca499e242e4bd0463e779457f27905ee2229d55aea27a5438b28158c",
+    "T108": {
+      "taskDigest": "1e62c3b501215ae4494e231a6c883453ec4ce2d20bcacf4df5fd5bd0b8f76285",
       "files": [
-        "apps/miniprogram/pages/action-feedback/plan-review-panel.json",
-        "apps/miniprogram/pages/action-feedback/plan-review-panel.ts",
-        "apps/miniprogram/pages/action-feedback/plan-review-panel.wxml",
-        "apps/miniprogram/pages/action-feedback/plan-review.ts",
-        "apps/miniprogram/pages/action-feedback/plan.ts",
-        "apps/miniprogram/pages/action-feedback/plan.wxml",
-        "apps/miniprogram/pages/action-feedback/review-wait-form.json",
-        "apps/miniprogram/pages/action-feedback/review-wait-form.ts",
-        "apps/miniprogram/pages/action-feedback/review-wait-form.wxml",
-        "apps/miniprogram/pages/action-feedback/review-wait.ts",
-        "tests/action-feedback/plan-review.test.mjs",
-        "tests/action-feedback/review-wait-form.test.mjs"
+        "apps/miniprogram/pages/case-history/index.ts",
+        "apps/miniprogram/pages/case-history/index.wxml",
+        "apps/miniprogram/pages/case-history/withdrawal.ts",
+        "apps/miniprogram/pages/family-entry/index.ts",
+        "tests/case-history/history.test.mjs",
+        "tests/case-history/recurrence.test.mjs",
+        "tests/case-history/withdrawal.test.mjs"
       ]
     }
   }

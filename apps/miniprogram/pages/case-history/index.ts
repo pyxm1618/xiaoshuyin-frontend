@@ -8,13 +8,16 @@ import { projectRecord, readCaseHistory } from './reader';
 import type { CaseHistory, CaseRecord, RecordSummary } from './reader';
 import { openNewRound, readNewRound, readRoundSource } from './recurrence';
 import type { RoundAttempt } from './recurrence';
+import { projectWithdrawal } from './withdrawal';
+import type { WithdrawalView } from './withdrawal';
 
 type View =
   | { kind: 'hidden' | 'ready' | 'loading' | 'switch-submitting' | 'round-submitting' }
   | { kind: 'return-information' | 'confirm-round' | 'round-unknown' | 'round-stopped'; record: RecordSummary }
   | { kind: 'round-ready'; record: RecordSummary; current: RecordSummary; primary: boolean; closed: boolean }
   | { kind: 'confirm-switch'; previous: RecordSummary; target: RecordSummary }
-  | CaseHistory
+  | Exclude<CaseHistory, { kind: 'detail' }>
+  | (Extract<CaseHistory, { kind: 'detail' }> & { withdrawal?: WithdrawalView })
   | SwitchOutcome;
 type Binding = {
   transport: Transport;
@@ -22,6 +25,7 @@ type Binding = {
   owner?: RequestOwner;
   switchAttempted: boolean;
   rounds: Map<string, RoundAttempt>;
+  sessionExpired?: () => void;
   reviewedRound?: CaseRecord;
   reviewedSwitch?: { previous: CaseRecord; target: CaseRecord };
 };
@@ -55,6 +59,11 @@ Component({
       this.setData({ view: { kind: 'ready' }, recurrenceEnabled: !context.readOnly });
     },
 
+    bindSessionExpiry(sessionExpired: () => void): void {
+      const binding = bindings.get(this);
+      if (binding) binding.sessionExpired = sessionExpired;
+    },
+
     async loadHistory(): Promise<void> {
       await this.readHistory();
     },
@@ -78,7 +87,29 @@ Component({
       this.setData({ view: { kind: 'loading' }, switchReason: '', reasonReady: false });
       const view = await readCaseHistory(binding.transport, binding.context, owner.signal, selectedId,
         (records, target) => !binding.switchAttempted && !!eligibleSwitch(binding.context, records, target));
-      if (owner.active) this.setData({ view });
+      if (!owner.active) return;
+      this.setData({ view });
+      if (view.kind !== 'detail' || view.record.status !== 'CLOSED' || binding.context.readOnly) return;
+      const result = await binding.transport.request('/api/v1/cases/{id}/closure', 'get', {
+        bearerToken: binding.context.bearerToken, pathParams: { id: view.record.id }, signal: owner.signal,
+      });
+      const selected = this.data.view;
+      if (!owner.active || selected.kind !== 'detail' || selected.record.id !== view.record.id
+        || selected.record.version !== view.record.version) return;
+      const withdrawal = projectWithdrawal(view.record, result);
+      if (withdrawal.kind === 'session-unavailable') {
+        binding.rounds.clear();
+        this.clear();
+        this.setData({ view: { kind: 'unavailable' } });
+        binding.sessionExpired?.();
+        return;
+      }
+      this.setData({ view: { ...selected, withdrawal } });
+    },
+
+    retryWithdrawal(): void {
+      const view = this.data.view;
+      if (view.kind === 'detail' && view.withdrawal?.kind === 'retry') void this.readHistory(view.record.id);
     },
 
     async reviewPrimarySwitch(): Promise<void> {
@@ -220,6 +251,7 @@ Component({
       if (this.data.view.kind === 'switch-confirmed' || this.data.view.kind === 'switch-unknown'
         || this.data.view.kind === 'detail' || this.data.view.kind === 'history'
         || (this.data.view.kind === 'round-ready' && this.data.view.primary && !this.data.view.closed)) {
+        bindings.get(this)?.owner?.cancel();
         this.triggerEvent('returncurrent');
       }
     },

@@ -82,6 +82,14 @@
     <view>阶段：{{view.record.phaseLabel}}</view>
     <view>建立时间：{{view.record.createdDate}} {{view.record.createdTime}} UTC</view>
     <view>最近更新：{{view.record.updatedDate}}</view>
+    <block wx:if="{{view.withdrawal.kind === 'recorded'}}">
+      <view>{{view.withdrawal.decision}}</view>
+      <view>结束时间：{{view.withdrawal.closedAt}}</view>
+    </block>
+    <block wx:elif="{{view.withdrawal.kind === 'retry'}}">
+      <view>暂时无法核对主动结束的记录。</view>
+      <button size="mini" bindtap="retryWithdrawal">重新核对结束记录</button>
+    </block>
     <button wx:if="{{view.canSwitch}}" size="mini" bindtap="reviewPrimarySwitch">设为主要问题</button>
     <button wx:if="{{view.record.statusLabel === '已结束' && recurrenceEnabled}}" size="mini" bindtap="reviewNewRound">开新一轮</button>
     <button wx:elif="{{view.record.statusLabel === '已结束'}}" size="mini" bindtap="explainNewRound">了解关联新一轮服务</button>
