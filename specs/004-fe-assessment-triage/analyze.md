@@ -12,3 +12,34 @@
 - 已同步生成合同 `0936da22c0b6a08b42bef76d7ac9b20ae168c1b3` 的同案当前理解读取可核对 Case 版、理解 ID/version、状态及可披露核心。直达后复用 FE-005 的正文与来源保护和 FE-006 的既有目标读取。当前目标创建等不在本项。
 - 本轮只增加共享评估至已有面板的导航与定向用例，现有 T007 及其证据继承。四个已有宿主路径增列 FE-004 共同所有权，另登记一项定向测试。正式开发同一冻结以独立 Audit 1 为准。
 - 实施独立复核复现点击重核旧版后，原面板另读已更新的新版，造成旧标题和新正文同屏。续核范围仅将准确案与理解版串到面板第一次读取，保留普通面板原独立读取和后续本人操作。为此登记三个现有目的地路径及既有专门用例，沿当前操作合同。
+
+## 2026-12-12 工作包二 · Analyze / Plan AI 2 差额审计
+
+### 来源核对
+
+- #89 冻结 spec 707c6c42f77faa611b37771b8e6470509bd41325 / 877917acf99880e743ff529952657008749aa815，原 Base e2c4949637b0f6b90619c376f20a5775ae23a459。实际 Main 6df799c1129e9c04e0ce2fa48987e5fbe2fa4e26 / tree ff0902a09adb4e72a6e5d600a75c79a400517cf0；#90 正式 Main CI [48955440159](https://github.com/pyxm1618/xiaoshuyin-frontend/actions/runs/48955440159) 六项成功。两支各领先原 base 一个提交；#89 spec 唯一原变更与 #90 九个文件无交集，按非强推双父同步保全原冻件。
+- 对前后端两个完整 Git 树核九个导入 Authority 文件及两份全量生成合同 blob（9/9 与 2/2 相同）；.specify/contract-source.json blob 59d7256db6e4f11d05b7da9e321ccb34ebb5802d 指向后端当前 Main ed7ab380d0c7c250c74fe91fa1daca3f93aceee8，JSON 733ccaf25e73898a81c605211c9d21daa406f53e/TS 57b30d4c171f94f50b21ddc26be92199ba636c6e。不变更同步、规则、Owner 或生成物。当前候选正式 freshness 仍依 CI。
+- 实读原任务文件 FE-002/003/005/006/007/009/013/014；FE-007 spec blob f2a3bdc5a535c3b846484925a3b33bbdcc67faea 明确 FE-009 材料化 Task/本人反馈交接；FE-009 tasks blob fe25e2faf6dff40d5744540c1349025a17e9bbe8 T003/T004 已完成，task-feedback.ts blob 2df453f1688286591ff757c511abb6eeebbe31cd 使用真实 GET tasks、POST checkins，非新需求。冻结 FR-06 没有单列 FE-009，按原 Owner 保留、交总负责人确认，不改 spec 或扩大任务。
+- 实读 prompt.ts 5c0fc25b732b3b8f02400a1318c8270c49ad697a、command.ts 4a8a8abd6bd01a6c035ccc620d29d3b4f6ac4284、native index.ts 0fc74fe64b0bde724500fd68d56877e441bcc1b1、recovery reader ea9f479d66e2a24c7ad4fdf4e130baa5fe232c30、journey cc973248fdd5c54a099f8f1a4018270cfb6f469b；现有控件单选、01004 声明哈希、A1001 correction、01002/01003 correction 标签及未开放题面，实际共用读/写/恢复入口。测试 assessment-answer.test.mjs ad5ccbcd45501bf1e9d04c41e62a0bb839787f86、assessment-recovery.test.mjs b11e1de38de48f5fa47dc78819e754d0af2a9855 包含旧 A1001/01004/未开放恢复与保护断言，保留并扩展适用断言，测试不代替真实发布。
+- [后端 #339](https://github.com/pyxm1618/xiaoshuyin/pull/339) 已合并且明确原题非素材缺口。实读 V1 产品 blob 139cbe39153fcc5303b46a9d0f2b77e37a547030 的 889–942 行及当前后端 registry（1b4bc556f81c9133b2e9509e451f2773d92c2553），确认两题题干/选项完整、现行三节点未发布。#442 已有[独立规划 PASS](https://github.com/pyxm1618/xiaoshuyin/pull/442#issuecomment-7648794043)及[实际共享答案合同交接](https://github.com/pyxm1618/xiaoshuyin/pull/442#issuecomment-7648909495)，所见 Draft Head 12c23d8e74a593fbfa65e42d6494d090bf39e24a；44/44 是该后端报告，不是本轮前端实跑。两个正式发布身份、当前资格/批准和环境、版本承接及撤下消费仍待 D6/017/012 实证；不能提前消费 Draft schema。
+- FE-013 T107 [#91](https://github.com/pyxm1618/xiaoshuyin-frontend/pull/91) 当次核为 OPEN，Head c5c119f9253ffae46f2404233c4118d7337c0cc6，其 delta 为 FE-013 工件及 ownership；本次仅 FE-004 五个后续工件与原 spec，不碰 #91 路径。
+- FE-018：完整 Main tree 未见 specs/018 或相应 FE-018 evidence；GitHub PR 搜索 FE-018 仅命中本 #89，分支搜索 018 无结果。不能证明不存在本地/其他未索引记录。原 A–J 只作为原冻结交接中报告的历史证据，未读取原始回放，不冒充独立验收。原验收负责人/目录仍待四份适用段与索引回交。
+
+### Finding 与处置
+
+| Finding | 证据与裁决 |
+| --- | --- |
+| A1-01 原门禁失败 | [#89 CI 48953026384](https://github.com/pyxm1618/xiaoshuyin-frontend/actions/runs/48953026384)，Spec Governance job 150564480709 与 Bootstrap job 150564480700 均实际报 incomplete task, contract or gap admission coverage。现有 validateTaskGroups（governance.mjs L218–258）要求所有任务、contract、local gap 映射且 path 互斥。补 G4 两个 Gap 和四项新任务及现有公开读取，保持原路径、已完成行与所有权；结构检查见 Audit 1。正式 CI 当前候选尚待真实结果。 |
+| A1-02 共享路径假分离风险 | 01000/01002/01003 共用 prompt、command、native form、reader；G4 合并受影响任务，两个 Gap 都保留，当前不授予 T009–012 实施准入。01000 普通产品验收独立；核心发布后仅按实证做最小分离/续期，无法证明仍阻断受影响组。历史 T007 PASS 不撤销。 |
+| A1-03 外部发布不是需求缺失 | D6/017 已有真实工作单，Slice12 #442 消费；尚无两个当前有效发布及消费/撤下、前端同步实证，保持普通新答题与整链终验 BLOCKED。01000 单列。 |
+| A1-04 下游重复建设与错误归属 | 原 T008、FE-005/006/007/009 及 #85 已有实现和任务；只验实际新连续链与必要缺陷，现有 FE-009 反馈职责交接。无改 scope、ownership 或新增 FE-018。 |
+| A1-05 真实验收路径/环境 | FE-018 原件、实际合法环境与适用干预仍 PENDING；FR-07 只能先冻结验收标准和责任交接，不签实际完成或新路径准入。 |
+| A1-06 工作流证据边界 | GitHub 静态检查五件工件、原路径/任务/现有 contract 及审计摘要；未执行本机 Spec Kit CLI、真实业务或独立 Audit 2。正式 prerequisites/CI、总负责人确认和 Owner 开发授权独立。 |
+
+### FR/AC 覆盖矩阵
+
+FR-01→T009/AC-02/03；FR-02→T010/AC-02/03；FR-03→T011/AC-03；FR-04→T012+X04/AC-04；FR-05→原 T008+FE-005+X01/AC-05；FR-06→原各 Slice+X02/AC-01/06；FR-07→原 FE-018 X03/AC-01/02/03/05/06/07。所有新实施任务在同一 G4；所有其他工作项均是既有职责和验收门，不假造机器任务或 Owner。US-1/2 真链均未通过当前验收；US-3 负例和条件依赖单列。正常、异常和恢复必须用正式候选重新取得适用证据，旧已有效部分不重复建设或无意义重复验收。
+
+### Audit 1 结论边界
+
+本次仅对冻结 spec 与四件规划增量做有限静态 Audit 1；新任务、路径、Gap、Owner 与验收边界已明确，所有新产品开发保持受阻。未执行本机 Spec Kit workflow，不把机器结构检查冒充 CLI 或正式 CI。工作包完整 Planning Freeze 最终准入须在原 #89 当前 exact head 正式 CI、适用 prerequisites、总负责人确认后登记；FR-07 原验收路径及真实外部依赖仍未解除。此记录不签 MERGE SAFE，不授权开发，不宣称普通或条件业务已交付。

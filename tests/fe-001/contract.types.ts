@@ -252,3 +252,20 @@ async function releasedReceiptClaimView(): Promise<void> {
   await transport.request(path, 'get', options);
 }
 void releasedReceiptClaimView;
+
+async function releasedReviewWaitView(): Promise<void> {
+  const path = '/api/v1/cases/{id}/reviews';
+  const pathParams = { id: 'case-id' };
+  const wait = await transport.request(path, 'get', { pathParams, query: { view: 'WAIT_FOR_OWN_OBSERVATION' } });
+  if (wait.kind === 'data') {
+    const view: 'WAIT_FOR_OWN_OBSERVATION' = wait.data.view;
+    const caseEtag: string | undefined = wait.caseEtag;
+    void [view, caseEtag];
+  }
+  const history = await transport.request(path, 'get', { pathParams, query: { planVersionId: 'plan-id' } });
+  if (history.kind === 'data') {
+    // @ts-expect-error the legacy history read does not expose a Case ETag
+    void history.caseEtag;
+  }
+}
+void releasedReviewWaitView;
