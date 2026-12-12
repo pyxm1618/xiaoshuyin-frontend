@@ -67,6 +67,10 @@ Component({
       void screens.get(this)?.checkReceipt();
     },
 
+    chooseDeletion(): void { screens.get(this)?.chooseDeletion(); },
+    cancelDeletion(): void { screens.get(this)?.cancelDeletion(); },
+    submitDeletion(): void { void screens.get(this)?.submitDeletion(); },
+
     forgetReceipt(): void {
       this.clear();
       void receipts.forget();

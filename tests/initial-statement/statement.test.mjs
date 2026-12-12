@@ -12,10 +12,17 @@ const receipt = { id: person, caseId, recordedAt: date };
 const writePath = '/api/v1/cases/' + caseId + '/messages';
 const receiptPath = writePath + '/initial-statement-receipt';
 const key = 'isolated-statement-key';
+const deletionKey = 'isolated-deletion-key';
+const deletePath = '/api/v1/data-requests';
+const deletionReceipt = { id: 'f0000000-0000-4000-8000-000000000022',
+  type: 'DELETE', scopeKind: 'OWN_DIALOGUE_MESSAGE', submittedAt: date, statusAtSubmission: 'PENDING' };
 
-function scenario({ write = [201, receipt], lookup = [200, { receipt }] } = {}) {
+function scenario({ write = [201, receipt], lookup = [200, { receipt }],
+  deletionReplies = [[201, deletionReceipt]] } = {}) {
   const requests = [];
   const views = [];
+  let deletions = 0;
+  let keys = 0;
   const state = { current: intake, receiptAvailable: true, admitted: true };
   const transport = createTransport({
     baseUrl: 'https://fixture.invalid',
@@ -31,6 +38,7 @@ function scenario({ write = [201, receipt], lookup = [200, { receipt }] } = {}) 
           '/api/v1/families/current': [200, { id: family, createdAt: date, isManager: true }],
           '/api/v1/cases': [200, { items: [state.current] }],
           [writePath]: write ?? [],
+          [deletePath]: path === deletePath ? deletionReplies[deletions++] ?? [] : [],
           [receiptPath]: state.receiptAvailable && state.current.status === 'OPEN'
             && state.current.phase === 'INTAKE' && state.current.version === intake.version
             ? lookup : [200, { receipt: null }],
@@ -47,13 +55,14 @@ function scenario({ write = [201, receipt], lookup = [200, { receipt }] } = {}) 
   function make(authorisation = context, locator = current, receipts = memory) {
     return createInitialStatementScreen(
       transport, authorisation, locator, async () => state.admitted, receipts,
-      view => views.push(view), async () => key,
+      view => views.push(view), async () => keys++ === 0 ? key : deletionKey,
     );
   }
   return {
     make, state,
     view: () => views.at(-1),
     posts: () => requests.filter(request => request.method === 'POST'),
+    deletes: () => requests.filter(request => new URL(request.url).pathname === deletePath),
     checks: () => requests.filter(request => new URL(request.url).pathname.endsWith('initial-statement-receipt')),
   };
 }
@@ -78,11 +87,11 @@ it('sends only explicitly confirmed current-case text once and reads its receipt
     content: '合成自述', mode: 'INITIAL_PROBLEM_STATEMENT', expectedCaseVersion: current.version,
     source: 'SELF_STATEMENT', submission: { kind: 'CASE_SCOPED' },
   });
-  expect(flow.view()).toEqual({ kind: 'recorded', recordedAt: date });
+  expect(flow.view()).toEqual({ kind: 'recorded', recordedAt: date, deletion: { status: 'available' } });
   screen.clear();
   flow.state.admitted = false;
   await flow.make().open();
-  expect(flow.view()).toEqual({ kind: 'recorded', recordedAt: date });
+  expect(flow.view()).toEqual({ kind: 'recorded', recordedAt: date, canCheckOwnReceipt: true });
   expect(flow.checks()[0].header['Idempotency-Key']).toBe(key);
   expect(flow.posts()).toHaveLength(1);
 });
@@ -99,7 +108,7 @@ it('rechecks the original receipt after a lost result, including a null lookup, 
   screen.clear();
   flow.state.receiptAvailable = true;
   await flow.make().open();
-  expect(flow.view()).toEqual({ kind: 'recorded', recordedAt: date });
+  expect(flow.view()).toEqual({ kind: 'recorded', recordedAt: date, canCheckOwnReceipt: true });
   expect(flow.checks().map(request => request.header['Idempotency-Key'])).toEqual([key, key]);
   expect(flow.posts()).toHaveLength(1);
 });
@@ -152,7 +161,7 @@ it('does not disclose a previous receipt after another ordinary or read-only ses
   screen.clear();
 
   await flow.make({ ...subject }).open();
-  expect(flow.view()).toEqual({ kind: 'recorded', recordedAt: date });
+  expect(flow.view()).toEqual({ kind: 'recorded', recordedAt: date, canCheckOwnReceipt: true });
   const checks = flow.checks().length;
   await flow.make({ ...subject, bearerToken: 'new-synthetic-session' }).open();
   await flow.make({ ...subject, readOnly: true }).open();
@@ -192,4 +201,51 @@ it('stops after the server confirms the exact case already has a statement', asy
   expect(flow.view()).toEqual({ kind: 'already-recorded' });
   expect(flow.posts()).toHaveLength(1);
   expect(flow.checks()).toHaveLength(0);
+});
+
+it('uses the recorded first statement only after explicit deletion confirmation and keeps the original request on uncertainty', async () => {
+  const flow = scenario({ deletionReplies: [[], [200, deletionReceipt]] });
+  const screen = flow.make();
+  await prepare(screen);
+  await screen.submit();
+  await screen.submitDeletion();
+  expect(flow.deletes()).toHaveLength(0);
+  screen.chooseDeletion();
+  screen.cancelDeletion();
+  expect(flow.view().deletion.status).toBe('available');
+  screen.chooseDeletion();
+  await screen.submitDeletion();
+  expect(flow.view().deletion.status).toBe('unknown');
+  await screen.submitDeletion();
+  const [sent, replay] = flow.deletes();
+  expect(flow.deletes()).toHaveLength(2);
+  expect(sent.header['Idempotency-Key']).toBe(deletionKey);
+  expect(JSON.parse(sent.data)).toEqual({ type: 'DELETE', scope: { kind: 'OWN_DIALOGUE_MESSAGE', caseId, messageId: receipt.id } });
+  expect(replay.header['Idempotency-Key']).toBe(sent.header['Idempotency-Key']);
+  expect(replay.data).toBe(sent.data);
+  expect(flow.view().deletion).toEqual({ status: 'received', submittedAt: deletionReceipt.submittedAt });
+});
+
+it('requires an explicit same-session receipt opt-in after re-entry and drops Case- or page-invalidated sources', async () => {
+  const flow = scenario({ write: null });
+  const screen = flow.make();
+  await prepare(screen);
+  await screen.submit();
+  screen.clear();
+  const reopened = flow.make();
+  await reopened.open();
+  expect(flow.view().deletion).toBeUndefined();
+  reopened.chooseDeletion();
+  await reopened.submitDeletion();
+  expect(flow.deletes()).toHaveLength(0);
+  await reopened.checkReceipt();
+  expect(flow.view().deletion.status).toBe('available');
+  expect(flow.checks().map(request => request.header['Idempotency-Key'])).toEqual([key, key]);
+  reopened.chooseDeletion();
+  flow.state.current = { ...intake, id: family };
+  await reopened.submitDeletion();
+  expect(flow.view().deletion).toBeUndefined();
+  reopened.clear();
+  await reopened.submitDeletion();
+  expect(flow.deletes()).toHaveLength(0);
 });
