@@ -187,6 +187,13 @@ export function decodeResponse(
     }
   }
   let caseEtag: string | undefined;
+  let exposesCaseEtag = false;
+  if (path === '/api/v1/cases/{id}/reviews' && method === 'get' && status === 200 && requestUrl) {
+    const waitRequested = /[?&]view=WAIT_FOR_OWN_OBSERVATION(?:&|$)/.test(requestUrl);
+    const waitReturned = isObject(payload) && payload.view === 'WAIT_FOR_OWN_OBSERVATION';
+    if (waitRequested !== waitReturned) return { kind: 'invalid' };
+    exposesCaseEtag = waitRequested;
+  }
   if ((path === followupsPath || path === tasksPath) && method === 'get' && status === 200 && requestUrl) {
     const requestedView = /[?&]view=([^&]*)/.exec(requestUrl)?.[1];
     const exactPlanRequested = /[?&]planVersionId=/.test(requestUrl);
@@ -195,12 +202,14 @@ export function decodeResponse(
       || (exactPlanRequested && (!isObject(payload) || hasOwn(payload, 'view') || !hasOwn(payload, 'items')))) {
       return { kind: 'invalid' };
     }
-    if (requestedView === 'CURRENT_CAREGIVER_PLAN' || requestedView === 'CURRENT_CONFIRMED_RETURN_REVIEW_ENTRY') {
-      const etags = Object.entries(headers ?? {}).filter(([name]) => name.toLowerCase() === 'etag');
-      const etag = etags[0]?.[1];
-      if (etags.length === 1 && typeof etag === 'string' && /^"case-v[1-9][0-9]{0,9}"$/.test(etag)) {
-        caseEtag = etag;
-      }
+    exposesCaseEtag = requestedView === 'CURRENT_CAREGIVER_PLAN'
+      || requestedView === 'CURRENT_CONFIRMED_RETURN_REVIEW_ENTRY';
+  }
+  if (exposesCaseEtag) {
+    const etags = Object.entries(headers ?? {}).filter(([name]) => name.toLowerCase() === 'etag');
+    const etag = etags[0]?.[1];
+    if (etags.length === 1 && typeof etag === 'string' && /^"case-v[1-9][0-9]{0,9}"$/.test(etag)) {
+      caseEtag = etag;
     }
   }
   if (path === mePath && method === 'get') {

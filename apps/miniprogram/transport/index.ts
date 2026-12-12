@@ -156,7 +156,19 @@ type OwnReceiptOptions = OwnDataRequestOptions & { query?: { view?: never } };
 type OwnClaimDetail = Extract<OwnDataRequestSuccess['data'], { scopeReviewClaim: unknown }>;
 type OwnDetailResult<Detail> = Exclude<OwnDataRequestResult, { kind: 'data' }> | (OwnDataRequestSuccess & { data: Detail });
 
+const reviewsPath = '/api/v1/cases/{id}/reviews';
+type ReviewReadResult = TransportResult<typeof reviewsPath, 'get'>;
+type ReviewReadSuccess = Extract<ReviewReadResult, { kind: 'data' }>;
+type ReviewWaitOptions = RequestOptions<typeof reviewsPath, 'get'> & {
+  query: { view: 'WAIT_FOR_OWN_OBSERVATION'; planVersionId?: never };
+};
+type ReviewWaitResult = Exclude<ReviewReadResult, ReviewReadSuccess> | (ReviewReadSuccess & {
+  data: Extract<ReviewReadSuccess['data'], { view: 'WAIT_FOR_OWN_OBSERVATION' }>;
+  caseEtag?: string;
+});
+
 export interface Transport {
+  request(path: typeof reviewsPath, method: 'get', options: ReviewWaitOptions): Promise<ReviewWaitResult>;
   request(path: typeof ownDataRequestPath, method: 'get', options: OwnClaimOptions): Promise<OwnDetailResult<OwnClaimDetail>>;
   request(path: typeof ownDataRequestPath, method: 'get', options: OwnReceiptOptions): Promise<OwnDetailResult<Exclude<OwnDataRequestSuccess['data'], OwnClaimDetail>>>;
   request(path: typeof followupsPath, method: 'get', options: FollowupHistoryOptions): Promise<FollowupHistoryResult>;
@@ -350,6 +362,7 @@ export function createTransport(config: TransportConfig): Transport {
 
   function request(path: typeof ownDataRequestPath, method: 'get', options: OwnClaimOptions): Promise<OwnDetailResult<OwnClaimDetail>>;
   function request(path: typeof ownDataRequestPath, method: 'get', options: OwnReceiptOptions): Promise<OwnDetailResult<Exclude<OwnDataRequestSuccess['data'], OwnClaimDetail>>>;
+  function request(path: typeof reviewsPath, method: 'get', options: ReviewWaitOptions): Promise<ReviewWaitResult>;
   function request(path: typeof followupsPath, method: 'get', options: FollowupHistoryOptions): Promise<FollowupHistoryResult>;
   function request<View extends FollowupView>(path: typeof followupsPath, method: 'get', options: FollowupViewOptions<View>): Promise<FollowupViewResult<View>>;
   function request(path: typeof tasksPath, method: 'get', options: TaskOptions<TaskHistoryQuery>): Promise<TaskResult<TaskHistoryQuery>>;
