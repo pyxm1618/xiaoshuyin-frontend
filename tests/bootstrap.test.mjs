@@ -25,6 +25,7 @@ import {
   planDigest,
   planningFiles,
   renderLegacyContractStatuses,
+  receiptFixtureBaseline,
   verifyContractTestPreservation,
   verifyTransportCountTestAst,
   verifyTransportMetadataEquivalence,
@@ -3374,4 +3375,49 @@ test('AST preservation admits only metadata iteration changes, additive schema r
   // 后续维护不得删除已获准的递归分支，即使只改注释或沿用计数。
   assert.throws(() => verifyTransportCountTestAst(countCompatible.replace("keyword === 'contains' || ", ''),
     { base: counts, candidate: counts }, { hasBaseTest: true, baseText: countCompatible }));
+});
+
+
+test('receipt-view fixture migration preserves unrelated assertions and is bound to the two published sources', () => {
+  const before = '0936da22c0b6a08b42bef76d7ac9b20ae168c1b3';
+  const after = '91202bc0bd8fff45e9068d6598c7df53d3f4254b';
+  const types = 'tests/fe-001/contract.types.ts';
+  const typeFixture = `type MeDataIsSchema = Expect<Equal<MeData, components['schemas']['MeResponse']>>;
+const status: 401 = result.status;
+// @ts-expect-error invalid cursor without opt-in
+request({ cursor: 'opaque' });`;
+  const projectedTypes = receiptFixtureBaseline(typeFixture, types, before, after);
+  assert.match(projectedTypes, /MeResponse'\].*MeWithDataRequestReceiptsResponse/);
+  assert.match(projectedTypes, /const status: 401 \| 500 = result.status;/);
+  assert.match(projectedTypes, /@ts-expect-error invalid cursor without opt-in/);
+  verifyTypeFixturePreservation(projectedTypes, projectedTypes + '\nvoid acceptedReceipts;', types);
+  assert.throws(() => verifyTypeFixturePreservation(projectedTypes,
+    projectedTypes.replace('401 | 500', 'number'), types), /altered or dropped existing type assertion/);
+  assert.equal(receiptFixtureBaseline(typeFixture, types, before, after.replace(/^9/, 'a')), typeFixture);
+  assert.equal(receiptFixtureBaseline(typeFixture, types, after, after), typeFixture);
+  assert.equal(receiptFixtureBaseline(typeFixture, 'tests/fe-001/pathparams.types.ts', before, after), typeFixture);
+  assert.throws(() => receiptFixtureBaseline(typeFixture.replace('const status: 401', 'const status: number'),
+    types, before, after), /Unexpected base receipt fixture shape/);
+
+  const runtime = 'tests/fe-001/contract.test.mjs';
+  const runtimeFixture = `expect(operation.requestBody).toBeUndefined();
+expect(operation.parameters).toBeUndefined();
+expect(operation.responses['200'].content['application/json'].schema.$ref).toBe('#/components/schemas/MeResponse');
+const fake = platform([{ kind: 'success', status: 500, body: { code: 'INTERNAL', message: 'x' } }]);
+await expect(transport.request('/api/v1/me', 'get')).resolves.toEqual({ kind: 'invalid' });`;
+  const projectedRuntime = receiptFixtureBaseline(runtimeFixture, runtime, before, after);
+  assert.match(projectedRuntime, /expect\(operation.requestBody\).toBeUndefined\(\)/);
+  assert.match(projectedRuntime, /name: 'view'.*const: 'DATA_REQUEST_RECEIPTS'/);
+  assert.match(projectedRuntime, /name: 'cursor'.*maxLength: 128/);
+  assert.match(projectedRuntime, /schema.anyOf/);
+  assert.match(projectedRuntime, /status: 502, body/);
+  assert.ok(projectedRuntime.endsWith("await expect(transport.request('/api/v1/me', 'get')).resolves.toEqual({ kind: 'invalid' });"));
+  assert.throws(() => receiptFixtureBaseline(runtimeFixture + runtimeFixture, runtime, before, after),
+    /Unexpected base receipt fixture shape/);
+
+  const generator = 'tests/fe-001/transport-contract.test.mjs';
+  const referenceFixture = `invalidReference.paths['/api/v1/me'].get.responses[200].content['application/json'].schema.$ref =
+  '#/components/schemas/UnknownResponse';`;
+  assert.equal(receiptFixtureBaseline(referenceFixture, generator, before, after),
+    referenceFixture.replace('schema.$ref', 'schema.anyOf[0].$ref'));
 });

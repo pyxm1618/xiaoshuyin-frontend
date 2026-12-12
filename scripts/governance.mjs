@@ -14,6 +14,7 @@ import {
   pathClass,
   planningFiles,
   renderLegacyContractStatuses,
+  receiptFixtureBaseline,
   validateAuditAdmission,
   verifyContractTestPreservation,
   verifyTransportCountTestAst,
@@ -483,8 +484,9 @@ function validateContractCountTest(root, base, baseDocument, candidateDocument) 
   check(after.equals(Buffer.from(expected, 'latin1')), 'Candidate transport count test differs from its count-only OpenAPI update');
 }
 
-function validateMaintenanceCountTest(root, base, baseDocument, candidateDocument, { hasBaseTest }) {
-  const baseText = hasBaseTest ? committedFile(root, base, contractCountTestPath).toString('utf8') : '';
+function validateMaintenanceCountTest(root, base, baseDocument, candidateDocument, { hasBaseTest, fixtureBaseline }) {
+  const oldText = hasBaseTest ? committedFile(root, base, contractCountTestPath).toString('utf8') : '';
+  const baseText = fixtureBaseline ? fixtureBaseline(oldText, contractCountTestPath) : oldText;
   const afterText = exactCheckoutFile(root, 'HEAD', contractCountTestPath).toString('utf8');
   verifyTransportCountTestAst(
     afterText,
@@ -493,11 +495,11 @@ function validateMaintenanceCountTest(root, base, baseDocument, candidateDocumen
   );
 }
 
-function validateMaintainedSupportFiles(root, base, paths) {
+function validateMaintainedSupportFiles(root, base, paths, fixtureBaseline = (text) => text) {
   const contractTestPath = 'tests/fe-001/contract.test.mjs';
   if (paths.includes(contractTestPath) && committedMode(root, base, contractTestPath)) {
     verifyContractTestPreservation(
-      committedFile(root, base, contractTestPath).toString('utf8'),
+      fixtureBaseline(committedFile(root, base, contractTestPath).toString('utf8'), contractTestPath),
       exactCheckoutFile(root, 'HEAD', contractTestPath).toString('utf8'),
     );
   }
@@ -508,7 +510,7 @@ function validateMaintainedSupportFiles(root, base, paths) {
   ]) {
     if (paths.includes(typesPath) && committedMode(root, base, typesPath)) {
       verifyTypeFixturePreservation(
-        committedFile(root, base, typesPath).toString('utf8'),
+        fixtureBaseline(committedFile(root, base, typesPath).toString('utf8'), typesPath),
         exactCheckoutFile(root, 'HEAD', typesPath).toString('utf8'),
         typesPath,
       );
@@ -581,13 +583,21 @@ async function validateContractIndexSync(root, base, changed, { kinds, contractM
     verifyTransportMetadataEquivalence(candidateDocument, extractTransportContractMetadata(candidateIndex.toString('utf8')));
   }
 
+  let fixtureBaseline;
+  if (contractMaintenance?.feature === '001-fe-wechat-runtime-transport') {
+    const sourcePath = manifestPath('contract');
+    const previousSource = JSON.parse(committedFile(root, base, sourcePath)).sourceCommit;
+    const nextSource = JSON.parse(committedFile(root, 'HEAD', sourcePath)).sourceCommit;
+    fixtureBaseline = (text, path) => receiptFixtureBaseline(text, path, previousSource, nextSource);
+  }
+
   if (contractMaintenance && Object.hasOwn(contractMaintenance.files, contractCountTestPath)) {
-    validateMaintenanceCountTest(root, base, baseDocument, candidateDocument, { hasBaseTest: hasCountTest });
+    validateMaintenanceCountTest(root, base, baseDocument, candidateDocument, { hasBaseTest: hasCountTest, fixtureBaseline });
   } else if (hasCountTest || changed.includes(contractCountTestPath)) {
     validateContractCountTest(root, base, baseDocument, candidateDocument);
   }
   if (contractMaintenance) {
-    validateMaintainedSupportFiles(root, base, Object.keys(contractMaintenance.files));
+    validateMaintainedSupportFiles(root, base, Object.keys(contractMaintenance.files), fixtureBaseline);
   }
   return [
     contractIndexPath,
