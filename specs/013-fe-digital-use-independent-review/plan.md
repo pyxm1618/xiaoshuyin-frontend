@@ -22,6 +22,12 @@ T105 在没有本次会话计划版次时，复用「查看照护计划」和 `r
 
 T106 沿 FE-014 准确预约与 FE-007 原计划面板加载原 CASE_OVERALL 历史。本人两步动作之前零写，最后复读同一预约时点、时区、Plan ID 和 ETag，再给原 OPEN 的 If-Match 与本次独立幂等键。已开或 409 重读；最后 500 或坏回包显示未核实，重新明确确认才可重试。保留 T105、原普通 OPEN/COMPLETE 和专题读取，不接 #436。
 
+### T107
+
+在正式 #436 合同已入主线后继承 `c2b38c23f0b1c1ba89767257d259e535d3a2fce8` 的十二条应用和测试路径。新组件只承接本人明确 WAIT、补报、恢复的界面与原组件交接。复用现有 Transport、已确认方案回执、当前身份和 Case、原 CASE_OVERALL 的准确历史及命令。用服务端目标和同读 Case ETag、新意图键，以及命令回执和后续权威重读核对。补报正文仅显示当前仍获准内容，失权或服务端收束时清除。沿原页面校验同案、同版方案及原 v1 后恢复，#85 回访入口核验、原暂停／恢复与已确认计划读回均保留。
+
+两条共享 `plan.ts` 和 `plan.wxml` 仅为原宿主等待入口、重登读取和准确返回接缝，FE-007／009 的原业务与归属保持。T107 与 T101/T102/T104/T105/T106 共用已有组，保留其 operation、路径和全部既有证据。只增加等待实现的五个精确文件。
+
 [ALLOW] apps/miniprogram/pages/action-feedback/plan-review-panel.json
 [ALLOW] apps/miniprogram/pages/action-feedback/plan-review-panel.ts
 [ALLOW] apps/miniprogram/pages/action-feedback/plan-review-panel.wxml
@@ -41,6 +47,11 @@ T106 沿 FE-014 准确预约与 FE-007 原计划面板加载原 CASE_OVERALL 历
 [ALLOW] apps/miniprogram/pages/family-review/index.wxss
 [ALLOW] apps/miniprogram/pages/family-review/reader.ts
 [ALLOW] tests/family-review/history.test.mjs
+[ALLOW] apps/miniprogram/pages/action-feedback/review-wait-form.json
+[ALLOW] apps/miniprogram/pages/action-feedback/review-wait-form.ts
+[ALLOW] apps/miniprogram/pages/action-feedback/review-wait-form.wxml
+[ALLOW] apps/miniprogram/pages/action-feedback/review-wait.ts
+[ALLOW] tests/action-feedback/review-wait-form.test.mjs
 [FORBID] apps/miniprogram/app.ts
 [FORBID] apps/miniprogram/app.json
 [FORBID] apps/miniprogram/pages/family-entry/
@@ -50,7 +61,7 @@ T106 沿 FE-014 准确预约与 FE-007 原计划面板加载原 CASE_OVERALL 历
 [FORBID] apps/miniprogram/transport/
 [FORBID] packages/generated/
 [FORBID] .github/
-[ADMISSION] {"tasks":["T101","T102","T104","T105","T106"],"paths":["apps/miniprogram/pages/action-feedback/plan-review-panel.json","apps/miniprogram/pages/action-feedback/plan-review-panel.ts","apps/miniprogram/pages/action-feedback/plan-review-panel.wxml","apps/miniprogram/pages/action-feedback/plan-review.ts","tests/action-feedback/plan-review.test.mjs","apps/miniprogram/pages/action-feedback/plan.json","apps/miniprogram/pages/action-feedback/plan.ts","apps/miniprogram/pages/action-feedback/plan.wxml","apps/miniprogram/pages/action-feedback/plan-voluntary.json","apps/miniprogram/pages/action-feedback/plan-voluntary.ts","apps/miniprogram/pages/action-feedback/plan-voluntary.wxml","apps/miniprogram/pages/action-feedback/review-time.ts","apps/miniprogram/pages/action-feedback/voluntary-review.ts"],"operations":["GET /api/v1/me","GET /api/v1/families/current","GET /api/v1/cases","GET /api/v1/cases/{id}","GET /api/v1/cases/{id}/return-summary","GET /api/v1/plans/{id}","GET /api/v1/cases/{id}/reviews","POST /api/v1/cases/{id}/reviews","GET /api/v1/cases/{id}/followups","GET /api/v1/cases/{id}/tasks","GET /api/v1/cases/{id}/goals/current","GET /api/v1/cases/{id}/interventions","POST /api/v1/cases/{id}/plans/propose"],"gaps":[]}
+[ADMISSION] {"tasks":["T101","T102","T104","T105","T106","T107"],"paths":["apps/miniprogram/pages/action-feedback/plan-review-panel.json","apps/miniprogram/pages/action-feedback/plan-review-panel.ts","apps/miniprogram/pages/action-feedback/plan-review-panel.wxml","apps/miniprogram/pages/action-feedback/plan-review.ts","tests/action-feedback/plan-review.test.mjs","apps/miniprogram/pages/action-feedback/plan.json","apps/miniprogram/pages/action-feedback/plan.ts","apps/miniprogram/pages/action-feedback/plan.wxml","apps/miniprogram/pages/action-feedback/plan-voluntary.json","apps/miniprogram/pages/action-feedback/plan-voluntary.ts","apps/miniprogram/pages/action-feedback/plan-voluntary.wxml","apps/miniprogram/pages/action-feedback/review-time.ts","apps/miniprogram/pages/action-feedback/voluntary-review.ts","apps/miniprogram/pages/action-feedback/review-wait-form.json","apps/miniprogram/pages/action-feedback/review-wait-form.ts","apps/miniprogram/pages/action-feedback/review-wait-form.wxml","apps/miniprogram/pages/action-feedback/review-wait.ts","tests/action-feedback/review-wait-form.test.mjs"],"operations":["GET /api/v1/me","GET /api/v1/families/current","GET /api/v1/cases","GET /api/v1/cases/{id}","GET /api/v1/cases/{id}/return-summary","GET /api/v1/plans/{id}","GET /api/v1/cases/{id}/reviews","POST /api/v1/cases/{id}/reviews","GET /api/v1/cases/{id}/followups","GET /api/v1/cases/{id}/tasks","GET /api/v1/cases/{id}/goals/current","GET /api/v1/cases/{id}/interventions","POST /api/v1/cases/{id}/plans/propose"],"gaps":[]}
 [ADMISSION] {"tasks":["T103"],"paths":["apps/miniprogram/pages/family-review/index.json","apps/miniprogram/pages/family-review/index.ts","apps/miniprogram/pages/family-review/index.wxml","apps/miniprogram/pages/family-review/index.wxss","apps/miniprogram/pages/family-review/reader.ts","tests/family-review/history.test.mjs"],"operations":["GET /api/v1/me","GET /api/v1/families/current","GET /api/v1/cases","GET /api/v1/cases/{id}","GET /api/v1/cases/{id}/scene","GET /api/v1/cases/{id}/scene/nodes/{nodeCode}","GET /api/v1/cases/{id}/digital-use/contract/current/versions"],"gaps":[]}
 
 T104 与原整案回顾共用现有组件和根测试。三个 Plan 宿主文件仅允许恢复已确认版入口及处理同版暂停／恢复的界面交接，保留 FE-007／009 的现有归属与行为，五个新增位置均为具体文件。原整案续约和同版恢复共用 `review-time.ts` 中沿用的本地日期、显式时区与将来时间检查。前端 Main 已经同步正式合同。复用隔离成果 `94f8781`，只合入其应用和测试增量。
@@ -62,6 +73,8 @@ T105 的实现差异只用本组已登记的 `plan.ts`、`voluntary-review.ts` �
 沿普通家庭角色进入准确计划，核回顾 OPEN、继续和自行回访、调整及新旧版往返、重评和失权／越权。保持用原同案原回执读取以及原观察和本次选取的证据含义。对有专业发布要求的完整运行单独留证。用锁定版本跑定向测试、verify-all 和认证远端治理。
 
 T105 在普通入口复演无旧会话定位时的两条可用读取。覆盖无披露依据、他人、换案、失权、安全、错版及晚到，检查零业务写、原版及原执行与回顾的接入和未触发本次恢复提示，并保留 T104 的原暂停与恢复验证。
+
+T107 用原等待表单与复盘定向测试覆盖选择和确认、按需投影、强 ETag、原键恢复、换案/失权和正文清理。复跑 #85 已约进入后的实际集成路径，核对 WAIT → 本人补报 → 恢复同一 v1、无重复 OPEN，原方案反馈仍可读。前端技术证据与正式环境实测分别保留。
 
 ## STOP Conditions
 
