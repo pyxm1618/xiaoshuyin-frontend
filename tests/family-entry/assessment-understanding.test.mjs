@@ -1,4 +1,4 @@
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { readProblemFormulation } from '../../apps/miniprogram/pages/understanding-goal/formulation';
 import { createRequestOwner } from '../../apps/miniprogram/transport/lifecycle';
 import { createEntryScreen } from '../../apps/miniprogram/pages/family-entry/entry-screen';
@@ -110,4 +110,64 @@ it('rechecks the pinned understanding at the panel and leaves the regular curren
   expect(changed.basis).toBeUndefined();
   const ordinary = await readProblemFormulation(transport, testReadContext, locator, signal);
   expect(ordinary.view).toMatchObject({ kind: 'present', version: 2, canConfirm: true });
+});
+
+async function mountDelayedUnderstanding() {
+  const definitions = [];
+  vi.resetModules();
+  vi.stubGlobal('Component', definition => definitions.push(definition));
+  try {
+    await import('../../apps/miniprogram/pages/understanding-goal/formulation-panel');
+    await import('../../apps/miniprogram/pages/understanding-goal/index');
+  } finally {
+    vi.unstubAllGlobals();
+  }
+
+  const [formulationDefinition, understandingDefinition] = definitions;
+  const formulationPanel = { ...formulationDefinition.methods, data: structuredClone(formulationDefinition.data),
+    setData(update) { Object.assign(this.data, update); } };
+  let rendered = false;
+  const pendingRenders = [];
+  const panel = { ...understandingDefinition.methods, data: structuredClone(understandingDefinition.data),
+    selectComponent(selector) { return rendered && selector === '#formulation-panel' ? formulationPanel : null; },
+    setData(update, done) {
+      Object.assign(this.data, update);
+      pendingRenders.push(() => {
+        rendered = this.data.view.kind !== 'hidden';
+        done?.();
+      });
+    },
+  };
+  const responses = {};
+  setPresented(responses);
+  const { calls, transport } = scenario(responses);
+  const locator = { caseId, version: record.version };
+  const offered = { kind: 'presented', id: formulationId, version: 1 };
+  panel.configure(transport, testReadContext, locator);
+  const opening = panel.loadPresentedUnderstanding(offered);
+  function render() {
+    for (const complete of pendingRenders.splice(0)) complete();
+  }
+  return { panel, understandingDefinition, formulationPanel, transport, opening, render, calls, locator };
+}
+
+it('loads the exact understanding when the registered formulation panel mounts after the first render', async () => {
+  const { formulationPanel, opening, render, calls } = await mountDelayedUnderstanding();
+  expect(calls).toEqual([]);
+  render();
+  await opening;
+  expect(formulationPanel.data.view).toMatchObject({ kind: 'present', version: 1, canConfirm: true });
+  expect(calls.filter(([path, method]) => path === formulationPath && method === 'GET')).toHaveLength(1);
+  expect(calls.every(([, method]) => method === 'GET')).toBe(true);
+});
+
+it.each(['session-cleared', 'case-rebound'])('drops the pending opening before render when %s', async change => {
+  const { panel, understandingDefinition, transport, opening, render, calls, formulationPanel, locator } =
+    await mountDelayedUnderstanding();
+  if (change === 'session-cleared') understandingDefinition.pageLifetimes.hide.call(panel);
+  else panel.configure(transport, testReadContext, { ...locator, caseId: evidence.id });
+  render();
+  await opening;
+  expect(calls).toEqual([]);
+  expect(formulationPanel.data.view).toEqual({ kind: 'hidden' });
 });

@@ -69,7 +69,8 @@ Component({
     async loadPresentedUnderstanding(presented: PresentedUnderstanding): Promise<void> {
       const binding = bindings.get(this);
       if (!binding) return;
-      this.setData({ view: { kind: 'formulation-only' } });
+      await new Promise<void>(rendered => this.setData({ view: { kind: 'formulation-only' } }, rendered));
+      if (bindings.get(this) !== binding) return;
       await this.formulationPanel()?.load(binding.transport, binding.context, binding.locator, presented);
     },
     async loadGoal(): Promise<void> {

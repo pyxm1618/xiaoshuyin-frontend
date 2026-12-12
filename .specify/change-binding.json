@@ -9,7 +9,7 @@
     "apps/miniprogram/pages/family-entry/journey.ts": "bb87dc4efcd2a3be19655b02b829a27ed1570a0ca89e3ee589fdb84cbb1d0d0e",
     "apps/miniprogram/pages/understanding-goal/formulation-panel.ts": "9d26b1a29a558e9be8562eca170aa36bdc501ebdfe315bcf4c7df2e1aa200038",
     "apps/miniprogram/pages/understanding-goal/formulation.ts": "b9336cdcdf54e6c80e6b927f2d49118a06ee354434afac961f46db68b0785467",
-    "apps/miniprogram/pages/understanding-goal/index.ts": "15f359d8c4ee87acfe4a841663b17498760d28436e18c32414f930bc7b8f8cb4",
-    "tests/family-entry/assessment-understanding.test.mjs": "c7a325a97540f3001d29e9348f8dafdf040c2980403859d8b71814d144b092ee"
+    "apps/miniprogram/pages/understanding-goal/index.ts": "70d1c467f4a51093223913a2523b25f4297b1df1b13617d1e164b2424839e022",
+    "tests/family-entry/assessment-understanding.test.mjs": "8f479176f18fc4241ffd95ec8d628a7039a4919b437b577bbdc2c00a51819f69"
   }
 }
