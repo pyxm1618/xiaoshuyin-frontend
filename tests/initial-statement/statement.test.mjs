@@ -55,7 +55,7 @@ function scenario({ write = [201, receipt], lookup = [200, { receipt }],
   function make(authorisation = context, locator = current, receipts = memory) {
     return createInitialStatementScreen(
       transport, authorisation, locator, async () => state.admitted, receipts,
-      view => views.push(view), async () => keys++ === 0 ? key : deletionKey,
+      view => views.push(view), async () => keys++ === 0 ? key : deletionKey, true,
     );
   }
   return {

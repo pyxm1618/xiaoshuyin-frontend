@@ -31,6 +31,7 @@ export function createInitialStatementScreen(
   receipts: ReturnType<typeof createReceiptMemory>,
   render: (view: StatementView) => void,
   createKey: () => Promise<string | undefined>,
+  allowOwnRecordDeletion = false,
 ) {
   const { readAuthorisedCurrent } = createJourney(transport);
   const owner = createRequestOwner();
@@ -148,7 +149,7 @@ export function createInitialStatementScreen(
           rememberFreshInitialStatement(context, words);
         }
         recordedAt = response.data.recordedAt;
-        if (response.status !== 201 || !owner.active
+        if (!allowOwnRecordDeletion || response.status !== 201 || !owner.active
           || !deletion.offer({ caseId: locator.caseId, messageId: response.data.id })) show({ kind: 'recorded', recordedAt });
       } else if (response.kind === 'http' && response.status === 409
         && response.error.code === 'INITIAL_STATEMENT_ALREADY_RECORDED') {
@@ -200,8 +201,8 @@ export function createInitialStatementScreen(
       if (response.kind === 'data' && response.status === 200 && response.data.receipt?.caseId === locator.caseId) {
         receipts.rememberStatementId(context, locator.caseId, key, response.data.receipt.id);
         recordedAt = response.data.receipt.recordedAt;
-        if (!explicit || !deletion.offer({ caseId: locator.caseId, messageId: response.data.receipt.id })) {
-          show({ kind: 'recorded', recordedAt, ...(!explicit ? { canCheckOwnReceipt: true } : {}) });
+        if (!allowOwnRecordDeletion || !explicit || !deletion.offer({ caseId: locator.caseId, messageId: response.data.receipt.id })) {
+          show({ kind: 'recorded', recordedAt, ...(allowOwnRecordDeletion && !explicit ? { canCheckOwnReceipt: true } : {}) });
         }
       } else if (response.kind === 'http' && response.status < 500) {
         if ([401, 403, 404].includes(response.status)) receipts.forget();

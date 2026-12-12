@@ -10,9 +10,9 @@
     "apps/miniprogram/pages/family-entry/index.ts": "febeca129207852fbcea2f6fbc2609fe584fbf8f1a10e7abcce652a26eb9ea04",
     "apps/miniprogram/pages/family-entry/index.wxml": "ba8f5577146155d3965244121ed066e0541a08a6cdf5c628dcae9f2a1a971440",
     "apps/miniprogram/pages/family-entry/session.ts": "dba156bddd2b7ebd617fdb7a9ea7925a6bdee132d22a1319391dc317ba9e2b4f",
-    "apps/miniprogram/pages/initial-statement/index.ts": "746b9379821e39e8fcb6ff517f835511378535d25ed222fad0c4396889dc2dfd",
+    "apps/miniprogram/pages/initial-statement/index.ts": "8ae1faa6518078c03984084020c2b3e9dbadcb9af96e0320087c3d6998d83ee2",
     "apps/miniprogram/pages/initial-statement/index.wxml": "db94d2670d346ff1eda71ba574cc86e2e798545ea44c4a0402f4f9d3d6927208",
-    "apps/miniprogram/pages/initial-statement/screen.ts": "fedfd8fc4d4e9f22d332ec744f8735134fa60fbafc370df52c5c38ef21762193",
+    "apps/miniprogram/pages/initial-statement/screen.ts": "0728ffcb0e5bfd22a2aba6d24fee9919f4e94a42c4335f622b113da3dd084782",
     "apps/miniprogram/pages/parent-data-rights/index.json": "dc7759a09686a61bdcbf179b053b14a9f621cb3acdec37643848badd0c1f1dad",
     "apps/miniprogram/pages/parent-data-rights/index.ts": "57c7dfe0828c7c242e7fcb6c27805e159df09a4a168c8ea0700a0d79563ba266",
     "apps/miniprogram/pages/parent-data-rights/index.wxml": "cc520e18973f3db1177cd5149ebd6d1f69f88ecffc825ae62fac65874b960d3f",
@@ -25,7 +25,7 @@
     "apps/miniprogram/pages/understanding-goal/index.wxml": "2814be24917e1cea4452a866b7c9640f53deafe47731499e5f8e785e172698c3",
     "tests/a2001-first-answer/answer.test.mjs": "b4b99b08619d4c34fb9e5b1cad978f0e51576ef9ee88ba813997e11cafa3e914",
     "tests/fe-006/first-goal.test.mjs": "20b7837947cc5460274da4718683491809ecab1e11e352b6a20d6e5d6b12386b",
-    "tests/initial-statement/statement.test.mjs": "9044b00da211968bac04305a9d8a8da1d69c1df137abf63b92b05d79ecc25c62",
+    "tests/initial-statement/statement.test.mjs": "03ddcc5ec577b474c684f1066275b312126b04470bd0d537c56376f75e831455",
     "tests/parent-data-rights/receipts.test.mjs": "0faaae83f25a548229480044187000cdfe12aea7140f93de92b9698950d26ada"
   }
 }

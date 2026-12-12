@@ -46,6 +46,7 @@ Component({
         transport, context, locator, checkWriteAdmission, receipts,
         view => this.setData({ view, timeLabel: view.kind === 'recorded' ? formatRecordedAt(view.recordedAt) : '' }),
         createKey,
+        true,
       );
       screens.set(this, screen);
       void screen.open();
