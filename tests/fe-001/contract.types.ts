@@ -229,3 +229,26 @@ async function releasedPlanViews(): Promise<void> {
   await transport.request(followups, 'get', { pathParams, query: { planVersionId: 'plan-id', view: 'CURRENT_CONFIRMED_RETURN_REVIEW_ENTRY' } });
 }
 void releasedPlanViews;
+
+async function releasedReceiptClaimView(): Promise<void> {
+  const path = '/api/v1/data-requests/{id}';
+  const pathParams = { id: 'synthetic-receipt' };
+  const ordinary = await transport.request(path, 'get', { pathParams });
+  if (ordinary.kind === 'data') {
+    const base: components['schemas']['DataRequestDetails'] = ordinary.data;
+    void base;
+    // @ts-expect-error selection is required for the claim projection
+    void ordinary.data.scopeReviewClaim;
+  }
+  const selected = await transport.request(path, 'get', { pathParams, query: { view: 'SCOPE_REVIEW_CLAIM' } });
+  if (selected.kind === 'data') {
+    const claim: { claimedAt: string } | null = selected.data.scopeReviewClaim;
+    void claim;
+  }
+  // @ts-expect-error unknown queries are not part of the claim view
+  await transport.request(path, 'get', { pathParams, query: { view: 'SCOPE_REVIEW_CLAIM', extra: 'x' } });
+  const options = { pathParams, body: { note: 'synthetic' } };
+  // @ts-expect-error the receipt read does not allow a body
+  await transport.request(path, 'get', options);
+}
+void releasedReceiptClaimView;

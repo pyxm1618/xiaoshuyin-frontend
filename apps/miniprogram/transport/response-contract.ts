@@ -161,6 +161,7 @@ function isJsonMediaType(headers?: Record<string, unknown>): boolean {
 export const followupsPath = '/api/v1/cases/{id}/followups';
 export const tasksPath = '/api/v1/cases/{id}/tasks';
 export const mePath = '/api/v1/me';
+export const ownDataRequestPath = '/api/v1/data-requests/{id}';
 
 export function decodeResponse(
   path: string,
@@ -206,6 +207,10 @@ export function decodeResponse(
     const receiptsRequested = /[?&]view=DATA_REQUEST_RECEIPTS(?:&|$)/.test(requestUrl ?? '');
     if ((status === 200 && (!isObject(payload) || hasOwn(payload, 'dataRequestReceipts') !== receiptsRequested))
       || (!receiptsRequested && (status === 403 || status === 422))) return { kind: 'invalid' };
+  }
+  if (path === ownDataRequestPath && method === 'get' && status === 200) {
+    const claimRequested = /[?&]view=SCOPE_REVIEW_CLAIM(?:&|$)/.test(requestUrl ?? '');
+    if (!isObject(payload) || hasOwn(payload, 'scopeReviewClaim') !== claimRequested) return { kind: 'invalid' };
   }
   return status >= 200 && status < 300
     ? { kind: 'data', status, data: payload, error: undefined, ...(caseEtag === undefined ? {} : { caseEtag }) }
