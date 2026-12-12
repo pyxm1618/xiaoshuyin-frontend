@@ -6,4 +6,8 @@
 - [x] T104 按当前 ACTIVE 和披露说明服务本人明确私答，核对一次真实收据、按原意图重试及成人无正文 [REQ:V1-C21] [VERIFY:test:tests/participation/private-reply.test.mjs]
 - [x] T105 将已绑定 14–17 岁孩子的普通微信重登接入本人参与的发现和准确退出，覆盖空、多项不可辨、取消、幂等、失权和切换账号 [REQ:U11] [VERIFY:test:tests/family-entry/child-active-reentry.test.mjs]
 
+- [ ] T106 从已绑定孩子的「我的参与」复用 T104 告知、自愿新写或略过及准确回执，重核同会话唯一 ACTIVE、本人和同案，验证失权、显式同键重试、生命周期清理及相邻路径 [REQ:U11] [VERIFY:test:tests/family-entry/child-active-reentry.test.mjs]
+
+T106 同时核对 V1-C21，并保留相邻私答回归 `tests/participation/private-reply.test.mjs`。
+
 T101–T104 的完成依据留在原交付。T105 的完成状态见任务复选框，目标环境与独立验收各自留证。
