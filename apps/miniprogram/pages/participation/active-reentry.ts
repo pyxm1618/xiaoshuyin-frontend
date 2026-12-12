@@ -11,7 +11,9 @@ export interface ActiveReentryComponent {
 }
 
 type Stage = 'loading' | 'empty' | 'ambiguous' | 'active' | 'confirm' | 'submitting'
-  | 'withdrawn' | 'unavailable' | 'unknown' | 'unconfirmed';
+  | 'withdrawn' | 'unavailable' | 'unknown' | 'unconfirmed' | 'agreement-recovery';
+
+type ActiveDiscovery = { kind: 'selected'; id: string } | { kind: 'empty' | 'ambiguous' | 'unknown' | 'lost' };
 
 function projectStage(view: ParticipationView): Stage {
   switch (view.kind) {
@@ -20,6 +22,7 @@ function projectStage(view: ParticipationView): Stage {
     case 'loading':
     case 'submitting':
     case 'unconfirmed':
+    case 'agreement-recovery':
     case 'unknown': return view.kind;
     default: return 'unavailable';
   }
@@ -28,7 +31,7 @@ function projectStage(view: ParticipationView): Stage {
 function createReentry(
   transport: Transport,
   session: ChildParticipationSession,
-  present: (stage: Stage) => void,
+  present: (stage: Stage, view?: ParticipationView) => void,
   onSessionLost: () => void,
 ) {
   const owner = createRequestOwner();
@@ -41,28 +44,45 @@ function createReentry(
     previous?.screen.clear();
   }
 
-  async function readSelectableId(): Promise<string | undefined> {
+  async function readSelectableParticipation(): Promise<ActiveDiscovery> {
     const response = await transport.request('/api/v1/participations/self/active', 'get', {
       bearerToken: session.bearerToken,
       signal: owner.signal,
     });
-    if (!owner.active) return undefined;
+    if (!owner.active) return { kind: 'lost' };
     if (response.kind === 'http' && response.status === 401) {
       onSessionLost();
-      return undefined;
+      return { kind: 'lost' };
     }
-    if (response.kind !== 'data') {
-      present('unknown');
-      return undefined;
-    }
+    if (response.kind !== 'data') return { kind: 'unknown' };
+
     const { participationIds } = response.data;
     const [id] = participationIds;
     if (id === undefined || participationIds.length !== 1) {
-      resetSelection();
-      present(id === undefined ? 'empty' : 'ambiguous');
-      return undefined;
+      return { kind: id === undefined ? 'empty' : 'ambiguous' };
     }
-    return id;
+    return { kind: 'selected', id };
+  }
+
+  function presentUnavailableDiscovery(discovery: Exclude<ActiveDiscovery, { kind: 'selected' }>): void {
+    if (discovery.kind === 'lost') return;
+    if (discovery.kind !== 'unknown') resetSelection();
+    present(discovery.kind);
+  }
+
+  async function verifyAgreementSelection(id: string): Promise<'current' | 'changed' | 'unknown'> {
+    if (!owner.active || selected?.id !== id) return 'changed';
+    const discovery = await readSelectableParticipation();
+    if (!owner.active || selected?.id !== id) return 'changed';
+    if (discovery.kind === 'unknown') return 'unknown';
+    if (discovery.kind !== 'selected') {
+      presentUnavailableDiscovery(discovery);
+      return 'changed';
+    }
+    if (discovery.id === id) return 'current';
+    resetSelection();
+    present('unavailable');
+    return 'changed';
   }
 
   async function refresh(): Promise<void> {
@@ -70,14 +90,16 @@ function createReentry(
     reading = true;
     present('loading');
     try {
-      const id = await readSelectableId();
-      if (id === undefined || !owner.active) return;
+      const discovery = await readSelectableParticipation();
+      if (!owner.active) return;
+      if (discovery.kind !== 'selected') { presentUnavailableDiscovery(discovery); return; }
+      const { id } = discovery;
       if (selected?.id !== id) {
         resetSelection();
         const screen = createParticipationScreen(
           transport,
-          { session, participationId: id, activeReentry: { onSessionLost } },
-          view => { if (owner.active && view.kind !== 'hidden') present(projectStage(view)); },
+          { session, participationId: id, activeReentry: { onSessionLost, verifyAgreementSelection } },
+          view => { if (owner.active && view.kind !== 'hidden') present(projectStage(view), view); },
           () => {},
           createKey,
         );
@@ -95,9 +117,10 @@ function createReentry(
     reading = true;
     present('loading');
     try {
-      const id = await readSelectableId();
-      if (id === undefined || !owner.active) return;
-      if (id !== selection.id) {
+      const discovery = await readSelectableParticipation();
+      if (!owner.active) return;
+      if (discovery.kind !== 'selected') { presentUnavailableDiscovery(discovery); return; }
+      if (discovery.id !== selection.id) {
         resetSelection();
         present('unavailable');
         return;
@@ -112,6 +135,7 @@ function createReentry(
     refresh,
     chooseWithdrawal() { selected?.screen.choose('withdraw'); },
     confirmWithdrawal,
+    agreementScreen: () => reading ? undefined : selected?.screen,
     clear() { owner.cancel(); resetSelection(); },
   };
 }
@@ -119,16 +143,20 @@ function createReentry(
 const reentries = new WeakMap<object, ReturnType<typeof createReentry>>();
 
 Component({
-  data: { stage: 'loading' as Stage },
+  data: { stage: 'loading' as Stage, view: null as ParticipationView | null },
   methods: {
     configure(transport: Transport, session: ChildParticipationSession, onSessionLost: () => void): void {
       this.clear();
-      const reentry = createReentry(transport, session, stage => this.setData({ stage }), onSessionLost);
+      const reentry = createReentry(transport, session,
+        (stage, view) => this.setData({ stage, view: view ?? null }), onSessionLost);
       reentries.set(this, reentry);
       void reentry.refresh();
     },
     reload(): void {
-      if (this.data.stage !== 'loading' && this.data.stage !== 'submitting') void reentries.get(this)?.refresh();
+      const { stage, view } = this.data;
+      if (stage === 'loading' || stage === 'submitting' || stage === 'agreement-recovery'
+        || (view?.kind === 'state' && view.agreement?.kind === 'loading')) return;
+      void reentries.get(this)?.refresh();
     },
     chooseWithdrawal(): void {
       if (this.data.stage === 'active') reentries.get(this)?.chooseWithdrawal();
@@ -136,10 +164,17 @@ Component({
     confirmWithdrawal(): void {
       if (this.data.stage === 'confirm') void reentries.get(this)?.confirmWithdrawal();
     },
+    openAgreement(): void { void reentries.get(this)?.agreementScreen()?.openAgreement(); },
+    chooseAgreementSignature(): void { reentries.get(this)?.agreementScreen()?.chooseAgreementSignature(); },
+    cancelAgreementSignature(): void { reentries.get(this)?.agreementScreen()?.cancelAgreementSignature(); },
+    recheckAgreementSignature(): void { void reentries.get(this)?.agreementScreen()?.recheckAgreementSignature(); },
+    cancelAgreementRetry(): void { reentries.get(this)?.agreementScreen()?.cancelAgreementRetry(); },
+    submitAgreementSignature(): void { void reentries.get(this)?.agreementScreen()?.submitAgreementSignature(); },
+    closeAgreement(): void { reentries.get(this)?.agreementScreen()?.closeAgreement(); },
     clear(): void {
       reentries.get(this)?.clear();
       reentries.delete(this);
-      this.setData({ stage: 'loading' });
+      this.setData({ stage: 'loading', view: null });
     },
   },
   lifetimes: {

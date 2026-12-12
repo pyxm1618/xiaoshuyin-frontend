@@ -15,7 +15,10 @@ export interface ParticipationEntry {
   participationId?: string;
   // Only an independently bound child session supplied by the trusted entry.
   session?: { accountId: string; personId: string; bearerToken: string };
-  activeReentry?: { onSessionLost(): void };
+  activeReentry?: {
+    onSessionLost(): void;
+    verifyAgreementSelection(id: string): Promise<'current' | 'changed' | 'unknown'>;
+  };
 }
 
 type AgreementStatus = 'ready' | 'confirm' | 'submitting' | 'changed' | 'retry-confirm' | 'rejected' | 'not-submitted';
@@ -170,6 +173,11 @@ export function createParticipationScreen(
 
   async function readScopedAgreement(previous: Participation) {
     if (!session) return undefined;
+    if (activeReentry) {
+      const selection = await activeReentry.verifyAgreementSelection(previous.id);
+      if (!owner.active || selection === 'changed') return undefined;
+      if (selection === 'unknown') return 'unknown' as const;
+    }
     const fresh = await readOwn(previous.id, owner.signal);
     if (!owner.active || !fresh) return undefined;
     if (fresh === 'unknown') return 'unknown' as const;
@@ -181,6 +189,11 @@ export function createParticipationScreen(
     if (current === 'unknown') return 'unknown' as const;
     if (current.record.caseId !== fresh.record.caseId || current.record.state !== 'ACTIVE'
       || !!fresh.verifiedTeen !== !!current.verifiedTeen) return undefined;
+    if (activeReentry) {
+      const selection = await activeReentry.verifyAgreementSelection(current.record.id);
+      if (!owner.active || selection === 'changed') return undefined;
+      if (selection === 'unknown') return 'unknown' as const;
+    }
     if (snapshot.temporarilyUnknown) return 'unknown' as const;
     return { current, snapshot };
   }
@@ -199,7 +212,7 @@ export function createParticipationScreen(
   }
 
   async function openAgreement(): Promise<void> {
-    if (activeReentry || busy || requested || reply || !owner.active || !session || own?.record.state !== 'ACTIVE') return;
+    if (busy || requested || reply || !owner.active || !session || own?.record.state !== 'ACTIVE') return;
     const previous = own.record;
     if (pendingAgreement) return;
     resetAgreement();
@@ -304,6 +317,12 @@ export function createParticipationScreen(
       if (!key || key.length < 8 || key.length > 128) {
         showAgreement(before.snapshot, own, 'not-submitted');
         return;
+      }
+      if (activeReentry) {
+        const selection = await activeReentry.verifyAgreementSelection(own.record.id);
+        if (!owner.active) return;
+        if (selection === 'unknown') { showAgreementRecovery(); return; }
+        if (selection !== 'current') { hideUnavailableAgreement(); return; }
       }
       const { id, familyId, caseId, version, draftRevision, expectedCaseVersion } = selected;
       pendingAgreement = { revision: { id, familyId, caseId, version, draftRevision, expectedCaseVersion }, key };
