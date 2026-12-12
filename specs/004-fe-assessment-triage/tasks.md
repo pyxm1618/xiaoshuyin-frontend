@@ -8,3 +8,23 @@
 - [x] T006 复用原 W3 正常页，按 #414 的本版首述可选孩子和 #407 的旧首述两次读明确启动，验证四类当前首述来源、同键、版本及停止条件 [REQ:U05] [VERIFY:test:tests/family-entry/current-assessment-choices.test.mjs]
 - [x] T007 在正常当前案入口以实际已发布 Scene/Node 接 A1001 与验证到的 A2001–A2010，保全真实首答/选项与恢复的现有定向断言 [REQ:U05] [VERIFY:test:tests/family-entry/assessment-recovery.test.mjs]
 - [x] T008 从正常评估入口按同案当前可披露理解直接打开既有面板，核对准确案版和理解版、无正文、切案失权与零业务写 [REQ:U06] [VERIFY:test:tests/family-entry/assessment-understanding.test.mjs]
+
+## 工作包二 · 新增 FE-004 有界实施任务（均未完成/未准入）
+
+- [ ] T009 FR-01：在现有原生评估组件消费 01002 精确有效发布题面、明确合法 1–2 不同项及正式答案合同，核当前案/目标/Scene/Node/发布版本、真实回执与独立读回，覆盖 A 并选、超限拒绝、F 优先、未知/陈旧/撤回/失权及零自动写 [REQ:V1-D02] [VERIFY:test:tests/family-entry/assessment-answer.test.mjs]
+- [ ] T010 FR-02：仅在服务真实当前可达时消费 01003 精确有效发布题面、单选和正式答案合同，显式提交并核实际综合分流，覆盖 01002 优先、双 F 历史、无可用题面、冲突及错版零假成功 [REQ:V1-D02] [VERIFY:test:tests/family-entry/assessment-answer.test.mjs]
+- [ ] T011 FR-03：在已登记 reader/command/原生控件依真实 recovery reason、目标、权限、发布及版本开放 01002/01003 合法补答/更正，保留原 A1001 和证据历史，验证未获准/变化/迟到/重登/原键和独立读回 [REQ:V1-D02] [VERIFY:test:tests/family-entry/assessment-recovery.test.mjs]
+- [ ] T012 FR-04（条件）：保留 01004 原精确披露和明确选择；只在 01000 正式专业包、当前适用批准/Consent、题面/答卷/结果合同到位后接真实测评，验证拒绝无答卷、未发布真实 unavailable、类别非完成，正式合同到位后核实际路径及需要的定向验证范围 [REQ:V1-D02] [VERIFY:test:tests/family-entry/assessment-answer.test.mjs]
+
+T009–T012 同属 G4，与历史已完成 T007 共用实现/验证文件；两个 local Gap 均适用该组。当前没有新任务可实施。T007 已完成记录和证据不撤销。01000 是产品条件依赖，若尚不能分离共享路径，则只阻断受影响新组，非普通产品终验的必经步骤。不得改勾历史或降低断言换取门禁。T012 正式合同及实际路径尚未明确；本次不预授权新路径。
+
+## 跨 Slice 验收与协调工作项（非新增 FE-004 机器实施任务）
+
+| 工作项 | FR/AC | 前置及结果 |
+| --- | --- | --- |
+| X01 第一份理解/现有面板接线 | FR-05 / AC-05 | 原 FE-004 T007/008 与 FE-005 T101–104；核心发布和真实新生成后实跑现有接线。已知断点才回原 Owner 有限整改。 |
+| X02 普通下游与重登 | FR-06 / AC-01/06 | 继承 FE-002/003/005/006/007/013/014 及已存在 FE-009 反馈职责；确认正常入口和真实适用干预，按原实现完成首次目标、方案、任务、一次反馈与重登。同案、准确版、回执读回与零重建。 |
+| X03 空白家庭真实连续回放 | FR-07 / AC-01/02/03/05/06/07 | 核实原 FE-018 实际目录、治理及 A–J 原件，原负责人按实际合法路径登记真实验收；普通主线所需外部依赖解除后从零正常入口跑通。保留旧证据，缺项据实补，不预种业务对象。 |
+| X04 01000 条件验收 | FR-04 / AC-04 | T012 适用合同/专业包及 Consent 到位后实际分支验收；当前只有不可用停点，EXTERNAL DEPENDENCY PENDING，不纳入普通主线必经。 |
+
+X01–X04 仅是冻结 FR-05～07 和条件分支的交付责任及验收跟踪，不创建 Slice、不授予任何其他实现路径，不将跨 Slice/manual 验收强行塞进 FE-004 test task 或虚构 FE-018 evidence 路径。由原责任方按真实缺陷或验收工件决定有限后续交付。参见 plan.md 的验收契约、依赖及 STOP。全部 X 项当前均未签连续真实验收 PASS。

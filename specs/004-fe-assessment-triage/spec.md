@@ -28,6 +28,9 @@ FE-003 持有共享入口只读与合法交接。跨会话可用的是发布的�
 [AUTH:V1-PRODUCT] U06
 [AUTH:V1-PRODUCT] V1-C02
 [AUTH:V1-PRODUCT] V1-C20
+[AUTH:V1-PRODUCT] V1-D01
+[AUTH:V1-PRODUCT] V1-D02
+[AUTH:V1-PRODUCT] V1-C04
 [AUTH:V1-TECHNICAL] Phase 1：Common Core 地基
 [AUTH:V1-TECHNICAL] Phase 2：Digital Use Scene 忠实实现
 [AUTH:FE-IA] 8.2 Problem Formulation
@@ -59,6 +62,8 @@ V1 技术 §28.11 的获准当前 Case 和事实采集。沿用原 FE-004 `a2866
 [CONTRACT] GET /api/v1/cases/{id}/return-summary
 [CONTRACT] POST /api/v1/cases/{id}/messages
 [CONTRACT] GET /api/v1/cases/{id}/messages/initial-statement-receipt
+[CONTRACT] GAP: local:wp2-core-assessment-release 01002/01003 正式题目与选项已有；当前未发布可用的确切版本、适用批准及合法答复/恢复合同。仅阻断依赖该能力的新增答题、补答与真实普通主线终验，不撤销原 T001–T008 历史准入。
+[CONTRACT] GAP: local:wp2-supplemental-release 01000 具体专业测评包、题面、答卷及结果合同未发布。仅阻断实际补充测评分支；如与普通主线共享路径无法证明分离，依现行治理保持受影响组的阻断，由 Plan AI 2 作有限分组评估；不得扩大至无关工作。
 
 前端受控父 `f6500cc9489229e0eb95fbdc21cee6f03e9e9c2c`，后端发布源 `6df6aaa0c7cf4de73a21a51e1f2fb219841d8e48`。JSON blob `06d2a48c39c52d7c5363448a4d5b54d8cc565e7f`，TypeScript blob `b10c697392dc6d4bf236b9feba00c28765b4a9e6`。既有已获准主案可从列表、详情及正式默认回访读到。若用户还无主案，另经原 W1 明确开始取得并重新读回主案才可进入。W2 的 `CASE_SCOPED` 采用重新确定的实际主案，无需依赖 W1 首建 201。 [原 W1/W2 合同](https://github.com/pyxm1618/xiaoshuyin/pull/246) · [回访发布](https://github.com/pyxm1618/xiaoshuyin/pull/379)
 
@@ -82,3 +87,87 @@ T008 以现行前端 Main `57446008089462d37746b95e794f12e628e22501` 已锁定�
 ## Acceptance Evidence
 
 现有本地整合和独立 HTTPS 回环证据支持此范围。实际候选按准确冻结版本重跑 T001–T003。目标家庭会话、真机和正式产品验收各自取证。
+
+
+## 工作包二 · 普通新家庭核心闭环（Plan AI 1 Specify / Clarify Freeze）
+
+日期：2026-12-12。总负责人已在本轮明确批准原 FR-01～07 增量范围、主要产品裁定和 01000 独立条件依赖。此为原 FE-004 规格的有界续期，不创建 FE-019，不覆盖前序已获审及已完成的业务。范围内的其他 Slice 各保有原归属。此次冻结仅为产品规格，不能代替 Plan AI 2 五工件复核、Audit 1、Owner 开发授权和规划 PR 合入。
+
+### 基线及继承
+
+- 前端 Main `e2c4949637b0f6b90619c376f20a5775ae23a459`，原 FE-004 spec blob `c81d9fb1b8c89cf1484c69467ef657b116dc592d`；#85～88 已合入。#88 的独立差额 Audit 2 [正式记录](https://github.com/pyxm1618/xiaoshuyin-frontend/pull/88#issuecomment-7647654179)，[Main CI](https://github.com/pyxm1618/xiaoshuyin-frontend/actions/runs/48949490038) 六项通过；未找到单独签署的后验收回执，不代签。
+- 后端 Main `ed7ab380d0c7c250c74fe91fa1daca3f93aceee8`，#436 已合并，由原工作线独立接续；#435/#438 保留原本地成果与各自等待条件。本包不开发这三条线，不新增持久拒签。
+- 逐一核对前后端四份上位 Docs、Frontend README、冻结体验原则、信息架构、关键状态与体验模型、屏幕架构，九个 blob 9/9 一致。V1 产品 blob `139cbe39153fcc5303b46a9d0f2b77e37a547030`、技术 blob `6e4f449bffb4aa776479b9ffbd82b9bf493113a2`。锁定生成合同源仍为 `3b4564373447c38409d2451cf836546695d4d99c`；前端 JSON/TS blob `a32415578f16439136040674663954bf48c6c8cb` / `c908f327fa29dd1eaffd69395d1dd5b83d0145dd`；后端最新 JSON/TS blob `733ccaf25e73898a81c605211c9d21daa406f53e` / `57b30d4c171f94f50b21ddc26be92199ba636c6e`。对 scene GET、node GET、node responses POST、current formulation GET 的 operation JSON 与递归本地 $ref 闭包逐项比较一致（4/4），并非全量生成类型或 freshness 证明。规划及正式准入仍按仓库规则做真实同步/影响评估，不自行同步或绕过门禁。
+- FE-002 T001–005 普通登录、建家、孩子建档及必要同意；FE-003 T001–003 正常当前案及进展；FE-004 T001–008 W1/W2/W3、A1001、已发布的 A2001–A2010 部分、现有恢复及理解直达；FE-005 T101–104 当前理解读、更正、异议、明确确认；FE-006 T101–106 含首次本人现况基线、首次 SAVE、独立 CONFIRM；FE-007 T001–005 干预选择、计划草稿、可行性、确认、任务/反馈及同案重登；FE-013/014 的已交付连续性及 #85 家长重登恢复，全部按实际适用范围继承。#86–88 保留各自已完成范围，不纳入本包新开发。原有限任务登记不得被理解为整个 Slice 全部专业/生产外部依赖已解除。
+- FE-018 A–J 十个案例历史上已有本地行为证据；当前 Main 的正式治理回执仅证实 17 个 Slice，未取得 FE-018 原规格实际目录与原始证据索引。本包保留原 FE-018 验收义务，不虚构其已合入、不创建新编号；由原本地执行者交原目录/工件身份，Plan AI 2 决定在现有合法路径登记本次跨 Slice 验收。若原记录只在本地，须沿既有治理取得准入，而不是自设新生产 Owner。
+
+### User Scenarios & Testing
+
+US-1 (P1) 无历史业务资料的普通成人家长，从正常小程序入口接受必要说明、合法登录、建家、孩子最小建档及适用同意，真实 W1/W2/W3（主动建案、首述、选择孩子、起评）；A1001/01002/01003 以真实答复使后端得出合法继续数字使用路径；读取同案真实第一份问题理解，遵循原 A2003–A2010 准备及正式门禁，按现有明确确认、首次目标保存/独立确认、干预/计划可行性与生效以及首笔执行反馈完成旅程。不能把业务阶段值当作已生成的理解，也不能用 A2010 方案总结替代 Problem Formulation。
+
+US-2 (P1) US-1 同一账户、家庭、孩子正常退出或结束会话后再次正常登录，按服务事实定位同一主案、生效方案、获准任务与原反馈；不重建、不自动写、不依赖旧页面内存或开发者注入。
+
+US-3 (P1) 题面不可用、版本变化、信息不足、事实冲突、F 优先分流、Safety、失权与拒绝依正式合同如实处理。01000 仅在合法进入该条件分支、01004 当前真实同意及实际正式专业包可用时完成，未发布不得虚构完成。任何分流都不得强制走普通 A2003。
+
+### 已冻结功能要求（FR-01～07；原批准范围）
+
+| ID | 产品义务 | 实际归属及范围 |
+|---|---|---|
+| FR-01 | 01002 读当前正式题面和版本、合法多选、用户明确提交、读回实际结果及继续资格；无可用内容如实停步。 | FE-004；补实际答题能力，不重写 A1001 |
+| FR-02 | 01003 读正式题面和版本、合法单选、明确提交、读回真实综合分流；不得在 01002 的优先条件未排除时强推进入。 | FE-004 |
+| FR-03 | 01002/01003 依服务端当前可达、原因及资格进行补答/更正/恢复；保留缺项、冲突、未知与历史的区别；无正式更正授权不写。 | FE-004；保留已获审 A1001 correction |
+| FR-04 | 01004 既有精确披露及本人选择后，01000 在正式包、可用题目/类别、当前同意和真实答卷/结果合同到位时支持真实测评；当前先保留真实 unavailable。 | FE-004；独立条件依赖；不阻断普通主线 |
+| FR-05 | 真实评估提交经后端确定性路径产生第一份理解并衔接现有 FE-005。读实际准确 Case/理解 ID 与版本，继承现有更正、确认及后续准备；仅修复可复现接线缺陷。 | FE-004/005，既有入口及面板优先复用 |
+| FR-06 | 在普通入口把已交付目标 SAVE/CONFIRM、干预/计划、首笔反馈及重登同案恢复连续连接；仅修实证直接断点，不预设新功能或变更其他 Slice 的产品职责。 | FE-002/003/005/006/007/013/014 各按原归属 |
+| FR-07 | 由同一空白合成家庭从普通入口完成上述整条真实业务链并二次登录；记录实际动作、同案版本、回执与独立读回；仅补本次缺失的验收证据，继承有效旧回放。 | 原 FE-018 跨 Slice 业务验收责任；实际路径待原本地交接核实 |
+
+### Clarifications（已批准；不重新询问）
+
+1. 01002、01003 正式原文齐全，不是专业素材缺口。以 V1 产品需求第二层 [01002 L889–916](https://github.com/pyxm1618/xiaoshuyin/blob/ed7ab380d0c7c250c74fe91fa1daca3f93aceee8/Docs/V1产品需求.md#L889-L916) 与 [01003 L919–942](https://github.com/pyxm1618/xiaoshuyin/blob/ed7ab380d0c7c250c74fe91fa1daca3f93aceee8/Docs/V1产品需求.md#L919-L942) 为确切出处。原题干和各 A–F 选项逐字使用，不重新编写、不新增量表/临床解释、不把产品原文等同正式发布。专业原稿已有 Owner 来源确认，不另索作者姓名、机构或证照来质疑原稿。
+2. 01002 已知答复选择 1–2 个不同 A–F；A 普通选项，可与任一其他项并选；不得静默丢弃超限项。01003 已知答复恰选一项。未知、未采集、拒答等仅在合法合同允许时保真。F 优先、先 01002 后 01003、已存在双 F 时 01005 优先且保留证据；具体分流、INSUFFICIENT/BLOCKED 及合法恢复由服务端裁决，不以时长或前端排除法定路。
+3. [#339](https://github.com/pyxm1618/xiaoshuyin/pull/339) 已明确原题和选项已有、仍 UNAVAILABLE、须确切版本/用途真实发布及适用许可后另获有限交付授权。依 V1 产品需求文档使用规则第5条及 Professional Reviewer / Legal Authority blocking dependencies，已有原文不构成当前批准/生产发布。只要求提供对应已存在的批准或最小必要发布证据；有明确法律适用要求时才索相应当前许可；不虚构审查、阈值、批准人或第二套平台。
+4. 01000 为条件依赖，普通主线不必完成，单列签收。01004 的正式知情同意不等于具体测评工具批准；不同意返回不生成答卷。无正式包时只验不可用，类别选择不能被标记为测评完成。
+5. 第一份理解由后端已有确定性 Evidence→Problem Formulation owner 路径产生。[实际事务交接](https://github.com/pyxm1618/xiaoshuyin/blob/ed7ab380d0c7c250c74fe91fa1daca3f93aceee8/apps/server/api/src/services/digital-use-node-response.ts#L634) 与 [确定性 candidate](https://github.com/pyxm1618/xiaoshuyin/blob/ed7ab380d0c7c250c74fe91fa1daca3f93aceee8/apps/server/api/src/services/digital-use-problem-formulation.ts) 已存在。继承 FE-004 T008/FE-005；不新增生成按钮、模型服务或直接 phase 改写。现有理解及目标独立确认门禁不得提前。首个目标既有 SAVE/CONFIRM 不立项。
+6. 可用合成家庭身份/输入在合法隔离真实服务中通过正常入口创建记录；禁止注入 Case、评估结果、理解、目标、计划、任务、反馈等中间业务对象；组件 fixture、历史页面回放只作其实际范围证据，不能拼接为连续真后端 PASS。首笔反馈及重登是本次终点，不要求完成两条 stream、孩子参与、复盘、持久拒签。Safety、授权、版本及身份一直有效。
+7. 外部依赖按局部范围和真实路径隔离；能独立核验的入口、下游既有能力和验收准备可以推进，不以假题面、假成功或减断言解锁。正式开发须取得对应范围有效 Audit 1/Owner 授权；计划、路径、分组、合同同步与测试方案由 Plan AI 2 负责。
+
+### 实际合同差距与外部责任（非重新定义 API）
+
+后端现行 [内容注册表 L363–382](https://github.com/pyxm1618/xiaoshuyin/blob/ed7ab380d0c7c250c74fe91fa1daca3f93aceee8/packages/scenes/digital-use/digital-use-node-content.ts#L363-L382) 明确三节点 UNAVAILABLE、无批准内容版本，返回题面/来源 null。现行 [公共 schema](https://github.com/pyxm1618/xiaoshuyin/blob/ed7ab380d0c7c250c74fe91fa1daca3f93aceee8/packages/contracts/src/digital-use-assessment-schemas.ts) 的 content.question 已可表达 SINGLE/MULTI、选择数及值/标签，content.authorityKind 仅 PRODUCT_FROZEN/null，POST node responses 仍 generic record；现有 [内部语义 L87–117](https://github.com/pyxm1618/xiaoshuyin/blob/ed7ab380d0c7c250c74fe91fa1daca3f93aceee8/apps/server/api/src/services/digital-use-node-semantics.ts#L87-L117) 已处理 01002 KNOWN/selections、01003 KNOWN/selection、真实 unresolved 状态，不等于已经公开、版本绑定的正式答题合同。
+
+当前 [前端 prompt](https://github.com/pyxm1618/xiaoshuyin-frontend/blob/e2c4949637b0f6b90619c376f20a5775ae23a459/apps/miniprogram/pages/assessment-response/prompt.ts)、[command](https://github.com/pyxm1618/xiaoshuyin-frontend/blob/e2c4949637b0f6b90619c376f20a5775ae23a459/apps/miniprogram/pages/assessment-response/command.ts) 尚无三节点答题/提交承载，[recovery reader](https://github.com/pyxm1618/xiaoshuyin-frontend/blob/e2c4949637b0f6b90619c376f20a5775ae23a459/apps/miniprogram/pages/assessment-recovery/reader.ts) 已有 01002/01003 更正目标标签及不可用提示，但可打开的 correction prompt 目前只有 A1001；不得只改提示或开启写入冒充恢复。
+
+| 责任方 | 缺口/实际解除条件 |
+|---|---|
+| 专业内容/发布责任方 | 针对原文两题提供精确题面出处、确切内容版本/hash、适用范围/用途、当前真实批准及发布、撤回/过期规则等既有 Authority 要求的记录。复用现有原文与批准，不要求重新提供原题。 |
+| 后端 Slice 12 | 复用已有正式 GET/POST 端点与内部处理，确定正式可消费的题面、合法选项、内容版本/批准来源、答复结构、提交和版本/资格绑定、合法补答/更正及读回。当前性的后端校验和 stale/revoked 等实际失败必须有可验证合同。不得把内部 schema 或 generic 包络当作已开放生产答题。具体是否沿 #339 原版本发布模式或需补正式 schema，由后端 Owner 最小裁定，不预设新增 endpoint 或量表引擎。 |
+| 01000 专业内容、Slice 12/D6 | [#268 原 intake](https://github.com/pyxm1618/xiaoshuyin/pull/268) 继续有效；实际情绪/亲子互动测评工具、版本、题目、合法使用、评分/阈值/解释（仅正式批准）、预计耗时、真实答卷/结果、当前授权与 Consent。现有 [handler L967–1043](https://github.com/pyxm1618/xiaoshuyin/blob/ed7ab380d0c7c250c74fe91fa1daca3f93aceee8/apps/server/api/src/services/digital-use-node-semantics.ts#L967-L1043) 仅 category→APPROVED_INSTRUMENT_UNAVAILABLE/HOLD，不完成测评；不从此推断必须另造系统。 |
+| 干预/服务发布与环境负责人 | 复用真实可用的干预目录、适用资格、方案/任务/反馈服务、正常微信登录及获准隔离环境。未验证当前正式可用性；各自负责既有发布，不重新开发 FE-007。无真实可用干预或环境时不得声称普通主线全通。 |
+| 前端原 Slice 责任方 | 对 FR-01–04 只消费正式可用合同；对 FR-05–06 先验证现有接线，只修实证断点；FR-07 实跑时按原验收和证据治理。其他线无需等待 01000。 |
+
+### Acceptance Scenarios / Success Criteria
+
+| AC | 可观察通过标准 |
+|---|---|
+| AC-01 | 一次真实普通登录→建家/建档/必要同意→首述/选人→评估→第一份问题理解→明确确认→首次目标 SAVE/CONFIRM→真实 ACTIVE 方案→首次反馈；同一合法身份、家庭、目标、主案的逐步真实服务回执及独立回读。 |
+| AC-02 | 01002/01003 逐字正式题面、合法当前版本及选项；合法明确答复读回真实分流；超限、错误、陈旧、不适用或不可用时无虚假完成。 |
+| AC-03 | 正式可达缺项补答、更正及恢复；不覆盖历史、不默认分流；F 优先、未知、冲突、失权、安全按实际服务行为；仅新增适用定向负例，不重新测试全部有效旧范围。 |
+| AC-04 | 01004 同意/不同意与 01000 真实专业测评完成分开；仅有真实当前批准包才允许测评题面、提交、真实反馈，否则如实不可用且单列 EXTERNAL DEPENDENCY PENDING，不计实际测评 PASS。 |
+| AC-05 | 第一份理解为真实后端产生、同案可读准确版本，沿原入口确认；无正文或版本/授权变化时真实停步，不新增生成。 |
+| AC-06 | 同一账户正常退出再登录，恢复同一主案/方案/任务/反馈，无重复创建、确认、激活或反馈；换案、撤权与过期不复用旧内容。 |
+| AC-07 | 精确候选、环境、真实业务动作/回执与独立读回可复核；保持原证据与冻结成果；合成资料允许，预种中间业务状态或 mock 成功不能证明整条旅程。 |
+
+普通主线 AC-01/02/03（适用部分）/05/06/07 全部真实通过、适用独立 Audit 2/正式 CI、Owner 合并后 Main 验收才可签发普通主线完整交付。01000 AC-04 依发布情况单列；若只有这一外部依赖，不能因此扩展或阻断已真实通过的普通主线，也不能声称所有条件分支均完成。若 01002/01003 或实际可用干预等普通主线条件未满足，普通主线不得签 PASS。
+
+### 本地材料有限补核（不阻断远端 Spec Freeze）
+
+原执行者仅需从 `/Users/milushangdi/Documents/Codex/2026-12-10/new-chat/` 交以下原件的适用段、准确文件路径、时间/版本与对应回放来源，不重复整理全部工程：
+- `outputs/视觉还原前功能清单.md`：U01–U09 对应完成/剩余项、A–J 案例及与本闭环有关的线框修正。
+- `outputs/前端推进方案.md`：普通首登到反馈及重登实际入口、阶段交接、已有通过记录。
+- `outputs/线框原型需求审核.md`：首次评估、理解、目标、方案、反馈、重登涉及的已批准产品裁定。
+- `work/previsual-admission/前端预视觉准入执行交接.md`：FE-004/005/006/007/013/014 与 FE-018 既有审核、真实业务回放原始路径和适用范围。
+- 由上一文件索引提供 FE-018 A–J 原目录、实际回放/验收文件路径、Git/head 或本机版本标识及证据类型；确认是否存在一条完整空白家庭真实服务回放，列实际停点；不能猜测尚未取得的文件名。原 `#435/#436/#438` 候选不在本包范围，无须移交实施。不存在影响本包的实质冲突就直接继承；只有新证据改变业务范围才回到 Plan AI 1 有限续期。
+
+### Freeze and handoff
+
+本次仅在原 FE-004 spec 追加已批准跨 Slice 工作包要求及两项局部合同缺口，不删除 T001–T008 或既有规格文字、Audit 1、实现、任务登记和历史证据；不改上游、生成合同、工程门禁、ownership 或产品代码。FR-05/06/07 仅为原 Slice 衔接与验收义务，不授予 FE-004 其他所有权。Plan AI 2 必须按原有 `specs/README.md` 同一规划 PR 补 Plan/Checklist/Tasks/Analyze、受影响路径/依赖、精确候选五工件 Audit 1，解决全量 freshness 和任务组共享路径约束；旧 Audit 1 仍是旧范围历史证据，不可充作本增量 PASS。Spec Freeze 不等于 Planning Freeze、MERGE SAFE、生产批准或开发授权。未能在当前环境执行本机 Spec Kit CLI；使用 GitHub 原有 feature 目录和仓库规范的远端冻结提交作为准确输入，Plan AI 2 按既有 Spec Kit 实际前置及门禁运行。无其他产品决策待重新询问，外部未决是发布事实和环境条件，不是需求未澄清。
