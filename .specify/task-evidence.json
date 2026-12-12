@@ -1,7 +1,7 @@
 {
   "repository": "pyxm1618/xiaoshuyin-frontend",
   "feature": "009-fe-family-alliance-action",
-  "base": "ab51ed32776aa378aeab9af46df30be66fc4cb34",
+  "base": "b5b0f03a304897dec17dc76b91d4bff188af8dc1",
   "binding": "ed5fdb61bebe8ac48a6c0de0546245eebac5ee533fefefbf01dfaa640ad248a3",
   "tasks": {
     "T007": {
