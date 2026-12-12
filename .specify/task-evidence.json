@@ -1,17 +1,15 @@
 {
   "repository": "pyxm1618/xiaoshuyin-frontend",
-  "feature": "012-fe-phone-contract-execution",
-  "base": "2a5f0bbab0ec54401f8990ecc64fe9f6612b4648",
-  "binding": "5211518f89fe7341d1d2e7a99f2ec8075f23f344f41396025019afc02b601116",
+  "feature": "013-fe-digital-use-independent-review",
+  "base": "f8db17da023ae124dc5f8e541cf71d553f4c384d",
+  "binding": "a86e4bfcb9a61fe59c514231633d177e34877ccdc45489ee622c3b5508c738f5",
   "tasks": {
-    "T104": {
-      "taskDigest": "4d9287ed363a18bd9f3b2594e4557fd8ace02d52015bdda946d1a6da6cb7654b",
+    "T105": {
+      "taskDigest": "5901b4cf86e8c7cc066e440e2bcd17ea54098a996e3edb299741e94560bc71c3",
       "files": [
-        "apps/miniprogram/pages/phone-contract/editor.ts",
-        "apps/miniprogram/pages/phone-contract/index.ts",
-        "apps/miniprogram/pages/phone-contract/index.wxml",
-        "apps/miniprogram/pages/phone-contract/reader.ts",
-        "tests/phone-contract/reader.test.mjs"
+        "apps/miniprogram/pages/action-feedback/plan.ts",
+        "apps/miniprogram/pages/action-feedback/voluntary-review.ts",
+        "tests/action-feedback/plan-review.test.mjs"
       ]
     }
   }

@@ -1,12 +1,10 @@
 {
   "repository": "pyxm1618/xiaoshuyin-frontend",
-  "feature": "012-fe-phone-contract-execution",
+  "feature": "013-fe-digital-use-independent-review",
   "kind": "implementation",
   "files": {
-    "apps/miniprogram/pages/phone-contract/editor.ts": "19dd53e3ccd38ae79b715f50ebf9d2556d54ae55bfb060d0a64c9fb2daa910d5",
-    "apps/miniprogram/pages/phone-contract/index.ts": "13c6ec051516e76cf17378c3cab3e3e14bbdf930a02b80ee0935d5de1de94751",
-    "apps/miniprogram/pages/phone-contract/index.wxml": "ab85f31ef88a33a3f71c172daa084b1ea73c3b7691e0ede9ff266102643988c6",
-    "apps/miniprogram/pages/phone-contract/reader.ts": "6d5c28a2afe41cca99dfcc879ae3a717253fe480db3c3ad419c4582103f2ae35",
-    "tests/phone-contract/reader.test.mjs": "49266a46e41d472e2a613566628f0d90c34ae075ce3987d4b453a5b790cb7501"
+    "apps/miniprogram/pages/action-feedback/plan.ts": "4a8f01a2ee2c6b54442a7bcc3ba121e93621287357c9362f1c14174936f4e491",
+    "apps/miniprogram/pages/action-feedback/voluntary-review.ts": "ef87ace4514c366f0a2353cfb66382e331cd0fa26154a10a53373b212b27184e",
+    "tests/action-feedback/plan-review.test.mjs": "4e05bbeaea214262baee0279a26d0ce1d181e3aac81c378a39ad9316f56bbc9a"
   }
 }
