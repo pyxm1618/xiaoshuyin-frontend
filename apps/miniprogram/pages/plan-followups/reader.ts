@@ -7,8 +7,17 @@ import type { AuthorisedReadContext, CaseLocator } from '../family-entry/journey
 type Followup = components['schemas']['CaregiverExecutionFollowupView'];
 type RecordView = Pick<Followup, 'id' | 'status' | 'reviewAt' | 'cancelledAt'> & { due?: true };
 export type FollowupView = { kind: 'records'; items: RecordView[] }
-  | { kind: 'current-return'; status: 'SCHEDULED' | 'CANCELLED'; due: boolean; time: string; timezone: string; utcFallback: boolean }
+  | { kind: 'current-return'; status: 'SCHEDULED' | 'CANCELLED'; due: boolean; time: string; timezone: string; utcFallback: boolean; reviewCheckFailed?: true }
   | { kind: 'empty' | 'denied' | 'failed' | 'changed' | 'conflict' | 'current-unavailable' };
+
+export type ConfirmedReturnReviewTarget = { planVersionId: string; caseEtag: string; dueAt: string; timezone: string };
+type ConfirmedReturnReviewRead = { kind: 'available'; target: ConfirmedReturnReviewTarget }
+  | { kind: 'denied' | 'changed' | 'unavailable' | 'failed' };
+
+export function sameConfirmedReturn(expected: ConfirmedReturnReviewTarget, current?: ConfirmedReturnReviewTarget): current is ConfirmedReturnReviewTarget {
+  return expected.planVersionId === current?.planVersionId && expected.caseEtag === current.caseEtag
+    && expected.dueAt === current.dueAt && expected.timezone === current.timezone;
+}
 
 function failedRead(result: { kind: string; status?: number }): FollowupView {
   if (result.kind === 'http' && (result.status === 401 || result.status === 404)) return { kind: 'denied' };
@@ -71,13 +80,14 @@ export async function readPlanFollowups(
 
 export async function readCurrentConfirmedReturn(
   transport: Transport, context: AuthorisedReadContext, locator: CaseLocator, signal: TransportSignal,
+  offerReview?: (target: ConfirmedReturnReviewTarget) => void,
 ): Promise<FollowupView> {
   const result = await transport.request('/api/v1/cases/{id}/followups', 'get', {
     bearerToken: context.bearerToken, signal, pathParams: { id: locator.caseId },
     query: { view: 'CURRENT_CONFIRMED_RETURN' },
   });
   if (result.kind !== 'data') return failedRead(result);
-  if (!('view' in result.data)) return { kind: 'failed' };
+  if (!('view' in result.data) || result.data.view !== 'CURRENT_CONFIRMED_RETURN') return { kind: 'failed' };
 
   const current = await createJourney(transport).readAuthorisedCurrent(context, signal);
   if (signal.cancelled || current.kind === 'session-unavailable' || current.kind === 'no-current') return { kind: 'denied' };
@@ -88,6 +98,14 @@ export async function readCurrentConfirmedReturn(
   const projected = result.data;
   if (projected.state === 'UNAVAILABLE') return { kind: 'current-unavailable' };
   const { state, dueAt, timezone } = projected;
+  let reviewCheckFailed = false;
+  if (state === 'SCHEDULED' && offerReview && !context.readOnly) {
+    const review = await readConfirmedReturnReviewTarget(transport, context, locator, signal);
+    if (signal.cancelled || review.kind === 'denied') return { kind: 'denied' };
+    if (review.kind === 'changed') return { kind: 'changed' };
+    if (review.kind === 'available' && review.target.dueAt === dueAt && review.target.timezone === timezone) offerReview(review.target);
+    else reviewCheckFailed = review.kind !== 'unavailable';
+  }
   const instant = new Date(dueAt);
   let time = dueAt.slice(0, 16).replace('T', ' ');
   let utcFallback = true;
@@ -103,5 +121,28 @@ export async function readCurrentConfirmedReturn(
     }
   }
   return { kind: 'current-return', status: state, timezone, time, utcFallback,
+    ...(reviewCheckFailed ? { reviewCheckFailed: true as const } : {}),
     due: state === 'SCHEDULED' && instant.getTime() <= Date.now() };
+}
+
+export async function readConfirmedReturnReviewTarget(
+  transport: Transport, context: AuthorisedReadContext, locator: CaseLocator, signal: TransportSignal,
+): Promise<ConfirmedReturnReviewRead> {
+  if (context.readOnly || signal.cancelled) return { kind: 'denied' };
+  const response = await transport.request('/api/v1/cases/{id}/followups', 'get', {
+    bearerToken: context.bearerToken, signal, pathParams: { id: locator.caseId },
+    query: { view: 'CURRENT_CONFIRMED_RETURN_REVIEW_ENTRY' },
+  });
+  if (signal.cancelled || (response.kind === 'http' && (response.status === 401 || response.status === 404))) {
+    return { kind: 'denied' };
+  }
+  if (response.kind === 'http' && response.status === 409) return { kind: 'changed' };
+  if (response.kind !== 'data' || !response.caseEtag) return { kind: 'failed' };
+  if (response.caseEtag !== `"case-v${locator.version}"`) return { kind: 'changed' };
+  const entry = response.data;
+  if (!('view' in entry) || entry.view !== 'CURRENT_CONFIRMED_RETURN_REVIEW_ENTRY') return { kind: 'failed' };
+  if (entry.state === 'UNAVAILABLE') return { kind: 'unavailable' };
+  return { kind: 'available', target: {
+    planVersionId: entry.planVersionId, caseEtag: response.caseEtag, dueAt: entry.dueAt, timezone: entry.timezone,
+  } };
 }
