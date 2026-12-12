@@ -49,7 +49,9 @@ V1 产品需求《手机合约里所有的项目都要填写吗？》允许家�
 [CONTRACT] GET /api/v1/families/current
 [CONTRACT] GET /api/v1/cases
 [CONTRACT] GET /api/v1/cases/{id}
+[CONTRACT] GET /api/v1/participations/self/active
 [CONTRACT] GET /api/v1/participations/{id}
+[CONTRACT] POST /api/v1/participations/{id}/withdraw
 [CONTRACT] GET /api/v1/cases/{id}/scene
 [CONTRACT] GET /api/v1/cases/{id}/scene/nodes/{nodeCode}
 [CONTRACT] POST /api/v1/cases/{id}/scene/nodes/{nodeCode}/responses
@@ -74,6 +76,7 @@ T104 使用前端 `57446008089462d37746b95e794f12e628e22501` 锁定的正式后�
 | 并列查看及真实帮助 | 独立投影目前生效版、开放修订和是否可执行。FAQ 按真实批准和同版。监督工具按正式 A4006 可达，帮助或查看没有执行记录副作用。 |
 | 复核、修订和恢复 | 符合条件可提交精确版复核或创建新草稿，切换执行版由服务决定。暂不签无签署写，只有服务允许的另一路径可达。对旧键、迟到、失权和网络未知按真实回读取证。 |
 | 未签草稿中的三态编辑 | 打开已保存首版或后续未签草稿，一次编辑一条并明确保存。理由和留待商量可准确读回，其余条款与任何原生效版仍按原读回。只读、已有一方签署、空理由、取消或版本不再匹配时无该项编辑写入。 |
+| 已绑定孩子普通微信重登接续约定 | 「我的参与」以本人仍可核实的唯一 ACTIVE 记录打开本人约定。可核对实际版和修订；获准时由本人独立确认签署，读回所签准确版本。只读时可看已获准条款。参与不再唯一、已退出或会话失权时，收起约定与签署动作。 |
 
 ## Acceptance Evidence
 
