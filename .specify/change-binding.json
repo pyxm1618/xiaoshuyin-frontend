@@ -1,12 +1,33 @@
 {
   "repository": "pyxm1618/xiaoshuyin-frontend",
-  "feature": "012-fe-phone-contract-execution",
-  "kind": "implementation",
-  "files": {
-    "apps/miniprogram/pages/participation/active-reentry.ts": "3d796bc72f347ca0afeef39409e5519cf4036ea59837def7e3dcf302e06e8a63",
-    "apps/miniprogram/pages/participation/active-reentry.wxml": "f7c9431a6afbbc516b575b9d3305302317e4ff94b8db4cc580e17c249497a404",
-    "apps/miniprogram/pages/participation/index.wxml": "f82aa3ab2bf2f37cf907cd4ae63440d59bb392d82699d1a510a6cf51222f954d",
-    "apps/miniprogram/pages/participation/screen.ts": "1bf4a15a8e328f69dd675fef1298a3f82107398ddb5d273ffff2892360932951",
-    "tests/family-entry/child-active-reentry.test.mjs": "d33aa175140f334b8c951340cb94e78acfe680559bc3c8dd491b7db868d7a3f6"
+  "kind": "multi-slice",
+  "slices": {
+    "007-fe-caregiver-intervention-plan": {
+      "kind": "implementation",
+      "files": {
+        "apps/miniprogram/pages/action-feedback/current-plan-return.ts": "2e7dbdb37dc96877c254cd36aa2480be3ecff58f15504b4a532f9a35019b7688",
+        "apps/miniprogram/pages/action-feedback/plan.ts": "305fcfb6ca68e7419d2cba6db6cf825074dec5ea58f6fcc6981859b87964d612",
+        "apps/miniprogram/pages/action-feedback/plan.wxml": "abf21d55376286ea0e729cde5499f3785640471022ee6463f5c0c2908867c305",
+        "tests/action-feedback/plan.test.mjs": "81dc25b0ceb3ad28cc556f00ae1729cb9cffffd24df5d3284c25086b90c7e88f"
+      }
+    },
+    "013-fe-digital-use-independent-review": {
+      "kind": "implementation",
+      "files": {
+        "apps/miniprogram/pages/action-feedback/plan-review-panel.ts": "c6fb895dc183fe9fc76e1216639cc3641119547ebb4abb8d9b0dbc58cb118d42",
+        "apps/miniprogram/pages/action-feedback/plan-review.ts": "2031ed892e6108efbc35ed17ca80513067d8ec13477af96b0eae2bce2b1d04a3",
+        "tests/action-feedback/plan-review.test.mjs": "b4b8273463cc807eeb30c0d7ed819c3a53183f53a12b8d0de2a770773ad49c2d"
+      }
+    },
+    "014-fe-case-continuity-history": {
+      "kind": "implementation",
+      "files": {
+        "apps/miniprogram/pages/family-entry/index.ts": "c4ada1fa5ae5a9ea83c9f66d1ca142426b3187f7322b0839cb9675473282e988",
+        "apps/miniprogram/pages/plan-followups/index.ts": "123ef14c5f8975abca60ed5f67cd616f1d3e7153217d0422f9ab93beaa9f1685",
+        "apps/miniprogram/pages/plan-followups/index.wxml": "25901d54275534767b0a7d7a4617412a4ffb0fa0fb6949c92f2285c294bac2ba",
+        "apps/miniprogram/pages/plan-followups/reader.ts": "8e39b45a59937f217700d8110f5da929fc973986108e136ce17e5298227369ac",
+        "tests/plan-followups/reader.test.mjs": "a5aa513c06b59b441ffb200ad96f194cbe090beb7e060781801cd00d88429d0a"
+      }
+    }
   }
 }

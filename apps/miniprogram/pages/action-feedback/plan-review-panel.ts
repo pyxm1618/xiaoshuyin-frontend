@@ -8,6 +8,7 @@ import type { bindCaregiverPlanReceipt } from './draft-receipt';
 import type { DraftReceipt, PlanningContext } from './planning';
 import { completePlanReview, openPlanReview, readPlanReview, reviewActionLabels } from './plan-review';
 import type { ReviewAction, ReviewView } from './plan-review';
+import type { ConfirmedReturnReviewTarget } from '../plan-followups/reader';
 
 export type PlanReviewReturn = {
   caseVersion: number; planId: string; planVersion: number; contentHash: string;
@@ -23,19 +24,22 @@ type Binding = {
   transport: Transport; context: PlanningContext; locator: CaseLocator;
   receiptIsCurrent(): boolean; receipt: DraftReceipt;
   owner?: RequestOwner; caseVersion?: number | undefined; snapshot?: Awaited<ReturnType<typeof readPlanReview>>;
+  reviewTarget?: ConfirmedReturnReviewTarget;
 };
 const bindings = new WeakMap<object, Binding>();
 
 Component({
   data: { historical: false, view: { kind: 'hidden' } as Panel, reviewing: false, notice: '', actions, ...emptyCompletion },
   methods: {
-    configure(transport: Transport, context: PlanningContext, locator: CaseLocator, slot: ReturnType<typeof bindCaregiverPlanReceipt>, historicalReceipt?: DraftReceipt): void {
+    configure(transport: Transport, context: PlanningContext, locator: CaseLocator, slot: ReturnType<typeof bindCaregiverPlanReceipt>,
+      historicalReceipt?: DraftReceipt, reviewTarget?: ConfirmedReturnReviewTarget): void {
       this.clear();
       const currentReceipt = slot.receipt;
       if (!currentReceipt) return;
       bindings.set(this, {
         transport, context: historicalReceipt ? { ...context, readOnly: true } : context, locator,
         receipt: historicalReceipt ?? currentReceipt, receiptIsCurrent: () => slot.current && slot.receipt === currentReceipt,
+        ...(reviewTarget && !historicalReceipt ? { reviewTarget } : {}),
       });
       this.setData({ historical: !!historicalReceipt, view: { kind: 'ready' } }, () => {
         const binding = bindings.get(this);
@@ -79,7 +83,7 @@ Component({
         return;
       }
       const result = await openPlanReview(transport, context, locator, receipt, caseVersion, key, owner.signal,
-        binding.receiptIsCurrent);
+        binding.receiptIsCurrent, binding.reviewTarget);
       if (!owner.active) return;
       if (!binding.receiptIsCurrent()) { this.clear(); return; }
       binding.caseVersion = result.caseVersion;

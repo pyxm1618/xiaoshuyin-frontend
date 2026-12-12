@@ -13,6 +13,9 @@
       <view>{{view.status === 'CANCELLED' ? '已取消' : (view.due ? '已到回访时间' : '已安排')}}</view>
       <view>{{view.status === 'CANCELLED' ? '原回访时间' : '回访时间'}} {{view.time}}（{{view.utcFallback ? 'UTC，原时区 ' : ''}}{{view.timezone}}）</view>
       <view>你可以主动从进展回到当前问题。</view>
+      <view wx:if="{{view.reviewCheckFailed}}" role="status">暂时无法核实能否开始这次回顾。</view>
+      <button wx:if="{{view.reviewCheckFailed}}" bindtap="openFollowups">重新核实回访与回顾</button>
+      <button wx:if="{{mayReturnToReview}}" bindtap="openScheduledReview">回到这版计划的回顾</button>
     </block>
     <block wx:elif="{{view.kind === 'records'}}">
       <view>这些是此计划版本的自行回访安排。提醒的发送与送达都未在这里核验。你仍可以随时从进展回到获准查看的计划。</view>

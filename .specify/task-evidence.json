@@ -1,18 +1,47 @@
 {
   "repository": "pyxm1618/xiaoshuyin-frontend",
-  "feature": "012-fe-phone-contract-execution",
-  "base": "9862a2fd94e0ea0d99ed43c7779726293c5e8ea2",
-  "binding": "ea2844bf56076cce2df9742e2fd61ad1fd9ca5bf0a86e71294eaf72ba8493659",
-  "tasks": {
-    "T105": {
-      "taskDigest": "519003f8ba8a97b42162eecb2d4c7fb3266571cdc4c50d4156b27f841f1e0755",
-      "files": [
-        "apps/miniprogram/pages/participation/active-reentry.ts",
-        "apps/miniprogram/pages/participation/active-reentry.wxml",
-        "apps/miniprogram/pages/participation/index.wxml",
-        "apps/miniprogram/pages/participation/screen.ts",
-        "tests/family-entry/child-active-reentry.test.mjs"
-      ]
+  "kind": "multi-slice",
+  "base": "6d627c903dbd52aea8d3f34929084252d4112a94",
+  "binding": "ed472aae14660f70202c9e8ab7bdf66b006bf1d240319b1d407ea75098a2d8c9",
+  "slices": {
+    "007-fe-caregiver-intervention-plan": {
+      "tasks": {
+        "T005": {
+          "taskDigest": "cc5fe2f22d2bc2cb308fa96aed2fa5acf8913bd7c05315989387c0cf9dd6726a",
+          "files": [
+            "apps/miniprogram/pages/action-feedback/current-plan-return.ts",
+            "apps/miniprogram/pages/action-feedback/plan.ts",
+            "apps/miniprogram/pages/action-feedback/plan.wxml",
+            "tests/action-feedback/plan.test.mjs"
+          ]
+        }
+      }
+    },
+    "013-fe-digital-use-independent-review": {
+      "tasks": {
+        "T106": {
+          "taskDigest": "b98fb2eab35a1beaefe485d78bd9c824545b5c70e3cc5229f1cec4584c125ea3",
+          "files": [
+            "apps/miniprogram/pages/action-feedback/plan-review-panel.ts",
+            "apps/miniprogram/pages/action-feedback/plan-review.ts",
+            "tests/action-feedback/plan-review.test.mjs"
+          ]
+        }
+      }
+    },
+    "014-fe-case-continuity-history": {
+      "tasks": {
+        "T107": {
+          "taskDigest": "5231a8852ec27034cb50881c80bbc834c21fff50e86ae3573d4b071c937b99b5",
+          "files": [
+            "apps/miniprogram/pages/family-entry/index.ts",
+            "apps/miniprogram/pages/plan-followups/index.ts",
+            "apps/miniprogram/pages/plan-followups/index.wxml",
+            "apps/miniprogram/pages/plan-followups/reader.ts",
+            "tests/plan-followups/reader.test.mjs"
+          ]
+        }
+      }
     }
   }
 }

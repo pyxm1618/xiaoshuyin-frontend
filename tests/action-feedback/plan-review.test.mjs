@@ -105,13 +105,14 @@ function replay(options = {}) {
           intervention: { ...plan.intervention, caseVersion: version }, ...options.plan }]
         : request.method === 'GET' ? [200, { planVersionId: receipt.id, items: reviews }]
           : options.write?.(store) ?? (store(), [200, openReview]));
-      queueMicrotask(() => request.success({ statusCode: reply[0], data: JSON.stringify(reply[1]), header: { 'content-type': 'application/json' } }));
+      queueMicrotask(() => request.success({ statusCode: reply[0], data: JSON.stringify(reply[1]),
+        header: { 'content-type': 'application/json', ...reply[2] } }));
       return { abort() {} };
     },
   } });
   return { calls, transport: {
     request(path, method, request) {
-      if (path === '/api/v1/plans/{id}' || path.endsWith('/reviews') || ['/goals/current', '/interventions', '/plans/propose', '/select'].some(suffix => path.endsWith(suffix))) return network.request(path, method, request);
+      if (path === '/api/v1/plans/{id}' || path.endsWith('/reviews') || ['/goals/current', '/interventions', '/plans/propose', '/select', '/followups'].some(suffix => path.endsWith(suffix))) return network.request(path, method, request);
       return scenario({
         '/api/v1/cases': [200, { items: [record()] }],
         ['/api/v1/cases/' + caseId]: [200, record()],
@@ -121,6 +122,72 @@ function replay(options = {}) {
 }
 
 const signal = () => createRequestOwner().signal;
+
+const caseEtag = '"case-v' + locator.version + '"';
+
+it.each([
+  [500, { code: 'INTERNAL_ERROR', message: 'Synthetic failure' }],
+  [200, { view: 'CURRENT_CONFIRMED_RETURN_REVIEW_ENTRY', state: 'SCHEDULED' }, { ETag: caseEtag }],
+])('allows a new explicit attempt when final review-entry verification fails (%j)', async (...failure) => {
+  const target = { planVersionId: receipt.id, caseEtag, dueAt: '2099-01-02T09:00:00.000000Z', timezone: 'Asia/Shanghai' };
+  const request = 'GET /api/v1/cases/' + caseId + '/followups';
+  const routes = { [request]: failure };
+  const { transport, calls } = replay({ routes });
+  let definition;
+  vi.stubGlobal('Component', options => { definition = options; });
+  vi.stubGlobal('wx', { getRandomValues: ({ success }) => success({ randomValues: new Uint8Array(16).buffer }) });
+  await import('../../apps/miniprogram/pages/action-feedback/plan-review-panel');
+  const panel = { ...definition.methods, data: { ...definition.data },
+    setData(fields, done) { this.data = { ...this.data, ...fields }; done?.(); } };
+  const slot = bindCaregiverPlanReceipt(context, locator);
+  slot.save(receipt);
+  panel.configure(transport, context, locator, slot, undefined, target);
+  await panel.loadReview();
+  panel.reviewOpen();
+  await panel.submitOpen();
+  expect(calls.every(call => call.method === 'GET')).toBe(true);
+  expect(panel.data).toMatchObject({ view: { canOpen: true }, reviewing: false, notice: expect.stringMatching(/无法核实/) });
+
+  routes[request] = [200, { view: 'CURRENT_CONFIRMED_RETURN_REVIEW_ENTRY', state: 'SCHEDULED',
+    planVersionId: receipt.id, dueAt: target.dueAt, timezone: target.timezone,
+    trackingMode: 'USER_INITIATED_RETURN' }, { ETag: caseEtag }];
+  await panel.submitOpen();
+  expect(calls.every(call => call.method === 'GET')).toBe(true);
+  panel.reviewOpen();
+  await panel.submitOpen();
+  expect(calls.filter(call => call.method === 'POST')).toEqual([expect.objectContaining({
+    header: expect.objectContaining({ 'If-Match': caseEtag }),
+    body: { operation: 'OPEN', planVersionId: receipt.id },
+  })]);
+  expect(panel.data.notice).toBe('已开始回顾，可查看这次的回顾记录。');
+  panel.clear();
+});
+
+it.each(['matched', 'cancelled', 'changed', 'already open', 'expired', 'scope lost'])('starts an explicitly requested followup review only with a fresh exact ETag (%s)', async variant => {
+  const target = { planVersionId: receipt.id, caseEtag, dueAt: '2099-01-02T09:00:00.000000Z', timezone: 'Asia/Shanghai' };
+  const page = variant === 'already open' ? { items: [openReview] } : {};
+  const followup = variant === 'expired' ? [401, { code: 'UNAUTHENTICATED', message: 'Expired' }]
+    : variant === 'scope lost' ? [404, { code: 'NOT_FOUND', message: 'Unavailable' }]
+      : [200, variant === 'cancelled'
+      ? { view: 'CURRENT_CONFIRMED_RETURN_REVIEW_ENTRY', state: 'UNAVAILABLE' }
+      : { view: 'CURRENT_CONFIRMED_RETURN_REVIEW_ENTRY', state: 'SCHEDULED',
+        planVersionId: receipt.id, dueAt: variant === 'changed' ? '2099-01-03T09:00:00.000000Z' : target.dueAt,
+        timezone: target.timezone, trackingMode: 'USER_INITIATED_RETURN' }, { ETag: caseEtag }];
+  const { transport, calls } = replay({ ...page, routes: {
+    ['GET /api/v1/cases/' + caseId + '/followups']: followup,
+  } });
+  const result = await openPlanReview(transport, context, locator, receipt, locator.version, key, signal(), () => true, target);
+  const writes = calls.filter(call => call.method === 'POST');
+  if (variant === 'matched') {
+    expect(writes).toHaveLength(1);
+    expect(writes[0]).toMatchObject({ header: { 'If-Match': caseEtag, 'Idempotency-Key': key },
+      body: { operation: 'OPEN', planVersionId: receipt.id } });
+    expect(result.notice).toBe('已开始回顾，可查看这次的回顾记录。');
+  } else {
+    expect(writes).toHaveLength(0);
+    if (variant === 'expired' || variant === 'scope lost') expect(result.view).toEqual({ kind: 'unavailable' });
+  }
+});
 
 it('requires a non-restricted session and reopens the persisted review through GET without creating it again', async () => {
   const { transport, calls } = replay();
