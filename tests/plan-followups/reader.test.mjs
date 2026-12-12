@@ -42,9 +42,10 @@ function server(overrides = {}) {
   return { calls, transport: createTransport({ baseUrl: 'https://fixture.invalid', platform: { request(request) {
     const url = new URL(request.url);
     calls.push([request.method, url.pathname, url.search]);
-    const reply = replies[url.pathname];
+    const fixture = replies[url.pathname + url.search] ?? replies[url.pathname];
+    const reply = typeof fixture === 'function' ? fixture() : fixture;
     queueMicrotask(() => reply
-      ? request.success({ statusCode: reply[0], header: { 'content-type': 'application/json' }, data: JSON.stringify(reply[1]) })
+      ? request.success({ statusCode: reply[0], header: { 'content-type': 'application/json', ...reply[2] }, data: JSON.stringify(reply[1]) })
       : request.fail({ errMsg: 'isolated network interruption' }));
     return { abort() {} };
   } } }) };
@@ -141,4 +142,91 @@ it.each([
   const { transport } = server({ [followupsPath]: [200, projected], ...overrides });
   const owner = createRequestOwner();
   expect(await readCurrentConfirmedReturn(transport, testReadContext, locator, owner.signal)).toEqual({ kind });
+});
+
+it.each([
+  [[401, { code: 'UNAUTHENTICATED', message: 'Expired' }], { kind: 'denied' }],
+  [[404, { code: 'NOT_FOUND', message: 'Unavailable' }], { kind: 'denied' }],
+  [[500, { code: 'INTERNAL_ERROR', message: 'Synthetic failure' }], {
+    kind: 'current-return', status: 'SCHEDULED', timezone: projected.timezone, reviewCheckFailed: true,
+  }],
+  [[200, { view: 'WRONG', state: 'UNAVAILABLE' }], {
+    kind: 'current-return', status: 'SCHEDULED', timezone: projected.timezone, reviewCheckFailed: true,
+  }],
+  [[200, { view: 'CURRENT_CONFIRMED_RETURN_REVIEW_ENTRY', state: 'UNAVAILABLE' }, { ETag: `"case-v${locator.version}"` }],
+    { kind: 'current-return', status: 'SCHEDULED', timezone: projected.timezone }],
+  [[200, { ...projected, view: 'CURRENT_CONFIRMED_RETURN_REVIEW_ENTRY', planVersionId: planId,
+    dueAt: '2026-03-08T08:30:00.999999Z', timezone: 'Pacific/Auckland' }, { ETag: `"case-v${locator.version + 2}"` }],
+  { kind: 'changed' }],
+])('preserves later review-entry access decisions without offering a review (%j)', async (later, expected) => {
+  const { transport, calls } = server({
+    [followupsPath]: [200, projected],
+    [followupsPath + '?view=CURRENT_CONFIRMED_RETURN_REVIEW_ENTRY']: later,
+  });
+  const offerReview = vi.fn();
+  const result = await readCurrentConfirmedReturn(transport, testReadContext, locator, createRequestOwner().signal, offerReview);
+  if (expected.kind === 'current-return') expect(result).toMatchObject(expected);
+  else expect(result).toEqual(expected);
+  expect(offerReview).not.toHaveBeenCalled();
+  expect(calls.at(-1)).toEqual(['GET', followupsPath, '?view=CURRENT_CONFIRMED_RETURN_REVIEW_ENTRY']);
+});
+
+it('rereads the authorized schedule and review entry when the first eligibility check fails', async () => {
+  vi.resetModules();
+  let definition;
+  vi.stubGlobal('Component', options => { definition = options; });
+  try {
+    await import('../../apps/miniprogram/pages/plan-followups/index');
+    let attempt = 0;
+    const { transport, calls } = server({
+      [followupsPath]: [200, projected],
+      [followupsPath + '?view=CURRENT_CONFIRMED_RETURN_REVIEW_ENTRY']: () => ++attempt === 1
+        ? [500, { code: 'INTERNAL_ERROR', message: 'Synthetic failure' }]
+        : [200, { ...projected, view: 'CURRENT_CONFIRMED_RETURN_REVIEW_ENTRY', planVersionId: planId },
+          { ETag: `"case-v${locator.version}"` }],
+    });
+    const component = { ...definition.methods, data: { ...definition.data }, triggerEvent: vi.fn(),
+      setData(update) { this.data = { ...this.data, ...update }; } };
+    component.configure(transport, testReadContext, locator);
+    await component.openFollowups();
+    expect(component.data).toMatchObject({ view: { kind: 'current-return', reviewCheckFailed: true }, mayReturnToReview: false });
+    await component.openFollowups();
+    expect(component.data).toMatchObject({ view: { kind: 'current-return', status: 'SCHEDULED' }, mayReturnToReview: true });
+    expect(component.data.view).not.toHaveProperty('reviewCheckFailed');
+    expect(calls.filter(([, path]) => path === followupsPath).map(([, , query]) => query)).toEqual([
+      '?view=CURRENT_CONFIRMED_RETURN', '?view=CURRENT_CONFIRMED_RETURN_REVIEW_ENTRY',
+      '?view=CURRENT_CONFIRMED_RETURN', '?view=CURRENT_CONFIRMED_RETURN_REVIEW_ENTRY',
+    ]);
+    expect(calls.every(([method]) => method === 'GET')).toBe(true);
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
+it('keeps the original 091 appointment visible without offering or writing OPEN for a hidden reservation', async () => {
+  vi.resetModules();
+  let definition;
+  vi.stubGlobal('Component', options => { definition = options; });
+  try {
+    await import('../../apps/miniprogram/pages/plan-followups/index');
+    const { transport, calls } = server({
+      [followupsPath]: [200, projected],
+      [followupsPath + '?view=CURRENT_CONFIRMED_RETURN_REVIEW_ENTRY']: [200,
+        { view: 'CURRENT_CONFIRMED_RETURN_REVIEW_ENTRY', state: 'UNAVAILABLE' }, { ETag: '"case-v' + locator.version + '"' }],
+    });
+    const component = { ...definition.methods, data: { ...definition.data }, triggerEvent: vi.fn(),
+      setData(update) { this.data = { ...this.data, ...update }; } };
+    component.configure(transport, testReadContext, locator);
+    await component.openFollowups();
+    expect(component.data).toMatchObject({ view: { kind: 'current-return', status: 'SCHEDULED',
+      timezone: projected.timezone, time: expect.stringMatching(/2026.*01.*16.*00:00/) }, mayReturnToReview: false });
+    expect(component.data.view).not.toHaveProperty('reviewCheckFailed');
+    component.openScheduledReview();
+    expect(component.triggerEvent).not.toHaveBeenCalled();
+    expect(calls.every(([method]) => method === 'GET')).toBe(true);
+    expect(calls.some(([, path]) => path.endsWith('/reviews') || path.includes('/plans/'))).toBe(false);
+    component.clear();
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });

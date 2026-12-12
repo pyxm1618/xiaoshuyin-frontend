@@ -17,6 +17,7 @@ import type { CheckWriteAdmission, InitialStatementContext } from '../initial-st
 import { readExecutionTasks } from '../action-feedback/task-feedback';
 import { bindCaregiverPlanReceipt, clearCaregiverPlanReceipt } from '../action-feedback/draft-receipt';
 import type { PlanningContext } from '../action-feedback/planning';
+import type { ConfirmedReturnReviewTarget } from '../plan-followups/reader';
 import type { PhoneContractContext } from '../phone-contract/reader';
 import type { CaseClosureContext } from '../case-closure/reader';
 import type { CaseHistoryContext } from '../case-history/primary-switch';
@@ -73,7 +74,7 @@ type ReviewReturn = { path: 'A5001'; target?: AllianceReviewTarget }
   | { path: 'A5002'; contract?: ContractReviewTarget };
 
 interface PlanComponent {
-  configure(transport: Transport, context: PlanningContext, locator: CaseLocator, focusTask?: string): void;
+  configure(transport: Transport, context: PlanningContext, locator: CaseLocator, focusTask?: string, reviewTarget?: ConfirmedReturnReviewTarget): void;
   clear(): void;
 }
 
@@ -161,6 +162,7 @@ type ChildEntry = {
 type PlanResume = {
   locator: CaseLocator;
   taskId?: string;
+  reviewTarget?: ConfirmedReturnReviewTarget;
 };
 
 Page({
@@ -567,7 +569,7 @@ Page({
         this.connectedComponent<PhoneContractComponent>('#action-feedback')?.configure(transport, context, locator);
         const plan = this.connectedComponent<PlanComponent>('#caregiver-plan');
         if (pending?.locator.caseId === locator.caseId && pending.locator.version === locator.version) {
-          plan?.configure(transport, context, locator, pending.taskId);
+          plan?.configure(transport, context, locator, pending.taskId, pending.reviewTarget);
           if (plan && typeof wx.pageScrollTo === 'function') wx.pageScrollTo({ selector: '#caregiver-plan', duration: 0 });
         } else plan?.configure(transport, context, locator);
         this.connectedComponent<FamilyReviewComponent>('#family-review')?.configure(transport, context, locator);
@@ -651,7 +653,7 @@ Page({
     const locator = { caseId: current.caseId, version: current.version };
     const slot = bindCaregiverPlanReceipt(context, locator);
     const exact = slot.current && !!slot.receipt;
-    this.myFollowupLocator = exact ? locator : undefined;
+    this.myFollowupLocator = locator;
     this.setData({ myFollowups: 'ready', myFollowupPlanAvailable: exact }, () => {
       if (!owner.active || context !== this.connectedContext) return;
       this.followupOwner = undefined;
@@ -669,10 +671,13 @@ Page({
     if (this.data.myFollowups !== 'closed') this.setData({ myFollowups: 'closed', myFollowupPlanAvailable: false });
   },
 
-  openMyFollowupPlan(): void {
+  openMyFollowupPlan(event?: WechatMiniprogram.CustomEvent<{ reviewTarget?: ConfirmedReturnReviewTarget }>): void {
     const locator = this.myFollowupLocator;
     if (this.data.entry.kind !== 'mine' || !locator || !this.connectedContext?.familyId) return;
-    this.pendingPlan = { locator };
+    const reviewTarget = event?.detail?.reviewTarget;
+    if (!reviewTarget && !this.data.myFollowupPlanAvailable) return;
+    if (reviewTarget && (this.connectedContext.readOnly || reviewTarget.caseEtag !== `"case-v${locator.version}"`)) return;
+    this.pendingPlan = { locator, ...(reviewTarget ? { reviewTarget } : {}) };
     void this.screen?.open(locator);
   },
 

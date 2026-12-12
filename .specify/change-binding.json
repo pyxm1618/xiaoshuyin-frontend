@@ -1,12 +1,13 @@
 {
   "repository": "pyxm1618/xiaoshuyin-frontend",
-  "feature": "012-fe-phone-contract-execution",
+  "feature": "010-fe-child-participation",
   "kind": "implementation",
   "files": {
-    "apps/miniprogram/pages/participation/active-reentry.ts": "3d796bc72f347ca0afeef39409e5519cf4036ea59837def7e3dcf302e06e8a63",
-    "apps/miniprogram/pages/participation/active-reentry.wxml": "f7c9431a6afbbc516b575b9d3305302317e4ff94b8db4cc580e17c249497a404",
-    "apps/miniprogram/pages/participation/index.wxml": "f82aa3ab2bf2f37cf907cd4ae63440d59bb392d82699d1a510a6cf51222f954d",
-    "apps/miniprogram/pages/participation/screen.ts": "1bf4a15a8e328f69dd675fef1298a3f82107398ddb5d273ffff2892360932951",
-    "tests/family-entry/child-active-reentry.test.mjs": "d33aa175140f334b8c951340cb94e78acfe680559bc3c8dd491b7db868d7a3f6"
+    "apps/miniprogram/pages/participation/active-reentry.ts": "3dd3ee141bbd93b3d0723cbd5d34be191ed8bd96c3d4b0e7d78d08bb556878c1",
+    "apps/miniprogram/pages/participation/active-reentry.wxml": "4ce1d403624a2c6caa594972db37e78a5bceb7c84c7297b941777558a8538ea4",
+    "apps/miniprogram/pages/participation/index.wxml": "9e4226628ccd7db3e3373bfc0df33250c50eccf28a44fc9e66db12fade16a91c",
+    "apps/miniprogram/pages/participation/private-reply.ts": "6bcd91c0e79312a448fefbbb92681ab3c5abf73b71a1ebb0ee66977097bdbdf6",
+    "apps/miniprogram/pages/participation/screen.ts": "d6673eda2e9aa7ef7c00e39cd72a38b0aae77f74100259dde05ba281e257d6be",
+    "tests/family-entry/child-active-reentry.test.mjs": "98c25f9d855e86dafecde08f83eda3435d27aaa7477789e1f3de30c3969642f0"
   }
 }

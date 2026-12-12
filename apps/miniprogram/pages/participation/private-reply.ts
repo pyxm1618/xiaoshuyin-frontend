@@ -6,7 +6,7 @@ type Participation = components['schemas']['ParticipationResource'];
 export const privateReplyLimit = 2000;
 
 export type PrivateReplyView =
-  | { kind: 'checking' | 'notice' | 'submitting' | 'unavailable' | 'retry' | 'recorded' }
+  | { kind: 'checking' | 'notice' | 'submitting' | 'unavailable' | 'retry' | 'receipt-check' | 'recorded' }
   | { kind: 'writing'; canSubmit: boolean };
 
 export function isPrivateReplyContent(content: string): boolean {
@@ -26,6 +26,7 @@ export async function recordPrivateReply(
       && receipt.caseId === participation.caseId && receipt.participationId === participation.id
       && receipt.content === content) return 'recorded';
   }
-  if (response.kind === 'http' && [401, 403, 404, 409, 422].includes(response.status)) return 'unavailable';
+  if (response.kind === 'http' && response.status === 401) return 'session-lost';
+  if (response.kind === 'http' && [403, 404, 409, 422].includes(response.status)) return 'unavailable';
   return 'retry';
 }

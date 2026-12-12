@@ -5,4 +5,4 @@
 - [x] T003 按准确版本记录可行性、单独确认、读回实际状态。保留原版、调整本地草稿和给执行侧的真实交接，覆盖换人撤权、竞争写与结果未知。 [REQ:U09] [VERIFY:test:tests/fe-007/caregiver-plan.test.mjs]
 - [x] T004 以已发布计划命令对原版可行性不足的本人计划提交较轻后继草稿。验原版受阻、同键重试、准确前任及后继复核，后继确认须另有本次资格。 [REQ:Case G：Plan 现实上做不到] [VERIFY:test:tests/action-feedback/plan.test.mjs]
 
-- [ ] T005 本人重登原案后核实当前 ACTIVE 方案并接回同版任务、反馈和复盘。验正常空集合、版本失配、故障、失权、换案和零写。 [REQ:U09] [VERIFY:test:tests/action-feedback/plan.test.mjs]
+- [x] T005 本人重登原案后核实当前 ACTIVE 方案并接回同版任务、反馈和复盘。验正常空集合、版本失配、故障、失权、换案和零写。 [REQ:U09] [VERIFY:test:tests/action-feedback/plan.test.mjs]

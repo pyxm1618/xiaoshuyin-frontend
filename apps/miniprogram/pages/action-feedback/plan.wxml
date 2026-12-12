@@ -108,6 +108,8 @@
     <view wx:elif="{{view.kind === 'PLAN_VERSION_CONFLICT'}}">本案已有计划版本，服务端没有创建这份草稿。</view>
     <view wx:elif="{{view.kind === 'PLAN_REVIEW_WINDOW_INVALID'}}">回顾时间不在该建议允许的范围内。</view>
     <view wx:elif="{{view.kind === 'draft-unavailable'}}">暂时无法查看这版计划。</view>
+    <view wx:elif="{{view.kind === 'current-plan-unknown'}}">暂时无法核实当前生效计划。请重新查看。</view>
+    <view wx:elif="{{view.kind === 'current-plan-unavailable'}}">当前没有可查看的生效计划。</view>
     <view wx:else>暂时无法获取本案目标或照护计划。</view>
     <button wx:if="{{view.kind !== 'PLAN_VERSION_CONFLICT'}}" bindtap="loadPlan">重新查看</button>
   </block>
