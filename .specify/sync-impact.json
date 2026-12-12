@@ -2,24 +2,14 @@
   "repository": "pyxm1618/xiaoshuyin-frontend",
   "snapshots": {
     "contract": {
-      "previous": "3b4564373447c38409d2451cf836546695d4d99c",
-      "next": "ed7ab380d0c7c250c74fe91fa1daca3f93aceee8",
+      "previous": "ed7ab380d0c7c250c74fe91fa1daca3f93aceee8",
+      "next": "9cd65106f125e95b081b9b862bfda322554d9b25",
       "files": [
         "packages/generated/openapi.json",
         "packages/generated/openapi.d.ts"
       ],
-      "rationale": "后端 #436 扩展原整案复盘 GET/POST，增加本人观察等待投影和三个命令分支。现有分支、操作及响应状态数量保持，FE-013 新任务另行规划并交付。",
-      "changedSpecArtifacts": [],
-      "maintenance": {
-        "feature": "001-fe-wechat-runtime-transport",
-        "rationale": "按显式查询严格匹配等待投影并复用单一强 Case ETag 核验，追加定向传输测试。",
-        "files": {
-          "apps/miniprogram/transport/response-contract.ts": "77f37a8e8b65b09e78a0ef6b9effeb611c6cfaf185c937f6d5299b3e7e0902c5",
-          "tests/fe-001/transport-contract.test.mjs": "a8ae558896244d6a2574dfaebfb7ca2ef7e00c66988e6e1f597a854172786eda",
-          "apps/miniprogram/transport/index.ts": "d5deede66680469c6d66dc0f5b8df798f0a0ce2aabf8d67453b88377985a43d4",
-          "tests/fe-001/contract.types.ts": "a2b4ac369d4709f54cc08a63cceea5c7cccea97466eb073c46234c2643ef8c1a"
-        }
-      }
+      "rationale": "后端 #435 正式增加原个案 closure 的本人历史 GET，不改变原结案 POST。变化限新增读取和 CaregiverCaseClosure 响应 schema，重生传输索引并更新实算计数。FE-014 差额准入及应用消费分别交付。",
+      "changedSpecArtifacts": []
     }
   }
 }
