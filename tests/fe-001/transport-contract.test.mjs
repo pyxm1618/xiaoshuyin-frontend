@@ -450,3 +450,32 @@ test('keeps the published task and follow-up projections bound to their requeste
   expect(decodeResponse(followups, 'get', 200, review, headers, followupUrl + ret.view)).toEqual({ kind: 'invalid' });
   expect(decodeResponse(followups, 'get', 200, ret, headers, followupUrl + review.view)).toEqual({ kind: 'invalid' });
 });
+
+test('exposes one strong Case ETag only from the two new explicitly selected views', () => {
+  const headers = { 'Content-Type': 'application/json' };
+  const caseEtag = '"case-v15"';
+  for (const [path, view] of [
+    ['/api/v1/cases/{id}/tasks', 'CURRENT_CAREGIVER_PLAN'],
+    ['/api/v1/cases/{id}/followups', 'CURRENT_CONFIRMED_RETURN_REVIEW_ENTRY'],
+  ]) {
+    const body = { view, state: 'UNAVAILABLE' };
+    const url = 'https://api.test.invalid' + path;
+    const selectedUrl = url + '?view=' + view;
+    expect(decodeResponse(path, 'get', 200, body, { ...headers, eTaG: caseEtag }, selectedUrl)).toMatchObject({ kind: 'data', caseEtag });
+    expect(decodeResponse(path, 'get', 200, body, { ...headers, ETag: caseEtag }, url)).toEqual({ kind: 'invalid' });
+    for (const etagHeaders of [
+      headers,
+      { ...headers, ETag: 'W/' + caseEtag },
+      { ...headers, ETag: caseEtag, etag: caseEtag },
+      { ...headers, ETag: caseEtag + ', ' + caseEtag },
+    ]) {
+      expect(decodeResponse(path, 'get', 200, body, etagHeaders, selectedUrl))
+        .toEqual({ kind: 'data', status: 200, data: body, error: undefined });
+    }
+  }
+  const path = '/api/v1/cases/{id}/followups';
+  const view = 'CURRENT_CONFIRMED_RETURN';
+  const body = { view, state: 'UNAVAILABLE' };
+  expect(decodeResponse(path, 'get', 200, body, { ...headers, ETag: caseEtag }, 'https://api.test.invalid' + path + '?view=' + view))
+    .toEqual({ kind: 'data', status: 200, data: body, error: undefined });
+});

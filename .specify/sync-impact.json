@@ -12,12 +12,12 @@
       "changedSpecArtifacts": [],
       "maintenance": {
         "feature": "001-fe-wechat-runtime-transport",
-        "rationale": "保留按 Plan ID 的 Tasks/Followups 与原已确认回访视图的精确响应类型；在同源解码后核查显式查询与返回视图一致。",
+        "rationale": "保留按 Plan ID 的 Tasks/Followups 与原已确认回访视图的精确响应类型；在同源解码后核查显式查询与返回视图一致。 仅从两个新增按需 GET 成功响应读取唯一强 Case ETag；无有效版本时只保留读取信息。",
         "files": {
-          "apps/miniprogram/transport/index.ts": "a00f378a502a53e334e655f12437c8fed6399aff64b3c71edc57619610217681",
-          "apps/miniprogram/transport/response-contract.ts": "02ff5c03ff743c85b08d078b82efcdd2a5a3708435f56eb44d40a79fc622e2c6",
-          "tests/fe-001/transport-contract.test.mjs": "a987dc7861d6e03ac9d8d8522e608026e73fb1f627a9712a12b7279a3dd4284d",
-          "tests/fe-001/contract.types.ts": "01e542f28cc66a2e770fcea03ba30a7a8e78921fab1a92a408bc7ec1f0445798"
+          "apps/miniprogram/transport/index.ts": "701704ba4e9a1cd7ab3020aa515f11aabfdfb3fd2b0a5354891ff043a565da15",
+          "apps/miniprogram/transport/response-contract.ts": "cd56f7e695d1151b35da59c5edf7e59a2a4588cffa0fe4c9e52fbc3c933a09b0",
+          "tests/fe-001/transport-contract.test.mjs": "f736fbd3cc327306f1edd776fe7e57402391b887230c6da427ba25f1dbf6e6fc",
+          "tests/fe-001/contract.types.ts": "db9b43ee2332292d77b134ccecfadec3050ac8b51f20871f23354b7348847569"
         }
       }
     }

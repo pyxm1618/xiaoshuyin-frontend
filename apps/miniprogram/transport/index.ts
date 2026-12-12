@@ -99,7 +99,7 @@ export type RequestOptions<Path extends keyof paths, Method extends OperationMet
   : Path extends typeof tasksPath
     ? Omit<ContractOptions<OperationFor<Path, Method>>, 'query'> & { query: TaskQuery }
     : Path extends typeof followupsPath
-      ? Omit<ContractOptions<OperationFor<Path, Method>>, 'query'> & { query?: FollowupQuery }
+      ? Omit<ContractOptions<OperationFor<Path, Method>>, 'query'> & { query: FollowupQuery }
       : ContractOptions<OperationFor<Path, Method>>);
 
 export type TransportResult<Path extends keyof paths, Method extends OperationMethods<Path>> =
@@ -125,7 +125,7 @@ type FollowupViewOptions<View extends FollowupView> = RequestOptions<typeof foll
 type FollowupViewResult<View extends FollowupView> = Exclude<FollowupsResult, { kind: 'data' }> | {
   kind: 'data'; status: 200; data: Extract<Extract<FollowupsResult, { kind: 'data' }>['data'], { view: View }>;
   error: undefined;
-};
+} & (View extends 'CURRENT_CONFIRMED_RETURN_REVIEW_ENTRY' ? { caseEtag?: string } : unknown);
 type TasksResult = TransportResult<typeof tasksPath, 'get'>;
 type TaskQuery = { planVersionId: string; view?: never } | { view: 'CURRENT_CAREGIVER_PLAN'; planVersionId?: never };
 type TaskOptions<Query extends TaskQuery> = RequestOptions<typeof tasksPath, 'get'> & { query: Query };
@@ -134,7 +134,7 @@ type TaskResult<Query extends TaskQuery> = Exclude<TasksResult, { kind: 'data' }
     ? Extract<Extract<TasksResult, { kind: 'data' }>['data'], { view: 'CURRENT_CAREGIVER_PLAN' }>
     : Exclude<Extract<TasksResult, { kind: 'data' }>['data'], { view: 'CURRENT_CAREGIVER_PLAN' }>;
   error: undefined;
-};
+} & (Query extends { view: 'CURRENT_CAREGIVER_PLAN' } ? { caseEtag?: string } : unknown);
 type MeResult = TransportResult<typeof mePath, 'get'>;
 type MeSuccess = Extract<MeResult, { kind: 'data' }>;
 type MeReceiptsResult = Exclude<MeResult, { kind: 'data' }> | (MeSuccess & {

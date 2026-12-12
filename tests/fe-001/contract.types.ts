@@ -203,13 +203,22 @@ async function releasedPlanViews(): Promise<void> {
   const current = await transport.request(tasks, 'get', { pathParams, query: { view: 'CURRENT_CAREGIVER_PLAN' } });
   if (current.kind === 'data') {
     const view: 'CURRENT_CAREGIVER_PLAN' = current.data.view;
-    void view;
+    const caseEtag: string | undefined = current.caseEtag;
+    void [view, caseEtag];
   }
   const review = await transport.request(followups, 'get', { pathParams, query: { view: 'CURRENT_CONFIRMED_RETURN_REVIEW_ENTRY' } });
   if (review.kind === 'data') {
     const view: 'CURRENT_CONFIRMED_RETURN_REVIEW_ENTRY' = review.data.view;
-    void view;
+    const caseEtag: string | undefined = review.caseEtag;
+    void [view, caseEtag];
   }
+  const date = await transport.request(followups, 'get', { pathParams, query: { view: 'CURRENT_CONFIRMED_RETURN' } });
+  if (date.kind === 'data') {
+    // @ts-expect-error the original date view does not provide an action version
+    void date.caseEtag;
+  }
+  // @ts-expect-error a follow-up read requires an explicit selector
+  await transport.request(followups, 'get', { pathParams });
   // @ts-expect-error plan history and current Tasks are mutually exclusive
   await transport.request(tasks, 'get', { pathParams, query: { planVersionId: 'plan-id', view: 'CURRENT_CAREGIVER_PLAN' } });
   // @ts-expect-error plan history and the Review return view are mutually exclusive

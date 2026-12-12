@@ -31,7 +31,7 @@ export interface ResponseSchema {
 }
 
 type ParsedResponse =
-  | { kind: 'data'; status: number; data: unknown; error: undefined }
+  | { kind: 'data'; status: number; data: unknown; error: undefined; caseEtag?: string }
   | { kind: 'http'; status: number; data: undefined; error: unknown }
   | { kind: 'invalid' };
 
@@ -185,12 +185,21 @@ export function decodeResponse(
       return { kind: 'invalid' };
     }
   }
+  let caseEtag: string | undefined;
   if ((path === followupsPath || path === tasksPath) && method === 'get' && status === 200 && requestUrl) {
     const requestedView = /[?&]view=([^&]*)/.exec(requestUrl)?.[1];
     const exactPlanRequested = /[?&]planVersionId=/.test(requestUrl);
-    if ((requestedView && (!isObject(payload) || payload.view !== requestedView))
+    if (Boolean(requestedView) === exactPlanRequested
+      || (requestedView && (!isObject(payload) || payload.view !== requestedView))
       || (exactPlanRequested && (!isObject(payload) || hasOwn(payload, 'view') || !hasOwn(payload, 'items')))) {
       return { kind: 'invalid' };
+    }
+    if (requestedView === 'CURRENT_CAREGIVER_PLAN' || requestedView === 'CURRENT_CONFIRMED_RETURN_REVIEW_ENTRY') {
+      const etags = Object.entries(headers ?? {}).filter(([name]) => name.toLowerCase() === 'etag');
+      const etag = etags[0]?.[1];
+      if (etags.length === 1 && typeof etag === 'string' && /^"case-v[1-9][0-9]{0,9}"$/.test(etag)) {
+        caseEtag = etag;
+      }
     }
   }
   if (path === mePath && method === 'get') {
@@ -199,6 +208,6 @@ export function decodeResponse(
       || (!receiptsRequested && (status === 403 || status === 422))) return { kind: 'invalid' };
   }
   return status >= 200 && status < 300
-    ? { kind: 'data', status, data: payload, error: undefined }
+    ? { kind: 'data', status, data: payload, error: undefined, ...(caseEtag === undefined ? {} : { caseEtag }) }
     : { kind: 'http', status, data: undefined, error: payload };
 }
