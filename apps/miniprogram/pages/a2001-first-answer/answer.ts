@@ -15,8 +15,14 @@ type Prompt = {
   challenge?: string;
 };
 type Attempt = { content: string; challenge: string; key: string };
+type OwnAnswer = { caseId: string; messageId: string };
+type DeletionStatus = 'available' | 'confirm' | 'submitting' | 'unknown' | 'received' | 'unavailable';
+export type RequestAnswerDeletion = (answer: OwnAnswer, key: string, signal: TransportSignal) => Promise<
+  'received' | 'unknown' | 'unavailable'
+>;
 export type AnswerView =
-  | { kind: 'hidden' | 'loading' | 'blocked' | 'recorded' }
+  | { kind: 'hidden' | 'loading' | 'blocked' }
+  | { kind: 'recorded'; deletion?: DeletionStatus }
   | { kind: 'answer'; body: string; question: string; option: string; draft: string; review: boolean;
       status: 'ready' | 'submitting' | 'unconfirmed' | 'retry-key' | 'unavailable' };
 
@@ -26,6 +32,7 @@ export function createFirstAnswerScreen(
   locator: CaseLocator,
   render: (view: AnswerView) => void,
   createKey: () => Promise<string | undefined>,
+  requestDeletion?: RequestAnswerDeletion,
 ) {
   const journey = createJourney(transport);
   let owner: RequestOwner | undefined;
@@ -34,6 +41,9 @@ export function createFirstAnswerScreen(
   let draft = '';
   let review = false;
   let writing = false;
+  let recorded: OwnAnswer | undefined;
+  let deletion: DeletionStatus | undefined;
+  let deletionKey: string | undefined;
 
   async function readPrompt(signal: TransportSignal, afterConflict: boolean): Promise<Prompt | undefined> {
     const current = await journey.readAuthorisedCurrent(context, signal);
@@ -78,15 +88,66 @@ export function createFirstAnswerScreen(
     }
   }
 
-  function clear(next: 'hidden' | 'blocked' | 'recorded' = 'hidden'): void {
-    owner?.cancel();
-    owner = undefined;
+  function resetAnswer(): void {
     prompt = undefined;
     pending = undefined;
     draft = '';
     review = false;
     writing = false;
+  }
+
+  function clear(next: 'hidden' | 'blocked' | 'recorded' = 'hidden'): void {
+    owner?.cancel();
+    owner = undefined;
+    resetAnswer();
+    recorded = undefined;
+    deletion = undefined;
+    deletionKey = undefined;
     render({ kind: next });
+  }
+
+  function showDeletion(status: DeletionStatus): void {
+    deletion = status;
+    render({ kind: 'recorded', deletion: status });
+  }
+
+  function chooseDeletion(): void {
+    if (recorded && deletion === 'available') showDeletion('confirm');
+  }
+
+  function cancelDeletion(): void {
+    if (recorded && deletion === 'confirm') showDeletion('available');
+  }
+
+  async function submitDeletion(): Promise<void> {
+    const request = owner;
+    const answer = recorded;
+    if (!request?.active || !answer || !requestDeletion || (deletion !== 'confirm' && deletion !== 'unknown')) return;
+    showDeletion('submitting');
+    const current = await journey.readAuthorisedCurrent(context, request.signal);
+    if (!request.active) return;
+    if (current.kind === 'unknown') {
+      showDeletion(deletionKey ? 'unknown' : 'confirm');
+      return;
+    }
+    if (current.kind !== 'current' || current.caseId !== answer.caseId) {
+      clear();
+      return;
+    }
+    const key = deletionKey ?? await createKey();
+    if (!request.active) return;
+    if (!key) {
+      showDeletion('confirm');
+      return;
+    }
+    deletionKey = key;
+    const outcome = await requestDeletion(answer, key, request.signal);
+    if (!request.active) return;
+    if (outcome === 'received' || outcome === 'unavailable') {
+      recorded = undefined;
+      deletionKey = undefined;
+    }
+    showDeletion(outcome);
   }
 
   async function open(): Promise<void> {
@@ -156,7 +217,14 @@ export function createFirstAnswerScreen(
     if (!submission.active) return;
     writing = false;
     if (result.kind === 'data' && result.status === 201 && 'persisted' in result.data && result.data.persisted) {
-      clear('recorded');
+      const messageId = result.data.message_id;
+      if (requestDeletion && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(messageId)) {
+        resetAnswer();
+        recorded = { caseId: locator.caseId, messageId };
+        showDeletion('available');
+      } else {
+        clear('recorded');
+      }
     } else if (result.kind === 'http' && result.status === 409) {
       writing = true;
       await reloadAfterConflict(current, submission);
@@ -167,5 +235,5 @@ export function createFirstAnswerScreen(
     }
   }
 
-  return { open, chooseOption, setDraft, submit, clear };
+  return { open, chooseOption, setDraft, submit, chooseDeletion, cancelDeletion, submitDeletion, clear };
 }

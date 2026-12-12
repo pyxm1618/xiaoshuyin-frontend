@@ -18,4 +18,19 @@
 </block>
 <view wx:elif="{{view.kind === 'loading'}}">正在重新核对当前问题…</view>
 <view wx:elif="{{view.kind === 'blocked'}}">当前无法继续这轮回答。</view>
-<view wx:elif="{{view.kind === 'recorded'}}">已记录你的回答。暂时无法继续对话。</view>
+<block wx:elif="{{view.kind === 'recorded'}}">
+  <view>已记录你的回答。暂时无法继续对话。</view>
+  <button wx:if="{{view.deletion === 'available'}}" bindtap="chooseDeletion">申请删除刚提交的这条回答</button>
+  <block wx:if="{{view.deletion === 'confirm'}}">
+    <view>你申请删除的是刚才在当前问题下提交的这条本人回答。收到申请后，仍需核对删除范围。</view>
+    <button bindtap="submitDeletion">确认提交删除申请</button>
+    <button bindtap="cancelDeletion">取消</button>
+  </block>
+  <view wx:if="{{view.deletion === 'submitting'}}" role="status">正在核对并提交申请。</view>
+  <block wx:if="{{view.deletion === 'unknown'}}">
+    <view role="status">暂时无法核实是否收到申请。</view>
+    <button bindtap="submitDeletion">重试核对这份申请</button>
+  </block>
+  <view wx:if="{{view.deletion === 'received'}}" role="status">已收到删除申请，待核对范围。删除结果以办理进度为准。</view>
+  <view wx:if="{{view.deletion === 'unavailable'}}" role="status">当前无法提交这条回答的删除申请。</view>
+</block>
