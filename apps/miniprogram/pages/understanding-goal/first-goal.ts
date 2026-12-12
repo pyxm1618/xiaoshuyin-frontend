@@ -91,8 +91,10 @@ export async function saveFirstGoal(
     if (submission.request && sameFirstGoal(snapshot, basis, submission.request)) {
       return { snapshot, notice: '当前已读到相同的第 1 版待确认目标，本次提交的回执暂无法核实。' };
     }
-    if (submission.request && (readFailed || snapshot.view.kind === 'failed')) {
-      return { snapshot, notice: unknownSave, retry: submission };
+    if (readFailed || snapshot.view.kind === 'failed') {
+      const notice = submission.request ? unknownSave
+        : '你描述的情况已记录。暂时无法核对保存条件，目标尚未提交。请重试。';
+      return { snapshot, notice, retry: submission };
     }
     return { snapshot, notice: withRecordedBaseline(snapshot, submission.request
       ? '问题或理解版本已变化，仍无法核实原目标提交。' : '问题或理解版本已变化，暂未提交目标。') };

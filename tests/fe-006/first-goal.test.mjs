@@ -28,6 +28,16 @@ function server(options = {}) {
     const key = request.header['Idempotency-Key'];
     calls.push({ path, method: request.method, body, key, ifMatch: request.header['If-Match'] });
     let reply;
+    if (options.preflightFailure && path.endsWith(options.preflightFailure.endpoint)) {
+      const { kind } = options.preflightFailure;
+      delete options.preflightFailure;
+      queueMicrotask(() => kind === 'timeout'
+        ? request.fail({ errMsg: 'request:fail timeout' })
+        : request.success({ statusCode: 500, data: JSON.stringify({
+          code: 'INTERNAL_ERROR', message: 'isolated preflight read failure',
+        }), header: { 'content-type': 'application/json' } }));
+      return { abort() {} };
+    }
     if (path === '/api/v1/me') reply = [200, { account: { id: accountId, status: 'ACTIVE', createdAt: date },
       person: { id: personId, createdAt: date, profile: { ageBand: 'ADULT', minorMode: false, verifiedSource: 'SELF_STATEMENT' } } }];
     else if (path === '/api/v1/families/current') reply = [200, { id: familyId, createdAt: date, isManager: !options.noManager }];
@@ -239,3 +249,50 @@ it('preserves the recorded fact after SAVE is refused for a concurrent case upda
   expect(panel.data.notice).toContain('已记录在当前问题下。本次目标未保存');
   expect(panel.data.baseline.content).toBe('');
 });
+
+it.each([
+  ['/goals/current', 'timeout'],
+  ['/goals/current', '500'],
+  ['/problem-formulations/current', 'timeout'],
+  ['/problem-formulations/current', '500'],
+])('retains the draft and recorded observation when first SAVE preflight %s returns %s', async (endpoint, kind) => {
+  const options = {};
+  const { panel, writes } = await nativePanel(options);
+  await panel.submitBaseline();
+  const draft = structuredClone(panel.data.draft);
+  const baseline = structuredClone(panel.data.baseline);
+  options.preflightFailure = { endpoint, kind };
+  await panel.submitFirstGoal();
+  expect(panel.data.draft).toEqual(draft);
+  expect(panel.data.baseline).toEqual(baseline);
+  expect(panel.data.firstSavePending).toBe(true);
+  expect(panel.data.notice).toContain('目标尚未提交');
+  expect(writes().map(call => call.path)).toEqual([casePath + '/messages']);
+
+  await panel.submitFirstGoal();
+  expect(panel.data.notice).toBe('已保存第 1 版目标，仍待你另行确认。');
+  expect(writes()).toHaveLength(2);
+  expect(writes()[1]).toMatchObject({ path: casePath + '/goals', key: '02'.repeat(16),
+    body: { operation: 'SAVE', baselineRefs: [evidence], targetDescription: values[0],
+      observationMethod: values[1], observationWindow: values[2], parentActions: [values[3]],
+      protectiveConditions: [values[4]], reviewPoint: values[5] } });
+});
+
+it.each([{ noManager: true }, { otherCase: 'f0000000-0000-4000-8000-000000000010' }, { changedVersion: true }])(
+  'rechecks authority and the original binding on retry after preflight failure', async change => {
+    const options = {};
+    const { panel, writes } = await nativePanel(options);
+    await panel.submitBaseline();
+    options.preflightFailure = { endpoint: '/goals/current', kind: '500' };
+    await panel.submitFirstGoal();
+    expect(panel.data.firstSavePending).toBe(true);
+    Object.assign(options, change);
+    await panel.submitFirstGoal();
+    expect(panel.data.draft).toBeNull();
+    expect(panel.data.baseline.content).toBe('');
+    expect(panel.data.firstSavePending).toBe(false);
+    expect(writes().map(call => call.path)).toEqual([casePath + '/messages']);
+    if (change.changedVersion) expect(panel.data.notice).toContain('情况已记录');
+    else expect(panel.data.notice).not.toContain('情况已记录');
+  },
+);
