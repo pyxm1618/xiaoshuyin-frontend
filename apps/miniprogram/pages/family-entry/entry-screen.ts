@@ -2,23 +2,23 @@ import type { AssessmentPrompt } from '../assessment-response/prompt';
 import { createRequestOwner } from '../../transport/lifecycle';
 import type { RequestOwner, CancellationSignal } from '../../transport/lifecycle';
 import type {
-  AuthorisedReadContext, CaseLocator, CurrentProblem, OwnProfile, PublicEntry,
+  AuthorisedReadContext, CaseLocator, CurrentProblem, OwnProfile, PresentedUnderstanding, PublicEntry,
   ReturnDetail, createJourney,
 } from './journey';
 import type { Assessment, RecoveryView } from '../assessment-recovery/reader';
 
-type ReadResult = PublicEntry | CurrentProblem | Assessment | ReturnDetail | OwnProfile;
+type ReadResult = PublicEntry | CurrentProblem | (Assessment & { presentedUnderstanding?: PresentedUnderstanding }) | ReturnDetail | OwnProfile;
 
 export type ParentSection = 'home' | 'progress' | 'mine';
 
 export type EntryView =
-  | PublicEntry | Extract<Assessment, { kind: 'unknown' }> | { kind: 'assessment'; body: string | null; hasPrompt?: true; stopMessage?: string } | RecoveryView | Extract<OwnProfile, { kind: 'mine' }>
+  | PublicEntry | Extract<Assessment, { kind: 'unknown' }> | { kind: 'assessment'; body: string | null; hasPrompt?: true; stopMessage?: string; canOpenUnderstanding?: true } | RecoveryView | Extract<OwnProfile, { kind: 'mine' }>
   | { kind: 'safety'; canReadReferral?: true; publicReason: string | null; supportText: string }
   | { kind: 'loading' | 'unconfigured' | 'no-current' }
   | { kind: 'current'; statusLabel: string; phaseLabel: string }
   | {
     kind: 'detail'; statusLabel: string; phaseLabel: string;
-    understandingLabel: string; caseChanges: string; supportText?: string;
+    focusUnderstanding?: true; understandingLabel: string; caseChanges: string; supportText?: string;
     canReadAssessment: boolean; canCheckPriorAssessment: boolean; canWriteInitialStatement: boolean;
   };
 
@@ -37,7 +37,7 @@ const phaseLabels = {
 
 export function createEntryScreen(
   journey: ReturnType<typeof createJourney> | undefined,
-  render: (view: EntryView, currentCase?: CaseLocator, prompt?: AssessmentPrompt) => void,
+  render: (view: EntryView, currentCase?: CaseLocator, prompt?: AssessmentPrompt, presented?: PresentedUnderstanding) => void,
   authorisation?: AuthorisedReadContext,
   renderNavigation?: (section: ParentSection, visible: boolean) => void,
   onSessionUnavailable?: (reason?: 'no-family') => void,
@@ -54,6 +54,8 @@ export function createEntryScreen(
   }
   let canReadAssessment = false;
   let assessmentCorrection: string | undefined;
+  let presentedUnderstanding: PresentedUnderstanding | undefined;
+  let checkingUnderstanding = false;
 
   function cancelRequest() {
     owner?.cancel();
@@ -61,9 +63,11 @@ export function createEntryScreen(
     route = undefined;
     canReadAssessment = false;
     assessmentCorrection = undefined;
+    presentedUnderstanding = undefined;
+    checkingUnderstanding = false;
   }
 
-  function project(facts: Exclude<ReadResult, { kind: 'session-unavailable' }>) {
+  function project(facts: Exclude<ReadResult, { kind: 'session-unavailable' }>, focusUnderstanding?: PresentedUnderstanding) {
     if (facts.kind === 'unavailable') updateNavigation(false);
     if (facts.kind === 'current' || facts.kind === 'return-detail' || facts.kind === 'safety'
       || facts.kind === 'no-current' || facts.kind === 'assessment' || facts.kind === 'assessment-recovery' || facts.kind === 'mine') {
@@ -71,8 +75,13 @@ export function createEntryScreen(
     }
     if (facts.kind === 'assessment' || facts.kind === 'assessment-recovery') route = 'assessment';
     if (facts.kind === 'assessment') {
-      const { prompt, ...view } = facts;
-      render(prompt && !authorisation?.readOnly ? { ...view, hasPrompt: true } : view, undefined, authorisation?.readOnly ? undefined : prompt);
+      const { prompt, presentedUnderstanding: offeredUnderstanding, ...view } = facts;
+      presentedUnderstanding = offeredUnderstanding;
+      render({
+        ...view,
+        ...(prompt && !authorisation?.readOnly ? { hasPrompt: true } : {}),
+        ...(offeredUnderstanding ? { canOpenUnderstanding: true } : {}),
+      }, undefined, authorisation?.readOnly ? undefined : prompt);
       return;
     }
     if (facts.kind === 'assessment-recovery') {
@@ -95,16 +104,17 @@ export function createEntryScreen(
       const understanding = facts.understanding;
       const status = understanding?.status === 'CONFIRMED' ? '已确认'
         : understanding?.status === 'DISPUTED' ? '存在异议' : '已呈现';
-      const understandingLabel = understanding
+      const understandingLabel = !focusUnderstanding && understanding
         ? `当前问题理解第 ${understanding.version} 版，${status}${understanding.needsReview ? '，待复核' : ''}。`
         : '';
       render({
         kind: 'detail', statusLabel: statusLabels[record.status], phaseLabel: phaseLabels[record.phase],
+        ...(focusUnderstanding ? { focusUnderstanding: true } : {}),
         understandingLabel, caseChanges: facts.caseChanges.join('\n'),
         ...(facts.support.length ? { supportText: supportText(facts.support) } : {}),
         canReadAssessment, canCheckPriorAssessment: !authorisation?.readOnly && record.status === 'OPEN' && record.phase === 'INTAKE',
         canWriteInitialStatement: !authorisation?.readOnly && facts.initialStatementAllowed,
-      }, locator);
+      }, locator, undefined, focusUnderstanding);
       return;
     }
     if (facts.kind === 'safety') {
@@ -205,6 +215,38 @@ export function createEntryScreen(
     }, () => updated);
   }
 
+  async function openAssessmentUnderstanding(): Promise<'opened' | 'unavailable' | undefined> {
+    if (!journey || !authorisation || !owner?.active || route !== 'assessment' || !locator
+      || !presentedUnderstanding || checkingUnderstanding) return undefined;
+    const request = owner;
+    const selected = locator;
+    const offered = presentedUnderstanding;
+    checkingUnderstanding = true;
+    try {
+      const detail = await journey.readAuthorisedReturn(authorisation, selected, request.signal);
+      if (!request.active) return undefined;
+      if (detail.kind === 'session-unavailable') {
+        await load(async () => detail);
+        return undefined;
+      }
+      if (detail.kind !== 'return-detail' || detail.record.status !== 'OPEN'
+        || detail.record.phase !== 'PROBLEM_FORMULATION' || detail.understanding?.status !== 'PRESENTED'
+        || detail.understanding.version !== offered.version || detail.understanding.needsReview) return 'unavailable';
+      const latest = await journey.readPresentedUnderstanding(authorisation, selected, request.signal);
+      if (!request.active) return undefined;
+      if (latest?.kind === 'session-unavailable') {
+        await load(async () => latest);
+        return undefined;
+      }
+      if (latest?.id !== offered.id || latest.version !== offered.version) return 'unavailable';
+      cancelRequest();
+      project(detail, offered);
+      return 'opened';
+    } finally {
+      if (request.active) checkingUnderstanding = false;
+    }
+  }
+
   async function select(next: ParentSection): Promise<void> {
     if (!authorisation || !navigationVisible) return;
     section = next;
@@ -223,5 +265,5 @@ export function createEntryScreen(
     render({ kind: 'loading' });
   }
 
-  return { refresh, open, readAssessment, openAssessmentCorrection, continueAssessment, select, back, clear };
+  return { refresh, open, readAssessment, openAssessmentCorrection, continueAssessment, openAssessmentUnderstanding, select, back, clear };
 }

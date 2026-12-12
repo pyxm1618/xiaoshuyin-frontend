@@ -1,7 +1,7 @@
 import type { Transport } from '../../transport/index';
 import { createRequestOwner } from '../../transport/lifecycle';
 import type { RequestOwner } from '../../transport/lifecycle';
-import type { CaseLocator } from '../family-entry/journey';
+import type { CaseLocator, PresentedUnderstanding } from '../family-entry/journey';
 import { createKey } from '../action-feedback/command-key';
 import type { UnderstandingGoalContext } from './goal';
 import { correctDisplayedField, respondToDisplayedFormulation, readProblemFormulation } from './formulation';
@@ -19,13 +19,13 @@ Component({
     original: '', selectedExplanation: -1, goalsReady: false },
 
   methods: {
-    async load(transport: Transport, context: UnderstandingGoalContext, locator: CaseLocator): Promise<void> {
+    async load(transport: Transport, context: UnderstandingGoalContext, locator: CaseLocator, presented?: PresentedUnderstanding): Promise<void> {
       this.clear();
       const owner = createRequestOwner();
       const binding: Binding = { transport, context, locator, owner };
       bindings.set(this, binding);
       this.setData({ view: { kind: 'loading' } });
-      const snapshot = await readProblemFormulation(transport, context, locator, owner.signal);
+      const snapshot = await readProblemFormulation(transport, context, locator, owner.signal, presented);
       if (!owner.active) return;
       binding.snapshot = snapshot;
       this.setData({ view: snapshot.view, notice: snapshot.notice ?? '' });
