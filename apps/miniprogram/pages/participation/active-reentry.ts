@@ -1,4 +1,4 @@
-import type { Transport } from '../../transport/index';
+import type { Transport, TransportSignal } from '../../transport/index';
 import { createRequestOwner } from '../../transport/lifecycle';
 import { createKey } from '../action-feedback/command-key';
 import type { ChildParticipationSession } from '../family-entry/session';
@@ -46,12 +46,12 @@ function createReentry(
     previous?.screen.clear();
   }
 
-  async function readSelectableParticipation(): Promise<ActiveDiscovery> {
+  async function readSelectableParticipation(signal = owner.signal): Promise<ActiveDiscovery> {
     const response = await transport.request('/api/v1/participations/self/active', 'get', {
       bearerToken: session.bearerToken,
-      signal: owner.signal,
+      signal,
     });
-    if (!owner.active) return { kind: 'lost' };
+    if (!owner.active || signal.cancelled) return { kind: 'lost' };
     if (response.kind === 'http' && response.status === 401) {
       onSessionLost();
       return { kind: 'lost' };
@@ -72,10 +72,11 @@ function createReentry(
     present(discovery.kind);
   }
 
-  async function verifyParticipationSelection(id: string): Promise<'current' | 'changed' | 'unknown'> {
-    if (!owner.active || selected?.id !== id) return 'changed';
-    const discovery = await readSelectableParticipation();
-    if (!owner.active || selected?.id !== id) return 'changed';
+  async function verifyParticipationSelection(id: string, signal?: TransportSignal): Promise<'current' | 'changed' | 'unknown'> {
+    const previous = selected;
+    if (!owner.active || previous?.id !== id || signal?.cancelled) return 'changed';
+    const discovery = await readSelectableParticipation(signal);
+    if (!owner.active || selected !== previous || signal?.cancelled) return 'changed';
     if (discovery.kind === 'unknown') return 'unknown';
     if (discovery.kind !== 'selected') {
       presentUnavailableDiscovery(discovery);
@@ -138,6 +139,7 @@ function createReentry(
     chooseWithdrawal() { selected?.screen.choose('withdraw'); },
     confirmWithdrawal,
     currentScreen: () => reading ? undefined : selected?.screen,
+    cancelPrivateReplyCheck() { resetSelection(); return refresh(); },
     clear() { owner.cancel(); resetSelection(); },
   };
 }
@@ -193,8 +195,14 @@ Component({
       reentries.get(this)?.currentScreen()?.editPrivateReply(event.detail.value);
     },
     submitPrivateReply(): void { void reentries.get(this)?.currentScreen()?.submitPrivateReply(); },
+    recheckPrivateReplyReceipt(): void { void reentries.get(this)?.currentScreen()?.recheckPrivateReplyReceipt(); },
     closePrivateReply(): void {
       const reentry = reentries.get(this);
+      const { view } = this.data;
+      if (view?.kind === 'private-reply' && view.reply.kind === 'checking') {
+        void reentry?.cancelPrivateReplyCheck();
+        return;
+      }
       reentry?.currentScreen()?.closePrivateReply(reentry.refresh);
     },
     clear(): void {

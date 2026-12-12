@@ -43,6 +43,7 @@ async function mount() {
   let participationCaseId = caseId;
   let privateReplyMode;
   let holdPrivateReply;
+  let failNextParticipationRead = false;
   let discoveryError;
   let writeRejected = false;
   let recoverWrite;
@@ -85,10 +86,12 @@ async function mount() {
       } else if (authenticated && path === activePath) {
         reply = discoveryError ?? [200, { participationIds: listed ? ids : [] }];
       } else if (authenticated && path === recordPath) {
-        reply = [200, record()];
+        reply = failNextParticipationRead ? [500, { code: 'INTERNAL_ERROR', message: 'synthetic read failure' }] : [200, record()];
+        failNextParticipationRead = false;
       } else if (authenticated && path === responsePath) {
         const mode = privateReplyMode;
         privateReplyMode = undefined;
+        if (mode === 'match-then-read-fails') failNextParticipationRead = true;
         if (mode === 'expired') reply = [401, { code: 'UNAUTHENTICATED', message: 'synthetic expiry' }];
         else if (mode === 'denied') reply = [403, { code: 'PARTICIPATION_PROCESSING_DISALLOWED', message: 'synthetic denial' }];
         else if (mode === 'timeout') {
@@ -180,7 +183,8 @@ async function mount() {
     recoverSession() { discoveryError = undefined; },
     failNextWrite() { recoverWrite = true; },
     holdActiveRead() { holdDiscovery = true; },
-    releaseActiveRead() { const release = holdDiscovery; holdDiscovery = undefined; release(); },
+    takeActiveRead() { const release = holdDiscovery; holdDiscovery = undefined; return release; },
+    releaseActiveRead() { this.takeActiveRead()(); },
     async waitUntilHeld() { await wait(() => expect(typeof holdDiscovery).toBe('function')); },
   };
 }
@@ -617,5 +621,49 @@ it('drops an exact private reply receipt when the sole participation becomes amb
     await native.stage('ambiguous');
     expect(native.component.data.view).toBeNull();
     expect(privateReplyWrites(native.calls)).toHaveLength(1);
+  } finally { native.finish(); }
+});
+
+it('only reads to verify continued access after an exact 201 and an uncertain participation read', async () => {
+  const native = await mount();
+  try {
+    await native.signIn('active');
+    await composePrivateReply(native);
+    native.nextPrivateReply('match-then-read-fails');
+    native.component.submitPrivateReply();
+    await privateReplyStage(native, 'receipt-check');
+    const template = markup('participation/index.wxml');
+    const recheck = template.match(/bindtap="([^"]+)">重新核对我的参与<\/button>/)?.[1];
+    expect(recheck).toBeTruthy();
+    const callCount = native.calls.length;
+    native.component.submitPrivateReply();
+    native.component[recheck]();
+    await privateReplyStage(native, 'recorded');
+    expect(privateReplyWrites(native.calls)).toHaveLength(1);
+    expect(native.calls.slice(callCount).map(({ method, path }) => [method, path])).toEqual([
+      ['GET', '/api/v1/me'], ['GET', recordPath], ['GET', activePath],
+    ]);
+  } finally { native.finish(); }
+});
+
+it('returns from an in-flight private reply check without reopening the notice when the old read finishes', async () => {
+  const native = await mount();
+  try {
+    await native.signIn('active');
+    native.holdActiveRead();
+    native.component.openPrivateReply();
+    await native.waitUntilHeld();
+    await privateReplyStage(native, 'checking');
+    const releaseOldRead = native.takeActiveRead();
+    const template = markup('participation/index.wxml');
+    const back = template.match(/bindtap="([^"]+)">返回参与页<\/button>/)?.[1];
+    expect(back).toBeTruthy();
+    native.component[back]();
+    await native.stage('active');
+    releaseOldRead();
+    await new Promise(resolve => setImmediate(resolve));
+    expect(native.component.data.view?.kind).toBe('state');
+    expect(native.component.data.view.canOpenPrivateReply).toBe(true);
+    expect(privateReplyWrites(native.calls)).toEqual([]);
   } finally { native.finish(); }
 });

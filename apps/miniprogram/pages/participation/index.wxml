@@ -1,6 +1,10 @@
 <template name="private-reply">
   <view class="participation-title">我的私下答复</view>
   <view wx:if="{{view.reply.kind === 'checking'}}">正在查看你现在能否答复。</view>
+  <block wx:elif="{{view.reply.kind === 'receipt-check'}}">
+    <view>暂时无法核对你当前的参与。</view>
+    <button bindtap="recheckPrivateReplyReceipt">重新核对我的参与</button>
+  </block>
   <view wx:elif="{{view.reply.kind === 'unavailable'}}">你现在无法提交私下答复，可以返回参与页。</view>
   <block wx:else>
     <view class="participation-copy">你的答复会以你本人的名义记在这次参与中。这里把它作为私下答复记录，家长和其他参与者不会通过这个操作看到原话，答复也不会加入共同方案。</view>

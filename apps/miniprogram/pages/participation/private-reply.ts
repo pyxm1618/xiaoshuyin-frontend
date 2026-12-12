@@ -6,7 +6,7 @@ type Participation = components['schemas']['ParticipationResource'];
 export const privateReplyLimit = 2000;
 
 export type PrivateReplyView =
-  | { kind: 'checking' | 'notice' | 'submitting' | 'unavailable' | 'retry' | 'recorded' }
+  | { kind: 'checking' | 'notice' | 'submitting' | 'unavailable' | 'retry' | 'receipt-check' | 'recorded' }
   | { kind: 'writing'; canSubmit: boolean };
 
 export function isPrivateReplyContent(content: string): boolean {
