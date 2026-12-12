@@ -2,23 +2,22 @@
   "repository": "pyxm1618/xiaoshuyin-frontend",
   "snapshots": {
     "contract": {
-      "previous": "0936da22c0b6a08b42bef76d7ac9b20ae168c1b3",
-      "next": "91202bc0bd8fff45e9068d6598c7df53d3f4254b",
+      "previous": "91202bc0bd8fff45e9068d6598c7df53d3f4254b",
+      "next": "f0b21072a33db21baa50d35cdd034a1c9d20dd04",
       "files": [
         "packages/generated/openapi.json",
         "packages/generated/openapi.d.ts"
       ],
-      "rationale": "#432 正式导出本人资料申请 POST、本人回执详情 GET 和 /me 的显式回执列表视图。默认身份读取不携带查询参数，旧消费者继续获得身份响应。启用视图才接受回执列表形状，并使用不含语义假设的不透明游标。其它操作与导入 Authority 保持原版本。此差量仅同步合同及兼容传输。",
+      "rationale": "#425 在既有家长任务及回访读取中增加显式查询视图，用于重登后查找生效计划和已确认约定的复盘入口。操作及响应状态总数不变；默认 GET 与既有 CURRENT_CONFIRMED_RETURN 的响应仍属于发布合同。FE-013、FE-014 的新入口另行准入；本次仅同步同源生成件、传输响应索引和视图兼容。",
       "changedSpecArtifacts": [],
       "maintenance": {
         "feature": "001-fe-wechat-runtime-transport",
-        "rationale": "分开默认 /me 身份和显式列表读取的类型及响应。在同源 OpenAPI 解码后再核回执形状与请求视图是否一致。",
+        "rationale": "保留按 Plan ID 的 Tasks/Followups 与原已确认回访视图的精确响应类型；在同源解码后核查显式查询与返回视图一致。 仅从两个新增按需 GET 成功响应读取唯一强 Case ETag；无有效版本时只保留读取信息。",
         "files": {
-          "apps/miniprogram/transport/index.ts": "2bc1b15f6240fe6bcfd4db3984f2e99dff11a3fc95490593b636345fa933d58f",
-          "apps/miniprogram/transport/response-contract.ts": "bc4885660a5a0ce88205d1b4af229be9fb9463dc2c413bb4e79a3a462bf6e53d",
-          "tests/fe-001/transport-contract.test.mjs": "261d7f39a49456039210f7b76e4a98ac8c87f672876f6b392da9bfcab6cfccc7",
-          "tests/fe-001/contract.test.mjs": "d44d79793c4471a472e9ca1f0fc207e46ae939603c92aae3169378238b879a15",
-          "tests/fe-001/contract.types.ts": "9f5abd659212c756e871d49c1c41bff2abfff9e4e68ad8a34cf513131adde802"
+          "apps/miniprogram/transport/index.ts": "84f40ed6ea6eb3da8bed732a23d8a44ac3d380b20c923fd14c021e66d1d40057",
+          "apps/miniprogram/transport/response-contract.ts": "cd56f7e695d1151b35da59c5edf7e59a2a4588cffa0fe4c9e52fbc3c933a09b0",
+          "tests/fe-001/transport-contract.test.mjs": "f736fbd3cc327306f1edd776fe7e57402391b887230c6da427ba25f1dbf6e6fc",
+          "tests/fe-001/contract.types.ts": "daab7af56726136796999443213db0fdf300a979d6c1537c0a67a16b86e73133"
         }
       }
     }

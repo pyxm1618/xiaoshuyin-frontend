@@ -31,7 +31,7 @@ export interface ResponseSchema {
 }
 
 type ParsedResponse =
-  | { kind: 'data'; status: number; data: unknown; error: undefined }
+  | { kind: 'data'; status: number; data: unknown; error: undefined; caseEtag?: string }
   | { kind: 'http'; status: number; data: undefined; error: unknown }
   | { kind: 'invalid' };
 
@@ -159,6 +159,7 @@ function isJsonMediaType(headers?: Record<string, unknown>): boolean {
 }
 
 export const followupsPath = '/api/v1/cases/{id}/followups';
+export const tasksPath = '/api/v1/cases/{id}/tasks';
 export const mePath = '/api/v1/me';
 
 export function decodeResponse(
@@ -184,17 +185,29 @@ export function decodeResponse(
       return { kind: 'invalid' };
     }
   }
-  // A verified Plan-ID read can only return exact history. The OpenAPI
-  // success union also contains the explicitly selected current-return view.
-  if (path === followupsPath && method === 'get' && status === 200
-    && requestUrl && /[?&]planVersionId=/.test(requestUrl)
-    && (!isObject(payload) || !Object.prototype.hasOwnProperty.call(payload, 'items'))) return { kind: 'invalid' };
+  let caseEtag: string | undefined;
+  if ((path === followupsPath || path === tasksPath) && method === 'get' && status === 200 && requestUrl) {
+    const requestedView = /[?&]view=([^&]*)/.exec(requestUrl)?.[1];
+    const exactPlanRequested = /[?&]planVersionId=/.test(requestUrl);
+    if (Boolean(requestedView) === exactPlanRequested
+      || (requestedView && (!isObject(payload) || payload.view !== requestedView))
+      || (exactPlanRequested && (!isObject(payload) || hasOwn(payload, 'view') || !hasOwn(payload, 'items')))) {
+      return { kind: 'invalid' };
+    }
+    if (requestedView === 'CURRENT_CAREGIVER_PLAN' || requestedView === 'CURRENT_CONFIRMED_RETURN_REVIEW_ENTRY') {
+      const etags = Object.entries(headers ?? {}).filter(([name]) => name.toLowerCase() === 'etag');
+      const etag = etags[0]?.[1];
+      if (etags.length === 1 && typeof etag === 'string' && /^"case-v[1-9][0-9]{0,9}"$/.test(etag)) {
+        caseEtag = etag;
+      }
+    }
+  }
   if (path === mePath && method === 'get') {
     const receiptsRequested = /[?&]view=DATA_REQUEST_RECEIPTS(?:&|$)/.test(requestUrl ?? '');
     if ((status === 200 && (!isObject(payload) || hasOwn(payload, 'dataRequestReceipts') !== receiptsRequested))
       || (!receiptsRequested && (status === 403 || status === 422))) return { kind: 'invalid' };
   }
   return status >= 200 && status < 300
-    ? { kind: 'data', status, data: payload, error: undefined }
+    ? { kind: 'data', status, data: payload, error: undefined, ...(caseEtag === undefined ? {} : { caseEtag }) }
     : { kind: 'http', status, data: undefined, error: payload };
 }
