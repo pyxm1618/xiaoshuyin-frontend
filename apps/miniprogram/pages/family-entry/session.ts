@@ -12,10 +12,13 @@ type FamilySummary = operations['getCurrentFamily']['responses'][200]['content']
 
 export type ApprovedOrdinaryWechatEntry = Readonly<{ ordinaryWechatLogin: 'APPROVED_ACCOUNT_CREATION_OR_REUSE' }>;
 
+export type ChildParticipationSession = Pick<EntryContext, 'accountId' | 'personId' | 'bearerToken'>;
+
 type IssuedSession = { bearerToken: string; expiresAt: number };
 export type FamilySignIn =
   | { kind: 'unavailable' }
   | { kind: 'home'; session: IssuedSession; context: EntryContext & { familyId: string }; family: FamilySummary }
+  | { kind: 'child'; session: IssuedSession; context: ChildParticipationSession }
   | { kind: 'no-family'; session: IssuedSession; context: Omit<EntryContext, 'familyId'> & { familyId?: never } }
   | { kind: 'identity-unconfirmed' | 'family-unconfirmed'; session: IssuedSession; context: EntryContext };
 
@@ -54,9 +57,13 @@ export async function readFamilySession(
   const actor = await transport.request('/api/v1/me', 'get', options);
   if (signal.cancelled || (actor.kind === 'http' && [401, 403].includes(actor.status))) return { kind: 'unavailable' };
   if (actor.kind !== 'data') return { kind: 'identity-unconfirmed', session, context };
-  if (actor.data.account.id !== accountId || actor.data.account.status !== 'ACTIVE' || actor.data.person.id !== personId
-    || (actor.data.person.profile && (actor.data.person.profile.ageBand !== 'ADULT'
-      || actor.data.person.profile.minorMode !== false))) return { kind: 'unavailable' };
+  if (actor.data.account.id !== accountId || actor.data.account.status !== 'ACTIVE'
+    || actor.data.person.id !== personId || expiresAt <= Date.now()) return { kind: 'unavailable' };
+  const profile = actor.data.person.profile;
+  if (profile?.ageBand === 'MINOR_14_17' && profile.minorMode === true) {
+    return { kind: 'child', session, context: { accountId, personId, bearerToken } };
+  }
+  if (profile && (profile.ageBand !== 'ADULT' || profile.minorMode !== false)) return { kind: 'unavailable' };
 
   const family = await transport.request('/api/v1/families/current', 'get', options);
   if (signal.cancelled || expiresAt <= Date.now()) return { kind: 'unavailable' };

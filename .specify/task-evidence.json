@@ -1,15 +1,21 @@
 {
   "repository": "pyxm1618/xiaoshuyin-frontend",
-  "feature": "009-fe-family-alliance-action",
-  "base": "b5b0f03a304897dec17dc76b91d4bff188af8dc1",
-  "binding": "ed5fdb61bebe8ac48a6c0de0546245eebac5ee533fefefbf01dfaa640ad248a3",
+  "feature": "010-fe-child-participation",
+  "base": "b3533cfb2cd2184f047d9142f963c6c5ecc4107a",
+  "binding": "9ecf74f2b488a616e73f6e0188bf0de7a600633573ed5d2c25e2a914bb73e757",
   "tasks": {
-    "T007": {
-      "taskDigest": "4b40480a0a426525816ef40978a2bde4728191128b2dc651a8bba316bac3bd88",
+    "T105": {
+      "taskDigest": "429045331b99dcb620c6723f98b239620eb565e2a4002c6a6375aa5564bd2aa6",
       "files": [
-        "apps/miniprogram/pages/action-feedback/target-actions.ts",
-        "apps/miniprogram/pages/action-feedback/target-step.ts",
-        "tests/fe-009/alliance-targets.test.mjs"
+        "apps/miniprogram/pages/family-entry/index.json",
+        "apps/miniprogram/pages/family-entry/index.ts",
+        "apps/miniprogram/pages/family-entry/index.wxml",
+        "apps/miniprogram/pages/family-entry/session.ts",
+        "apps/miniprogram/pages/participation/active-reentry.json",
+        "apps/miniprogram/pages/participation/active-reentry.ts",
+        "apps/miniprogram/pages/participation/active-reentry.wxml",
+        "apps/miniprogram/pages/participation/screen.ts",
+        "tests/family-entry/child-active-reentry.test.mjs"
       ]
     }
   }
