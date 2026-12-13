@@ -2,23 +2,23 @@
   "feature": "015-fe-data-rights",
   "role": "Plan AI 2",
   "decision": "PASS",
-  "checkedAt": "2026-12-13T03:26:31.904Z",
-  "frontendBase": "b3a1c5feee3f36996caf9474b15ff7ef4bdb5b5b",
-  "planningHead": "ff8498e5166e8574a155f3deb07fbe6de8727eca",
-  "planningTree": "552f9860b86ba521684ecfa4d0ffbbac7530dcad",
-  "backendMain": "7a0967f6960cd01b6522358e5c9c19f9fdabf41a",
-  "contractSource": "7a0967f6960cd01b6522358e5c9c19f9fdabf41a",
-  "evidence": "独立 Plan AI 2 差额 Audit 1（Codex /root/plan438a1）。核对后端 #438 合入 Main、冻结规格 blob bcbb6af8e40c2cae13167df1cef42d77708e115f、#97 实际 Main 文件树及六项检查。正式 JSON 和 TS blob 分别为 20b17e81dbb121e9591206061a72055f4d2de110、969d12e7805f610b46b0cc18fad87e66d4c1b90b。核对五条应用及测试路径可应用，本任务组 16 项正式操作覆盖本人身份、历史 Case、#95 结案及原 089 提交，五条路径均属组内，未新增缺口。FE-014 原三条共同路径和历史责任保留，FE-015 增持对应精确路径并登记新增来源模块，普通家庭入口无净改动，共有人在实施差额 Audit 2 核对适用性。既有已完成任务行和原所有权逐项保留，原 T108 审核沿 #87 保留。独立读取原 7313842 有限 A2 及微信合成回放，继承原本机 HTTPS、正常重登、401、403 和定向测试的对应范围，目标部署和真机不在原证据内。远端 Spec Governance、Spec Kit prerequisites、合流补丁应用预检和差异检查通过。本回签限规划，正式实施依 Owner 本轮授权及规划生效，实际交付候选、差额独审和 CI 另行核验。",
+  "checkedAt": "2026-12-13T14:54:10Z",
+  "frontendBase": "693f70f1a8f0f0a17ebb096d41617edac46a2b86",
+  "planningHead": "f5e3eb2a4920bbe69197e425f25859676e25d54f",
+  "planningTree": "2a7640c560a86cf9d321bacaa37c7b5d5205ccd5",
+  "backendMain": "e338c9f796b4485a624a3262c281116fcad80307",
+  "contractSource": "1452b58e90637b99453c8f645983d760c0eb93e5",
+  "evidence": "独立 Plan AI 2（/root/export_plan2）对 T110 执行有限 Audit 1。检查 #105 实际基线、五件及 ownership 完整差额，GitHub 当时后端 Main JSON 043c9994d4abe01d0381cad03a719b398c548fdc、TS d157378725a7609cb4b600418fe65eecc5acf634 与正式源一致。Spec Kit prerequisites 通过，独立比对六条精确路径与登记差额一一相符，原任务行和 Owner 全保留，13 项操作均已生成，组间路径无交叉，Spec 操作并集一致。复核 FE-014 caseOnly/精确计划、FE-001 默认版本隔离和共享传输全量 freshness 要求。放行本规划，实施以规划合入及后验收为前提，实际附件、真实设备、部署有效期与实施 Audit 2 分别留证。",
   "artifacts": {
-    "spec.md": "81eb3fa59ccca928a2fc70b8a48bd73f38749e72ebc610213d318bb40ca5935c",
-    "plan.md": "fed287ab96fe138d2b223ee1fef1f6ea82c3fe69b7a687f0e1b9d5e9c3831763",
-    "checklist.md": "e4978af3b8dab52b99df4e4dff2a2152a5f27603bcb06672c0a10a01c80587de",
-    "tasks.md": "ae50c882f050bbbb67e47d1c48fe960ce2f6e41cd47bf3ddb7a20722f2ebed4f",
-    "analyze.md": "1da3840f7c65e41b3ce3380c3b36201e28ddfb4681e9713635ba3574565e75f1"
+    "spec.md": "62fdf6d80061d5d3cb3c3e87a2f46ee8220757afc1be75c0951628ddf9b3adcd",
+    "plan.md": "2befa0ee1b8312f3ee56ae4c7fa66b1ec66d4c03e22f5ec74203e2cbfbcf446b",
+    "checklist.md": "d0a3c5aa2d7b2fe18625412ff6c93e39a1ea917e480e016905f3217bf745e6d7",
+    "tasks.md": "64d22efa1eeba7b01f68f7f5bfce4ce0246627a9c55f133be1bf8fbfd45ede2d",
+    "analyze.md": "fcdffd589c78d2dd528d7da4c6443bc232ab29b47982aee9c41771d0cf3d35fb"
   },
   "semanticAssessment": {
     "businessSemantics": "CHANGED",
-    "rationale": "U18 与 V1 技术设计 Phase 5 下，重登后按已获准原案辨认本人已保存 A2001 首答是新增可观察的资料权利入口。",
-    "evidence": "#438 仅向同一成人会话投影本案可辨选择元数据，读取不写入。只有 SELECTABLE 可被本人明确选择，确认前复核同案同页和失权，沿 089 单条申请及原幂等语义，受理仍为 PENDING。无正文披露或删除执行，原当前来源申请、本人回执和结案历史保持。"
+    "rationale": "沿 U18 和 Phase 5 新增本人已确认回访安排的明确申请和限时取件。",
+    "evidence": "权限复核后按同次原始三字段和强 Case 版本明确确认，未知结果原键重试，READY 不代表已交付，下载鉴权、核对附件和有效期，失权或晚到结果清理，不影响复盘、删除和其他成员。"
   }
 }
