@@ -248,14 +248,19 @@
     "apps/miniprogram/pages/case-history/primary-switch.ts": [
       "014-fe-case-continuity-history"
     ],
+    "apps/miniprogram/pages/case-history/a2001-sources.ts": [
+      "015-fe-data-rights"
+    ],
     "apps/miniprogram/pages/case-history/index.json": [
       "014-fe-case-continuity-history"
     ],
     "apps/miniprogram/pages/case-history/index.ts": [
-      "014-fe-case-continuity-history"
+      "014-fe-case-continuity-history",
+      "015-fe-data-rights"
     ],
     "apps/miniprogram/pages/case-history/index.wxml": [
-      "014-fe-case-continuity-history"
+      "014-fe-case-continuity-history",
+      "015-fe-data-rights"
     ],
     "apps/miniprogram/pages/case-history/index.wxss": [
       "014-fe-case-continuity-history"
@@ -264,7 +269,8 @@
       "014-fe-case-continuity-history"
     ],
     "tests/case-history/history.test.mjs": [
-      "014-fe-case-continuity-history"
+      "014-fe-case-continuity-history",
+      "015-fe-data-rights"
     ],
     "tests/case-history/withdrawal.test.mjs": [
       "014-fe-case-continuity-history"

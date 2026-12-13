@@ -2,23 +2,23 @@
   "feature": "015-fe-data-rights",
   "role": "Plan AI 2",
   "decision": "PASS",
-  "checkedAt": "2026-12-12T07:30:16.910Z",
-  "frontendBase": "6d627c903dbd52aea8d3f34929084252d4112a94",
-  "planningHead": "3c171057963324235bf1f4fc2843398a3d97cded",
-  "planningTree": "0420f7925f6e3d36fb42c3e66de7b936d6bbfa48",
-  "backendMain": "3b4564373447c38409d2451cf836546695d4d99c",
-  "contractSource": "3b4564373447c38409d2451cf836546695d4d99c",
-  "evidence": "独立 Plan AI 2 审核人 Codex /root/plan_c。审核输入、树及前端实际目标基线见本记录。按后端 [#440](https://github.com/pyxm1618/xiaoshuyin/pull/440) 的正式服务及 [前端 #84](https://github.com/pyxm1618/xiaoshuyin-frontend/pull/84) 已合入契约核对。OpenAPI JSON blob a32415578f16439136040674663954bf48c6c8cb、TypeScript blob c908f327fa29dd1eaffd69395d1dd5b83d0145dd；前端基线 Git 对象与后端正式来源一致。独立复核五份工件，既有任务行和所有权保持。按产品候选 f1bee899435e11937573b615777e7f62624b892a 对照本 Slice 的 4 条实际应用及测试路径，均由 T108 组覆盖并获明确允许和登记。合同组的 14 个操作存在于正式合同，补核共用身份与传输依赖。继承原合成回放和产品移植审查的适用结论。此回签限规划。正式开发依 Owner 授权和规划合入后的有效登记，实施候选、正式 CI、独立 Audit 2 与目标环境验收分别绑定实际证据。",
+  "checkedAt": "2026-12-13T03:26:31.904Z",
+  "frontendBase": "b3a1c5feee3f36996caf9474b15ff7ef4bdb5b5b",
+  "planningHead": "ff8498e5166e8574a155f3deb07fbe6de8727eca",
+  "planningTree": "552f9860b86ba521684ecfa4d0ffbbac7530dcad",
+  "backendMain": "7a0967f6960cd01b6522358e5c9c19f9fdabf41a",
+  "contractSource": "7a0967f6960cd01b6522358e5c9c19f9fdabf41a",
+  "evidence": "独立 Plan AI 2 差额 Audit 1（Codex /root/plan438a1）。核对后端 #438 合入 Main、冻结规格 blob bcbb6af8e40c2cae13167df1cef42d77708e115f、#97 实际 Main 文件树及六项检查。正式 JSON 和 TS blob 分别为 20b17e81dbb121e9591206061a72055f4d2de110、969d12e7805f610b46b0cc18fad87e66d4c1b90b。核对五条应用及测试路径可应用，本任务组 16 项正式操作覆盖本人身份、历史 Case、#95 结案及原 089 提交，五条路径均属组内，未新增缺口。FE-014 原三条共同路径和历史责任保留，FE-015 增持对应精确路径并登记新增来源模块，普通家庭入口无净改动，共有人在实施差额 Audit 2 核对适用性。既有已完成任务行和原所有权逐项保留，原 T108 审核沿 #87 保留。独立读取原 7313842 有限 A2 及微信合成回放，继承原本机 HTTPS、正常重登、401、403 和定向测试的对应范围，目标部署和真机不在原证据内。远端 Spec Governance、Spec Kit prerequisites、合流补丁应用预检和差异检查通过。本回签限规划，正式实施依 Owner 本轮授权及规划生效，实际交付候选、差额独审和 CI 另行核验。",
   "artifacts": {
-    "spec.md": "a1f1b1c81471d902e08287d11a40abed425584b6dde9a0a366bc114c40f8dc1a",
-    "plan.md": "449638321f56114d0b75f69f935f96ac10c67fe33f0ce9449af2a66e234b4845",
-    "checklist.md": "df060c82497a70c08e6fbf432594134012f40393889701b6d80457ea375ca867",
-    "tasks.md": "138a2fcd3bdffd15c7c8c0599246c83ebd6de0b2556129afe5cd95b368417178",
-    "analyze.md": "f39d320d5997967c23ea34adf1cac47243142a953eb9475e472d569384bda503"
+    "spec.md": "81eb3fa59ccca928a2fc70b8a48bd73f38749e72ebc610213d318bb40ca5935c",
+    "plan.md": "fed287ab96fe138d2b223ee1fef1f6ea82c3fe69b7a687f0e1b9d5e9c3831763",
+    "checklist.md": "e4978af3b8dab52b99df4e4dff2a2152a5f27603bcb06672c0a10a01c80587de",
+    "tasks.md": "ae50c882f050bbbb67e47d1c48fe960ce2f6e41cd47bf3ddb7a20722f2ebed4f",
+    "analyze.md": "1da3840f7c65e41b3ce3380c3b36201e28ddfb4681e9713635ba3574565e75f1"
   },
   "semanticAssessment": {
     "businessSemantics": "CHANGED",
-    "rationale": "U18 与 V1 技术设计 Phase 5 支持向申请人披露本人获准申请的进度。T108 将已接手与未登记接手投影到本人选定的原申请回执，属于可观察业务语义增量。",
-    "evidence": "单条详情按需 GET view=SCOPE_REVIEW_CLAIM，由服务端确认 Account、Person 及该条本人回执。前端依原提交时间和准确 ID 采用结果，变更会话或失权清理详情。PENDING 保持原义，接手仅以服务端原时间表示，不披露 Staff 身份，不宣告范围核对结果或删除完成。"
+    "rationale": "U18 与 V1 技术设计 Phase 5 下，重登后按已获准原案辨认本人已保存 A2001 首答是新增可观察的资料权利入口。",
+    "evidence": "#438 仅向同一成人会话投影本案可辨选择元数据，读取不写入。只有 SELECTABLE 可被本人明确选择，确认前复核同案同页和失权，沿 089 单条申请及原幂等语义，受理仍为 PENDING。无正文披露或删除执行，原当前来源申请、本人回执和结案历史保持。"
   }
 }

@@ -22,6 +22,10 @@ T105 在原「资料权利」挂本人索引和详情。在普通登录已核实
 
 原 parent-data-rights 组件与 T101–103 有实际共用文件，T105 保持同一准入组。三种申请来源共享单条命令，用一个独立准入组和三个有各自回归的任务。具体应用路径由 FE-015 承接，FE-002／004／006 及同一路径的原共有人复核。原家庭宿主、首述、A2001 和目标所有权保留。FE-001 另行同步合同及传输。
 
+T109 沿原历史详情使用 #438 只读选择本人 A2001 首答，并复用 089 原单条申请命令。显式加载和分页只取本案项目及合法游标，选择前不写，确认前重新核同案同页。401 沿 #95 同一家庭宿主清理会话。403 等拒绝撤下来源，临时故障可主动重读，未知写入保留原键。历史列表、退出及迟到响应沿原 owner 边界。
+
+FE-015 负责本人资料选择与申请。仅为此入口在 FE-014 原历史详情及测试中登记三条共享路径，新增精确来源模块。FE-014 保留历史、结案与权限语义，交共有人复核。本增量沿用 #95 的宿主回调，无家庭入口文件差额。除此处三条历史应用路径及本组定向测试外，其余历史路径不属本组。
+
 [ALLOW] apps/miniprogram/pages/parent-data-rights/index.json
 [ALLOW] apps/miniprogram/pages/parent-data-rights/index.ts
 [ALLOW] apps/miniprogram/pages/parent-data-rights/index.wxml
@@ -67,10 +71,13 @@ T105 在原「资料权利」挂本人索引和详情。在普通登录已核实
 [FORBID] packages/generated/
 [FORBID] .github/
 [FORBID] apps/miniprogram/pages/child-profile/
-[FORBID] apps/miniprogram/pages/case-history/
+[ALLOW] apps/miniprogram/pages/case-history/a2001-sources.ts
+[ALLOW] apps/miniprogram/pages/case-history/index.ts
+[ALLOW] apps/miniprogram/pages/case-history/index.wxml
+[ALLOW] tests/case-history/history.test.mjs
 
 [ADMISSION] {"tasks":["T101","T102","T103","T105","T108"],"paths":["apps/miniprogram/pages/parent-data-rights/index.json","apps/miniprogram/pages/parent-data-rights/index.ts","apps/miniprogram/pages/parent-data-rights/index.wxml","apps/miniprogram/pages/parent-data-rights/index.wxss","apps/miniprogram/pages/parent-data-rights/reader.ts","apps/miniprogram/pages/guardian-consent/index.json","apps/miniprogram/pages/guardian-consent/index.ts","apps/miniprogram/pages/guardian-consent/index.wxml","apps/miniprogram/pages/guardian-consent/index.wxss","apps/miniprogram/pages/guardian-consent/notice-hash.ts","apps/miniprogram/pages/guardian-consent/consent.ts","tests/parent-data-rights/panel.test.mjs","tests/guardian-consent/consent.test.mjs","apps/miniprogram/pages/family-entry/index.json","apps/miniprogram/pages/family-entry/index.ts","apps/miniprogram/pages/family-entry/index.wxml","apps/miniprogram/pages/family-entry/session.ts","apps/miniprogram/pages/parent-data-rights/receipt-reader.ts","apps/miniprogram/pages/parent-data-rights/receipts.json","apps/miniprogram/pages/parent-data-rights/receipts.ts","apps/miniprogram/pages/parent-data-rights/receipts.wxml","tests/parent-data-rights/receipts.test.mjs"],"operations":["GET /api/v1/me","GET /api/v1/families/current","GET /api/v1/service-entry","PATCH /api/v1/families/{id}/members/{personId}","GET /api/v1/compliance/notices","GET /api/v1/consents","POST /api/v1/consents/{id}/revoke","POST /api/v1/compliance/guardian-consents/requests","POST /api/v1/compliance/guardian-consents","POST /api/v1/auth/wechat","POST /api/v1/auth/logout","GET /api/v1/compliance/profile","GET /api/v1/cases","GET /api/v1/data-requests/{id}"],"gaps":[]}
-[ADMISSION] {"tasks":["T104","T106","T107"],"paths":["apps/miniprogram/pages/a2001-first-answer/answer.ts","apps/miniprogram/pages/a2001-first-answer/index.ts","apps/miniprogram/pages/a2001-first-answer/index.wxml","apps/miniprogram/pages/initial-statement/index.ts","apps/miniprogram/pages/initial-statement/index.wxml","apps/miniprogram/pages/initial-statement/screen.ts","apps/miniprogram/pages/parent-data-rights/own-message-deletion.ts","apps/miniprogram/pages/understanding-goal/index.ts","apps/miniprogram/pages/understanding-goal/index.wxml","tests/a2001-first-answer/answer.test.mjs","tests/initial-statement/statement.test.mjs","tests/fe-006/first-goal.test.mjs"],"operations":["POST /api/v1/auth/wechat","POST /api/v1/auth/logout","GET /api/v1/me","GET /api/v1/families/current","GET /api/v1/service-entry","GET /api/v1/cases","GET /api/v1/cases/{id}","GET /api/v1/cases/{id}/return-summary","GET /api/v1/cases/{id}/scene/nodes/{nodeCode}","POST /api/v1/cases/{id}/messages","GET /api/v1/cases/{id}/messages/initial-statement-receipt","GET /api/v1/cases/{id}/problem-formulations/current","GET /api/v1/cases/{id}/goals/current","POST /api/v1/cases/{id}/goals","POST /api/v1/data-requests"],"gaps":[]}
+[ADMISSION] {"tasks":["T104","T106","T107","T109"],"paths":["apps/miniprogram/pages/a2001-first-answer/answer.ts","apps/miniprogram/pages/a2001-first-answer/index.ts","apps/miniprogram/pages/a2001-first-answer/index.wxml","apps/miniprogram/pages/initial-statement/index.ts","apps/miniprogram/pages/initial-statement/index.wxml","apps/miniprogram/pages/initial-statement/screen.ts","apps/miniprogram/pages/parent-data-rights/own-message-deletion.ts","apps/miniprogram/pages/understanding-goal/index.ts","apps/miniprogram/pages/understanding-goal/index.wxml","tests/a2001-first-answer/answer.test.mjs","tests/initial-statement/statement.test.mjs","tests/fe-006/first-goal.test.mjs","apps/miniprogram/pages/case-history/a2001-sources.ts","apps/miniprogram/pages/case-history/index.ts","apps/miniprogram/pages/case-history/index.wxml","tests/case-history/history.test.mjs"],"operations":["POST /api/v1/auth/wechat","POST /api/v1/auth/logout","GET /api/v1/me","GET /api/v1/families/current","GET /api/v1/service-entry","GET /api/v1/cases","GET /api/v1/cases/{id}","GET /api/v1/cases/{id}/return-summary","GET /api/v1/cases/{id}/scene/nodes/{nodeCode}","POST /api/v1/cases/{id}/messages","GET /api/v1/cases/{id}/messages/initial-statement-receipt","GET /api/v1/cases/{id}/problem-formulations/current","GET /api/v1/cases/{id}/goals/current","POST /api/v1/cases/{id}/goals","POST /api/v1/data-requests","GET /api/v1/cases/{id}/closure"],"gaps":[]}
 
 T108 从原本人回执列表明确选择一条，用原 Transport 向同一详情 GET 请求按需接手投影。按所选 ID、原提交时间和当前本人作用域采用返回。null 仅表明无接手登记。获准接手时间沿服务原字符串，不增 Staff 身份或删除结果。冻结四条原回执实现／验证路径，FE-001 独立提供正式生成与默认／按需分流。
 
@@ -81,6 +88,8 @@ T108 从原本人回执列表明确选择一条，用原 Transport 向同一详�
 使用锁定 Node/Bun 运行本组定向、verify-all 和认证远端治理。独立 Audit 2 与目标渠道验收绑定最终实施候选。
 
 本次使用四个任务的定向路径。合成 HTTPS 与微信开发者工具核同一成人退出再登录的三路。使用真实 HTTP 和隔离 PostgreSQL 核三种持久来源精确申请、受理幂等、零原资料写入及撤权。目标环境验收使用获准部署与账号，正式生成合同、真实设备和发布结论各有证据。
+
+T109 复用原 tests/case-history/history.test.mjs，按实际接缝复验本人明选、同秒歧义、跨页准确重查、原键、401/403、失败及换案清理，兼核 #95 的只读结案详情、普通宿主及原三条申请来源。继承有限独审和微信合成证据，正式同步应以实际 Main 绑定。目标部署及真机另行验证。
 
 ## STOP Conditions
 
