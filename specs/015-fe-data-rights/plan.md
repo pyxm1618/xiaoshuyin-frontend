@@ -67,7 +67,8 @@ FE-015 负责本人资料选择与申请。仅为此入口在 FE-014 原历史�
 [FORBID] apps/miniprogram/pages/family-entry/journey.ts
 [FORBID] apps/miniprogram/pages/current-problem/
 [FORBID] apps/miniprogram/pages/action-feedback/
-[FORBID] apps/miniprogram/transport/
+[FORBID] apps/miniprogram/transport/lifecycle.ts
+[FORBID] apps/miniprogram/transport/contract-statuses.ts
 [FORBID] packages/generated/
 [FORBID] .github/
 [FORBID] apps/miniprogram/pages/child-profile/
@@ -81,6 +82,23 @@ FE-015 负责本人资料选择与申请。仅为此入口在 FE-014 原历史�
 
 T108 从原本人回执列表明确选择一条，用原 Transport 向同一详情 GET 请求按需接手投影。按所选 ID、原提交时间和当前本人作用域采用返回。null 仅表明无接手登记。获准接手时间沿服务原字符串，不增 Staff 身份或删除结果。冻结四条原回执实现／验证路径，FE-001 独立提供正式生成与默认／按需分流。
 
+### T110 回访安排导出
+
+仅以下六条路径。FE-014 保留回访页归属，入口限 caseOnly 的本人当前安排，原精确计划和复盘入口保持。FE-001 保留传输目录及两条共同路径的所有权，仅准专用导出读取和附件响应核验。禁止其余传输改动。共同路径由原责任范围参与差额复核，按全量官方合同执行 freshness。
+
+沿原登录、家庭、当前案复核链。专用读取从同一次 CURRENT_CONFIRMED_RETURN 取得唯一合法强 Case ETag 和未截断三字段。普通展示类型保持无版本。不能用复盘入口、当前案列表版本或格式化分钟代替。首次展开完整展示，确认前再核本人、同案、版本和原值。幂等键与不可变请求仅驻本页内存，防连点和并发，409 重新读取确认，明确不可用不伪造回执。
+
+仅接收本人 EXPORT、OWN_CONFIRMED_RETURN、READY、有效 ID 与 expiresAt。主动鉴权取件，校验私有 no-store、Content-Disposition 的 confirmed-return.json、JSON 类型及内容。手机端真实写入当前会话受控的 UTF-8 三字段文件并允许本人读取，区分受控下载与另存。仅显示 JSON、仅 PC 另存或聊天转发均不算手机交付。到期再检查，401/403 清权，404 只说无法取件。受控临时文件用后清理，无持久凭据、公开链接、自动分享或跨会话正文。用户自行保存的副本不承诺可撤回。
+
+[ALLOW] apps/miniprogram/pages/plan-followups/index.ts
+[ALLOW] apps/miniprogram/pages/plan-followups/index.wxml
+[ALLOW] apps/miniprogram/pages/plan-followups/return-export.ts
+[ALLOW] apps/miniprogram/transport/index.ts
+[ALLOW] apps/miniprogram/transport/response-contract.ts
+[ALLOW] tests/parent-data-rights/return-export.test.mjs
+
+[ADMISSION] {"tasks":["T110"],"paths":["apps/miniprogram/pages/plan-followups/index.ts","apps/miniprogram/pages/plan-followups/index.wxml","apps/miniprogram/pages/plan-followups/return-export.ts","apps/miniprogram/transport/index.ts","apps/miniprogram/transport/response-contract.ts","tests/parent-data-rights/return-export.test.mjs"],"operations":["POST /api/v1/auth/wechat","POST /api/v1/auth/logout","GET /api/v1/me","GET /api/v1/families/current","GET /api/v1/service-entry","GET /api/v1/cases","GET /api/v1/cases/{id}","GET /api/v1/cases/{id}/return-summary","GET /api/v1/cases/{id}/reviews","POST /api/v1/data-requests","GET /api/v1/plans/{id}","GET /api/v1/cases/{id}/followups","GET /api/v1/data-requests/{id}/download"],"gaps":[]}
+
 ## Verification Plan
 
 沿获准普通宿主实走本人资料、本人称呼发起和同版回读；监护明确撤回验证至少单一可辨、专项只读、多成员不辨、首读到确认之间记录变化、服务拒绝和读回失败。用同一套实际组件及项目当前已发布合同。
@@ -91,8 +109,12 @@ T108 从原本人回执列表明确选择一条，用原 Transport 向同一详�
 
 T109 复用原 tests/case-history/history.test.mjs，按实际接缝复验本人明选、同秒歧义、跨页准确重查、原键、401/403、失败及换案清理，兼核 #95 的只读结案详情、普通宿主及原三条申请来源。继承有限独审和微信合成证据，正式同步应以实际 Main 绑定。目标部署及真机另行验证。
 
+T110 测试覆盖选择、取消、两种安排、版本精度、重复点击、未知恢复、到期、失权与附件交付。复核普通查看及复盘、删除回执不受影响，继承 #105 同范围实库证据。微信设备不支持文件交付时明确提示，不以 READY 代替下载。
+
 ## STOP Conditions
 
 实际受众、具体业务权限或精确数据不足时只停对应动作，保留其他可用读取。正式实现按冻结复核、已有 Owner 开发授权和生效 Ownership。获准部署、微信与视觉按各自验收。
 
 前端正式顺序为 FE-001 同源合同和传输同步，FE-015 按本批已有 Owner 授权核准冻结五件及有限所有权，独立 Audit 1 通过后再消费隔离候选的 24 项应用及测试差额。五件可以先审核准确范围。同源同步和机器门禁通过前，候选仍属预接。应用实现完成后依原规则核精确候选及独立 Audit 2。
+
+T110 以 #105 Main 为基础。规划合入并通过后验收才实施。隔离测试期限不得用于正式服务，部署配置或设备缺失仅阻断对应验收。
