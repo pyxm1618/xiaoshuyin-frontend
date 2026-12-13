@@ -14,9 +14,9 @@
         "feature": "001-fe-wechat-runtime-transport",
         "rationale": "原 FE-015 删除消费点在新联合回执下出现 TS2339。按生成合同关联提交类型和成功回执，拒绝错配，不用断言放宽旧页面。追加两类首次及重放匹配和交叉拒绝，按实更新响应计数。",
         "files": {
-          "apps/miniprogram/transport/index.ts": "2011eeeb8cfca2ac5a0448b6884752d87f2242e1c7c089e73425e423a271ba25",
-          "tests/fe-001/contract.test.mjs": "94438114f8f13640be615c1bb6208205b4d492991cab1476dc09654135a67b14",
-          "tests/fe-001/transport-contract.test.mjs": "0a0513624875c552dfc8916bd77a00a89c1552aea803b73b9df4af69e9667679"
+          "apps/miniprogram/transport/index.ts": "5044bdd46c1df2eff124305d77c753db3bae8aab862481736f5c12a855cccc12",
+          "apps/miniprogram/transport/response-contract.ts": "2b75292986628276945022dd2cc18b4da9e6a4429b2cdc9a68cf070cc507fb5d",
+          "tests/fe-001/transport-contract.test.mjs": "eb154421178423bdf03a3eb0ace3ee42835f3006d220ab76bb70020a4943715c"
         }
       }
     }

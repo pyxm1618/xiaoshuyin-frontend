@@ -1,7 +1,7 @@
 import type { operations, paths } from '../../../packages/generated/openapi';
 import { createRequestOwner, runOwnedRequest } from './lifecycle';
 import type { CancellationSignal } from './lifecycle';
-import { decodeResponse, followupsPath, mePath, ownDataRequestPath, tasksPath } from './response-contract';
+import { dataRequestsPath, decodeResponse, followupsPath, mePath, ownDataRequestPath, tasksPath } from './response-contract';
 import { operationResponses } from './contract-statuses';
 
 type OperationMethods<Path extends keyof paths> = {
@@ -153,7 +153,6 @@ type MeSourcesOptions = RequestOptions<typeof mePath, 'get'> & { query: MeSource
 type MeReceiptsOptions = RequestOptions<typeof mePath, 'get'> & { query: MeReceiptQuery };
 type MeIdentityOptions = RequestOptions<typeof mePath, 'get'> & { query?: { view?: never; cursor?: never } };
 
-const dataRequestsPath = '/api/v1/data-requests';
 type SubmitOptions = RequestOptions<typeof dataRequestsPath, 'post'>;
 type SubmitType = SubmitOptions['body']['type'];
 type SubmitResult = TransportResult<typeof dataRequestsPath, 'post'>;
@@ -357,7 +356,7 @@ function dispatch(
       task = platform.request({
         ...init,
         success: ({ statusCode, data, header }) => {
-          settle(() => decodeResponse(path, method, statusCode, data, header, init.url));
+          settle(() => decodeResponse(path, method, statusCode, data, header, init.url, init.data));
         },
         fail: ({ errMsg }) => {
           settle(() => classifyFailure(errMsg));
@@ -420,14 +419,6 @@ export function createTransport(config: TransportConfig): Transport {
         timeoutMs,
         execute: (signal) => dispatch(platform, init, signal, path, method),
       });
-      if (path === dataRequestsPath && method === 'post' && result.kind === 'data') {
-        // Match the actual serialized request, even if the caller has since changed its draft.
-        const sent: unknown = init.data && JSON.parse(init.data);
-        const receipt = result.data;
-        if (!sent || typeof sent !== 'object' || !('type' in sent)
-          || !receipt || typeof receipt !== 'object' || !('type' in receipt)
-          || receipt.type !== sent.type) return { kind: 'invalid' };
-      }
       return result;
     } finally {
       unsubscribeExternal?.();
