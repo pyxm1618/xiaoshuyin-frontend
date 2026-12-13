@@ -11,9 +11,9 @@
 
 ## 工作包二 · FE-004 有界实施任务（均未完成）
 
-- [ ] T009 FR-01：在现有原生评估组件消费 01002 精确有效发布题面、明确合法 1–2 不同项及正式答案合同，核当前案/目标/Scene/Node/发布版本、真实回执与独立读回，覆盖 A 并选、超限拒绝、F 优先、未知/陈旧/撤回/失权及零自动写 [REQ:V1-D02] [VERIFY:test:tests/family-entry/assessment.test.mjs]
-- [ ] T010 FR-02：仅在服务真实当前可达时消费 01003 精确有效发布题面、单选和正式答案合同，显式提交并核实际综合分流，覆盖 01002 优先、双 F 历史、无可用题面、冲突及错版零假成功 [REQ:V1-D02] [VERIFY:test:tests/family-entry/assessment.test.mjs]
-- [ ] T011 FR-03：在已登记 reader/command/原生控件依真实 recovery reason、目标、权限、发布及版本开放 01002/01003 合法补答/更正，保留原 A1001 和证据历史，验证未获准/变化/迟到/重登/原键和独立读回 [REQ:V1-D02] [VERIFY:test:tests/family-entry/assessment-recovery.test.mjs]
+- [x] T009 FR-01：在现有原生评估组件消费 01002 精确有效发布题面、明确合法 1–2 不同项及正式答案合同，核当前案/目标/Scene/Node/发布版本、真实回执与独立读回，覆盖 A 并选、超限拒绝、F 优先、未知/陈旧/撤回/失权及零自动写 [REQ:V1-D02] [VERIFY:test:tests/family-entry/assessment.test.mjs]
+- [x] T010 FR-02：仅在服务真实当前可达时消费 01003 精确有效发布题面、单选和正式答案合同，显式提交并核实际综合分流，覆盖 01002 优先、双 F 历史、无可用题面、冲突及错版零假成功 [REQ:V1-D02] [VERIFY:test:tests/family-entry/assessment.test.mjs]
+- [x] T011 FR-03：在已登记 reader/command/原生控件依真实 recovery reason、目标、权限、发布及版本开放 01002/01003 合法补答/更正，保留原 A1001 和证据历史，验证未获准/变化/迟到/重登/原键和独立读回 [REQ:V1-D02] [VERIFY:test:tests/family-entry/assessment-recovery.test.mjs]
 - [ ] T012 FR-04（条件）：保留 01004 原精确披露和明确选择；只在 01000 正式专业包、当前适用批准/Consent、题面/答卷/结果合同到位后接真实测评，验证拒绝无答卷、未发布真实 unavailable、类别非完成，正式合同到位后核实际路径及需要的定向验证范围 [REQ:V1-D02] [VERIFY:test:tests/family-entry/assessment-answer.test.mjs]
 
 G4 保留历史 T007，T009–T011 仅在本次规划合并且 Main 验收通过后按 Owner 授权实施。G6 T012 受 supplemental 缺口阻断，原披露测试只读回归。正式专业发布与真实用户验收另核。

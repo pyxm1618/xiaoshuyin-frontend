@@ -1,5 +1,5 @@
 import { noticeHash } from '../guardian-consent/notice-hash';
-import type { operations } from '../../../../packages/generated/openapi';
+import type { components, operations } from '../../../../packages/generated/openapi';
 
 type NodeDetail = operations['getDigitalUseSceneNode']['responses'][200]['content']['application/json'];
 export type Scene = operations['getDigitalUseScene']['responses'][200]['content']['application/json'];
@@ -17,7 +17,7 @@ export type InterviewPrompt = PromptBasis & { kind: 'interview'; nodeCode: 'A200
 export type InitialFactsPrompt = PromptBasis & { kind: 'facts'; nodeCode: 'A1001'; recoveryCorrection?: true };
 export type TimelinePrompt = PromptBasis & { kind: 'timeline'; nodeCode: 'A2007' };
 export type SummaryPrompt = PromptBasis & { kind: 'summary'; nodeCode: 'A2010'; timelineId: string };
-export type AssessmentPrompt = ChoicePrompt | InterviewPrompt | InitialFactsPrompt | TimelinePrompt | SummaryPrompt;
+export type AssessmentPrompt = IntakePrompt | ChoicePrompt | InterviewPrompt | InitialFactsPrompt | TimelinePrompt | SummaryPrompt;
 export type SummaryDocument = {
   title: string; introduction: string; timing: { label: string; time: string }[];
   nextSteps: { title: string; description: string }[]; reminderNote: string;
@@ -330,4 +330,63 @@ export function readSummaryDocument(
   });
   if (!timing.length || timing.length !== document.timing.length || nextSteps.length !== document.nextSteps.length) return undefined;
   return { title: document.title, introduction: document.introduction, timing, nextSteps, reminderNote: document.reminderNote };
+}
+
+// Canonical SHA-256 of the two ordered V1 questions, as checked by #442.
+// Never fall back to a local copy when a publication is unavailable.
+const intakeHashes = {
+  '01002': 'ab1f3c5922ecb9bc25bc9a0fab05b3365b113f92a4b0bd496092edb15c5f68b1',
+  '01003': '6325d3aec83e07504256ba9143e2005d7b111f09581b332d331e8d7ffe3d2bf2',
+};
+export type IntakePrompt = PromptBasis & {
+  kind: 'intake'; nodeCode: keyof typeof intakeHashes; question: NonNullable<NodeDetail['content']['question']>;
+  selectionRevision: number; contentVersion: string; publication: string; correction: string | undefined;
+  viewer: string;
+};
+export type IntakeDraft = { answers: string[] };
+type IntakeAnswer = components['schemas']['Assessment01002Answer'] | components['schemas']['Assessment01003Answer'];
+
+export function intakeResponse(prompt: IntakePrompt, answers: string[]): IntakeAnswer | undefined {
+  const [first] = answers;
+  if (!first || new Set(answers).size !== answers.length || answers.length > prompt.question.maxSelections) return;
+  if (first === 'UNKNOWN' || first === 'NOT_COLLECTED' || first === 'DECLINED' || first === 'NOT_APPLICABLE') {
+    return answers.length === 1 ? { state: first } : undefined;
+  }
+  if (!answers.every((answer): answer is 'A'|'B'|'C'|'D'|'E'|'F' => /^[A-F]$/.test(answer))) return;
+  return prompt.nodeCode === '01002' ? { state: 'KNOWN', selections: answers }
+    : { state: 'KNOWN', selection: answers[0]! };
+}
+
+export function intakeRecoveryMatches(recovery: Scene['recovery']): boolean {
+  if (!recovery || recovery.missingRequirements.length !== 1) return false;
+  const code = recovery.correctionTargetNodeCode;
+  const item = recovery.missingRequirements[0];
+  return !!item && code !== 'A1001' && recovery.reasonCode === code + '_MISSING_FAMILY'
+    && item.nodeCode === code && item.reasonCode === recovery.reasonCode
+    && (code === '01002' ? item.evidenceFamily === 'EMOTION' && item.evidenceCode === '01002.emotion'
+      : item.evidenceFamily === 'FAMILY_RELATIONSHIP' && item.evidenceCode === '01003.family_relationship');
+}
+
+export function projectIntake(detail: NodeDetail, viewer: string, correction?: string): IntakePrompt | undefined {
+  const { node, content, recovery } = detail;
+  const { nodeCode } = node;
+  const { question, intakePublicationRef } = content;
+  if ((nodeCode !== '01002' && nodeCode !== '01003') || node.sourceNodeCode !== nodeCode
+    || content.nodeCode !== nodeCode || !question || content.availability !== 'AVAILABLE'
+    || content.authorityKind !== 'PROFESSIONAL_PUBLISHED' || content.missing.length || !content.contentVersion.trim()
+    || !intakePublicationRef || !/^[A-Za-z0-9_-]{40,4096}$/.test(intakePublicationRef)) return;
+  const held = node.branchReasonCodes.includes('INTEGRATED_TRIAGE_INSUFFICIENT');
+  if (correction) {
+    if (!intakeRecoveryMatches(recovery) || recovery?.correctionTargetNodeCode !== nodeCode
+      || !(node.status === 'COMPLETED' || node.status === 'BLOCKED' || node.status === 'IN_PROGRESS' && held)) return;
+  } else if (recovery || held || !detail.activeNodes.some(active => active.nodeCode === nodeCode
+    && active.sourceNodeCode === nodeCode && active.status === node.status && active.revision === node.revision)) return;
+  const { maxSelections, minSelections, options, selection, submissionKind, text } = question;
+  const canonical = JSON.stringify({ maxSelections, minSelections, options: options.map(({ label, value }) => ({ label, value })),
+    selection, submissionKind, text });
+  if (noticeHash(canonical) !== intakeHashes[nodeCode]) return;
+  return { kind: 'intake', nodeCode, question, viewer, correction, publication: intakePublicationRef,
+    caseId: detail.caseId, caseVersion: detail.caseVersion, targetPersonId: detail.targetPersonId,
+    scenePackageVersion: detail.scenePackageVersion, nodeRevision: node.revision,
+    selectionRevision: detail.targetSelectionRevision, contentVersion: content.contentVersion };
 }

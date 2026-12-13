@@ -1,3 +1,6 @@
+import { readAssessmentScene } from '../assessment-recovery/reader';
+import { intakeRecoveryMatches, intakeResponse } from './prompt';
+import type { IntakeDraft, IntakePrompt } from './prompt';
 import { noticeHash } from '../guardian-consent/notice-hash';
 import { initialFactsResponse, interviewResponse, isPreparationNode, isPreparationStep, readSummaryDocument, timelineResponse } from './prompt';
 import type { AssessmentPrompt, ChoicePrompt, FactsDraft, InterviewDraft, Scene, SummaryDocument, TimelineDraft } from './prompt';
@@ -6,7 +9,7 @@ import type { Transport, TransportSignal } from '../../transport/index';
 import { createJourney } from '../family-entry/journey';
 import type { AuthorisedReadContext } from '../family-entry/journey';
 
-export type AnswerOutcome = { kind: 'recorded'; hasNext: boolean; returnsHome?: true; document?: SummaryDocument } | { kind: 'changed' | 'denied' | 'uncertain' | 'timeline-required' };
+export type AnswerOutcome = { kind: 'recorded'; hasNext: boolean; returnsHome?: true; document?: SummaryDocument } | { kind: 'changed' | 'denied' | 'uncertain' | 'conflict' | 'incomplete' | 'timeline-required' };
 
 function acceptedNode(scene: Scene, prompt: AssessmentPrompt): Scene['nodes'][number] | undefined {
   if (scene.caseId !== prompt.caseId || scene.caseVersion < prompt.caseVersion
@@ -42,12 +45,13 @@ export async function answerAssessmentChoice(
 
 export async function answerAssessment(
   transport: Transport, context: AuthorisedReadContext, prompt: AssessmentPrompt,
-  input: number | InterviewDraft | FactsDraft | TimelineDraft | 'generate', key: string, signal: TransportSignal,
+  input: IntakeDraft | number | InterviewDraft | FactsDraft | TimelineDraft | 'generate', key: string, signal: TransportSignal,
 ): Promise<AnswerOutcome> {
   const option = prompt.kind === 'choice' && typeof input === 'number' && Number.isInteger(input)
     ? prompt.options[input] : undefined;
   const statementHash = option && prompt.nodeCode === '01004' ? noticeHash(option.label) : undefined;
-  const response = option ? prompt.nodeCode === '01004'
+  const response = prompt.kind === 'intake' && typeof input === 'object' && 'answers' in input
+    ? intakeResponse(prompt, input.answers) : option ? prompt.nodeCode === '01004'
     ? statementHash ? { decision: option.value, confirmationStatementHash: statementHash } : undefined
     : prompt.nodeCode === '01005' || prompt.nodeCode === '01006' || prompt.nodeCode === 'A1000' ? { action: option.value }
       : isPreparationNode(prompt.nodeCode) ? { decision: option.value } : { choice: option.value } : prompt.kind === 'interview' && Array.isArray(input)
@@ -57,17 +61,25 @@ export async function answerAssessment(
         : prompt.kind === 'summary' && input === 'generate' ? { action: 'GENERATE_SUMMARY' } : undefined;
   if (context.readOnly || !response || !/^[a-f0-9]{32}$/.test(key) || signal.cancelled) return { kind: 'denied' };
   const journey = createJourney(transport);
-  const current = await journey.readAuthorisedCurrent(context, signal);
+  const current = prompt.kind === 'intake'
+    ? await journey.openAuthorisedCurrent(context, { caseId: prompt.caseId, version: prompt.caseVersion }, signal)
+    : await journey.readAuthorisedCurrent(context, signal);
   if (signal.cancelled || current.kind !== 'current' || current.caseId !== prompt.caseId || current.status !== 'OPEN') {
     return { kind: 'denied' };
   }
   const preparing = isPreparationStep(prompt.nodeCode);
   const phaseAllowed = prompt.nodeCode === 'A2010' ? current.phase === 'GOALS' : preparing ? current.phase === 'PROBLEM_FORMULATION' || current.phase === 'GOALS'
-    : current.phase === 'ASSESSMENT' || prompt.nodeCode === '01004'
+    : current.phase === 'ASSESSMENT' || (prompt.nodeCode === '01004' || prompt.kind === 'intake' && !!prompt.correction)
       && (current.phase === 'PROBLEM_FORMULATION' || current.phase === 'GOALS');
   if (current.version !== prompt.caseVersion || !phaseAllowed) return { kind: 'changed' };
 
   const options = { bearerToken: context.bearerToken, signal };
+  if (prompt.kind === 'intake') {
+    const fresh = await readAssessmentScene(transport, context, current, signal, prompt.correction);
+    if (signal.cancelled || fresh.kind === 'session-unavailable') return { kind: 'denied' };
+    if (fresh.kind !== 'assessment' || fresh.prompt?.kind !== 'intake'
+      || !sameIntake(prompt, fresh.prompt)) return { kind: 'changed' };
+  }
   if (prompt.kind === 'facts' && prompt.recoveryCorrection) {
     const result = await transport.request('/api/v1/cases/{id}/scene', 'get', {
       ...options, pathParams: { id: prompt.caseId },
@@ -91,12 +103,14 @@ export async function answerAssessment(
     header: { 'Idempotency-Key': key },
     body: { targetPersonId: prompt.targetPersonId, expectedCaseVersion: prompt.caseVersion,
       expectedNodeRevision: prompt.nodeRevision, expectedScenePackageVersion: prompt.scenePackageVersion,
+      ...(prompt.kind === 'intake' ? { expectedIntakePublicationRef: prompt.publication } : {}),
       response },
   });
   if (signal.cancelled) return { kind: 'denied' };
   if (result.kind === 'http' && result.status === 409) return { kind: 'changed' };
   if (result.kind === 'http' && result.status < 500) return { kind: 'denied' };
   if (result.kind !== 'data') return { kind: 'uncertain' };
+  if (prompt.kind === 'intake') return verifyIntake(transport, context, prompt, result.data, signal);
   const written = acceptedNode(result.data, prompt);
   const disclosure = prompt.nodeCode === '01004';
   if (!written && !disclosure) return { kind: 'uncertain' };
@@ -135,4 +149,60 @@ export async function answerAssessment(
   const next = reread.data.currentNode;
   return { kind: 'recorded', ...(document ? { document } : {}), hasNext: !!next && (next.status === 'AVAILABLE' || next.status === 'IN_PROGRESS')
     && reread.data.reachableNodes.some(node => node.nodeCode === next.nodeCode && node.sourceNodeCode === next.sourceNodeCode) };
+}
+
+// Each GET seals the publication with a fresh nonce. Submit the original
+// reference so a replacement with identical text still fails server validation.
+function sameIntake(original: IntakePrompt, fresh: IntakePrompt): boolean {
+  return original.nodeCode === fresh.nodeCode && original.viewer === fresh.viewer
+    && original.caseId === fresh.caseId && original.caseVersion === fresh.caseVersion
+    && original.targetPersonId === fresh.targetPersonId && original.selectionRevision === fresh.selectionRevision
+    && original.scenePackageVersion === fresh.scenePackageVersion && original.nodeRevision === fresh.nodeRevision
+    && original.contentVersion === fresh.contentVersion && original.correction === fresh.correction;
+}
+
+async function verifyIntake(transport: Transport, context: AuthorisedReadContext, prompt: IntakePrompt,
+  receipt: Scene, signal: TransportSignal): Promise<AnswerOutcome> {
+  const uncertain = { kind: 'uncertain' } as const;
+  const node = receipt.nodes.find(item => item.nodeCode === prompt.nodeCode);
+  if (!node || node.sourceNodeCode !== prompt.nodeCode || node.revision !== prompt.nodeRevision + 1
+    || !node.outputRefs.some(ref => ref.type === 'ASSERTION') || !node.branchReasonCodes.length
+    || receipt.caseId !== prompt.caseId || receipt.caseVersion < prompt.caseVersion
+    || receipt.targetPersonId !== prompt.targetPersonId || receipt.targetSelectionRevision !== prompt.selectionRevision
+    || receipt.scenePackageVersion !== prompt.scenePackageVersion) return uncertain;
+  const options = { bearerToken: context.bearerToken, signal };
+  const scene = await transport.request('/api/v1/cases/{id}/scene', 'get', {
+    ...options, pathParams: { id: prompt.caseId },
+  });
+  if (signal.cancelled || scene.kind !== 'data') return uncertain;
+  const current = scene.data;
+  const verified = current.nodes.find(item => item.nodeCode === node.nodeCode);
+  if (JSON.stringify(verified) !== JSON.stringify(node)
+    || JSON.stringify(current.currentNode) !== JSON.stringify(receipt.currentNode)
+    || JSON.stringify(current.recovery) !== JSON.stringify(receipt.recovery)) return uncertain;
+  const detail = await transport.request('/api/v1/cases/{id}/scene/nodes/{nodeCode}', 'get', {
+    ...options, pathParams: { id: prompt.caseId, nodeCode: prompt.nodeCode },
+  });
+  if (signal.cancelled || detail.kind !== 'data' || JSON.stringify(detail.data.node) !== JSON.stringify(node)
+    || detail.data.content.nodeCode !== node.nodeCode || detail.data.content.missing.length
+    || JSON.stringify(detail.data.recovery) !== JSON.stringify(current.recovery)
+    || detail.data.content.contentVersion !== prompt.contentVersion
+    || detail.data.content.authorityKind !== 'PROFESSIONAL_PUBLISHED'
+    || detail.data.content.availability !== 'AVAILABLE' || !detail.data.content.intakePublicationRef
+    || JSON.stringify(detail.data.content.question) !== JSON.stringify(prompt.question)) return uncertain;
+  for (const read of [current, detail.data]) {
+    if (read.caseId !== receipt.caseId || read.caseVersion !== receipt.caseVersion
+      || read.targetPersonId !== receipt.targetPersonId || read.targetSelectionRevision !== receipt.targetSelectionRevision
+      || read.scenePackageVersion !== receipt.scenePackageVersion) return uncertain;
+  }
+  if (node.status === 'BLOCKED') return { kind: 'conflict' };
+  if (node.status === 'IN_PROGRESS' && node.branchReasonCodes.includes('INTEGRATED_TRIAGE_INSUFFICIENT')
+    && (intakeRecoveryMatches(current.recovery) || current.recovery?.reasonCode === 'DIRECT_IMPACT_MISSING_FAMILY'
+      && current.recovery.correctionTargetNodeCode === 'A1001' && current.recovery.missingRequirements.length > 0
+      && current.recovery.missingRequirements.every(item => item.nodeCode === 'A1001'
+        && item.reasonCode === 'DIRECT_IMPACT_MISSING_FAMILY'))) return { kind: 'incomplete' };
+  if (node.status !== 'COMPLETED') return uncertain;
+  const next = current.currentNode;
+  return { kind: 'recorded', hasNext: !!next && current.activeNodes.some(item => item.nodeCode === next.nodeCode)
+    && current.reachableNodes.some(item => item.nodeCode === next.nodeCode && item.sourceNodeCode === next.sourceNodeCode) };
 }

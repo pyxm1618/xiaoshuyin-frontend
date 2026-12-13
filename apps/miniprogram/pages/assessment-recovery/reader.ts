@@ -1,4 +1,4 @@
-import { projectAssessmentPrompt, projectInitialFacts, projectSummaryPrompt } from '../assessment-response/prompt';
+import { projectIntake, projectAssessmentPrompt, projectInitialFacts, projectSummaryPrompt } from '../assessment-response/prompt';
 import type { AssessmentPrompt } from '../assessment-response/prompt';
 import type { operations } from '../../../../packages/generated/openapi';
 import type { Transport, TransportSignal } from '../../transport/index';
@@ -72,7 +72,7 @@ function approvedNodeBody(content: NodeDetail['content']): string | null {
 export async function readAssessmentScene(
   transport: Transport,
   context: AuthorisedReadContext,
-  current: CaseLocator,
+  current: CaseLocator & { phase?: string },
   signal?: TransportSignal,
   correction?: string,
 ): Promise<Assessment> {
@@ -123,6 +123,9 @@ export async function readAssessmentScene(
   if (detail.kind === 'http' && detail.status === 401) return sessionUnavailable;
   if (recoveryView && (detail.kind === 'network' || detail.kind === 'timeout'
     || (detail.kind === 'http' && detail.status >= 500))) return { ...recoveryView, opening: 'retry' };
+  if (detail.kind === 'http' && detail.status === 503 && (selected.nodeCode === '01002' || selected.nodeCode === '01003')) {
+    return { kind: 'assessment', body: null, stopMessage: '当前暂无可展示的评估题。' };
+  }
   if (detail.kind !== 'data' || detail.status !== 200) return unknown;
   const { node, content } = detail.data;
   if (detail.data.caseId !== current.caseId || detail.data.caseVersion !== current.version
@@ -134,6 +137,20 @@ export async function readAssessmentScene(
     || node.revision !== selected.revision || node.status !== selected.status || content.nodeCode !== node.nodeCode
     || !isReachable(detail.data, selected)) return unknown;
 
+  if (node.nodeCode === '01002' || node.nodeCode === '01003') {
+    const viewer = JSON.stringify([context.accountId, context.personId, context.familyId]);
+    const matches = (item: SceneNode) => item.nodeCode === node.nodeCode && item.sourceNodeCode === node.sourceNodeCode
+      && item.revision === node.revision && item.status === node.status;
+    const phaseAllowed = current.phase === 'ASSESSMENT' || recoveryView
+      && (current.phase === 'PROBLEM_FORMULATION' || current.phase === 'GOALS');
+    const admitted = phaseAllowed && scene.nodes.some(matches)
+      && (recoveryView || scene.activeNodes.some(matches));
+    const prompt = admitted && !context.readOnly && !signal?.cancelled && projectIntake(detail.data, viewer, correction);
+    if (prompt) return { kind: 'assessment', body: null, prompt };
+    if (content.availability === 'AVAILABLE' && content.authorityKind !== 'PRODUCT_FROZEN') return recoveryView
+      ? { ...recoveryView, opening: 'unavailable-content' }
+      : { kind: 'assessment', body: null, stopMessage: '当前暂无可展示的评估题。' };
+  }
   const body = approvedNodeBody(content);
   const correctionPrompt = recoveryView && selected.nodeCode === 'A1001' ? projectInitialFacts(detail.data, true) : undefined;
   if (correctionPrompt) return { kind: 'assessment', body, prompt: correctionPrompt };
