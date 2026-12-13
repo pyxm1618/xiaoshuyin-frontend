@@ -2,7 +2,7 @@
   "repository": "pyxm1618/xiaoshuyin-frontend",
   "feature": "004-fe-assessment-triage",
   "base": "3dcb9465a25336fe1c68c15459d787003186eb74",
-  "binding": "34ef95ca2897990000599687df651c836aed72b6c9f01f265b3d74c56bdcd959",
+  "binding": "eb70489cff519d0d0f426622bf0fda8857ebe11f3384b1021e26fbcd4318ed56",
   "tasks": {
     "T013": {
       "taskDigest": "d377259f1171242f79d41b013b11c5388badba7a9619e20326931903d974069d",

@@ -213,7 +213,10 @@ it('saves first A1001 device use, purpose durations and real impacts against the
   });
 });
 
-async function factsCorrection() {
+async function factsCorrection(unknownSleep = false) {
+  const noImpact = { state: 'KNOWN', value: 'NO', certainty: '' };
+  const correctionInput = { ...a1001Input, fields: [...a1001Input.fields.slice(0, 3),
+    unknownSleep ? { state: 'UNKNOWN', value: '', certainty: '' } : noImpact, noImpact, noImpact] };
   const reasonCode = 'DIRECT_IMPACT_MISSING_FAMILY';
   const recovery = { reasonCode, correctionTargetNodeCode: 'A1001',
     missingRequirements: [{ evidenceCode: 'a1001.impact.sleep', evidenceFamily: 'SLEEP',
@@ -249,7 +252,7 @@ async function factsCorrection() {
     return transport.request(route, method, options);
   } };
   const submit = (viewer = context, signal = createRequestOwner().signal) =>
-    answerAssessment(client, viewer, prompt, a1001Input, key, signal);
+    answerAssessment(client, viewer, prompt, correctionInput, key, signal);
   return { before, reopened, after, refreshed, submit, writes, calls, responses, url, journey, first };
 }
 
@@ -261,7 +264,10 @@ it('opens and sends the A1001 supplement only for the current server-selected co
   expect(f.writes[0].header['Idempotency-Key']).toBe(key);
   expect(f.writes[0].body).toMatchObject({ expectedNodeRevision: 2, targetPersonId: assessmentNode.targetPersonId,
     expectedCaseVersion: locator.version, expectedScenePackageVersion: assessmentNode.scenePackageVersion,
-    response: { devices: a1001Input.devices, purposeDurations: expect.any(Object), functionalImpact: expect.any(Object) } });
+    response: { devices: a1001Input.devices, purposeDurations: expect.any(Object), functionalImpact: {
+      sleep: { state: 'KNOWN', impacted: false }, studyOrNecessaryAffairs: { state: 'KNOWN', impacted: false },
+      realWorldActivityDisplacement: { state: 'KNOWN', impacted: false },
+    } } });
   expect(f.calls.slice(-5).map(([route]) => route)).toEqual([path, f.url, f.url + '/responses', path, f.url]);
   const relogin = scenario({ ...f.responses, [path + '/nodes/A2001']: [200, {
     ...assessmentNode, node: f.after.currentNode, activeNodes: f.after.activeNodes, reachableNodes: f.after.reachableNodes,
@@ -311,7 +317,7 @@ it('does not submit a read-only, switched or cancelled A1001 correction', async 
 });
 
 it('keeps still-missing A1001 evidence on hold and never confirms a stale readback or retries a conflict', async () => {
-  const held = await factsCorrection();
+  const held = await factsCorrection(true);
   held.after.currentNode = held.before.currentNode;
   held.after.nodes = [held.after.nodes[0], held.before.currentNode];
   for (const view of [held.after, held.refreshed]) {
@@ -320,6 +326,10 @@ it('keeps still-missing A1001 evidence on hold and never confirms a stale readba
     view.reachableNodes = held.before.reachableNodes;
   }
   expect((await held.submit()).kind).toBe('incomplete');
+  expect(held.writes[0].body.response.functionalImpact).toEqual({
+    sleep: { state: 'UNKNOWN' }, studyOrNecessaryAffairs: { state: 'KNOWN', impacted: false },
+    realWorldActivityDisplacement: { state: 'KNOWN', impacted: false },
+  });
   const stale = await factsCorrection();
   stale.refreshed.node = stale.reopened.node;
   expect((await stale.submit()).kind).toBe('uncertain');
