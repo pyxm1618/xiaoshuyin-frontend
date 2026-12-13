@@ -658,10 +658,12 @@
       "014-fe-case-continuity-history"
     ],
     "apps/miniprogram/pages/plan-followups/index.ts": [
-      "014-fe-case-continuity-history"
+      "014-fe-case-continuity-history",
+      "015-fe-data-rights"
     ],
     "apps/miniprogram/pages/plan-followups/index.wxml": [
-      "014-fe-case-continuity-history"
+      "014-fe-case-continuity-history",
+      "015-fe-data-rights"
     ],
     "apps/miniprogram/pages/plan-followups/reader.ts": [
       "014-fe-case-continuity-history"
@@ -917,6 +919,20 @@
       "015-fe-data-rights"
     ],
     "apps/miniprogram/pages/parent-data-rights/own-message-deletion.ts": [
+      "015-fe-data-rights"
+    ],
+    "apps/miniprogram/pages/plan-followups/return-export.ts": [
+      "015-fe-data-rights"
+    ],
+    "apps/miniprogram/transport/index.ts": [
+      "001-fe-wechat-runtime-transport",
+      "015-fe-data-rights"
+    ],
+    "apps/miniprogram/transport/response-contract.ts": [
+      "001-fe-wechat-runtime-transport",
+      "015-fe-data-rights"
+    ],
+    "tests/parent-data-rights/return-export.test.mjs": [
       "015-fe-data-rights"
     ]
   }
