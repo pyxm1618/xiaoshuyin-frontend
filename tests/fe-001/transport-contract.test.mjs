@@ -57,7 +57,7 @@ test('every declared response preserves the full reachable OpenAPI schema and re
     }
   }
   expect({ operationCount, jsonCount, contentlessCount }).toEqual({
-    operationCount: 89, jsonCount: 521, contentlessCount: 1,
+    operationCount: 90, jsonCount: 528, contentlessCount: 1,
   });
 });
 
@@ -531,4 +531,24 @@ test('only an explicit A2001 source choice query can return its projection', () 
   expect(decodeResponse(path, 'get', 200, projection, headers, url)).toEqual({ kind: 'invalid' });
   expect(decodeResponse(path, 'get', 200, projection, headers, url + '?view=DATA_REQUEST_RECEIPTS')).toEqual({ kind: 'invalid' });
   expect(decodeResponse(path, 'get', 200, identity, headers, selected)).toEqual({ kind: 'invalid' });
+});
+
+test('pairs the submitted data request with its own receipt on creation and replay', () => {
+  const id = '00000000-0000-4000-8000-000000000001';
+  const at = '2026-12-13T05:00:00.000Z';
+  const deletion = { type: 'DELETE', scope: { kind: 'OWN_DIALOGUE_MESSAGE', caseId: id, messageId: id } };
+  const download = { type: 'EXPORT', scope: { kind: 'OWN_CONFIRMED_RETURN', caseId: id,
+    expectedCaseVersion: 4, confirmedReturn: { state: 'SCHEDULED', dueAt: at, timezone: 'Asia/Shanghai' } } };
+  const pending = { id, type: 'DELETE', scopeKind: 'OWN_DIALOGUE_MESSAGE', submittedAt: at, statusAtSubmission: 'PENDING' };
+  const ready = { id, type: 'EXPORT', scopeKind: 'OWN_CONFIRMED_RETURN', status: 'READY', expiresAt: at };
+  for (const statusCode of [200, 201]) {
+    for (const body of [deletion, download]) {
+      for (const receipt of [pending, ready]) {
+        const result = decodeResponse('/api/v1/data-requests', 'post', statusCode, JSON.stringify(receipt),
+          { 'content-type': 'application/json' }, undefined, JSON.stringify(body));
+        if (body.type === receipt.type) expect(result).toMatchObject({ kind: 'data', status: statusCode, data: receipt });
+        else expect(result).toEqual({ kind: 'invalid' });
+      }
+    }
+  }
 });

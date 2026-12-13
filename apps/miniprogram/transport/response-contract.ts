@@ -161,6 +161,7 @@ function isJsonMediaType(headers?: Record<string, unknown>): boolean {
 export const followupsPath = '/api/v1/cases/{id}/followups';
 export const tasksPath = '/api/v1/cases/{id}/tasks';
 export const mePath = '/api/v1/me';
+export const dataRequestsPath = '/api/v1/data-requests';
 export const ownDataRequestPath = '/api/v1/data-requests/{id}';
 
 export function decodeResponse(
@@ -170,6 +171,7 @@ export function decodeResponse(
   body: unknown,
   headers?: Record<string, unknown>,
   requestUrl?: string,
+  requestBody?: string,
 ): ParsedResponse {
   const schema = operationResponses[path]?.[method]?.[status];
   if (schema === undefined) return { kind: 'invalid' };
@@ -182,6 +184,11 @@ export function decodeResponse(
       if (!isJsonMediaType(headers)) return { kind: 'invalid' };
       payload = typeof body === 'string' ? JSON.parse(body) : body;
       if (!matchesSchema(payload, schema)) return { kind: 'invalid' };
+      if (path === dataRequestsPath && method === 'post' && (status === 200 || status === 201)) {
+        // Bind the receipt to what was sent, not a possibly edited draft.
+        const sent: unknown = requestBody && JSON.parse(requestBody);
+        if (!isObject(sent) || !isObject(payload) || sent.type !== payload.type) return { kind: 'invalid' };
+      }
     } catch {
       return { kind: 'invalid' };
     }
