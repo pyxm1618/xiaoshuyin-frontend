@@ -1201,6 +1201,10 @@ export function verifyTransportCountTestAst(afterText, expectedCounts, { hasBase
 // The released receipt view changes a few assertions about the generated /me contract.
 // Model only those new expectations before applying the normal AST preservation checks.
 export function receiptFixtureBaseline(text, path, previousSource, nextSource) {
+  if (previousSource === '9cd65106f125e95b081b9b862bfda322554d9b25' &&
+      nextSource === '7a0967f6960cd01b6522358e5c9c19f9fdabf41a') {
+    return sourceChoiceFixtureBaseline(text, path);
+  }
   if (previousSource !== '0936da22c0b6a08b42bef76d7ac9b20ae168c1b3' ||
       nextSource !== '91202bc0bd8fff45e9068d6598c7df53d3f4254b') return text;
 
@@ -1232,6 +1236,33 @@ export function receiptFixtureBaseline(text, path, previousSource, nextSource) {
   if (!Object.hasOwn(replacements, path)) return text;
   for (const [before, after] of replacements[path]) {
     if (text.split(before).length !== 2) throw new Error(`Unexpected base receipt fixture shape: ${path}`);
+    text = text.replace(before, after);
+  }
+  return text;
+}
+
+function sourceChoiceFixtureBaseline(text, path) {
+  const replacements = {
+    'tests/fe-001/contract.test.mjs': [
+      ["{ name: 'view', in: 'query', required: false, schema: { type: 'string', const: 'DATA_REQUEST_RECEIPTS' } },",
+        `{ name: 'view', in: 'query', required: false, schema: { anyOf: [
+        { type: 'string', const: 'DATA_REQUEST_RECEIPTS' },
+        { type: 'string', const: 'DATA_REQUEST_A2001_SOURCE_CHOICES' },
+      ] } },
+      { name: 'caseId', in: 'query', required: false, schema: expect.objectContaining({ type: 'string', format: 'uuid' }) },`],
+      ["{ $ref: '#/components/schemas/MeWithDataRequestReceiptsResponse' },",
+        `{ $ref: '#/components/schemas/MeWithDataRequestReceiptsResponse' },
+      { $ref: '#/components/schemas/MeWithDataRequestSourceChoicesResponse' },`],
+    ],
+    'tests/fe-001/contract.types.ts': [
+      ["components['schemas']['MeResponse'] | components['schemas']['MeWithDataRequestReceiptsResponse']>>;",
+        `components['schemas']['MeResponse'] | components['schemas']['MeWithDataRequestReceiptsResponse']
+    | components['schemas']['MeWithDataRequestSourceChoicesResponse']>>;`],
+    ],
+  };
+  if (!Object.hasOwn(replacements, path)) return text;
+  for (const [before, after] of replacements[path]) {
+    if (text.split(before).length !== 2) throw new Error(`Unexpected base source choice fixture shape: ${path}`);
     text = text.replace(before, after);
   }
   return text;

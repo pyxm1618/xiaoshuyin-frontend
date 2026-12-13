@@ -3421,3 +3421,33 @@ await expect(transport.request('/api/v1/me', 'get')).resolves.toEqual({ kind: 'i
   assert.equal(receiptFixtureBaseline(referenceFixture, generator, before, after),
     referenceFixture.replace('schema.$ref', 'schema.anyOf[0].$ref'));
 });
+
+test('source choice fixture migration is scoped to the released #438 contract and preserves unrelated assertions', () => {
+  const before = '9cd65106f125e95b081b9b862bfda322554d9b25';
+  const after = '7a0967f6960cd01b6522358e5c9c19f9fdabf41a';
+  const types = 'tests/fe-001/contract.types.ts';
+  const fixture = `type MeDataIsSchema = Expect<Equal<MeData,
+  components['schemas']['MeResponse'] | components['schemas']['MeWithDataRequestReceiptsResponse']>>;
+type Unrelated = Expect<Equal<Result, 401 | 500>>;`;
+  const expected = fixture.replace("MeWithDataRequestReceiptsResponse']>>;",
+    "MeWithDataRequestReceiptsResponse']\n    | components['schemas']['MeWithDataRequestSourceChoicesResponse']>>;");
+  const migrated = receiptFixtureBaseline(fixture, types, before, after);
+  assert.equal(migrated, expected);
+  assert.equal(receiptFixtureBaseline(fixture, types, before, before), fixture);
+  assert.equal(receiptFixtureBaseline(fixture, 'tests/fe-001/pathparams.types.ts', before, after), fixture);
+  assert.throws(() => verifyTypeFixturePreservation(migrated, migrated.replace('401 | 500', 'number'), types),
+    /altered or dropped existing type assertion/);
+  assert.throws(() => receiptFixtureBaseline(fixture + fixture, types, before, after), /Unexpected base source choice fixture shape/);
+
+  const runtime = 'tests/fe-001/contract.test.mjs';
+  const runtimeFixture = `{ name: 'view', in: 'query', required: false, schema: { type: 'string', const: 'DATA_REQUEST_RECEIPTS' } },
+{ $ref: '#/components/schemas/MeWithDataRequestReceiptsResponse' },
+expect(operation.security).toEqual([{ bearerAuth: [] }]);`;
+  const migratedRuntime = receiptFixtureBaseline(runtimeFixture, runtime, before, after);
+  assert.match(migratedRuntime, /DATA_REQUEST_A2001_SOURCE_CHOICES/);
+  assert.match(migratedRuntime, /caseId/);
+  assert.match(migratedRuntime, /MeWithDataRequestSourceChoicesResponse/);
+  assert.ok(migratedRuntime.endsWith('expect(operation.security).toEqual([{ bearerAuth: [] }]);'));
+  assert.throws(() => receiptFixtureBaseline(runtimeFixture.replace('MeWithDataRequestReceiptsResponse', 'Other'), runtime, before, after),
+    /Unexpected base source choice fixture shape/);
+});
