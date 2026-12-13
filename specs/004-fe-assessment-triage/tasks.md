@@ -9,14 +9,14 @@
 - [x] T007 在正常当前案入口以实际已发布 Scene/Node 接 A1001 与验证到的 A2001–A2010，保全真实首答/选项与恢复的现有定向断言 [REQ:U05] [VERIFY:test:tests/family-entry/assessment-recovery.test.mjs]
 - [x] T008 从正常评估入口按同案当前可披露理解直接打开既有面板，核对准确案版和理解版、无正文、切案失权与零业务写 [REQ:U06] [VERIFY:test:tests/family-entry/assessment-understanding.test.mjs]
 
-## 工作包二 · 新增 FE-004 有界实施任务（均未完成/未准入）
+## 工作包二 · FE-004 有界实施任务（均未完成）
 
-- [ ] T009 FR-01：在现有原生评估组件消费 01002 精确有效发布题面、明确合法 1–2 不同项及正式答案合同，核当前案/目标/Scene/Node/发布版本、真实回执与独立读回，覆盖 A 并选、超限拒绝、F 优先、未知/陈旧/撤回/失权及零自动写 [REQ:V1-D02] [VERIFY:test:tests/family-entry/assessment-answer.test.mjs]
-- [ ] T010 FR-02：仅在服务真实当前可达时消费 01003 精确有效发布题面、单选和正式答案合同，显式提交并核实际综合分流，覆盖 01002 优先、双 F 历史、无可用题面、冲突及错版零假成功 [REQ:V1-D02] [VERIFY:test:tests/family-entry/assessment-answer.test.mjs]
+- [ ] T009 FR-01：在现有原生评估组件消费 01002 精确有效发布题面、明确合法 1–2 不同项及正式答案合同，核当前案/目标/Scene/Node/发布版本、真实回执与独立读回，覆盖 A 并选、超限拒绝、F 优先、未知/陈旧/撤回/失权及零自动写 [REQ:V1-D02] [VERIFY:test:tests/family-entry/assessment.test.mjs]
+- [ ] T010 FR-02：仅在服务真实当前可达时消费 01003 精确有效发布题面、单选和正式答案合同，显式提交并核实际综合分流，覆盖 01002 优先、双 F 历史、无可用题面、冲突及错版零假成功 [REQ:V1-D02] [VERIFY:test:tests/family-entry/assessment.test.mjs]
 - [ ] T011 FR-03：在已登记 reader/command/原生控件依真实 recovery reason、目标、权限、发布及版本开放 01002/01003 合法补答/更正，保留原 A1001 和证据历史，验证未获准/变化/迟到/重登/原键和独立读回 [REQ:V1-D02] [VERIFY:test:tests/family-entry/assessment-recovery.test.mjs]
 - [ ] T012 FR-04（条件）：保留 01004 原精确披露和明确选择；只在 01000 正式专业包、当前适用批准/Consent、题面/答卷/结果合同到位后接真实测评，验证拒绝无答卷、未发布真实 unavailable、类别非完成，正式合同到位后核实际路径及需要的定向验证范围 [REQ:V1-D02] [VERIFY:test:tests/family-entry/assessment-answer.test.mjs]
 
-T009–T012 同属 G4，与历史已完成 T007 共用实现/验证文件；两个 local Gap 均适用该组。当前没有新任务可实施。T007 已完成记录和证据不撤销。01000 是产品条件依赖，若尚不能分离共享路径，则只阻断受影响新组，非普通产品终验的必经步骤。不得改勾历史或降低断言换取门禁。T012 正式合同及实际路径尚未明确；本次不预授权新路径。
+G4 保留历史 T007，T009–T011 仅在本次规划合并且 Main 验收通过后按 Owner 授权实施。G6 T012 受 supplemental 缺口阻断，原披露测试只读回归。正式专业发布与真实用户验收另核。
 
 ## 跨 Slice 验收与协调工作项（非新增 FE-004 机器实施任务）
 
