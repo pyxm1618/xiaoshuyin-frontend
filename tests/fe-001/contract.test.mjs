@@ -153,13 +153,18 @@ describe('typed transport contract', () => {
     expect(operation.operationId).toBe('getMe');
     expect(operation.requestBody).toBeUndefined();
     expect(operation.parameters).toEqual([
-      { name: 'view', in: 'query', required: false, schema: { type: 'string', const: 'DATA_REQUEST_RECEIPTS' } },
+      { name: 'view', in: 'query', required: false, schema: { anyOf: [
+        { type: 'string', const: 'DATA_REQUEST_RECEIPTS' },
+        { type: 'string', const: 'DATA_REQUEST_A2001_SOURCE_CHOICES' },
+      ] } },
+      { name: 'caseId', in: 'query', required: false, schema: expect.objectContaining({ type: 'string', format: 'uuid' }) },
       { name: 'cursor', in: 'query', required: false, schema: { type: 'string', minLength: 1, maxLength: 128 } },
     ]);
     expect(operation.security).toEqual([{ bearerAuth: [] }]);
     expect(operation.responses['200'].content['application/json'].schema.anyOf).toEqual([
       { $ref: '#/components/schemas/MeResponse' },
       { $ref: '#/components/schemas/MeWithDataRequestReceiptsResponse' },
+      { $ref: '#/components/schemas/MeWithDataRequestSourceChoicesResponse' },
     ]);
     expect(operation.responses['401'].content['application/json'].schema.$ref).toBe('#/components/schemas/Error');
   });

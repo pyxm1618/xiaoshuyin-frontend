@@ -57,7 +57,7 @@ test('every declared response preserves the full reachable OpenAPI schema and re
     }
   }
   expect({ operationCount, jsonCount, contentlessCount }).toEqual({
-    operationCount: 89, jsonCount: 518, contentlessCount: 1,
+    operationCount: 89, jsonCount: 520, contentlessCount: 1,
   });
 });
 
@@ -516,4 +516,19 @@ test('binds the wait observation response and strong Case ETag to its explicit r
   expect(decodeResponse(path, 'get', 200, ordinary, headers, url)).toMatchObject({ kind: 'data', data: ordinary });
   expect(decodeResponse(path, 'get', 200, wait, { ...headers, etag: '"case-v15"' }, query)).not.toHaveProperty('caseEtag');
   expect(decodeResponse(path, 'get', 200, wait, { ...headers, ETag: 'W/"case-v15"' }, query)).not.toHaveProperty('caseEtag');
+});
+
+test('only an explicit A2001 source choice query can return its projection', () => {
+  const path = '/api/v1/me';
+  const url = 'https://api.test.invalid/api/v1/me';
+  const id = '00000000-0000-4000-8000-000000000001';
+  const selected = url + '?view=DATA_REQUEST_A2001_SOURCE_CHOICES&caseId=' + id;
+  const identity = { account: { id, status: 'ACTIVE', createdAt: '2026-01-01T00:00:00Z' },
+    person: { id, createdAt: '2026-01-01T00:00:00Z' } };
+  const projection = { ...identity, dataRequestSourceChoices: { items: [], hasUnavailableSource: false, nextCursor: null } };
+  const headers = { 'Content-Type': 'application/json' };
+  expect(decodeResponse(path, 'get', 200, projection, headers, selected)).toMatchObject({ kind: 'data', data: projection });
+  expect(decodeResponse(path, 'get', 200, projection, headers, url)).toEqual({ kind: 'invalid' });
+  expect(decodeResponse(path, 'get', 200, projection, headers, url + '?view=DATA_REQUEST_RECEIPTS')).toEqual({ kind: 'invalid' });
+  expect(decodeResponse(path, 'get', 200, identity, headers, selected)).toEqual({ kind: 'invalid' });
 });

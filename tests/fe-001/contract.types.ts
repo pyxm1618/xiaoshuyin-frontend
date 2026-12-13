@@ -25,7 +25,8 @@ type Equal<Left, Right> = (<T>() => T extends Left ? 1 : 2) extends <T>() => T e
   : false;
 type MeData = paths['/api/v1/me']['get']['responses'][200]['content']['application/json'];
 type MeDataIsSchema = Expect<Equal<MeData,
-  components['schemas']['MeResponse'] | components['schemas']['MeWithDataRequestReceiptsResponse']>>;
+  components['schemas']['MeResponse'] | components['schemas']['MeWithDataRequestReceiptsResponse']
+    | components['schemas']['MeWithDataRequestSourceChoicesResponse']>>;
 type MeOperationIsGetMe = Expect<Equal<paths['/api/v1/me']['get'], operations['getMe']>>;
 
 declare const createCaseBody: components['schemas']['CreateCaseRequest'];
