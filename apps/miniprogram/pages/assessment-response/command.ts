@@ -1,5 +1,5 @@
 import { readAssessmentScene } from '../assessment-recovery/reader';
-import { intakeResponse } from './prompt';
+import { intakeRecoveryMatches, intakeResponse } from './prompt';
 import type { IntakeDraft, IntakePrompt } from './prompt';
 import { noticeHash } from '../guardian-consent/notice-hash';
 import { initialFactsResponse, interviewResponse, isPreparationNode, isPreparationStep, readSummaryDocument, timelineResponse } from './prompt';
@@ -69,7 +69,7 @@ export async function answerAssessment(
   }
   const preparing = isPreparationStep(prompt.nodeCode);
   const phaseAllowed = prompt.nodeCode === 'A2010' ? current.phase === 'GOALS' : preparing ? current.phase === 'PROBLEM_FORMULATION' || current.phase === 'GOALS'
-    : current.phase === 'ASSESSMENT' || prompt.nodeCode === '01004'
+    : current.phase === 'ASSESSMENT' || (prompt.nodeCode === '01004' || prompt.kind === 'intake' && !!prompt.correction)
       && (current.phase === 'PROBLEM_FORMULATION' || current.phase === 'GOALS');
   if (current.version !== prompt.caseVersion || !phaseAllowed) return { kind: 'changed' };
 
@@ -197,7 +197,10 @@ async function verifyIntake(transport: Transport, context: AuthorisedReadContext
   }
   if (node.status === 'BLOCKED') return { kind: 'conflict' };
   if (node.status === 'IN_PROGRESS' && node.branchReasonCodes.includes('INTEGRATED_TRIAGE_INSUFFICIENT')
-    && current.recovery?.reasonCode === 'INTEGRATED_TRIAGE_INSUFFICIENT') return { kind: 'incomplete' };
+    && (intakeRecoveryMatches(current.recovery) || current.recovery?.reasonCode === 'DIRECT_IMPACT_MISSING_FAMILY'
+      && current.recovery.correctionTargetNodeCode === 'A1001' && current.recovery.missingRequirements.length > 0
+      && current.recovery.missingRequirements.every(item => item.nodeCode === 'A1001'
+        && item.reasonCode === 'DIRECT_IMPACT_MISSING_FAMILY'))) return { kind: 'incomplete' };
   if (node.status !== 'COMPLETED') return uncertain;
   const next = current.currentNode;
   return { kind: 'recorded', hasNext: !!next && current.activeNodes.some(item => item.nodeCode === next.nodeCode)

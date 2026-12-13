@@ -210,8 +210,9 @@ const locator = { caseId, version: assessmentScene.caseVersion };
 const key = 'a'.repeat(32);
 
 async function correctionFixture(code) {
-  const held = { ...recovery, correctionTargetNodeCode: code, missingRequirements: [{
-    ...recovery.missingRequirements[0], nodeCode: code,
+  const reasonCode = code + '_MISSING_FAMILY';
+  const held = { reasonCode, correctionTargetNodeCode: code, missingRequirements: [{
+    ...recovery.missingRequirements[0], nodeCode: code, reasonCode,
     ...(code === '01003' ? { evidenceCode: '01003.family_relationship', evidenceFamily: 'FAMILY_RELATIONSHIP' } : {}),
   }] };
   const fixture = intakeFixture(authority, code, held);
@@ -278,7 +279,8 @@ it.each(['UNKNOWN','NOT_COLLECTED','DECLINED','NOT_APPLICABLE'])(
     const f = intakeFixture(authority, '01002');
     const { journey, transport } = scenario(f.responses);
     const { prompt } = await journey.readAuthorisedAssessment(context, locator);
-    const pending = { ...recovery, missingRequirements: [{ ...recovery.missingRequirements[0], missingState: state }] };
+    const reasonCode = '01002_MISSING_FAMILY';
+    const pending = { ...recovery, reasonCode, missingRequirements: [{ ...recovery.missingRequirements[0], reasonCode, missingState: state }] };
     let count = 0;
     const client = { request(route, method, options) {
       if (method === 'post') {
@@ -299,3 +301,30 @@ it.each(['UNKNOWN','NOT_COLLECTED','DECLINED','NOT_APPLICABLE'])(
     expect(count).toBe(1);
     expect(next.calls.every(([, method]) => method === 'GET')).toBe(true);
   });
+
+it('recognizes the direct-impact hold after 01003 without opening another intake form', async () => {
+  const f = intakeFixture(authority, '01003');
+  const { journey, transport } = scenario(f.responses);
+  const { prompt } = await journey.readAuthorisedAssessment(context, locator);
+  const reasonCode = 'DIRECT_IMPACT_MISSING_FAMILY';
+  const pending = { reasonCode, correctionTargetNodeCode: 'A1001',
+    missingRequirements: [{ ...recovery.missingRequirements[1], reasonCode }] };
+  const client = { request(route, method, options) {
+    if (method === 'post') f.commit(null, 'IN_PROGRESS', pending);
+    return transport.request(route, method, options);
+  } };
+  expect(await answerAssessment(client, context, prompt, { answers: ['A'] }, key, createRequestOwner().signal))
+    .toEqual({ kind: 'incomplete' });
+  expect(await journey.readAuthorisedAssessment(context, locator)).toMatchObject({
+    kind: 'assessment-recovery', correctionLabel: '数字设备使用情况',
+  });
+});
+
+it.each(['evidenceCode','reasonCode','evidenceFamily'])('refuses mismatched recovery %s on a fresh open', async field => {
+  const f = await correctionFixture('01003');
+  f.held.missingRequirements[0][field] = recovery.missingRequirements[0][field];
+  const latest = await f.journey.readAuthorisedAssessment(context, locator);
+  const opened = await f.journey.readAuthorisedAssessment(context, locator, undefined, latest.correction);
+  expect(opened.prompt).toBeUndefined();
+  expect(f.writes).toHaveLength(0);
+});

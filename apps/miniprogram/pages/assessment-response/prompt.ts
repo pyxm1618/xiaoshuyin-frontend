@@ -357,6 +357,16 @@ export function intakeResponse(prompt: IntakePrompt, answers: string[]): IntakeA
     : { state: 'KNOWN', selection: answers[0]! };
 }
 
+export function intakeRecoveryMatches(recovery: Scene['recovery']): boolean {
+  if (!recovery || recovery.missingRequirements.length !== 1) return false;
+  const code = recovery.correctionTargetNodeCode;
+  const item = recovery.missingRequirements[0];
+  return !!item && code !== 'A1001' && recovery.reasonCode === code + '_MISSING_FAMILY'
+    && item.nodeCode === code && item.reasonCode === recovery.reasonCode
+    && (code === '01002' ? item.evidenceFamily === 'EMOTION' && item.evidenceCode === '01002.emotion'
+      : item.evidenceFamily === 'FAMILY_RELATIONSHIP' && item.evidenceCode === '01003.family_relationship');
+}
+
 export function projectIntake(detail: NodeDetail, viewer: string, correction?: string): IntakePrompt | undefined {
   const { node, content, recovery } = detail;
   const { nodeCode } = node;
@@ -367,8 +377,7 @@ export function projectIntake(detail: NodeDetail, viewer: string, correction?: s
     || !intakePublicationRef || !/^[A-Za-z0-9_-]{40,4096}$/.test(intakePublicationRef)) return;
   const held = node.branchReasonCodes.includes('INTEGRATED_TRIAGE_INSUFFICIENT');
   if (correction) {
-    if (recovery?.reasonCode !== 'INTEGRATED_TRIAGE_INSUFFICIENT' || recovery.correctionTargetNodeCode !== nodeCode
-      || !recovery.missingRequirements.some(item => item.nodeCode === nodeCode)
+    if (!intakeRecoveryMatches(recovery) || recovery?.correctionTargetNodeCode !== nodeCode
       || !(node.status === 'COMPLETED' || node.status === 'BLOCKED' || node.status === 'IN_PROGRESS' && held)) return;
   } else if (recovery || held || !detail.activeNodes.some(active => active.nodeCode === nodeCode
     && active.sourceNodeCode === nodeCode && active.status === node.status && active.revision === node.revision)) return;

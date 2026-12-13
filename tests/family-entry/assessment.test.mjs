@@ -168,3 +168,45 @@ it('requires explicit confirmation, prevents truncation and clears the panel acr
   expect(g.writes).toHaveLength(0);
   expect(panel.data.view.kind).toBe('hidden');
 });
+
+it('respects a stale 01002 priority block at 01003 even with F on both histories', async () => {
+  const f = intakeFixture(authority, '01003');
+  const prior = { ...f.detail.node, nodeCode: '01002', sourceNodeCode: '01002', status: 'COMPLETED',
+    branchReasonCodes: ['EMOTION_SEVERE_F'], outputRefs: [{ type: 'ASSERTION', id: caseId }] };
+  f.scene.nodes.unshift(prior);
+  const { journey, transport } = scenario(f.responses);
+  const { prompt } = await journey.readAuthorisedAssessment(testReadContext, locator);
+  const client = { request(route, method, options) {
+    if (method === 'post') {
+      expect(options.body.response.selection).toBe('F');
+      const updated = f.commit(null, 'BLOCKED');
+      updated.currentNode.branchReasonCodes = ['01002_PRIORITY_ROUTE_STALE_AT_01003'];
+      updated.nodes.unshift(prior);
+    }
+    return transport.request(route, method, options);
+  } };
+  expect(await answerAssessment(client, testReadContext, prompt, { answers: ['F'] }, key, createRequestOwner().signal))
+    .toEqual({ kind: 'conflict' });
+});
+
+it.each([false,true])('checks an already settled original-key reply against independent reads, stale=%s', async stale => {
+  const f = intakeFixture(authority, '01002');
+  const { journey, transport } = scenario(f.responses);
+  const { prompt } = await journey.readAuthorisedAssessment(testReadContext, locator);
+  const original = { header: { 'Idempotency-Key': key }, body: { expectedIntakePublicationRef: prompt.publication,
+    targetPersonId: prompt.targetPersonId, expectedCaseVersion: prompt.caseVersion, expectedNodeRevision: prompt.nodeRevision,
+    expectedScenePackageVersion: 'v1', response: { state: 'KNOWN', selections: ['B'] } } };
+  const settled = intakeFixture(authority, '01002').commit('01003');
+  let posts = 0;
+  const client = { request(route, method, options) {
+    if (method !== 'post') return transport.request(route, method, options);
+    posts++;
+    expect(options).toMatchObject(original);
+    const latest = f.commit('01003');
+    if (stale) latest.nodes[0].revision++;
+    return { kind: 'data', status: 200, data: settled };
+  } };
+  const result = await answerAssessment(client, testReadContext, prompt, { answers: ['B'] }, key, createRequestOwner().signal);
+  expect(result.kind).toBe(stale ? 'uncertain' : 'recorded');
+  expect(posts).toBe(1);
+});

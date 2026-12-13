@@ -45,7 +45,7 @@ export function intakeFixture(document, code, recovery = null) {
     options: [...row.matchAll(/<p>([A-F]) ([^<]+)<\/p>/g)].map(([, value, label]) => ({ value, label })),
   };
   const node = { ...availableNode, nodeCode: code, sourceNodeCode: code,
-    branchReasonCodes: recovery ? [recovery.reasonCode] : [] };
+    branchReasonCodes: recovery ? ['INTEGRATED_TRIAGE_INSUFFICIENT'] : [] };
   const reachable = { ...subject.reachableNodes[0], nodeCode: code, sourceNodeCode: code };
   const shared = { activeNodes: [node], reachableNodes: [reachable], recovery };
   const scene = { ...assessmentScene, ...shared, nodes: [node], currentNode: node };
@@ -57,7 +57,7 @@ export function intakeFixture(document, code, recovery = null) {
   const url = path + '/nodes/' + code;
   const responses = { ...assessmentResponses, [path]: [200, scene], [url]: [200, detail] };
   function commit(nextCode, status = 'COMPLETED', held = null) {
-    const written = { ...node, revision: 2, status, branchReasonCodes: [held?.reasonCode ?? 'SERVICE_DECISION'],
+    const written = { ...node, revision: 2, status, branchReasonCodes: [held ? 'INTEGRATED_TRIAGE_INSUFFICIENT' : 'SERVICE_DECISION'],
       outputRefs: [{ type: 'ASSERTION', id: person }] };
     const next = { ...availableNode, nodeCode: nextCode, sourceNodeCode: nextCode, status: 'AVAILABLE' };
     const updated = status !== 'COMPLETED'

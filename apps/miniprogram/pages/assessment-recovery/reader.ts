@@ -141,7 +141,9 @@ export async function readAssessmentScene(
     const viewer = JSON.stringify([context.accountId, context.personId, context.familyId]);
     const matches = (item: SceneNode) => item.nodeCode === node.nodeCode && item.sourceNodeCode === node.sourceNodeCode
       && item.revision === node.revision && item.status === node.status;
-    const admitted = current.phase === 'ASSESSMENT' && scene.nodes.some(matches)
+    const phaseAllowed = current.phase === 'ASSESSMENT' || recoveryView
+      && (current.phase === 'PROBLEM_FORMULATION' || current.phase === 'GOALS');
+    const admitted = phaseAllowed && scene.nodes.some(matches)
       && (recoveryView || scene.activeNodes.some(matches));
     const prompt = admitted && !context.readOnly && !signal?.cancelled && projectIntake(detail.data, viewer, correction);
     if (prompt) return { kind: 'assessment', body: null, prompt };
