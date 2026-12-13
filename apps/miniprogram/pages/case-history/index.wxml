@@ -90,10 +90,42 @@
       <view>暂时无法核对主动结束的记录。</view>
       <button size="mini" bindtap="retryWithdrawal">重新核对结束记录</button>
     </block>
-    <button wx:if="{{view.canSwitch}}" size="mini" bindtap="reviewPrimarySwitch">设为主要问题</button>
-    <button wx:if="{{view.record.statusLabel === '已结束' && recurrenceEnabled}}" size="mini" bindtap="reviewNewRound">开新一轮</button>
-    <button wx:elif="{{view.record.statusLabel === '已结束'}}" size="mini" bindtap="explainNewRound">了解关联新一轮服务</button>
-    <button size="mini" bindtap="loadHistory">返回问题列表</button>
-    <button size="mini" bindtap="returnToCurrent">返回当前进展</button>
+    <button wx:if="{{recurrenceEnabled && !sourceView}}" size="mini" bindtap="openA2001Sources">从本案选择本人已保存的评估首答</button>
+    <block wx:if="{{sourceView}}">
+      <view wx:if="{{sourceView.kind === 'loading'}}">正在核对本人可选的首答</view>
+      <block wx:elif="{{sourceView.kind === 'blocked'}}">
+        <view>目前无法查看本案的首答选项</view>
+        <button bindtap="retryA2001Sources">重新读取首答选项</button>
+      </block>
+      <button wx:elif="{{sourceView.kind === 'retry'}}" bindtap="retryA2001Sources">重新读取首答选项</button>
+      <block wx:elif="{{sourceView.kind === 'choices'}}">
+        <view wx:if="{{!sourceView.items.length && !sourceView.unavailable && !sourceView.more}}">没有可核对的本人首答</view>
+        <view wx:if="{{sourceView.unavailable}}">有首答目前无法核对</view>
+        <block wx:for="{{sourceView.items}}" wx:key="index">
+          <button wx:if="{{item.selectable}}" data-index="{{index}}" bindtap="selectA2001Source">数字使用评估首答 · {{item.time}}</button>
+          <view wx:else>数字使用评估首答 · {{item.time}} · 无法辨认</view>
+        </block>
+        <button wx:if="{{sourceView.more}}" bindtap="nextA2001Sources">查看更多首答</button>
+      </block>
+      <block wx:elif="{{sourceView.kind === 'selected'}}">
+        <view>数字使用评估首答 · {{sourceView.time}}</view>
+        <block wx:if="{{sourceView.action.status === 'confirm'}}">
+          <view>是否对这条首答提交删除申请？</view>
+          <button bindtap="submitA2001SourceRequest">确认提交删除申请</button>
+          <button bindtap="retryA2001Sources">改选首答</button>
+        </block>
+        <view wx:elif="{{sourceView.action.status === 'submitting'}}">正在核对并提交申请</view>
+        <view wx:elif="{{sourceView.action.status === 'received'}}">申请已收到，待核对范围</view>
+        <button wx:elif="{{sourceView.action.status === 'unknown'}}" bindtap="submitA2001SourceRequest">重新核对本次申请</button>
+      </block>
+      <button wx:if="{{sourceView.action.status !== 'submitting'}}" size="mini" bindtap="closeA2001Sources">返回本案详情</button>
+    </block>
+    <block wx:else>
+      <button wx:if="{{view.canSwitch}}" size="mini" bindtap="reviewPrimarySwitch">设为主要问题</button>
+      <button wx:if="{{view.record.statusLabel === '已结束' && recurrenceEnabled}}" size="mini" bindtap="reviewNewRound">开新一轮</button>
+      <button wx:elif="{{view.record.statusLabel === '已结束'}}" size="mini" bindtap="explainNewRound">了解关联新一轮服务</button>
+      <button size="mini" bindtap="loadHistory">返回问题列表</button>
+      <button size="mini" bindtap="returnToCurrent">返回当前进展</button>
+    </block>
   </block>
 </view>

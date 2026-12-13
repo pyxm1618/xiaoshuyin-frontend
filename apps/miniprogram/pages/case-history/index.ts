@@ -1,3 +1,5 @@
+import { createHistoryA2001Sources } from './a2001-sources';
+import type { SourceView } from './a2001-sources';
 import type { Transport } from '../../transport/index';
 import { createRequestOwner } from '../../transport/lifecycle';
 import type { RequestOwner } from '../../transport/lifecycle';
@@ -23,6 +25,7 @@ type Binding = {
   transport: Transport;
   context: CaseHistoryContext;
   owner?: RequestOwner;
+  sources?: ReturnType<typeof createHistoryA2001Sources>;
   switchAttempted: boolean;
   rounds: Map<string, RoundAttempt>;
   sessionExpired?: () => void;
@@ -44,7 +47,7 @@ const sessionRounds = new WeakMap<CaseHistoryContext, {
 
 
 Component({
-  data: { view: { kind: 'hidden' } as View, switchReason: '', reasonReady: false, recurrenceEnabled: false },
+  data: { view: { kind: 'hidden' } as View, switchReason: '', reasonReady: false, recurrenceEnabled: false, sourceView: null as SourceView | null },
 
   methods: {
     configure(transport: Transport, context: CaseHistoryContext): void {
@@ -79,6 +82,7 @@ Component({
     async readHistory(selectedId?: string): Promise<void> {
       const binding = bindings.get(this);
       if (!binding || ['switch-submitting', 'round-submitting'].includes(this.data.view.kind)) return;
+      this.closeA2001Sources();
       delete binding.reviewedRound;
       delete binding.reviewedSwitch;
       binding.owner?.cancel();
@@ -110,6 +114,47 @@ Component({
     retryWithdrawal(): void {
       const view = this.data.view;
       if (view.kind === 'detail' && view.withdrawal?.kind === 'retry') void this.readHistory(view.record.id);
+    },
+
+    async openA2001Sources(): Promise<void> {
+      const binding = bindings.get(this);
+      const { view } = this.data;
+      if (!binding || binding.context.readOnly || view.kind !== 'detail' || binding.sources) return;
+      const sources = createHistoryA2001Sources(binding.transport, binding.context, view.record.id,
+        sourceView => this.setData({ sourceView }), () => {
+          this.clear();
+          binding.sessionExpired?.();
+        });
+      binding.sources = sources;
+      await sources.load();
+    },
+
+    closeA2001Sources(): void {
+      const binding = bindings.get(this);
+      binding?.sources?.clear();
+      if (binding) delete binding.sources;
+      this.setData({ sourceView: null });
+    },
+
+    selectA2001Source(event: WechatMiniprogram.BaseEvent): void {
+      if (this.data.sourceView?.kind === 'choices') {
+        bindings.get(this)?.sources?.select(event.currentTarget.dataset.index);
+      }
+    },
+
+    async nextA2001Sources(): Promise<void> {
+      if (this.data.sourceView?.kind === 'choices') await bindings.get(this)?.sources?.next();
+    },
+
+    async retryA2001Sources(): Promise<void> {
+      if (this.data.sourceView?.kind === 'retry' || this.data.sourceView?.kind === 'blocked'
+        || this.data.sourceView?.kind === 'selected') {
+        await bindings.get(this)?.sources?.retry();
+      }
+    },
+
+    async submitA2001SourceRequest(): Promise<void> {
+      await bindings.get(this)?.sources?.submit();
     },
 
     async reviewPrimarySwitch(): Promise<void> {
@@ -252,11 +297,13 @@ Component({
         || this.data.view.kind === 'detail' || this.data.view.kind === 'history'
         || (this.data.view.kind === 'round-ready' && this.data.view.primary && !this.data.view.closed)) {
         bindings.get(this)?.owner?.cancel();
+        this.closeA2001Sources();
         this.triggerEvent('returncurrent');
       }
     },
 
     clear(): void {
+      this.closeA2001Sources();
       bindings.get(this)?.owner?.cancel();
       bindings.delete(this);
       this.setData({ view: { kind: 'hidden' }, switchReason: '', reasonReady: false, recurrenceEnabled: false });

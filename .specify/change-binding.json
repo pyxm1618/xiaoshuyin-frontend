@@ -1,14 +1,12 @@
 {
   "repository": "pyxm1618/xiaoshuyin-frontend",
-  "feature": "014-fe-case-continuity-history",
+  "feature": "015-fe-data-rights",
   "kind": "implementation",
   "files": {
-    "apps/miniprogram/pages/case-history/index.ts": "87e0b9a942e1fba8c40c4d39fd9452a0eb62507bdb9baa5c808a2ba015edd961",
-    "apps/miniprogram/pages/case-history/index.wxml": "984fce6a5d2d2340c5c4d7a1ea9ccff156bb9f607a986a2f696ee666feeb1970",
-    "apps/miniprogram/pages/case-history/withdrawal.ts": "d6af81121523b9b898939dbe08a3addb545342928eba4e122496d2b64f618bf0",
-    "apps/miniprogram/pages/family-entry/index.ts": "cb18b0e98b7ec027ccfa60859e23b044d58e1e11259c8cc1370d1055166e5d54",
-    "tests/case-history/history.test.mjs": "e45cf7bee10ff081129661eacc456050fcebeb2f1ff9f4eef1a6d2b3e3a60eae",
-    "tests/case-history/recurrence.test.mjs": "621ee0967f51e71ceb8b1d1f33399d4ae8c7d340c28be072b4a50980111d1222",
-    "tests/case-history/withdrawal.test.mjs": "1ace5a2f29d026fb87f107dd84cfdc4c6b0c4665b90267a525200baa378b07aa"
+    "apps/miniprogram/pages/case-history/a2001-sources.ts": "b0167b33993f64257b421936401aeabbbb2e0d1d56a15a83aa84a90b783d9638",
+    "apps/miniprogram/pages/case-history/index.ts": "3bf8b2bc1ef217dedcdb5ddde6cad4e82a80f3452e62b4008dc9d2f97afb5c75",
+    "apps/miniprogram/pages/case-history/index.wxml": "8ae612bdb688793ee076bdd7209623698048027c2883bfa5fa9b6199561ad062",
+    "apps/miniprogram/pages/parent-data-rights/own-message-deletion.ts": "f22a4b089bf7d9a7895c76477406f9d0c42a36dae95eda690ab0eb977b05d9c0",
+    "tests/case-history/history.test.mjs": "801d3d37edb1975bac02c6a46ecec9d71ba9c6ef200f957f07d8c7365eb0b79e"
   }
 }
