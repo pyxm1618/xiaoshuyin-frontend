@@ -214,8 +214,11 @@ export function decodeResponse(
   }
   if (path === mePath && method === 'get') {
     const receiptsRequested = /[?&]view=DATA_REQUEST_RECEIPTS(?:&|$)/.test(requestUrl ?? '');
-    if ((status === 200 && (!isObject(payload) || hasOwn(payload, 'dataRequestReceipts') !== receiptsRequested))
-      || (!receiptsRequested && (status === 403 || status === 422))) return { kind: 'invalid' };
+    const sourcesRequested = /[?&]view=DATA_REQUEST_A2001_SOURCE_CHOICES(?:&|$)/.test(requestUrl ?? '');
+    if ((status === 200 && (!isObject(payload) || hasOwn(payload, 'dataRequestReceipts') !== receiptsRequested
+      || hasOwn(payload, 'dataRequestSourceChoices') !== sourcesRequested))
+      || (!sourcesRequested && (status === 404 || status === 409))
+      || (!sourcesRequested && !receiptsRequested && (status === 403 || status === 422))) return { kind: 'invalid' };
   }
   if (path === ownDataRequestPath && method === 'get' && status === 200) {
     const claimRequested = /[?&]view=SCOPE_REVIEW_CLAIM(?:&|$)/.test(requestUrl ?? '');

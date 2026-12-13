@@ -88,6 +88,7 @@ type HttpResponseOf<Operation> = Operation extends unknown
 
 export type TransportSignal = CancellationSignal;
 
+type MeSourceQuery = { view: 'DATA_REQUEST_A2001_SOURCE_CHOICES'; caseId: string; cursor?: string };
 type MeReceiptQuery = { view: 'DATA_REQUEST_RECEIPTS'; cursor?: string };
 
 export type RequestOptions<Path extends keyof paths, Method extends OperationMethods<Path>> = {
@@ -95,7 +96,7 @@ export type RequestOptions<Path extends keyof paths, Method extends OperationMet
   signal?: TransportSignal;
   timeoutMs?: number;
 } & (Path extends typeof mePath
-  ? Omit<ContractOptions<OperationFor<Path, Method>>, 'query'> & { query?: MeReceiptQuery | { view?: never; cursor?: never } }
+  ? Omit<ContractOptions<OperationFor<Path, Method>>, 'query'> & { query?: MeReceiptQuery | MeSourceQuery | { view?: never; cursor?: never } }
   : Path extends typeof tasksPath
     ? Omit<ContractOptions<OperationFor<Path, Method>>, 'query'> & { query: TaskQuery }
     : Path extends typeof followupsPath
@@ -139,12 +140,16 @@ type TaskResult<Query extends TaskQuery> = Exclude<TasksResult, { kind: 'data' }
 } & (Query extends { view: 'CURRENT_CAREGIVER_PLAN' } ? { caseEtag?: string } : unknown);
 type MeResult = TransportResult<typeof mePath, 'get'>;
 type MeSuccess = Extract<MeResult, { kind: 'data' }>;
-type MeReceiptsResult = Exclude<MeResult, { kind: 'data' }> | (MeSuccess & {
+type MeReceiptsResult = Exclude<MeResult, { kind: 'data' } | { status: 404 | 409 }> | (MeSuccess & {
   data: Extract<MeSuccess['data'], { dataRequestReceipts: unknown }>;
 });
-type MeIdentityResult = Exclude<MeResult, { kind: 'data' } | { status: 403 | 422 }> | (MeSuccess & {
-  data: Exclude<MeSuccess['data'], { dataRequestReceipts: unknown }>;
+type MeIdentityResult = Exclude<MeResult, { kind: 'data' } | { status: 403 | 404 | 409 | 422 }> | (MeSuccess & {
+  data: Exclude<MeSuccess['data'], { dataRequestReceipts: unknown } | { dataRequestSourceChoices: unknown }>;
 });
+type MeSourcesResult = Exclude<MeResult, { kind: 'data' }> | (MeSuccess & {
+  data: Extract<MeSuccess['data'], { dataRequestSourceChoices: unknown }>;
+});
+type MeSourcesOptions = RequestOptions<typeof mePath, 'get'> & { query: MeSourceQuery };
 type MeReceiptsOptions = RequestOptions<typeof mePath, 'get'> & { query: MeReceiptQuery };
 type MeIdentityOptions = RequestOptions<typeof mePath, 'get'> & { query?: { view?: never; cursor?: never } };
 
@@ -175,6 +180,7 @@ export interface Transport {
   request<View extends FollowupView>(path: typeof followupsPath, method: 'get', options: FollowupViewOptions<View>): Promise<FollowupViewResult<View>>;
   request(path: typeof tasksPath, method: 'get', options: TaskOptions<TaskHistoryQuery>): Promise<TaskResult<TaskHistoryQuery>>;
   request(path: typeof tasksPath, method: 'get', options: TaskOptions<CurrentTaskQuery>): Promise<TaskResult<CurrentTaskQuery>>;
+  request(path: typeof mePath, method: 'get', options: MeSourcesOptions): Promise<MeSourcesResult>;
   request(path: typeof mePath, method: 'get', options: MeReceiptsOptions): Promise<MeReceiptsResult>;
   request(path: typeof mePath, method: 'get', options?: MeIdentityOptions): Promise<MeIdentityResult>;
   request<Path extends keyof paths, Method extends OperationMethods<Path>>(
@@ -367,6 +373,7 @@ export function createTransport(config: TransportConfig): Transport {
   function request<View extends FollowupView>(path: typeof followupsPath, method: 'get', options: FollowupViewOptions<View>): Promise<FollowupViewResult<View>>;
   function request(path: typeof tasksPath, method: 'get', options: TaskOptions<TaskHistoryQuery>): Promise<TaskResult<TaskHistoryQuery>>;
   function request(path: typeof tasksPath, method: 'get', options: TaskOptions<CurrentTaskQuery>): Promise<TaskResult<CurrentTaskQuery>>;
+  function request(path: typeof mePath, method: 'get', options: MeSourcesOptions): Promise<MeSourcesResult>;
   function request(path: typeof mePath, method: 'get', options: MeReceiptsOptions): Promise<MeReceiptsResult>;
   function request(path: typeof mePath, method: 'get', options?: MeIdentityOptions): Promise<MeIdentityResult>;
   function request<Path extends keyof paths, Method extends OperationMethods<Path>>(
