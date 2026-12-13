@@ -153,6 +153,14 @@ type MeSourcesOptions = RequestOptions<typeof mePath, 'get'> & { query: MeSource
 type MeReceiptsOptions = RequestOptions<typeof mePath, 'get'> & { query: MeReceiptQuery };
 type MeIdentityOptions = RequestOptions<typeof mePath, 'get'> & { query?: { view?: never; cursor?: never } };
 
+const dataRequestsPath = '/api/v1/data-requests';
+type SubmitOptions = RequestOptions<typeof dataRequestsPath, 'post'>;
+type SubmitType = SubmitOptions['body']['type'];
+type SubmitResult = TransportResult<typeof dataRequestsPath, 'post'>;
+type SubmitSuccess = Extract<SubmitResult, { kind: 'data' }>;
+type ReceiptResult<T extends SubmitType> = Exclude<SubmitResult, SubmitSuccess>
+  | (SubmitSuccess & { data: Extract<SubmitSuccess['data'], { type: T }> });
+
 type OwnDataRequestResult = TransportResult<typeof ownDataRequestPath, 'get'>;
 type OwnDataRequestSuccess = Extract<OwnDataRequestResult, { kind: 'data' }>;
 type OwnDataRequestOptions = RequestOptions<typeof ownDataRequestPath, 'get'>;
@@ -174,6 +182,8 @@ type ReviewWaitResult = Exclude<ReviewReadResult, ReviewReadSuccess> | (ReviewRe
 
 export interface Transport {
   request(path: typeof reviewsPath, method: 'get', options: ReviewWaitOptions): Promise<ReviewWaitResult>;
+  request<T extends SubmitType>(path: typeof dataRequestsPath, method: 'post',
+    options: SubmitOptions & { body: { type: T } }): Promise<ReceiptResult<T>>;
   request(path: typeof ownDataRequestPath, method: 'get', options: OwnClaimOptions): Promise<OwnDetailResult<OwnClaimDetail>>;
   request(path: typeof ownDataRequestPath, method: 'get', options: OwnReceiptOptions): Promise<OwnDetailResult<Exclude<OwnDataRequestSuccess['data'], OwnClaimDetail>>>;
   request(path: typeof followupsPath, method: 'get', options: FollowupHistoryOptions): Promise<FollowupHistoryResult>;
@@ -366,6 +376,8 @@ export function createTransport(config: TransportConfig): Transport {
   const baseUrl = config.baseUrl.replace(/\/+$/, '');
   const platform = config.platform ?? wechatPlatform;
 
+  function request<T extends SubmitType>(path: typeof dataRequestsPath, method: 'post',
+    options: SubmitOptions & { body: { type: T } }): Promise<ReceiptResult<T>>;
   function request(path: typeof ownDataRequestPath, method: 'get', options: OwnClaimOptions): Promise<OwnDetailResult<OwnClaimDetail>>;
   function request(path: typeof ownDataRequestPath, method: 'get', options: OwnReceiptOptions): Promise<OwnDetailResult<Exclude<OwnDataRequestSuccess['data'], OwnClaimDetail>>>;
   function request(path: typeof reviewsPath, method: 'get', options: ReviewWaitOptions): Promise<ReviewWaitResult>;
@@ -408,6 +420,14 @@ export function createTransport(config: TransportConfig): Transport {
         timeoutMs,
         execute: (signal) => dispatch(platform, init, signal, path, method),
       });
+      if (path === dataRequestsPath && method === 'post' && result.kind === 'data') {
+        // Match the actual serialized request, even if the caller has since changed its draft.
+        const sent: unknown = init.data && JSON.parse(init.data);
+        const receipt = result.data;
+        if (!sent || typeof sent !== 'object' || !('type' in sent)
+          || !receipt || typeof receipt !== 'object' || !('type' in receipt)
+          || receipt.type !== sent.type) return { kind: 'invalid' };
+      }
       return result;
     } finally {
       unsubscribeExternal?.();

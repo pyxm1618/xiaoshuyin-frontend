@@ -2,14 +2,23 @@
   "repository": "pyxm1618/xiaoshuyin-frontend",
   "snapshots": {
     "contract": {
-      "previous": "7a0967f6960cd01b6522358e5c9c19f9fdabf41a",
-      "next": "be89faf80bf9192be5ebb5335d7e7be19f2f5b8d",
+      "previous": "be89faf80bf9192be5ebb5335d7e7be19f2f5b8d",
+      "next": "1452b58e90637b99453c8f645983d760c0eb93e5",
       "files": [
         "packages/generated/openapi.json",
         "packages/generated/openapi.d.ts"
       ],
-      "rationale": "#442 仅影响 Scene 节点 GET 与 responses POST 及 01002、01003 答案类型。同步发布引用、专业发布来源、提交版本约束和不可用响应，刷新共享 Transport 索引。FE-004 T009–T011 另行分组准入，T012 的 01000 仍不可用。本次不开放答题或改变其他节点行为。",
-      "changedSpecArtifacts": []
+      "rationale": "后端 #449 扩充 POST /api/v1/data-requests 的请求与回执并集和 503，新增 GET /api/v1/data-requests/{id}/download。原 DELETE 回执与申请人列表、接手详情不变。新增本人确认回访导出限定准确 Case 版本及预约快照。同步生成件和索引，不启用导出、下载、存储或业务页面，正式 TTL 和后续 FE-015 准入独立核实。",
+      "changedSpecArtifacts": [],
+      "maintenance": {
+        "feature": "001-fe-wechat-runtime-transport",
+        "rationale": "原 FE-015 删除消费点在新联合回执下出现 TS2339。按生成合同关联提交类型和成功回执，拒绝错配，不用断言放宽旧页面。追加两类首次及重放匹配和交叉拒绝，按实更新响应计数。",
+        "files": {
+          "apps/miniprogram/transport/index.ts": "2011eeeb8cfca2ac5a0448b6884752d87f2242e1c7c089e73425e423a271ba25",
+          "tests/fe-001/contract.test.mjs": "94438114f8f13640be615c1bb6208205b4d492991cab1476dc09654135a67b14",
+          "tests/fe-001/transport-contract.test.mjs": "0a0513624875c552dfc8916bd77a00a89c1552aea803b73b9df4af69e9667679"
+        }
+      }
     }
   }
 }

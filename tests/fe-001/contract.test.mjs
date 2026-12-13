@@ -468,3 +468,30 @@ describe('response status contract', () => {
     await expect(transport.request('/api/v1/me', 'get')).resolves.toEqual({ kind: 'invalid' });
   });
 });
+
+test('pairs the submitted data request with its own receipt on creation and replay', async () => {
+  const id = '00000000-0000-4000-8000-000000000001';
+  const at = '2026-12-13T05:00:00.000Z';
+  const deletion = { type: 'DELETE', scope: { kind: 'OWN_DIALOGUE_MESSAGE', caseId: id, messageId: id } };
+  const download = { type: 'EXPORT', scope: { kind: 'OWN_CONFIRMED_RETURN', caseId: id,
+    expectedCaseVersion: 4, confirmedReturn: { state: 'SCHEDULED', dueAt: at, timezone: 'Asia/Shanghai' } } };
+  const pending = { id, type: 'DELETE', scopeKind: 'OWN_DIALOGUE_MESSAGE', submittedAt: at, statusAtSubmission: 'PENDING' };
+  const ready = { id, type: 'EXPORT', scopeKind: 'OWN_CONFIRMED_RETURN', status: 'READY', expiresAt: at };
+  for (const statusCode of [200, 201]) {
+    for (const body of [deletion, download]) {
+      for (const receipt of [pending, ready]) {
+        const transport = createTransport({ baseUrl: 'https://fixture.invalid', platform: {
+          request(req) {
+            req.success({ statusCode, data: JSON.stringify(receipt), header: { 'content-type': 'application/json' } });
+            return { abort() {} };
+          },
+        } });
+        const result = await transport.request('/api/v1/data-requests', 'post', {
+          body, header: { 'Idempotency-Key': 'fixture-request' },
+        });
+        if (body.type === receipt.type) expect(result).toMatchObject({ kind: 'data', status: statusCode, data: receipt });
+        else expect(result).toEqual({ kind: 'invalid' });
+      }
+    }
+  }
+});
