@@ -62,7 +62,7 @@ V1 技术 §28.11 的获准当前 Case 和事实采集。沿用原 FE-004 `a2866
 [CONTRACT] GET /api/v1/cases/{id}/return-summary
 [CONTRACT] POST /api/v1/cases/{id}/messages
 [CONTRACT] GET /api/v1/cases/{id}/messages/initial-statement-receipt
-[CONTRACT] GAP: local:wp2-core-assessment-release 01002/01003 正式题目与选项已有；当前未发布可用的确切版本、适用批准及合法答复/恢复合同。仅阻断依赖该能力的新增答题、补答与真实普通主线终验，不撤销原 T001–T008 历史准入。
+<!-- #100 已同步 #442 的两题技术合同。原 wp2-core-assessment-release 的正式专业批准与实际发布仍是开放和验收条件，见下文。 -->
 [CONTRACT] GAP: local:wp2-supplemental-release 01000 具体专业测评包、题面、答卷及结果合同未发布。仅阻断实际补充测评分支；如与普通主线共享路径无法证明分离，依现行治理保持受影响组的阻断，由 Plan AI 2 作有限分组评估；不得扩大至无关工作。
 
 前端受控父 `f6500cc9489229e0eb95fbdc21cee6f03e9e9c2c`，后端发布源 `6df6aaa0c7cf4de73a21a51e1f2fb219841d8e48`。JSON blob `06d2a48c39c52d7c5363448a4d5b54d8cc565e7f`，TypeScript blob `b10c697392dc6d4bf236b9feba00c28765b4a9e6`。既有已获准主案可从列表、详情及正式默认回访读到。若用户还无主案，另经原 W1 明确开始取得并重新读回主案才可进入。W2 的 `CASE_SCOPED` 采用重新确定的实际主案，无需依赖 W1 首建 201。 [原 W1/W2 合同](https://github.com/pyxm1618/xiaoshuyin/pull/246) · [回访发布](https://github.com/pyxm1618/xiaoshuyin/pull/379)
@@ -171,3 +171,7 @@ US-3 (P1) 题面不可用、版本变化、信息不足、事实冲突、F 优�
 ### Freeze and handoff
 
 本次仅在原 FE-004 spec 追加已批准跨 Slice 工作包要求及两项局部合同缺口，不删除 T001–T008 或既有规格文字、Audit 1、实现、任务登记和历史证据；不改上游、生成合同、工程门禁、ownership 或产品代码。FR-05/06/07 仅为原 Slice 衔接与验收义务，不授予 FE-004 其他所有权。Plan AI 2 必须按原有 `specs/README.md` 同一规划 PR 补 Plan/Checklist/Tasks/Analyze、受影响路径/依赖、精确候选五工件 Audit 1，解决全量 freshness 和任务组共享路径约束；旧 Audit 1 仍是旧范围历史证据，不可充作本增量 PASS。Spec Freeze 不等于 Planning Freeze、MERGE SAFE、生产批准或开发授权。未能在当前环境执行本机 Spec Kit CLI；使用 GitHub 原有 feature 目录和仓库规范的远端冻结提交作为准确输入，Plan AI 2 按既有 Spec Kit 实际前置及门禁运行。无其他产品决策待重新询问，外部未决是发布事实和环境条件，不是需求未澄清。
+
+### #100 后的适用范围（承接 #89）
+
+以上发布状态及缺口为 #89 冻结时点记录。前端 #100 已绑定后端 #442 两题正式读写合同，解除 01002/01003 技术合同缺口。FR-01～03 仅准备用于实现及受控隔离验证。只有获准的合成家庭、当前有效资格、用途及批准租约、准确发布装配均满足时才可联调；不得绕过服务授权或本地补题。真实用户开放及普通主线终验仍须对应版本正式专业批准、适用许可、有效发布与撤回保障。缺少任一适用条件按不可用处理。FR-04 的 01000 缺口独立保留。
