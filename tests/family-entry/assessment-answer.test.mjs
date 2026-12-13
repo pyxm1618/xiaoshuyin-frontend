@@ -4,7 +4,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { createTransport } from '../../apps/miniprogram/transport/index';
 import { createRequestOwner } from '../../apps/miniprogram/transport/lifecycle';
 import { answerAssessment, answerAssessmentChoice, projectChoicePrompt } from '../../apps/miniprogram/pages/assessment-response/command';
-import { projectAssessmentPrompt, projectInitialFacts, projectSummaryPrompt } from '../../apps/miniprogram/pages/assessment-response/prompt';
+import { projectAssessmentPrompt, projectSummaryPrompt } from '../../apps/miniprogram/pages/assessment-response/prompt';
 import { createEntryScreen } from '../../apps/miniprogram/pages/family-entry/entry-screen';
 import { createJourney } from '../../apps/miniprogram/pages/family-entry/journey';
 import { assessmentNode, assessmentResponses, assessmentScene, openAssessment } from './assessment-fixtures.mjs';
@@ -213,23 +213,120 @@ it('saves first A1001 device use, purpose durations and real impacts against the
   });
 });
 
-it('opens and sends the A1001 supplement only for the current server-selected completed node', async () => {
-  const recovery = { reasonCode: 'INTEGRATED_TRIAGE_INSUFFICIENT', correctionTargetNodeCode: 'A1001',
-    missingRequirements: [{ evidenceCode: 'functionalImpact.sleep', evidenceFamily: 'SLEEP',
-      missingState: 'NO_RECORD', nodeCode: 'A1001', reasonCode: 'INTEGRATED_TRIAGE_INSUFFICIENT' }] };
+async function factsCorrection() {
+  const reasonCode = 'DIRECT_IMPACT_MISSING_FAMILY';
+  const recovery = { reasonCode, correctionTargetNodeCode: 'A1001',
+    missingRequirements: [{ evidenceCode: 'a1001.impact.sleep', evidenceFamily: 'SLEEP',
+      missingState: 'UNKNOWN', nodeCode: 'A1001', reasonCode }] };
   const completed = a1001Recorded.nodes[0];
-  const before = { ...a1001Recorded, recovery };
-  const after = { ...a1001Recorded, nodes: [{ ...completed, revision: 3 }] };
-  const reopened = { ...a1001, node: completed, activeNodes: [], recovery };
-  const prompt = projectInitialFacts(reopened, true);
+  const before = { ...a1001Recorded, reachableNodes: [{ ...assessmentScene.reachableNodes[0], reasonCode }], recovery };
+  const reopened = { ...a1001, node: completed, activeNodes: [], reachableNodes: before.reachableNodes, recovery };
+  const held = { ...assessmentNode.node, nodeCode: '01003', sourceNodeCode: '01003',
+    branchReasonCodes: ['INTEGRATED_TRIAGE_INSUFFICIENT'] };
+  before.nodes = [completed, held];
+  before.currentNode = held;
+  before.activeNodes = reopened.activeNodes = [held];
+  const available = { ...next, nodeCode: 'A2001', sourceNodeCode: 'A2001' };
+  const after = { ...a1001Recorded, nodes: [{ ...completed, revision: 3 },
+    { ...held, revision: 2, status: 'COMPLETED', branchReasonCodes: [] }, available],
+    currentNode: available, activeNodes: [available],
+    reachableNodes: [{ ...reachable, nodeCode: 'A2001', sourceNodeCode: 'A2001' }] };
+  const refreshed = { ...reopened, node: after.nodes[0], recovery: null, activeNodes: after.activeNodes, reachableNodes: after.reachableNodes };
+  const url = path + '/nodes/A1001';
+  const responses = { ...assessmentResponses, [path]: [200, before], [url]: [200, reopened],
+    [url + '/responses']: [200, after] };
+  const { transport, journey, calls } = scenario(responses);
+  const first = await journey.readAuthorisedAssessment(context, locator);
+  const { prompt } = await journey.readAuthorisedAssessment(context, locator, undefined, first.correction);
   expect(prompt).toMatchObject({ recoveryCorrection: true, nodeRevision: 2 });
-  const { transport, calls } = replay({ scene: before, progressed: after });
-  expect(await answerAssessment(transport, context, prompt, a1001Input, key, createRequestOwner().signal)).toMatchObject({ kind: 'recorded' });
-  expect(calls.map(call => call.method)).toEqual(['GET', 'POST', 'GET']);
-  expect(JSON.parse(calls[1].data)).toMatchObject({ expectedNodeRevision: 2, targetPersonId: assessmentNode.targetPersonId });
-  const stale = replay({ scene: { ...before, recovery: { ...recovery, correctionTargetNodeCode: '01003' } } });
-  expect(await answerAssessment(stale.transport, context, prompt, a1001Input, key, createRequestOwner().signal)).toMatchObject({ kind: 'changed' });
-  expect(stale.calls.map(call => call.method)).toEqual(['GET']);
+  const writes = [];
+  const client = { async request(route, method, options) {
+    if (method === 'post') {
+      writes.push(options);
+      responses[path] = [200, after];
+      responses[url] = [200, refreshed];
+    }
+    return transport.request(route, method, options);
+  } };
+  const submit = (viewer = context, signal = createRequestOwner().signal) =>
+    answerAssessment(client, viewer, prompt, a1001Input, key, signal);
+  return { before, reopened, after, refreshed, submit, writes, calls, responses, url, journey, first };
+}
+
+it('opens and sends the A1001 supplement only for the current server-selected completed node', async () => {
+  const f = await factsCorrection();
+  expect(f.writes).toHaveLength(0);
+  expect(await f.submit()).toEqual({ kind: 'recorded', hasNext: true });
+  expect(f.writes).toHaveLength(1);
+  expect(f.writes[0].header['Idempotency-Key']).toBe(key);
+  expect(f.writes[0].body).toMatchObject({ expectedNodeRevision: 2, targetPersonId: assessmentNode.targetPersonId,
+    expectedCaseVersion: locator.version, expectedScenePackageVersion: assessmentNode.scenePackageVersion,
+    response: { devices: a1001Input.devices, purposeDurations: expect.any(Object), functionalImpact: expect.any(Object) } });
+  expect(f.calls.slice(-5).map(([route]) => route)).toEqual([path, f.url, f.url + '/responses', path, f.url]);
+  const relogin = scenario({ ...f.responses, [path + '/nodes/A2001']: [200, {
+    ...assessmentNode, node: f.after.currentNode, activeNodes: f.after.activeNodes, reachableNodes: f.after.reachableNodes,
+    content: { ...assessmentNode.content, nodeCode: 'A2001' },
+  }] });
+  const returned = await relogin.journey.readAuthorisedAssessment(context, locator);
+  expect(returned.kind).toBe('assessment');
+  expect(returned.correction).toBeUndefined();
+  expect(returned.prompt).toBeUndefined();
+  expect(relogin.calls.every(([, method]) => method === 'GET')).toBe(true);
+  expect((await f.submit()).kind).toBe('changed');
+  expect(f.writes).toHaveLength(1);
+});
+
+it.each(['pause', 'family', 'field', 'state', 'mixed', 'scene', 'detail', 'reason', 'revision', 'selection', 'target', 'revoked'])(
+  'stops an A1001 correction before writing on invalid %s', async change => {
+    const f = await factsCorrection();
+    const item = f.before.recovery.missingRequirements[0];
+    if (change === 'pause') f.before.recovery.reasonCode = 'INTEGRATED_TRIAGE_INSUFFICIENT';
+    if (change === 'family') item.evidenceFamily = 'STUDY_OR_NECESSARY_AFFAIRS';
+    if (change === 'field') item.evidenceCode = 'a1001.impact.unknown';
+    if (change === 'state') item.missingState = 'NO_RECORD';
+    if (change === 'mixed') f.before.recovery.missingRequirements.push({ ...item, nodeCode: '01002' });
+    if (change === 'scene') f.before.reachableNodes = [];
+    if (change === 'detail') f.reopened.reachableNodes = [];
+    if (change === 'reason') f.reopened.reachableNodes = [{ ...f.before.reachableNodes[0], reasonCode: 'OTHER' }];
+    if (change === 'revision') f.reopened.node = { ...f.reopened.node, revision: 4 };
+    if (change === 'selection') f.before.targetSelectionRevision++;
+    if (change === 'target') f.before.recovery.correctionTargetNodeCode = '01003';
+    if (change === 'revoked') f.responses[f.url] = [403, { code: 'CASE_FORBIDDEN', message: 'fixture' }];
+    if (['pause', 'family', 'field', 'state', 'mixed', 'scene'].includes(change)) {
+      expect((await f.journey.readAuthorisedAssessment(context, locator)).correction).toBeUndefined();
+    }
+    expect((await f.submit()).kind).not.toBe('recorded');
+    expect(f.writes).toHaveLength(0);
+  });
+
+it('does not submit a read-only, switched or cancelled A1001 correction', async () => {
+  const f = await factsCorrection();
+  expect((await f.submit({ ...context, readOnly: true })).kind).toBe('denied');
+  expect((await f.submit({ ...context, personId: targetPersonId })).kind).toBe('denied');
+  const owner = createRequestOwner();
+  const pending = f.submit(context, owner.signal);
+  owner.cancel();
+  expect((await pending).kind).toBe('denied');
+  expect(f.writes).toHaveLength(0);
+});
+
+it('keeps still-missing A1001 evidence on hold and never confirms a stale readback or retries a conflict', async () => {
+  const held = await factsCorrection();
+  held.after.currentNode = held.before.currentNode;
+  held.after.nodes = [held.after.nodes[0], held.before.currentNode];
+  for (const view of [held.after, held.refreshed]) {
+    view.activeNodes = held.before.activeNodes;
+    view.recovery = held.before.recovery;
+    view.reachableNodes = held.before.reachableNodes;
+  }
+  expect((await held.submit()).kind).toBe('incomplete');
+  const stale = await factsCorrection();
+  stale.refreshed.node = stale.reopened.node;
+  expect((await stale.submit()).kind).toBe('uncertain');
+  const conflict = await factsCorrection();
+  conflict.responses[conflict.url + '/responses'] = [409, { code: 'STALE_NODE_REVISION', message: 'fixture' }];
+  expect((await conflict.submit()).kind).toBe('changed');
+  expect(conflict.writes).toHaveLength(1);
 });
 
 it('keeps the A1001 collection closed to unavailable or history-only content', async () => {

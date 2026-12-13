@@ -3,13 +3,10 @@
   "feature": "004-fe-assessment-triage",
   "kind": "implementation",
   "files": {
-    "apps/miniprogram/pages/assessment-recovery/reader.ts": "62c78c046c6645e61214b9820c838672b3953f906458386293ba3a5baff949cc",
-    "apps/miniprogram/pages/assessment-response/command.ts": "da9082faea024914e5fc329313a69dd4dfd8a926ece0eaa58f4a003002e41372",
-    "apps/miniprogram/pages/assessment-response/index.ts": "43acc9329446a3e16ec9dcbb225a107a382fbd90981814ccd2beaeceae8b8dbd",
-    "apps/miniprogram/pages/assessment-response/index.wxml": "881b4d98fb31590864dc8aeb57a5b78168e545bea1a26e65f11cf496d9d7788b",
-    "apps/miniprogram/pages/assessment-response/prompt.ts": "415a4cb164e9a9fcac1cf6e5e0bc2de93f0a95227adf20e187332b7ddad3b77d",
-    "tests/family-entry/assessment-fixtures.mjs": "e05af03dffa38cac58566192709c53649e5d1ee422ccc5a34443b6c2e639b2aa",
-    "tests/family-entry/assessment-recovery.test.mjs": "eaa2aabd92711c838c00f401b2a07a7dc3d0b7fe3db02f71c19b9694b6c59678",
-    "tests/family-entry/assessment.test.mjs": "c4a99071a21a1f6b062aba758339aee237ef6727826e0882f6fdb25af2f9f5b4"
+    "apps/miniprogram/pages/assessment-recovery/reader.ts": "8d45b023221af400bf2281ce1ecc594162e6c53cfa25dbe677f7afdb6a61dc52",
+    "apps/miniprogram/pages/assessment-response/command.ts": "630b2856f36b3f9134d9a7a79f8ddd29f5d8bde8431159baaee52f8e62a5c7fd",
+    "apps/miniprogram/pages/assessment-response/prompt.ts": "86bc2b87be0650fcee39a1a4decc8c74835e3e5c0849ea84d965034c93070541",
+    "tests/family-entry/assessment-answer.test.mjs": "839ec09d2d806367a9e1c6243afca1c4a05bb3fa89bd6ae4ec53b40ad3895295",
+    "tests/family-entry/assessment-recovery.test.mjs": "47848f40aa2172695c456d212b99bf069c3341e51a961982a5b989781c780258"
   }
 }

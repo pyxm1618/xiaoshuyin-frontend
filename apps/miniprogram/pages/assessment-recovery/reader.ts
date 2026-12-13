@@ -1,4 +1,4 @@
-import { projectIntake, projectAssessmentPrompt, projectInitialFacts, projectSummaryPrompt } from '../assessment-response/prompt';
+import { factsRecoveryMatches, projectIntake, projectAssessmentPrompt, projectInitialFacts, projectSummaryPrompt } from '../assessment-response/prompt';
 import type { AssessmentPrompt } from '../assessment-response/prompt';
 import type { operations } from '../../../../packages/generated/openapi';
 import type { Transport, TransportSignal } from '../../transport/index';
@@ -94,8 +94,12 @@ export async function readAssessmentScene(
 
   if (recovery) {
     if (!recovery.missingRequirements.length) return unknown;
-    const reachable = selected && isReachable(scene, selected);
+    const facts = recovery.correctionTargetNodeCode === 'A1001';
+    const reachable = selected && isReachable(scene, selected) && (!facts || (
+      selected.status === 'COMPLETED' && selected.sourceNodeCode === 'A1001' && factsRecoveryMatches(scene)
+      && !context.readOnly && !signal?.cancelled && current.phase === 'ASSESSMENT'));
     const latestCorrection = reachable && JSON.stringify([
+      ...(facts ? [context.accountId, context.personId, context.familyId, current.caseId, current.version] : []),
       scene.targetPersonId, scene.targetSelectionRevision, scene.scenePackageVersion, recoveryBasis,
       selected.nodeCode, selected.sourceNodeCode, selected.status, selected.revision,
     ]);
@@ -152,7 +156,7 @@ export async function readAssessmentScene(
       : { kind: 'assessment', body: null, stopMessage: '当前暂无可展示的评估题。' };
   }
   const body = approvedNodeBody(content);
-  const correctionPrompt = recoveryView && selected.nodeCode === 'A1001' ? projectInitialFacts(detail.data, true) : undefined;
+  const correctionPrompt = recoveryView && selected.nodeCode === 'A1001' && !signal?.cancelled ? projectInitialFacts(detail.data, correction) : undefined;
   if (correctionPrompt) return { kind: 'assessment', body, prompt: correctionPrompt };
   let prompt = recoveryView ? undefined : projectAssessmentPrompt(detail.data);
   if (!recoveryView && selected.nodeCode === 'A2010') {

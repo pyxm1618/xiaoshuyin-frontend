@@ -1,5 +1,5 @@
 import { readAssessmentScene } from '../assessment-recovery/reader';
-import { intakeRecoveryMatches, intakeResponse } from './prompt';
+import { factsRecoveryMatches, intakeRecoveryMatches, intakeResponse } from './prompt';
 import type { IntakeDraft, IntakePrompt } from './prompt';
 import { noticeHash } from '../guardian-consent/notice-hash';
 import { initialFactsResponse, interviewResponse, isPreparationNode, isPreparationStep, readSummaryDocument, timelineResponse } from './prompt';
@@ -61,7 +61,8 @@ export async function answerAssessment(
         : prompt.kind === 'summary' && input === 'generate' ? { action: 'GENERATE_SUMMARY' } : undefined;
   if (context.readOnly || !response || !/^[a-f0-9]{32}$/.test(key) || signal.cancelled) return { kind: 'denied' };
   const journey = createJourney(transport);
-  const current = prompt.kind === 'intake'
+  const correctingFacts = prompt.kind === 'facts' && prompt.recoveryCorrection;
+  const current = prompt.kind === 'intake' || correctingFacts
     ? await journey.openAuthorisedCurrent(context, { caseId: prompt.caseId, version: prompt.caseVersion }, signal)
     : await journey.readAuthorisedCurrent(context, signal);
   if (signal.cancelled || current.kind !== 'current' || current.caseId !== prompt.caseId || current.status !== 'OPEN') {
@@ -80,23 +81,14 @@ export async function answerAssessment(
     if (fresh.kind !== 'assessment' || fresh.prompt?.kind !== 'intake'
       || !sameIntake(prompt, fresh.prompt)) return { kind: 'changed' };
   }
-  if (prompt.kind === 'facts' && prompt.recoveryCorrection) {
-    const result = await transport.request('/api/v1/cases/{id}/scene', 'get', {
-      ...options, pathParams: { id: prompt.caseId },
-    });
-    if (signal.cancelled || result.kind === 'http' && (result.status === 401 || result.status === 404)) {
-      return { kind: 'denied' };
-    }
-    if (result.kind !== 'data') return { kind: 'uncertain' };
-    const scene = result.data;
-    if (scene.caseId !== prompt.caseId || scene.caseVersion !== prompt.caseVersion
-      || scene.targetPersonId !== prompt.targetPersonId || scene.scenePackageVersion !== prompt.scenePackageVersion
-      || scene.recovery?.reasonCode !== 'INTEGRATED_TRIAGE_INSUFFICIENT' || scene.recovery.correctionTargetNodeCode !== 'A1001'
-      || !scene.nodes.some(node => node.nodeCode === 'A1001' && node.sourceNodeCode === 'A1001'
-        && node.revision === prompt.nodeRevision && node.status === 'COMPLETED')
-      || !scene.reachableNodes.some(node => node.nodeCode === 'A1001' && node.sourceNodeCode === 'A1001')) {
-      return { kind: 'changed' };
-    }
+  if (correctingFacts) {
+    if (!prompt.correction) return { kind: 'denied' };
+    const fresh = await readAssessmentScene(transport, context, current, signal, prompt.correction);
+    if (signal.cancelled || fresh.kind === 'session-unavailable') return { kind: 'denied' };
+    if (fresh.kind !== 'assessment' || fresh.prompt?.kind !== 'facts'
+      || fresh.prompt.correction !== prompt.correction || fresh.prompt.nodeRevision !== prompt.nodeRevision
+      || fresh.prompt.targetPersonId !== prompt.targetPersonId || fresh.prompt.selectionRevision !== prompt.selectionRevision
+      || fresh.prompt.scenePackageVersion !== prompt.scenePackageVersion) return { kind: 'changed' };
   }
   const result = await transport.request('/api/v1/cases/{id}/scene/nodes/{nodeCode}/responses', 'post', {
     ...options, pathParams: { id: prompt.caseId, nodeCode: prompt.nodeCode },
@@ -121,6 +113,31 @@ export async function answerAssessment(
   if (reread.kind !== 'data' || signal.cancelled || reread.data.caseVersion < result.data.caseVersion) return { kind: 'uncertain' };
   const verified = acceptedNode(reread.data, prompt);
   if (!written || !verified || verified.revision !== written.revision || verified.status !== written.status) return { kind: 'uncertain' };
+  if (correctingFacts) {
+    const receipt = result.data;
+    const scene = reread.data;
+    const uncertain = { kind: 'uncertain' } as const;
+    if (written.revision !== prompt.nodeRevision + 1 || receipt.caseVersion !== scene.caseVersion
+      || receipt.targetSelectionRevision !== prompt.selectionRevision || scene.targetSelectionRevision !== prompt.selectionRevision
+      || JSON.stringify(written) !== JSON.stringify(verified)
+      || JSON.stringify(receipt.currentNode) !== JSON.stringify(scene.currentNode)
+      || JSON.stringify(receipt.recovery) !== JSON.stringify(scene.recovery)) return uncertain;
+    const detail = await transport.request('/api/v1/cases/{id}/scene/nodes/{nodeCode}', 'get', {
+      ...options, pathParams: { id: prompt.caseId, nodeCode: 'A1001' },
+    });
+    if (signal.cancelled || detail.kind !== 'data' || detail.data.caseId !== prompt.caseId
+      || detail.data.caseVersion !== scene.caseVersion || detail.data.targetPersonId !== prompt.targetPersonId
+      || detail.data.targetSelectionRevision !== prompt.selectionRevision
+      || detail.data.scenePackageVersion !== prompt.scenePackageVersion
+      || JSON.stringify(detail.data.node) !== JSON.stringify(verified)
+      || JSON.stringify(detail.data.recovery) !== JSON.stringify(scene.recovery)) return uncertain;
+    const views = [receipt, scene, detail.data];
+    if (scene.recovery?.correctionTargetNodeCode === 'A1001') {
+      return views.every(factsRecoveryMatches) ? { kind: 'incomplete' } : uncertain;
+    }
+    if (views.some(view => view.reachableNodes.some(item => item.nodeCode === 'A1001'))) return uncertain;
+    if (scene.recovery) return { kind: 'incomplete' };
+  }
   if (disclosure) {
     const expected = option?.value === 'GRANTED' ? 'CONSENT_ACCEPTED'
       : option?.value === 'DECLINED' ? 'CONSENT_DECLINED' : undefined;
