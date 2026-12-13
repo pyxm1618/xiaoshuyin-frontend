@@ -367,3 +367,95 @@ it('ignores a late withdrawal response after changing the selected case or leavi
     expect(page.data.view).not.toHaveProperty('withdrawal');
   }
 });
+
+function sourceTransport(replies, posts = []) {
+  const { transport } = scenario({ ...fixtures, [withdrawalPath]: [200, withdrawalReceipt] });
+  const requests = [];
+  return { requests, transport: { request(path, method, options) {
+    if (options?.query?.view === 'DATA_REQUEST_A2001_SOURCE_CHOICES') {
+      requests.push([method, options.query, options.bearerToken]);
+      return Promise.resolve(replies.shift());
+    }
+    if (path === '/api/v1/data-requests') {
+      requests.push([method, options.body, options.header]);
+      return Promise.resolve(posts.shift());
+    }
+    return transport.request(path, method, options);
+  } } };
+}
+
+const messageId = 'c0000000-0000-4000-8000-000000000004';
+const source = { state: 'SELECTABLE', kind: 'A2001_FIRST_ANSWER', recordedAt: date, messageId };
+const ambiguous = { state: 'UNIDENTIFIABLE', kind: 'A2001_FIRST_ANSWER', recordedAt: '2026-12-09T01:02:03Z' };
+function sourcePage(items, nextCursor = null, hasUnavailableSource = false) {
+  return { kind: 'data', data: {
+    account: { id: testReadContext.accountId },
+    person: { id: testReadContext.personId },
+    dataRequestSourceChoices: { items, nextCursor, hasUnavailableSource },
+  } };
+}
+function chooseSource(page, index) {
+  page.selectA2001Source({ currentTarget: { dataset: { index } } });
+}
+
+it('opens original-case choices only on request and rechecks the selected later page before submitting', async () => {
+  let keyCount = 0;
+  vi.stubGlobal('wx', { getRandomValues({ success }) {
+    success({ randomValues: new Uint8Array(16).fill(++keyCount).buffer });
+  } });
+  const { transport, requests } = sourceTransport([
+    sourcePage([ambiguous], date, true), sourcePage([source]), sourcePage([source]), sourcePage([source]),
+  ], [{ kind: 'http', status: 500 }, { kind: 'data', status: 200, data: { submittedAt: date } }]);
+  const page = await mount(transport, { ...testReadContext, bearerToken: 'new-session' });
+  await page.loadHistory();
+  await select(page, closed);
+  expect(requests).toEqual([]);
+  await page.openA2001Sources();
+  expect(page.data.sourceView).toEqual({
+    kind: 'choices', items: [{ time: '2026-12-09 01:02:03 UTC', selectable: false }], unavailable: true, more: true,
+  });
+  chooseSource(page, 0);
+  expect(page.data.sourceView.kind).toBe('choices');
+  await page.nextA2001Sources();
+  chooseSource(page, 0);
+  expect(page.data.sourceView).toMatchObject({ kind: 'selected', action: { status: 'confirm' } });
+  expect(JSON.stringify(page.data.sourceView)).not.toContain(messageId);
+  expect(requests.map(([method]) => method)).toEqual(['get', 'get']);
+  await page.submitA2001SourceRequest();
+  expect(page.data.sourceView.action.status).toBe('unknown');
+  await page.submitA2001SourceRequest();
+  expect(page.data.sourceView.action).toEqual({ status: 'received', submittedAt: date });
+  expect(requests.filter(([method]) => method === 'get').map(([, query, token]) => [query, token])).toEqual([
+    [{ view: 'DATA_REQUEST_A2001_SOURCE_CHOICES', caseId: closed.id }, 'new-session'],
+    ...Array.from({ length: 3 }, () => [
+      { view: 'DATA_REQUEST_A2001_SOURCE_CHOICES', caseId: closed.id, cursor: date }, 'new-session',
+    ]),
+  ]);
+  const [first, retry] = requests.filter(([method]) => method === 'post');
+  expect(first[1]).toEqual({ type: 'DELETE', scope: { kind: 'OWN_DIALOGUE_MESSAGE', caseId: closed.id, messageId } });
+  expect(retry).toEqual(first);
+  expect(keyCount).toBe(1);
+  await page.loadHistory();
+  expect(page.data.sourceView).toBeNull();
+});
+
+it.each([
+  [{ kind: 'http', status: 401 }, 'hidden'],
+  [{ kind: 'http', status: 403 }, 'detail'],
+  [sourcePage([]), 'detail'],
+])('clears or withholds a stale selection and makes no write when recheck returns %j', async (reply, state) => {
+  const { transport, requests } = sourceTransport([sourcePage([source]), reply]);
+  const expire = vi.fn();
+  const page = await mount(transport, testReadContext, expire);
+  await page.loadHistory();
+  await select(page, closed);
+  expect(page.data.view).toMatchObject({ withdrawal: { kind: 'recorded', closedAt: '2026-12-11 19:53:04.327 UTC' } });
+  await page.openA2001Sources();
+  chooseSource(page, 0);
+  await page.submitA2001SourceRequest();
+  expect(page.data.view.kind).toBe(state);
+  expect(page.data.sourceView).toEqual(state === 'hidden' ? null : { kind: 'blocked' });
+  expect(expire).toHaveBeenCalledTimes(state === 'hidden' ? 1 : 0);
+  if (state === 'detail') expect(page.data.view).toMatchObject({ withdrawal: { kind: 'recorded' } });
+  expect(requests.map(([method]) => method)).toEqual(['get', 'get']);
+});

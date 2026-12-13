@@ -1,8 +1,9 @@
-import type { Transport } from '../../transport/index';
+import type { Transport, TransportSignal } from '../../transport/index';
 import { createRequestOwner } from '../../transport/lifecycle';
 import { createJourney } from '../family-entry/journey';
 import type { AuthorisedReadContext } from '../family-entry/journey';
 
+type SourceEligibility = 'eligible' | 'unknown' | 'access-lost' | 'ineligible';
 type OwnMessage = { caseId: string; messageId: string };
 export type OwnMessageDeletionView = {
   status: 'available' | 'confirm' | 'submitting' | 'unknown' | 'received' | 'unavailable';
@@ -15,6 +16,7 @@ export function createOwnMessageDeletion(
   render: (view: OwnMessageDeletionView | null) => void,
   createKey: () => Promise<string | undefined>,
   onAccessLost: () => void,
+  verifySource?: (source: OwnMessage, signal: TransportSignal) => Promise<SourceEligibility>,
 ) {
   const journey = createJourney(transport);
   let owner: ReturnType<typeof createRequestOwner> | undefined;
@@ -70,22 +72,35 @@ export function createOwnMessageDeletion(
     if (view?.status === 'confirm') show('available');
   }
 
+  async function verifyCurrentSource(source: OwnMessage, signal: TransportSignal): Promise<SourceEligibility> {
+    const current = await journey.readAuthorisedCurrent(context, signal);
+    if (current.kind === 'unknown') return 'unknown';
+    if (current.kind === 'session-unavailable') return 'access-lost';
+    return current.kind === 'current' && current.caseId === source.caseId ? 'eligible' : 'ineligible';
+  }
+
   async function submit(): Promise<void> {
     const request = owner;
     const source = message;
     if (!request?.active || !source || (view?.status !== 'confirm' && view?.status !== 'unknown')) return;
     show('submitting');
-    const current = await journey.readAuthorisedCurrent(context, request.signal);
+    const eligibility = await (verifySource ?? verifyCurrentSource)(source, request.signal);
     if (!request.active) return;
-    if (current.kind === 'unknown') {
+    if (eligibility === 'unknown') {
       show(key ? 'unknown' : 'confirm');
       return;
     }
-    if (current.kind === 'session-unavailable') {
+    if (eligibility === 'access-lost') {
       loseAccess();
       return;
     }
-    if (current.kind !== 'current' || current.caseId !== source.caseId) {
+    if (eligibility !== 'eligible') {
+      if (verifySource) {
+        key = undefined;
+        message = undefined;
+        show('unavailable');
+        return;
+      }
       clear();
       return;
     }
@@ -105,9 +120,9 @@ export function createOwnMessageDeletion(
     if (result.kind === 'data' && (result.status === 200 || result.status === 201)) {
       key = undefined;
       show('received', result.data.submittedAt);
-    } else if (result.kind === 'http' && (result.status === 401 || result.status === 403)) {
+    } else if (result.kind === 'http' && (result.status === 401 || (result.status === 403 && !verifySource))) {
       loseAccess();
-    } else if (result.kind === 'http' && [404, 409, 422].includes(result.status)) {
+    } else if (result.kind === 'http' && [403, 404, 409, 422].includes(result.status)) {
       key = undefined;
       show('unavailable');
     } else show('unknown');
