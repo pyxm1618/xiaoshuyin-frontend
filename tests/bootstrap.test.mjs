@@ -31,7 +31,7 @@ import {
   verifyTransportMetadataEquivalence,
   verifyTypeFixturePreservation,
 } from '../scripts/governance-policy.mjs';
-import { REPOSITORY, resolveGovernanceBase, validateGovernance } from '../scripts/governance.mjs';
+import { discoverApplicationTests, REPOSITORY, resolveGovernanceBase, validateGovernance } from '../scripts/governance.mjs';
 import { verifyApplicationTests } from '../scripts/verify-all.mjs';
 
 const digest = (bytes) => createHash('sha256').update(bytes).digest('hex');
@@ -2114,6 +2114,44 @@ test('application verification is not applicable only on the empty bootstrap', (
   assert.equal(verifyApplicationTests(root, () => assert.fail('unexpected application command')), false);
   writeFileSync(join(root, 'project.config.json'), '{}');
   assert.throws(() => verifyApplicationTests(root), /Applicable application tests missing/);
+});
+
+test('application discovery admits only an exact raw-to-normalized task receipt correction', (t) => {
+  const f = fixture(t);
+  f.delivery();
+  const audit = `${folder}/audit1.json`;
+  const tasks = `${folder}/tasks.md`;
+  const approved = JSON.parse(f.read(audit));
+  const raw = digest(f.read(tasks));
+  assert.notEqual(raw, approved.artifacts['tasks.md']);
+  f.json(audit, {...approved, artifacts: {...approved.artifacts, 'tasks.md': '0'.repeat(64)}});
+  const unrelatedError = f.commit();
+  f.json(audit, {...approved, artifacts: {...approved.artifacts, 'tasks.md': raw}});
+  const base = f.commit();
+  assert.throws(() => discoverApplicationTests(f.root), /Audit 1 planning artifact mismatch/);
+  f.json(audit, approved);
+  f.commit();
+  assert.throws(() => discoverApplicationTests(f.root, unrelatedError), /Audit 1 planning artifact mismatch/);
+  assert.deepEqual(discoverApplicationTests(f.root, base), [testPath]);
+  assert.deepEqual(discoverApplicationTests(f.root), [testPath]);
+
+  for (const [path, content] of [
+    [audit, JSON.stringify({...approved, evidence: 'replaced'})],
+    [audit, JSON.stringify({...approved, decision: 'REJECT'})],
+    [audit, JSON.stringify({...approved, artifacts: {...approved.artifacts, 'tasks.md': '0'.repeat(64)}})],
+    [tasks, f.read(tasks).toString().replace('[x]', '[ ]')],
+    [`${folder}/plan.md`, f.read(`${folder}/plan.md`) + '\n'],
+    [ownership, f.read(ownership) + '\n'],
+    [applicationPath, 'export const unrelated = 1;'],
+    [testPath, f.read(testPath) + '\n'],
+  ]) {
+    const original = f.read(path);
+    f.write(path, content);
+    f.commit();
+    assert.throws(() => discoverApplicationTests(f.root, base), /Audit 1/, path);
+    f.write(path, original);
+    f.commit();
+  }
 });
 
 test('application verification rejects unapproved areas and test entry or tool drift', (t) => {

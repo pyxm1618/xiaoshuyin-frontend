@@ -12,6 +12,7 @@ import {
   extractTransportContractMetadata,
   matchesEvidenceMediaFormat,
   pathClass,
+  planDigest,
   planningFiles,
   renderLegacyContractStatuses,
   receiptFixtureBaseline,
@@ -259,6 +260,26 @@ function validateTaskGroups(folder, rows, { localGaps, records, allowed, forbidd
   return groups;
 }
 
+// A raw tasks hash can strand a reviewed plan after completion markers have changed.
+// Derive the only permissible correction from the base. Never import new review evidence.
+function testAdmissionReader(root, revision, owner, changes) {
+  const readBase = (file) => committedFile(root, revision, file).toString('utf8');
+  const audit = `specs/${owner}/audit1.json`;
+  if (!changes.includes(audit) || !changes.every((file) =>
+    file === audit || file === 'scripts/governance.mjs' || file === 'tests/bootstrap.test.mjs')) return readBase;
+
+  const original = readBase(audit);
+  const tasks = readBase(`specs/${owner}/tasks.md`);
+  const raw = sha256(tasks);
+  const normalized = planDigest('tasks.md', tasks);
+  if (raw === normalized || JSON.parse(original).artifacts?.['tasks.md'] !== raw ||
+    original.split(raw).length !== 2) return readBase;
+
+  const expected = original.replace(raw, normalized);
+  if (!exactCheckoutFile(root, 'HEAD', audit).equals(Buffer.from(expected))) return readBase;
+  return (file) => file === audit ? expected : readBase(file);
+}
+
 // Application suites use the same path resolution and frozen admission as delivery.
 export function discoverApplicationTests(root, base) {
   const available = [];
@@ -297,6 +318,7 @@ export function discoverApplicationTests(root, base) {
   const units = new Map(readJson(root, unitPath).units.map(({id, path}) => [id, path]));
   const features = validateSpecs(root, units);
   const revision = base ?? 'HEAD';
+  const changes = base ? git(root, 'diff', '--no-renames', '--name-only', '-z', base, 'HEAD').split('\0').filter(Boolean) : [];
   const ownership = JSON.parse(committedFile(root, revision, ownershipPath));
   const admitted = new Map();
   for (const path of available) {
@@ -306,7 +328,7 @@ export function discoverApplicationTests(root, base) {
     for (const owner of owners) {
       if (!admitted.has(owner)) {
         check(features.has(owner), `Unauthorized application test owner: ${owner}`);
-        const readAdmitted = (file) => committedFile(root, revision, file).toString('utf8');
+        const readAdmitted = testAdmissionReader(root, revision, owner, changes);
         validateAuditAdmission(root, owner, readAdmitted, undefined, readAdmitted);
         const plan = readAdmitted(`specs/${owner}/plan.md`);
         admitted.set(owner, {allowed: planPaths(plan, 'ALLOW'), forbidden: planPaths(plan, 'FORBID')});
