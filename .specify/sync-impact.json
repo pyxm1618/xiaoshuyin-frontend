@@ -2,25 +2,14 @@
   "repository": "pyxm1618/xiaoshuyin-frontend",
   "snapshots": {
     "contract": {
-      "previous": "9cd65106f125e95b081b9b862bfda322554d9b25",
-      "next": "7a0967f6960cd01b6522358e5c9c19f9fdabf41a",
+      "previous": "7a0967f6960cd01b6522358e5c9c19f9fdabf41a",
+      "next": "be89faf80bf9192be5ebb5335d7e7be19f2f5b8d",
       "files": [
         "packages/generated/openapi.json",
         "packages/generated/openapi.d.ts"
       ],
-      "rationale": "#438 仅扩展既有 GET /me 的明确首答选择视图，原普通身份、本人回执、#435 结案及 #440 接手合同继续继承；应用另行准入。",
-      "changedSpecArtifacts": [],
-      "maintenance": {
-        "feature": "001-fe-wechat-runtime-transport",
-        "rationale": "复用原两种 GET /me 请求约束，为显式选择视图增加第三种精确类型与解码。更新实际扩展所需的静态合同断言和实算计数。",
-        "files": {
-          "apps/miniprogram/transport/index.ts": "2fe2c5acb1878d959c678c39ae6138e8830c1f240e5590ed67ffa9fbae5df063",
-          "apps/miniprogram/transport/response-contract.ts": "9120f49b052d58b9f1c2181cd94ce5f4a64074cbe53d9247a7067017ba3da9c1",
-          "tests/fe-001/transport-contract.test.mjs": "8dead64d64149c89e1436ff532c307a311732b2b94f28849103e01ed97188d2a",
-          "tests/fe-001/contract.test.mjs": "9b97d88039c9f7cf6e8846daba104b4c96e5572a7951472b34372bb95557b620",
-          "tests/fe-001/contract.types.ts": "01ff9754850a648ba34d1a8edf2d79b8adf2edf6097a2400351fae26906993ff"
-        }
-      }
+      "rationale": "#442 仅影响 Scene 节点 GET 与 responses POST 及 01002、01003 答案类型。同步发布引用、专业发布来源、提交版本约束和不可用响应，刷新共享 Transport 索引。FE-004 T009–T011 另行分组准入，T012 的 01000 仍不可用。本次不开放答题或改变其他节点行为。",
+      "changedSpecArtifacts": []
     }
   }
 }
