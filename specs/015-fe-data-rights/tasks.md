@@ -11,4 +11,6 @@
 
 - [x] T108 从原本人回执准确读取该条范围核对接手状态及原时间，核对空接手、会话变化和读失败，保留真实 PENDING [REQ:U18] [VERIFY:test:tests/parent-data-rights/receipts.test.mjs]
 
+- [ ] T109 已绑定普通成年家长重登后从获准原案主动辨认本人已保存的 A2001 首答，明确选择并确认原单条申请。验同秒不可辨、跨页准确重读、原键、失权、清理和零读取写入。 [REQ:U18] [VERIFY:test:tests/case-history/history.test.mjs]
+
 本冻结范围的任务按各自实现候选及当前有效证据登记。
