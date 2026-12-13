@@ -49,3 +49,7 @@ FR-01→T009/AC-02/03；FR-02→T010/AC-02/03；FR-03→T011/AC-03；FR-04→T01
 [后端 Main](https://github.com/pyxm1618/xiaoshuyin/pull/442#issuecomment-7670548536) be89faf80bf9192be5ebb5335d7e7be19f2f5b8d 与前端 [#100 Main 六项检查](https://github.com/pyxm1618/xiaoshuyin-frontend/actions/runs/49099160620) 已通过。[隔离装配 12/12](https://github.com/pyxm1618/xiaoshuyin/pull/442#issuecomment-7670048230) 仅证明后端合成条件可行，不证明当前租约、前端联调或正式发布。#89 的 FR、跨包归属和验收义务继续有效。
 
 原 T009/010 与 T012 共指 assessment-answer.test.mjs，其中 273–326 行有 01004 披露及拒绝证据，故留给 G6。两题改在既有 assessment.test.mjs 增测，T011 沿用原 recovery 测试。reader.ts:155、prompt.ts:63、command.ts:49–50、101、126 可通过准确节点分支隔离；允许普通组改所在文件不等于允许改条件语义。实施 Audit 2 必核实际差额及旧测试输入，无法分离时停止。未增加路径或操作，未勾选实施任务。
+
+### T013 断点与差额
+
+前端 0cc46fed 的睡眠未知分段实测已收到指向 A1001 的 recovery，但未获可达投影。Slice 12 原责任方核定后端 6939a350 同缺口，[#451](https://github.com/pyxm1618/xiaoshuyin/pull/451) b7b2719f 为修正候选，尚不作为正式发布。样例 a1001.impact.sleep / SLEEP / UNKNOWN。另 prompt.ts:214、command.ts 的旧补答判断混用暂停码，assessment-answer.test.mjs:216 及 assessment-recovery.test.mjs:175 需按真实恢复结构验证正反例。只改后端不能解除前端误拒。混合测试不能跨组写入，故只调整其归属和 T012 未来验证引用，不变更 01004、生成件或操作。既有 G4 和 X01–X03 分段证据保留，不计完整旅程通过。
