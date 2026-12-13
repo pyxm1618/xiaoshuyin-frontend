@@ -1,42 +1,16 @@
 {
   "repository": "pyxm1618/xiaoshuyin-frontend",
   "feature": "004-fe-assessment-triage",
-  "base": "7744d5c9ad2f1fe311ae796ce7c47ca7a612f538",
-  "binding": "8e4385c4f9ae7d33830bd743857ce13c72057cc6ea93a8d715791bf60cf7f9fb",
+  "base": "3dcb9465a25336fe1c68c15459d787003186eb74",
+  "binding": "eb70489cff519d0d0f426622bf0fda8857ebe11f3384b1021e26fbcd4318ed56",
   "tasks": {
-    "T009": {
-      "taskDigest": "3efaa486f1f3ec782c4606521b03265d70636cb3688d2766d01597f42a80a9cd",
+    "T013": {
+      "taskDigest": "d377259f1171242f79d41b013b11c5388badba7a9619e20326931903d974069d",
       "files": [
         "apps/miniprogram/pages/assessment-recovery/reader.ts",
         "apps/miniprogram/pages/assessment-response/command.ts",
-        "apps/miniprogram/pages/assessment-response/index.ts",
-        "apps/miniprogram/pages/assessment-response/index.wxml",
         "apps/miniprogram/pages/assessment-response/prompt.ts",
-        "tests/family-entry/assessment-fixtures.mjs",
-        "tests/family-entry/assessment.test.mjs"
-      ]
-    },
-    "T010": {
-      "taskDigest": "8473c479a380212078195acfba31321d2fb6971a8a027be5ab9fa09c6385677e",
-      "files": [
-        "apps/miniprogram/pages/assessment-recovery/reader.ts",
-        "apps/miniprogram/pages/assessment-response/command.ts",
-        "apps/miniprogram/pages/assessment-response/index.ts",
-        "apps/miniprogram/pages/assessment-response/index.wxml",
-        "apps/miniprogram/pages/assessment-response/prompt.ts",
-        "tests/family-entry/assessment-fixtures.mjs",
-        "tests/family-entry/assessment.test.mjs"
-      ]
-    },
-    "T011": {
-      "taskDigest": "1532c1cd7e30520d54d89bdd068d60935744a0f611c53116a934897875e636e5",
-      "files": [
-        "apps/miniprogram/pages/assessment-recovery/reader.ts",
-        "apps/miniprogram/pages/assessment-response/command.ts",
-        "apps/miniprogram/pages/assessment-response/index.ts",
-        "apps/miniprogram/pages/assessment-response/index.wxml",
-        "apps/miniprogram/pages/assessment-response/prompt.ts",
-        "tests/family-entry/assessment-fixtures.mjs",
+        "tests/family-entry/assessment-answer.test.mjs",
         "tests/family-entry/assessment-recovery.test.mjs"
       ]
     }

@@ -17,6 +17,10 @@ const recovery = {
   }],
   correctionTargetNodeCode: '01002',
 };
+const impactReason = 'DIRECT_IMPACT_MISSING_FAMILY';
+const deviceRecovery = { reasonCode: impactReason, correctionTargetNodeCode: 'A1001',
+  missingRequirements: [{ ...recovery.missingRequirements[1], reasonCode: impactReason }] };
+const deviceReachable = [{ ...assessmentScene.reachableNodes[0], reasonCode: impactReason }];
 const target = { ...assessmentNode.node, nodeCode: '01002', sourceNodeCode: '01002', status: 'COMPLETED' };
 const reachableNodes = [...assessmentScene.reachableNodes, {
   ...assessmentScene.reachableNodes[0], nodeCode: '01002', sourceNodeCode: '01002',
@@ -82,7 +86,8 @@ it('offers a retry after a transient node read failure', async () => {
 
 it('requires another tap if a fresh Scene changes the correction target', async () => {
   const { screen, views, calls, responses } = await assessmentScreen();
-  const updated = { ...scene, recovery: { ...recovery, correctionTargetNodeCode: 'A1001' } };
+  const updated = { ...scene, recovery: deviceRecovery, activeNodes: [], reachableNodes: deviceReachable,
+    nodes: [{ ...assessmentNode.node, status: 'COMPLETED' }] };
   responses[scenePath] = [200, updated];
   await screen.openAssessmentCorrection();
   expect(calls.at(-1)[0]).toBe(scenePath);
@@ -176,11 +181,10 @@ it('connects the registered page action without exposing the internal correction
 it('opens the published device-use form through the existing recovery action for an admitted completed A1001', async () => {
   const a1001Path = scenePath + '/nodes/A1001';
   const a1001 = { ...assessmentNode.node, status: 'COMPLETED', revision: 2 };
-  const deviceRecovery = { ...recovery, correctionTargetNodeCode: 'A1001' };
   const version = 'digital-use-a1001-product-facts-v1';
   const { journey, calls } = scenario({ ...assessmentResponses,
-    [scenePath]: [200, { ...assessmentScene, nodes: [a1001], currentNode: a1001, activeNodes: [], recovery: deviceRecovery }],
-    [a1001Path]: [200, { ...assessmentNode, node: a1001, activeNodes: [], recovery: deviceRecovery,
+    [scenePath]: [200, { ...assessmentScene, nodes: [a1001], currentNode: null, activeNodes: [], reachableNodes: deviceReachable, recovery: deviceRecovery }],
+    [a1001Path]: [200, { ...assessmentNode, node: a1001, activeNodes: [], reachableNodes: deviceReachable, recovery: deviceRecovery,
       content: { ...assessmentNode.content, contentVersion: version, availability: 'AVAILABLE',
         authorityKind: 'PRODUCT_FROZEN', body: '合成设备使用说明', missing: [], provenance: {
           authorityDocument: 'Docs/V1产品需求.md', authorityDocumentVersion: 'synthetic',

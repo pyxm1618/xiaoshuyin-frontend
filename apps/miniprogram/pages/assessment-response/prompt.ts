@@ -14,7 +14,7 @@ export type ChoicePrompt = PromptBasis & {
 };
 type Interview = NonNullable<NodeDetail['content']['interview']>;
 export type InterviewPrompt = PromptBasis & { kind: 'interview'; nodeCode: 'A2003'; interview: Interview };
-export type InitialFactsPrompt = PromptBasis & { kind: 'facts'; nodeCode: 'A1001'; recoveryCorrection?: true };
+export type InitialFactsPrompt = PromptBasis & { kind: 'facts'; nodeCode: 'A1001'; recoveryCorrection?: true; correction?: string; selectionRevision?: number };
 export type TimelinePrompt = PromptBasis & { kind: 'timeline'; nodeCode: 'A2007' };
 export type SummaryPrompt = PromptBasis & { kind: 'summary'; nodeCode: 'A2010'; timelineId: string };
 export type AssessmentPrompt = IntakePrompt | ChoicePrompt | InterviewPrompt | InitialFactsPrompt | TimelinePrompt | SummaryPrompt;
@@ -208,11 +208,29 @@ function projectSupplementalDisclosure(detail: NodeDetail): ChoicePrompt | undef
   };
 }
 
-export function projectInitialFacts(detail: NodeDetail, recoveryCorrection = false): InitialFactsPrompt | undefined {
+export function factsRecoveryMatches(view: Pick<Scene, 'reachableNodes' | 'recovery' | 'activeNodes'>): boolean {
+  const reason = 'DIRECT_IMPACT_MISSING_FAMILY';
+  const recovery = view.recovery;
+  const reachable = view.reachableNodes.filter(item => item.nodeCode === 'A1001');
+  if (recovery?.correctionTargetNodeCode !== 'A1001' || recovery.reasonCode !== reason
+    || !recovery.missingRequirements.length || view.activeNodes.some(item => item.nodeCode === 'A1001')
+    || reachable.length !== 1 || reachable[0]?.sourceNodeCode !== 'A1001' || reachable[0].reasonCode !== reason) return false;
+  return recovery.missingRequirements.every(item => {
+    if (item.nodeCode !== 'A1001' || item.reasonCode !== reason || item.missingState !== 'UNKNOWN') return false;
+    switch (item.evidenceFamily) {
+      case 'SLEEP': return item.evidenceCode === 'a1001.impact.sleep';
+      case 'STUDY_OR_NECESSARY_AFFAIRS': return item.evidenceCode === 'a1001.impact.study_or_necessary_affairs';
+      case 'REAL_WORLD_ACTIVITY_DISPLACEMENT': return item.evidenceCode === 'a1001.impact.real_world_activity_displacement';
+      case 'OTHER_APPROVED': return /^a1001[.]impact[.]other_approved[.](0|[1-9][0-9]*)$/.test(item.evidenceCode);
+      default: return false;
+    }
+  });
+}
+
+export function projectInitialFacts(detail: NodeDetail, correction?: string): InitialFactsPrompt | undefined {
   const { caseId, caseVersion, targetPersonId, node, scenePackageVersion, content } = detail;
-  const canOpen = recoveryCorrection
-    ? node.status === 'COMPLETED' && detail.recovery?.reasonCode === 'INTEGRATED_TRIAGE_INSUFFICIENT'
-      && detail.recovery.correctionTargetNodeCode === 'A1001'
+  const canOpen = correction
+    ? node.status === 'COMPLETED' && factsRecoveryMatches(detail)
     : (node.status === 'AVAILABLE' || node.status === 'IN_PROGRESS')
       && detail.activeNodes.some(active => active.nodeCode === 'A1001' && active.sourceNodeCode === 'A1001'
         && active.status === node.status && active.revision === node.revision);
@@ -223,7 +241,7 @@ export function projectInitialFacts(detail: NodeDetail, recoveryCorrection = fal
     || content.provenance.sectionHeading !== '原始需求正文镜像 / A1001'
     || !content.body?.trim() || content.missing.length) return undefined;
   return { kind: 'facts', nodeCode: 'A1001', caseId, caseVersion, targetPersonId, scenePackageVersion,
-    nodeRevision: node.revision, ...(recoveryCorrection ? { recoveryCorrection: true } : {}) };
+    nodeRevision: node.revision, ...(correction ? { recoveryCorrection: true, correction, selectionRevision: detail.targetSelectionRevision } : {}) };
 }
 
 // Labels follow the published A1001 product text and wire values follow the public A1001Response schema.
