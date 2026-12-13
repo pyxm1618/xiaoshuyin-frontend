@@ -199,3 +199,103 @@ it('opens the published device-use form through the existing recovery action for
     prompt: { kind: 'facts', recoveryCorrection: true, nodeRevision: 2 } });
   expect(calls.at(-1).slice(0, 2)).toEqual([a1001Path, 'GET']);
 });
+
+import { readFileSync } from 'node:fs';
+import { intakeFixture } from './assessment-fixtures.mjs';
+import { answerAssessment } from '../../apps/miniprogram/pages/assessment-response/command';
+import { createRequestOwner } from '../../apps/miniprogram/transport/lifecycle';
+
+const authority = readFileSync('Docs/V1产品需求.md', 'utf8');
+const locator = { caseId, version: assessmentScene.caseVersion };
+const key = 'a'.repeat(32);
+
+async function correctionFixture(code) {
+  const held = { ...recovery, correctionTargetNodeCode: code, missingRequirements: [{
+    ...recovery.missingRequirements[0], nodeCode: code,
+    ...(code === '01003' ? { evidenceCode: '01003.family_relationship', evidenceFamily: 'FAMILY_RELATIONSHIP' } : {}),
+  }] };
+  const fixture = intakeFixture(authority, code, held);
+  const { transport, journey, calls } = scenario(fixture.responses);
+  const first = await journey.readAuthorisedAssessment(context, locator);
+  expect(first.kind).toBe('assessment-recovery');
+  expect(calls.at(-1)[0]).toBe(scenePath);
+  const opened = await journey.readAuthorisedAssessment(context, locator, undefined, first.correction);
+  expect(opened.prompt).toMatchObject({ kind: 'intake', nodeCode: code, correction: first.correction });
+  const writes = [];
+  const client = { request(route, method, options) {
+    if (method === 'post') {
+      writes.push(options);
+      fixture.commit(code === '01002' ? '01003' : 'A2003');
+    }
+    return transport.request(route, method, options);
+  } };
+  const submit = () => answerAssessment(client, context, opened.prompt, { answers: ['B'] }, key, createRequestOwner().signal);
+  return { ...fixture, submit, writes, calls, journey, first, held };
+}
+
+it.each(['01002', '01003'])('requires an explicit recovery open for %s and rechecks before one write', async code => {
+  const f = await correctionFixture(code);
+  expect(f.writes).toHaveLength(0);
+  expect((await f.submit()).kind).toBe('recorded');
+  expect(f.writes[0].header['Idempotency-Key']).toBe(key);
+  expect(f.writes[0].body.response).toEqual(code === '01002' ? { state: 'KNOWN', selections: ['B'] }
+    : { state: 'KNOWN', selection: 'B' });
+  expect((await f.submit()).kind).not.toBe('recorded');
+  expect(f.writes).toHaveLength(1);
+});
+
+it.each(['reason', 'target', 'reachability', 'revision', 'missing', 'revoked'])(
+  'rejects a changed correction %s without posting', async change => {
+    const f = await correctionFixture('01003');
+    if (change === 'reason') f.held.reasonCode = 'OTHER';
+    if (change === 'target') f.held.correctionTargetNodeCode = '01002';
+    if (change === 'reachability') f.scene.reachableNodes = [];
+    if (change === 'revision') f.scene.currentNode.revision++;
+    if (change === 'missing') f.held.missingRequirements[0].missingState = 'DECLINED';
+    if (change === 'revoked') f.responses[f.url] = [403, { code: 'CASE_FORBIDDEN', message: 'fixture' }];
+    expect((await f.submit()).kind).not.toBe('recorded');
+    expect(f.writes).toHaveLength(0);
+  });
+
+it('keeps 01000 unavailable without a response or substitute form', async () => {
+  const node = { ...target, nodeCode: '01000', sourceNodeCode: '01000', status: 'AVAILABLE' };
+  const shared = { activeNodes: [node], reachableNodes: [{ ...reachableNodes[0], nodeCode: '01000', sourceNodeCode: '01000' }] };
+  const { journey, calls } = scenario({ ...assessmentResponses,
+    [scenePath]: [200, { ...assessmentScene, ...shared, currentNode: node, nodes: [node] }],
+    [scenePath + '/nodes/01000']: [200, { ...assessmentNode, ...shared, node, content: {
+      ...assessmentNode.content, nodeCode: '01000', missing: [{ contentKind: 'PROFESSIONAL_APPROVED_CONTENT',
+        authorityRef: 'fixture', reason: 'UNAVAILABLE' }],
+    } }],
+  });
+  expect(await journey.readAuthorisedAssessment(context, locator)).toEqual({
+    kind: 'assessment', body: null, stopMessage: '当前没有已批准并可用的补充测评内容。',
+  });
+  expect(calls.every(([, method]) => method === 'GET')).toBe(true);
+});
+
+it.each(['UNKNOWN','NOT_COLLECTED','DECLINED','NOT_APPLICABLE'])(
+  'preserves %s through a hold and requires a fresh correction action after re-entry', async state => {
+    const f = intakeFixture(authority, '01002');
+    const { journey, transport } = scenario(f.responses);
+    const { prompt } = await journey.readAuthorisedAssessment(context, locator);
+    const pending = { ...recovery, missingRequirements: [{ ...recovery.missingRequirements[0], missingState: state }] };
+    let count = 0;
+    const client = { request(route, method, options) {
+      if (method === 'post') {
+        count++;
+        expect(options.body.response).toEqual({ state });
+        f.commit(null, 'IN_PROGRESS', pending);
+      }
+      return transport.request(route, method, options);
+    } };
+    expect(await answerAssessment(client, context, prompt, { answers: [state] }, key, createRequestOwner().signal))
+      .toEqual({ kind: 'incomplete' });
+    const next = scenario(f.responses);
+    const held = await next.journey.readAuthorisedAssessment(context, locator);
+    expect(held.kind).toBe('assessment-recovery');
+    expect(held.prompt).toBeUndefined();
+    const opened = await next.journey.readAuthorisedAssessment(context, locator, undefined, held.correction);
+    expect(opened.prompt.kind).toBe('intake');
+    expect(count).toBe(1);
+    expect(next.calls.every(([, method]) => method === 'GET')).toBe(true);
+  });

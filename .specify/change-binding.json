@@ -1,12 +1,15 @@
 {
   "repository": "pyxm1618/xiaoshuyin-frontend",
-  "feature": "015-fe-data-rights",
+  "feature": "004-fe-assessment-triage",
   "kind": "implementation",
   "files": {
-    "apps/miniprogram/pages/case-history/a2001-sources.ts": "b0167b33993f64257b421936401aeabbbb2e0d1d56a15a83aa84a90b783d9638",
-    "apps/miniprogram/pages/case-history/index.ts": "3bf8b2bc1ef217dedcdb5ddde6cad4e82a80f3452e62b4008dc9d2f97afb5c75",
-    "apps/miniprogram/pages/case-history/index.wxml": "8ae612bdb688793ee076bdd7209623698048027c2883bfa5fa9b6199561ad062",
-    "apps/miniprogram/pages/parent-data-rights/own-message-deletion.ts": "f22a4b089bf7d9a7895c76477406f9d0c42a36dae95eda690ab0eb977b05d9c0",
-    "tests/case-history/history.test.mjs": "801d3d37edb1975bac02c6a46ecec9d71ba9c6ef200f957f07d8c7365eb0b79e"
+    "apps/miniprogram/pages/assessment-recovery/reader.ts": "3507c5a575433e6e7ca2a27017f2968314cb840f0faee1daddad6cf1f291038e",
+    "apps/miniprogram/pages/assessment-response/command.ts": "ed0832e2f0b4ba72ce9b5eafaafb269d04bcb8994c3864b9687bc13ade5a5132",
+    "apps/miniprogram/pages/assessment-response/index.ts": "43acc9329446a3e16ec9dcbb225a107a382fbd90981814ccd2beaeceae8b8dbd",
+    "apps/miniprogram/pages/assessment-response/index.wxml": "881b4d98fb31590864dc8aeb57a5b78168e545bea1a26e65f11cf496d9d7788b",
+    "apps/miniprogram/pages/assessment-response/prompt.ts": "d9aac70ea0a7706548b7547dcc4ab4a3e935832af2caf8ad01f17b3cd2e5e5ee",
+    "tests/family-entry/assessment-fixtures.mjs": "f9ab4032945cd6a6a456eb1b71a9c6763ab10d7cfc289d5850be64e18c5905ae",
+    "tests/family-entry/assessment-recovery.test.mjs": "e322485de02115cfecdbfda44303a1ddef0e2af6878747a1d9aa414d13484293",
+    "tests/family-entry/assessment.test.mjs": "f2a8bc4e6f86d705f93e24500aa93351700aef0457287ec7f24d7d11a9f1c0c1"
   }
 }

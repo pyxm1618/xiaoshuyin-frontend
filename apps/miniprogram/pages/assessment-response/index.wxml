@@ -6,6 +6,17 @@
   <view wx:if="{{view.notice}}" role="status">{{view.notice}}</view>
   <button disabled="{{view.selected < 0}}" bindtap="submit">{{view.explicitIntent ? '确认这个选择' : '确认提交所选回答'}}</button>
 </block>
+<block wx:elif="{{view.kind === 'intake'}}">
+  <view wx:if="{{view.correcting}}">补充或更正这道题的回答</view>
+  <view>{{view.question}}</view>
+  <view>{{view.multi ? '请选择一至两项' : '请选择一项'}}</view>
+  <block wx:for="{{view.options}}" wx:key="value">
+    <view wx:if="{{index === 6}}">如果暂时无法回答，可单独选择以下一项</view>
+    <button data-index="{{index}}" bindtap="toggleIntake">{{item.selected ? '已选：' : ''}}{{item.label}}</button>
+  </block>
+  <view wx:if="{{view.notice}}" role="status">{{view.notice}}</view>
+  <button disabled="{{!view.canSubmit}}" bindtap="submit">确认提交回答</button>
+</block>
 <block wx:elif="{{view.kind === 'interview' || view.kind === 'facts'}}">
   <block wx:if="{{view.kind === 'facts'}}">
     <view wx:if="{{view.recoveryCorrection}}">补充孩子的数字设备使用情况。</view>
@@ -71,6 +82,8 @@
   <view wx:elif="{{view.kind === 'recorded' && view.returnsHome}}">已记录你的选择。</view>
   <view wx:elif="{{view.kind === 'recorded'}}">已记录你的回答。</view>
   <view wx:elif="{{view.kind === 'timeline-required'}}">请先更新你的时间线，再生成方案总结。</view>
+  <view wx:elif="{{view.kind === 'incomplete'}}">还需要补充信息，请查看当前进展。</view>
+  <view wx:elif="{{view.kind === 'conflict'}}">目前的信息无法确认下一步，请查看当前进展。</view>
   <view wx:elif="{{view.kind === 'changed'}}">评估已经变化，请重新查看。</view>
   <view wx:elif="{{view.kind === 'denied'}}">当前无法提交这次回答。</view>
   <view wx:else>暂时无法核实这次回答是否已记录。</view>
