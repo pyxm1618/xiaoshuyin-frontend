@@ -1,7 +1,7 @@
 import type { operations } from '../../../../packages/generated/openapi';
 import type { TargetCode, TargetStage } from './target-step';
 
-type Node = operations['getDigitalUseSceneNode']['responses'][200]['content']['application/json'];
+type Node = Extract<operations['getDigitalUseSceneNode']['responses'][200]['content']['application/json'], { caseId: string }>;
 type Target = Node['targets'][number];
 export type Feasibility = NonNullable<Target['feasibility']>;
 export type Progress = NonNullable<Target['progress']>;

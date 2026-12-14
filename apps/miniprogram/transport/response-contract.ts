@@ -17,6 +17,7 @@ export interface ResponseSchema {
   readonly minLength?: number;
   readonly maxLength?: number;
   readonly minimum?: number;
+  readonly exclusiveMinimum?: number;
   readonly maximum?: number;
   readonly items?: number;
   readonly contains?: number;
@@ -31,6 +32,7 @@ export interface ResponseSchema {
 }
 
 type ParsedResponse =
+  | { kind: 'progress'; status: 200; data: unknown; error: undefined }
   | { kind: 'data'; status: number; data: unknown; error: undefined; caseEtag?: string }
   | { kind: 'http'; status: number; data: undefined; error: unknown }
   | { kind: 'invalid' };
@@ -146,7 +148,7 @@ function matchesSchema(value: unknown, schemaIndex: number | undefined): boolean
   if (schema.allOf && !schema.allOf.every((branch) => matchesSchema(value, branch))) return false;
   if (schema.oneOf && schema.oneOf.filter((branch) => matchesSchema(value, branch)).length !== 1) return false;
   if (typeof value === 'string') return matchesString(value, schema);
-  if (typeof value === 'number') return Number.isFinite(value) && value >= (schema.minimum ?? -Infinity) && value <= (schema.maximum ?? Infinity);
+  if (typeof value === 'number') return Number.isFinite(value) && value > (schema.exclusiveMinimum ?? -Infinity) && value >= (schema.minimum ?? -Infinity) && value <= (schema.maximum ?? Infinity);
   if (Array.isArray(value)) return matchesArray(value, schema);
   if (isObject(value)) return matchesObject(value, schema);
   return true;
@@ -203,6 +205,20 @@ export function decodeResponse(
     if (!directives.includes('private') || !directives.includes('no-store') || directives.includes('public')
       || single('content-disposition') !== 'attachment; filename="confirmed-return.json"') return { kind: 'invalid' };
   }
+  if (path === '/api/v1/cases/{id}/scene/nodes/{nodeCode}' && method === 'get' && status === 200) {
+    if (!isObject(payload)) return { kind: 'invalid' };
+    const [resource, query] = (requestUrl ?? '').split('?');
+    if (hasOwn(payload, 'contractVersionId')) {
+      const fields = query?.split('&');
+      const cache = Object.entries(headers ?? {}).filter(([name]) => name.toLowerCase() === 'cache-control');
+      if (!resource?.endsWith('/scene/nodes/A4011') || fields?.length !== 3
+        || !fields.includes('view=OWN_EXECUTION_FEEDBACK')
+        || !fields.includes(`contractVersionId=${payload.contractVersionId}`)
+        || !fields.includes(`contractVersion=${payload.contractVersion}`)
+        || cache.length !== 1 || typeof cache[0]?.[1] !== 'string'
+        || !/^private,\s*no-store$/i.test(cache[0][1].trim())) return { kind: 'invalid' };
+    } else if (query) return { kind: 'invalid' };
+  }
   let caseEtag: string | undefined;
   let exposesCaseEtag = false;
   if (path === '/api/v1/cases/{id}/reviews' && method === 'get' && status === 200 && requestUrl) {
@@ -241,6 +257,7 @@ export function decodeResponse(
   if (path === ownDataRequestPath && method === 'get' && status === 200) {
     const claimRequested = /[?&]view=SCOPE_REVIEW_CLAIM(?:&|$)/.test(requestUrl ?? '');
     if (!isObject(payload) || hasOwn(payload, 'scopeReviewClaim') !== claimRequested) return { kind: 'invalid' };
+    if (hasOwn(payload, 'verifiedAt')) return { kind: 'progress', status, data: payload, error: undefined };
   }
   return status >= 200 && status < 300
     ? { kind: 'data', status, data: payload, error: undefined, ...(caseEtag === undefined ? {} : { caseEtag }) }

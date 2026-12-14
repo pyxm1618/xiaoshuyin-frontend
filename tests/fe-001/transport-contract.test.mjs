@@ -57,7 +57,7 @@ test('every declared response preserves the full reachable OpenAPI schema and re
     }
   }
   expect({ operationCount, jsonCount, contentlessCount }).toEqual({
-    operationCount: 90, jsonCount: 528, contentlessCount: 1,
+    operationCount: 91, jsonCount: 535, contentlessCount: 1,
   });
 });
 
@@ -550,5 +550,40 @@ test('pairs the submitted data request with its own receipt on creation and repl
         else expect(result).toEqual({ kind: 'invalid' });
       }
     }
+  }
+});
+
+test('A4011 private feedback requires its exact node, view, version and private response', () => {
+  const path = '/api/v1/cases/{id}/scene/nodes/{nodeCode}';
+  const id = '12345678-1234-4567-8123-123456789abc';
+  const headers = { 'Content-Type': 'application/json', 'Cache-Control': 'private, no-store' };
+  const base = '/api/v1/cases/' + id + '/scene/nodes/A4011';
+  const url = base + '?view=OWN_EXECUTION_FEEDBACK&contractVersionId=' + id + '&contractVersion=1';
+  const body = { contractVersionId: id, contractVersion: 1, items: [] };
+  expect(decodeResponse(path, 'get', 200, body, headers, url)).toMatchObject({ kind: 'data', data: body });
+  for (const wrong of [base, url.replace('A4011', 'A4012'), url + '&contractVersion=1',
+    url.replace('OWN_EXECUTION_FEEDBACK', 'OTHER'), url.replace('Id=1', 'Id=2'), url.replace('Version=1', 'Version=2')]) {
+    expect(decodeResponse(path, 'get', 200, body, headers, wrong)).toEqual({ kind: 'invalid' });
+  }
+  expect(decodeResponse(path, 'get', 200, body, { 'Content-Type': 'application/json' }, url)).toEqual({ kind: 'invalid' });
+  expect(decodeResponse(path, 'get', 200, { ...body, contractVersion: 0 }, headers,
+    url.replace('Version=1', 'Version=0'))).toEqual({ kind: 'invalid' });
+});
+
+test('verified deletion progress stays separate from pending receipts and claim projection', () => {
+  const path = '/api/v1/data-requests/{id}';
+  const headers = { 'Content-Type': 'application/json' };
+  const time = '2026-12-14T00:00:00.000000Z';
+  const body = { id: '12345678-1234-4567-8123-123456789abc', type: 'DELETE', scopeKind: 'OWN_DIALOGUE_MESSAGE',
+    submittedAt: time, verifiedAt: time, onlineDueAt: '2026-12-15T00:00:00.000000Z', pendingCategories: ['SOURCE'] };
+  const url = '/api/v1/data-requests/' + body.id;
+  const selected = url + '?view=SCOPE_REVIEW_CLAIM';
+  for (const status of ['IN_PROGRESS', 'PARTIAL', 'FAILED']) {
+    const progress = { ...body, status };
+    const claimed = { ...progress, scopeReviewClaim: { claimedAt: time } };
+    expect(decodeResponse(path, 'get', 200, progress, headers, url)).toMatchObject({ kind: 'progress', data: progress });
+    expect(decodeResponse(path, 'get', 200, claimed, headers, selected)).toMatchObject({ kind: 'progress', data: claimed });
+    expect(decodeResponse(path, 'get', 200, claimed, headers, url)).toEqual({ kind: 'invalid' });
+    expect(decodeResponse(path, 'get', 200, progress, headers, selected)).toEqual({ kind: 'invalid' });
   }
 });

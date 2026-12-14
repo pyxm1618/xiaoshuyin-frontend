@@ -9,7 +9,7 @@ import type { PhoneContractContext } from '../phone-contract/reader';
 export type FamilyReviewContext = PhoneContractContext & { familyReviewRead?: true };
 export type ReviewPath = 'A5001' | 'A5002';
 
-type NodeView = operations['getDigitalUseSceneNode']['responses'][200]['content']['application/json'];
+type NodeView = Extract<operations['getDigitalUseSceneNode']['responses'][200]['content']['application/json'], { caseId: string }>;
 type Artifact = NodeView['artifacts'][number];
 type TargetCode = NodeView['targets'][number]['targetCode'];
 export type AllianceReviewTarget = { id: string; code: TargetCode; label: string; revision: number; selectionRevision: number };

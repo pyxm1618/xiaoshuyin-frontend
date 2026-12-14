@@ -5,7 +5,7 @@ import { sameAllianceRecord } from './alliance-report';
 import type { AllianceReport, Feasibility, Progress } from './alliance-report';
 import { createJourney } from '../family-entry/journey';
 
-type NodeRead = operations['getDigitalUseSceneNode']['responses'][200]['content']['application/json'];
+type NodeRead = Extract<operations['getDigitalUseSceneNode']['responses'][200]['content']['application/json'], { caseId: string }>;
 type Target = NodeRead['targets'][number];
 export type TargetCode = Target['targetCode'];
 export type TargetStage = 'define' | 'feasibility' | 'feedback' | 'help';

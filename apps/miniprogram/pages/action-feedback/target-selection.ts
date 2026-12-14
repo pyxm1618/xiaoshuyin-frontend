@@ -3,7 +3,7 @@ import type { Transport, TransportSignal } from '../../transport/index';
 import { createJourney } from '../family-entry/journey';
 import type { AuthorisedReadContext, CaseLocator } from '../family-entry/journey';
 
-type Detail = operations['getDigitalUseSceneNode']['responses'][200]['content']['application/json'];
+type Detail = Extract<operations['getDigitalUseSceneNode']['responses'][200]['content']['application/json'], { caseId: string }>;
 type Catalog = NonNullable<Detail['targetCatalog']>;
 type CatalogView = {
   kind: 'catalog'; editable: boolean; mandatoryCount: number; missingEvidence: boolean; minimum: number; maximum: number; question: string; targets: Catalog['targets'];
