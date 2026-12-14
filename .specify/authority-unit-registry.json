@@ -47,6 +47,12 @@
       "owner": "imported"
     },
     {
+      "id": "FE-VISUAL",
+      "path": "Docs/frontend/design-system/V1视觉设计规范.md",
+      "owner": "imported",
+      "decision": "Owner 已于 2026-12-14 合并 pyxm1618/xiaoshuyin#467，Step 4 视觉规范在上游 main 22c7de5172c33d48890498392d98990c24c7ca87 生效，blob 4a647ca300212864aa415dc8763e19ad674eac8a。仅登记公开规范与原稿摘要，原图不公开。原有实现不追溯批准，须独立同步并完成下游准入。"
+    },
+    {
       "id": "FE-ENGINEERING",
       "path": "Docs/frontend/engineering/V1前端工程技术设计.md",
       "owner": "frontend"

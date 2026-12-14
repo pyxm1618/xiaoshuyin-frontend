@@ -1,0 +1,21 @@
+{
+  "feature": "018-fe-visual-admission",
+  "role": "Plan AI 2",
+  "decision": "PASS",
+  "checkedAt": "2026-12-14T04:11:03.277300+00:00",
+  "frontendBase": "b16b433e515932c8f436acdaffb68df4f63d702c",
+  "contractSource": "1452b58e90637b99453c8f645983d760c0eb93e5",
+  "evidence": "Codex /root/visual_plan2 独立核对冻结规格及四份配套工件。原 152 个文件摘要逐项匹配交接表，精确授权和登记含两项证据共 154 项。82 个操作存在于合同。494 张定稿及验收索引 v2 的 231 个不同路径均匹配私有原件。仅批准规划，交付和真实验收另证。",
+  "artifacts": {
+    "spec.md": "cac198761fec9848c39f05f9237ad2bda268fcf924b16494094f3abc86899280",
+    "plan.md": "6b6997bb68a1407adcd1832e34ce8ab44bd9e0328ff147233cab496bd48a0d6b",
+    "checklist.md": "db437fdc126687fa34de5b6a8dd091a710ea22e03dff31675e46582f993ba292",
+    "tasks.md": "561d4eb136a557d5101e6146e31b15effab5c44e09478c6bca92ac208b6c44b6",
+    "analyze.md": "c943d8e301600dcb2f5bc549c705c8befaa7b21fa500c7780f56b2f80f42177c"
+  },
+  "semanticAssessment": {
+    "businessSemantics": "CHANGED",
+    "rationale": "首页按回执读取、面板返回和联盟表单保留影响可见状态与提交输入。",
+    "evidence": "核对 FR-02 至 FR-04 与三份回归测试的唯一行动、跨主体清除、核对不提交和时区清空断言。登记不代替体验和设备验收。"
+  }
+}

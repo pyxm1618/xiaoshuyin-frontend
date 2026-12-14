@@ -1,7 +1,21 @@
 {
   "sourceRepository": "pyxm1618/xiaoshuyin",
-  "sourceCommit": "0936da22c0b6a08b42bef76d7ac9b20ae168c1b3",
+  "sourceCommit": "22c7de5172c33d48890498392d98990c24c7ca87",
   "files": [
+    {
+      "sourcePath": "Docs/总产品需求.md",
+      "sourceBlob": "97c69bb8d9c7c42070f5763fe81a3ab1ae2ecf29",
+      "destinationPath": "Docs/总产品需求.md",
+      "sha256": "341d45fee7e4d3afe600e217c96c0e9ef64c7beff0d4e180e3e46f899361a072",
+      "classification": "upstream-authority"
+    },
+    {
+      "sourcePath": "Docs/总体技术架构.md",
+      "sourceBlob": "f2e1589e3f87d1970f5ce342887fc7d3bf95dee4",
+      "destinationPath": "Docs/总体技术架构.md",
+      "sha256": "de4e23eb22b125658bdccf7d9fc9728c4c122e0918ec314688789940aa49adcf",
+      "classification": "upstream-authority"
+    },
     {
       "sourcePath": "Docs/V1产品需求.md",
       "sourceBlob": "139cbe39153fcc5303b46a9d0f2b77e37a547030",
@@ -52,18 +66,11 @@
       "classification": "frontend-experience"
     },
     {
-      "sourcePath": "Docs/总产品需求.md",
-      "sourceBlob": "97c69bb8d9c7c42070f5763fe81a3ab1ae2ecf29",
-      "destinationPath": "Docs/总产品需求.md",
-      "sha256": "341d45fee7e4d3afe600e217c96c0e9ef64c7beff0d4e180e3e46f899361a072",
-      "classification": "upstream-authority"
-    },
-    {
-      "sourcePath": "Docs/总体技术架构.md",
-      "sourceBlob": "f2e1589e3f87d1970f5ce342887fc7d3bf95dee4",
-      "destinationPath": "Docs/总体技术架构.md",
-      "sha256": "de4e23eb22b125658bdccf7d9fc9728c4c122e0918ec314688789940aa49adcf",
-      "classification": "upstream-authority"
+      "sourcePath": "Docs/frontend/design-system/V1视觉设计规范.md",
+      "sourceBlob": "4a647ca300212864aa415dc8763e19ad674eac8a",
+      "destinationPath": "Docs/frontend/design-system/V1视觉设计规范.md",
+      "sha256": "6e331b240f97076fef733691cee6bbda80a5d0f1d9b0406b6d9ee35a32c607fc",
+      "classification": "frontend-experience"
     }
   ]
 }
