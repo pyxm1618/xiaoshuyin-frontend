@@ -371,9 +371,9 @@ const nodeAliases = new Map([
 
 export function validateNodeAliasSync(previous, current, paths, readPair) {
   check(previous.sourceCommit === '1452b58e90637b99453c8f645983d760c0eb93e5' &&
-    current.sourceCommit === '795daa86164f0148d38e8f29914988c601883216' &&
-    current.files.find(f => f.sourcePath === 'packages/generated/openapi.json')?.sourceBlob === '086eb12ef42eff47627bbad9b98be7535caf68a9' &&
-    current.files.find(f => f.sourcePath === 'packages/generated/openapi.d.ts')?.sourceBlob === '42d3109ab7e2a07c303ae0e5f15016aa93af8105' &&
+    current.sourceCommit === '1c0c1573551ccb2b2bf59d42adb0a09df375d417' &&
+    current.files.find(f => f.sourcePath === 'packages/generated/openapi.json')?.sourceBlob === 'f3a1769a1a929c608ce81abf7578bb94e900e50a' &&
+    current.files.find(f => f.sourcePath === 'packages/generated/openapi.d.ts')?.sourceBlob === 'b0e184f192cee36c0f1e79b6135d8fae46cfbab6' &&
     sameSet(paths, [...nodeAliases.keys()]), 'Expected exact #458 node alias migration');
   for (const [path, name] of nodeAliases) {
     const [before, after] = readPair(path);
