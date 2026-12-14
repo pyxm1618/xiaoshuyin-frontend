@@ -4,7 +4,7 @@
 **Kind**: BUSINESS
 **Business Semantics**: CHANGED
 **Phase**: Phase 5：长期资料、安全运营与权利
-**状态**：FR-01 本人只读沿用原冻结。本批只新增本人有效 DATA_RIGHTS 个案分派内的 T005 接手登记。
+**状态**：FR-01 本人只读沿用原冻结。沿用本人有效 DATA_RIGHTS 个案分派内的 T005 接手登记，本批只新增 T006 本人已接手申请的范围核实。
 
 ## Scope
 
