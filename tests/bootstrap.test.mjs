@@ -3493,10 +3493,10 @@ expect(operation.security).toEqual([{ bearerAuth: [] }]);`;
 test('#458 binds only eight ordinary node aliases to the exact generated contract', () => {
   const previous = { sourceCommit: '1452b58e90637b99453c8f645983d760c0eb93e5' };
   const current = {
-    sourceCommit: '795daa86164f0148d38e8f29914988c601883216',
+    sourceCommit: '1c0c1573551ccb2b2bf59d42adb0a09df375d417',
     files: [
-      { sourcePath: 'packages/generated/openapi.json', sourceBlob: '086eb12ef42eff47627bbad9b98be7535caf68a9' },
-      { sourcePath: 'packages/generated/openapi.d.ts', sourceBlob: '42d3109ab7e2a07c303ae0e5f15016aa93af8105' },
+      { sourcePath: 'packages/generated/openapi.json', sourceBlob: 'f3a1769a1a929c608ce81abf7578bb94e900e50a' },
+      { sourcePath: 'packages/generated/openapi.d.ts', sourceBlob: 'b0e184f192cee36c0f1e79b6135d8fae46cfbab6' },
     ],
   };
   const pairs = new Map();
@@ -3520,7 +3520,12 @@ test('#458 binds only eight ordinary node aliases to the exact generated contrac
   for (const invalid of [paths.slice(1), [...paths, 'extra.ts'], [...paths.slice(1), paths[1]]]) {
     assert.throws(() => validateNodeAliasSync(previous, current, invalid, read), /exact #458/);
   }
-  for (const invalid of [{ ...current, sourceCommit: previous.sourceCommit }, { ...current, files: current.files.slice(1) }]) {
+  for (const invalid of [
+    { ...current, sourceCommit: previous.sourceCommit },
+    { ...current, sourceCommit: '795daa86164f0148d38e8f29914988c601883216' },
+    { ...current, files: current.files.slice(1) },
+    ...current.files.map(file => ({ ...current, files: current.files.map(f => f === file ? { ...f, sourceBlob: '0'.repeat(40) } : f) })),
+  ]) {
     assert.throws(() => validateNodeAliasSync(previous, invalid, paths, read), /exact #458/);
   }
   const [before, after] = read(paths[0]);
