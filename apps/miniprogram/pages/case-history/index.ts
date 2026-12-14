@@ -49,6 +49,11 @@ const sessionRounds = new WeakMap<CaseHistoryContext, {
 Component({
   data: { view: { kind: 'hidden' } as View, switchReason: '', reasonReady: false, recurrenceEnabled: false, sourceView: null as SourceView | null },
 
+  observers: {
+    'view.kind'(value: string) {
+      this.triggerEvent('panelstate', { open: value !== 'ready' && value !== 'hidden' }, { bubbles: true });
+    },
+  },
   methods: {
     configure(transport: Transport, context: CaseHistoryContext): void {
       this.clear();
@@ -65,6 +70,18 @@ Component({
     bindSessionExpiry(sessionExpired: () => void): void {
       const binding = bindings.get(this);
       if (binding) binding.sessionExpired = sessionExpired;
+    },
+
+    closeHistory(): void {
+      const binding = bindings.get(this);
+      const { view, sourceView } = this.data;
+      if (!binding || view.kind === 'switch-submitting' || view.kind === 'round-submitting'
+        || (sourceView?.kind === 'selected' && sourceView.action.status === 'submitting')) return;
+      this.closeA2001Sources();
+      binding.owner?.cancel();
+      delete binding.reviewedRound;
+      delete binding.reviewedSwitch;
+      this.setData({ view: { kind: 'ready' }, switchReason: '', reasonReady: false });
     },
 
     async loadHistory(): Promise<void> {

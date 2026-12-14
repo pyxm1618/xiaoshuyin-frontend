@@ -1,5 +1,7 @@
 {
   "navigationBarTitleText": "小树荫助手",
+  "navigationStyle": "custom",
+  "navigationBarTextStyle": "black",
   "usingComponents": {
     "active-child-reentry": "/pages/participation/active-reentry",
     "plan-followups": "/pages/plan-followups/index",

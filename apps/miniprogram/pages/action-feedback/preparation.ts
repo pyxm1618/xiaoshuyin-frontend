@@ -21,7 +21,7 @@ const blankAnswers: Answers = {
 
 Component({
   data: { view: { kind: 'hidden' } as View, questions: selfAssessmentQuestions, options: selfAssessmentOptions,
-    answers: blankAnswers, assessing: false, message: '' },
+    questionIndex: 0, answers: blankAnswers, assessing: false, reviewOpen: false, message: '' },
   methods: {
     configure(transport: Transport, context: AuthorisedReadContext, locator: CaseLocator): void {
       this.clear();
@@ -35,7 +35,7 @@ Component({
       binding.owner?.cancel();
       const owner = createRequestOwner();
       binding.owner = owner;
-      this.setData({ view: { kind: 'loading' }, answers: blankAnswers, assessing: false, message: '' });
+      this.setData({ view: { kind: 'loading' }, questionIndex: 0, answers: blankAnswers, assessing: false, reviewOpen: false, message: '' });
       const view = await readPreparation(binding.transport, binding.context, binding.locator, code, owner.signal);
       if (owner.active) this.setData({ view, assessing: view.kind === 'step' && view.node === 'A3000'
         && view.maySubmit && view.artifactIds.length === 0 });
@@ -43,14 +43,29 @@ Component({
     startAssessment(): void {
       const view = this.data.view;
       if (view.kind === 'step' && view.node === 'A3000' && view.maySubmit) {
-        this.setData({ assessing: true, answers: blankAnswers, message: '' });
+        this.setData({ questionIndex: 0, assessing: true, reviewOpen: false, answers: blankAnswers, message: '' });
+      }
+    },
+    openReview(): void {
+      const { view, assessing } = this.data;
+      if (view.kind === 'step' && view.node === 'A3000' && view.maySubmit && assessing && !bindings.get(this)?.busy) {
+        this.setData({ reviewOpen: true });
+      }
+    },
+    closeReview(): void {
+      this.setData({ reviewOpen: false });
+    },
+    showQuestion(event: WechatMiniprogram.BaseEvent): void {
+      const index = event.currentTarget.dataset.index;
+      if (this.data.assessing && Number.isInteger(index) && selfAssessmentQuestions[index]) {
+        this.setData({ questionIndex: index, reviewOpen: false });
       }
     },
     answerQuestion(event: WechatMiniprogram.RadioGroupChange): void {
       const view = this.data.view;
       const question = selfAssessmentQuestions.find(item => item.key === event.currentTarget.dataset.question);
       const answer = selfAssessmentOptions.find(item => item.value === event.detail.value);
-      if (view.kind !== 'step' || view.node !== 'A3000' || !view.maySubmit || !this.data.assessing || !question || !answer) return;
+      if (view.kind !== 'step' || view.node !== 'A3000' || !view.maySubmit || !this.data.assessing || this.data.reviewOpen || bindings.get(this)?.busy || !question || !answer) return;
       this.setData({ answers: { ...this.data.answers, [question.key]: answer.value }, message: '' });
     },
     async savePreparation(): Promise<void> {
@@ -82,7 +97,7 @@ Component({
       binding.owner?.cancel();
       const owner = createRequestOwner();
       binding.owner = owner;
-      this.setData({ view: { kind: 'loading' }, answers: blankAnswers, assessing: false, message: '' });
+      this.setData({ view: { kind: 'loading' }, questionIndex: 0, answers: blankAnswers, assessing: false, reviewOpen: false, message: '' });
       const result = await submitPreparation(transport, context, locator, intent, owner.signal, commit);
       binding.busy = false;
       if (!owner.active) return;
@@ -102,7 +117,7 @@ Component({
     clear(): void {
       bindings.get(this)?.owner?.cancel();
       bindings.delete(this);
-      this.setData({ view: { kind: 'hidden' }, answers: blankAnswers, assessing: false, message: '' });
+      this.setData({ view: { kind: 'hidden' }, questionIndex: 0, answers: blankAnswers, assessing: false, reviewOpen: false, message: '' });
     },
   },
   lifetimes: { detached(): void { this.clear(); } },

@@ -1,5 +1,6 @@
+import './operations.css';
 import { Refine, useMenu } from '@refinedev/core';
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createRequestOwner } from '../miniprogram/transport/lifecycle';
 import { dataRightsAssignments, type ClaimReceipt, type PendingDataRequests } from './assigned-data-requests';
@@ -20,6 +21,16 @@ const capabilityNames = {
   SERVICE_CONTROL: '服务运行控制',
 } satisfies Record<StaffAssignment['capability'], string>;
 
+const capabilityPaths = {
+  PROFESSIONAL_REVIEW: 'M5 3h11v7M5 3v18h6M8 7h5M8 11h3M13 17l6-6 3 3-6 6-4 1z',
+  SAFETY_REVIEW: 'M12 2 3 6v5q0 7 9 11 9-4 9-11V6zM8 12l3 3 5-6',
+  SAFETY_RESOLVE: 'M12 2 3 6v5q0 7 9 11 9-4 9-11V6zM9 12h6M12 9v6',
+  DATA_RIGHTS: 'M6 2h8l6 6v12q0 2-2 2H6q-2 0-2-2V4q0-2 2-2zM13 2v5q0 2 2 2h5M8 13h8M8 17h5',
+  QUALITY_REVIEW: 'M3 5l2 2 3-4M3 12l2 2 3-4M3 19l2 2 3-4M12 5h9M12 12h9M12 19h9',
+  EXCEPTION_SUPPORT: 'M12 11C2 5 9 0 12 4c3-4 10 1 0 7ZM2 14h4v7H2zM6 15l4-2 5 2q1 2-1 2h-3M16 16l4-2q3 0 1 3l-6 4-9-2',
+  SERVICE_CONTROL: 'M3 12h4v9H3zM10 3h4v18h-4zM17 8h4v13h-4z',
+} satisfies Record<StaffAssignment['capability'], string>;
+
 function OperationsNavigation() {
   const { menuItems } = useMenu();
   return <nav aria-label="运营导航">
@@ -35,15 +46,25 @@ function AssignmentList({ assignments, openReferrals, openDataRequests }: {
 }) {
   const cases = referralCaseIds(assignments);
   const dataRights = new Set(dataRightsAssignments(assignments).map(assignment => assignment.id));
-  return <ul>
+  return <ul className="assignments">
     {assignments.map((assignment) =>
       <li key={assignment.id}>
-        <strong>{capabilityNames[assignment.capability]}</strong>
-        <dl>
-          <dt>范围</dt>
-          <dd>{assignment.scope === 'GLOBAL' ? '全局' : '个案'}</dd>
-          {assignment.familyId !== null && <><dt>家庭编号</dt><dd>{assignment.familyId}</dd></>}
-          {assignment.caseId !== null && <><dt>个案编号</dt><dd>{assignment.caseId}</dd></>}
+        <div className="assignment-heading">
+          <strong>
+            <svg width="40" height="40" viewBox="0 0 24 24" aria-hidden="true"
+              fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+              <path d={capabilityPaths[assignment.capability]} />
+            </svg>
+            {capabilityNames[assignment.capability]}
+          </strong>
+          <dl>
+            <dt>范围</dt>
+            <dd>{assignment.scope === 'GLOBAL' ? '全局' : '个案'}</dd>
+          </dl>
+        </div>
+        <dl className="identifiers">
+          {assignment.familyId !== null && <><dt>家庭编号</dt><dd><span className="identifier">{assignment.familyId}</span></dd></>}
+          {assignment.caseId !== null && <><dt>个案编号</dt><dd><span className="identifier">{assignment.caseId}</span></dd></>}
         </dl>
         {assignment.caseId && assignment.capability === 'EXCEPTION_SUPPORT' && assignment.scope === 'CASE'
           && cases.has(assignment.caseId) && <button type="button"
@@ -81,13 +102,13 @@ function CaseReferrals({ caseId, snapshot, source, returnToAssignments, loseAcce
 
   return <section aria-labelledby="referral-heading">
     <h2 id="referral-heading">此案待处理转介</h2>
-    <p>个案编号：{caseId}</p>
+    <p className="case-source">个案编号：<span className="identifier">{caseId}</span></p>
     {result === null && <p role="status">正在核对当前分派并读取转介…</p>}
     {result?.kind === 'error' && <p role="alert">暂时无法核实此案的转介记录。请重新读取。</p>}
     {result?.kind === 'ready' && (result.items.length === 0
       ? <p role="status">此案当前没有待处理转介。</p>
       : <>
-        <p>以下为系统状态和记录时间。服务对象、资源和实际衔接情况仍待核对。</p>
+        <p className="scope-note">以下为系统状态和记录时间。服务对象、资源和实际衔接情况仍待核对。</p>
         <ul>{result.items.map(item => <li key={item.referralId}>
           <strong>{item.status === 'ACCEPTED' ? '已接受' : '已记录联系尝试'}</strong>
           <dl>
@@ -96,7 +117,7 @@ function CaseReferrals({ caseId, snapshot, source, returnToAssignments, loseAcce
           </dl>
         </li>)}</ul>
       </>)}
-    <button type="button" onClick={refresh} disabled={result === null}>重新读取此案</button>{' '}
+    <button className="refresh" type="button" onClick={refresh} disabled={result === null}>重新读取此案</button>{' '}
     <button type="button" onClick={returnToAssignments}>返回我的分派</button>
   </section>;
 }
@@ -116,6 +137,25 @@ function CaseDataRequests({ assignment, snapshot, source, returnToAssignments, l
   const [receipt, setReceipt] = useState<ClaimReceipt | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const claimOwner = useRef<ReturnType<typeof createRequestOwner> | null>(null);
+
+  const claimPanel = useRef<HTMLDivElement>(null);
+  const returnFocus = useRef<HTMLButtonElement | null>(null);
+  const requestsHeading = useRef<HTMLHeadingElement>(null);
+
+  useLayoutEffect(() => {
+    if (!intent) {
+      if (returnFocus.current) {
+        const trigger = returnFocus.current;
+        returnFocus.current = null;
+        (trigger.isConnected ? trigger : requestsHeading.current)?.focus();
+      }
+      return;
+    }
+    if (intent.state !== 'submitting' && result?.kind === 'ready') {
+      claimPanel.current?.focus({ preventScroll: true });
+      claimPanel.current?.scrollIntoView({ block: 'center' });
+    }
+  }, [intent, result]);
 
   function refresh(cursor?: string) {
     setResult(null);
@@ -183,38 +223,53 @@ function CaseDataRequests({ assignment, snapshot, source, returnToAssignments, l
   }
 
   return <section aria-labelledby="data-requests-heading">
-    <h2 id="data-requests-heading">此案待核对的资料申请</h2>
-    <p>个案编号：{assignment.caseId}</p>
+    <h2 id="data-requests-heading" tabIndex={-1} ref={requestsHeading}>此案待核对的资料申请</h2>
+    <p className="case-source">个案编号：<span className="identifier">{assignment.caseId}</span></p>
     {notice && <p role="status">{notice}</p>}
     {result === null && <p role="status">正在核对当前分派并读取申请…</p>}
     {result?.kind === 'error' && <p role="alert">暂时无法核实此案的申请。请重新读取。</p>}
     {result?.kind === 'ready' && <>
-      {receipt && <p role="status">已接手范围核对，申请仍待核对。
-        申请编号：{receipt.requestId}。接手时间（UTC）：<time dateTime={receipt.claimedAt}>{receipt.claimedAt}</time></p>}
+      {receipt && <p className="receipt" role="status">已接手范围核对，申请仍待核对。
+        <span>申请编号：<span className="receipt-value"><span className="identifier">{receipt.requestId}</span>。</span></span>
+        <span>接手时间（UTC）：<time dateTime={receipt.claimedAt}>{receipt.claimedAt}</time></span>
+      </p>}
       {result.page.items.length === 0
         ? <p role="status">{read.cursor ? '这一页没有待接手的申请。' : '此案当前没有待接手的申请。'}</p>
-        : <ul>{result.page.items.map(item => <li key={item.requestId}>
+        : <ul className="requests">{result.page.items.map(item => <li key={item.requestId}
+          className={intent?.requestId === item.requestId ? 'selected' : undefined}>
           <strong>删除本人一条回答的申请</strong>
           <p>提交时间（UTC）：<time dateTime={item.submittedAt}>{item.submittedAt}</time></p>
-          <p>申请编号：{item.requestId}</p>
-          <button type="button" disabled={intent !== null}
-            onClick={() => setIntent({ requestId: item.requestId, submittedAt: item.submittedAt,
-              key: crypto.randomUUID(), state: 'confirm' })}>接手核对</button>
+          <p>申请编号：<span className="identifier">{item.requestId}</span></p>
+          <button className="primary" type="button" disabled={intent !== null}
+            onClick={event => {
+              returnFocus.current = event.currentTarget;
+              setIntent({ requestId: item.requestId, submittedAt: item.submittedAt,
+                key: crypto.randomUUID(), state: 'confirm' });
+            }}>接手核对</button>
         </li>)}</ul>}
       {result.page.nextCursor !== null && <button type="button" disabled={intent !== null}
         onClick={() => refresh(result.page.nextCursor!)}>下一页</button>}
     </>}
-    {intent && <div>
-      {intent.state === 'confirm' && result?.kind === 'ready' && <p>确认接手这条申请的范围核对？
-        申请编号：{intent.requestId}。提交时间（UTC）：<time dateTime={intent.submittedAt}>{intent.submittedAt}</time>。
-        此操作只接手核对。</p>}
+    {intent && <div className="claim" role="group" aria-labelledby="claim-heading"
+      ref={claimPanel} tabIndex={-1} onKeyDown={event => {
+        if (event.key === 'Escape' && intent.state === 'confirm') setIntent(null);
+      }}>
+      <strong id="claim-heading">本次接手核对</strong>
+      {intent.state === 'confirm' && result?.kind === 'ready' && <>
+        <p>确认接手这条申请的范围核对？</p>
+        <dl>
+          <dt>申请编号</dt><dd><span className="identifier">{intent.requestId}</span></dd>
+          <dt>提交时间（UTC）</dt><dd><time dateTime={intent.submittedAt}>{intent.submittedAt}</time></dd>
+        </dl>
+        <p>此操作只接手核对。</p>
+      </>}
       {intent.state === 'submitting' && <p role="status">正在提交接手…</p>}
       {intent.state === 'unknown' && <p role="status">尚未核实是否接手成功。可以重试同一次接手。</p>}
-      <button type="button" disabled={intent.state === 'submitting' || result?.kind !== 'ready'}
+      <button className="primary" type="button" disabled={intent.state === 'submitting' || result?.kind !== 'ready'}
         onClick={() => void submit()}>{intent.state === 'unknown' ? '重试同一次接手' : '确认接手核对'}</button>
       {intent.state === 'confirm' && <button type="button" onClick={() => setIntent(null)}>取消</button>}
     </div>}
-    <button type="button" disabled={result === null || intent?.state === 'submitting'}
+    <button className="refresh" type="button" disabled={result === null || intent?.state === 'submitting'}
       onClick={() => refresh()}>重新读取此案</button>{' '}
     <button type="button" onClick={returnToAssignments}>返回我的分派</button>
   </section>;
@@ -254,7 +309,10 @@ function SessionAssignments({ snapshot, source }: {
     {accessLost && <p role="alert">{accessLost === 'referrals' ? '此案的转介当前无法查看。'
       : '此案的资料申请当前无法查看。'}正在更新你的分派。</p>}
     {dataRightsAssignment ? <CaseDataRequests key={dataRightsAssignment.id} assignment={dataRightsAssignment}
-      snapshot={snapshot} source={source} returnToAssignments={refresh}
+      snapshot={snapshot} source={source} returnToAssignments={() => {
+        refresh();
+        document.getElementById('assignments-heading')?.focus();
+      }}
       loseAccess={kind => loseAccess(kind, 'data-requests')} /> : caseId ? <CaseReferrals key={caseId} caseId={caseId} snapshot={snapshot} source={source}
       returnToAssignments={refresh} loseAccess={kind => loseAccess(kind, 'referrals')} /> : <>
       {result === null && <p role="status">正在读取当前分派…</p>}
@@ -270,10 +328,10 @@ function SessionAssignments({ snapshot, source }: {
           setAccessLost(null);
           setDataRightsAssignment(assignment);
         }} />)}
-      <button type="button" onClick={() => { setAccessLost(null); refresh(); }}
+      <button className="refresh" type="button" onClick={() => { setAccessLost(null); refresh(); }}
         disabled={result === null || result.kind === 'unauthenticated'}>重新读取</button>{' '}
     </>}
-    <button type="button" onClick={() => source.replace(null)}>退出运营页</button>
+    <button className="exit" type="button" onClick={() => source.replace(null)}>退出运营页</button>
   </>;
 }
 
@@ -289,13 +347,33 @@ function Operations({ source }: { source: StaffSessionStore }) {
     resources={[{ name: 'staff-me', list: '#' + assignmentAnchor, meta: { label: assignmentHeading } }]}
     options={{ disableTelemetry: true }}
   >
-    <header><OperationsNavigation /></header>
-    <main id={assignmentAnchor}>
-      <h1>{assignmentHeading}</h1>
-      {snapshot.session === null
-        ? <p role="status">尚未进入运营端。请从获准的工作账户入口打开运营页。</p>
-        : <SessionAssignments key={snapshot.revision} snapshot={snapshot} source={source} />}
-    </main>
+    <div className="operations">
+      <header>
+        <span className="brand">
+          <svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true">
+            <path fill="currentColor" d="M15 29v-8C6 21 2 16 2 9c8 0 13 4 14 10 1-7 6-12 14-12 0 8-4 13-13 14v8z" />
+            <path fill="#47a68c" d="M16 15Q9 9 16 1q7 8 0 14" />
+          </svg>
+          小树荫 · 运营
+        </span>
+        <OperationsNavigation />
+      </header>
+      <main id={assignmentAnchor}>
+        <div className="heading">
+          <h1 id="assignments-heading" tabIndex={-1}>{assignmentHeading}</h1>
+          <span>独立运营端</span>
+        </div>
+        {snapshot.session === null
+          ? <div className="entry">
+            <svg width="68" height="76" viewBox="0 0 68 76" aria-hidden="true">
+              <path fill="#d6eee6" stroke="#94cabb" strokeWidth="2" d="M34 3Q47 12 63 14v16q0 28-29 42Q5 58 5 30V14Q21 12 34 3Z" />
+              <path fill="#279377" d="M33 51Q16 47 16 30q17 3 17 21M35 51q-3-23 18-28-1 22-18 28" />
+            </svg>
+            <p role="status"><strong>尚未进入运营端。</strong>请从获准的工作账户入口打开运营页。</p>
+          </div>
+          : <SessionAssignments key={snapshot.revision} snapshot={snapshot} source={source} />}
+      </main>
+    </div>
   </Refine>;
 }
 

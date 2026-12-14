@@ -1,62 +1,130 @@
-<view wx:if="{{view.kind !== 'hidden'}}">
-  <button wx:if="{{view.kind === 'ready'}}" bindtap="openTasks">查看行动任务与执行反馈</button>
-  <view wx:elif="{{view.kind === 'loading'}}">正在核对执行记录…</view>
+<view class="x-scope" wx:if="{{view.kind !== 'hidden'}}">
+  <button hover-class="pressed" class="x-option entry x-tight" wx:if="{{view.kind === 'ready'}}" bindtap="openTasks"><image class="x-icon" mode="aspectFit" src="/art/icon-07.png" aria-hidden="true"/><view class="x-grow">查看行动任务与执行反馈</view><view class="next" aria-hidden="true"></view></button>
+  <view class="x-note x-inset" wx:elif="{{view.kind === 'loading'}}">正在核对执行记录…</view>
   <block wx:elif="{{view.kind === 'retry'}}">
-    <view>还没有核实这次反馈是否已记录。</view>
-    <button bindtap="sendReport">重新核对同一次反馈</button>
+    <view class="x-note x-inset">还没有核实这次反馈是否已记录。</view>
+    <button hover-class="pressed" class="x-secondary x-space" bindtap="sendReport">重新核对同一次反馈</button>
   </block>
   <block wx:elif="{{view.kind === 'tasks'}}">
-    <view wx:if="{{view.inReview}}">当前已进入回顾，这版计划的执行反馈可查看，暂不能追加。</view>
-    <view wx:if="{{!view.items.length}}">这版计划暂无可查看的行动任务。</view>
-    <view wx:if="{{message && !selected}}">{{message}}</view>
-    <view wx:for="{{view.items}}" wx:for-item="task" wx:key="id">
-      <view>{{task.action}}</view>
-      <view>行动时机：{{task.triggerOrCadence}}</view>
-      <view>观察方式：{{task.observationMethod}}</view>
-      <view>支持或障碍预案：{{task.supportOrBarrierPlan}}</view>
-      <view>任务状态：{{taskLabels[task.state]}}</view>
-      <view wx:if="{{task.reviewState === 'NEEDS_REVIEW'}}">此任务需重新核对。</view>
-      <view wx:for="{{task.records}}" wx:for-item="report" wx:key="id">
-        <view>{{report.id === focusCheckin ? '本次回顾中的家长反馈' : '已记录的家长反馈'}} · {{recordLabels[report.executionState]}}</view>
-        <view wx:for="{{report.barriers}}" wx:key="*this">遇到的困难：{{item}}</view>
-        <view wx:for="{{report.observedChanges}}" wx:key="*this">观察到的变化：{{item}}</view>
-        <view wx:for="{{report.newConcerns}}" wx:key="*this">新的担忧：{{item}}</view>
+    <view class="x-note x-inset" wx:if="{{view.inReview}}">当前已进入回顾，这版计划的执行反馈可查看，暂不能追加。</view>
+    <view class="x-note x-inset" wx:if="{{!view.items.length}}">这版计划暂无可查看的行动任务。</view>
+    <view class="x-note x-inset" wx:if="{{message && !selected}}">{{message}}</view>
+    <view class="task" wx:for="{{view.items}}" wx:for-item="task" wx:key="id">
+      <view class="x-row task-label">
+        <image class="symbol" src="/art/leaves.png" mode="aspectFit" aria-hidden="true"/>
+        <view class="x-kicker x-grow">这一次的行动</view>
+        <view class="x-badge">任务状态：{{taskLabels[task.state]}}</view>
+      </view>
+      <view class="x-heading x-tight">{{task.action}}</view>
+      <view class="x-body x-tight" aria-label="行动时机：{{task.triggerOrCadence}}">{{task.triggerOrCadence}}</view>
+      <view class="x-error x-tight" wx:if="{{task.reviewState === 'NEEDS_REVIEW'}}">此任务需重新核对。</view>
+      <view class="observation">
+        <view class="x-note">观察方式</view>
+        <view class="x-title x-tight">{{task.observationMethod}}</view>
+      </view>
+      <image class="task-art" mode="aspectFit" src="/art/pair-02.png" aria-hidden="true"/>
+      <view class="support">
+        <view class="x-strong">支持或障碍预案</view>
+        <view class="x-body x-tight">{{task.supportOrBarrierPlan}}</view>
+      </view>
+      <view class="x-inset {{report.id === focusCheckin ? 'current-record' : ''}}" wx:for="{{task.records}}" wx:for-item="report" wx:key="id">
+        <view class="x-strong">{{report.id === focusCheckin ? '本次回顾中的家长反馈' : '已记录的家长反馈'}} · {{recordLabels[report.executionState]}}</view>
+        <view class="x-tight" wx:for="{{report.barriers}}" wx:key="*this">遇到的困难：{{item}}</view>
+        <view class="x-tight" wx:for="{{report.observedChanges}}" wx:key="*this">观察到的变化：{{item}}</view>
+        <view class="x-tight" wx:for="{{report.newConcerns}}" wx:key="*this">新的担忧：{{item}}</view>
       </view>
       <block wx:if="{{task.mayReport && selected !== task.id}}">
-        <button data-task="{{task.id}}" bindtap="pickTask">记录或继续填写行动反馈</button>
-        <button data-task="{{task.id}}" data-intent="difficulty" bindtap="pickTask">遇到困难</button>
-        <button wx:if="{{task.records.length}}" data-task="{{task.id}}" data-intent="supplement" bindtap="pickTask">另记一条补述</button>
+        <button hover-class="pressed" class="x-primary x-space" data-task="{{task.id}}" bindtap="pickTask">记录或继续填写行动反馈</button>
+        <view class="x-wrap split x-tight">
+          <button hover-class="pressed" class="x-link" data-task="{{task.id}}" data-intent="difficulty" bindtap="pickTask">遇到困难</button>
+          <button hover-class="pressed" class="x-link" wx:if="{{task.records.length}}" data-task="{{task.id}}" data-intent="supplement" bindtap="pickTask">另记一条补述</button>
+        </view>
       </block>
       <form wx:if="{{task.mayReport && selected === task.id}}" bindsubmit="reportTask">
-        <view wx:if="{{intent === 'difficulty'}}">请先选择实际执行情况，再记录遇到的困难。</view>
-        <view wx:elif="{{intent === 'supplement'}}">这条会作为新的反馈记录保留。</view>
-        <radio-group bindchange="pickState">
-          <label wx:for="{{options}}" wx:key="value"><radio value="{{item.value}}" checked="{{executionState === item.value}}"/>{{item.label}}</label>
-        </radio-group>
-        <textarea name="barriers" value="{{notes.barriers}}" data-note="barriers" bindinput="updateFeedbackNote" placeholder="遇到的困难（可选）"/>
-        <textarea name="observedChanges" value="{{notes.observedChanges}}" data-note="observedChanges" bindinput="updateFeedbackNote" placeholder="观察到的变化（可选）"/>
-        <textarea name="newConcerns" value="{{notes.newConcerns}}" data-note="newConcerns" bindinput="updateFeedbackNote" placeholder="新的担忧（可选）"/>
-        <view wx:if="{{message}}">{{message}}</view>
-        <button form-type="submit">提交这次执行反馈</button>
-        <button bindtap="deferReport">暂缓填写</button>
-        <button bindtap="discardReport">放弃这次填写</button>
+        <view class="feedback-layer">
+          <view class="feedback-panel {{confirmingDiscard ? 'concealed' : ''}} {{executionState || writingNotes || notes.barriers || notes.observedChanges || notes.newConcerns ? 'writing' : ''}} {{executionState}}" hidden="{{confirmingDiscard}}">
+            <view class="handle" aria-hidden="true"></view>
+            <scroll-view class="feedback-scroll" scroll-y="{{true}}">
+              <view class="feedback-content">
+                <view class="x-row">
+                  <image class="symbol" src="/art/leaves.png" mode="aspectFit" aria-hidden="true"/>
+                  <view class="x-kicker x-grow">{{task.action}}</view>
+                  <button class="leave" hover-class="pressed" aria-label="暂缓填写，返回行动" bindtap="deferReport"><view class="cross"></view></button>
+                </view>
+                <view class="x-row feedback-head">
+                  <view class="x-grow">
+                    <view class="x-heading">{{intent === 'difficulty' ? '遇到了什么困难？' : executionState === 'NOT_EXECUTED' ? '是什么让你停下了？' : executionState === 'COMPLETED' ? '你观察到了什么？' : executionState === 'PARTIAL' || executionState === 'IN_PROGRESS' ? '这次试到了哪一步？' : executionState === 'UNKNOWN' ? '有哪些还不确定？' : '这次尝试，发生了什么？'}}</view>
+                    <view class="x-note x-tight" wx:if="{{intent === 'difficulty'}}">请先选择实际执行情况，再记录遇到的困难。</view>
+                    <view class="x-note x-tight" wx:elif="{{intent === 'supplement'}}">这条会作为新的反馈记录保留。</view>
+                    <view class="x-note x-tight" wx:elif="{{!executionState}}">点选实际情况。没来得及尝试也可以记。</view>
+                  </view>
+                  <image wx:if="{{executionState}}" class="listener" mode="aspectFit" aria-hidden="true" src="/art/{{executionState === 'NOT_EXECUTED' ? 'sprout-17' : executionState === 'UNKNOWN' ? 'sprout-08' : 'parent-06'}}.png"/>
+                </view>
+                <radio-group class="answer-grid" bindchange="pickState">
+                  <label class="answer {{item.value}} {{executionState === item.value ? 'x-selected' : ''}}" wx:for="{{options}}" wx:key="value">
+                    <image class="state-art" mode="aspectFit" aria-hidden="true"
+                      src="/art/{{item.value === 'COMPLETED' ? 'pair-02' : item.value === 'PARTIAL' ? 'pair-06' : item.value === 'IN_PROGRESS' ? 'pair-08' : item.value === 'NOT_EXECUTED' ? 'sprout-17' : 'sprout-08'}}.png"/>
+                    <view class="state-label">
+                      <radio class="native-choice" color="#0B7756" value="{{item.value}}" checked="{{executionState === item.value}}"/><text>{{item.label}}</text>
+                    </view>
+                  </label>
+                </radio-group>
+                <button class="x-link write-entry" hover-class="pressed" bindtap="showFeedbackNotes">
+                  <image class="x-icon" src="/art/icon-07.png" mode="aspectFit" aria-hidden="true"/>
+                  <view class="x-grow"><view class="x-strong">直接描述实际情况</view><view class="x-note">可以先写，提交前再选择执行情况。</view></view>
+                  <view class="next" aria-hidden="true"></view>
+                </button>
+                <view class="notes {{intent === 'difficulty' || executionState === 'NOT_EXECUTED' ? 'focus-barriers' : 'focus-changes'}}">
+                  <view class="note barriers">
+                    <view class="x-between"><text>遇到的困难</text><image class="pencil" src="/art/icon-05.png" mode="aspectFit" aria-hidden="true"/></view>
+                    <textarea fixed="{{true}}" class="note-field" name="barriers" value="{{notes.barriers}}" data-note="barriers" bindinput="updateFeedbackNote" placeholder="选填" aria-label="遇到的困难（可选）"/>
+                  </view>
+                  <view class="note changes">
+                    <view class="x-between"><text>观察到的变化</text><image class="pencil" src="/art/icon-05.png" mode="aspectFit" aria-hidden="true"/></view>
+                    <textarea fixed="{{true}}" class="note-field" name="observedChanges" value="{{notes.observedChanges}}" data-note="observedChanges" bindinput="updateFeedbackNote" placeholder="选填" aria-label="观察到的变化（可选）"/>
+                  </view>
+                  <view class="note concerns">
+                    <view class="x-between"><text>新的担忧</text><image class="pencil" src="/art/icon-05.png" mode="aspectFit" aria-hidden="true"/></view>
+                    <textarea fixed="{{true}}" class="note-field" name="newConcerns" value="{{notes.newConcerns}}" data-note="newConcerns" bindinput="updateFeedbackNote" placeholder="选填" aria-label="新的担忧（可选）"/>
+                  </view>
+                </view>
+                <button class="x-link discard" hover-class="pressed" bindtap="requestDiscard">放弃这次填写</button>
+              </view>
+            </scroll-view>
+            <view class="feedback-foot">
+              <view class="x-error validation" role="status" wx:if="{{message}}">{{message}}</view>
+              <view class="x-row">
+                <button hover-class="pressed" class="x-secondary defer" bindtap="deferReport">暂缓填写</button>
+                <button hover-class="pressed" class="x-primary x-grow" form-type="submit">提交这次执行反馈</button>
+              </view>
+            </view>
+          </view>
+          <view class="discard-dialog" wx:if="{{confirmingDiscard}}">
+            <view class="x-title">放弃本次填写？</view>
+            <view class="x-body x-space">这次没保存的文字和选择会清空。以前的记录不受影响。</view>
+            <view class="x-row x-space">
+              <button class="x-secondary x-grow" hover-class="pressed" bindtap="continueReport">继续填写</button>
+              <button class="x-danger x-grow" hover-class="pressed" bindtap="discardReport">放弃填写</button>
+            </view>
+          </view>
+        </view>
       </form>
     </view>
-    <view wx:for="{{view.planRecords}}" wx:for-item="report" wx:key="id">
-      <view>{{report.id === focusCheckin ? '本次回顾中的家长反馈' : '整版计划的家长反馈'}} · {{recordLabels[report.executionState]}}</view>
-      <view wx:for="{{report.barriers}}" wx:key="*this">遇到的困难：{{item}}</view>
-      <view wx:for="{{report.observedChanges}}" wx:key="*this">观察到的变化：{{item}}</view>
-      <view wx:for="{{report.newConcerns}}" wx:key="*this">新的担忧：{{item}}</view>
+    <view class="x-tile {{report.id === focusCheckin ? 'current-record' : ''}}" wx:for="{{view.planRecords}}" wx:for-item="report" wx:key="id">
+      <view class="x-strong">{{report.id === focusCheckin ? '本次回顾中的家长反馈' : '整版计划的家长反馈'}} · {{recordLabels[report.executionState]}}</view>
+      <view class="x-tight" wx:for="{{report.barriers}}" wx:key="*this">遇到的困难：{{item}}</view>
+      <view class="x-tight" wx:for="{{report.observedChanges}}" wx:key="*this">观察到的变化：{{item}}</view>
+      <view class="x-tight" wx:for="{{report.newConcerns}}" wx:key="*this">新的担忧：{{item}}</view>
     </view>
-    <view>最近七天已记录的行动反馈</view>
-    <view wx:if="{{!view.recent.length}}">这版计划暂未查到这个时段的反馈记录。</view>
-    <view wx:for="{{view.recent}}" wx:key="id">
+    <view class="x-title x-section">最近七天已记录的行动反馈</view>
+    <view class="x-note x-inset" wx:if="{{!view.recent.length}}">这版计划暂未查到这个时段的反馈记录。</view>
+    <view class="x-tile" wx:for="{{view.recent}}" wx:key="id">
       {{item.time}} · {{recordLabels[item.state]}}<text wx:if="{{item.action}}"> · {{item.action}}</text>
     </view>
-    <button bindtap="openTasks">刷新任务与反馈</button>
+    <button hover-class="pressed" class="x-link x-space" bindtap="openTasks">刷新任务与反馈</button>
   </block>
   <block wx:else>
-    <view>{{view.kind === 'conflict' ? '本案任务状态有变化，请重新查看。' : '暂时无法查看这版计划的任务或反馈。'}}</view>
-    <button bindtap="openTasks">重新查看</button>
+    <view class="x-note x-inset">{{view.kind === 'conflict' ? '本案任务状态有变化，请重新查看。' : '暂时无法查看这版计划的任务或反馈。'}}</view>
+    <button hover-class="pressed" class="x-secondary x-space" bindtap="openTasks">重新查看</button>
   </block>
 </view>

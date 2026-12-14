@@ -15,6 +15,7 @@ import { getForegroundReceiptMemory } from '../initial-statement/receipt-memory'
 import type { NewlyCreatedAssessmentChild } from '../initial-assessment-start/index';
 import type { CheckWriteAdmission, InitialStatementContext } from '../initial-statement/screen';
 import { readExecutionTasks } from '../action-feedback/task-feedback';
+import { recordLabels } from '../action-feedback/execution-labels';
 import { bindCaregiverPlanReceipt, clearCaregiverPlanReceipt } from '../action-feedback/draft-receipt';
 import type { PlanningContext } from '../action-feedback/planning';
 import type { ConfirmedReturnReviewTarget } from '../plan-followups/reader';
@@ -166,11 +167,67 @@ type PlanResume = {
   reviewTarget?: ConfirmedReturnReviewTarget;
 };
 
+// Panels are presentation only. Components stay mounted so drafts, validation
+// and the original permission / receipt lifecycle belong to their owners.
+const chapters = {
+  story: '最初的记录与评估',
+  goal: '理解与目标',
+  plan: '照护计划',
+  alliance: '家庭联盟',
+  contract: '手机使用约定',
+  review: '回顾与复盘',
+} as const;
+type Chapter = keyof typeof chapters;
+const mineTitles = {
+  rights: '本人资料与授权', child: '孩子档案', history: '过往问题', consent: '监护同意', followups: '回访与提醒',
+} as const;
+type MinePanel = keyof typeof mineTitles;
+type PanelState = { data: { view: { kind: string } } };
+type FamilyDisplay = EntryView & {
+  section?: ParentSection;
+  canReadOwnReceipts?: true;
+  canEstablishFamily?: true;
+  canStartProblem?: true;
+  canCreateChildProfile?: true;
+  canInviteNewChild?: true;
+  canConfirmNewChildBinding?: true;
+  homeActionLabel?: string;
+  homeActionText?: string;
+  timing?: string;
+  observation?: string;
+  lastReport?: { time: string; action: string; label: string };
+  canCloseCase?: true;
+};
+
 Page({
-  data: { childEntryVisible: false, wechatRetry: false, wechatEntry: 'idle' as 'idle' | 'available' | 'checking', sessionNotice: '', mayLogOut: false, closureNotice: '', myFollowupPlanAvailable: false, myFollowups: 'closed' as 'closed' | 'loading' | 'unavailable' | 'ready', entry: { kind: 'loading' } as EntryView & { section?: ParentSection; canReadOwnReceipts?: true; canEstablishFamily?: true; canStartProblem?: true; canCreateChildProfile?: true; canInviteNewChild?: true; canConfirmNewChildBinding?: true; homeActionLabel?: string; homeActionText?: string; canCloseCase?: true } },
+  data: {
+    chapter: '' as Chapter | '',
+    chapters,
+    mineTitles,
+    allianceTitle: '',
+    inAllianceTarget: false,
+    minePanel: '' as MinePanel | '',
+    contractVisible: false,
+    reviewVisible: false,
+    compactHeader: false,
+    capsuleTop: 44,
+    capsuleHeight: 32,
+    dateLabel: '',
+    greeting: '你好，家长',
+    childEntryVisible: false,
+    wechatRetry: false,
+    wechatEntry: 'idle' as 'idle' | 'available' | 'checking',
+    sessionNotice: '',
+    mayLogOut: false,
+    closureNotice: '',
+    myFollowupPlanAvailable: false,
+    myFollowups: 'closed' as 'closed' | 'loading' | 'unavailable' | 'ready',
+    entry: { kind: 'loading' } as FamilyDisplay,
+  },
   visibleSection: undefined as ParentSection | undefined,
   screen: undefined as ReturnType<typeof createEntryScreen> | undefined,
   viewSequence: 0,
+  mineReturn: '' as 'rights' | '',
   receiptSubject: undefined as string | undefined,
   connectedContext: undefined as EntryContext | undefined,
   connectedTransport: undefined as Transport | undefined,
@@ -195,7 +252,55 @@ Page({
   initialAssessmentChild: undefined as { caseId: string; targetPersonId: string } | undefined,
   childIntakeRead: undefined as RequestOwner | undefined,
 
+  positionHeader(): void {
+    if (typeof wx === 'undefined') return;
+    const capsule = wx.getMenuButtonBoundingClientRect?.();
+    const inset = wx.getWindowInfo?.().statusBarHeight;
+    const capsuleTop = capsule && capsule.top > 0 ? capsule.top : (inset ?? 36) + 8;
+    const capsuleHeight = capsule && capsule.height > 0 ? capsule.height : 32;
+    this.setData({ capsuleTop, capsuleHeight });
+  },
+
+  onPageScroll({ scrollTop }: { scrollTop: number }): void {
+    const compactHeader = scrollTop > 4;
+    if (compactHeader !== this.data.compactHeader) this.setData({ compactHeader });
+  },
+
+  onResize(): void {
+    this.positionHeader();
+  },
+
+  alliancePanelChanged(event: WechatMiniprogram.CustomEvent<{ panel: string }>): void {
+    if (this.data.entry.kind !== 'detail') return;
+    const panel = event.detail?.panel;
+    const allianceTitle = panel === 'selection' ? '目标清单' : panel === 'preparation' ? '家庭联盟准备'
+      : panel === 'actions' ? '行动与反馈' : panel === 'target' ? '目标详情' : '';
+    if (allianceTitle !== this.data.allianceTitle) this.setData({ allianceTitle, inAllianceTarget: panel === 'target' });
+  },
+
+  backToAlliance(): void {
+    if (this.data.entry.kind !== 'detail' || this.data.chapter !== 'alliance') return;
+    this.connectedComponent<ReviewAllianceComponent & { returnToAlliance(): void }>('#action-feedback')?.returnToAlliance();
+  },
+
+  showChapter(event: WechatMiniprogram.BaseEvent): void {
+    if (this.data.entry.kind !== 'detail' || this.data.entry.focusUnderstanding) return;
+    const value: unknown = event.currentTarget.dataset.chapter;
+    if (typeof value !== 'string' || (value !== '' && !Object.prototype.hasOwnProperty.call(chapters, value))) return;
+    if ((value === 'review' && !this.data.reviewVisible) || (value === 'contract' && !this.data.contractVisible)) return;
+    this.setData({ chapter: value as Chapter | '' }, () => {
+      if (typeof wx !== 'undefined') wx.pageScrollTo?.({ scrollTop: 0, duration: 0 });
+    });
+  },
+
   onShow(): void {
+    this.positionHeader();
+    const now = new Date();
+    const hour = now.getHours();
+    this.setData({
+      dateLabel: (now.getMonth() + 1) + '月' + now.getDate() + '日',
+      greeting: hour < 6 ? '你好，家长' : hour < 12 ? '早上好，家长' : hour < 18 ? '下午好，家长' : '晚上好，家长',
+    });
     const host = currentFamilyEntryHost();
     this.stopWatchingEntry?.();
     this.stopWatchingEntry = host?.watchFamilyEntry(entry => this.applyRuntimeEntry(entry));
@@ -505,7 +610,8 @@ Page({
       const view = entry.kind === 'detail' ? {
         ...entry,
       } : entry;
-      this.setData({ entry: {
+      this.mineReturn = '';
+      this.setData({ chapter: '', minePanel: '', allianceTitle: '', inAllianceTarget: false, contractVisible: false, reviewVisible: false, entry: {
         ...view,
         ...(canCloseCase ? { canCloseCase: true } : {}),
         ...(this.visibleSection ? { section: this.visibleSection } : {}),
@@ -564,7 +670,8 @@ Page({
             transport, context, locator, () => this.expireClosureSession(context, runtimeEntry),
           );
         }
-        this.connectedComponent<PhoneContractComponent>('#phone-contract')?.configure(transport, context, locator);
+        const contract = this.connectedComponent<PhoneContractComponent & PanelState>('#phone-contract');
+        contract?.configure(transport, context, locator);
         this.connectedComponent<PhoneContractComponent>('#phone-contract-preparation')?.configure(transport, context, locator);
         if (entry.kind === 'detail' && entry.canReadAssessment) {
           this.connectedComponent<PhoneContractComponent>('#a2001-first-answer')?.configure(transport, context, locator);
@@ -573,9 +680,15 @@ Page({
         const plan = this.connectedComponent<PlanComponent>('#caregiver-plan');
         if (pending?.locator.caseId === locator.caseId && pending.locator.version === locator.version) {
           plan?.configure(transport, context, locator, pending.taskId, pending.reviewTarget);
-          if (plan && typeof wx.pageScrollTo === 'function') wx.pageScrollTo({ selector: '#caregiver-plan', duration: 0 });
+          if (plan) this.scrollToSection('#caregiver-plan');
         } else plan?.configure(transport, context, locator);
-        this.connectedComponent<FamilyReviewComponent>('#family-review')?.configure(transport, context, locator);
+        const review = this.connectedComponent<FamilyReviewComponent & PanelState>('#family-review');
+        review?.configure(transport, context, locator);
+        // The components themselves own access decisions, including restricted sessions.
+        this.setData({
+          contractVisible: contract?.data?.view?.kind === 'ready',
+          reviewVisible: review?.data?.view?.kind === 'ready',
+        });
         if (entry.kind === 'detail' && entry.canCheckPriorAssessment) {
           this.connectedComponent<InitialAssessmentComponent>('#initial-assessment-start')?.configure(
             transport, context, locator, this.initialAssessmentChild,
@@ -636,7 +749,64 @@ Page({
     this.homePlan = { locator, ...(task && { taskId: task.id }) };
     const homeActionLabel = task ? '查看这个行动并记录反馈'
       : execution.planStatus === 'PAUSED' ? '查看已暂停的照护计划' : '查看照护计划与已有反馈';
-    this.setData({ entry: { ...this.data.entry, homeActionLabel, ...(task && { homeActionText: task.action }) } });
+    const latest = execution.recent[0];
+    const reportLabel = latest && recordLabels[latest.state];
+    this.setData({ entry: {
+      ...this.data.entry,
+      homeActionLabel,
+      ...(task && {
+        homeActionText: task.action,
+        timing: task.triggerOrCadence,
+        observation: task.observationMethod,
+      }),
+      ...(latest && reportLabel && {
+        lastReport: { action: latest.action, label: reportLabel, time: latest.time },
+      }),
+    } });
+  },
+
+  // Keep the local panels mounted. Leaving a panel uses its own guarded close operation.
+  minePanelChanged(event: WechatMiniprogram.CustomEvent<{ open: boolean }>): void {
+    if (this.data.entry.kind !== 'mine') return;
+    const panel: unknown = event.currentTarget.dataset.panel;
+    if (panel !== 'rights' && panel !== 'consent' && panel !== 'history' && panel !== 'child') return;
+    const current = this.data.minePanel;
+    if (event.detail.open) {
+      if (panel === current) return;
+      this.mineReturn = current === 'rights' && (panel === 'history' || panel === 'consent') ? 'rights' : '';
+      this.setData({ minePanel: panel }, this.scrollToStart);
+    } else if (current === panel) {
+      this.setData({ minePanel: this.mineReturn }, this.scrollToStart);
+      this.mineReturn = '';
+    }
+  },
+
+  scrollToStart(): void {
+    if (typeof wx !== 'undefined') wx.pageScrollTo?.({ scrollTop: 0, duration: 0 });
+  },
+
+  closeMinePanel(): void {
+    if (this.data.entry.kind !== 'mine') return;
+    switch (this.data.minePanel) {
+      case 'rights':
+        this.connectedComponent<OwnSectionComponent & { back(): void }>('#parent-data-rights')?.back();
+        break;
+      case 'history':
+        this.connectedComponent<CaseHistoryComponent & { closeHistory(): void }>('#case-history')?.closeHistory();
+        break;
+      case 'child': {
+        const panel = this.connectedComponent<OwnSectionComponent & {
+          data: { stage: string; nameStage: string }; closeProfile(): void;
+        }>('#child-profile');
+        if (panel && panel.data.stage !== 'submitting' && panel.data.nameStage !== 'saving') panel.closeProfile();
+        break;
+      }
+      case 'consent':
+        this.connectedComponent<GuardianConsentComponent & { closeConsent(): void }>('#guardian-consent')?.closeConsent();
+        break;
+      case 'followups':
+        this.clearMyFollowups();
+    }
   },
 
   async openMyFollowups(): Promise<void> {
@@ -645,7 +815,7 @@ Page({
     if (this.data.entry.kind !== 'mine' || !context?.familyId || !transport || this.followupOwner?.active) return;
     const owner = createRequestOwner();
     this.followupOwner = owner;
-    this.setData({ myFollowups: 'loading' });
+    this.setData({ myFollowups: 'loading', minePanel: 'followups' }, this.scrollToStart);
     const current = await createJourney(transport).readAuthorisedCurrent(context, owner.signal);
     if (!owner.active || context !== this.connectedContext || this.data.entry.kind !== 'mine') return;
     if (current.kind !== 'current' || current.status === 'SAFETY_HOLD' || current.status === 'CLOSED') {
@@ -671,7 +841,9 @@ Page({
     this.followupOwner = undefined;
     this.myFollowupLocator = undefined;
     this.connectedComponent<FollowupsComponent>('#my-followups')?.clear();
-    if (this.data.myFollowups !== 'closed') this.setData({ myFollowups: 'closed', myFollowupPlanAvailable: false });
+    if (this.data.myFollowups !== 'closed') {
+      this.setData({ myFollowups: 'closed', myFollowupPlanAvailable: false, minePanel: '' }, this.scrollToStart);
+    }
   },
 
   openMyFollowupPlan(event?: WechatMiniprogram.CustomEvent<{ reviewTarget?: ConfirmedReturnReviewTarget }>): void {
@@ -684,42 +856,60 @@ Page({
     void this.screen?.open(locator);
   },
 
-  async returnToReviewSubject(event: WechatMiniprogram.CustomEvent<ReviewReturn>): Promise<void> {
-    if (this.data.entry.kind !== 'detail' || !this.connectedContext?.familyId) return;
-    const sequence = this.viewSequence;
+  returnToReviewSubject(event: WechatMiniprogram.CustomEvent<ReviewReturn>): Promise<void> | void {
+    if (this.data.entry.kind !== 'detail' || this.data.entry.focusUnderstanding || !this.connectedContext?.familyId) return;
     const detail = event.detail;
+    // Navigate on the tap. A late response must never reopen a chapter the parent has left.
     if (detail?.path === 'A5001') {
-      await this.connectedComponent<ReviewAllianceComponent>('#action-feedback')?.openReviewTarget(detail.target);
-      if (sequence === this.viewSequence) this.scrollToSection('#action-feedback');
-    } else if (detail?.path === 'A5002') {
-      await this.connectedComponent<ReviewContractComponent>('#phone-contract')?.openReviewContract(detail.contract);
-      if (sequence === this.viewSequence) this.scrollToSection('#phone-contract');
+      const panel = this.connectedComponent<ReviewAllianceComponent>('#action-feedback');
+      if (!panel) return;
+      this.scrollToSection('#action-feedback');
+      return panel.openReviewTarget(detail.target);
+    }
+    if (detail?.path === 'A5002' && this.data.contractVisible) {
+      const panel = this.connectedComponent<ReviewContractComponent>('#phone-contract');
+      if (!panel) return;
+      this.scrollToSection('#phone-contract');
+      return panel.openReviewContract(detail.contract);
     }
   },
 
-  async openContractSupervision(event: WechatMiniprogram.CustomEvent<ContractReviewTarget>): Promise<void> {
-    if (this.data.entry.kind !== 'detail' || !this.connectedContext?.familyId || !event.detail?.id) return;
-    const sequence = this.viewSequence;
-    await this.connectedComponent<ContractPreparationComponent>('#phone-contract-preparation')?.openContractSupervision(event.detail);
-    if (sequence === this.viewSequence) this.scrollToSection('#phone-contract-preparation');
+  openContractSupervision(event: WechatMiniprogram.CustomEvent<ContractReviewTarget>): Promise<void> | void {
+    if (this.data.entry.kind !== 'detail' || !this.connectedContext?.familyId || !this.data.contractVisible || !event.detail?.id) return;
+    const panel = this.connectedComponent<ContractPreparationComponent>('#phone-contract-preparation');
+    if (!panel) return;
+    this.scrollToSection('#phone-contract-preparation');
+    return panel.openContractSupervision(event.detail);
   },
 
-  async returnToActiveContract(event: WechatMiniprogram.CustomEvent<ContractReviewTarget>): Promise<void> {
-    if (this.data.entry.kind !== 'detail' || !this.connectedContext?.familyId || !event.detail?.id) return;
-    const sequence = this.viewSequence;
-    await this.connectedComponent<ReviewContractComponent>('#phone-contract')?.openReviewContract(event.detail);
-    if (sequence === this.viewSequence) this.scrollToSection('#phone-contract');
+  returnToActiveContract(event: WechatMiniprogram.CustomEvent<ContractReviewTarget>): Promise<void> | void {
+    if (this.data.entry.kind !== 'detail' || !this.connectedContext?.familyId || !this.data.contractVisible || !event.detail?.id) return;
+    const panel = this.connectedComponent<ReviewContractComponent>('#phone-contract');
+    if (!panel) return;
+    this.scrollToSection('#phone-contract');
+    return panel.openReviewContract(event.detail);
   },
 
-  async returnToAlliance(): Promise<void> {
-    if (this.data.entry.kind !== 'detail' || !this.connectedContext?.familyId) return;
-    const sequence = this.viewSequence;
-    await this.connectedComponent<ReviewAllianceComponent>('#action-feedback')?.openReviewTarget();
-    if (sequence === this.viewSequence) this.scrollToSection('#action-feedback');
+  returnToAlliance(): Promise<void> | void {
+    if (this.data.entry.kind !== 'detail' || this.data.entry.focusUnderstanding || !this.connectedContext?.familyId) return;
+    const panel = this.connectedComponent<ReviewAllianceComponent>('#action-feedback');
+    if (!panel) return;
+    this.scrollToSection('#action-feedback');
+    return panel.openReviewTarget();
   },
 
   scrollToSection(selector: string): void {
-    if (typeof wx !== 'undefined' && typeof wx.pageScrollTo === 'function') wx.pageScrollTo({ selector, duration: 0 });
+    const chapter = selector === '#action-feedback' ? 'alliance'
+      : selector === '#phone-contract' || selector === '#phone-contract-preparation' ? 'contract'
+      : selector === '#caregiver-plan' ? 'plan' : '';
+    const scroll = () => {
+      if (typeof wx === 'undefined' || (chapter && this.data.chapter !== chapter)) return;
+      if (chapter && selector !== '#phone-contract-preparation') wx.pageScrollTo?.({ scrollTop: 0, duration: 0 });
+      else wx.pageScrollTo?.({ selector, duration: 0 });
+    };
+    if (!chapter) return scroll();
+    if (this.data.entry.kind !== 'detail' || this.data.entry.focusUnderstanding || (chapter === 'contract' && !this.data.contractVisible)) return;
+    this.setData({ chapter }, scroll);
   },
 
   configureOwnReceipts(): void {
@@ -737,7 +927,6 @@ Page({
     const selector = unit === 'consent' ? '#guardian-consent' : '#case-history';
     if (unit === 'consent') void this.connectedComponent<GuardianConsentComponent>(selector)?.openConsent();
     else void this.connectedComponent<CaseHistoryComponent>(selector)?.loadHistory();
-    this.scrollToSection(selector);
   },
 
   viewClosedRecord(event: WechatMiniprogram.CustomEvent<{ caseId: string; verifiedSubmission: boolean }>): void {
@@ -894,7 +1083,7 @@ Page({
     if (section === 'home' || section === 'progress' || section === 'mine') {
       this.pendingPlan = undefined;
       this.closedRecord = undefined;
-      this.setData({ closureNotice: '' });
+      this.setData({ closureNotice: '' }, this.scrollToStart);
       void this.screen?.select(section);
     }
   },

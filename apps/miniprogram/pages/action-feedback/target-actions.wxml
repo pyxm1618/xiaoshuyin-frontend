@@ -1,49 +1,131 @@
-<view wx:if="{{view.kind !== 'hidden'}}">
-  <view wx:if="{{view.kind === 'loading'}}">正在核对这一步…</view>
+<view class="x-scope" wx:if="{{view.kind !== 'hidden'}}">
+  <view class="x-note x-inset" wx:if="{{view.kind === 'loading'}}">正在核对这一步…</view>
   <block wx:elif="{{view.kind === 'step'}}">
-    <text wx:if="{{view.body}}" style="white-space: pre-line">{{view.body}}</text>
+    <text class="x-card reading" wx:if="{{view.body}}" style="white-space: pre-line">{{view.body}}</text>
     <block wx:if="{{view.stage === 'define'}}">
-      <view wx:if="{{view.maySubmit}}">你打算做的具体行动</view>
-      <textarea wx:if="{{view.maySubmit}}" value="{{text}}" maxlength="2000" bindinput="setTargetText"></textarea>
-      <view wx:elif="{{view.currentText}}">{{view.currentText}}</view>
-      <button wx:if="{{view.maySubmit}}" bindtap="saveTargetStep">确认并保存具体目标</button>
+      <view class="x-strong x-space" wx:if="{{view.maySubmit}}">你打算做的具体行动</view>
+      <textarea class="x-area x-tight" wx:if="{{view.maySubmit}}" value="{{text}}" maxlength="2000" bindinput="setTargetText"></textarea>
+      <view class="x-quote x-space" wx:elif="{{view.currentText}}">{{view.currentText}}</view>
+      <button hover-class="pressed" class="x-primary x-space" wx:if="{{view.maySubmit}}" bindtap="saveTargetStep">确认并保存具体目标</button>
     </block>
     <block wx:elif="{{view.stage === 'help'}}">
-      <view wx:if="{{view.viewed}}">已有阅读记录。</view>
-      <button wx:if="{{view.maySubmit}}" bindtap="saveTargetStep">确认已阅读帮助</button>
+      <view class="x-kicker x-tight" wx:if="{{view.viewed}}">已有阅读记录。</view>
+      <button hover-class="pressed" class="x-primary x-space" wx:if="{{view.maySubmit}}" bindtap="saveTargetStep">确认已阅读帮助</button>
     </block>
     <block wx:else>
-      <view>{{view.stage === 'feasibility' ? '目标可行性自评' : '记录这次目标进展'}}</view>
-      <view wx:if="{{view.currentText}}">当前具体目标：{{view.currentText}}</view>
+      <view class="x-between x-section target-head">
+        <view class="x-title">{{view.stage === 'feasibility' ? '目标可行性自评' : '记录这次目标进展'}}</view>
+        <button wx:if="{{view.maySubmit && scales.length}}" class="x-link scale-open" hover-class="pressed" bindtap="openScaleReview">
+          <view class="scale-icon" aria-hidden="true"></view>核对四项
+        </button>
+      </view>
+      <view class="x-inset target-inset" wx:if="{{view.currentText}}">当前具体目标：{{view.currentText}}</view>
       <block wx:if="{{previousFields.length}}">
-        <view>{{view.stage === 'feasibility' ? '当前保存的可行性记录' : '当前保存的进展记录'}}</view>
-        <view wx:for="{{previousFields}}" wx:key="key">{{item.label}}：{{item.value}}</view>
+        <view class="x-strong x-space">{{view.stage === 'feasibility' ? '当前保存的可行性记录' : '当前保存的进展记录'}}</view>
+        <view class="x-body x-tight" wx:for="{{previousFields}}" wx:key="key">{{item.label}}：{{item.value}}</view>
       </block>
       <form wx:if="{{view.maySubmit}}" bindsubmit="saveTargetStep">
-        <view>填写你了解或观察到的内容。不确定时可注明，留空会记为未收集。</view>
-        <view wx:for="{{fields}}" wx:for-item="field" wx:key="key">
-          <view>{{field.label}}</view>
-          <picker wx:if="{{field.hasState}}" mode="selector" range="{{stateOptions}}" range-key="label"
-            data-field="{{field.key}}" value="{{states[field.key] || 0}}" bindchange="setFieldState">
-            <view>{{stateOptions[states[field.key] || 0].label}}</view>
-          </picker>
-          <textarea wx:if="{{!states[field.key]}}" name="{{field.key}}" maxlength="{{field.max}}"></textarea>
+        <view class="report-group" wx:for="{{groups}}" wx:for-item="group" wx:key="title">
+          <button class="report-toggle" hover-class="pressed" data-index="{{index}}" bindtap="toggleReportGroup" aria-expanded="{{openGroup === index}}">
+            <text class="report-title">{{group.title}}</text>
+            <text class="report-preview x-grow">{{states[group.fields[0].key] ? stateOptions[states[group.fields[0].key]].label : drafts[group.fields[0].key] || group.hint}}</text>
+            <text class="report-chevron {{openGroup === index ? 'expanded' : ''}}"></text>
+          </button>
+          <block wx:if="{{openGroup === index}}">
+            <view class="report-field" wx:for="{{group.fields}}" wx:for-item="field" wx:key="key">
+              <view class="x-strong">{{field.label}}</view>
+              <picker wx:if="{{field.hasState}}" mode="selector" range="{{stateOptions}}" range-key="label"
+                data-field="{{field.key}}" value="{{states[field.key] || 0}}" bindchange="setFieldState">
+                <view hover-class="pressed" class="x-field date-field x-tight">{{stateOptions[states[field.key] || 0].label}}</view>
+              </picker>
+              <textarea class="x-area x-tight" wx:if="{{!states[field.key]}}" name="{{field.key}}" maxlength="{{field.max}}"
+                data-field="{{field.key}}" bindinput="recordDraft" value="{{drafts[field.key] || ''}}"></textarea>
+            </view>
+          </block>
         </view>
+        <view class="x-card scale-card" wx:if="{{scales.length}}">
+          <view class="scale-tabs">
+            <button wx:for="{{scales}}" wx:key="key" class="scale-tab {{activeScale === index ? 'current' : ''}}"
+              hover-class="pressed" bindtap="selectScale" data-index="{{index}}" aria-selected="{{activeScale === index}}">
+              <view>{{item.tab}}</view>
+              <view class="scale-summary">{{states[item.key] ? stateOptions[states[item.key]].label : drafts[item.key] ? drafts[item.key] + ' 分' : '未填'}}</view>
+            </button>
+          </view>
+          <block wx:for="{{scales}}" wx:key="key" wx:for-item="field">
+            <block wx:if="{{index === activeScale}}">
+              <view class="x-strong x-space">{{field.label}}</view>
+              <view class="x-between scale-display">
+                <view class="x-grow">
+                  <view class="x-note">从孩子的角度看</view>
+                  <view class="scale-result" wx:if="{{states[field.key]}}">{{stateOptions[states[field.key]].label}}</view>
+                  <view class="scale-result" wx:elif="{{drafts[field.key]}}"><text class="scale-number">{{drafts[field.key]}}</text> 分</view>
+                  <view class="scale-result" wx:else>点选下方刻度</view>
+                </view>
+                <image class="scale-art" mode="aspectFit" src="/art/sprout-08.png" aria-hidden="true"></image>
+              </view>
+              <view class="scale-track">
+                <view class="scale-line"><view class="scale-fill" style="width: {{states[field.key] || !drafts[field.key] ? 0 : (drafts[field.key] - 1) * 100 / 9}}%"></view></view>
+                <button wx:for="{{scores}}" wx:key="*this" class="scale-tick {{!states[field.key] && drafts[field.key] == item ? 'chosen' : ''}}"
+                  data-score="{{item}}" bindtap="chooseScore" hover-class="pressed" aria-label="{{item}} 分">
+                  <view class="scale-dot"></view><text>{{item}}</text>
+                </button>
+              </view>
+              <view class="x-between x-note"><text>很低</text><text>很高</text></view>
+              <view class="x-between scale-tools">
+                <picker class="scale-state" mode="selector" range="{{stateOptions}}" range-key="label"
+                  data-field="{{field.key}}" value="{{states[field.key] || 0}}" bindchange="setFieldState">
+                  <view class="date-field" hover-class="pressed">{{states[field.key] ? stateOptions[states[field.key]].label : '还不确定'}}</view>
+                </picker>
+                <button class="x-link scale-clear" hover-class="pressed" bindtap="clearScore">清空本项</button>
+              </view>
+            </block>
+          </block>
+        </view>
+        <view class="x-note x-space">填写你了解或观察到的内容。不确定时可注明，留空会记为未收集。</view>
         <block wx:if="{{view.stage === 'feedback'}}">
-          <view>是否考虑调整目标？</view>
+          <view class="x-strong x-space">是否考虑调整目标？</view>
           <picker mode="selector" range="{{adjustOptions}}" range-key="label" value="{{adjustIndex}}" bindchange="setAdjustment">
-            <view>{{adjustOptions[adjustIndex].label}}</view>
+            <view hover-class="pressed" class="x-field date-field x-tight">{{adjustOptions[adjustIndex].label}}</view>
           </picker>
         </block>
-        <button form-type="submit">{{view.stage === 'feasibility' ? '确认保存可行性记录' : '确认保存进展记录'}}</button>
+        <view class="x-row x-space scale-actions">
+          <button class="x-secondary scale-next" wx:if="{{scales.length > activeScale + 1}}" hover-class="pressed" bindtap="nextScale">下一项 · {{scales[activeScale + 1].tab}}</button>
+          <button hover-class="pressed" class="x-primary x-grow" form-type="submit">{{view.stage === 'feasibility' ? '确认保存可行性记录' : '确认保存进展记录'}}</button>
+        </view>
+        <block wx:if="{{reviewingScores && scales.length}}">
+          <view class="score-mask" catchtouchmove="" catchtap="closeScaleReview"></view>
+          <view class="score-sheet">
+            <view class="grip" aria-hidden="true"></view>
+            <view class="x-between">
+              <view class="x-heading">再看一眼你的自评</view>
+              <button class="x-link score-close" hover-class="pressed" aria-label="关闭核对" catchtap="closeScaleReview">×</button>
+            </view>
+            <view class="x-kicker x-space" wx:if="{{view.currentText}}">{{view.currentText}}</view>
+            <button class="x-link score-row" wx:for="{{scales}}" wx:key="key" hover-class="pressed"
+              data-index="{{index}}" catchtap="selectScale">
+              <text class="score-dimension">{{item.tab}}</text>
+              <view class="x-grow score-line" aria-hidden="true">
+                <view class="score-amount" style="width: {{states[item.key] || !drafts[item.key] ? 0 : drafts[item.key] * 10}}%"></view>
+              </view>
+              <text class="score-label">{{states[item.key] ? stateOptions[states[item.key]].label : drafts[item.key] ? drafts[item.key] + ' 分' : '未填'}}</text>
+              <image src="/art/write.png" mode="aspectFit" class="score-edit" aria-hidden="true"/>
+            </button>
+            <view class="x-note x-space">1 表示很低，10 表示很高。留空会记为未收集。</view>
+            <view class="x-error x-space" wx:if="{{message}}">{{message}}</view>
+            <view class="x-row x-space scale-actions">
+              <button class="x-secondary score-return" hover-class="pressed" catchtap="closeScaleReview">继续填写</button>
+              <button class="x-primary x-grow" hover-class="pressed" form-type="submit">确认保存可行性记录</button>
+            </view>
+          </view>
+        </block>
       </form>
     </block>
-    <view wx:if="{{message}}">{{message}}</view>
+    <view class="x-note x-inset" wx:if="{{message && !reviewingScores}}">{{message}}</view>
   </block>
   <block wx:elif="{{view.kind === 'retry'}}">
-    <view>还没有核实这次提交。</view>
-    <button bindtap="sendTargetStep">重新核对同一次提交</button>
+    <view class="x-note x-inset">还没有核实这次提交。</view>
+    <button hover-class="pressed" class="x-secondary x-space" bindtap="sendTargetStep">重新核对同一次提交</button>
   </block>
-  <view wx:elif="{{view.kind === 'content-missing'}}">暂时没有可用的正式题面或内容。</view>
-  <view wx:else>{{view.kind === 'changed' ? '目标版本有变化，请重新查看。' : '暂时无法查看这一步。'}}</view>
+  <view class="x-note x-inset" wx:elif="{{view.kind === 'content-missing'}}">暂时没有可用的正式题面或内容。</view>
+  <view class="x-note x-inset" wx:else>{{view.kind === 'changed' ? '目标版本有变化，请重新查看。' : '暂时无法查看这一步。'}}</view>
 </view>

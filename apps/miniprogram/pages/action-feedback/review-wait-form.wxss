@@ -1,0 +1,6 @@
+@import "../../ui/theme.wxss";
+
+.pressed { opacity: 0.72; }
+
+.statement { display: block; white-space: pre-line; }
+.x-option:active { opacity: 0.72; }

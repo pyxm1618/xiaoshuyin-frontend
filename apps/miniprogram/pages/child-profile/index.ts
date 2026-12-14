@@ -55,6 +55,11 @@ function ownRequest(binding: Binding) {
 
 Component({
   data: initial,
+  observers: {
+    'stage'(value: Stage) {
+      this.triggerEvent('panelstate', { open: value !== 'closed' && value !== 'hidden' });
+    },
+  },
   methods: {
     configure(transport: Transport, context: ChildProfileContext): void {
       const binding = bindings.get(this);

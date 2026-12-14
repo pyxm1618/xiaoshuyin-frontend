@@ -1,24 +1,30 @@
-<view wx:if="{{stage !== 'hidden'}}">
-  <view>我的家庭</view>
+<view class="x-scope family" wx:if="{{stage !== 'hidden'}}">
+  <image wx:if="{{stage === 'ready' || stage === 'submitting'}}" class="nest" mode="aspectFit" src="/art/nest.png" aria-hidden="true"/>
+  <view class="x-heading family-title">{{stage === 'ready' || stage === 'submitting' ? '建立我的家庭' : '我的家庭'}}</view>
   <block wx:if="{{stage === 'ready' || stage === 'submitting'}}">
-    <view>建立家庭后，你可以管理自己的家庭资料。孩子的资料和参与另需相应授权。</view>
-    <view>家庭称呼（选填）</view>
-    <input maxlength="60" value="{{familyName}}" disabled="{{stage === 'submitting'}}" bindinput="enterName" />
-    <checkbox-group bindchange="confirmAdult">
-      <label><checkbox value="adult" checked="{{adultConfirmed}}" disabled="{{stage === 'submitting'}}" />我确认自己已年满 18 周岁</label>
+    <view class="x-card family-name">
+      <view class="x-kicker">家庭称呼（选填）</view>
+      <input class="family-input {{stage === 'submitting' ? 'x-disabled' : ''}}" placeholder="填写家庭名称" maxlength="60" value="{{familyName}}" disabled="{{stage === 'submitting'}}" bindinput="enterName" />
+    </view>
+    <checkbox-group class="x-tile {{adultConfirmed ? 'family-confirmed' : ''}}" bindchange="confirmAdult">
+      <label class="adult-label"><checkbox value="adult" checked="{{adultConfirmed}}" disabled="{{stage === 'submitting'}}" color="#0B7756" />我确认自己已年满 18 周岁</label>
     </checkbox-group>
-    <button bindtap="createFamily" loading="{{stage === 'submitting'}}" disabled="{{!adultConfirmed || stage === 'submitting'}}">建立我的家庭</button>
+    <view class="x-note x-space">建立家庭后，你可以管理自己的家庭资料。孩子的资料和参与另需相应授权。</view>
+    <button class="x-primary x-section {{!adultConfirmed || stage === 'submitting' ? 'x-disabled' : ''}}" bindtap="createFamily" loading="{{stage === 'submitting'}}" disabled="{{!adultConfirmed || stage === 'submitting'}}">建立我的家庭</button>
   </block>
-  <block wx:elif="{{stage === 'created' || stage === 'existing'}}">
-    <view wx:if="{{stage === 'created'}}">你的家庭已建立。</view>
-    <view wx:else>已找到当前家庭。</view>
-    <view wx:if="{{displayName}}">{{displayName}}</view>
-  </block>
-  <view wx:elif="{{stage === 'loading'}}">正在核对当前家庭…</view>
-  <view wx:elif="{{stage === 'denied'}}">当前会话无法办理家庭建立。</view>
-  <view wx:elif="{{stage === 'ambiguous'}}">暂时无法确定当前家庭。</view>
-  <view wx:elif="{{stage === 'unconfirmed'}}">暂时无法确认建立结果。请重新核对当前家庭。</view>
-  <view wx:else>暂时无法读取当前家庭。</view>
-  <view wx:if="{{feedback}}">{{feedback}}</view>
-  <button wx:if="{{stage === 'unconfirmed' || stage === 'unknown' || stage === 'ambiguous'}}" bindtap="refreshFamily">重新核对</button>
+  <view class="x-card x-row" wx:elif="{{stage === 'created' || stage === 'existing'}}">
+    <image class="x-icon" mode="aspectFit" src="/art/icon-16.png" aria-hidden="true"/>
+    <view class="x-grow">
+      <view class="x-kicker" wx:if="{{stage === 'created'}}">你的家庭已建立。</view>
+      <view class="x-kicker" wx:else>已找到当前家庭。</view>
+      <view class="x-title" wx:if="{{displayName}}">{{displayName}}</view>
+    </view>
+  </view>
+  <view class="x-note x-space" wx:elif="{{stage === 'loading'}}">正在核对当前家庭…</view>
+  <view class="x-error x-space" wx:elif="{{stage === 'denied'}}">当前会话无法办理家庭建立。</view>
+  <view class="x-error x-space" wx:elif="{{stage === 'ambiguous'}}">暂时无法确定当前家庭。</view>
+  <view class="x-error x-space" wx:elif="{{stage === 'unconfirmed'}}">暂时无法确认建立结果。请重新核对当前家庭。</view>
+  <view class="x-error x-space" wx:else>暂时无法读取当前家庭。</view>
+  <view class="x-body x-inset" wx:if="{{feedback}}">{{feedback}}</view>
+  <button class="x-secondary x-space" wx:if="{{stage === 'unconfirmed' || stage === 'unknown' || stage === 'ambiguous'}}" bindtap="refreshFamily">重新核对</button>
 </view>

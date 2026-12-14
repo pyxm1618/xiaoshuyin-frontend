@@ -546,3 +546,155 @@ it('consumes only the actual App host handoff on page launch and warm re-entry',
   expect(discarded.connectedContext).toBeUndefined();
   expect(discarded.sessionTimer).toBeUndefined();
 });
+
+async function progressPage(components = {}) {
+  let registration;
+  vi.stubGlobal('Page', definition => { registration = definition; });
+  vi.stubGlobal('wx', { pageScrollTo: vi.fn() });
+  await import('../../apps/miniprogram/pages/family-entry/index');
+  return {
+    ...registration,
+    data: { ...registration.data, entry: { kind: 'detail', section: 'progress' } },
+    connectedContext: { familyId: 'visual-test-family' },
+    selectComponent(id) { return components[id]; },
+    setData(values, done) {
+      this.data = { ...this.data, ...values };
+      done?.();
+    },
+  };
+}
+const action = chapter => ({ currentTarget: { dataset: { chapter } } });
+
+it('respects the native capsule and returns to the start of an available chapter', async () => {
+  const page = await progressPage();
+  wx.getMenuButtonBoundingClientRect = () => ({ top: 46, height: 33 });
+  page.positionHeader();
+  expect(page.data).toMatchObject({ capsuleTop: 46, capsuleHeight: 33 });
+  page.showChapter(action('story'));
+  expect(page.data.chapter).toBe('story');
+  expect(wx.pageScrollTo).toHaveBeenLastCalledWith({ scrollTop: 0, duration: 0 });
+  page.showChapter(action(''));
+  expect(page.data.chapter).toBe('');
+  wx.getWindowInfo = () => ({ statusBarHeight: 41 });
+  wx.getMenuButtonBoundingClientRect = () => ({ top: 0, height: 0 });
+  page.onResize();
+  expect(page.data).toMatchObject({ capsuleTop: 49, capsuleHeight: 32 });
+});
+
+it('does not open hidden panels from the menu or from a cross-chapter review return', async () => {
+  const panel = { configure: vi.fn(), clear: vi.fn(), openReviewContract: vi.fn() };
+  const page = await progressPage({ '#phone-contract': panel });
+  for (const choice of ['review', 'contract', 'unknown', 'toString', 3]) page.showChapter(action(choice));
+  expect(page.data.chapter).toBe('');
+  page.setData({ reviewVisible: true });
+  page.showChapter(action('review'));
+  await page.returnToReviewSubject({ detail: { path: 'A5002' } });
+  expect(page.data.chapter).toBe('review');
+  expect(panel.openReviewContract).not.toHaveBeenCalled();
+  page.setData({ contractVisible: true });
+  await page.returnToReviewSubject({ detail: { path: 'A5002' } });
+  expect(page.data.chapter).toBe('contract');
+  expect(panel.openReviewContract).toHaveBeenCalledOnce();
+  for (const entry of [{ kind: 'safety' }, { kind: 'detail', focusUnderstanding: true }]) {
+    page.setData({ entry, chapter: '' });
+    page.showChapter(action('goal'));
+    page.scrollToSection('#caregiver-plan');
+    expect(page.data.chapter).toBe('');
+  }
+});
+
+it('a delayed review read cannot take the user away from a newer selection', async () => {
+  const pending = Promise.withResolvers();
+  const panel = { configure: vi.fn(), clear: vi.fn(), openReviewTarget: () => pending.promise };
+  const page = await progressPage({ '#action-feedback': panel });
+  page.setData({ chapter: 'review', reviewVisible: true });
+  const navigation = page.returnToReviewSubject({ detail: { path: 'A5001' } });
+  expect(page.data.chapter).toBe('alliance');
+  page.showChapter(action(''));
+  page.showChapter(action('plan'));
+  pending.resolve();
+  await navigation;
+  expect(page.data.chapter).toBe('plan');
+});
+
+it('only promotes one reportable action and drops late home content when its receipt changes', async ({ onTestFinished }) => {
+  onTestFinished(() => vi.restoreAllMocks());
+  const execution = await import('../../apps/miniprogram/pages/action-feedback/task-feedback');
+  const { bindCaregiverPlanReceipt } = await import('../../apps/miniprogram/pages/action-feedback/draft-receipt');
+  const page = await progressPage();
+  const entry = { kind: 'current', section: 'home', statusLabel: '处理中', phaseLabel: '尝试方案' };
+  page.setData({ entry });
+  const context = page.connectedContext;
+  const locator = { caseId: 'visual-test-case', version: 2 };
+  const slot = bindCaregiverPlanReceipt(context, locator);
+  const receipt = { id: 'plan-a' };
+  const read = vi.spyOn(execution, 'readExecutionTasks');
+  const home = () => page.readHomePlan({}, context, locator, page.viewSequence);
+  await home();
+  expect(read).not.toHaveBeenCalled();
+  slot.save(receipt);
+  const task = { id: 'one', state: 'PENDING', mayReport: true, action: '听一下想法', triggerOrCadence: '饭后', observationMethod: '记录回应' };
+  const result = {
+    kind: 'tasks', planStatus: 'ACTIVE', items: [task, { ...task, id: 'other', mayReport: false }],
+    recent: [{ time: '昨天', state: 'PARTIAL', action: '问候', id: 'private-id' }],
+  };
+  read.mockResolvedValueOnce(result);
+  await home();
+  expect(page.data.entry).toMatchObject({
+    homeActionText: task.action, timing: task.triggerOrCadence, observation: task.observationMethod,
+    lastReport: { time: '昨天', label: '只做了一部分', action: '问候' },
+  });
+  expect(page.data.entry.lastReport).not.toHaveProperty('id');
+  expect(page.homePlan).toEqual({ locator, taskId: task.id });
+  page.setData({ entry });
+  read.mockResolvedValueOnce({ ...result, items: [task, { ...task, id: 'two' }], recent: [] });
+  await home();
+  expect(page.data.entry.homeActionText).toBeUndefined();
+  expect(page.homePlan).toEqual({ locator });
+  page.setData({ entry });
+  const pending = Promise.withResolvers();
+  read.mockReturnValueOnce(pending.promise);
+  const waiting = home();
+  slot.forget(receipt);
+  pending.resolve(result);
+  await waiting;
+  expect(page.data.entry).toEqual(entry);
+});
+
+it('the top bar restores the originating data panel and a child form cannot be closed mid-save', async () => {
+  const child = { configure: vi.fn(), clear: vi.fn(), closeProfile: vi.fn(), data: { stage: 'created', nameStage: 'saving' } };
+  const page = await progressPage({ '#child-profile': child });
+  const notify = (panel, open) => page.minePanelChanged({ currentTarget: { dataset: { panel } }, detail: { open } });
+  notify('history', true);
+  expect(page.data.minePanel).toBe('');
+  page.setData({ entry: { kind: 'mine' } });
+  notify('rights', true);
+  notify('history', true);
+  notify('history', true);
+  expect(page.data.minePanel).toBe('history');
+  notify('history', false);
+  expect(page.data.minePanel).toBe('rights');
+  notify('rights', false);
+  expect(page.data.minePanel).toBe('');
+  notify('child', true);
+  page.closeMinePanel();
+  expect(child.closeProfile).not.toHaveBeenCalled();
+  child.data.nameStage = 'closed';
+  page.closeMinePanel();
+  expect(child.closeProfile).toHaveBeenCalledOnce();
+});
+
+it('returns one level from the alliance selection without leaving the alliance chapter', async () => {
+  const panel = { configure: vi.fn(), clear: vi.fn(), returnToAlliance: vi.fn() };
+  const page = await progressPage({ '#action-feedback': panel });
+  page.showChapter(action('alliance'));
+  page.alliancePanelChanged({ detail: { panel: 'selection' } });
+  expect(page.data.allianceTitle).toBe('目标清单');
+  page.backToAlliance();
+  expect(panel.returnToAlliance).toHaveBeenCalledOnce();
+  page.alliancePanelChanged({ detail: { panel: 'menu' } });
+  expect(page.data).toMatchObject({ chapter: 'alliance', allianceTitle: '' });
+  page.showChapter(action(''));
+  page.backToAlliance();
+  expect(panel.returnToAlliance).toHaveBeenCalledOnce();
+});

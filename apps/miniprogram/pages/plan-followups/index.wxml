@@ -1,75 +1,108 @@
-<view wx:if="{{view.kind !== 'hidden'}}">
-  <button wx:if="{{view.kind === 'ready'}}" bindtap="openFollowups">查看自行回访时间</button>
+<view wx:if="{{view.kind !== 'hidden'}}" class="x-scope x-space">
+  <button wx:if="{{view.kind === 'ready'}}" bindtap="openFollowups" class="x-option visit-entry">
+    <image class="x-icon" mode="aspectFit" src="/art/icon-08.png" aria-hidden="true"/>
+    <view class="x-grow">查看自行回访时间</view>
+    <view class="visit-arrow" aria-hidden="true"/>
+  </button>
   <block wx:else>
-    <view>自行回访记录</view>
-    <view wx:if="{{view.kind === 'loading'}}">{{caseOnly ? '正在读取当前问题的回访安排…' : '正在读取此计划版本的回访记录…'}}</view>
-    <view wx:elif="{{view.kind === 'denied'}}">{{caseOnly ? '当前无法查看这件事的回访安排。' : '当前无法查看此计划版本的回访记录，请返回照护计划核对访问权限。'}}</view>
-    <view wx:elif="{{view.kind === 'changed'}}">{{caseOnly ? '当前问题已变化，请返回我的重新查看。' : '计划或本案资料已更新，请返回照护计划重新核对。'}}</view>
-    <view wx:elif="{{view.kind === 'conflict'}}">{{caseOnly ? '暂时无法确认当前安排，请返回我的重新查看。' : '服务端暂时无法确认当前资料，请先回到照护计划核对。'}}</view>
-    <view wx:elif="{{view.kind === 'failed'}}">回访记录读取失败，请重试。</view>
-    <view wx:elif="{{view.kind === 'empty'}}">此计划版本暂无自行回访记录。</view>
-    <view wx:elif="{{view.kind === 'current-unavailable'}}">当前没有可查看的已确认回访安排。</view>
-    <block wx:elif="{{view.kind === 'current-return'}}">
-      <view>{{view.status === 'CANCELLED' ? '已取消' : (view.due ? '已到回访时间' : '已安排')}}</view>
-      <view>{{view.status === 'CANCELLED' ? '原回访时间' : '回访时间'}} {{view.time}}（{{view.utcFallback ? 'UTC，原时区 ' : ''}}{{view.timezone}}）</view>
-      <view>你可以主动从进展回到当前问题。</view>
-      <view wx:if="{{view.reviewCheckFailed}}" role="status">暂时无法核实能否开始这次回顾。</view>
-      <button wx:if="{{view.reviewCheckFailed && !exportView}}" bindtap="openFollowups">重新核实回访与回顾</button>
-      <button wx:if="{{mayReturnToReview && !exportView}}" bindtap="openScheduledReview">回到这版计划的回顾</button>
-      <button wx:if="{{mayExport && !exportView}}" bindtap="chooseExport">导出这条回访安排</button>
-      <block wx:if="{{exportView}}">
-        <view wx:if="{{exportView.kind === 'checking'}}">正在核对本人回访安排…</view>
-        <block wx:elif="{{exportView.kind === 'confirm'}}">
-          <view>请确认要导出的内容</view>
-          <view>状态：{{exportView.arrangement.state === 'CANCELLED' ? '已取消' : '已安排'}}</view>
-          <view>时间（UTC）：{{exportView.arrangement.dueAt}}</view>
-          <view>时区：{{exportView.arrangement.timezone}}</view>
-          <view>文件只包含以上三项。申请后请在显示的期限内下载，离开本页将清除本次取件信息。</view>
-          <button bindtap="confirmExport">确认申请导出</button>
-        </block>
-        <view wx:elif="{{exportView.kind === 'submitting'}}">正在申请…</view>
-        <block wx:elif="{{exportView.kind === 'unknown'}}">
-          <view>还不能确认申请结果。可重试同一次申请。</view>
-          <button bindtap="confirmExport">重试原申请</button>
-        </block>
-        <view wx:elif="{{exportView.kind === 'expired'}}">文件已到期，无法继续下载。</view>
-        <view wx:elif="{{exportView.kind === 'missing'}}">这份文件已无法取件。</view>
-        <view wx:elif="{{exportView.kind === 'unavailable'}}">暂时无法申请导出，请稍后再试。</view>
-        <view wx:elif="{{exportView.kind === 'downloading'}}">正在下载并核对文件…</view>
-        <view wx:elif="{{exportView.kind === 'opening'}}">正在核对权限并打开文件…</view>
-        <block wx:else>
-          <view>取件截止时间：{{exportView.expiresAt}}</view>
-          <block wx:if="{{exportView.kind === 'file' || exportView.kind === 'open-error'}}">
-            <view>已收到临时文件。关闭、离开本页或到期后将清理文件。</view>
-            <view wx:if="{{exportView.kind === 'open-error'}}">暂时无法核实读取权限，请重试。</view>
-            <button bindtap="openExportFile">打开 confirmed-return.json</button>
+    <view wx:if="{{caseOnly}}" class="x-row x-kicker visit-kicker">
+      <image src="/art/leaves.png" mode="aspectFit" class="visit-leaf" aria-hidden="true"/>自行回访
+    </view>
+    <view class="{{caseOnly ? 'x-heading x-tight' : 'x-title'}}">{{caseOnly ? '我的回访安排' : '自行回访记录'}}</view>
+    <view wx:if="{{view.kind === 'loading'}}" class="x-note x-space">{{caseOnly ? '正在读取当前问题的回访安排…' : '正在读取此计划版本的回访记录…'}}</view>
+    <view wx:elif="{{view.kind === 'denied'}}" class="x-error x-space">{{caseOnly ? '当前无法查看这件事的回访安排。' : '当前无法查看此计划版本的回访记录，请返回照护计划核对访问权限。'}}</view>
+    <view wx:elif="{{view.kind === 'changed'}}" class="x-error x-space">{{caseOnly ? '当前问题已变化，请返回我的重新查看。' : '计划或本案资料已更新，请返回照护计划重新核对。'}}</view>
+    <view wx:elif="{{view.kind === 'conflict'}}" class="x-error x-space">{{caseOnly ? '暂时无法确认当前安排，请返回我的重新查看。' : '服务端暂时无法确认当前资料，请先回到照护计划核对。'}}</view>
+    <view wx:elif="{{view.kind === 'failed'}}" class="x-error x-space">回访记录读取失败，请重试。</view>
+    <view wx:elif="{{view.kind === 'empty'}}" class="x-note x-space">此计划版本暂无自行回访记录。</view>
+    <view wx:elif="{{view.kind === 'current-unavailable'}}" class="x-card visit-empty">
+      <image src="/art/icon-08.png" class="visit-calendar" mode="aspectFit" aria-hidden="true"/>
+      <view class="x-body">当前没有可查看的已确认回访安排。</view>
+    </view>
+    <view wx:elif="{{view.kind === 'current-return'}}" class="x-card">
+      <view class="x-row">
+        <view class="x-grow">
+          <view class="x-badge {{view.status === 'CANCELLED' ? 'cancelled' : ''}}">{{view.status === 'CANCELLED' ? '已取消' : (view.due ? '已到回访时间' : '已安排')}}</view>
+          <view class="x-kicker x-space">{{view.status === 'CANCELLED' ? '原回访时间' : '回访时间'}}<text wx:if="{{visitStamp}}"> · {{visitStamp.date}}</text></view>
+          <view class="x-heading visit-time {{visitStamp ? 'visit-clock' : ''}}">{{visitStamp ? visitStamp.clock : view.time}}</view>
+          <view class="x-note x-tight">（{{view.utcFallback ? 'UTC，原时区 ' : ''}}{{view.timezone}}）</view>
+        </view>
+        <image wx:if="{{view.status === 'SCHEDULED' && !view.reviewCheckFailed}}" class="x-actor visit-actor" mode="aspectFit" src="/art/parent-06.png" aria-hidden="true"/>
+      </view>
+      <view class="visit-foot x-space">
+        <view class="x-body">你可以主动从进展回到当前问题。</view>
+        <view wx:if="{{view.reviewCheckFailed}}" role="status" class="x-error x-tight">暂时无法核实能否开始这次回顾。</view>
+        <button wx:if="{{view.reviewCheckFailed && !exportView}}" bindtap="openFollowups" class="x-secondary x-space">重新核实回访与回顾</button>
+        <button wx:if="{{mayReturnToReview && !exportView}}" bindtap="openScheduledReview" class="x-primary x-space">回到这版计划的回顾</button>
+      </view>
+      <button wx:if="{{mayExport && !exportView}}" bindtap="chooseExport" class="x-link export-link"><image class="export-symbol" mode="aspectFit" src="/art/icon-19.png" aria-hidden="true"/>导出这条回访安排<view class="visit-arrow" aria-hidden="true"/></button>
+      <view wx:if="{{exportView}}" class="export-mask">
+        <view class="export-sheet">
+          <view class="x-row export-header">
+            <view class="file-symbol" aria-hidden="true"><text class="file-type">JSON</text></view>
+            <view class="x-grow">
+              <view class="x-kicker">本人自行回访安排</view>
+              <view wx:if="{{exportView.kind === 'confirm'}}" class="x-title">请确认要导出的内容</view>
+              <view wx:else class="x-title">导出这条回访安排</view>
+            </view>
+          </view>
+          <view wx:if="{{exportView.kind === 'checking'}}" class="x-body x-space">正在核对本人回访安排…</view>
+          <block wx:elif="{{exportView.kind === 'confirm'}}">
+            <view class="export-details">
+              <view class="x-strong">状态：{{exportView.arrangement.state === 'CANCELLED' ? '已取消' : '已安排'}}</view>
+              <view class="x-body x-tight">时间（UTC）：{{exportView.arrangement.dueAt}}</view>
+              <view class="x-body x-tight">时区：{{exportView.arrangement.timezone}}</view>
+            </view>
+            <view class="x-body x-space">文件只包含以上三项。申请后请在显示的期限内下载，离开本页将清除本次取件信息。</view>
+            <button bindtap="confirmExport" class="x-primary x-space">确认申请导出</button>
           </block>
-          <block wx:elif="{{exportView.kind === 'downloaded'}}">
-            <view>已打开 confirmed-return.json。关闭、离开本页或到期后将清理文件。</view>
-            <text user-select="true">{{exportView.content}}</text>
+          <view wx:elif="{{exportView.kind === 'submitting'}}" class="x-body x-space">正在申请…</view>
+          <block wx:elif="{{exportView.kind === 'unknown'}}">
+            <view class="x-error">还不能确认申请结果。可重试同一次申请。</view>
+            <button bindtap="confirmExport" class="x-primary x-space">重试原申请</button>
           </block>
+          <view wx:elif="{{exportView.kind === 'expired'}}" class="x-error x-space">文件已到期，无法继续下载。</view>
+          <view wx:elif="{{exportView.kind === 'missing'}}" class="x-error x-space">这份文件已无法取件。</view>
+          <view wx:elif="{{exportView.kind === 'unavailable'}}" class="x-error x-space">暂时无法申请导出，请稍后再试。</view>
+          <view wx:elif="{{exportView.kind === 'downloading'}}" class="x-body x-space">正在下载并核对文件…</view>
+          <view wx:elif="{{exportView.kind === 'opening'}}" class="x-body x-space">正在核对权限并打开文件…</view>
           <block wx:else>
-            <view wx:if="{{exportView.kind === 'device-error'}}">下载或读取失败，请检查网络与设备文件权限后重试。</view>
-            <view wx:else>文件已就绪。下载后仅在本页读取，不会自动另存或分享。</view>
-            <button bindtap="downloadExport">下载回访安排（JSON）</button>
+            <view class="export-deadline">取件截止时间：{{exportView.expiresAt}}</view>
+            <block wx:if="{{exportView.kind === 'file' || exportView.kind === 'open-error'}}">
+              <view class="x-body x-space">已收到临时文件。关闭、离开本页或到期后将清理文件。</view>
+              <view wx:if="{{exportView.kind === 'open-error'}}" class="x-error x-space">暂时无法核实读取权限，请重试。</view>
+              <button bindtap="openExportFile" class="x-primary x-space">打开 confirmed-return.json</button>
+            </block>
+            <block wx:elif="{{exportView.kind === 'downloaded'}}">
+              <view class="x-body x-space">已打开 confirmed-return.json。关闭、离开本页或到期后将清理文件。</view>
+              <text user-select="true" class="export-content">{{exportView.content}}</text>
+            </block>
+            <block wx:else>
+              <view wx:if="{{exportView.kind === 'device-error'}}" class="x-error x-space">下载或读取失败，请检查网络与设备文件权限后重试。</view>
+              <view wx:else class="x-body x-space">文件已就绪。下载后仅在本页读取，不会自动另存或分享。</view>
+              <button bindtap="downloadExport" class="x-primary x-space">下载回访安排（JSON）</button>
+            </block>
           </block>
-        </block>
-        <button wx:if="{{exportView.kind !== 'submitting'}}" bindtap="closeExport">{{exportView.kind === 'confirm' ? '取消' : '关闭'}}</button>
-      </block>
-    </block>
+          <button wx:if="{{exportView.kind !== 'submitting'}}" bindtap="closeExport" class="x-secondary x-tight">{{exportView.kind === 'confirm' ? '取消' : '关闭'}}</button>
+        </view>
+      </view>
+    </view>
     <block wx:elif="{{view.kind === 'records'}}">
-      <view>这些是此计划版本的自行回访安排。提醒的发送与送达都未在这里核验。你仍可以随时从进展回到获准查看的计划。</view>
-      <view wx:for="{{view.items}}" wx:key="id">
-        <view>{{item.status === 'CANCELLED' ? '已取消' : (item.due ? '已到回访时间' : '已安排')}}</view>
-        <view>{{item.status === 'CANCELLED' ? '原回访时间' : '回访时间'}}（本机时间） {{item.reviewAt}}</view>
-        <block wx:if="{{item.due}}">
-          <view>你可以现在主动回到这版照护计划。</view>
-          <button data-id="{{item.id}}" bindtap="openDuePlan">回到这版计划</button>
-        </block>
-        <view wx:if="{{item.cancelledAt}}">取消时间（本机时间） {{item.cancelledAt}}</view>
+      <view class="x-note x-tight">这些是此计划版本的自行回访安排。提醒的发送与送达都未在这里核验。你仍可以随时从进展回到获准查看的计划。</view>
+      <view class="x-card">
+        <view wx:for="{{view.items}}" wx:key="id" class="visit-record">
+          <view class="x-badge {{item.status === 'CANCELLED' ? 'cancelled' : ''}}">{{item.status === 'CANCELLED' ? '已取消' : (item.due ? '已到回访时间' : '已安排')}}</view>
+          <view class="x-note x-tight">{{item.status === 'CANCELLED' ? '原回访时间' : '回访时间'}}（本机时间）</view>
+          <view class="x-title">{{item.reviewAt}}</view>
+          <block wx:if="{{item.due}}">
+            <view class="x-body x-tight">你可以现在主动回到这版照护计划。</view>
+            <button data-id="{{item.id}}" bindtap="openDuePlan" class="x-secondary x-space">回到这版计划</button>
+          </block>
+          <view wx:if="{{item.cancelledAt}}" class="x-note x-tight">取消时间（本机时间） {{item.cancelledAt}}</view>
+        </view>
       </view>
     </block>
     <button wx:if="{{!caseOnly && (view.kind === 'records' || view.kind === 'empty' || view.kind === 'failed')}}"
-      bindtap="openFollowups">重新读取回访记录</button>
+      bindtap="openFollowups" class="x-link x-tight">重新读取回访记录</button>
   </block>
 </view>

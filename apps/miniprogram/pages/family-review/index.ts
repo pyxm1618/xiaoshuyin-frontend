@@ -11,6 +11,7 @@ type Binding = { transport: Transport; context: FamilyReviewContext; locator: Ca
 const bindings = new WeakMap<object, Binding>();
 
 Component({
+  properties: { canReturnToContract: Boolean },
   data: { path: '' as ReviewPath | '', view: { kind: 'hidden' } as View },
 
   methods: {

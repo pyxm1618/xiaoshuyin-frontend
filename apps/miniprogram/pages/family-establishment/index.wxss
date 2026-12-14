@@ -1,0 +1,10 @@
+@import "../../ui/theme.wxss";
+
+.family { padding: 4rpx 0 30rpx; }
+.nest { display: block; margin: 0 auto 18rpx; width: 425rpx; height: 248rpx; }
+.family .family-name { border: 2rpx solid #bdcec7; padding: 26rpx 32rpx; box-shadow: none; }
+.family-input { display: block; padding: 0; width: 100%; height: 74rpx; margin-top: 4rpx; font-size: 36rpx; color: #193534; }
+.family .x-tile { display: block; border: 2rpx solid #cee3d9; }
+.family-title { text-align: center; margin-bottom: 36rpx; }
+.family-confirmed { background: #e0f6eb; box-shadow: inset 0 0 0 2rpx #16845f; }
+.family .adult-label { display: flex; align-items: center; gap: 12rpx; padding: 11rpx 0; font-weight: 500; }

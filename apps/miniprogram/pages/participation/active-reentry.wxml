@@ -1,27 +1,32 @@
 <import src="./index.wxml" />
-<view>
-  <view>我的参与</view>
-  <view wx:if="{{stage === 'loading'}}" role="status">正在核对你的参与。</view>
-  <view wx:elif="{{stage === 'empty'}}" role="status">现在没有可以查看的参与。</view>
-  <view wx:elif="{{stage === 'ambiguous'}}" role="status">你有多条参与记录。目前无法分辨是哪一条，暂时不能退出其中一条。</view>
-  <view wx:elif="{{stage === 'active'}}" role="status">你有一条正在进行的参与。</view>
-  <view wx:elif="{{stage === 'withdrawn'}}" role="status">你已退出这次参与。</view>
-  <view wx:elif="{{stage === 'unavailable'}}" role="status">这条参与现在无法打开。你可以重新查看。</view>
-  <view wx:elif="{{stage === 'unknown'}}" role="status">暂时无法核对你的参与。你可以重新查看。</view>
-  <view wx:elif="{{stage === 'unconfirmed'}}" role="status">暂时无法确认是否已退出。请先重新查看。</view>
-  <view wx:elif="{{stage === 'submitting'}}" role="status">正在提交你的退出决定。</view>
+<view class="x-scope x-section reentry {{stage === 'active' && !view.agreement ? 'active' : ''}} {{stage === 'confirm' ? 'sheet-mask' : ''}} {{stage === 'private-reply' ? 'private-space' : ''}}">
+  <image wx:if="{{stage === 'active' && !view.agreement}}" class="active-sprout" src="/art/sprout-08.png" mode="aspectFit" aria-hidden="true" />
+  <view wx:if="{{stage === 'withdrawn'}}" class="status-art"><view class="status-orb"><image class="status-icon" src="/art/exit.png" mode="aspectFit" aria-hidden="true" /></view></view>
+  <view wx:elif="{{stage === 'empty' || stage === 'unavailable' || stage === 'ambiguous' || stage === 'unknown' || stage === 'unconfirmed'}}" class="status-art"><view class="status-orb"><image class="status-icon" src="/art/info.png" mode="aspectFit" aria-hidden="true" /></view></view>
+  <view class="x-heading {{stage === 'active' && !view.agreement ? 'active-heading' : ''}}">我的参与</view>
+  <view wx:if="{{stage === 'loading'}}" class="x-space reentry-status" role="status">正在核对你的参与。</view>
+  <view wx:elif="{{stage === 'empty'}}" class="x-space reentry-status" role="status">现在没有可以查看的参与。</view>
+  <view wx:elif="{{stage === 'ambiguous'}}" class="x-space reentry-status" role="status">你有多条参与记录。目前无法分辨是哪一条，暂时不能退出其中一条。</view>
+  <view wx:elif="{{stage === 'active'}}" class="x-space reentry-status" role="status">你有一条正在进行的参与。</view>
+  <view wx:elif="{{stage === 'withdrawn'}}" class="x-space reentry-status" role="status">你已退出这次参与。</view>
+  <view wx:elif="{{stage === 'unavailable'}}" class="x-space reentry-status" role="status">这条参与现在无法打开。你可以重新查看。</view>
+  <view wx:elif="{{stage === 'unknown'}}" class="x-space reentry-status" role="status">暂时无法核对你的参与。你可以重新查看。</view>
+  <view wx:elif="{{stage === 'unconfirmed'}}" class="x-space reentry-status" role="status">暂时无法确认是否已退出。请先重新查看。</view>
+  <view wx:elif="{{stage === 'submitting'}}" class="x-space reentry-status" role="status">正在提交你的退出决定。</view>
 
-  <button wx:if="{{stage === 'active' && view.canOpenPrivateReply && !view.agreement}}" bindtap="openPrivateReply">我的私下答复</button>
+  <button class="x-primary x-space" wx:if="{{stage === 'active' && view.canOpenPrivateReply && !view.agreement}}" bindtap="openPrivateReply">我的私下答复</button>
   <template wx:if="{{stage === 'active'}}" is="phone-agreement" data="{{view: view}}" />
   <template wx:elif="{{stage === 'agreement-recovery'}}" is="phone-agreement-recovery" data="{{view: view, allowReturnToParticipation: true}}" />
 
   <template wx:elif="{{stage === 'private-reply'}}" is="private-reply" data="{{view: view, privateReplyLimit: privateReplyLimit, allowSkip: true}}" />
 
-  <button wx:if="{{stage === 'active' && !view.agreement}}" bindtap="chooseWithdrawal">退出这次参与</button>
-  <block wx:elif="{{stage === 'confirm'}}">
-    <view>你要退出这次参与吗？</view>
-    <button bindtap="confirmWithdrawal">确认退出参与</button>
-    <button bindtap="reload">继续参与</button>
-  </block>
-  <button wx:if="{{stage !== 'loading' && stage !== 'submitting' && stage !== 'confirm' && stage !== 'agreement-recovery' && stage !== 'private-reply' && view.agreement.kind !== 'loading' && view.agreementStatus !== 'retry-confirm'}}" bindtap="reload">重新查看我的参与</button>
+  <button class="x-secondary independent-choice x-space" wx:if="{{stage === 'active' && !view.agreement}}" bindtap="chooseWithdrawal">退出这次参与</button>
+  <view class="x-card decision-sheet" wx:elif="{{stage === 'confirm'}}">
+    <view class="participation-title">你要退出这次参与吗？</view>
+    <view class="decision-row">
+      <button class="x-secondary independent-choice x-space" bindtap="confirmWithdrawal">确认退出参与</button>
+      <button class="x-secondary independent-choice x-space" bindtap="reload">继续参与</button>
+    </view>
+  </view>
+  <button class="x-link x-space" wx:if="{{stage !== 'loading' && stage !== 'submitting' && stage !== 'confirm' && stage !== 'agreement-recovery' && stage !== 'private-reply' && view.agreement.kind !== 'loading' && view.agreementStatus !== 'retry-confirm'}}" bindtap="reload">重新查看我的参与</button>
 </view>

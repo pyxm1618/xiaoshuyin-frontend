@@ -1,0 +1,96 @@
+@import "../../ui/theme.wxss";
+
+.visit-entry { gap: 22rpx; }
+.visit-arrow {
+  width: 14rpx;
+  height: 14rpx;
+  margin-right: 6rpx;
+  border: solid #618578;
+  border-width: 3rpx 3rpx 0 0;
+  transform: rotate(45deg);
+}
+.visit-time { font-size: 42rpx; margin-top: 6rpx; word-break: normal; }
+.visit-actor { width: 34%; height: 188rpx; flex-shrink: 0; }
+.visit-time.visit-clock { font-size: 85rpx; letter-spacing: -2rpx; line-height: 1.24; font-variant-numeric: tabular-nums; }
+.visit-kicker { gap: 10rpx; }
+.visit-leaf { width: 34rpx; height: 34rpx; }
+.visit-empty { text-align: center; padding: 54rpx 26rpx; }
+.visit-calendar { display: block; width: 150rpx; height: 150rpx; margin: 0 auto 24rpx; }
+.export-symbol { width: 48rpx; height: 48rpx; }
+.export-link .visit-arrow { margin-left: 4rpx; border-color: currentColor; }
+.visit-foot { padding-top: 22rpx; border-top: 2rpx dashed #bfded1; }
+.cancelled { background: #edf0ef; color: #54655e; }
+.visit-record + .visit-record {
+  padding-top: 26rpx;
+  margin-top: 26rpx;
+  border-top: 1px solid #e1ebe7;
+}
+
+.export-link { justify-content: flex-start; padding-left: 0; margin-top: 12rpx; }
+.export-mask {
+  position: fixed;
+  z-index: 100;
+  top: 0;
+  bottom: 0;
+  right: 0;
+  left: 0;
+  display: flex;
+  align-items: flex-end;
+  background: rgba(20, 51, 49, 0.38);
+}
+.export-sheet {
+  width: 100%;
+  max-height: 88vh;
+  box-sizing: border-box;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: #fff;
+  border-radius: 56rpx 56rpx 0 0;
+  padding: 44rpx 40rpx calc(32rpx + env(safe-area-inset-bottom));
+}
+.export-header { gap: 26rpx; margin-bottom: 30rpx; }
+.file-symbol {
+  background: linear-gradient(155deg, #b9e4ff, #75aef1);
+  width: 96rpx;
+  height: 114rpx;
+  border-radius: 16rpx;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+}
+.file-symbol::before {
+  content: "";
+  width: 52rpx;
+  height: 4rpx;
+  margin-bottom: 18rpx;
+  background: #fff;
+  box-shadow: 0 -12rpx #fff, 0 -24rpx #fff;
+}
+.file-type {
+  color: #fff;
+  background: #28639f;
+  font-weight: 600;
+  font-size: 22rpx;
+  line-height: 36rpx;
+  padding: 0 10rpx;
+  border-radius: 8rpx;
+  margin-bottom: 12rpx;
+}
+.export-details, .export-deadline, .export-content {
+  display: block;
+  background: #f2f8f6;
+  border: 2rpx solid #d9e9e4;
+  border-radius: 30rpx;
+  padding: 26rpx;
+  overflow-wrap: anywhere;
+}
+.export-deadline { color: #176550; font-size: 28rpx; font-weight: 600; }
+.export-content {
+  background: #f4f8fc;
+  white-space: pre-wrap;
+  word-break: break-all;
+  font-family: monospace;
+  font-size: 26rpx;
+  margin-top: 22rpx;
+}

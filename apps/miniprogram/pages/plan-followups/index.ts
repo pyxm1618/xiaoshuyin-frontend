@@ -24,7 +24,18 @@ type View = FollowupView | { kind: 'hidden' | 'ready' | 'loading' };
 const bindings = new WeakMap<object, Binding>();
 
 Component({
-  data: { exportView: null as ExportView | null, mayExport: false, caseOnly: false, mayReturnToReview: false, view: { kind: 'hidden' } as View },
+  data: {
+    exportView: null as ExportView | null, mayExport: false, caseOnly: false, mayReturnToReview: false,
+    view: { kind: 'hidden' } as View,
+    visitStamp: null as { date: string; clock: string } | null,
+  },
+  observers: {
+    view(view: View) {
+      // Split the already localized label for typography. Never reinterpret the time zone.
+      const stamp = view.kind === 'current-return' && /^(.+?)\s+(\d{2}:\d{2})$/.exec(view.time);
+      this.setData({ visitStamp: stamp && stamp[1] && stamp[2] ? { date: stamp[1], clock: stamp[2] } : null });
+    },
+  },
   methods: {
     configure(transport: Transport, context: AuthorisedReadContext, locator: CaseLocator, slot?: ReceiptSlot): void {
       this.clear();

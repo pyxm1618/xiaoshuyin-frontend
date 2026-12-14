@@ -1,0 +1,202 @@
+@import "../../ui/theme.wxss";
+
+.pressed { opacity: 0.72; }
+
+.entry {
+  display: flex;
+  align-items: center;
+  gap: 20rpx;
+  padding: 24rpx;
+  text-align: left;
+}
+.next {
+  width: 12rpx;
+  height: 12rpx;
+  margin-right: 6rpx;
+  border-top: 3rpx solid #72978A;
+  border-right: 3rpx solid #72978A;
+  transform: rotate(45deg);
+}
+
+.split { justify-content: space-evenly; }
+
+.task { margin-top: 44rpx; }
+.task-label { gap: 12rpx; flex-wrap: wrap; }
+.symbol { width: 32rpx; height: 32rpx; flex-shrink: 0; }
+.observation {
+  position: relative;
+  margin: 32rpx 22rpx 0 0;
+  padding: 32rpx 38rpx;
+  background: #fff;
+  border-radius: 48rpx 48rpx 48rpx 18rpx;
+}
+.observation::after {
+  content: "";
+  position: absolute;
+  top: 100%;
+  left: 106rpx;
+  border: 14rpx solid transparent;
+  border-top: 24rpx solid white;
+}
+.task-art { display: block; width: 440rpx; height: 250rpx; margin: 6rpx 45rpx 0 auto; }
+.support { padding: 32rpx 36rpx; border-radius: 42rpx; background: white; }
+.current-record { box-shadow: inset 0 0 0 3rpx #0B7756; }
+
+.feedback-layer {
+  position: fixed;
+  z-index: 60;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  align-items: flex-end;
+  background: rgba(18, 46, 47, 0.44);
+}
+.feedback-panel {
+  width: 100%;
+  height: 79vh;
+  max-height: calc(100vh - 94px);
+  border-radius: 58rpx 58rpx 0 0;
+  display: flex;
+  flex-direction: column;
+  background: white;
+  overflow: hidden;
+}
+.feedback-panel.concealed { display: none; }
+.feedback-panel.writing {
+  height: 90vh;
+  background: linear-gradient(#D7EDFF, #F4F8F6 580rpx);
+}
+.feedback-panel.writing.NOT_EXECUTED { background: linear-gradient(#FFEED0, #F4F8F6 560rpx); }
+.feedback-panel.writing.UNKNOWN { background: linear-gradient(#EFECFF, #F4F8F6 560rpx); }
+.handle { flex-shrink: 0; width: 68rpx; height: 8rpx; border-radius: 8rpx; margin: 20rpx auto 10rpx; background: #CFE0DA; }
+.feedback-scroll { display: block; flex: 1; min-height: 0; height: 0; overflow-y: auto; }
+.feedback-content { padding: 0 38rpx 14rpx; }
+.feedback-head { margin-top: 8rpx; }
+.leave {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  margin: 0;
+  padding: 0;
+  width: 82rpx;
+  height: 82rpx;
+  background: transparent;
+}
+.leave::after { border: 0; }
+.cross { position: relative; width: 56rpx; height: 56rpx; border-radius: 50%; background: #EDF4F1; }
+.cross::before, .cross::after {
+  content: "";
+  position: absolute;
+  width: 28rpx;
+  height: 3rpx;
+  top: 26rpx;
+  left: 14rpx;
+  background: #58736D;
+  transform: rotate(45deg);
+}
+.cross::after { transform: rotate(-45deg); }
+.listener { width: 152rpx; height: 130rpx; flex-shrink: 0; }
+.answer-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16rpx; margin-top: 30rpx; }
+.answer {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  padding: 16rpx 8rpx;
+  border-radius: 76rpx 76rpx 32rpx 32rpx;
+  border: 2rpx solid transparent;
+  min-height: 212rpx;
+  color: #182F2C;
+  font-size: 30rpx;
+  font-weight: 600;
+}
+.answer:active { opacity: 0.72; }
+.state-art { width: 216rpx; height: 136rpx; }
+.native-choice { position: absolute; width: 1px; height: 1px; overflow: hidden; opacity: 0; }
+.answer.COMPLETED { background: #E4F3FE; border-radius: 76rpx 76rpx 32rpx 62rpx; }
+.answer.PARTIAL { background: #E0F6EF; border-radius: 76rpx 76rpx 62rpx 32rpx; }
+.answer.IN_PROGRESS { background: #EFECFF; border-radius: 62rpx 32rpx 76rpx 76rpx; }
+.answer.NOT_EXECUTED { background: #FFF2D8; border-radius: 32rpx 62rpx 76rpx 76rpx; }
+.answer.UNKNOWN { grid-column: 1 / -1; background: #F0F6F3; width: 100%; flex-direction: row; border-radius: 32rpx; min-height: 98rpx; }
+.answer.UNKNOWN .state-art { width: 90rpx; height: 70rpx; margin-right: 12rpx; }
+.writing .answer-grid { display: flex; flex-wrap: wrap; gap: 12rpx; margin-top: 18rpx; }
+.writing .answer {
+  flex: 1 0 auto;
+  width: auto;
+  max-width: 100%;
+  min-height: 86rpx;
+  border-radius: 46rpx;
+  padding: 14rpx 22rpx;
+  background: rgba(255,255,255,0.9);
+  color: #375951;
+  font-size: 28rpx;
+  font-weight: 500;
+}
+.writing .state-art, .writing .write-entry, .notes { display: none; }
+.writing .answer.x-selected { background: #0B7756; color: white; font-weight: 600; }
+.writing .x-selected .state-label::after {
+  content: "";
+  display: inline-block;
+  width: 17rpx;
+  height: 9rpx;
+  margin: 0 4rpx 6rpx 14rpx;
+  border-left: 3rpx solid white;
+  border-bottom: 3rpx solid white;
+  transform: rotate(-45deg);
+}
+.write-entry { width: 100%; text-align: left; margin-top: 14rpx; gap: 20rpx; padding: 20rpx 4rpx; }
+.writing .notes { display: flex; flex-direction: column; margin-top: 30rpx; gap: 18rpx; }
+.note {
+  box-sizing: border-box;
+  background: white;
+  border-radius: 38rpx;
+  border: 2rpx solid #DAE7E2;
+  padding: 26rpx 30rpx;
+  font-weight: 600;
+  font-size: 26rpx;
+}
+.pencil { width: 34rpx; height: 34rpx; }
+.note-field {
+  width: 100%;
+  height: 102rpx;
+  margin-top: 20rpx;
+  font-size: 32rpx;
+  line-height: 1.6;
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
+.focus-changes .changes { order: -1; }
+.focus-changes .changes .note-field, .focus-barriers .barriers .note-field { height: 220rpx; }
+.discard { margin: 12rpx auto; color: #91533D; }
+.feedback-foot {
+  flex-shrink: 0;
+  padding: 18rpx 36rpx calc(22rpx + env(safe-area-inset-bottom));
+  border-top: 2rpx solid #EDF2EF;
+  background: white;
+}
+.validation { margin-bottom: 14rpx; text-align: center; }
+.defer { width: auto; }
+.discard-dialog {
+  width: 100%;
+  min-width: 0;
+  margin: auto 54rpx;
+  max-height: 62vh;
+  overflow-y: auto;
+  padding: 40rpx;
+  border-radius: 48rpx;
+  background: white;
+}
+
+@media (max-height: 640px) {
+  .feedback-panel { height: 86vh; }
+  .answer-grid { gap: 12rpx; margin-top: 18rpx; }
+  .answer { min-height: 166rpx; padding: 10rpx 8rpx; }
+  .state-art { height: 100rpx; }
+  .answer.UNKNOWN { min-height: 84rpx; }
+  .answer.UNKNOWN .state-art { height: 56rpx; }
+  .write-entry { margin-top: 6rpx; padding: 12rpx 4rpx; }
+}

@@ -1,21 +1,38 @@
-.child-profile {
-  display: flex;
-  flex-direction: column;
-  gap: 16rpx;
-  padding: 24rpx 0;
-}
+@import "../../ui/theme.wxss";
 
-.child-profile-heading {
-  font-size: 32rpx;
-  font-weight: 600;
+.entry-row { position: relative; margin-top: 20rpx; }
+.entry-row .x-option { padding: 30rpx 74rpx 30rpx 114rpx; border: none; min-height: 120rpx; font-size: 31rpx; }
+.entry-row .x-icon { position: absolute; z-index: 1; left: 28rpx; top: 50%; transform: translateY(-50%); pointer-events: none; }
+.entry-row::after {
+  content: "";
+  position: absolute;
+  right: 38rpx;
+  top: 50%;
+  width: 12rpx;
+  height: 12rpx;
+  border-top: 3rpx solid #77938a;
+  border-right: 3rpx solid #77938a;
+  transform: translateY(-50%) rotate(45deg);
+  pointer-events: none;
 }
-
-.child-profile-notice {
-  line-height: 1.65;
-  white-space: pre-wrap;
-}
-
-.child-profile button {
+.child-actor { width: 130rpx; height: 130rpx; }
+.age-choice { position: relative; }
+.age-choice .age-marker {
+  position: absolute;
   width: 100%;
-  margin: 0;
+  top: 30rpx;
+  text-align: center;
+  font-size: 50rpx;
+  font-weight: 600;
+  z-index: 1;
+  pointer-events: none;
 }
+.age-choice .x-option { padding: 120rpx 8rpx 36rpx; justify-content: center; text-align: center; }
+.child-profile-notice { margin-top: 0; white-space: pre-wrap; line-height: 1.75; }
+.create-action {
+  width: 100%;
+  min-height: 96rpx;
+  border-radius: 48rpx;
+  overflow: hidden;
+}
+.create-action .button-hover { opacity: 0.75; }

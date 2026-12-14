@@ -1,0 +1,18 @@
+@import "../../ui/theme.wxss";
+
+.invite-card {
+  background: linear-gradient(165deg, #e2f4ff, #fff 64%);
+}
+.invite-mail {
+  width: 88rpx;
+  height: 88rpx;
+  flex-shrink: 0;
+}
+.invite-ready {
+  flex-direction: column;
+  text-align: center;
+}
+.invite-letter {
+  width: 300rpx;
+  height: 198rpx;
+}

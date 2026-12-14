@@ -1,0 +1,4 @@
+@import "../../ui/theme.wxss";
+.target { display: flex; align-items: center; gap: 24rpx; min-height: 150rpx; padding: 22rpx 36rpx; }
+.target-icon { width: 96rpx; height: 96rpx; }
+.arrow { width: 14rpx; height: 14rpx; border-top: 3rpx solid #0b7756; border-right: 3rpx solid #0b7756; transform: rotate(45deg); }

@@ -39,6 +39,11 @@ Component({
     reconsent: null as { retry: boolean; accepted: boolean } | null,
     feedback: '',
   },
+  observers: {
+    'opened'(value: boolean) {
+      this.triggerEvent('panelstate', { open: value });
+    },
+  },
   methods: {
     configure(transport: Transport, context: GuardianConsentContext): void {
       const existing = bindings.get(this);

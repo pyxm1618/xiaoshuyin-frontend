@@ -1,14 +1,26 @@
 <template name="assessment-recovery">
-  <view class="family-copy">继续评估前，还需要核对这些资料：</view>
-  <view class="family-copy" wx:for="{{requirements}}" wx:key="evidenceCode">{{item.family}}：{{item.state}}</view>
-  <view class="family-copy">补充位置：{{correctionLabel}}</view>
-  <view class="family-copy" wx:if="{{opening === 'unreachable'}}">当前暂时无法打开这个补充位置。</view>
-  <view class="family-copy" wx:if="{{opening === 'retry'}}">暂时无法载入补充内容，请重试。</view>
-  <view class="family-copy" wx:if="{{opening === 'unavailable-content'}}">已打开补充位置，当前没有可展示的补充内容。</view>
-  <block wx:if="{{opening === 'available'}}">
-    <view class="family-copy">{{body}}</view>
-    <view class="family-copy">当前暂无法在这里提交补充资料。</view>
-  </block>
-  <button wx:if="{{canOpen && opening === 'ready'}}" bindtap="openAssessmentCorrection">查看补充位置</button>
-  <button wx:if="{{canOpen && opening === 'retry'}}" bindtap="openAssessmentCorrection">重试打开补充位置</button>
+  <view class="x-scope x-stack x-space recovery-panel">
+    <view class="x-stack">
+      <view class="x-row recovery-target">
+        <image class="recovery-leaf" mode="aspectFit" src="/art/leaves.png" aria-hidden="true"/>
+        <view class="family-copy x-kicker x-grow">补充位置：{{correctionLabel}}</view>
+      </view>
+      <view class="family-copy x-heading recovery-heading">继续评估前，还需要核对这些资料：</view>
+    </view>
+    <view class="recovery-list">
+      <view class="family-copy x-between recovery-row" wx:for="{{requirements}}" wx:key="evidenceCode">
+        <text class="x-strong x-grow">{{item.family}}：</text>
+        <text class="x-badge recovery-state">{{item.state}}</text>
+      </view>
+    </view>
+    <view class="family-copy x-error" role="status" wx:if="{{opening === 'unreachable'}}">当前暂时无法打开这个补充位置。</view>
+    <view class="family-copy x-error" role="status" wx:if="{{opening === 'retry'}}">暂时无法载入补充内容，请重试。</view>
+    <view class="family-copy x-error" role="status" wx:if="{{opening === 'unavailable-content'}}">已打开补充位置，当前没有可展示的补充内容。</view>
+    <block wx:if="{{opening === 'available'}}">
+      <view class="family-copy x-body">{{body}}</view>
+      <view class="family-copy x-note">当前暂无法在这里提交补充资料。</view>
+    </block>
+    <button class="x-primary recovery-action" wx:if="{{canOpen && opening === 'ready'}}" bindtap="openAssessmentCorrection">查看补充位置</button>
+    <button class="x-primary recovery-action" wx:if="{{canOpen && opening === 'retry'}}" bindtap="openAssessmentCorrection">重试打开补充位置</button>
+  </view>
 </template>
