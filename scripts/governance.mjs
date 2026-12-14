@@ -356,16 +356,54 @@ export function discoverApplicationTests(root, base) {
   return files;
 }
 
-function validateTransportMaintenanceFiles(root, base, feature, files, ownership) {
+// #458 widened the node GET response. Only these existing ordinary-node aliases
+// require a type-only change outside FE-001 during this exact contract transition.
+const nodeAliases = new Map([
+  ['action-feedback/alliance-report', 'Node'],
+  ['action-feedback/target-selection', 'Detail'],
+  ['action-feedback/target-step', 'NodeRead'],
+  ['assessment-recovery/reader', 'NodeDetail'],
+  ['assessment-response/prompt', 'NodeDetail'],
+  ['family-review/reader', 'NodeView'],
+  ['phone-contract-preparation/quiz', 'Detail'],
+  ['phone-contract-preparation/tools', 'SceneNode'],
+].map(([file, name]) => [`apps/miniprogram/pages/${file}.ts`, name]));
+
+export function validateNodeAliasSync(previous, current, paths, readPair) {
+  check(previous.sourceCommit === '1452b58e90637b99453c8f645983d760c0eb93e5' &&
+    current.sourceCommit === '795daa86164f0148d38e8f29914988c601883216' &&
+    current.files.find(f => f.sourcePath === 'packages/generated/openapi.json')?.sourceBlob === '086eb12ef42eff47627bbad9b98be7535caf68a9' &&
+    current.files.find(f => f.sourcePath === 'packages/generated/openapi.d.ts')?.sourceBlob === '42d3109ab7e2a07c303ae0e5f15016aa93af8105' &&
+    sameSet(paths, [...nodeAliases.keys()]), 'Expected exact #458 node alias migration');
+  for (const [path, name] of nodeAliases) {
+    const [before, after] = readPair(path);
+    const operation = path.includes('/phone-contract-preparation/')
+      ? "paths['/api/v1/cases/{id}/scene/nodes/{nodeCode}']['get']"
+      : "operations['getDigitalUseSceneNode']";
+    const body = operation + "['responses'][200]['content']['application/json']";
+    const declaration = `type ${name} = ${body};`;
+    const lines = before.toString('utf8').split('\n');
+    const index = lines.indexOf(declaration);
+    check(index >= 0 && index === lines.lastIndexOf(declaration) && Buffer.from(lines.join('\n')).equals(before),
+      `Expected one original node alias: ${path}`);
+    lines[index] = `type ${name} = Extract<${body}, { caseId: string }>;`;
+    check(Buffer.from(lines.join('\n')).equals(after), `Only the ordinary node type may change: ${path}`);
+  }
+}
+
+function validateTransportMaintenanceFiles(root, base, feature, files, ownership, syncAliases = []) {
   check(files && typeof files === 'object' && !Array.isArray(files) && Object.keys(files).length > 0,
     'Transport maintenance requires a non-empty file map');
-  const basePlan = committedFile(root, base, `specs/${feature}/plan.md`).toString('utf8');
-  const baseAllowed = planPaths(basePlan, 'ALLOW');
-  const baseForbidden = planPaths(basePlan, 'FORBID');
   for (const [path, digest] of Object.entries(files)) {
-    check(isTransportMaintenancePath(path), `Path outside transport maintenance scope: ${path}`);
+    const alias = syncAliases.includes(path);
+    check(alias || isTransportMaintenancePath(path), `Path outside transport maintenance scope: ${path}`);
     const owner = registeredOwner(ownership, path);
-    check(owner && ownership.owners[owner].includes(feature), `Unauthorized maintenance path: ${path}`);
+    check(owner && (alias ? owner === path && ownership.owners[owner].length === 1 : ownership.owners[owner].includes(feature)),
+      `Unauthorized maintenance path: ${path}`);
+    const responsible = alias ? ownership.owners[owner][0] : feature;
+    const basePlan = committedFile(root, base, `specs/${responsible}/plan.md`).toString('utf8');
+    const baseAllowed = planPaths(basePlan, 'ALLOW');
+    const baseForbidden = planPaths(basePlan, 'FORBID');
     check(baseAllowed.some((prefix) => pathMatches(path, prefix)) &&
       !baseForbidden.some((prefix) => pathMatches(path, prefix)), `Maintenance path outside frozen Plan: ${path}`);
     const committed = exactCheckoutFile(root, 'HEAD', path);
@@ -400,7 +438,15 @@ function validateSync(root, base, changed, authorityPaths, baseOwnership, featur
     check(maintenancePaths.length > 0 &&
       sameSet(maintenancePaths, changedImplementation.filter((path) => path !== contractIndexPath)),
       'Contract maintenance must cover exactly the changed transport maintenance files');
-    validateTransportMaintenanceFiles(root, base, maintenance.feature, maintenance.files, baseOwnership);
+    const aliases = maintenancePaths.filter(path => nodeAliases.has(path));
+    if (aliases.length) {
+      check(sameSet(kinds, ['contract']) && maintenance.feature === '001-fe-wechat-runtime-transport',
+        'Node aliases require an independent FE-001 contract sync');
+      const previous = JSON.parse(committedFile(root, base, manifestPath('contract')));
+      validateNodeAliasSync(previous, verifySnapshot(root, 'contract', { base }), aliases,
+        path => [committedFile(root, base, path), exactCheckoutFile(root, 'HEAD', path)]);
+    }
+    validateTransportMaintenanceFiles(root, base, maintenance.feature, maintenance.files, baseOwnership, aliases);
   }
   for (const kind of kinds) {
     const previous = JSON.parse(git(root, 'show', `${base}:${manifestPath(kind)}`));
