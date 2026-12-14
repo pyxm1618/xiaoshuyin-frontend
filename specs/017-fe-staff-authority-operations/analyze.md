@@ -33,3 +33,9 @@ T003 依据批准的目标运营浏览器及会话，随实际应用变更候选
 ## #440 已发布的范围核对接手
 
 隔离审核头 `3d537eb9123ce7fae3a22769275fd9ae339ecf1e` 的运营配套四文件及原根覆盖继续复用。后端正式版本与已核隔离在范围、列表、接手、授权及生成类型闭包一致；路由、服务、Schema 和迁移 092 源文件也一致。保留原 Chrome 合成及独审证据，新增根用例入口执行相同的应用测试，目标浏览器/部署仍按实证。FE-001 独立同步正式生成和 Transport，本任务只交运营。 [正式服务](https://github.com/pyxm1618/xiaoshuyin/blob/3b4564373447c38409d2451cf836546695d4d99c/apps/server/api/src/services/data-requests.ts)
+
+## T006 本人接手后的范围核实
+
+前端 #115 `fbb351c7bacf9b5c5253430a99aced4e59d1c90a` 已绑定后端 [#459 正式合同](https://github.com/pyxm1618/xiaoshuyin/blob/1c0c1573551ccb2b2bf59d42adb0a09df375d417/packages/generated/openapi.json)。
+
+T005 只提供待接手列表与本人接手回执。列表消失不能证明核实或删除。#115 已生成 verifyStaffDataRequestScope，客户端复用现有宿主、精确分派、当次接手回执及请求层，追加与接手相互独立的核实动作。T006 在 T005 组增加此操作，无新增工程路径。未获服务正式回执不宣告可办或已办。无独立已接手索引，故不承诺跨会话找回。申请人进度由 FE-015 负责。受控合成联验不授予生产执行权。

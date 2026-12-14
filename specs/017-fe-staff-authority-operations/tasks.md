@@ -8,3 +8,5 @@ T001/T002 按实际技术证据核验。T003 以有实际应用变更的同一�
 - [x] T004 从运营端本人分派主动打开获准 Case 的待处理转介，读取最小系统状态。复用原应用定向用例，根回归验换号或失效后拒收旧响应、准确当前结果仍可采用及零写。 [REQ:V1-C34] [VERIFY:test:tests/fe-017/account-session-host.test.mjs]
 
 - [x] T005 工作人员从本人有效 DATA_RIGHTS 个案分派按需读取待核对申请、明确接手所选一条并读回，覆盖冲突、原键恢复、撤权及原转介保留 [REQ:V1-C34] [VERIFY:test:tests/fe-017/assigned-data-requests.test.mjs]
+
+- [ ] T006 同一工作人员凭原分派和本人接手回执明确核实范围，验独立确认、原键恢复、准确期限、冲突、错案、撤权与晚到清理。 [REQ:V1-C34] [VERIFY:test:tests/fe-017/assigned-data-requests.test.mjs]

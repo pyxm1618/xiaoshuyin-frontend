@@ -77,7 +77,7 @@ FE-015 负责本人资料选择与申请。仅为此入口在 FE-014 原历史�
 [ALLOW] apps/miniprogram/pages/case-history/index.wxml
 [ALLOW] tests/case-history/history.test.mjs
 
-[ADMISSION] {"tasks":["T101","T102","T103","T105","T108"],"paths":["apps/miniprogram/pages/parent-data-rights/index.json","apps/miniprogram/pages/parent-data-rights/index.ts","apps/miniprogram/pages/parent-data-rights/index.wxml","apps/miniprogram/pages/parent-data-rights/index.wxss","apps/miniprogram/pages/parent-data-rights/reader.ts","apps/miniprogram/pages/guardian-consent/index.json","apps/miniprogram/pages/guardian-consent/index.ts","apps/miniprogram/pages/guardian-consent/index.wxml","apps/miniprogram/pages/guardian-consent/index.wxss","apps/miniprogram/pages/guardian-consent/notice-hash.ts","apps/miniprogram/pages/guardian-consent/consent.ts","tests/parent-data-rights/panel.test.mjs","tests/guardian-consent/consent.test.mjs","apps/miniprogram/pages/family-entry/index.json","apps/miniprogram/pages/family-entry/index.ts","apps/miniprogram/pages/family-entry/index.wxml","apps/miniprogram/pages/family-entry/session.ts","apps/miniprogram/pages/parent-data-rights/receipt-reader.ts","apps/miniprogram/pages/parent-data-rights/receipts.json","apps/miniprogram/pages/parent-data-rights/receipts.ts","apps/miniprogram/pages/parent-data-rights/receipts.wxml","tests/parent-data-rights/receipts.test.mjs"],"operations":["GET /api/v1/me","GET /api/v1/families/current","GET /api/v1/service-entry","PATCH /api/v1/families/{id}/members/{personId}","GET /api/v1/compliance/notices","GET /api/v1/consents","POST /api/v1/consents/{id}/revoke","POST /api/v1/compliance/guardian-consents/requests","POST /api/v1/compliance/guardian-consents","POST /api/v1/auth/wechat","POST /api/v1/auth/logout","GET /api/v1/compliance/profile","GET /api/v1/cases","GET /api/v1/data-requests/{id}"],"gaps":[]}
+[ADMISSION] {"tasks":["T101","T102","T103","T105","T108","T111"],"paths":["apps/miniprogram/pages/parent-data-rights/index.json","apps/miniprogram/pages/parent-data-rights/index.ts","apps/miniprogram/pages/parent-data-rights/index.wxml","apps/miniprogram/pages/parent-data-rights/index.wxss","apps/miniprogram/pages/parent-data-rights/reader.ts","apps/miniprogram/pages/guardian-consent/index.json","apps/miniprogram/pages/guardian-consent/index.ts","apps/miniprogram/pages/guardian-consent/index.wxml","apps/miniprogram/pages/guardian-consent/index.wxss","apps/miniprogram/pages/guardian-consent/notice-hash.ts","apps/miniprogram/pages/guardian-consent/consent.ts","tests/parent-data-rights/panel.test.mjs","tests/guardian-consent/consent.test.mjs","apps/miniprogram/pages/family-entry/index.json","apps/miniprogram/pages/family-entry/index.ts","apps/miniprogram/pages/family-entry/index.wxml","apps/miniprogram/pages/family-entry/session.ts","apps/miniprogram/pages/parent-data-rights/receipt-reader.ts","apps/miniprogram/pages/parent-data-rights/receipts.json","apps/miniprogram/pages/parent-data-rights/receipts.ts","apps/miniprogram/pages/parent-data-rights/receipts.wxml","tests/parent-data-rights/receipts.test.mjs"],"operations":["GET /api/v1/me","GET /api/v1/families/current","GET /api/v1/service-entry","PATCH /api/v1/families/{id}/members/{personId}","GET /api/v1/compliance/notices","GET /api/v1/consents","POST /api/v1/consents/{id}/revoke","POST /api/v1/compliance/guardian-consents/requests","POST /api/v1/compliance/guardian-consents","POST /api/v1/auth/wechat","POST /api/v1/auth/logout","GET /api/v1/compliance/profile","GET /api/v1/cases","GET /api/v1/data-requests/{id}"],"gaps":[]}
 [ADMISSION] {"tasks":["T104","T106","T107","T109"],"paths":["apps/miniprogram/pages/a2001-first-answer/answer.ts","apps/miniprogram/pages/a2001-first-answer/index.ts","apps/miniprogram/pages/a2001-first-answer/index.wxml","apps/miniprogram/pages/initial-statement/index.ts","apps/miniprogram/pages/initial-statement/index.wxml","apps/miniprogram/pages/initial-statement/screen.ts","apps/miniprogram/pages/parent-data-rights/own-message-deletion.ts","apps/miniprogram/pages/understanding-goal/index.ts","apps/miniprogram/pages/understanding-goal/index.wxml","tests/a2001-first-answer/answer.test.mjs","tests/initial-statement/statement.test.mjs","tests/fe-006/first-goal.test.mjs","apps/miniprogram/pages/case-history/a2001-sources.ts","apps/miniprogram/pages/case-history/index.ts","apps/miniprogram/pages/case-history/index.wxml","tests/case-history/history.test.mjs"],"operations":["POST /api/v1/auth/wechat","POST /api/v1/auth/logout","GET /api/v1/me","GET /api/v1/families/current","GET /api/v1/service-entry","GET /api/v1/cases","GET /api/v1/cases/{id}","GET /api/v1/cases/{id}/return-summary","GET /api/v1/cases/{id}/scene/nodes/{nodeCode}","POST /api/v1/cases/{id}/messages","GET /api/v1/cases/{id}/messages/initial-statement-receipt","GET /api/v1/cases/{id}/problem-formulations/current","GET /api/v1/cases/{id}/goals/current","POST /api/v1/cases/{id}/goals","POST /api/v1/data-requests","GET /api/v1/cases/{id}/closure"],"gaps":[]}
 
 T108 从原本人回执列表明确选择一条，用原 Transport 向同一详情 GET 请求按需接手投影。按所选 ID、原提交时间和当前本人作用域采用返回。null 仅表明无接手登记。获准接手时间沿服务原字符串，不增 Staff 身份或删除结果。冻结四条原回执实现／验证路径，FE-001 独立提供正式生成与默认／按需分流。
@@ -99,6 +99,14 @@ T108 从原本人回执列表明确选择一条，用原 Transport 向同一详�
 
 [ADMISSION] {"tasks":["T110"],"paths":["apps/miniprogram/pages/plan-followups/index.ts","apps/miniprogram/pages/plan-followups/index.wxml","apps/miniprogram/pages/plan-followups/return-export.ts","apps/miniprogram/transport/index.ts","apps/miniprogram/transport/response-contract.ts","tests/parent-data-rights/return-export.test.mjs"],"operations":["POST /api/v1/auth/wechat","POST /api/v1/auth/logout","GET /api/v1/me","GET /api/v1/families/current","GET /api/v1/service-entry","GET /api/v1/cases","GET /api/v1/cases/{id}","GET /api/v1/cases/{id}/return-summary","GET /api/v1/cases/{id}/reviews","POST /api/v1/data-requests","GET /api/v1/plans/{id}","GET /api/v1/cases/{id}/followups","GET /api/v1/data-requests/{id}/download"],"gaps":[]}
 
+### T111 本人单条删除申请办理进度
+
+前端 #115 `fbb351c7bacf9b5c5253430a99aced4e59d1c90a` 已绑定后端 [#459 正式合同](https://github.com/pyxm1618/xiaoshuyin/blob/1c0c1573551ccb2b2bf59d42adb0a09df375d417/packages/generated/openapi.json)。
+
+T111 沿 U18、V1-C33 和 T105/T108 既有组，仅触及 `apps/miniprogram/pages/parent-data-rights/` 下的 `receipt-reader.ts`、`receipts.ts`、`receipts.wxml` 和 `tests/parent-data-rights/receipts.test.mjs`。保留 A 版列表、详情、退回及关闭。既有本人入口重登后主动读 `GET /api/v1/me?view=DATA_REQUEST_RECEIPTS`，逐次核对当前普通成人 Account 和 Person。点选后才取 `GET /api/v1/data-requests/{id}?view=SCOPE_REVIEW_CLAIM`。严格匹配索引的 id、type、scopeKind 和 submittedAt，禁止显示原回答、操作者或其他申请信息。
+
+保留 `data` 的 PENDING 及可空接手时间。另从 FE-001 的 `progress` 接受 `DataRequestProgressWithClaim`，核对已接手时间，按服务原值分别呈现 IN_PROGRESS、PARTIAL、FAILED、verifiedAt、onlineDueAt 及 pendingCategories 的获准类别。使用可理解的类别名称，保留服务时间精度和时区。办理时限不代表完成，不从本机时钟、剩余类别数或接手时间推导清除状态。无权清屏，错配或缺失只报无法核实，返回或退出取消读取、忽略晚到，禁止本地持久化。
+
 ## Verification Plan
 
 沿获准普通宿主实走本人资料、本人称呼发起和同版回读；监护明确撤回验证至少单一可辨、专项只读、多成员不辨、首读到确认之间记录变化、服务拒绝和读回失败。用同一套实际组件及项目当前已发布合同。
@@ -111,6 +119,8 @@ T109 复用原 tests/case-history/history.test.mjs，按实际接缝复验本人
 
 T110 测试覆盖选择、取消、两种安排、版本精度、重复点击、未知恢复、到期、失权与附件交付。复核普通查看及复盘、删除回执不受影响，继承 #105 同范围实库证据。微信设备不支持文件交付时明确提示，不以 READY 代替下载。
 
+T111 对同一合成申请验证待核对、接手、三种办理进度、准确时间和剩余类别。覆盖重登、相近提交错配、默认与接手投影错配、失败撤权及离页晚到；本人只读零写。与 T006 在隔离实库联验接手、核实、本人重登读回。未实际产生的状态仅保留定向用例证据，批准部署和微信真机分别验收。
+
 ## STOP Conditions
 
 实际受众、具体业务权限或精确数据不足时只停对应动作，保留其他可用读取。正式实现按冻结复核、已有 Owner 开发授权和生效 Ownership。获准部署、微信与视觉按各自验收。
@@ -118,3 +128,5 @@ T110 测试覆盖选择、取消、两种安排、版本精度、重复点击、
 前端正式顺序为 FE-001 同源合同和传输同步，FE-015 按本批已有 Owner 授权核准冻结五件及有限所有权，独立 Audit 1 通过后再消费隔离候选的 24 项应用及测试差额。五件可以先审核准确范围。同源同步和机器门禁通过前，候选仍属预接。应用实现完成后依原规则核精确候选及独立 Audit 2。
 
 T110 以 #105 Main 为基础。规划合入并通过后验收才实施。隔离测试期限不得用于正式服务，部署配置或设备缺失仅阻断对应验收。
+
+T111 仅以申请人现有获准详情为准。未发布的最终删除证明、备份重放和工作人员写入均不进入本人页面。
