@@ -7,6 +7,9 @@ import type { AuthorisedReadContext, CaseLocator } from '../family-entry/journey
 import { readCurrentConfirmedReturn, readPlanFollowups } from './reader';
 import type { ConfirmedReturnReviewTarget, FollowupView } from './reader';
 
+import { createReturnExport } from './return-export';
+import type { ExportView } from './return-export';
+
 type ReceiptSlot = ReturnType<typeof bindCaregiverPlanReceipt>;
 type Binding = {
   transport: Transport;
@@ -14,13 +17,14 @@ type Binding = {
   locator: CaseLocator;
   exact?: { slot: ReceiptSlot; receipt: DraftReceipt };
   owner?: RequestOwner;
+  exporting?: ReturnType<typeof createReturnExport>;
   reviewTarget?: ConfirmedReturnReviewTarget;
 };
 type View = FollowupView | { kind: 'hidden' | 'ready' | 'loading' };
 const bindings = new WeakMap<object, Binding>();
 
 Component({
-  data: { caseOnly: false, mayReturnToReview: false, view: { kind: 'hidden' } as View },
+  data: { exportView: null as ExportView | null, mayExport: false, caseOnly: false, mayReturnToReview: false, view: { kind: 'hidden' } as View },
   methods: {
     configure(transport: Transport, context: AuthorisedReadContext, locator: CaseLocator, slot?: ReceiptSlot): void {
       this.clear();
@@ -32,7 +36,7 @@ Component({
     },
     async openFollowups(): Promise<void> {
       const binding = bindings.get(this);
-      if (!binding || binding.owner) return;
+      if (!binding || binding.owner || binding.exporting) return;
       const { transport, context, locator, exact } = binding;
       const receiptIsCurrent = () => !exact || (exact.slot.current && exact.slot.receipt === exact.receipt);
       if (!receiptIsCurrent()) {
@@ -42,7 +46,7 @@ Component({
       const owner = createRequestOwner();
       binding.owner = owner;
       delete binding.reviewTarget;
-      this.setData({ view: { kind: 'loading' }, mayReturnToReview: false });
+      this.setData({ view: { kind: 'loading' }, mayReturnToReview: false, mayExport: false });
       const view = exact
         ? await readPlanFollowups(transport, context, locator, exact.receipt, owner.signal, receiptIsCurrent)
         : await readCurrentConfirmedReturn(transport, context, locator, owner.signal, target => {
@@ -50,11 +54,39 @@ Component({
         });
       if (!owner.active) return;
       delete binding.owner;
-      this.setData({ view: receiptIsCurrent() ? view : { kind: 'denied' }, mayReturnToReview: !!binding.reviewTarget });
+      this.setData({ view: receiptIsCurrent() ? view : { kind: 'denied' }, mayReturnToReview: !!binding.reviewTarget,
+        mayExport: !exact && !context.readOnly && view.kind === 'current-return' });
+    },
+    async chooseExport(): Promise<void> {
+      const binding = bindings.get(this);
+      if (!binding || binding.exact || binding.owner || binding.exporting || binding.context.readOnly
+        || this.data.view.kind !== 'current-return' || !this.data.mayExport) return;
+      binding.exporting = createReturnExport(binding.transport, binding.context, binding.locator,
+        exportView => this.setData({ exportView }), kind => {
+          this.clear();
+          this.setData({ view: { kind } });
+        });
+      await binding.exporting.choose();
+    },
+    async confirmExport(): Promise<void> {
+      await bindings.get(this)?.exporting?.confirm();
+    },
+    async downloadExport(): Promise<void> {
+      await bindings.get(this)?.exporting?.download();
+    },
+    async openExportFile(): Promise<void> {
+      await bindings.get(this)?.exporting?.openFile();
+    },
+    closeExport(): void {
+      const binding = bindings.get(this);
+      if (!binding?.exporting || this.data.exportView?.kind === 'submitting') return;
+      binding.exporting.clear();
+      delete binding.exporting;
+      this.setData({ exportView: null });
     },
     openScheduledReview(): void {
       const binding = bindings.get(this);
-      if (!binding?.reviewTarget || binding.context.readOnly || binding.owner || !this.data.mayReturnToReview) return;
+      if (!binding?.reviewTarget || binding.exporting || binding.context.readOnly || binding.owner || !this.data.mayReturnToReview) return;
       this.triggerEvent('opendueplan', { reviewTarget: binding.reviewTarget });
     },
     openDuePlan(event: WechatMiniprogram.BaseEvent): void {
@@ -68,8 +100,9 @@ Component({
     },
     clear(): void {
       bindings.get(this)?.owner?.cancel();
+      bindings.get(this)?.exporting?.clear();
       bindings.delete(this);
-      this.setData({ view: { kind: 'hidden' }, mayReturnToReview: false });
+      this.setData({ view: { kind: 'hidden' }, mayReturnToReview: false, mayExport: false, exportView: null });
     },
   },
   lifetimes: { detached(): void { this.clear(); } },

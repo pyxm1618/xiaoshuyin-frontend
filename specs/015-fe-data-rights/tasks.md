@@ -13,6 +13,6 @@
 
 - [x] T109 已绑定普通成年家长重登后从获准原案主动辨认本人已保存的 A2001 首答，明确选择并确认原单条申请。验同秒不可辨、跨页准确重读、原键、失权、清理和零读取写入。 [REQ:U18] [VERIFY:test:tests/case-history/history.test.mjs]
 
-- [ ] T110 本人已确认回访安排明确选择与确认，原精确版本及原键恢复、就绪到期、鉴权附件交付和失权清理。 [REQ:U18] [VERIFY:test:tests/parent-data-rights/return-export.test.mjs]
+- [x] T110 本人已确认回访安排明确选择与确认，原精确版本及原键恢复、就绪到期、鉴权附件交付和失权清理。 [REQ:U18] [VERIFY:test:tests/parent-data-rights/return-export.test.mjs]
 
 本冻结范围的任务按各自实现候选及当前有效证据登记。

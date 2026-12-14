@@ -1,17 +1,18 @@
 {
   "repository": "pyxm1618/xiaoshuyin-frontend",
-  "feature": "004-fe-assessment-triage",
-  "base": "3dcb9465a25336fe1c68c15459d787003186eb74",
-  "binding": "eb70489cff519d0d0f426622bf0fda8857ebe11f3384b1021e26fbcd4318ed56",
+  "feature": "015-fe-data-rights",
+  "base": "08a232f07ddb13253d58969f5443c7261ef0085e",
+  "binding": "7c3c4a84b7c65e29109f80511cde9b53bc621bdef1599674eea23c683b0f0465",
   "tasks": {
-    "T013": {
-      "taskDigest": "d377259f1171242f79d41b013b11c5388badba7a9619e20326931903d974069d",
+    "T110": {
+      "taskDigest": "0754dba593b31116b132ec5d22216ff2e8ace6877d6b01a07620f0261dadd137",
       "files": [
-        "apps/miniprogram/pages/assessment-recovery/reader.ts",
-        "apps/miniprogram/pages/assessment-response/command.ts",
-        "apps/miniprogram/pages/assessment-response/prompt.ts",
-        "tests/family-entry/assessment-answer.test.mjs",
-        "tests/family-entry/assessment-recovery.test.mjs"
+        "apps/miniprogram/pages/plan-followups/index.ts",
+        "apps/miniprogram/pages/plan-followups/index.wxml",
+        "apps/miniprogram/pages/plan-followups/return-export.ts",
+        "apps/miniprogram/transport/index.ts",
+        "apps/miniprogram/transport/response-contract.ts",
+        "tests/parent-data-rights/return-export.test.mjs"
       ]
     }
   }
