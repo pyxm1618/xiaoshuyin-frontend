@@ -172,6 +172,7 @@ export function decodeResponse(
   headers?: Record<string, unknown>,
   requestUrl?: string,
   requestBody?: string,
+  exportVersion = false,
 ): ParsedResponse {
   const schema = operationResponses[path]?.[method]?.[status];
   if (schema === undefined) return { kind: 'invalid' };
@@ -193,6 +194,15 @@ export function decodeResponse(
       return { kind: 'invalid' };
     }
   }
+  if (path === '/api/v1/data-requests/{id}/download' && status === 200) {
+    const single = (name: string) => {
+      const values = Object.entries(headers ?? {}).filter(([key]) => key.toLowerCase() === name);
+      return values.length === 1 && typeof values[0]?.[1] === 'string' ? values[0][1].trim() : '';
+    };
+    const directives = single('cache-control').toLowerCase().split(',').map(item => item.trim());
+    if (!directives.includes('private') || !directives.includes('no-store') || directives.includes('public')
+      || single('content-disposition') !== 'attachment; filename="confirmed-return.json"') return { kind: 'invalid' };
+  }
   let caseEtag: string | undefined;
   let exposesCaseEtag = false;
   if (path === '/api/v1/cases/{id}/reviews' && method === 'get' && status === 200 && requestUrl) {
@@ -210,7 +220,8 @@ export function decodeResponse(
       return { kind: 'invalid' };
     }
     exposesCaseEtag = requestedView === 'CURRENT_CAREGIVER_PLAN'
-      || requestedView === 'CURRENT_CONFIRMED_RETURN_REVIEW_ENTRY';
+      || requestedView === 'CURRENT_CONFIRMED_RETURN_REVIEW_ENTRY'
+      || (exportVersion && requestedView === 'CURRENT_CONFIRMED_RETURN');
   }
   if (exposesCaseEtag) {
     const etags = Object.entries(headers ?? {}).filter(([name]) => name.toLowerCase() === 'etag');

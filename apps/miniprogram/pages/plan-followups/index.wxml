@@ -14,8 +14,42 @@
       <view>{{view.status === 'CANCELLED' ? '原回访时间' : '回访时间'}} {{view.time}}（{{view.utcFallback ? 'UTC，原时区 ' : ''}}{{view.timezone}}）</view>
       <view>你可以主动从进展回到当前问题。</view>
       <view wx:if="{{view.reviewCheckFailed}}" role="status">暂时无法核实能否开始这次回顾。</view>
-      <button wx:if="{{view.reviewCheckFailed}}" bindtap="openFollowups">重新核实回访与回顾</button>
-      <button wx:if="{{mayReturnToReview}}" bindtap="openScheduledReview">回到这版计划的回顾</button>
+      <button wx:if="{{view.reviewCheckFailed && !exportView}}" bindtap="openFollowups">重新核实回访与回顾</button>
+      <button wx:if="{{mayReturnToReview && !exportView}}" bindtap="openScheduledReview">回到这版计划的回顾</button>
+      <button wx:if="{{mayExport && !exportView}}" bindtap="chooseExport">导出这条回访安排</button>
+      <block wx:if="{{exportView}}">
+        <view wx:if="{{exportView.kind === 'checking'}}">正在核对本人回访安排…</view>
+        <block wx:elif="{{exportView.kind === 'confirm'}}">
+          <view>请确认要导出的内容</view>
+          <view>状态：{{exportView.arrangement.state === 'CANCELLED' ? '已取消' : '已安排'}}</view>
+          <view>时间（UTC）：{{exportView.arrangement.dueAt}}</view>
+          <view>时区：{{exportView.arrangement.timezone}}</view>
+          <view>文件只包含以上三项。申请后请在显示的期限内下载，离开本页将清除本次取件信息。</view>
+          <button bindtap="confirmExport">确认申请导出</button>
+        </block>
+        <view wx:elif="{{exportView.kind === 'submitting'}}">正在申请…</view>
+        <block wx:elif="{{exportView.kind === 'unknown'}}">
+          <view>还不能确认申请结果。可重试同一次申请。</view>
+          <button bindtap="confirmExport">重试原申请</button>
+        </block>
+        <view wx:elif="{{exportView.kind === 'expired'}}">文件已到期，无法继续下载。</view>
+        <view wx:elif="{{exportView.kind === 'missing'}}">这份文件已无法取件。</view>
+        <view wx:elif="{{exportView.kind === 'unavailable'}}">暂时无法申请导出，请稍后再试。</view>
+        <view wx:elif="{{exportView.kind === 'downloading'}}">正在下载并核对文件…</view>
+        <block wx:else>
+          <view>取件截止时间：{{exportView.expiresAt}}</view>
+          <block wx:if="{{exportView.kind === 'downloaded'}}">
+            <view>已下载并读取。临时文件已清理，仅在本页显示内容。</view>
+            <text user-select="true">{{exportView.content}}</text>
+          </block>
+          <block wx:else>
+            <view wx:if="{{exportView.kind === 'device-error'}}">下载或读取失败，请检查网络与设备文件权限后重试。</view>
+            <view wx:else>文件已就绪。下载后仅在本页读取，不会自动另存或分享。</view>
+            <button bindtap="downloadExport">下载回访安排（JSON）</button>
+          </block>
+        </block>
+        <button wx:if="{{exportView.kind !== 'submitting'}}" bindtap="closeExport">{{exportView.kind === 'confirm' ? '取消' : '关闭'}}</button>
+      </block>
     </block>
     <block wx:elif="{{view.kind === 'records'}}">
       <view>这些是此计划版本的自行回访安排。提醒的发送与送达都未在这里核验。你仍可以随时从进展回到获准查看的计划。</view>

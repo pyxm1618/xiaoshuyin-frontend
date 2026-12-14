@@ -127,6 +127,8 @@ type FollowupViewResult<View extends FollowupView> = Exclude<FollowupsResult, { 
   kind: 'data'; status: 200; data: Extract<Extract<FollowupsResult, { kind: 'data' }>['data'], { view: View }>;
   error: undefined;
 } & (View extends 'CURRENT_CONFIRMED_RETURN_REVIEW_ENTRY' ? { caseEtag?: string } : unknown);
+type ExportOptions = FollowupViewOptions<'CURRENT_CONFIRMED_RETURN'> & { exportVersion: true };
+type ExportResult = FollowupViewResult<'CURRENT_CONFIRMED_RETURN'> & { caseEtag?: string };
 type TasksResult = TransportResult<typeof tasksPath, 'get'>;
 type TaskHistoryQuery = { planVersionId: string; view?: never };
 type CurrentTaskQuery = { view: 'CURRENT_CAREGIVER_PLAN'; planVersionId?: never };
@@ -185,6 +187,7 @@ export interface Transport {
     options: SubmitOptions & { body: { type: T } }): Promise<ReceiptResult<T>>;
   request(path: typeof ownDataRequestPath, method: 'get', options: OwnClaimOptions): Promise<OwnDetailResult<OwnClaimDetail>>;
   request(path: typeof ownDataRequestPath, method: 'get', options: OwnReceiptOptions): Promise<OwnDetailResult<Exclude<OwnDataRequestSuccess['data'], OwnClaimDetail>>>;
+  request(path: typeof followupsPath, method: 'get', options: ExportOptions): Promise<ExportResult>;
   request(path: typeof followupsPath, method: 'get', options: FollowupHistoryOptions): Promise<FollowupHistoryResult>;
   request<View extends FollowupView>(path: typeof followupsPath, method: 'get', options: FollowupViewOptions<View>): Promise<FollowupViewResult<View>>;
   request(path: typeof tasksPath, method: 'get', options: TaskOptions<TaskHistoryQuery>): Promise<TaskResult<TaskHistoryQuery>>;
@@ -228,6 +231,7 @@ export interface TransportConfig {
 }
 
 interface RuntimeOptions {
+  exportVersion?: boolean;
   query?: Record<string, unknown>;
   header?: Record<string, string>;
   body?: unknown;
@@ -324,6 +328,7 @@ function dispatch(
   signal: CancellationSignal,
   path: string,
   method: string,
+  exportVersion: boolean,
 ): Promise<DispatchResult> {
   return new Promise((resolve) => {
     let settled = false;
@@ -356,7 +361,7 @@ function dispatch(
       task = platform.request({
         ...init,
         success: ({ statusCode, data, header }) => {
-          settle(() => decodeResponse(path, method, statusCode, data, header, init.url, init.data));
+          settle(() => decodeResponse(path, method, statusCode, data, header, init.url, init.data, exportVersion));
         },
         fail: ({ errMsg }) => {
           settle(() => classifyFailure(errMsg));
@@ -380,6 +385,7 @@ export function createTransport(config: TransportConfig): Transport {
   function request(path: typeof ownDataRequestPath, method: 'get', options: OwnClaimOptions): Promise<OwnDetailResult<OwnClaimDetail>>;
   function request(path: typeof ownDataRequestPath, method: 'get', options: OwnReceiptOptions): Promise<OwnDetailResult<Exclude<OwnDataRequestSuccess['data'], OwnClaimDetail>>>;
   function request(path: typeof reviewsPath, method: 'get', options: ReviewWaitOptions): Promise<ReviewWaitResult>;
+  function request(path: typeof followupsPath, method: 'get', options: ExportOptions): Promise<ExportResult>;
   function request(path: typeof followupsPath, method: 'get', options: FollowupHistoryOptions): Promise<FollowupHistoryResult>;
   function request<View extends FollowupView>(path: typeof followupsPath, method: 'get', options: FollowupViewOptions<View>): Promise<FollowupViewResult<View>>;
   function request(path: typeof tasksPath, method: 'get', options: TaskOptions<TaskHistoryQuery>): Promise<TaskResult<TaskHistoryQuery>>;
@@ -417,7 +423,7 @@ export function createTransport(config: TransportConfig): Transport {
       const result = await runOwnedRequest({
         owner,
         timeoutMs,
-        execute: (signal) => dispatch(platform, init, signal, path, method),
+        execute: (signal) => dispatch(platform, init, signal, path, method, runtime?.exportVersion === true),
       });
       return result;
     } finally {
