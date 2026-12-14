@@ -36,10 +36,16 @@
         <view wx:elif="{{exportView.kind === 'missing'}}">这份文件已无法取件。</view>
         <view wx:elif="{{exportView.kind === 'unavailable'}}">暂时无法申请导出，请稍后再试。</view>
         <view wx:elif="{{exportView.kind === 'downloading'}}">正在下载并核对文件…</view>
+        <view wx:elif="{{exportView.kind === 'opening'}}">正在核对权限并打开文件…</view>
         <block wx:else>
           <view>取件截止时间：{{exportView.expiresAt}}</view>
-          <block wx:if="{{exportView.kind === 'downloaded'}}">
-            <view>已下载并读取。临时文件已清理，仅在本页显示内容。</view>
+          <block wx:if="{{exportView.kind === 'file' || exportView.kind === 'open-error'}}">
+            <view>已收到临时文件。关闭、离开本页或到期后将清理文件。</view>
+            <view wx:if="{{exportView.kind === 'open-error'}}">暂时无法核实读取权限，请重试。</view>
+            <button bindtap="openExportFile">打开 confirmed-return.json</button>
+          </block>
+          <block wx:elif="{{exportView.kind === 'downloaded'}}">
+            <view>已打开 confirmed-return.json。关闭、离开本页或到期后将清理文件。</view>
             <text user-select="true">{{exportView.content}}</text>
           </block>
           <block wx:else>

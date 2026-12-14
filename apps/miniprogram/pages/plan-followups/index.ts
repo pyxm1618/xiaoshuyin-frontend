@@ -74,6 +74,9 @@ Component({
     async downloadExport(): Promise<void> {
       await bindings.get(this)?.exporting?.download();
     },
+    async openExportFile(): Promise<void> {
+      await bindings.get(this)?.exporting?.openFile();
+    },
     closeExport(): void {
       const binding = bindings.get(this);
       if (!binding?.exporting || this.data.exportView?.kind === 'submitting') return;

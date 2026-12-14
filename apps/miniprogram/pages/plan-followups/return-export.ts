@@ -8,37 +8,51 @@ type Arrangement = components['schemas']['ConfirmedReturn'];
 type Receipt = components['schemas']['OwnReturnReceipt'];
 export type ExportView =
   | { kind: 'confirm'; arrangement: Arrangement }
-  | { kind: 'ready' | 'device-error'; expiresAt: string }
+  | { kind: 'ready' | 'device-error' | 'file' | 'open-error'; expiresAt: string }
   | { kind: 'downloaded'; expiresAt: string; content: string }
-  | { kind: 'checking' | 'submitting' | 'unknown' | 'downloading' | 'unavailable' | 'expired' | 'missing' };
+  | { kind: 'checking' | 'opening' | 'submitting' | 'unknown' | 'downloading' | 'unavailable' | 'expired' | 'missing' };
 
 function sameArrangement(a: Arrangement, b: Arrangement) {
   return a.state === b.state && a.dueAt === b.dueAt && a.timezone === b.timezone;
 }
 
-// Read back the actual UTF-8 file before presenting it. Never retain a copy between sessions.
-function readAttachment(value: Arrangement): string {
-  const fs = wx.getFileSystemManager();
-  const path = wx.env.USER_DATA_PATH + '/confirmed-return-' + Date.now() + '.json';
-  const bytes = JSON.stringify(value, null, 2);
-  try {
-    fs.writeFileSync(path, bytes, 'utf8');
-    const content = fs.readFileSync(path, 'utf8');
-    if (content !== bytes) throw new Error('Incomplete return attachment');
-    return content;
-  } finally {
+// Each controller owns one local attachment. The file path never enters page data.
+function createAttachment() {
+  let path: string | undefined;
+
+  function remove() {
+    if (!path) return;
+    const fs = wx.getFileSystemManager();
     try {
       fs.unlinkSync(path);
     } catch {
-      // A failed unlink must not leave readable content in the app's file area.
+      // If removal fails, erase the contents before a second removal attempt.
       fs.writeFileSync(path, '', 'utf8');
       fs.unlinkSync(path);
     }
+    path = undefined;
   }
+
+  function read(value: Arrangement) {
+    if (!path) throw new Error('Return attachment is missing');
+    const content = wx.getFileSystemManager().readFileSync(path, 'utf8');
+    if (content !== JSON.stringify(value, null, 2)) throw new Error('Return attachment changed');
+    return content;
+  }
+
+  function write(value: Arrangement) {
+    const fs = wx.getFileSystemManager();
+    path = wx.env.USER_DATA_PATH + '/confirmed-return-' + Date.now() + '.json';
+    fs.writeFileSync(path, JSON.stringify(value, null, 2), 'utf8');
+    read(value);
+  }
+
+  return { read, write, remove };
 }
 
 export function createReturnExport(transport: Transport, context: AuthorisedReadContext, locator: CaseLocator,
   render: (view: ExportView) => void, invalidate: (kind: 'changed' | 'denied') => void) {
+  const attachment = createAttachment();
   const owner = createRequestOwner();
   const { signal } = owner;
   const { caseId, version } = locator;
@@ -56,12 +70,21 @@ export function createReturnExport(transport: Transport, context: AuthorisedRead
     render(view);
   }
 
+  function removeFile() {
+    try {
+      attachment.remove();
+    } catch {
+      wx.showToast({ title: '临时文件清理失败，请清理小程序缓存', icon: 'none' });
+    }
+  }
+
   function clear() {
     owner.cancel();
     if (timer !== undefined) clearTimeout(timer);
     selected = undefined;
     key = undefined;
     receipt = undefined;
+    removeFile();
   }
 
   function stop(kind: 'changed' | 'denied') {
@@ -85,7 +108,7 @@ export function createReturnExport(transport: Transport, context: AuthorisedRead
 
   function readFailure(result: { kind: string; status?: number }) {
     if (result.kind === 'network' || result.kind === 'timeout' || (result.status ?? 0) >= 500) {
-      if (receipt && stillValid()) show({ kind: 'device-error', expiresAt: receipt.expiresAt });
+      if (receipt && stillValid()) show({ kind: stage === 'opening' ? 'open-error' : 'device-error', expiresAt: receipt.expiresAt });
       else if (submitted) show({ kind: 'unknown' });
       else show({ kind: 'unavailable' });
     } else {
@@ -206,15 +229,31 @@ export function createReturnExport(transport: Transport, context: AuthorisedRead
       show({ kind: 'device-error', expiresAt: receipt.expiresAt });
       return;
     }
+    try {
+      attachment.write(file.data);
+    } catch {
+      removeFile();
+      show({ kind: 'device-error', expiresAt: receipt.expiresAt });
+      return;
+    }
+    if (stillValid()) show({ kind: 'file', expiresAt: receipt.expiresAt });
+  }
+
+  async function openFile() {
+    if ((stage !== 'file' && stage !== 'open-error') || !receipt || !stillValid()) return;
+    show({ kind: 'opening' });
+    const source = await readSource();
+    if (!source || !stillValid()) return;
     let content: string;
     try {
-      content = readAttachment(file.data);
+      content = attachment.read(source);
     } catch {
+      removeFile();
       show({ kind: 'device-error', expiresAt: receipt.expiresAt });
       return;
     }
     if (stillValid()) show({ kind: 'downloaded', expiresAt: receipt.expiresAt, content });
   }
 
-  return { choose, confirm, download, clear };
+  return { choose, confirm, download, openFile, clear };
 }

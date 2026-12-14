@@ -73,6 +73,11 @@ it.each(['SCHEDULED','CANCELLED'])('confirms exact %s fields, downloads only on 
   expect(downloads()).toHaveLength(1);
   expect(fs.writeFileSync).toHaveBeenCalledTimes(1);
   expect(fs.readFileSync).toHaveBeenCalledTimes(1);
+  expect(files.size).toBe(1);
+  expect(page.data.exportView.kind).toBe('file');
+  expect(page.data.exportView.content).toBeUndefined();
+  await page.openExportFile();
+  expect(fs.readFileSync).toHaveBeenCalledTimes(2);
   expect(JSON.parse(page.data.exportView.content)).toEqual({...details,state});
   expect(page.data.exportView.kind).toBe('downloaded');
   hide();
@@ -197,6 +202,7 @@ it('reports failed file readback, cleans up, retries only the download',async()=
   expect(files.size).toBe(0);
   expect(page.data.exportView.kind).toBe('device-error');
   await page.downloadExport();
+  await page.openExportFile();
   expect(page.data.exportView.kind).toBe('downloaded');
   expect(posts()).toHaveLength(1);
   expect(downloads()).toHaveLength(2);
@@ -257,6 +263,7 @@ it('keeps the receipt when download permissions cannot be rechecked until the ne
   expect(page.data.exportView.expiresAt).toBe(receipt.expiresAt);
   replies['/api/v1/me']=me;
   await page.downloadExport();
+  await page.openExportFile();
   expect(page.data.exportView.kind).toBe('downloaded');
   expect(downloads()).toHaveLength(1);
   expect(posts()).toHaveLength(1);
@@ -285,6 +292,41 @@ it('keeps an unexpired receipt through a temporary service error on the exact ar
   expect(page.data.exportView.expiresAt).toBe(receipt.expiresAt);
   replies[followups]=previous;
   await page.downloadExport();
+  await page.openExportFile();
   expect(page.data.exportView.kind).toBe('downloaded');
   page.clear();
+});
+
+it.each(['expired','lost','closed','tampered','switched'])('withdraws the file before reading when %s',async reason=>{
+  vi.useFakeTimers();
+  const {page,replies,files,downloads,fs}=await setup();
+  await page.chooseExport();
+  await page.confirmExport();
+  await page.downloadExport();
+  expect(files.size).toBe(1);
+  if(reason==='expired')await vi.advanceTimersByTimeAsync(61000);
+  if(reason==='lost')replies['/api/v1/me']=[401,{code:'REVOKED',message:'会话失效'}];
+  if(reason==='closed')page.closeExport();
+  if(reason==='switched')page.configure(null,{...testReadContext,personId:id},locator);
+  if(reason==='tampered')files.set([...files.keys()][0],'{}');
+  await page.openExportFile();
+  expect(files.size).toBe(0);
+  expect(page.data.exportView?.content).toBeUndefined();
+  expect(downloads()).toHaveLength(1);
+  expect(fs.readFileSync).toHaveBeenCalledTimes(reason==='tampered'?2:1);
+  page.clear();
+});
+
+it('keeps the downloaded file accessible until the user finishes reading',async()=>{
+  const {page,files,fs,downloads}=await setup();
+  await page.chooseExport();
+  await page.confirmExport();
+  await page.downloadExport();
+  await page.openExportFile();
+  expect(files.size).toBe(1);
+  expect(fs.readFileSync.mock.calls[1][0]).toBe([...files.keys()][0]);
+  expect(downloads()).toHaveLength(1);
+  page.closeExport();
+  expect(files.size).toBe(0);
+  expect(page.data.exportView).toBeNull();
 });
