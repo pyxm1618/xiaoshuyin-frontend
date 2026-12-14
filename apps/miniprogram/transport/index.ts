@@ -105,10 +105,20 @@ export type RequestOptions<Path extends keyof paths, Method extends OperationMet
 
 export type TransportResult<Path extends keyof paths, Method extends OperationMethods<Path>> =
   | HttpResponseOf<OperationFor<Path, Method>>
+  | (Path extends typeof ownDataRequestPath ? Method extends 'get'
+    ? { kind: 'progress'; status: 200; data: Extract<ResponseBodyOf<operations['getDataRequest'], 200>, { verifiedAt: string }>; error: undefined }
+    : never : never)
   | { kind: 'network' }
   | { kind: 'timeout' }
   | { kind: 'cancelled' }
   | { kind: 'invalid' };
+
+type NodeRoute = '/api/v1/cases/{id}/scene/nodes/{nodeCode}';
+type NodeResult = TransportResult<NodeRoute, 'get'>;
+type DefaultNodeResult = Exclude<NodeResult, { kind: 'data' }> | {
+  kind: 'data'; status: 200; error: undefined;
+  data: Extract<Extract<NodeResult, { kind: 'data' }>['data'], { caseId: string }>;
+};
 
 type FollowupsResult = TransportResult<typeof followupsPath, 'get'>;
 type FollowupHistoryOptions = RequestOptions<typeof followupsPath, 'get'> & {
@@ -168,7 +178,9 @@ type OwnDataRequestOptions = RequestOptions<typeof ownDataRequestPath, 'get'>;
 type OwnClaimOptions = OwnDataRequestOptions & { query: { view: 'SCOPE_REVIEW_CLAIM' } };
 type OwnReceiptOptions = OwnDataRequestOptions & { query?: { view?: never } };
 type OwnClaimDetail = Extract<OwnDataRequestSuccess['data'], { scopeReviewClaim: unknown }>;
-type OwnDetailResult<Detail> = Exclude<OwnDataRequestResult, { kind: 'data' }> | (OwnDataRequestSuccess & { data: Detail });
+type OwnDetailResult<Detail> = Exclude<OwnDataRequestResult, { kind: 'data' | 'progress' }>
+  | (OwnDataRequestSuccess & { data: Extract<Detail, { status: 'PENDING' }> })
+  | { kind: 'progress'; status: 200; data: Exclude<Detail, { status: 'PENDING' }>; error: undefined };
 
 const reviewsPath = '/api/v1/cases/{id}/reviews';
 type ReviewReadResult = TransportResult<typeof reviewsPath, 'get'>;
@@ -192,6 +204,7 @@ export interface Transport {
   request<View extends FollowupView>(path: typeof followupsPath, method: 'get', options: FollowupViewOptions<View>): Promise<FollowupViewResult<View>>;
   request(path: typeof tasksPath, method: 'get', options: TaskOptions<TaskHistoryQuery>): Promise<TaskResult<TaskHistoryQuery>>;
   request(path: typeof tasksPath, method: 'get', options: TaskOptions<CurrentTaskQuery>): Promise<TaskResult<CurrentTaskQuery>>;
+  request(path: NodeRoute, method: 'get', options: RequestOptions<NodeRoute, 'get'> & { query?: never }): Promise<DefaultNodeResult>;
   request(path: typeof mePath, method: 'get', options: MeSourcesOptions): Promise<MeSourcesResult>;
   request(path: typeof mePath, method: 'get', options: MeReceiptsOptions): Promise<MeReceiptsResult>;
   request(path: typeof mePath, method: 'get', options?: MeIdentityOptions): Promise<MeIdentityResult>;
@@ -390,6 +403,7 @@ export function createTransport(config: TransportConfig): Transport {
   function request<View extends FollowupView>(path: typeof followupsPath, method: 'get', options: FollowupViewOptions<View>): Promise<FollowupViewResult<View>>;
   function request(path: typeof tasksPath, method: 'get', options: TaskOptions<TaskHistoryQuery>): Promise<TaskResult<TaskHistoryQuery>>;
   function request(path: typeof tasksPath, method: 'get', options: TaskOptions<CurrentTaskQuery>): Promise<TaskResult<CurrentTaskQuery>>;
+  function request(path: NodeRoute, method: 'get', options: RequestOptions<NodeRoute, 'get'> & { query?: never }): Promise<DefaultNodeResult>;
   function request(path: typeof mePath, method: 'get', options: MeSourcesOptions): Promise<MeSourcesResult>;
   function request(path: typeof mePath, method: 'get', options: MeReceiptsOptions): Promise<MeReceiptsResult>;
   function request(path: typeof mePath, method: 'get', options?: MeIdentityOptions): Promise<MeIdentityResult>;

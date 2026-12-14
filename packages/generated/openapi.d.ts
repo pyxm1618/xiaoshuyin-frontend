@@ -260,6 +260,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/staff/cases/{caseId}/data-requests/{requestId}/verify-scope": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["verifyStaffDataRequestScope"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/staff/me": {
         parameters: {
             query?: never;
@@ -913,6 +929,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /** @description A4011 EXECUTION_FEEDBACK uses the strict A4011FeedbackRequest as response. The receipt contains no private feedback. */
         post: operations["completeDigitalUseSceneNode"];
         delete?: never;
         options?: never;
@@ -1887,6 +1904,52 @@ export interface components {
             /** @constant */
             status: "PENDING";
         };
+        DataRequestProgress: {
+            /** Format: uuid */
+            id: string;
+            /** @constant */
+            type: "DELETE";
+            /** @constant */
+            scopeKind: "OWN_DIALOGUE_MESSAGE";
+            /** Format: date-time */
+            submittedAt: string;
+            /** @enum {string} */
+            status: "IN_PROGRESS" | "FAILED" | "PARTIAL";
+            /** Format: date-time */
+            verifiedAt: string;
+            /** Format: date-time */
+            onlineDueAt: string;
+            pendingCategories: ("SOURCE" | "EVIDENCE" | "CASE_PLAN_TASK" | "AI_RUN_CONTEXT_CACHE" | "MEMORY_EMBEDDING_INDEX" | "SCHEDULE_JOB" | "EXPORT" | "OBSERVABILITY" | "CONTROLLED_OBJECT")[];
+        };
+        DataRequestProgressWithClaim: {
+            /** Format: uuid */
+            id: string;
+            /** @constant */
+            type: "DELETE";
+            /** @constant */
+            scopeKind: "OWN_DIALOGUE_MESSAGE";
+            /** Format: date-time */
+            submittedAt: string;
+            /** @enum {string} */
+            status: "IN_PROGRESS" | "FAILED" | "PARTIAL";
+            /** Format: date-time */
+            verifiedAt: string;
+            /** Format: date-time */
+            onlineDueAt: string;
+            pendingCategories: ("SOURCE" | "EVIDENCE" | "CASE_PLAN_TASK" | "AI_RUN_CONTEXT_CACHE" | "MEMORY_EMBEDDING_INDEX" | "SCHEDULE_JOB" | "EXPORT" | "OBSERVABILITY" | "CONTROLLED_OBJECT")[];
+            scopeReviewClaim: {
+                /** Format: date-time */
+                claimedAt: string;
+            };
+        };
+        StaffDataRequestVerification: {
+            /** Format: uuid */
+            requestId: string;
+            /** Format: date-time */
+            verifiedAt: string;
+            /** Format: date-time */
+            onlineDueAt: string;
+        };
         DataRequestDetailsWithClaim: {
             /** Format: uuid */
             id: string;
@@ -1936,6 +1999,26 @@ export interface components {
                 items: components["schemas"]["DataRequestReceiptItem"][];
                 nextCursor: string | null;
             };
+        };
+        A4011FeedbackRequest: {
+            /** Format: uuid */
+            contractVersionId: string;
+            contractVersion: number;
+            /** @constant */
+            action: "EXECUTION_FEEDBACK";
+            note: string;
+        };
+        A4011FeedbackView: {
+            /** Format: uuid */
+            contractVersionId: string;
+            contractVersion: number;
+            items: {
+                /** Format: uuid */
+                id: string;
+                note: string;
+                /** Format: date-time */
+                recordedAt: string;
+            }[];
         };
         A1001Response: {
             reportedAgeYears?: number;
@@ -10615,7 +10698,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["DataRequestDetails"] | components["schemas"]["DataRequestDetailsWithClaim"];
+                    "application/json": components["schemas"]["DataRequestDetails"] | components["schemas"]["DataRequestDetailsWithClaim"] | components["schemas"]["DataRequestProgress"] | components["schemas"]["DataRequestProgressWithClaim"];
                 };
             };
             /** @description Data request error */
@@ -10787,6 +10870,103 @@ export interface operations {
                         requestId: string;
                         /** Format: date-time */
                         claimedAt: string;
+                    };
+                };
+            };
+            /** @description Data request error */
+            401: {
+                headers: {
+                    "Cache-Control": "private, no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Data request error */
+            404: {
+                headers: {
+                    "Cache-Control": "private, no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Data request error */
+            409: {
+                headers: {
+                    "Cache-Control": "private, no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Data request error */
+            422: {
+                headers: {
+                    "Cache-Control": "private, no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Data request error */
+            500: {
+                headers: {
+                    "Cache-Control": "private, no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Data request error */
+            503: {
+                headers: {
+                    "Cache-Control": "private, no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    verifyStaffDataRequestScope: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                caseId: string;
+                requestId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": Record<string, never>;
+            };
+        };
+        responses: {
+            /** @description Verified scope and online deadline */
+            200: {
+                headers: {
+                    "Cache-Control": "private, no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        requestId: string;
+                        /** Format: date-time */
+                        verifiedAt: string;
+                        /** Format: date-time */
+                        onlineDueAt: string;
                     };
                 };
             };
@@ -15424,7 +15604,12 @@ export interface operations {
     };
     getDigitalUseSceneNode: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Only on A4011. Requires both exact ACTIVE version parameters and the signing parent. */
+                view?: "OWN_EXECUTION_FEEDBACK";
+                contractVersionId?: string;
+                contractVersion?: number;
+            };
             header?: never;
             path: {
                 id: components["parameters"]["CaseId"];
@@ -15434,10 +15619,10 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Authorized reachable Digital Use node */
+            /** @description Authorized node or explicit A4011 private feedback view */
             200: {
                 headers: {
-                    /** @description Present with an A2001 first-answer challenge or a protected intake publication reference. */
+                    /** @description Present with an A2001 first-answer challenge, a protected intake publication reference or private A4011 feedback. */
                     "Cache-Control"?: "private, no-store";
                     [name: string]: unknown;
                 };
@@ -16278,7 +16463,7 @@ export interface operations {
                                 reason: string;
                             }[];
                         } | null;
-                    };
+                    } | components["schemas"]["A4011FeedbackView"];
                 };
             };
             /** @description `UNAUTHENTICATED` */
@@ -16526,6 +16711,24 @@ export interface operations {
                     expectedIntakePublicationRef?: string;
                     response: {
                         [key: string]: unknown;
+                    };
+                } | {
+                    /** Format: uuid */
+                    targetPersonId: string;
+                    expectedCaseVersion: number;
+                    expectedNodeRevision: number;
+                    /** @constant */
+                    expectedScenePackageVersion?: "v1";
+                    expectedSelectionRevision?: number;
+                    expectedTargetRevision?: number;
+                    expectedIntakePublicationRef?: string;
+                    response: {
+                        /** Format: uuid */
+                        contractVersionId: string;
+                        contractVersion: number;
+                        /** @constant */
+                        action: "EXECUTION_FEEDBACK";
+                        note: string;
                     };
                 };
             };

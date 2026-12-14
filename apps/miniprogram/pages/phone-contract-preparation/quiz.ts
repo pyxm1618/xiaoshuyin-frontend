@@ -3,7 +3,7 @@ import type { Transport, TransportSignal } from '../../transport/index';
 import type { CaseLocator } from '../family-entry/journey';
 import type { PhoneContractContext } from '../phone-contract/reader';
 
-type Detail = paths['/api/v1/cases/{id}/scene/nodes/{nodeCode}']['get']['responses'][200]['content']['application/json'];
+type Detail = Extract<paths['/api/v1/cases/{id}/scene/nodes/{nodeCode}']['get']['responses'][200]['content']['application/json'], { caseId: string }>;
 
 export interface QuizEvidence {
   targetPersonId: string;

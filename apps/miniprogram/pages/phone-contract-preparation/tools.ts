@@ -5,7 +5,7 @@ import type { CaseLocator } from '../family-entry/journey';
 import { canReadPhoneContracts, readPhoneContractSnapshot } from '../phone-contract/reader';
 import type { PhoneContractContext, Version } from '../phone-contract/reader';
 
-type SceneNode = paths['/api/v1/cases/{id}/scene/nodes/{nodeCode}']['get']['responses'][200]['content']['application/json'];
+type SceneNode = Extract<paths['/api/v1/cases/{id}/scene/nodes/{nodeCode}']['get']['responses'][200]['content']['application/json'], { caseId: string }>;
 
 export const preparationTools = [
   { code: 'A4005', choice: 'DURATION', label: '使用时长' },

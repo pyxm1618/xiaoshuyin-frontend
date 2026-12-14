@@ -8,7 +8,7 @@ const pathItemMetadata = new Set(['parameters', 'summary', 'description', 'serve
 const types = new Set(['object', 'array', 'string', 'integer', 'number', 'boolean', 'null']);
 const scalarKeywords = new Set([
   'type', 'format', 'pattern', 'nullable', 'enum', 'const', 'required',
-  'minLength', 'maxLength', 'minimum', 'maximum', 'minItems', 'maxItems',
+  'minLength', 'maxLength', 'minimum', 'exclusiveMinimum', 'maximum', 'minItems', 'maxItems',
   'minProperties', 'uniqueItems',
 ]);
 const schemaKeywords = new Set(['items', 'propertyNames', 'contains']);

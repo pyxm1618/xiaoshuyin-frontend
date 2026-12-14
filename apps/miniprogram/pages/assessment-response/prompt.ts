@@ -1,7 +1,7 @@
 import { noticeHash } from '../guardian-consent/notice-hash';
 import type { components, operations } from '../../../../packages/generated/openapi';
 
-type NodeDetail = operations['getDigitalUseSceneNode']['responses'][200]['content']['application/json'];
+type NodeDetail = Extract<operations['getDigitalUseSceneNode']['responses'][200]['content']['application/json'], { caseId: string }>;
 export type Scene = operations['getDigitalUseScene']['responses'][200]['content']['application/json'];
 
 type PromptBasis = {
