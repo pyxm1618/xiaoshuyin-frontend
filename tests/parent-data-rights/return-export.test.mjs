@@ -330,3 +330,18 @@ it('keeps the downloaded file accessible until the user finishes reading',async(
   expect(files.size).toBe(0);
   expect(page.data.exportView).toBeNull();
 });
+
+it('opens the same three fields when the attachment keys arrive in database order',async()=>{
+  const {page,replies,files}=await setup();
+  const {dueAt,state,timezone}=details;
+  replies[attachment][1]={dueAt,state,timezone};
+  await page.chooseExport();
+  await page.confirmExport();
+  await page.downloadExport();
+  expect(files.size).toBe(1);
+  await page.openExportFile();
+  expect(page.data.exportView.kind).toBe('downloaded');
+  expect(JSON.parse(page.data.exportView.content)).toEqual(details);
+  page.clear();
+  expect(files.size).toBe(0);
+});

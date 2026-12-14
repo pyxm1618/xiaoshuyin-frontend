@@ -16,6 +16,10 @@ function sameArrangement(a: Arrangement, b: Arrangement) {
   return a.state === b.state && a.dueAt === b.dueAt && a.timezone === b.timezone;
 }
 
+function attachmentText({ state, dueAt, timezone }: Arrangement) {
+  return JSON.stringify({ state, dueAt, timezone }, null, 2);
+}
+
 // Each controller owns one local attachment. The file path never enters page data.
 function createAttachment() {
   let path: string | undefined;
@@ -36,14 +40,14 @@ function createAttachment() {
   function read(value: Arrangement) {
     if (!path) throw new Error('Return attachment is missing');
     const content = wx.getFileSystemManager().readFileSync(path, 'utf8');
-    if (content !== JSON.stringify(value, null, 2)) throw new Error('Return attachment changed');
+    if (content !== attachmentText(value)) throw new Error('Return attachment changed');
     return content;
   }
 
   function write(value: Arrangement) {
     const fs = wx.getFileSystemManager();
     path = wx.env.USER_DATA_PATH + '/confirmed-return-' + Date.now() + '.json';
-    fs.writeFileSync(path, JSON.stringify(value, null, 2), 'utf8');
+    fs.writeFileSync(path, attachmentText(value), 'utf8');
     read(value);
   }
 
