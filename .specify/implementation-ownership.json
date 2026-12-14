@@ -52,14 +52,16 @@
       "002-fe-first-entry-identity-family",
       "003-fe-current-problem-journey-entry",
       "010-fe-child-participation",
-      "015-fe-data-rights"
+      "015-fe-data-rights",
+      "018-fe-visual-admission"
     ],
     "apps/miniprogram/pages/family-entry/index.ts": [
       "002-fe-first-entry-identity-family",
       "014-fe-case-continuity-history",
       "004-fe-assessment-triage",
       "010-fe-child-participation",
-      "015-fe-data-rights"
+      "015-fe-data-rights",
+      "018-fe-visual-admission"
     ],
     "apps/miniprogram/pages/family-entry/index.wxml": [
       "002-fe-first-entry-identity-family",
@@ -67,7 +69,8 @@
       "014-fe-case-continuity-history",
       "004-fe-assessment-triage",
       "010-fe-child-participation",
-      "015-fe-data-rights"
+      "015-fe-data-rights",
+      "018-fe-visual-admission"
     ],
     "apps/miniprogram/pages/family-entry/session.ts": [
       "002-fe-first-entry-identity-family",
@@ -107,7 +110,8 @@
     ],
     "apps/miniprogram/pages/initial-statement/index.wxml": [
       "004-fe-assessment-triage",
-      "015-fe-data-rights"
+      "015-fe-data-rights",
+      "018-fe-visual-admission"
     ],
     "apps/miniprogram/pages/initial-statement/receipt-memory.ts": [
       "004-fe-assessment-triage"
@@ -147,10 +151,12 @@
     "apps/miniprogram/pages/action-feedback/plan.wxml": [
       "007-fe-caregiver-intervention-plan",
       "009-fe-family-alliance-action",
-      "013-fe-digital-use-independent-review"
+      "013-fe-digital-use-independent-review",
+      "018-fe-visual-admission"
     ],
     "apps/miniprogram/pages/action-feedback/plan.wxss": [
-      "007-fe-caregiver-intervention-plan"
+      "007-fe-caregiver-intervention-plan",
+      "018-fe-visual-admission"
     ],
     "tests/fe-007/caregiver-plan.test.mjs": [
       "007-fe-caregiver-intervention-plan"
@@ -165,10 +171,12 @@
       "008-fe-family-alliance-preparation"
     ],
     "apps/miniprogram/pages/action-feedback/preparation.ts": [
-      "008-fe-family-alliance-preparation"
+      "008-fe-family-alliance-preparation",
+      "018-fe-visual-admission"
     ],
     "apps/miniprogram/pages/action-feedback/preparation.wxml": [
-      "008-fe-family-alliance-preparation"
+      "008-fe-family-alliance-preparation",
+      "018-fe-visual-admission"
     ],
     "tests/fe-008/alliance-preparation.test.mjs": [
       "008-fe-family-alliance-preparation"
@@ -180,13 +188,16 @@
       "009-fe-family-alliance-action"
     ],
     "apps/miniprogram/pages/action-feedback/index.ts": [
-      "009-fe-family-alliance-action"
+      "009-fe-family-alliance-action",
+      "018-fe-visual-admission"
     ],
     "apps/miniprogram/pages/action-feedback/index.wxml": [
-      "009-fe-family-alliance-action"
+      "009-fe-family-alliance-action",
+      "018-fe-visual-admission"
     ],
     "apps/miniprogram/pages/action-feedback/index.wxss": [
-      "009-fe-family-alliance-action"
+      "009-fe-family-alliance-action",
+      "018-fe-visual-admission"
     ],
     "apps/miniprogram/pages/action-feedback/reader.ts": [
       "009-fe-family-alliance-action"
@@ -195,19 +206,23 @@
       "009-fe-family-alliance-action"
     ],
     "apps/miniprogram/pages/action-feedback/selection.ts": [
-      "009-fe-family-alliance-action"
+      "009-fe-family-alliance-action",
+      "018-fe-visual-admission"
     ],
     "apps/miniprogram/pages/action-feedback/selection.wxml": [
-      "009-fe-family-alliance-action"
+      "009-fe-family-alliance-action",
+      "018-fe-visual-admission"
     ],
     "apps/miniprogram/pages/action-feedback/target-actions.json": [
       "009-fe-family-alliance-action"
     ],
     "apps/miniprogram/pages/action-feedback/target-actions.ts": [
-      "009-fe-family-alliance-action"
+      "009-fe-family-alliance-action",
+      "018-fe-visual-admission"
     ],
     "apps/miniprogram/pages/action-feedback/target-actions.wxml": [
-      "009-fe-family-alliance-action"
+      "009-fe-family-alliance-action",
+      "018-fe-visual-admission"
     ],
     "apps/miniprogram/pages/action-feedback/target-selection.ts": [
       "009-fe-family-alliance-action"
@@ -219,10 +234,12 @@
       "009-fe-family-alliance-action"
     ],
     "apps/miniprogram/pages/action-feedback/execution.ts": [
-      "009-fe-family-alliance-action"
+      "009-fe-family-alliance-action",
+      "018-fe-visual-admission"
     ],
     "apps/miniprogram/pages/action-feedback/execution.wxml": [
-      "009-fe-family-alliance-action"
+      "009-fe-family-alliance-action",
+      "018-fe-visual-admission"
     ],
     "apps/miniprogram/pages/action-feedback/task-feedback.ts": [
       "009-fe-family-alliance-action"
@@ -256,14 +273,17 @@
     ],
     "apps/miniprogram/pages/case-history/index.ts": [
       "014-fe-case-continuity-history",
-      "015-fe-data-rights"
+      "015-fe-data-rights",
+      "018-fe-visual-admission"
     ],
     "apps/miniprogram/pages/case-history/index.wxml": [
       "014-fe-case-continuity-history",
-      "015-fe-data-rights"
+      "015-fe-data-rights",
+      "018-fe-visual-admission"
     ],
     "apps/miniprogram/pages/case-history/index.wxss": [
-      "014-fe-case-continuity-history"
+      "014-fe-case-continuity-history",
+      "018-fe-visual-admission"
     ],
     "tests/fe-014/history-read.test.mjs": [
       "014-fe-case-continuity-history"
@@ -282,13 +302,16 @@
       "015-fe-data-rights"
     ],
     "apps/miniprogram/pages/parent-data-rights/index.ts": [
-      "015-fe-data-rights"
+      "015-fe-data-rights",
+      "018-fe-visual-admission"
     ],
     "apps/miniprogram/pages/parent-data-rights/index.wxml": [
-      "015-fe-data-rights"
+      "015-fe-data-rights",
+      "018-fe-visual-admission"
     ],
     "apps/miniprogram/pages/parent-data-rights/index.wxss": [
-      "015-fe-data-rights"
+      "015-fe-data-rights",
+      "018-fe-visual-admission"
     ],
     "apps/miniprogram/pages/parent-data-rights/reader.ts": [
       "015-fe-data-rights"
@@ -297,13 +320,16 @@
       "015-fe-data-rights"
     ],
     "apps/miniprogram/pages/guardian-consent/index.ts": [
-      "015-fe-data-rights"
+      "015-fe-data-rights",
+      "018-fe-visual-admission"
     ],
     "apps/miniprogram/pages/guardian-consent/index.wxml": [
-      "015-fe-data-rights"
+      "015-fe-data-rights",
+      "018-fe-visual-admission"
     ],
     "apps/miniprogram/pages/guardian-consent/index.wxss": [
-      "015-fe-data-rights"
+      "015-fe-data-rights",
+      "018-fe-visual-admission"
     ],
     "apps/miniprogram/pages/guardian-consent/notice-hash.ts": [
       "015-fe-data-rights"
@@ -324,10 +350,12 @@
       "016-fe-family-safety-referral"
     ],
     "apps/miniprogram/pages/family-referrals/index.wxml": [
-      "016-fe-family-safety-referral"
+      "016-fe-family-safety-referral",
+      "018-fe-visual-admission"
     ],
     "apps/miniprogram/pages/family-referrals/index.wxss": [
-      "016-fe-family-safety-referral"
+      "016-fe-family-safety-referral",
+      "018-fe-visual-admission"
     ],
     "apps/miniprogram/pages/family-referrals/referrals.ts": [
       "016-fe-family-safety-referral"
@@ -347,7 +375,8 @@
       "004-fe-assessment-triage"
     ],
     "apps/miniprogram/pages/understanding-goal/formulation-panel.wxml": [
-      "005-fe-current-understanding"
+      "005-fe-current-understanding",
+      "018-fe-visual-admission"
     ],
     "tests/fe-005/current-understanding.test.mjs": [
       "005-fe-current-understanding"
@@ -374,7 +403,8 @@
       "010-fe-child-participation"
     ],
     "apps/miniprogram/pages/parent-invite/index.wxml": [
-      "010-fe-child-participation"
+      "010-fe-child-participation",
+      "018-fe-visual-admission"
     ],
     "apps/miniprogram/pages/parent-invite/share-card.ts": [
       "010-fe-child-participation"
@@ -392,16 +422,19 @@
       "010-fe-child-participation"
     ],
     "apps/miniprogram/pages/binding-confirmation/index.wxml": [
-      "010-fe-child-participation"
+      "010-fe-child-participation",
+      "018-fe-visual-admission"
     ],
     "apps/miniprogram/pages/participation-invite/index.json": [
-      "010-fe-child-participation"
+      "010-fe-child-participation",
+      "018-fe-visual-admission"
     ],
     "apps/miniprogram/pages/participation-invite/index.ts": [
       "010-fe-child-participation"
     ],
     "apps/miniprogram/pages/participation-invite/index.wxml": [
-      "010-fe-child-participation"
+      "010-fe-child-participation",
+      "018-fe-visual-admission"
     ],
     "apps/miniprogram/pages/participation/binding.ts": [
       "010-fe-child-participation"
@@ -414,10 +447,12 @@
     ],
     "apps/miniprogram/pages/participation/index.wxml": [
       "010-fe-child-participation",
-      "012-fe-phone-contract-execution"
+      "012-fe-phone-contract-execution",
+      "018-fe-visual-admission"
     ],
     "apps/miniprogram/pages/participation/index.wxss": [
-      "010-fe-child-participation"
+      "010-fe-child-participation",
+      "018-fe-visual-admission"
     ],
     "apps/miniprogram/pages/participation/pairing-qr.ts": [
       "010-fe-child-participation"
@@ -454,13 +489,16 @@
       "011-fe-phone-contract-preparation"
     ],
     "apps/miniprogram/pages/phone-contract-preparation/index.ts": [
-      "011-fe-phone-contract-preparation"
+      "011-fe-phone-contract-preparation",
+      "018-fe-visual-admission"
     ],
     "apps/miniprogram/pages/phone-contract-preparation/index.wxml": [
-      "011-fe-phone-contract-preparation"
+      "011-fe-phone-contract-preparation",
+      "018-fe-visual-admission"
     ],
     "apps/miniprogram/pages/phone-contract-preparation/index.wxss": [
-      "011-fe-phone-contract-preparation"
+      "011-fe-phone-contract-preparation",
+      "018-fe-visual-admission"
     ],
     "apps/miniprogram/pages/phone-contract-preparation/quiz.ts": [
       "011-fe-phone-contract-preparation"
@@ -496,10 +534,12 @@
       "012-fe-phone-contract-execution"
     ],
     "apps/miniprogram/pages/phone-contract/index.wxml": [
-      "012-fe-phone-contract-execution"
+      "012-fe-phone-contract-execution",
+      "018-fe-visual-admission"
     ],
     "apps/miniprogram/pages/phone-contract/index.wxss": [
-      "012-fe-phone-contract-execution"
+      "012-fe-phone-contract-execution",
+      "018-fe-visual-admission"
     ],
     "apps/miniprogram/pages/phone-contract/reader.ts": [
       "012-fe-phone-contract-execution"
@@ -526,7 +566,8 @@
       "013-fe-digital-use-independent-review"
     ],
     "apps/miniprogram/pages/action-feedback/plan-review-panel.wxml": [
-      "013-fe-digital-use-independent-review"
+      "013-fe-digital-use-independent-review",
+      "018-fe-visual-admission"
     ],
     "apps/miniprogram/pages/action-feedback/plan-review.ts": [
       "013-fe-digital-use-independent-review"
@@ -538,7 +579,8 @@
       "013-fe-digital-use-independent-review"
     ],
     "apps/miniprogram/pages/action-feedback/review-wait-form.wxml": [
-      "013-fe-digital-use-independent-review"
+      "013-fe-digital-use-independent-review",
+      "018-fe-visual-admission"
     ],
     "apps/miniprogram/pages/action-feedback/review-wait.ts": [
       "013-fe-digital-use-independent-review"
@@ -580,7 +622,8 @@
       "017-fe-staff-authority-operations"
     ],
     "apps/operations/operations.tsx": [
-      "017-fe-staff-authority-operations"
+      "017-fe-staff-authority-operations",
+      "018-fe-visual-admission"
     ],
     "apps/operations/package.json": [
       "017-fe-staff-authority-operations"
@@ -616,10 +659,12 @@
     ],
     "apps/miniprogram/pages/understanding-goal/index.wxml": [
       "006-fe-goal-solution-direction",
-      "015-fe-data-rights"
+      "015-fe-data-rights",
+      "018-fe-visual-admission"
     ],
     "apps/miniprogram/pages/understanding-goal/index.wxss": [
-      "006-fe-goal-solution-direction"
+      "006-fe-goal-solution-direction",
+      "018-fe-visual-admission"
     ],
     "tests/understanding-goal/draft.test.mjs": [
       "006-fe-goal-solution-direction"
@@ -634,19 +679,23 @@
       "009-fe-family-alliance-action"
     ],
     "tests/action-feedback/selection.test.mjs": [
-      "009-fe-family-alliance-action"
+      "009-fe-family-alliance-action",
+      "018-fe-visual-admission"
     ],
     "apps/miniprogram/pages/family-review/index.json": [
       "013-fe-digital-use-independent-review"
     ],
     "apps/miniprogram/pages/family-review/index.ts": [
-      "013-fe-digital-use-independent-review"
+      "013-fe-digital-use-independent-review",
+      "018-fe-visual-admission"
     ],
     "apps/miniprogram/pages/family-review/index.wxml": [
-      "013-fe-digital-use-independent-review"
+      "013-fe-digital-use-independent-review",
+      "018-fe-visual-admission"
     ],
     "apps/miniprogram/pages/family-review/index.wxss": [
-      "013-fe-digital-use-independent-review"
+      "013-fe-digital-use-independent-review",
+      "018-fe-visual-admission"
     ],
     "apps/miniprogram/pages/family-review/reader.ts": [
       "013-fe-digital-use-independent-review"
@@ -659,17 +708,20 @@
     ],
     "apps/miniprogram/pages/plan-followups/index.ts": [
       "014-fe-case-continuity-history",
-      "015-fe-data-rights"
+      "015-fe-data-rights",
+      "018-fe-visual-admission"
     ],
     "apps/miniprogram/pages/plan-followups/index.wxml": [
       "014-fe-case-continuity-history",
-      "015-fe-data-rights"
+      "015-fe-data-rights",
+      "018-fe-visual-admission"
     ],
     "apps/miniprogram/pages/plan-followups/reader.ts": [
       "014-fe-case-continuity-history"
     ],
     "tests/plan-followups/reader.test.mjs": [
-      "014-fe-case-continuity-history"
+      "014-fe-case-continuity-history",
+      "018-fe-visual-admission"
     ],
     "apps/miniprogram/pages/case-closure/index.json": [
       "014-fe-case-continuity-history"
@@ -678,7 +730,8 @@
       "014-fe-case-continuity-history"
     ],
     "apps/miniprogram/pages/case-closure/index.wxml": [
-      "014-fe-case-continuity-history"
+      "014-fe-case-continuity-history",
+      "018-fe-visual-admission"
     ],
     "apps/miniprogram/pages/case-closure/reader.ts": [
       "014-fe-case-continuity-history"
@@ -693,7 +746,8 @@
       "002-fe-first-entry-identity-family"
     ],
     "apps/miniprogram/pages/family-establishment/index.wxml": [
-      "002-fe-first-entry-identity-family"
+      "002-fe-first-entry-identity-family",
+      "018-fe-visual-admission"
     ],
     "tests/family-establishment/component.test.mjs": [
       "002-fe-first-entry-identity-family"
@@ -705,13 +759,16 @@
       "002-fe-first-entry-identity-family"
     ],
     "apps/miniprogram/pages/child-profile/index.ts": [
-      "002-fe-first-entry-identity-family"
+      "002-fe-first-entry-identity-family",
+      "018-fe-visual-admission"
     ],
     "apps/miniprogram/pages/child-profile/index.wxml": [
-      "002-fe-first-entry-identity-family"
+      "002-fe-first-entry-identity-family",
+      "018-fe-visual-admission"
     ],
     "apps/miniprogram/pages/child-profile/index.wxss": [
-      "002-fe-first-entry-identity-family"
+      "002-fe-first-entry-identity-family",
+      "018-fe-visual-admission"
     ],
     "apps/miniprogram/pages/child-profile/observe-name.ts": [
       "002-fe-first-entry-identity-family"
@@ -720,10 +777,12 @@
       "002-fe-first-entry-identity-family"
     ],
     "apps/miniprogram/pages/family-entry/index.wxss": [
-      "002-fe-first-entry-identity-family"
+      "002-fe-first-entry-identity-family",
+      "018-fe-visual-admission"
     ],
     "tests/family-entry/lifecycle.test.mjs": [
-      "002-fe-first-entry-identity-family"
+      "002-fe-first-entry-identity-family",
+      "018-fe-visual-admission"
     ],
     "tests/family-entry/fixtures.mjs": [
       "002-fe-first-entry-identity-family"
@@ -743,7 +802,8 @@
       "004-fe-assessment-triage"
     ],
     "apps/miniprogram/pages/initial-statement/index.wxss": [
-      "004-fe-assessment-triage"
+      "004-fe-assessment-triage",
+      "018-fe-visual-admission"
     ],
     "tests/initial-statement/statement.test.mjs": [
       "004-fe-assessment-triage",
@@ -756,7 +816,8 @@
       "004-fe-assessment-triage"
     ],
     "apps/miniprogram/pages/first-problem/index.wxml": [
-      "004-fe-assessment-triage"
+      "004-fe-assessment-triage",
+      "018-fe-visual-admission"
     ],
     "tests/first-problem/component.test.mjs": [
       "004-fe-assessment-triage"
@@ -768,7 +829,8 @@
       "004-fe-assessment-triage"
     ],
     "apps/miniprogram/pages/initial-assessment-start/index.wxml": [
-      "004-fe-assessment-triage"
+      "004-fe-assessment-triage",
+      "018-fe-visual-admission"
     ],
     "apps/miniprogram/pages/prior-assessment-start/index.json": [
       "004-fe-assessment-triage"
@@ -777,7 +839,8 @@
       "004-fe-assessment-triage"
     ],
     "apps/miniprogram/pages/prior-assessment-start/index.wxml": [
-      "004-fe-assessment-triage"
+      "004-fe-assessment-triage",
+      "018-fe-visual-admission"
     ],
     "apps/miniprogram/pages/prior-assessment-start/screen.ts": [
       "004-fe-assessment-triage"
@@ -801,10 +864,12 @@
     ],
     "apps/miniprogram/pages/a2001-first-answer/index.wxml": [
       "004-fe-assessment-triage",
-      "015-fe-data-rights"
+      "015-fe-data-rights",
+      "018-fe-visual-admission"
     ],
     "apps/miniprogram/pages/assessment-recovery/panel.wxml": [
-      "004-fe-assessment-triage"
+      "004-fe-assessment-triage",
+      "018-fe-visual-admission"
     ],
     "apps/miniprogram/pages/assessment-recovery/reader.ts": [
       "004-fe-assessment-triage"
@@ -819,7 +884,8 @@
       "004-fe-assessment-triage"
     ],
     "apps/miniprogram/pages/assessment-response/index.wxml": [
-      "004-fe-assessment-triage"
+      "004-fe-assessment-triage",
+      "018-fe-visual-admission"
     ],
     "apps/miniprogram/pages/assessment-response/prompt.ts": [
       "004-fe-assessment-triage"
@@ -867,7 +933,8 @@
       "013-fe-digital-use-independent-review"
     ],
     "apps/miniprogram/pages/action-feedback/plan-voluntary.wxml": [
-      "013-fe-digital-use-independent-review"
+      "013-fe-digital-use-independent-review",
+      "018-fe-visual-admission"
     ],
     "apps/miniprogram/pages/action-feedback/review-time.ts": [
       "013-fe-digital-use-independent-review"
@@ -897,7 +964,8 @@
     ],
     "apps/miniprogram/pages/participation/active-reentry.wxml": [
       "010-fe-child-participation",
-      "012-fe-phone-contract-execution"
+      "012-fe-phone-contract-execution",
+      "018-fe-visual-admission"
     ],
     "tests/family-entry/child-active-reentry.test.mjs": [
       "010-fe-child-participation",
@@ -913,7 +981,8 @@
       "015-fe-data-rights"
     ],
     "apps/miniprogram/pages/parent-data-rights/receipts.wxml": [
-      "015-fe-data-rights"
+      "015-fe-data-rights",
+      "018-fe-visual-admission"
     ],
     "tests/parent-data-rights/receipts.test.mjs": [
       "015-fe-data-rights"
@@ -934,6 +1003,261 @@
     ],
     "tests/parent-data-rights/return-export.test.mjs": [
       "015-fe-data-rights"
+    ],
+    "apps/miniprogram/art/brand.png": [
+      "018-fe-visual-admission"
+    ],
+    "apps/miniprogram/art/clock.png": [
+      "018-fe-visual-admission"
+    ],
+    "apps/miniprogram/art/device.png": [
+      "018-fe-visual-admission"
+    ],
+    "apps/miniprogram/art/exit.png": [
+      "018-fe-visual-admission"
+    ],
+    "apps/miniprogram/art/goal-1.png": [
+      "018-fe-visual-admission"
+    ],
+    "apps/miniprogram/art/goal-2.png": [
+      "018-fe-visual-admission"
+    ],
+    "apps/miniprogram/art/goal-3.png": [
+      "018-fe-visual-admission"
+    ],
+    "apps/miniprogram/art/goal-4.png": [
+      "018-fe-visual-admission"
+    ],
+    "apps/miniprogram/art/goal-5.png": [
+      "018-fe-visual-admission"
+    ],
+    "apps/miniprogram/art/goal-6.png": [
+      "018-fe-visual-admission"
+    ],
+    "apps/miniprogram/art/goal-7.png": [
+      "018-fe-visual-admission"
+    ],
+    "apps/miniprogram/art/goal-8.png": [
+      "018-fe-visual-admission"
+    ],
+    "apps/miniprogram/art/hero-01.png": [
+      "018-fe-visual-admission"
+    ],
+    "apps/miniprogram/art/hero-02.png": [
+      "018-fe-visual-admission"
+    ],
+    "apps/miniprogram/art/home-on.png": [
+      "018-fe-visual-admission"
+    ],
+    "apps/miniprogram/art/home.png": [
+      "018-fe-visual-admission"
+    ],
+    "apps/miniprogram/art/icon-01.png": [
+      "018-fe-visual-admission"
+    ],
+    "apps/miniprogram/art/icon-02.png": [
+      "018-fe-visual-admission"
+    ],
+    "apps/miniprogram/art/icon-03.png": [
+      "018-fe-visual-admission"
+    ],
+    "apps/miniprogram/art/icon-04.png": [
+      "018-fe-visual-admission"
+    ],
+    "apps/miniprogram/art/icon-05.png": [
+      "018-fe-visual-admission"
+    ],
+    "apps/miniprogram/art/icon-06.png": [
+      "018-fe-visual-admission"
+    ],
+    "apps/miniprogram/art/icon-07.png": [
+      "018-fe-visual-admission"
+    ],
+    "apps/miniprogram/art/icon-08.png": [
+      "018-fe-visual-admission"
+    ],
+    "apps/miniprogram/art/icon-09.png": [
+      "018-fe-visual-admission"
+    ],
+    "apps/miniprogram/art/icon-10.png": [
+      "018-fe-visual-admission"
+    ],
+    "apps/miniprogram/art/icon-11.png": [
+      "018-fe-visual-admission"
+    ],
+    "apps/miniprogram/art/icon-12.png": [
+      "018-fe-visual-admission"
+    ],
+    "apps/miniprogram/art/icon-13.png": [
+      "018-fe-visual-admission"
+    ],
+    "apps/miniprogram/art/icon-14.png": [
+      "018-fe-visual-admission"
+    ],
+    "apps/miniprogram/art/icon-16.png": [
+      "018-fe-visual-admission"
+    ],
+    "apps/miniprogram/art/icon-18.png": [
+      "018-fe-visual-admission"
+    ],
+    "apps/miniprogram/art/icon-19.png": [
+      "018-fe-visual-admission"
+    ],
+    "apps/miniprogram/art/info.png": [
+      "018-fe-visual-admission"
+    ],
+    "apps/miniprogram/art/leaves.png": [
+      "018-fe-visual-admission"
+    ],
+    "apps/miniprogram/art/meadow.png": [
+      "018-fe-visual-admission"
+    ],
+    "apps/miniprogram/art/mine-on.png": [
+      "018-fe-visual-admission"
+    ],
+    "apps/miniprogram/art/mine.png": [
+      "018-fe-visual-admission"
+    ],
+    "apps/miniprogram/art/moon.png": [
+      "018-fe-visual-admission"
+    ],
+    "apps/miniprogram/art/nest.png": [
+      "018-fe-visual-admission"
+    ],
+    "apps/miniprogram/art/pair-02.png": [
+      "018-fe-visual-admission"
+    ],
+    "apps/miniprogram/art/pair-06.png": [
+      "018-fe-visual-admission"
+    ],
+    "apps/miniprogram/art/pair-08.png": [
+      "018-fe-visual-admission"
+    ],
+    "apps/miniprogram/art/pair-11.png": [
+      "018-fe-visual-admission"
+    ],
+    "apps/miniprogram/art/parent-06.png": [
+      "018-fe-visual-admission"
+    ],
+    "apps/miniprogram/art/progress-on.png": [
+      "018-fe-visual-admission"
+    ],
+    "apps/miniprogram/art/progress.png": [
+      "018-fe-visual-admission"
+    ],
+    "apps/miniprogram/art/scene-05.png": [
+      "018-fe-visual-admission"
+    ],
+    "apps/miniprogram/art/scene-06.png": [
+      "018-fe-visual-admission"
+    ],
+    "apps/miniprogram/art/shield.png": [
+      "018-fe-visual-admission"
+    ],
+    "apps/miniprogram/art/sprout-06.png": [
+      "018-fe-visual-admission"
+    ],
+    "apps/miniprogram/art/sprout-08.png": [
+      "018-fe-visual-admission"
+    ],
+    "apps/miniprogram/art/sprout-12.png": [
+      "018-fe-visual-admission"
+    ],
+    "apps/miniprogram/art/sprout-17.png": [
+      "018-fe-visual-admission"
+    ],
+    "apps/miniprogram/art/wave.png": [
+      "018-fe-visual-admission"
+    ],
+    "apps/miniprogram/art/wechat.png": [
+      "018-fe-visual-admission"
+    ],
+    "apps/miniprogram/art/welcome.png": [
+      "018-fe-visual-admission"
+    ],
+    "apps/miniprogram/art/write.png": [
+      "018-fe-visual-admission"
+    ],
+    "apps/miniprogram/pages/a2001-first-answer/index.wxss": [
+      "018-fe-visual-admission"
+    ],
+    "apps/miniprogram/pages/action-feedback/execution-labels.ts": [
+      "018-fe-visual-admission"
+    ],
+    "apps/miniprogram/pages/action-feedback/execution.wxss": [
+      "018-fe-visual-admission"
+    ],
+    "apps/miniprogram/pages/action-feedback/plan-review-panel.wxss": [
+      "018-fe-visual-admission"
+    ],
+    "apps/miniprogram/pages/action-feedback/plan-voluntary.wxss": [
+      "018-fe-visual-admission"
+    ],
+    "apps/miniprogram/pages/action-feedback/preparation.wxss": [
+      "018-fe-visual-admission"
+    ],
+    "apps/miniprogram/pages/action-feedback/review-wait-form.wxss": [
+      "018-fe-visual-admission"
+    ],
+    "apps/miniprogram/pages/action-feedback/selection.wxss": [
+      "018-fe-visual-admission"
+    ],
+    "apps/miniprogram/pages/action-feedback/target-actions.wxss": [
+      "018-fe-visual-admission"
+    ],
+    "apps/miniprogram/pages/assessment-recovery/recovery.wxss": [
+      "018-fe-visual-admission"
+    ],
+    "apps/miniprogram/pages/assessment-response/index.wxss": [
+      "018-fe-visual-admission"
+    ],
+    "apps/miniprogram/pages/binding-confirmation/index.wxss": [
+      "018-fe-visual-admission"
+    ],
+    "apps/miniprogram/pages/case-closure/index.wxss": [
+      "018-fe-visual-admission"
+    ],
+    "apps/miniprogram/pages/family-establishment/index.wxss": [
+      "018-fe-visual-admission"
+    ],
+    "apps/miniprogram/pages/first-problem/index.wxss": [
+      "018-fe-visual-admission"
+    ],
+    "apps/miniprogram/pages/initial-assessment-start/index.wxss": [
+      "018-fe-visual-admission"
+    ],
+    "apps/miniprogram/pages/parent-data-rights/receipts.wxss": [
+      "018-fe-visual-admission"
+    ],
+    "apps/miniprogram/pages/parent-invite/index.wxss": [
+      "018-fe-visual-admission"
+    ],
+    "apps/miniprogram/pages/participation-invite/index.wxss": [
+      "018-fe-visual-admission"
+    ],
+    "apps/miniprogram/pages/participation/active-reentry.wxss": [
+      "018-fe-visual-admission"
+    ],
+    "apps/miniprogram/pages/plan-followups/index.wxss": [
+      "018-fe-visual-admission"
+    ],
+    "apps/miniprogram/pages/prior-assessment-start/index.wxss": [
+      "018-fe-visual-admission"
+    ],
+    "apps/miniprogram/pages/understanding-goal/formulation-panel.wxss": [
+      "018-fe-visual-admission"
+    ],
+    "apps/miniprogram/ui/theme.wxss": [
+      "018-fe-visual-admission"
+    ],
+    "apps/operations/operations.css": [
+      "018-fe-visual-admission"
+    ],
+    "tests/evidence/fe018/registration.json": [
+      "018-fe-visual-admission"
+    ],
+    "tests/evidence/fe018/inventory.txt": [
+      "018-fe-visual-admission"
     ]
   }
 }
