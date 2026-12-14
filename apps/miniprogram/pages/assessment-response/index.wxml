@@ -1,91 +1,139 @@
-<block wx:if="{{view.kind === 'question'}}">
-  <view wx:if="{{view.question}}">{{view.question}}</view>
-  <button wx:for="{{view.options}}" wx:key="*this" data-index="{{index}}" bindtap="choose">
-    {{view.selected === index ? '已选：' : ''}}{{item}}
-  </button>
-  <view wx:if="{{view.notice}}" role="status">{{view.notice}}</view>
-  <button disabled="{{view.selected < 0}}" bindtap="submit">{{view.explicitIntent ? '确认这个选择' : '确认提交所选回答'}}</button>
-</block>
-<block wx:elif="{{view.kind === 'intake'}}">
-  <view wx:if="{{view.correcting}}">补充或更正这道题的回答</view>
-  <view>{{view.question}}</view>
-  <view>{{view.multi ? '请选择一至两项' : '请选择一项'}}</view>
-  <block wx:for="{{view.options}}" wx:key="value">
-    <view wx:if="{{index === 6}}">如果暂时无法回答，可单独选择以下一项</view>
-    <button data-index="{{index}}" bindtap="toggleIntake">{{item.selected ? '已选：' : ''}}{{item.label}}</button>
+<view wx:if="{{view.kind !== 'hidden'}}" class="x-scope x-stack x-space">
+  <block wx:if="{{view.kind === 'question'}}">
+    <view class="x-heading" wx:if="{{view.question}}">{{view.question}}</view>
+    <button class="x-option {{view.selected === index ? 'x-selected' : ''}}" wx:for="{{view.options}}" wx:key="*this" data-index="{{index}}" bindtap="choose">
+      {{view.selected === index ? '已选：' : ''}}{{item}}
+    </button>
+    <view wx:if="{{view.notice}}" role="status" class="x-error">{{view.notice}}</view>
+    <button class="x-primary {{view.selected < 0 ? 'x-disabled' : ''}}" disabled="{{view.selected < 0}}" bindtap="submit">{{view.explicitIntent ? '确认这个选择' : '确认提交所选回答'}}</button>
   </block>
-  <view wx:if="{{view.notice}}" role="status">{{view.notice}}</view>
-  <button disabled="{{!view.canSubmit}}" bindtap="submit">确认提交回答</button>
-</block>
-<block wx:elif="{{view.kind === 'interview' || view.kind === 'facts'}}">
-  <block wx:if="{{view.kind === 'facts'}}">
-    <view wx:if="{{view.recoveryCorrection}}">补充孩子的数字设备使用情况。</view>
-    <view wx:if="{{view.concern}}">你刚才写下的关切：{{view.concern}}</view>
-    <view wx:if="{{view.purpose}}">你刚才写下想弄清楚的事：{{view.purpose}}</view>
-    <view>接下来会请你填写孩子使用设备的情况，以及你观察到的日常影响。</view>
-    <view>孩子使用哪些数字设备？</view>
-    <checkbox-group bindchange="setDevices">
-      <label wx:for="{{view.deviceOptions}}" wx:key="value"><checkbox value="{{item.value}}" checked="{{item.selected}}"/>{{item.label}}</label>
-    </checkbox-group>
-    <input type="number" value="{{view.age}}" bindinput="setAge" placeholder="你了解的孩子年龄（可选）" />
-    <view>请按最近两周平均每天的使用情况填写。</view>
-  </block>
-  <view wx:for="{{view.fields}}" wx:key="key">
-    <view>{{item.label}}</view>
-    <picker mode="selector" range="{{view.stateLabels}}" data-index="{{index}}" bindchange="setInterviewState">
-      <view>{{item.stateIndex >= 0 ? view.stateLabels[item.stateIndex] : '选择回答方式'}}</view>
-    </picker>
-    <block wx:if="{{item.state === 'KNOWN'}}">
-      <block wx:if="{{item.entryKind === 'DURATION_MINUTES_PER_DAY'}}">
-        <input type="digit" value="{{item.value}}" data-index="{{index}}" bindinput="setInterviewText" placeholder="每天多少分钟"/>
-        <picker mode="selector" range="{{['准确时间', '估计时间']}}" data-index="{{index}}" bindchange="setCertainty">
-          <view>{{item.certainty === 'EXACT' ? '准确时间' : item.certainty === 'ESTIMATE' ? '估计时间' : '选择准确或估计'}}</view>
-        </picker>
-      </block>
-      <picker wx:elif="{{item.entryKind === 'IMPACT'}}" mode="selector" range="{{['有影响', '没有影响']}}"
-        data-index="{{index}}" bindchange="setImpact">
-        <view>{{item.value === 'YES' ? '有影响' : item.value === 'NO' ? '没有影响' : '选择是否有影响'}}</view>
-      </picker>
-      <textarea wx:else value="{{item.value}}" maxlength="2000" data-index="{{index}}" bindinput="setInterviewText" placeholder="写下你的回答"/>
-    </block>
-  </view>
-  <view wx:if="{{view.notice}}" role="status">{{view.notice}}</view>
-  <button bindtap="submit">确认提交回答</button>
-</block>
-<block wx:elif="{{view.kind === 'timeline'}}">
-  <picker mode="date" value="{{view.date}}" bindchange="setTimelineDate">
-    <view>{{view.date || '选择回顾日期'}}</view>
-  </picker>
-  <view wx:for="{{view.tasks}}" wx:key="key">
-    <view>{{item.label}}</view>
-    <input type="number" value="{{item.days}}" data-key="{{item.key}}" bindinput="setTimelineDays" placeholder="预计天数（可不填）"/>
-  </view>
-  <view wx:if="{{view.notice}}" role="status">{{view.notice}}</view>
-  <button bindtap="submit">保存这次填写的时间</button>
-</block>
-<block wx:elif="{{view.kind === 'summary'}}">
-  <view>按你已填写的时间线生成方案总结。</view>
-  <view wx:if="{{view.notice}}" role="status">{{view.notice}}</view>
-  <button bindtap="submit">生成方案总结</button>
-</block>
-<view wx:elif="{{view.kind === 'submitting'}}" role="status">正在提交并核对当前评估。</view>
-<block wx:elif="{{view.kind !== 'hidden'}}">
-  <block wx:if="{{view.kind === 'recorded' && view.document}}">
-    <view>{{view.document.title}}</view>
-    <view>{{view.document.introduction}}</view>
-    <view wx:for="{{view.document.timing}}" wx:key="label">{{item.label}}：{{item.time}}</view>
-    <view wx:for="{{view.document.nextSteps}}" wx:key="title">
-      <view>{{item.title}}</view><view>{{item.description}}</view>
+  <block wx:elif="{{view.kind === 'intake'}}">
+    <view class="x-kicker" wx:if="{{view.correcting}}">补充或更正这道题的回答</view>
+    <view class="x-row intake-heading">
+      <view class="x-grow">
+        <view class="x-row intake-hint">
+          <image class="leaf" mode="aspectFit" src="/art/leaves.png" aria-hidden="true"/>
+          <view class="x-kicker">{{view.multi ? '请选择一至两项' : '请选择一项'}}</view>
+        </view>
+        <view class="x-heading intake-question">{{view.question}}</view>
+      </view>
+      <image wx:if="{{view.multi}}" class="intake-sprout" mode="aspectFit" src="/art/sprout-08.png" aria-hidden="true"/>
+      <image wx:else class="intake-pair" mode="aspectFit" src="/art/pair-06.png" aria-hidden="true"/>
     </view>
-    <view>{{view.document.reminderNote}}</view>
+    <view class="intake-list">
+      <block wx:for="{{view.options}}" wx:key="value">
+        <view class="x-note split" wx:if="{{index === 6}}">如果暂时无法回答，可单独选择以下一项</view>
+        <button class="x-option intake {{item.selected ? 'x-selected' : ''}} {{item.value === 'UNKNOWN' || item.value === 'NOT_COLLECTED' || item.value === 'DECLINED' || item.value === 'NOT_APPLICABLE' ? 'alternative' : ''}}" data-index="{{index}}" bindtap="toggleIntake" aria-label="{{item.selected ? '已选：' : ''}}{{item.label}}">
+          <text>{{item.label}}</text>
+          <view wx:if="{{item.selected}}" class="checkmark" aria-hidden="true"/>
+        </button>
+      </block>
+    </view>
+    <view wx:if="{{view.notice}}" role="status" class="x-error">{{view.notice}}</view>
+    <view class="intake-submit">
+      <button class="x-primary {{!view.canSubmit ? 'x-disabled' : ''}}" disabled="{{!view.canSubmit}}" bindtap="submit">确认提交回答</button>
+    </view>
   </block>
-  <view wx:elif="{{view.kind === 'recorded' && view.returnsHome}}">已记录你的选择。</view>
-  <view wx:elif="{{view.kind === 'recorded'}}">已记录你的回答。</view>
-  <view wx:elif="{{view.kind === 'timeline-required'}}">请先更新你的时间线，再生成方案总结。</view>
-  <view wx:elif="{{view.kind === 'incomplete'}}">还需要补充信息，请查看当前进展。</view>
-  <view wx:elif="{{view.kind === 'conflict'}}">目前的信息无法确认下一步，请查看当前进展。</view>
-  <view wx:elif="{{view.kind === 'changed'}}">评估已经变化，请重新查看。</view>
-  <view wx:elif="{{view.kind === 'denied'}}">当前无法提交这次回答。</view>
-  <view wx:else>暂时无法核实这次回答是否已记录。</view>
-  <button bindtap="reopen">{{view.kind === 'recorded' && view.returnsHome ? '返回首页' : view.kind === 'recorded' && view.hasNext ? '继续当前评估' : '查看当前进展'}}</button>
-</block>
+  <block wx:elif="{{view.kind === 'interview' || view.kind === 'facts'}}">
+    <block wx:if="{{view.kind === 'facts'}}">
+      <view class="x-title" wx:if="{{view.recoveryCorrection}}">补充孩子的数字设备使用情况。</view>
+      <view class="x-inset" wx:if="{{view.concern}}">你刚才写下的关切：{{view.concern}}</view>
+      <view class="x-note" wx:if="{{view.purpose}}">你刚才写下想弄清楚的事：{{view.purpose}}</view>
+      <view class="x-note">接下来会请你填写孩子使用设备的情况，以及你观察到的日常影响。</view>
+      <view class="x-row">
+        <view class="x-title x-grow">孩子使用哪些数字设备？</view>
+        <view class="x-badge">可多选</view>
+      </view>
+      <checkbox-group bindchange="setDevices" class="devices">
+        <label wx:for="{{view.deviceOptions}}" wx:key="value" class="device {{item.selected ? 'chosen' : ''}}" hover-class="x-pressed">
+          <checkbox value="{{item.value}}" checked="{{item.selected}}" color="#0b7756" class="tick"/>
+          <image wx:if="{{item.value === 'PHONE'}}" class="device-icon" mode="aspectFit" src="/art/icon-09.png" aria-hidden="true"/>
+          <view wx:elif="{{item.value === 'TABLET'}}" class="tablet" aria-hidden="true"/>
+          <view wx:elif="{{item.value === 'COMPUTER'}}" class="computer" aria-hidden="true"/>
+          <view wx:elif="{{item.value === 'GAME_CONSOLE_OR_DEVICE'}}" class="console" aria-hidden="true"/>
+          <image wx:else class="device-icon" mode="aspectFit" src="/art/icon-13.png" aria-hidden="true"/>
+          <text>{{item.label}}</text>
+        </label>
+      </checkbox-group>
+      <view class="x-row">
+        <label class="x-strong" for="age">孩子的年龄</label>
+        <input type="number" value="{{view.age}}" bindinput="setAge" placeholder="你了解的孩子年龄（可选）" id="age" class="x-field x-grow" />
+      </view>
+      <view class="x-title x-space">请按最近两周平均每天的使用情况填写。</view>
+    </block>
+    <view class="answers">
+      <block wx:for="{{view.fields}}" wx:key="key">
+        <view wx:if="{{view.kind === 'facts' && item.key === 'sleep'}}" class="impact-heading x-title">日常影响</view>
+        <view class="answer x-stack">
+          <view class="x-row">
+            <block wx:if="{{view.kind === 'facts'}}">
+              <image wx:if="{{item.key === 'learningResearchHomework' || item.key === 'studyOrNecessaryAffairs'}}" class="x-icon" mode="aspectFit" src="/art/icon-02.png" aria-hidden="true"/>
+              <image wx:elif="{{item.key === 'necessaryContact'}}" class="x-icon" mode="aspectFit" src="/art/icon-01.png" aria-hidden="true"/>
+              <image wx:elif="{{item.key === 'realWorldActivityDisplacement'}}" class="x-icon" mode="aspectFit" src="/art/icon-11.png" aria-hidden="true"/>
+              <image wx:else class="x-icon" mode="aspectFit" src="{{item.key === 'sleep' ? '/art/moon.png' : '/art/icon-04.png'}}" aria-hidden="true"/>
+            </block>
+            <view class="x-strong x-grow">{{item.label}}</view>
+          </view>
+          <picker mode="selector" range="{{view.stateLabels}}" data-index="{{index}}" bindchange="setInterviewState" value="{{item.stateIndex >= 0 ? item.stateIndex : 0}}">
+            <view class="selector {{item.stateIndex >= 0 ? 'filled' : ''}}">{{item.stateIndex >= 0 ? view.stateLabels[item.stateIndex] : '选择回答方式'}}</view>
+          </picker>
+          <block wx:if="{{item.state === 'KNOWN'}}">
+            <block wx:if="{{item.entryKind === 'DURATION_MINUTES_PER_DAY'}}">
+              <view class="x-wrap">
+                <input type="digit" value="{{item.value}}" data-index="{{index}}" bindinput="setInterviewText" placeholder="每天多少分钟" class="x-field minutes" cursor-spacing="36"/>
+                <picker mode="selector" range="{{['准确时间', '估计时间']}}" data-index="{{index}}" bindchange="setCertainty" class="certainty" value="{{item.certainty === 'ESTIMATE' ? 1 : 0}}">
+                  <view class="selector">{{item.certainty === 'EXACT' ? '准确时间' : item.certainty === 'ESTIMATE' ? '估计时间' : '选择准确或估计'}}</view>
+                </picker>
+              </view>
+            </block>
+            <picker wx:elif="{{item.entryKind === 'IMPACT'}}" mode="selector" range="{{['有影响', '没有影响']}}"
+              data-index="{{index}}" bindchange="setImpact" value="{{item.value === 'NO' ? 1 : 0}}">
+              <view class="selector">{{item.value === 'YES' ? '有影响' : item.value === 'NO' ? '没有影响' : '选择是否有影响'}}</view>
+            </picker>
+            <textarea wx:else value="{{item.value}}" maxlength="2000" data-index="{{index}}" bindinput="setInterviewText" placeholder="写下你的回答" class="x-area" cursor-spacing="36"/>
+          </block>
+        </view>
+      </block>
+    </view>
+    <view class="x-note" wx:if="{{view.kind === 'facts'}}">设备、时长和日常影响会一起提交。</view>
+    <view wx:if="{{view.notice}}" role="status" class="x-error">{{view.notice}}</view>
+    <button class="x-primary" bindtap="submit">确认提交回答</button>
+  </block>
+  <block wx:elif="{{view.kind === 'timeline'}}">
+    <picker mode="date" value="{{view.date}}" bindchange="setTimelineDate">
+      <view class="selector {{view.date ? 'filled' : ''}}">{{view.date || '选择回顾日期'}}</view>
+    </picker>
+    <view class="x-stack" wx:for="{{view.tasks}}" wx:key="key">
+      <view class="x-strong">{{item.label}}</view>
+      <input class="x-field" type="number" value="{{item.days}}" data-key="{{item.key}}" bindinput="setTimelineDays" placeholder="预计天数（可不填）"/>
+    </view>
+    <view wx:if="{{view.notice}}" role="status" class="x-error">{{view.notice}}</view>
+    <button class="x-primary" bindtap="submit">保存这次填写的时间</button>
+  </block>
+  <block wx:elif="{{view.kind === 'summary'}}">
+    <view>按你已填写的时间线生成方案总结。</view>
+    <view wx:if="{{view.notice}}" role="status" class="x-error">{{view.notice}}</view>
+    <button class="x-primary" bindtap="submit">生成方案总结</button>
+  </block>
+  <view wx:elif="{{view.kind === 'submitting'}}" role="status" class="x-note">正在提交并核对当前评估。</view>
+  <block wx:elif="{{view.kind !== 'hidden'}}">
+    <block wx:if="{{view.kind === 'recorded' && view.document}}">
+      <view class="x-heading">{{view.document.title}}</view>
+      <view>{{view.document.introduction}}</view>
+      <view wx:for="{{view.document.timing}}" wx:key="label">{{item.label}}：{{item.time}}</view>
+      <view class="x-tile" wx:for="{{view.document.nextSteps}}" wx:key="title">
+        <view class="x-strong">{{item.title}}</view><view>{{item.description}}</view>
+      </view>
+      <view class="x-note">{{view.document.reminderNote}}</view>
+    </block>
+    <view wx:elif="{{view.kind === 'recorded' && view.returnsHome}}">已记录你的选择。</view>
+    <view wx:elif="{{view.kind === 'recorded'}}">已记录你的回答。</view>
+    <view wx:elif="{{view.kind === 'timeline-required'}}">请先更新你的时间线，再生成方案总结。</view>
+    <view wx:elif="{{view.kind === 'incomplete'}}">还需要补充信息，请查看当前进展。</view>
+    <view wx:elif="{{view.kind === 'conflict'}}">目前的信息无法确认下一步，请查看当前进展。</view>
+    <view wx:elif="{{view.kind === 'changed'}}">评估已经变化，请重新查看。</view>
+    <view wx:elif="{{view.kind === 'denied'}}">当前无法提交这次回答。</view>
+    <view wx:else>暂时无法核实这次回答是否已记录。</view>
+    <button class="x-primary" bindtap="reopen">{{view.kind === 'recorded' && view.returnsHome ? '返回首页' : view.kind === 'recorded' && view.hasNext ? '继续当前评估' : '查看当前进展'}}</button>
+  </block>
+</view>

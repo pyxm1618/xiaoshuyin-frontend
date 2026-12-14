@@ -1,40 +1,58 @@
-<view wx:if="{{view.kind !== 'hidden'}}" class="family-review">
-  <button data-path="A5001" bindtap="selectPath">查看家庭联盟复盘</button>
-  <button data-path="A5002" bindtap="selectPath">查看手机使用约定复盘</button>
-  <view wx:if="{{path}}" class="family-review-heading">{{path === 'A5001' ? '家庭联盟复盘' : '手机使用约定复盘'}}</view>
-    <block wx:if="{{view.targets.length}}">
-      <view>当前已选的家庭联盟目标</view>
-      <view wx:for="{{view.targets}}" wx:for-item="target" wx:key="id">
-        <view>{{target.label}} · 目标修订 {{target.revision}}（选择修订 {{target.selectionRevision}}）</view>
-        <button data-id="{{target.id}}" bindtap="returnToSubject">返回{{target.label}}的行动和反馈</button>
+<view wx:if="{{view.kind !== 'hidden'}}" class="family-review x-scope">
+  <view class="x-row review-choices {{path ? 'review-tabs' : ''}}">
+    <button data-path="A5001" bindtap="selectPath" class="x-option x-grow review-path alliance {{path === 'A5001' ? 'review-active' : ''}}">
+      <view wx:if="{{!path}}" class="x-between review-art">
+        <image class="x-icon" mode="aspectFit" src="/art/icon-01.png" aria-hidden="true"/>
+        <view class="review-arrow" aria-hidden="true"/>
       </view>
-    </block>
-    <block wx:if="{{view.contract}}">
-      <view>当前生效的约定 · 第 {{view.contract.version}} 版（修订 {{view.contract.revision}}）</view>
-      <button bindtap="returnToSubject">返回这版生效约定</button>
-    </block>
-  <view wx:if="{{view.kind === 'loading'}}">正在读取这条路径的复盘记录…</view>
-  <view wx:elif="{{view.kind === 'unavailable'}}">暂时无法查看这条路径的复盘记录。</view>
-  <view wx:elif="{{view.kind === 'unreachable'}}">这条路径尚未到可打开复盘的步骤。</view>
-  <view wx:elif="{{view.kind === 'stale'}}">当前记录的版本已变化，请返回当前问题重新打开。</view>
-  <view wx:elif="{{view.kind === 'safety'}}">普通复盘已暂停，请返回当前问题查看支持信息。</view>
+      <view>{{path ? '家庭联盟' : '查看家庭联盟复盘'}}</view>
+    </button>
+    <button data-path="A5002" bindtap="selectPath" class="x-option x-grow review-path contract {{path === 'A5002' ? 'review-active' : ''}}">
+      <view wx:if="{{!path}}" class="x-between review-art">
+        <image class="x-icon" mode="aspectFit" src="/art/icon-06.png" aria-hidden="true"/>
+        <view class="review-arrow" aria-hidden="true"/>
+      </view>
+      <view>{{path ? '手机使用约定' : '查看手机使用约定复盘'}}</view>
+    </button>
+  </view>
+  <view wx:if="{{path}}" class="family-review-heading x-heading">{{path === 'A5001' ? '家庭联盟复盘' : '手机使用约定复盘'}}</view>
+  <view wx:if="{{view.kind === 'loading'}}" class="x-note x-space">正在读取这条路径的复盘记录…</view>
+  <view wx:elif="{{view.kind === 'unavailable'}}" class="x-inset">暂时无法查看这条路径的复盘记录。</view>
+  <view wx:elif="{{view.kind === 'unreachable'}}" class="x-inset">这条路径尚未到可打开复盘的步骤。</view>
+  <view wx:elif="{{view.kind === 'stale'}}" class="x-error x-space">当前记录的版本已变化，请返回当前问题重新打开。</view>
+  <view wx:elif="{{view.kind === 'safety'}}" class="x-error x-space">普通复盘已暂停，请返回当前问题查看支持信息。</view>
   <block wx:elif="{{view.kind === 'history'}}">
-    <view wx:if="{{view.contentPending}}">这条路径的专业复盘内容暂未正式开放。</view>
-    <view wx:elif="{{view.contentUnavailable}}">当前没有可查看的专业复盘内容。</view>
-    <view wx:if="{{view.historyOnly}}">下方是当时的复盘记录。</view>
-    <view wx:for="{{view.records}}" wx:for-item="review" wx:key="id" class="family-review-receipt">
-      <view>{{review.date}} · 已记录复盘（修订 {{review.revision}}）</view>
+    <view wx:if="{{view.contentPending}}" class="x-note x-space">这条路径的专业复盘内容暂未正式开放。</view>
+    <view wx:elif="{{view.contentUnavailable}}" class="x-note x-space">当前没有可查看的专业复盘内容。</view>
+    <view wx:if="{{view.historyOnly}}" class="x-kicker x-tight">下方是当时的复盘记录。</view>
+    <view wx:for="{{view.records}}" wx:for-item="review" wx:key="id" class="family-review-receipt x-card">
+      <view class="x-kicker">{{review.date}} · 已记录复盘（修订 {{review.revision}}）</view>
+      <view class="x-line x-space"/>
       <block wx:if="{{review.path === 'A5001'}}">
-        <view>当时的目标选择 · 修订 {{review.selectionRevision}}</view>
-        <view wx:for="{{review.targets}}" wx:for-item="target" wx:key="id">{{target.label}} · 修订 {{target.revision}}</view>
+        <view class="x-strong x-space">当时的目标选择 · 修订 {{review.selectionRevision}}</view>
+        <view wx:for="{{review.targets}}" wx:for-item="target" wx:key="id" class="x-body x-tight">{{target.label}} · 修订 {{target.revision}}</view>
       </block>
-      <view wx:else>当时的手机使用约定 · 第 {{review.version}} 版（修订 {{review.contractRevision}}）</view>
+      <view wx:else class="x-strong x-space">当时的手机使用约定 · 第 {{review.version}} 版（修订 {{review.contractRevision}}）</view>
     </view>
-    <view wx:if="{{!view.records.length}}">这里还没有可查看的复盘记录。</view>
+    <view wx:if="{{!view.records.length}}" class="x-card review-empty">
+      <image class="x-icon archive" mode="aspectFit" src="/art/icon-02.png" aria-hidden="true"/>
+      <view class="x-strong">这里还没有可查看的复盘记录。</view>
+    </view>
+  </block>
+  <block wx:if="{{view.targets.length}}">
+    <view class="x-title x-section">当前已选的家庭联盟目标</view>
+    <view wx:for="{{view.targets}}" wx:for-item="target" wx:key="id" class="review-subject">
+      <view class="x-note">{{target.label}} · 目标修订 {{target.revision}}（选择修订 {{target.selectionRevision}}）</view>
+      <button data-id="{{target.id}}" bindtap="returnToSubject" class="x-link subject-link">返回{{target.label}}的行动和反馈</button>
+    </view>
+  </block>
+  <block wx:if="{{view.contract}}">
+    <view class="x-strong x-section">当前生效的约定 · 第 {{view.contract.version}} 版（修订 {{view.contract.revision}}）</view>
+    <button wx:if="{{canReturnToContract}}" bindtap="returnToSubject" class="x-link subject-link">返回这版生效约定</button>
   </block>
   <button wx:if="{{path && view.kind !== 'loading' && view.kind !== 'safety' && view.kind !== 'stale'
-    && (path === 'A5001' ? !view.targets.length : !view.contract)}}" bindtap="returnToSubject">
+    && (path === 'A5001' ? !view.targets.length : canReturnToContract && !view.contract)}}" bindtap="returnToSubject" class="x-link subject-link x-tight">
     {{path === 'A5001' ? '返回家庭联盟行动' : '返回手机使用约定'}}
   </button>
-  <button wx:if="{{path}}" bindtap="returnToReviewChoices">返回复盘入口</button>
+  <button wx:if="{{path}}" bindtap="returnToReviewChoices" class="x-secondary x-space">返回复盘入口</button>
 </view>

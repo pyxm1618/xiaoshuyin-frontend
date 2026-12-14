@@ -1,3 +1,4 @@
+import { options, recordLabels } from './execution-labels';
 import { createRequestOwner } from '../../transport/lifecycle';
 import type { RequestOwner } from '../../transport/lifecycle';
 import type { Transport } from '../../transport/index';
@@ -11,6 +12,7 @@ import type { Checkin, ExecutionTasks } from './task-feedback';
 type ReceiptSlot = ReturnType<typeof bindCaregiverPlanReceipt>;
 type FeedbackNotes = { barriers: string; observedChanges: string; newConcerns: string };
 type DeferredFeedback = { executionState: string; notes: FeedbackNotes; intent: '' | 'difficulty' | 'supplement' };
+const missingStateMessage = '请选择实际执行情况。';
 const emptyNotes: FeedbackNotes = { barriers: '', observedChanges: '', newConcerns: '' };
 
 type Binding = {
@@ -20,12 +22,6 @@ type Binding = {
 type View = ExecutionTasks | { kind: 'hidden' | 'ready' | 'loading' | 'retry' };
 const bindings = new WeakMap<object, Binding>();
 
-const options: { value: Checkin['executionState']; label: string }[] = [
-  { value: 'COMPLETED', label: '做完了' }, { value: 'PARTIAL', label: '只做了一部分' },
-  { value: 'IN_PROGRESS', label: '正在做' }, { value: 'NOT_EXECUTED', label: '还没尝试' },
-  { value: 'UNKNOWN', label: '不确定' },
-];
-const recordLabels = Object.fromEntries(options.map(({ value, label }) => [value, label]));
 const taskLabels = {
   PENDING: '待执行', IN_PROGRESS: '进行中', PARTIAL: '部分完成', COMPLETED: '完成',
   NOT_EXECUTED: '未执行', PAUSED: '已暂停', CANCELLED: '已取消',
@@ -49,6 +45,7 @@ Component({
   data: {
     view: { kind: 'hidden' } as View, selected: '', executionState: '', message: '', focusCheckin: '',
     options, taskLabels, recordLabels, notes: emptyNotes,
+    writingNotes: false, confirmingDiscard: false,
     intent: '' as DeferredFeedback['intent'],
   },
   methods: {
@@ -80,7 +77,7 @@ Component({
           && (focusTask ? view.items.some(task => task.id === focusTask && task.records.some(record => record.id === focusCheckin))
             : view.planRecords.some(record => record.id === focusCheckin))
           ? focusCheckin : '';
-        this.setData({ view, selected, focusCheckin: matchedCheckin,
+        this.setData({ view, selected, focusCheckin: matchedCheckin, writingNotes: false, confirmingDiscard: false,
           message: focusCheckin && !matchedCheckin && view.kind === 'tasks' ? '当前无法核对回顾中的那条反馈。' : '',
           executionState: draft?.executionState ?? '', notes: draft?.notes ?? emptyNotes,
           intent: draft?.intent ?? '' });
@@ -95,11 +92,22 @@ Component({
         || !view.items.some(task => task.id === taskId && task.mayReport)) return;
       this.rememberDraft();
       const draft = binding.drafts.get(taskId);
-      this.setData({ selected: taskId, executionState: draft?.executionState ?? '', notes: draft?.notes ?? emptyNotes,
+      this.setData({ selected: taskId, writingNotes: false, confirmingDiscard: false,
+        executionState: draft?.executionState ?? '', notes: draft?.notes ?? emptyNotes,
         intent: intent === 'difficulty' || intent === 'supplement' ? intent : draft?.intent ?? '', message: '' });
     },
+    showFeedbackNotes(): void {
+      this.setData({ writingNotes: true });
+    },
+    requestDiscard(): void {
+      this.setData({ confirmingDiscard: true });
+    },
+    continueReport(): void {
+      this.setData({ confirmingDiscard: false });
+    },
     pickState(event: WechatMiniprogram.RadioGroupChange): void {
-      this.setData({ executionState: event.detail.value });
+      this.setData({ executionState: event.detail.value,
+        message: this.data.message === missingStateMessage ? '' : this.data.message });
     },
     updateFeedbackNote(event: WechatMiniprogram.CustomEvent): void {
       const field = event.currentTarget.dataset.note;
@@ -119,14 +127,14 @@ Component({
       const binding = bindings.get(this);
       if (!binding || !current(binding) || !this.data.selected) return;
       this.rememberDraft();
-      this.setData({ selected: '', executionState: '', notes: emptyNotes, intent: '',
+      this.setData({ selected: '', executionState: '', notes: emptyNotes, intent: '', writingNotes: false, confirmingDiscard: false,
         message: '已暂缓填写。这次草稿仅保留在当前页面。' });
     },
     discardReport(): void {
       const binding = bindings.get(this);
       if (!binding || !current(binding) || !this.data.selected) return;
       binding.drafts.delete(this.data.selected);
-      this.setData({ selected: '', executionState: '', notes: emptyNotes, intent: '',
+      this.setData({ selected: '', executionState: '', notes: emptyNotes, intent: '', writingNotes: false, confirmingDiscard: false,
         message: '' });
     },
     async reportTask(event: WechatMiniprogram.CustomEvent<{ value: Record<string, unknown> }>): Promise<void> {
@@ -136,7 +144,7 @@ Component({
       if (!binding || binding.busy || binding.pending || !current(binding) || view.kind !== 'tasks'
         || !view.items.some(task => task.id === selected && task.mayReport)) return;
       if (!outcome) {
-        this.setData({ message: '请选择实际执行情况。' });
+        this.setData({ message: missingStateMessage });
         return;
       }
       binding.busy = true;
@@ -189,7 +197,8 @@ Component({
     clear(): void {
       bindings.get(this)?.owner?.cancel();
       bindings.delete(this);
-      this.setData({ view: { kind: 'hidden' }, selected: '', executionState: '', message: '', focusCheckin: '', notes: emptyNotes, intent: '' });
+      this.setData({ view: { kind: 'hidden' }, selected: '', executionState: '', message: '', focusCheckin: '',
+        notes: emptyNotes, intent: '', writingNotes: false, confirmingDiscard: false });
     },
   },
   lifetimes: { detached(): void { this.clear(); } },

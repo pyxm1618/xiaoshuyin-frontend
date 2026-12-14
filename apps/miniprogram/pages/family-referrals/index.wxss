@@ -1,16 +1,86 @@
-.referrals {
-  margin-top: 24rpx;
+@import "../../ui/theme.wxss";
+
+.support-entry, .support-record {
+  position: relative;
+  min-height: 120rpx;
+  padding: 28rpx 66rpx 28rpx 32rpx;
+  border: 0;
+  border-radius: 36rpx;
+}
+.support-entry::before, .support-record::before {
+  content: "";
+  position: absolute;
+  right: 36rpx;
+  top: 50%;
+  width: 12rpx;
+  height: 12rpx;
+  border-top: 3rpx solid #77938a;
+  border-right: 3rpx solid #77938a;
+  transform: translateY(-50%) rotate(45deg);
+}
+.referral-detail .x-inset { background: #eff6f4; white-space: pre-wrap; }
+.confirmation { border-top: 2rpx solid #dce9e4; margin-top: 28rpx; padding-top: 28rpx; }
+.decision {
+  justify-content: center;
+  text-align: center;
+  padding: 20rpx 10rpx;
+  margin-top: 32rpx;
+  border-radius: 48rpx;
+  border-color: #c4dbd3;
 }
 
-.referral-heading {
-  font-weight: 600;
+.sheet-layer {
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  z-index: 50;
+  display: flex;
+  align-items: flex-end;
 }
-
-.referral-detail {
-  margin-top: 16rpx;
-  padding: 16rpx;
+.sheet-shade {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  touch-action: none;
+  background: rgba(20, 49, 45, 0.42);
 }
-
-.referrals button {
-  margin: 12rpx 0;
+.sheet-body {
+  position: relative;
+  box-sizing: border-box;
+  width: 100%;
+  max-height: 90vh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: #fff;
+  border-radius: 58rpx 58rpx 0 0;
+  padding: 20rpx 42rpx 36rpx;
+  padding-bottom: calc(36rpx + env(safe-area-inset-bottom));
+}
+.sheet-body::before {
+  content: "";
+  display: block;
+  margin: 0 auto 38rpx;
+  width: 68rpx;
+  height: 9rpx;
+  border-radius: 8rpx;
+  background: #d2dfdb;
+}
+.sheet-body .x-title { font-size: 40rpx; }
+.sheet-body .x-link { width: 100%; color: #39564e; }
+.timestamp { font-variant-numeric: tabular-nums; }
+.progress-line { position: relative; margin: 28rpx 0 0 14rpx; padding-left: 36rpx; border-left: 2rpx dotted #b9cfc7; }
+.progress-line::before {
+  content: "";
+  position: absolute;
+  top: 9rpx;
+  left: -13rpx;
+  width: 24rpx;
+  height: 24rpx;
+  border-radius: 50%;
+  background: #42776c;
+  box-shadow: 0 0 0 8rpx #dfefe9;
 }

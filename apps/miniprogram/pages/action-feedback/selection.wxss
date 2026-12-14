@@ -1,0 +1,59 @@
+@import "../../ui/theme.wxss";
+.pressed { opacity: .72; }
+.targets { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16rpx; }
+.options-heading, .required { grid-column: 1 / -1; }
+.options-heading { margin: 14rpx 4rpx 2rpx; }
+.target {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 162rpx;
+  padding: 22rpx 10rpx 18rpx;
+  gap: 8rpx;
+  background: white;
+  border: 3rpx solid transparent;
+  border-radius: 36rpx;
+  box-shadow: 0 6rpx 20rpx rgba(22,56,46,.035);
+  text-align: center;
+  font-size: 26rpx;
+  font-weight: 600;
+  line-height: 1.36;
+}
+.name { max-width: 100%; word-break: break-all; }
+.goal { width: 90rpx; height: 72rpx; }
+.native { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; }
+.required {
+  order: -1;
+  width: 100%;
+  min-height: 102rpx;
+  flex-direction: row;
+  gap: 20rpx;
+  padding: 14rpx 62rpx 14rpx 22rpx;
+  background-color: #e2f3ee;
+}
+.required .goal { width: 58rpx; height: 58rpx; }
+.required .name { flex: 1; text-align: left; font-size: 29rpx; }
+.target.x-selected { background-color: #edfaf4; border-color: #0b8863; }
+.mark {
+  position: absolute;
+  top: 14rpx;
+  right: 14rpx;
+  width: 36rpx;
+  height: 36rpx;
+  border-radius: 50%;
+  background: #087558;
+}
+.required .mark { top: calc(50% - 18rpx); }
+.tick {
+  margin: 6rpx auto;
+  width: 9rpx;
+  height: 16rpx;
+  border: solid white;
+  border-width: 0 3rpx 3rpx 0;
+  transform: rotate(45deg);
+}
+.target:active { opacity: .75; }

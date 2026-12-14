@@ -1,5 +1,7 @@
 {
   "navigationBarTitleText": "参与邀请",
+  "navigationBarBackgroundColor": "#D2EBFF",
+  "navigationBarTextStyle": "black",
   "usingComponents": {
     "participation-panel": "/pages/participation/index"
   }

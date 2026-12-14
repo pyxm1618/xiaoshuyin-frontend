@@ -1,0 +1,26 @@
+@import "../../ui/theme.wxss";
+
+page { background: #d2ebff; }
+.invite-status {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  box-sizing: border-box;
+  background: linear-gradient(#d2ebff, #f4f8f7 580rpx);
+  text-align: center;
+  padding: 20vh 36rpx calc(36rpx + env(safe-area-inset-bottom));
+}
+.invite-orb {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: 96rpx;
+  height: 96rpx;
+  margin-bottom: 32rpx;
+  border-radius: 50%;
+  background: #e1f3ec;
+}
+.invite-icon { width: 42rpx; height: 42rpx; }
+.invite-status .x-title { margin-bottom: 60rpx; font-size: 38rpx; }
+.invite-status .x-secondary { min-height: 100rpx; margin-top: auto; background: #ddf3ea; }

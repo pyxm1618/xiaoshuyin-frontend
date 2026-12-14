@@ -24,6 +24,11 @@ Component({
     purposes: null as PurposeView | null, draftName: '', editing: false, reviewing: false, submitting: false, feedback: '',
   },
 
+  observers: {
+    'section'(value: Section) {
+      this.triggerEvent('panelstate', { open: value !== 'menu' });
+    },
+  },
   methods: {
     configure(transport: Transport, context: AuthorisedReadContext): void {
       const current = bindings.get(this);

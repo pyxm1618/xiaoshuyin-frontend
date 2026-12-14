@@ -1,116 +1,369 @@
 <import src="../assessment-recovery/panel.wxml"/>
-<view class="family-entry">
-  <view class="family-title">小树荫助手</view>
-  <view wx:if="{{sessionNotice}}" class="family-copy" role="status">{{sessionNotice}}</view>
-  <button wx:if="{{wechatEntry !== 'idle'}}" disabled="{{wechatEntry === 'checking'}}" bindtap="beginWechatSignIn">{{wechatRetry ? '重新核对本人及家庭' : '用微信核对本人并进入'}}</button>
-  <button wx:if="{{mayLogOut}}" size="mini" bindtap="logOut">退出当前账号</button>
-  <active-child-reentry wx:if="{{childEntryVisible}}" id="active-child-reentry"></active-child-reentry>
-  <block wx:else>
-  <view wx:if="{{entry.section}}" class="family-nav">
-    <button size="mini" data-section="home" bindtap="selectSection" disabled="{{entry.section === 'home'}}">首页</button>
-    <button size="mini" data-section="progress" bindtap="selectSection" disabled="{{entry.section === 'progress'}}">进展</button>
-    <button size="mini" data-section="mine" bindtap="selectSection" disabled="{{entry.section === 'mine'}}">我的</button>
+
+<view class="family-entry x-scope {{!childEntryVisible && !entry.canEstablishFamily && (entry.kind === 'current' || entry.kind === 'no-current' || entry.kind === 'unavailable' || entry.kind === 'unconfigured' || (entry.kind === 'unknown' && wechatEntry !== 'idle')) ? 'with-crown' : ''}} screen-{{entry.kind}} {{entry.section && !childEntryVisible && !chapter && !minePanel && !entry.focusUnderstanding && entry.kind !== 'assessment' && entry.kind !== 'assessment-recovery' ? 'with-tabs' : ''}} {{chapter || minePanel || entry.focusUnderstanding ? 'reading' : ''}} {{chapter === 'alliance' ? 'alliance-reading' : ''}} {{entry.canEstablishFamily ? 'establishing' : ''}} {{childEntryVisible ? 'participating' : ''}}">
+  <image wx:if="{{!childEntryVisible && !entry.canEstablishFamily && (entry.kind === 'current' || entry.kind === 'no-current' || entry.kind === 'unavailable' || entry.kind === 'unconfigured' || (entry.kind === 'unknown' && wechatEntry !== 'idle'))}}"
+    class="family-crown" src="/art/{{entry.kind === 'current' ? (entry.statusLabel === '处理中' ? 'hero-01' : 'hero-02') : entry.kind === 'no-current' ? 'hero-01' : 'welcome'}}.png" mode="widthFix" aria-hidden="true"/>
+  <image wx:if="{{entry.kind === 'detail' && !entry.focusUnderstanding && !chapter && !childEntryVisible}}"
+    class="family-meadow" src="/art/meadow.png" mode="widthFix" aria-hidden="true"/>
+
+  <view class="family-bar {{compactHeader ? 'bar-scrolled' : ''}}" style="padding-top:{{capsuleTop}}px;height:{{capsuleHeight}}px">
+    <block wx:if="{{entry.kind === 'mine' && minePanel}}">
+      <button class="bar-back" aria-label="返回" bindtap="closeMinePanel"><view class="arrow-back"></view></button>
+      <view class="bar-title">{{mineTitles[minePanel]}}</view>
+    </block>
+    <block wx:elif="{{!childEntryVisible && (chapter || entry.focusUnderstanding || entry.kind === 'assessment' || entry.kind === 'assessment-recovery')}}">
+      <button wx:if="{{chapter === 'alliance' && allianceTitle}}" class="bar-back" aria-label="{{inAllianceTarget ? '返回行动与反馈' : '返回家庭联盟'}}" bindtap="backToAlliance"><view class="arrow-back"></view></button>
+      <button wx:elif="{{chapter}}" class="bar-back" aria-label="返回全部进展" data-chapter="" bindtap="showChapter"><view class="arrow-back"></view></button>
+      <button wx:else class="bar-back" aria-label="返回" bindtap="goBack"><view class="arrow-back"></view></button>
+      <view class="bar-title">{{chapter === 'alliance' && allianceTitle ? allianceTitle : chapters[chapter] || (entry.focusUnderstanding ? '当前理解' : '当前评估')}}</view>
+    </block>
+    <image wx:else class="family-title" mode="aspectFit" src="/art/brand.png" aria-label="小树荫助手"/>
   </view>
-  <own-request-receipts wx:if="{{entry.canReadOwnReceipts}}" id="own-request-receipts"
-    bind:receiptready="configureOwnReceipts"></own-request-receipts>
-  <family-establishment wx:if="{{entry.canEstablishFamily}}" id="family-establishment" bind:familyconfirmed="familyConfirmed"></family-establishment>
-  <first-problem wx:if="{{entry.canStartProblem}}" id="first-problem" bind:opencurrent="openVerifiedCurrent"></first-problem>
-  <block wx:if="{{entry.kind === 'unavailable'}}">
-    <view class="family-copy">{{entry.serviceScope}}</view>
-    <view class="family-copy">{{entry.aiDisclosure}}</view>
-    <view class="family-copy">服务开放状态尚未确认。</view>
-    <view wx:if="{{entry.canEstablishFamily}}" class="family-copy">本次会话可办理建立家庭。其他服务仍以实际开放及授权为准。</view>
-    <view wx:elif="{{wechatEntry === 'idle' && !mayLogOut}}" class="family-copy">开始使用所需的授权范围尚未批准。</view>
-  </block>
-  <block wx:elif="{{entry.kind === 'current' || entry.kind === 'detail'}}">
-    <block wx:if="{{!entry.focusUnderstanding}}">
-      <view class="family-copy">{{entry.statusLabel === '已结束' ? '主要问题已结束' : '当前问题'}}</view>
-      <view class="family-copy">当前状态：{{entry.statusLabel}}</view>
-      <view class="family-copy">当前阶段：{{entry.phaseLabel}}</view>
-      <view class="family-copy" wx:if="{{entry.statusLabel === '等待中'}}">当前问题在等待中。你可以查看已有进展。</view>
-      <view class="family-copy" wx:elif="{{entry.statusLabel === '联系中断'}}">当前问题的联系已中断。你可以查看已有记录。</view>
-      <view class="family-copy" wx:if="{{entry.homeActionText}}">{{entry.homeActionText}}</view>
-      <view class="family-copy" wx:if="{{entry.caseChanges}}">{{entry.caseChanges}}</view>
-      <view class="family-copy" wx:if="{{entry.supportText}}">{{entry.supportText}}</view>
-      <button wx:if="{{entry.canReadAssessment}}" bindtap="readAssessment">核对当前评估</button>
-      <a2001-first-answer wx:if="{{entry.kind === 'detail' && entry.canReadAssessment}}" id="a2001-first-answer"></a2001-first-answer>
-      <view class="family-copy" wx:if="{{entry.kind === 'detail' && !entry.canReadAssessment && !entry.canWriteInitialStatement && !entry.canCheckPriorAssessment}}">暂时无法确认可以继续的步骤。</view>
-      <prior-assessment-start wx:if="{{entry.kind === 'detail' && entry.canCheckPriorAssessment}}"
-        id="prior-assessment-start" bind:checkprogress="refreshEntry"></prior-assessment-start>
-      <block wx:if="{{entry.kind === 'detail'}}">
-        <view class="family-copy">家长最初描述的记录</view>
-        <view class="family-copy">提交结果可按本人回执核对。</view>
-        <initial-statement id="initial-statement"></initial-statement>
-        <initial-assessment-start wx:if="{{entry.canCheckPriorAssessment}}" id="initial-assessment-start"
-          bind:checkprogress="refreshEntry"></initial-assessment-start>
-      </block>
-    </block>
-    <block wx:if="{{entry.kind === 'detail'}}">
-      <view class="family-copy">当前对问题的理解</view>
-      <view class="family-copy" wx:if="{{entry.understandingLabel}}">{{entry.understandingLabel}}</view>
-      <understanding-goal id="understanding-goal"></understanding-goal>
-    </block>
-    <block wx:if="{{!entry.focusUnderstanding}}">
-      <phone-contract wx:if="{{entry.kind === 'detail'}}" id="phone-contract" bind:returntoalliance="returnToAlliance" bind:opensupervision="openContractSupervision"></phone-contract>
-      <phone-contract-preparation wx:if="{{entry.kind === 'detail'}}" id="phone-contract-preparation" bind:returntoactivecontract="returnToActiveContract"></phone-contract-preparation>
-      <action-feedback wx:if="{{entry.kind === 'detail'}}" id="action-feedback"></action-feedback>
-      <caregiver-plan wx:if="{{entry.kind === 'detail'}}" id="caregiver-plan"></caregiver-plan>
-      <family-review wx:if="{{entry.kind === 'detail'}}" id="family-review" bind:returntoreviewsubject="returnToReviewSubject"></family-review>
-      <button wx:if="{{entry.kind === 'current' && entry.statusLabel !== '已结束'}}" bindtap="openCurrent">{{entry.homeActionLabel || (entry.statusLabel === '处理中' ? '查看当前问题' : '查看已有进展')}}</button>
-      <button wx:if="{{entry.kind === 'current' && entry.statusLabel === '已结束'}}" data-section="mine" bindtap="selectSection">去我的查看过往问题</button>
-    </block>
-  </block>
-  <block wx:elif="{{entry.kind === 'safety'}}">
-    <view class="family-copy">出于安全原因，当前问题已停止推进。</view>
-    <view class="family-copy" wx:if="{{entry.publicReason}}">{{entry.publicReason}}</view>
-    <view class="family-copy" wx:if="{{entry.supportText}}">{{entry.supportText}}</view>
-  </block>
-  <block wx:elif="{{entry.kind === 'mine'}}">
-    <view wx:if="{{closureNotice}}" class="family-copy" role="status">{{closureNotice}}</view>
-    <parent-data-rights id="parent-data-rights" bind:openunit="openDataRightsUnit"></parent-data-rights>
-    <button wx:if="{{myFollowups === 'closed'}}" bindtap="openMyFollowups">回访与提醒</button>
+
+  <view class="family-main">
+    <view wx:if="{{sessionNotice}}" class="x-inset session-notice" role="status">{{sessionNotice}}</view>
+    <active-child-reentry wx:if="{{childEntryVisible}}" id="active-child-reentry"></active-child-reentry>
     <block wx:else>
-      <view class="family-copy">回访与提醒</view>
-      <view wx:if="{{myFollowups === 'loading'}}" class="family-copy">正在核对当前问题和回访安排。</view>
-      <view wx:elif="{{myFollowups === 'unavailable'}}" class="family-copy">暂时无法取得当前问题的回访安排。仍可从进展查看当前问题。</view>
-      <block wx:else>
-        <plan-followups id="my-followups" bind:opendueplan="openMyFollowupPlan"></plan-followups>
-        <button wx:if="{{myFollowupPlanAvailable}}" bindtap="openMyFollowupPlan">查看这版照护计划</button>
+      <block wx:if="{{entry.kind === 'current'}}">
+        <view class="home-intro">
+          <view class="x-between">
+            <text class="welcome-label">{{greeting}}</text>
+            <button class="today-date" aria-label="重新查看" bindtap="refreshEntry">
+              <text wx:if="{{dateLabel}}">{{dateLabel}}</text><text wx:else>重新查看</text>
+              <view class="refresh-sign" aria-hidden="true"></view>
+            </button>
+          </view>
+          <view wx:if="{{entry.statusLabel === '等待中'}}" class="x-heading">这件事还在等待中</view>
+          <view wx:elif="{{entry.statusLabel === '联系中断'}}" class="x-heading">联系暂时中断了</view>
+          <view wx:elif="{{entry.statusLabel === '已结束'}}" class="x-heading">这件事已结束</view>
+          <view wx:elif="{{entry.statusLabel === '已暂停'}}" class="x-heading">当前问题已暂停</view>
+          <view wx:elif="{{entry.homeActionText}}" class="x-heading">{{entry.timing && entry.homeActionText.length <= 24 ? entry.homeActionText : '这一次的行动'}}</view>
+          <view wx:else class="x-heading">接着看这件事</view>
+          <view class="home-stage">
+            <image class="inline-symbol" src="/art/leaves.png" mode="aspectFit" aria-hidden="true"/>
+            <text>{{entry.homeActionText ? entry.phaseLabel : '当前问题'}} · {{entry.statusLabel}}</text>
+          </view>
+        </view>
+
+        <view wx:if="{{entry.homeActionText}}" class="focus-note">
+          <view class="x-between">
+            <view class="home-prefix">
+              <image class="inline-symbol" mode="aspectFit" src="/art/clock.png" aria-hidden="true"/>
+              <text>{{entry.timing && entry.homeActionText.length <= 24 ? '行动时机' : '当前行动'}}</text>
+            </view>
+            <button wx:if="{{entry.section === 'home'}}" class="x-link see-progress" data-section="progress" bindtap="selectSection">看进展<view class="small-arrow"></view></button>
+          </view>
+          <view class="action-line">
+            <view class="quote-mark" aria-hidden="true">“</view>
+            <view class="x-grow x-quote">{{entry.timing && entry.homeActionText.length <= 24 ? entry.timing : entry.homeActionText}}</view>
+          </view>
+          <view wx:if="{{entry.timing && entry.homeActionText.length > 24}}" class="x-note x-space">行动时机 · {{entry.timing}}</view>
+          <view wx:if="{{entry.observation}}" class="x-note x-space">观察方式 · {{entry.observation}}</view>
+        </view>
+        <view wx:else class="focus-note state-note">
+          <image class="state-illustration" mode="aspectFit" src="/art/{{entry.statusLabel === '等待中' ? 'icon-04' : entry.statusLabel === '处理中' ? 'icon-12' : 'icon-02'}}.png" aria-hidden="true"/>
+          <view class="x-grow">
+            <view class="x-strong">{{entry.phaseLabel}}</view>
+            <view class="x-body x-tight" wx:if="{{entry.statusLabel === '等待中'}}">当前问题在等待中。你可以查看已有进展。</view>
+            <view class="x-body x-tight" wx:elif="{{entry.statusLabel === '联系中断'}}">当前问题的联系已中断。你可以查看已有记录。</view>
+            <view class="x-body x-tight" wx:elif="{{entry.statusLabel === '处理中'}}">可以从进展里查看这件事的记录。</view>
+          </view>
+        </view>
+        <button class="x-primary home-action" wx:if="{{entry.kind === 'current' && entry.statusLabel !== '已结束'}}" bindtap="openCurrent">{{entry.homeActionLabel || (entry.statusLabel === '处理中' ? '查看当前问题' : '查看已有进展')}}
+          <image wx:if="{{entry.homeActionText}}" src="/art/write.png" mode="aspectFit" class="login-mark" aria-hidden="true"/>
+        </button>
+        <button class="x-primary home-action" wx:if="{{entry.kind === 'current' && entry.statusLabel === '已结束'}}" data-section="mine" bindtap="selectSection">去我的查看过往问题</button>
+        <view wx:if="{{entry.lastReport}}" class="last-checkin">
+          <view class="x-between last-heading">
+            <view class="x-title">最近一次反馈</view>
+            <view class="x-note">{{entry.lastReport.time}}</view>
+          </view>
+          <view class="x-tile x-row">
+            <image class="record-art" mode="aspectFit" aria-hidden="true" src="/art/icon-07.png"/>
+            <view class="x-grow">
+              <view wx:if="{{entry.lastReport.action}}" class="x-note">{{entry.lastReport.action}}</view>
+              <view class="x-strong">{{entry.lastReport.label}}</view>
+            </view>
+          </view>
+        </view>
       </block>
-      <button bindtap="clearMyFollowups">返回我的</button>
+
+      <block wx:elif="{{entry.kind === 'no-current'}}">
+        <view class="home-intro">
+          <view class="x-between">
+            <text class="welcome-label">{{greeting}}</text>
+            <button class="today-date" aria-label="重新查看" bindtap="refreshEntry">
+              <text wx:if="{{dateLabel}}">{{dateLabel}}</text><text wx:else>重新查看</text>
+              <view class="refresh-sign" aria-hidden="true"></view>
+            </button>
+          </view>
+          <view class="x-heading" wx:if="{{entry.canStartProblem}}">最近，有什么事<view></view>让你感到困扰？</view>
+          <view class="x-heading" wx:else>我们还没开始新的问题</view>
+        </view>
+        <view class="focus-note new-concern">
+          <view class="x-row">
+            <view class="x-grow">
+              <view class="scope-tag x-kicker" wx:if="{{entry.canStartProblem}}">当前开放</view>
+              <view class="x-title">孩子的数字使用</view>
+              <view wx:if="{{entry.canStartProblem}}" class="x-body x-tight">睡前用手机、玩游戏，或刷短视频影响了生活。</view>
+              <view wx:else class="x-body x-tight">目前没有正在推进的主要问题。</view>
+            </view>
+            <image class="phone-sprout" mode="aspectFit" src="/art/sprout-12.png" aria-hidden="true"/>
+          </view>
+          <first-problem wx:if="{{entry.canStartProblem}}" id="first-problem" bind:opencurrent="openVerifiedCurrent"></first-problem>
+          <button class="x-secondary x-space" wx:if="{{!entry.canStartProblem}}" data-section="mine" bindtap="selectSection">去我的查看过往问题</button>
+        </view>
+        <view wx:if="{{entry.canStartProblem}}" class="privacy-tip x-row">
+          <image class="x-icon" mode="aspectFit" src="/art/icon-05.png" aria-hidden="true"/>
+          <view class="x-grow">
+            <view class="x-strong">还不确定从哪儿说起？</view>
+            <view class="x-note x-tight">可以先想一想，最近一次发生了什么。</view>
+          </view>
+        </view>
+      </block>
+
+      <block wx:elif="{{entry.kind === 'detail'}}">
+        <block wx:if="{{!entry.focusUnderstanding}}">
+          <view wx:if="{{!chapter}}" class="journey-intro" style="height:calc(583rpx - {{capsuleTop + capsuleHeight}}px)">
+            <view class="x-heading">我们的进展</view>
+            <view class="home-stage">
+              <image class="inline-symbol" src="/art/leaves.png" mode="aspectFit" aria-hidden="true"/>
+              <text>当前问题 · {{entry.statusLabel}}</text>
+            </view>
+          </view>
+          <view class="progress-body" hidden="{{!!chapter}}">
+            <view class="home-prefix">
+              <image src="/art/leaves.png" class="inline-symbol" mode="aspectFit" aria-hidden="true"/>
+              <view class="x-kicker">当前阶段</view>
+            </view>
+            <view class="journey-title">{{entry.phaseLabel}}</view>
+            <view class="x-body x-tight" wx:if="{{entry.understandingLabel}}">{{entry.understandingLabel}}</view>
+            <view class="x-body x-tight" wx:if="{{entry.statusLabel === '等待中'}}">当前问题在等待中。你可以查看已有进展。</view>
+            <view class="x-body x-tight" wx:elif="{{entry.statusLabel === '联系中断'}}">当前问题的联系已中断。你可以查看已有记录。</view>
+            <view class="x-body x-tight" wx:if="{{entry.caseChanges}}">{{entry.caseChanges}}</view>
+            <view class="x-inset x-body" wx:if="{{entry.supportText}}">{{entry.supportText}}</view>
+            <view class="x-row progress-actions">
+              <button class="x-secondary x-grow" data-chapter="story" bindtap="showChapter">最初的记录</button>
+              <button class="x-primary x-grow" wx:if="{{entry.canReadAssessment}}" bindtap="readAssessment">核对当前评估</button>
+              <button class="x-primary x-grow" wx:else data-chapter="goal" bindtap="showChapter">理解与目标</button>
+            </view>
+            <view class="lane-heading">
+              <view class="x-title">{{contractVisible ? '两条并行路径' : '行动与准备'}}</view>
+              <button class="x-link chapter-link" wx:if="{{entry.canReadAssessment}}" data-chapter="goal" bindtap="showChapter">理解与目标<view class="small-arrow"></view></button>
+            </view>
+            <view class="x-row lane-pair">
+              <button class="lane x-grow" data-chapter="alliance" bindtap="showChapter">
+                <image class="lane-icon" src="/art/icon-01.png" aria-hidden="true" mode="aspectFit"/>
+                <view class="small-arrow"></view>
+                <view class="x-strong">家庭联盟</view>
+                <view class="x-note">沟通与行动</view>
+              </button>
+              <button wx:if="{{contractVisible}}" class="lane lane-blue x-grow" data-chapter="contract" bindtap="showChapter">
+                <image class="lane-icon" src="/art/icon-06.png" aria-hidden="true" mode="aspectFit"/>
+                <view class="small-arrow"></view>
+                <view class="x-strong">手机使用约定</view>
+                <view class="x-note">准备与签署</view>
+              </button>
+            </view>
+            <view class="journey-list">
+              <button class="entry-link" data-chapter="plan" bindtap="showChapter">
+                <image class="x-icon" src="/art/icon-07.png" aria-hidden="true" mode="aspectFit"/>
+                <view class="x-strong x-grow">照护计划与反馈</view>
+                <view class="small-arrow"></view>
+              </button>
+              <view wx:if="{{reviewVisible}}" class="x-line"></view>
+              <button wx:if="{{reviewVisible}}" class="entry-link" data-chapter="review" bindtap="showChapter">
+                <image class="x-icon" src="/art/icon-02.png" aria-hidden="true" mode="aspectFit"/>
+                <view class="x-strong x-grow">回顾与复盘</view>
+                <view class="small-arrow"></view>
+              </button>
+            </view>
+          </view>
+          <view hidden="{{chapter !== 'story'}}">
+            <a2001-first-answer wx:if="{{entry.kind === 'detail' && entry.canReadAssessment}}" id="a2001-first-answer"></a2001-first-answer>
+            <view class="x-note x-space" wx:if="{{entry.kind === 'detail' && !entry.canReadAssessment && !entry.canWriteInitialStatement && !entry.canCheckPriorAssessment}}">暂时无法确认可以继续的步骤。</view>
+            <prior-assessment-start wx:if="{{entry.kind === 'detail' && entry.canCheckPriorAssessment}}"
+              id="prior-assessment-start" bind:checkprogress="refreshEntry"></prior-assessment-start>
+            <initial-statement id="initial-statement"></initial-statement>
+            <view class="x-note x-tight">家长最初描述的记录可按本人回执核对。</view>
+            <initial-assessment-start wx:if="{{entry.canCheckPriorAssessment}}" id="initial-assessment-start"
+              bind:checkprogress="refreshEntry"></initial-assessment-start>
+          </view>
+        </block>
+        <view hidden="{{!entry.focusUnderstanding && chapter !== 'goal'}}">
+          <view class="x-heading x-tight">当前对问题的理解</view>
+          <view class="x-note x-tight" wx:if="{{entry.understandingLabel}}">{{entry.understandingLabel}}</view>
+          <understanding-goal id="understanding-goal"></understanding-goal>
+        </view>
+        <block wx:if="{{!entry.focusUnderstanding}}">
+          <view hidden="{{chapter !== 'contract'}}">
+            <phone-contract wx:if="{{entry.kind === 'detail'}}" id="phone-contract" bind:returntoalliance="returnToAlliance" bind:opensupervision="openContractSupervision"></phone-contract>
+            <phone-contract-preparation wx:if="{{entry.kind === 'detail'}}" id="phone-contract-preparation" bind:returntoactivecontract="returnToActiveContract"></phone-contract-preparation>
+          </view>
+          <view hidden="{{chapter !== 'alliance'}}">
+            <action-feedback wx:if="{{entry.kind === 'detail'}}" id="action-feedback" bind:alliancepanel="alliancePanelChanged"></action-feedback>
+          </view>
+          <view hidden="{{chapter !== 'plan'}}">
+            <caregiver-plan wx:if="{{entry.kind === 'detail'}}" id="caregiver-plan"></caregiver-plan>
+          </view>
+          <view hidden="{{chapter !== 'review'}}">
+            <family-review wx:if="{{entry.kind === 'detail'}}" id="family-review" can-return-to-contract="{{contractVisible}}" bind:returntoreviewsubject="returnToReviewSubject"></family-review>
+          </view>
+        </block>
+      </block>
+
+      <block wx:elif="{{entry.kind === 'safety'}}">
+        <view class="x-row safety-intro">
+          <view class="x-grow">
+            <view class="x-kicker">安全支持</view>
+            <view class="x-heading x-tight">现在先关注安全</view>
+          </view>
+          <image src="/art/shield.png" class="shield" mode="aspectFit" aria-hidden="true"/>
+        </view>
+        <view class="x-body x-space">出于安全原因，当前问题已停止推进。</view>
+        <view class="x-card x-body" wx:if="{{entry.publicReason}}">{{entry.publicReason}}</view>
+        <view class="support-block" wx:if="{{entry.supportText}}">
+          <view class="x-title">可以查看的现实支持</view>
+          <view class="x-body x-space" user-select="{{true}}">{{entry.supportText}}</view>
+        </view>
+        <view class="safety-boundary">
+          <image src="/art/info.png" class="inline-symbol" mode="aspectFit" aria-hidden="true"/>
+          <text class="x-note x-grow">小树荫提供适用信息和处理状态，不提供即时真人响应或危机救援。</text>
+        </view>
+      </block>
+
+      <block wx:elif="{{entry.kind === 'mine'}}">
+        <view wx:if="{{!minePanel}}" class="mine-title">
+          <view class="x-grow">
+            <view class="x-heading">你好，家长</view>
+            <view class="x-note x-tight">{{entry.profileConfirmed ? '本人账号' : '本人资料暂未核实'}}</view>
+          </view>
+          <image class="wave-actor" src="/art/wave.png" mode="aspectFit" aria-hidden="true"/>
+        </view>
+        <view wx:if="{{closureNotice}}" class="x-inset x-body" role="status">{{closureNotice}}</view>
+        <view hidden="{{minePanel && minePanel !== 'rights'}}">
+          <parent-data-rights id="parent-data-rights" data-panel="rights" bind:panelstate="minePanelChanged" bind:openunit="openDataRightsUnit"></parent-data-rights>
+        </view>
+        <block wx:if="{{!minePanel || minePanel === 'followups'}}">
+        <button wx:if="{{myFollowups === 'closed'}}" class="entry-link reminder" bindtap="openMyFollowups">
+          <image class="reminder-icon" src="/art/icon-10.png" mode="aspectFit" aria-hidden="true"/>
+          <view class="x-grow">
+            <view class="x-strong">回访与提醒</view>
+            <view class="x-note">查看安排和对应计划版本</view>
+          </view>
+          <view class="small-arrow"></view>
+        </button>
+        <view wx:else class="x-space">
+          <view wx:if="{{myFollowups !== 'ready'}}" class="x-heading">我的回访安排</view>
+          <view wx:if="{{myFollowups === 'loading'}}" class="x-inset x-note">正在核对当前问题和回访安排。</view>
+          <view wx:elif="{{myFollowups === 'unavailable'}}" class="x-inset x-body">暂时无法取得当前问题的回访安排。仍可从进展查看当前问题。</view>
+          <block wx:else>
+            <plan-followups id="my-followups" bind:opendueplan="openMyFollowupPlan"></plan-followups>
+            <button class="x-primary x-space" wx:if="{{myFollowupPlanAvailable}}" bindtap="openMyFollowupPlan">查看这版照护计划</button>
+          </block>
+          <button class="x-link x-tight" bindtap="clearMyFollowups">返回我的</button>
+        </view>
+        </block>
+        <view wx:if="{{entry.canCreateChildProfile}}" hidden="{{minePanel && minePanel !== 'child'}}">
+          <view wx:if="{{!minePanel}}" class="mine-label x-kicker">家庭资料</view>
+          <child-profile id="child-profile" data-panel="child" bind:panelstate="minePanelChanged" bind:childprofilecreated="childProfileCreated" bind:childprofilecleared="childProfileCleared"></child-profile>
+          <parent-invite wx:if="{{entry.canInviteNewChild}}" id="parent-invite"></parent-invite>
+          <binding-confirmation wx:if="{{entry.canConfirmNewChildBinding}}" id="binding-confirmation"></binding-confirmation>
+        </view>
+        <view hidden="{{minePanel && minePanel !== 'consent'}}">
+          <guardian-consent id="guardian-consent" data-panel="consent" bind:panelstate="minePanelChanged"></guardian-consent>
+        </view>
+        <view hidden="{{minePanel && minePanel !== 'history'}}" data-panel="history" bind:panelstate="minePanelChanged">
+          <case-history id="case-history" bind:returncurrent="returnCurrentProblem"></case-history>
+          <button wx:if="{{minePanel === 'history'}}" class="x-link back-to-menu" bindtap="closeMinePanel">返回</button>
+        </view>
+      </block>
+
+      <block wx:elif="{{entry.kind === 'assessment-recovery'}}">
+        <template is="assessment-recovery" data="{{...entry}}"/>
+      </block>
+      <block wx:elif="{{entry.kind === 'assessment'}}">
+        <view wx:if="{{entry.body}}" class="x-body x-tight">{{entry.body}}</view>
+        <view wx:elif="{{entry.stopMessage}}" class="x-card x-body">{{entry.stopMessage}}</view>
+        <view wx:elif="{{!entry.hasPrompt}}" class="x-card x-body">当前没有可展示的评估内容。</view>
+        <button class="x-primary x-space" wx:if="{{entry.canOpenUnderstanding}}" bindtap="openAssessmentUnderstanding">核对当前问题理解</button>
+        <assessment-response wx:if="{{entry.hasPrompt}}" id="assessment-response"
+          bind:continueassessment="continueAssessment" bind:assessmenthome="assessmentHome"></assessment-response>
+      </block>
+
+      <block wx:elif="{{entry.kind === 'loading'}}">
+        <view class="checking">
+          <image class="x-actor" src="/art/pair-06.png" mode="aspectFit" aria-hidden="true"/>
+          <view class="x-body x-space" role="status">正在确认服务状态…</view>
+        </view>
+      </block>
+      <block wx:else>
+        <family-establishment wx:if="{{entry.canEstablishFamily}}" id="family-establishment" bind:familyconfirmed="familyConfirmed"></family-establishment>
+        <view wx:else class="welcome-copy">
+          <block wx:if="{{entry.kind === 'unavailable' || entry.kind === 'unconfigured' || wechatEntry !== 'idle'}}">
+            <view class="x-heading">从家里发生的<view></view>一件小事说起</view>
+            <view class="x-body x-space">孩子放不下手机，怎么聊才好？<view></view>我们一起想想办法。</view>
+          </block>
+          <view wx:else class="x-heading">这次还没核实清楚</view>
+        </view>
+        <block wx:if="{{entry.kind === 'unavailable'}}">
+          <view class="scope-card" wx:if="{{entry.serviceScope}}">
+            <view class="x-grow">
+              <view class="x-kicker">当前服务范围</view>
+              <view class="x-strong x-tight">{{entry.serviceScope}}</view>
+            </view>
+            <image class="service-icon" src="/art/device.png" mode="aspectFit" aria-hidden="true"/>
+          </view>
+          <view class="service-notice" wx:if="{{entry.aiDisclosure}}">
+            <view class="x-strong">小树荫如何帮助你</view>
+            <view class="x-body x-tight">{{entry.aiDisclosure}}</view>
+          </view>
+          <view class="x-note service-status">服务开放状态尚未确认。</view>
+          <view wx:if="{{entry.canEstablishFamily}}" class="x-note x-tight">本次会话可办理建立家庭。其他服务仍以实际开放及授权为准。</view>
+          <view wx:elif="{{wechatEntry === 'idle' && !mayLogOut}}" class="x-note x-tight">开始使用所需的授权范围尚未批准。</view>
+        </block>
+        <view wx:elif="{{entry.kind === 'unconfigured'}}" class="scope-card">
+          <view class="x-grow">
+            <view class="x-strong">暂时无法进入服务</view>
+            <view class="x-body x-tight">当前小程序尚未连接服务，请稍后再试。</view>
+          </view>
+          <image class="service-icon" src="/art/device.png" mode="aspectFit" aria-hidden="true"/>
+        </view>
+        <view wx:else class="x-card x-body">暂时无法确认当前状态，请重新查看。</view>
+      </block>
+
+      <view hidden="{{!!chapter}}">
+        <family-referrals wx:if="{{(entry.kind === 'detail' && !entry.focusUnderstanding) || (entry.kind === 'safety' && entry.canReadReferral)}}" id="family-referrals"></family-referrals>
+        <case-closure wx:if="{{entry.canCloseCase}}" id="case-closure"
+          bind:viewclosed="viewClosedRecord" bind:returnprogress="returnCurrentProblem"></case-closure>
+      </view>
+      <own-request-receipts wx:if="{{entry.canReadOwnReceipts}}" id="own-request-receipts"
+        bind:receiptready="configureOwnReceipts"></own-request-receipts>
+      <view class="page-tools" wx:if="{{entry.kind === 'detail' && !entry.focusUnderstanding && !chapter}}">
+        <button class="x-link" bindtap="goBack">返回</button>
+      </view>
+      <button class="x-link back-to-menu" wx:if="{{chapter && !(chapter === 'alliance' && allianceTitle)}}" data-chapter="" bindtap="showChapter">返回全部进展</button>
     </block>
-    <block wx:if="{{entry.canCreateChildProfile}}">
-      <view class="family-copy">家庭资料</view>
-      <child-profile id="child-profile" bind:childprofilecreated="childProfileCreated" bind:childprofilecleared="childProfileCleared"></child-profile>
-      <parent-invite wx:if="{{entry.canInviteNewChild}}" id="parent-invite"></parent-invite>
-      <binding-confirmation wx:if="{{entry.canConfirmNewChildBinding}}" id="binding-confirmation"></binding-confirmation>
-    </block>
-    <guardian-consent id="guardian-consent"></guardian-consent>
-    <case-history id="case-history" bind:returncurrent="returnCurrentProblem"></case-history>
-  </block>
-  <block wx:elif="{{entry.kind === 'assessment-recovery'}}">
-    <template is="assessment-recovery" data="{{...entry}}"/>
-  </block>
-  <block wx:elif="{{entry.kind === 'assessment'}}">
-    <view class="family-copy">当前评估</view>
-    <view class="family-copy" wx:if="{{entry.body}}">{{entry.body}}</view>
-    <view class="family-copy" wx:elif="{{entry.stopMessage}}">{{entry.stopMessage}}</view>
-    <view class="family-copy" wx:elif="{{!entry.hasPrompt}}">当前没有可展示的评估内容。</view>
-    <button wx:if="{{entry.canOpenUnderstanding}}" bindtap="openAssessmentUnderstanding">核对当前问题理解</button>
-    <assessment-response wx:if="{{entry.hasPrompt}}" id="assessment-response"
-      bind:continueassessment="continueAssessment" bind:assessmenthome="assessmentHome"></assessment-response>
-  </block>
-  <block wx:elif="{{entry.kind === 'no-current'}}">
-    <view class="family-copy">目前没有正在推进的主要问题。</view>
-    <button wx:if="{{!entry.canStartProblem}}" data-section="mine" bindtap="selectSection">去我的查看过往问题</button>
-  </block>
-  <view class="family-copy" wx:elif="{{entry.kind === 'loading'}}">正在确认服务状态…</view>
-  <view class="family-copy" wx:elif="{{entry.kind === 'unconfigured'}}">当前小程序尚未连接服务，请稍后再试。</view>
-  <view class="family-copy" wx:else>暂时无法确认当前状态，请重新查看。</view>
-  <family-referrals wx:if="{{(entry.kind === 'detail' && !entry.focusUnderstanding) || (entry.kind === 'safety' && entry.canReadReferral)}}" id="family-referrals"></family-referrals>
-  <case-closure wx:if="{{entry.canCloseCase}}" id="case-closure"
-    bind:viewclosed="viewClosedRecord" bind:returnprogress="returnCurrentProblem"></case-closure>
-  <button wx:if="{{entry.kind === 'detail' || entry.kind === 'assessment' || entry.kind === 'assessment-recovery'}}" bindtap="goBack">返回</button>
-  <button wx:elif="{{entry.kind !== 'loading'}}" bindtap="refreshEntry">重新查看</button>
-  </block>
+    <button class="x-primary login {{wechatEntry === 'checking' ? 'x-disabled' : ''}}" wx:if="{{wechatEntry !== 'idle'}}" disabled="{{wechatEntry === 'checking'}}" bindtap="beginWechatSignIn">
+      <image class="login-mark" src="/art/wechat.png" mode="aspectFit" aria-hidden="true"/>
+      {{wechatRetry ? '重新核对本人及家庭' : '用微信核对本人并进入'}}
+    </button>
+    <view class="page-tools" wx:if="{{childEntryVisible || !entry.section || (entry.kind === 'mine' && !minePanel) || entry.kind === 'safety' || entry.kind === 'unknown'}}">
+      <button class="{{wechatEntry === 'idle' && !entry.section && !mayLogOut ? 'x-primary' : 'x-link'}}" wx:if="{{!childEntryVisible && entry.kind !== 'loading' && entry.kind !== 'detail' && entry.kind !== 'assessment' && entry.kind !== 'assessment-recovery'}}" bindtap="refreshEntry">重新查看</button>
+      <button class="x-link sign-out" wx:if="{{mayLogOut}}" bindtap="logOut">
+        <image src="/art/exit.png" class="inline-symbol" aria-hidden="true" mode="aspectFit"/>退出当前账号
+      </button>
+    </view>
+  </view>
+  <view wx:if="{{entry.section && !childEntryVisible && !chapter && !minePanel && !entry.focusUnderstanding && entry.kind !== 'assessment' && entry.kind !== 'assessment-recovery'}}" class="family-nav">
+    <button class="nav-cell {{entry.section === 'home' ? 'nav-current' : ''}}" aria-label="首页" data-section="home" bindtap="selectSection" disabled="{{entry.section === 'home'}}">
+      <view class="nav-content"><image class="tab-art" mode="aspectFit" src="/art/{{entry.section === 'home' ? 'home-on' : 'home'}}.png" aria-hidden="true"/><text class="nav-label">今天</text></view>
+    </button>
+    <button class="nav-cell {{entry.section === 'progress' ? 'nav-current' : ''}}" data-section="progress" bindtap="selectSection" disabled="{{entry.section === 'progress'}}">
+      <view class="nav-content"><image class="tab-art" mode="aspectFit" src="/art/{{entry.section === 'progress' ? 'progress-on' : 'progress'}}.png" aria-hidden="true"/><text class="nav-label">进展</text></view>
+    </button>
+    <button class="nav-cell {{entry.section === 'mine' ? 'nav-current' : ''}}" data-section="mine" bindtap="selectSection" disabled="{{entry.section === 'mine'}}">
+      <view class="nav-content"><image class="tab-art" mode="aspectFit" src="/art/{{entry.section === 'mine' ? 'mine-on' : 'mine'}}.png" aria-hidden="true"/><text class="nav-label">我的</text></view>
+    </button>
+  </view>
 </view>

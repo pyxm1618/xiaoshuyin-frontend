@@ -1,0 +1,15 @@
+@import "../../ui/theme.wxss";
+.paper {
+  padding: 32rpx 34rpx 48rpx;
+  border-radius: 42rpx;
+  background: #fff;
+  box-shadow: 0 8rpx 28rpx rgba(27, 70, 59, .04);
+}
+.statement-input {
+  width: 100%;
+  margin-top: 24rpx;
+  height: 340rpx;
+  font-size: 34rpx;
+  line-height: 68rpx;
+  background: repeating-linear-gradient(transparent, transparent 66rpx, #dcece5 66rpx, #dcece5 68rpx);
+}

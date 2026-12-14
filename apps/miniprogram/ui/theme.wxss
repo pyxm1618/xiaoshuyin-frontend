@@ -1,0 +1,147 @@
+/* Each native component imports this sheet in its own style scope. */
+.x-scope {
+  color: #183833;
+  font-size: 30rpx;
+  line-height: 1.62;
+  word-break: break-word;
+  overflow-wrap: anywhere;
+  box-sizing: border-box;
+}
+
+.x-heading, .x-title, .x-kicker, .x-body, .x-strong, .x-note, .x-quote, .x-error {
+  display: block;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+.x-heading {
+  color: #152f2c;
+  font-size: 48rpx;
+  line-height: 1.35;
+  letter-spacing: -0.7rpx;
+  font-weight: 600;
+}
+.x-title { color: #182f2c; font-size: 35rpx; font-weight: 600; line-height: 1.45; }
+.x-kicker { color: #346459; font-size: 26rpx; font-weight: 500; line-height: 1.55; }
+.x-body { color: #324f49; font-size: 30rpx; line-height: 1.65; }
+.x-strong { color: #1e3935; font-size: 31rpx; font-weight: 600; line-height: 1.54; }
+.x-note { color: #556c66; font-size: 26rpx; line-height: 1.58; }
+.x-quote { color: #183c35; font-size: 34rpx; font-weight: 500; line-height: 1.65; }
+.x-error { color: #914930; font-size: 27rpx; line-height: 1.58; }
+.x-line { height: 1px; background: #e3ede9; }
+
+.x-section { margin-top: 44rpx; }
+.x-card, .x-tile, .x-inset {
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+.x-card, .x-tile {
+  background: #fff;
+  box-shadow: 0 8rpx 34rpx rgba(22, 56, 46, 0.025), 0 2rpx 6rpx rgba(24, 61, 47, 0.015);
+}
+.x-card { margin-top: 24rpx; border-radius: 40rpx; padding: 34rpx; }
+.x-tile { margin-top: 20rpx; border-radius: 32rpx; padding: 28rpx; }
+.x-inset { margin-top: 20rpx; border-radius: 26rpx; padding: 26rpx; background: #e6f5ef; }
+.x-row, .x-between, .x-stack, .x-wrap { display: flex; min-width: 0; }
+.x-row, .x-between { gap: 18rpx; align-items: center; }
+.x-between { justify-content: space-between; }
+.x-stack { flex-direction: column; gap: 20rpx; }
+.x-wrap { flex-wrap: wrap; gap: 16rpx; align-items: center; }
+.x-space { margin-top: 24rpx; }
+.x-tight { margin-top: 12rpx; }
+.x-badge {
+  display: inline-flex;
+  align-items: center;
+  box-sizing: border-box;
+  max-width: 100%;
+  min-height: 50rpx;
+  border-radius: 26rpx;
+  padding: 6rpx 20rpx;
+  color: #24614f;
+  background: #e0f4ec;
+  font-size: 25rpx;
+  line-height: 1.5;
+  font-weight: 500;
+}
+
+.x-primary, .x-secondary, .x-link, .x-danger, .x-option {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12rpx;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+  min-height: 96rpx;
+  height: auto;
+  margin-left: 0;
+  margin-right: 0;
+  padding: 21rpx 30rpx;
+  border-radius: 48rpx;
+  color: #fff;
+  background: #0b7756;
+  font-size: 31rpx;
+  line-height: 1.48;
+  text-align: center;
+  font-weight: 600;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+.x-primary::after, .x-secondary::after, .x-link::after, .x-danger::after, .x-option::after { border: 0; }
+.x-secondary { background: #e3f3ec; color: #10694f; }
+.x-danger { color: #91422e; background: #faeee8; }
+.x-link {
+  width: auto;
+  min-height: 80rpx;
+  padding: 14rpx 12rpx;
+  background: transparent;
+  color: #096a50;
+  font-size: 28rpx;
+  font-weight: 500;
+}
+.x-option {
+  justify-content: flex-start;
+  background: #fff;
+  border-radius: 30rpx;
+  border: 2rpx solid #e3ede9;
+  color: #203a35;
+  font-size: 30rpx;
+  font-weight: 500;
+  text-align: left;
+}
+.x-selected { color: #08694f; background: #e0f6eb; border-color: #16845f; }
+.x-grow { flex: 1; min-width: 0; }
+.x-primary.x-disabled, .x-secondary.x-disabled, .x-danger.x-disabled, .x-option.x-disabled {
+  color: #637974;
+  background: #e2ebe8;
+  border-color: transparent;
+}
+.x-link.x-disabled { color: #6e817c; background: transparent; }
+.x-primary.button-hover, .x-secondary.button-hover, .x-link.button-hover,
+.x-option.button-hover, .x-danger.button-hover, .x-pressed { opacity: 0.75; }
+
+.x-field, .x-area {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+  padding: 23rpx;
+  min-height: 100rpx;
+  border-radius: 26rpx;
+  border: 2rpx solid #d2e2dc;
+  background: #fff;
+  color: #193834;
+  font-size: 30rpx;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.x-area { height: 240rpx; padding: 26rpx; }
+.x-field.x-disabled, .x-area.x-disabled { background: #f2f6f5; color: #576f69; }
+.x-icon, .x-actor { display: block; flex-shrink: 0; }
+.x-icon { width: 68rpx; height: 68rpx; }
+.x-actor { width: 202rpx; height: 164rpx; }

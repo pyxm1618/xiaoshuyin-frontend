@@ -1,0 +1,113 @@
+@import "../../ui/theme.wxss";
+
+.pressed, .answer:active { opacity: 0.72; }
+.reading { display: block; line-height: 1.88; }
+.assessment {
+  margin: -32rpx -36rpx 0;
+  padding: 26rpx 36rpx 36rpx;
+  background: linear-gradient(180deg, transparent, #d9efff 15%, #e8f6fc 34%, #e5f6ef 62%, #fff 80%);
+}
+.assessment .preparation-title { font-size: 32rpx; }
+.assessment .reading {
+  margin-top: 10rpx;
+  background: transparent;
+  box-shadow: none;
+  padding: 0;
+  color: #395c57;
+  font-size: 27rpx;
+  line-height: 1.55;
+}
+.assessment-head { align-items: center; margin: 8rpx 0; }
+.review-open { font-size: 26rpx; min-height: 72rpx; padding-right: 0; }
+.list-icon { width: 21rpx; height: 3rpx; background: #23745f; box-shadow: 0 -8rpx #23745f, 0 8rpx #23745f; }
+.question-tabs { gap: 12rpx; }
+.tab {
+  flex: 1;
+  min-height: 70rpx;
+  padding: 8rpx 2rpx;
+  gap: 6rpx;
+  background: rgba(255,255,255,0.65);
+  color: #466965;
+  font-size: 27rpx;
+  font-weight: 500;
+}
+.tab.answered { color: #087558; background: #e8fbf3; }
+.tab.current { color: white; background: #087558; }
+.illustration { display: block; width: 436rpx; height: 252rpx; margin: 32rpx auto 8rpx; }
+.prompt { text-align: center; font-size: 40rpx; line-height: 1.4; }
+.answer-panel {
+  background: #fff;
+  margin: 42rpx -36rpx 0;
+  padding: 30rpx 36rpx 0;
+  text-align: center;
+  border-radius: 58rpx 58rpx 0 0;
+}
+.answer-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18rpx; margin-top: 22rpx; }
+.answer {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  position: relative;
+  min-height: 124rpx;
+  font-weight: 600;
+  font-size: 33rpx;
+  color: #20584a;
+  border-radius: 40rpx;
+  background: #f0f7f4;
+  border: 2rpx solid #dfebe6;
+}
+.answer.x-selected { border-color: #07674e; background: #087558; color: #fff; }
+.tick { position: absolute; right: 18rpx; font-size: 27rpx; }
+@media (max-width: 340px) {
+  .tick { right: 12rpx; }
+  .answer { font-size: 31rpx; }
+}
+.native { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; }
+.navigation { margin: 10rpx 0; }
+.validation { margin-bottom: 14rpx; text-align: center; }
+.review-mask { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 100; background: rgba(16,47,46,0.42); }
+.review-sheet {
+  position: fixed;
+  z-index: 101;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 18rpx 40rpx calc(26rpx + env(safe-area-inset-bottom));
+  border-radius: 58rpx 58rpx 0 0;
+  background: #fff;
+}
+.handle { width: 70rpx; height: 9rpx; border-radius: 5rpx; margin: 0 auto; background: #d1e1db; }
+.review-head { margin: 24rpx 0 12rpx; align-items: center; }
+.review-head .x-title { font-size: 39rpx; }
+.review-close { width: 70rpx; min-height: 70rpx; padding: 0; font-size: 40rpx; background: #edf5f2; color: #53746b; }
+.review-list { height: 52vh; max-height: 766rpx; }
+.review-row {
+  padding: 20rpx 6rpx 20rpx 0;
+  min-height: 108rpx;
+  text-align: left;
+  border-bottom: 1px solid #e2eee9;
+  border-radius: 0;
+  color: #162f2b;
+  gap: 16rpx;
+  font-size: 27rpx;
+  line-height: 1.55;
+}
+.review-row:last-child { border-bottom: 0; }
+.number, .reply { text-align: center; color: #086c52; background: #e6f6ef; font-size: 25rpx; }
+.number { width: 48rpx; line-height: 48rpx; border-radius: 50%; }
+.reply { width: 118rpx; padding: 10rpx 0; border-radius: 20rpx; }
+.reply.empty { color: #566c67; background: #f3f6f5; }
+.arrow { width: 11rpx; height: 11rpx; border-top: 3rpx solid #8ba59e; border-right: 3rpx solid #8ba59e; transform: rotate(45deg); }
+.review-actions { margin-top: 18rpx; }
+.review-continue { width: 208rpx; }
+.review-continue, .review-save { padding: 20rpx 10rpx; font-size: 29rpx; }
+@media (max-height: 700px) {
+  .illustration { height: 170rpx; margin-top: 10rpx; }
+  .prompt { font-size: 36rpx; }
+  .answer-panel { margin-top: 22rpx; padding-top: 20rpx; }
+  .answer-grid { margin-top: 12rpx; }
+  .answer { min-height: 102rpx; }
+  .review-list { height: 44vh; }
+}

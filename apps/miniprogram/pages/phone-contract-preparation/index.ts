@@ -23,7 +23,7 @@ type ToolReturn = {
   toolChoice: string; toolText: string; toolExtra: string;
 };
 type Binding = { supervisionContract?: ContractReviewTarget; toolReturn?: ToolReturn; transport: Transport; context: PhoneContractContext; locator: CaseLocator; owner?: RequestOwner; roleplay?: ReturnType<typeof createRoleplay> };
-const emptyQuiz = { answers: [] as (boolean | null)[], quizStatus: '' };
+const emptyQuiz = { quizFocus: 0, answers: [] as (boolean | null)[], quizStatus: '' };
 const emptyRoleplay = { practice: { kind: 'unavailable' } as RoleplayState, practiceInput: '' };
 const emptyTools = { toolView: { kind: 'unavailable' } as ToolView, toolChoice: '', toolText: '',
   toolExtra: '', fromActiveContract: false, toolStatus: '', canAcknowledge: false, hasToolReturn: false };
@@ -236,6 +236,15 @@ Component({
       }
     },
 
+    focusQuizQuestion(event: WechatMiniprogram.BaseEvent): void {
+      const { view } = this.data;
+      const focus = event.currentTarget.dataset.focus;
+      if (view.kind !== 'understanding' || typeof focus !== 'number' || !Number.isInteger(focus)
+        || focus < -1 || focus >= view.questions.length) return;
+      // -1 keeps every question visible for review without touching the answers.
+      this.setData({ quizFocus: focus });
+    },
+
     chooseAnswer(event: WechatMiniprogram.BaseEvent): void {
       const { question, option } = event.currentTarget.dataset;
       const { view, answers, quizStatus } = this.data;
@@ -266,7 +275,7 @@ Component({
         || JSON.stringify(current.quiz) !== JSON.stringify(selected)
         || JSON.stringify(current.questions) !== JSON.stringify(view.questions)
         || JSON.stringify(current.options) !== JSON.stringify(view.options)) {
-        this.setData({ view: current, answers: [null, null, null, null, null], quizStatus: 'changed' });
+        this.setData({ view: current, quizFocus: 0, answers: [null, null, null, null, null], quizStatus: 'changed' });
         return;
       }
       const key = await createKey();
@@ -282,7 +291,7 @@ Component({
       const advanced = next.kind === 'understanding' && next.quiz?.targetPersonId === selected.targetPersonId
         && next.quiz.contentVersion === selected.contentVersion && next.quiz.nodeRevision > selected.nodeRevision
         && (next.completed || next.quiz.feedback.length > 0);
-      this.setData({ view: next, answers: [null, null, null, null, null],
+      this.setData({ view: next, quizFocus: -1, answers: [null, null, null, null, null],
         quizStatus: receipt === 'received' && !advanced ? 'unconfirmed' : receipt });
     },
 

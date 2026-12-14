@@ -1,3 +1,50 @@
-.goal-value {
-  white-space: pre-wrap;
+@import "../../ui/theme.wxss";
+
+.entry-intro {
+  margin: 40rpx 0 32rpx;
+  padding: 48rpx 44rpx;
+  border-radius: 40rpx;
+  background: linear-gradient(155deg, #fafffd, #dff4ec);
+  text-align: center;
 }
+.entry-art {
+  display: block;
+  width: 416rpx;
+  height: 240rpx;
+  margin: 0 auto 32rpx;
+}
+.entry-intro .x-body { color: #435f57; }
+.journey-entry { gap: 18rpx; }
+.entry-arrow {
+  width: 13rpx;
+  height: 13rpx;
+  border: solid #fff;
+  border-width: 3rpx 3rpx 0 0;
+  transform: rotate(45deg);
+}
+
+.goal-line {
+  background: #fff;
+  padding: 24rpx 32rpx;
+  border-radius: 30rpx;
+  margin-top: 18rpx;
+}
+.goal-line + .goal-line { margin-top: 0; border-radius: 0; }
+.goal-line + .goal-line { border-top: 1px solid #e3ede9; }
+.goal-line.goal-focus + .goal-line { border-radius: 32rpx 32rpx 0 0; border-top: 0; }
+.goal-line.goal-focus { margin: 18rpx 0; border-radius: 32rpx; border-top: 0; }
+.goal-line.goal-end { border-radius: 0 0 32rpx 32rpx; }
+.goal-value {
+  display: block;
+  margin-top: 10rpx;
+  white-space: pre-wrap;
+  color: #314e47;
+}
+.draft-line { margin-top: 32rpx; }
+.goal-focus { background: #dff4ec; padding: 30rpx 32rpx; border-radius: 32rpx; }
+.goal-focus .goal-value { color: #193732; font-size: 36rpx; font-weight: 600; }
+.draft-area { height: 204rpx; }
+.baseline-area { height: 344rpx; }
+.draft-exit { justify-content: space-between; margin-top: 14rpx; }
+.discard, .request-delete { color: #904a34; }
+.defer { width: auto; flex-shrink: 0; }

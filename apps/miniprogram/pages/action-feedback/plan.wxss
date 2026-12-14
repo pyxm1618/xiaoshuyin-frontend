@@ -1,28 +1,59 @@
-.caregiver-plan {
-  margin: 32rpx 0;
-  line-height: 1.6;
+@import "../../ui/theme.wxss";
+
+.pressed { opacity: 0.72; }
+
+.entry-intro {
+  margin: 40rpx 0 32rpx;
+  padding: 48rpx 44rpx;
+  border-radius: 40rpx;
+  background: linear-gradient(155deg, #fafffd, #dff4ec);
+  text-align: center;
+}
+.entry-art {
+  display: block;
+  width: 300rpx;
+  height: 240rpx;
+  margin: 0 auto 32rpx;
+}
+.entry-intro .x-body { color: #435f57; }
+.entry { gap: 18rpx; }
+.next {
+  width: 13rpx;
+  height: 13rpx;
+  border: solid #fff;
+  border-width: 3rpx 3rpx 0 0;
+  transform: rotate(45deg);
 }
 
-.plan-heading {
-  font-weight: 600;
-  margin-top: 16rpx;
+.date-field {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  color: #0B7756;
+}
+.date-field::after {
+  content: "";
+  width: 14rpx;
+  height: 14rpx;
+  margin: 0 6rpx 8rpx 16rpx;
+  border-right: 3rpx solid #0B7756;
+  border-bottom: 3rpx solid #0B7756;
+  transform: rotate(45deg);
+  flex-shrink: 0;
 }
 
-.plan-item {
-  margin: 16rpx 0;
-  white-space: pre-line;
-}
+.split { justify-content: space-evenly; }
 
-.caregiver-plan textarea,
-.caregiver-plan picker {
-  box-sizing: border-box;
-  width: 100%;
-  border: 1rpx solid #aaa;
-  border-radius: 8rpx;
-  padding: 12rpx;
-  margin-bottom: 12rpx;
-}
+.accent-line { border-left: 5rpx solid #9CDAC3; padding-left: 20rpx; white-space: pre-line; }
 
-.caregiver-plan textarea {
-  height: 110rpx;
+.caregiver-plan { margin: 32rpx 0; }
+.plan-heading { font-weight: 600; }
+.plan-item { white-space: pre-line; }
+.plan-art { width: 132rpx; height: 100rpx; }
+.picked { background: #0B7756; color: white; }
+.active-choice {
+  background: #EDFBF4;
+  box-shadow: inset 0 0 0 3rpx #0B7756;
 }
+.discard { color: #91533D; }
+.x-area { height: 194rpx; }

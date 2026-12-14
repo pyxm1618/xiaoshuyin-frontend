@@ -1,0 +1,35 @@
+@import "../../ui/theme.wxss";
+
+.reading-head { font-size: 44rpx; margin-top: 8rpx; }
+.reading-copy { white-space: pre-wrap; }
+.reading-field + .reading-field {
+  margin-top: 28rpx;
+  padding-top: 28rpx;
+  border-top: 1px solid #e0ebe7;
+}
+.reading-source {
+  margin: 26rpx 6rpx 0;
+  border-left: 6rpx solid #a6cebf;
+  padding-left: 22rpx;
+}
+.correction-list { padding: 4rpx 28rpx; }
+.correction-item {
+  padding: 24rpx 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  gap: 26rpx;
+}
+.correction-item + .correction-item { border-top: 1px solid #e0ebe7; }
+.edit-arrow {
+  width: 14rpx;
+  height: 14rpx;
+  border: solid #548675;
+  border-width: 3rpx 3rpx 0 0;
+  transform: rotate(45deg);
+  margin-right: 8rpx;
+}
+.dispute { background: #fff; border: 2rpx solid #bbd6cb; }
+.response-area { height: 376rpx; }
+.short-action { width: auto; flex-shrink: 0; padding: 20rpx 28rpx; }
+.decision .x-primary, .decision .x-secondary { margin-top: 32rpx; }

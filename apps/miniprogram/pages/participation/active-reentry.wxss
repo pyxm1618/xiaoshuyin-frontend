@@ -1,0 +1,32 @@
+@import "./index.wxss";
+
+.reentry .x-heading { font-size: 44rpx; text-align: center; }
+.reentry-status {
+  color: #415e59;
+  text-align: center;
+  margin: 16rpx 12rpx 0;
+}
+.reentry .status-art { margin-top: 12vh; }
+.reentry .status-art + .x-heading { font-size: 40rpx; }
+.reentry .status-art ~ .x-link {
+  margin-top: 68rpx;
+  background: #dff3eb;
+  min-height: 100rpx;
+}
+.reentry.sheet-mask .x-heading {
+  margin: 28rpx auto 40rpx;
+  font-size: 34rpx;
+}
+.reentry .decision-sheet {
+  padding-bottom: calc(52rpx + env(safe-area-inset-bottom));
+}
+.reentry.private-space {
+  padding: 30rpx 26rpx;
+  border-radius: 40rpx;
+}
+.private-space .x-heading {
+  text-align: left;
+  font-size: 28rpx;
+  margin-bottom: 20rpx;
+  color: #535182;
+}

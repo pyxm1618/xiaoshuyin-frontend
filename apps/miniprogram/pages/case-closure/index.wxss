@@ -1,0 +1,49 @@
+@import "../../ui/theme.wxss";
+
+.closure-entry { color: #734a3b; }
+.effects { padding: 30rpx; background: #f2f7f5; border-radius: 36rpx; }
+.consequence { border-top: 2rpx solid #dce9e4; margin-top: 26rpx; padding-top: 26rpx; }
+
+.sheet-layer {
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  z-index: 50;
+  display: flex;
+  align-items: flex-end;
+}
+.sheet-shade {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  touch-action: none;
+  background: rgba(20, 49, 45, 0.42);
+}
+.sheet-body {
+  position: relative;
+  box-sizing: border-box;
+  width: 100%;
+  max-height: 90vh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: #fff;
+  border-radius: 58rpx 58rpx 0 0;
+  padding: 20rpx 42rpx 36rpx;
+  padding-bottom: calc(36rpx + env(safe-area-inset-bottom));
+}
+.sheet-body::before {
+  content: "";
+  display: block;
+  margin: 0 auto 38rpx;
+  width: 68rpx;
+  height: 9rpx;
+  border-radius: 8rpx;
+  background: #d2dfdb;
+}
+.sheet-body .x-title { font-size: 40rpx; }
+.sheet-body .x-link { width: 100%; color: #39564e; }
+.sheet-body .x-danger { background: #aa402f; color: #fff; margin-top: 38rpx; }

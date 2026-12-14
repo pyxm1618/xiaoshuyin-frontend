@@ -364,3 +364,216 @@ it('distinguishes matching current selections from an acknowledged save in the n
     vi.unstubAllGlobals();
   }
 });
+
+it('retains the target catalog and same-session self assessment on return, but clears all panels when the scope changes', async ({ onTestFinished }) => {
+  vi.resetModules();
+  onTestFinished(() => {
+    vi.unstubAllGlobals();
+    vi.resetModules();
+  });
+  let component;
+  vi.stubGlobal('Component', definition => { component = definition; });
+  await import('../../apps/miniprogram/pages/action-feedback/index');
+  const panel = () => ({ data: { view: { kind: 'hidden' } }, configure: vi.fn(), clear: vi.fn() });
+  const selection = { ...panel(), openSelection: vi.fn() };
+  const preparation = { ...panel(), openPreparation: vi.fn() };
+  const target = { ...panel(), openTarget: vi.fn() };
+  const children = { '#alliance-selection': selection, '#alliance-preparation': preparation, '#alliance-target': target };
+  const group = {
+    ...component.methods,
+    data: structuredClone(component.data),
+    selectComponent: id => children[id],
+    setData(patch, ready) { Object.assign(this.data, patch); ready?.(); },
+  };
+  group.configure({}, {}, { caseId: 'one', version: 1 });
+  group.openSelection();
+  expect(selection.openSelection).toHaveBeenCalledOnce();
+  selection.data.view = { kind: 'catalog' };
+  selection.data.selected = ['SLEEP'];
+  group.returnToAlliance();
+  group.openSelection();
+  expect(group.data.view.panel).toBe('selection');
+  expect(selection.openSelection).toHaveBeenCalledOnce();
+  expect(selection.data.selected).toEqual(['SLEEP']);
+  const step = node => ({ currentTarget: { dataset: { node } } });
+  group.openPreparation(step('A3000'));
+  preparation.data = { view: { kind: 'step', node: 'A3000' }, assessing: true, questionIndex: 2 };
+  group.returnToAlliance();
+  group.openPreparation(step('A3000'));
+  expect(preparation.openPreparation).toHaveBeenCalledOnce();
+  expect(preparation.data.questionIndex).toBe(2);
+  group.openPreparation(step('A3001'));
+  expect(preparation.openPreparation).toHaveBeenLastCalledWith(step('A3001'));
+  group.showPanel('actions');
+  group.openTarget({ currentTarget: { dataset: { code: 'SLEEP', stage: 'feasibility' } } });
+  expect(target.openTarget).toHaveBeenCalledWith('SLEEP', 'feasibility', undefined);
+  expect(group.data.view.panel).toBe('target');
+  group.returnToAlliance();
+  expect(group.data.view.panel).toBe('actions');
+  group.returnToAlliance();
+  expect(group.data.view.panel).toBe('menu');
+  Object.values(children).forEach(child => child.clear.mockClear());
+  group.clear();
+  expect(group.data.view.kind).toBe('hidden');
+  for (const child of Object.values(children)) expect(child.clear).toHaveBeenCalledOnce();
+});
+
+it('reviews self-assessment answers without submitting, and clears the overlay with the session', async ({ onTestFinished }) => {
+  vi.resetModules();
+  onTestFinished(() => {
+    vi.unstubAllGlobals();
+    vi.resetModules();
+  });
+  let component;
+  vi.stubGlobal('Component', definition => { component = definition; });
+  await import('../../apps/miniprogram/pages/action-feedback/preparation');
+  const panel = {
+    ...component.methods,
+    data: structuredClone(component.data),
+    setData(change) { Object.assign(this.data, change); },
+  };
+  panel.openReview();
+  expect(panel.data.reviewOpen).toBe(false);
+  panel.setData({ view: { kind: 'step', node: 'A3000', maySubmit: true } });
+  panel.startAssessment();
+  const answer = value => panel.answerQuestion({ currentTarget: { dataset: { question: 'emotionAttention' } }, detail: { value } });
+  answer('UNKNOWN');
+  panel.openReview();
+  expect(panel.data.reviewOpen).toBe(true);
+  answer('YES');
+  expect(panel.data.answers.emotionAttention).toBe('UNKNOWN');
+  panel.showQuestion({ currentTarget: { dataset: { index: 2 } } });
+  expect(panel.data).toMatchObject({ reviewOpen: false, questionIndex: 2 });
+  expect(panel.data.answers.trustsAgreement).toBe('NOT_COLLECTED');
+  panel.openReview();
+  panel.closeReview();
+  expect(panel.data.answers.emotionAttention).toBe('UNKNOWN');
+  panel.openReview();
+  panel.clear();
+  expect(panel.data).toMatchObject({ reviewOpen: false, assessing: false, questionIndex: 0 });
+  expect(Object.values(panel.data.answers)).toEqual(Array(6).fill('NOT_COLLECTED'));
+});
+
+it('retains collapsed inputs, independent score drafts, unresolved states and feedback across group switches', async () => {
+  const registrations = [];
+  vi.stubGlobal('Component', options => { registrations.push(options); });
+  vi.stubGlobal('wx', { getRandomValues({ success }) { success({ randomValues: new Uint8Array(16).buffer }); } });
+  vi.resetModules();
+  try {
+    await import('../../apps/miniprogram/pages/action-feedback/index');
+    await import('../../apps/miniprogram/pages/action-feedback/target-actions');
+    const [parentRegistration, targetRegistration] = registrations;
+    const routes = {};
+    let selected = { id: family, targetCode: 'TIME_MANAGEMENT', selected: true, selectionRevision: 2, revision: 2,
+      concreteTargetText: '提前写下明天安排', progress: null, feasibility: null, progressEvidenceRefs: [], helpHistoryRefs: [],
+      sourceRefs: [], createdAt: date };
+    for (const nodeCode of ['A3091', 'A3092']) {
+      let revision = 1;
+      const node = () => ({ ...assessmentNode.node, nodeCode, sourceNodeCode: nodeCode, revision,
+        status: revision > 1 ? 'COMPLETED' : 'AVAILABLE' });
+      const reachableNodes = [{ ...assessmentNode.reachableNodes[0], nodeCode, sourceNodeCode: nodeCode, entryModes: ['USER_INITIATED'] }];
+      routes[base + '/scene/nodes/' + nodeCode] = () => [200, { ...assessmentNode, node: node(), reachableNodes,
+        targetSelectionRevision: 2, targets: [selected], content: { ...assessmentNode.content, nodeCode,
+          missing: [{ contentKind: 'NODE_CONTENT_NOT_REGISTERED', authorityRef: 'v1', reason: 'no registered formatted content' }] } }];
+      routes[base + '/scene/nodes/' + nodeCode + '/responses'] = ({ body }) => {
+        revision++;
+        const { feasibility, progress } = body.response;
+        selected = { ...selected, revision: selected.revision + 1, ...(feasibility ? { feasibility } : { progress }) };
+        return [200, { ...assessmentScene, nodes: [node()], reachableNodes, targetSelectionRevision: 2, targets: [selected] }];
+      };
+    }
+    routes[base + '/scene'] = () => [200, { ...assessmentScene, targetSelectionRevision: 2, targets: [selected] }];
+    const { transport, calls } = server('RESOLVED', routes);
+    const mount = (definition, selectComponent = () => undefined) => ({ ...definition.methods, data: definition.data, selectComponent,
+      setData(update, done) { this.data = { ...this.data, ...update }; done?.(); } });
+    const child = mount(targetRegistration);
+    const parent = mount(parentRegistration, id => id === '#alliance-target' ? child : undefined);
+    parent.configure(transport, testReadContext, locator);
+    await parent.loadActions();
+    expect(parent.data.view.actions[0].code).toBe('TIME_MANAGEMENT');
+    parent.openTarget({ currentTarget: { dataset: { code: 'TIME_MANAGEMENT', stage: 'feasibility' } } });
+    await vi.waitFor(() => expect(child.data.view.kind).toBe('step'));
+    expect(child.data.view).toMatchObject({ kind: 'step', maySubmit: true });
+    const tap = (dataset, value) => ({currentTarget: {dataset}, detail: {value}});
+    const save = () => child.saveTargetStep({detail: { value: {} }});
+    const {buildAllianceReport} = await import('../../apps/miniprogram/pages/action-feedback/alliance-report');
+    const keys = child.data.scales.map(item => item.key);
+    expect(keys).toEqual(['replacementBehavior.need','replacementBehavior.motivationBenefit','replacementBehavior.abilityPossibility','replacementBehavior.challengeResistance']);
+    expect(child.data.groups.map(item => item.fields.length)).toEqual([5,1]);
+    expect(child.data.drafts).toEqual({});
+    await save();
+    expect(child.data.message).toContain('至少一项');
+    for(const score of [11,0,2.5,'wrong']) child.chooseScore(tap({score}));
+    expect(child.data.drafts).toEqual({});
+    child.chooseScore(tap({score:7}));
+    for(const [i,state] of ['UNKNOWN','NOT_COLLECTED','DECLINED','CONFLICT','NOT_APPLICABLE'].entries()) {
+      child.setFieldState(tap({field:keys[0]},i+1));
+      const result = buildAllianceReport('TIME_MANAGEMENT','feasibility',child.data.drafts,child.data.states,0);
+      expect(result.feasibility.replacementBehavior.need).toEqual({state});
+    }
+    child.setFieldState(tap({field:keys[0]},0));
+    for (const score of [1,10,3]) {
+      child.nextScale();
+      child.chooseScore(tap({score}));
+    }
+    expect(keys.map(key=>child.data.drafts[key])).toEqual(['7','1','10','3']);
+    child.openScaleReview();
+    expect(child.data.reviewingScores).toBe(true);
+    child.selectScale(tap({ index: 3 }));
+    expect(child.data).toMatchObject({ reviewingScores: false, activeScale: 3 });
+    child.openScaleReview();
+    child.closeScaleReview();
+    expect(child.data.reviewingScores).toBe(false);
+    expect(keys.map(key => child.data.drafts[key])).toEqual(['7', '1', '10', '3']);
+    child.clearScore();
+    child.selectScale(tap({index:1}));
+    child.setFieldState(tap({field:keys[1]},1));
+    child.selectScale(tap({index:0}));
+    expect(child.data.drafts[keys[0]]).toBe('7');
+    child.toggleReportGroup(tap({index:0}));
+    child.recordDraft(tap({field:'problemBehavior.need'},'孩子说要自己安排'));
+    child.toggleReportGroup(tap({index:1}));
+    child.recordDraft(tap({field:'replacementBehavior.concreteQuantified'},'独立写计划'));
+    child.toggleReportGroup(tap({index:1}));
+    expect(child.data.openGroup).toBe(-1);
+    expect(calls.filter(c=>c.method==='POST')).toHaveLength(0);
+    await save();
+    expect(calls.find(c=>c.method==='POST').body.response.feasibility.replacementBehavior).toEqual({
+      concreteQuantified:{state:'KNOWN',concreteTargetText:'独立写计划'},
+      need:{state:'KNOWN',rating:7},motivationBenefit:{state:'UNKNOWN'},
+      abilityPossibility:{state:'KNOWN',rating:10},challengeResistance:{state:'NOT_COLLECTED'}
+    });
+    expect(child.data.drafts).toEqual({});
+    expect(child.data.message).toBe('已核对这次可行性记录。');
+    expect(child.data.previousFields.some(row => row.value === '7')).toBe(true);
+    parent.openTarget({ currentTarget: { dataset: { code: 'TIME_MANAGEMENT', stage: 'feedback' } } });
+    await vi.waitFor(() => expect(child.data.view).toMatchObject({ kind: 'step', stage: 'feedback' }));
+    expect(child.data.groups.map(g => g.fields.length)).toEqual([1,4,4,4,4]);
+    child.recordDraft(tap({field:'taskPlan'},'今天只完成了一部分'));
+    child.toggleReportGroup(tap({index:3}));
+    child.recordDraft(tap({field:'userObservation.challengeResistance'},'回家晚'));
+    child.toggleReportGroup(tap({index:0}));
+    await save();
+    expect(child.data.message).toBe('已核对这次进展记录。');
+    expect(child.data.previousFields.some(row => row.value === '回家晚')).toBe(true);
+    expect(calls.filter(call => call.method === 'POST').map(call => call.body.response)).toMatchObject([
+      { kind: 'FEASIBILITY', feasibility: { problemBehavior: { need: { state: 'KNOWN', text: '孩子说要自己安排' } },
+        replacementBehavior: { need: { state: 'KNOWN', rating: 7 } } } },
+      { kind: 'PROGRESS', progress: { kind: 'GENERAL_MATRIX', taskPlan: { state: 'KNOWN', text: '今天只完成了一部分' },
+        userObservation: { challengeResistance: { state: 'KNOWN', text: '回家晚' } } } },
+    ]);
+    for (const [code, sizes] of [['EMOTION_REGULATION_1',[4,2,3]],['EMOTION_REGULATION_2',[1,4]]]) {
+      child.displayStep({...child.data.view,code,progress:null});
+      expect(child.data.groups.map(g=>g.fields.length)).toEqual(sizes);
+      expect(child.data.groups.flatMap(g=>g.fields)).toEqual(child.data.fields);
+    }
+    child.recordDraft(tap({field:'time'},'晚上'));
+    child.setFieldState(tap({field:'entry.childEmotion'},2));
+    child.configure(transport, testReadContext, locator);
+    expect(child.data).toMatchObject({view:{kind:'hidden'},states:{},drafts:{},groups:[],scales:[],openGroup:-1,activeScale:0});
+    expect(Object.keys(child.data.drafts)).toHaveLength(0);
+    expect(Object.keys(child.data.states)).toHaveLength(0);
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});

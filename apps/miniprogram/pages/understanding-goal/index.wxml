@@ -1,93 +1,108 @@
-<view wx:if="{{view.kind !== 'hidden'}}">
-  <view>当前问题理解与目标</view>
+<view wx:if="{{view.kind !== 'hidden'}}" class="x-scope">
   <formulation-panel id="formulation-panel" bind:opengoal="loadGoalOnly"/>
-  <view wx:if="{{notice}}" role="status">{{notice}}</view>
+  <view wx:if="{{notice}}" role="status" class="x-inset">{{notice}}</view>
 
-  <button wx:if="{{view.kind === 'ready'}}" bindtap="loadGoal">查看问题理解与目标</button>
-  <view wx:if="{{view.kind === 'loading'}}" role="status">正在读取当前版本</view>
-  <view wx:if="{{view.kind === 'submitting'}}" role="status">正在提交并读取结果</view>
-  <view wx:if="{{view.kind === 'session-unavailable'}}" role="status">当前会话或权限已失效，请重新登录后查看。</view>
+  <view wx:if="{{view.kind === 'ready'}}" class="entry-intro">
+    <image class="entry-art" mode="aspectFit" src="/art/pair-11.png" aria-hidden="true"/>
+    <view class="x-title">这次，希望有什么变化？</view>
+    <view class="x-body x-tight">先看看问题描述是否准确，再核对目标是否符合你的想法。</view>
+  </view>
+  <button wx:if="{{view.kind === 'ready'}}" bindtap="loadGoal" class="x-primary x-tight journey-entry">查看问题理解与目标<view class="entry-arrow" aria-hidden="true"/></button>
+  <view wx:if="{{view.kind === 'loading'}}" role="status" class="x-inset">正在读取当前版本</view>
+  <view wx:if="{{view.kind === 'submitting'}}" role="status" class="x-inset">正在提交并读取结果</view>
+  <view wx:if="{{view.kind === 'session-unavailable'}}" role="status" class="x-inset">当前会话或权限已失效，请重新登录后查看。</view>
   <block wx:if="{{view.kind === 'unavailable'}}">
-    <view>暂时无法查看当前目标。</view>
-    <button wx:if="{{baseline.status !== 'unknown' && !firstSavePending}}" disabled="{{working}}" bindtap="loadGoal">重新读取</button>
+    <view class="x-error x-space">暂时无法查看当前目标。</view>
+    <button wx:if="{{baseline.status !== 'unknown' && !firstSavePending}}" disabled="{{working}}" bindtap="loadGoal" class="x-link {{working ? 'x-disabled' : ''}}">重新读取</button>
   </block>
 
   <block wx:if="{{view.kind === 'failed'}}">
-    <view>本次目标读取未成功。</view>
-    <button wx:if="{{baseline.status !== 'unknown' && !firstSavePending}}" disabled="{{working}}" bindtap="loadGoal">重新读取</button>
+    <view class="x-error x-space">本次目标读取未成功。</view>
+    <button wx:if="{{baseline.status !== 'unknown' && !firstSavePending}}" disabled="{{working}}" bindtap="loadGoal" class="x-link {{working ? 'x-disabled' : ''}}">重新读取</button>
   </block>
 
   <block wx:if="{{view.kind === 'available'}}">
-    <view>当前目标</view>
+    <view class="x-section x-title">当前目标</view>
     <block wx:if="{{view.goal}}">
-      <view>第 {{view.goal.version}} 版 · {{view.goal.status}}</view>
-      <view>{{view.goal.binding}}</view>
-      <view wx:if="{{view.goal.needsReview}}">这一版需要重新查看。</view>
-      <view wx:for="{{view.goal.fields}}" wx:key="label">
-        <view>{{item.label}}</view>
+      <view class="x-badge x-tight">第 {{view.goal.version}} 版 · {{view.goal.status}}</view>
+      <view class="x-note x-tight">{{view.goal.binding}}</view>
+      <view wx:if="{{view.goal.needsReview}}" class="x-error x-tight">这一版需要重新查看。</view>
+      <view wx:for="{{view.goal.fields}}" wx:key="label"
+        class="goal-line {{item.label === '希望发生的变化' ? 'goal-focus' : ''}} {{index === view.goal.fields.length - 1 ? 'goal-end' : ''}}">
+        <view class="x-kicker">{{item.label}}</view>
         <text class="goal-value" user-select="true">{{item.value}}</text>
       </view>
     </block>
-    <view wx:if="{{view.goalMessage}}">{{view.goalMessage}}</view>
+    <view wx:if="{{view.goalMessage}}" class="x-body x-space">{{view.goalMessage}}</view>
 
-    <button wx:if="{{view.draftMode && !draft && !reviewing}}" bindtap="openDraft">
+    <button wx:if="{{view.draftMode && !draft && !reviewing}}" bindtap="openDraft" class="x-secondary x-space">
       {{view.draftMode === 'revision' ? '调整这一版的家长行动' : '填写我的目标草案'}}
     </button>
-    <block wx:if="{{draft}}">
-      <view wx:if="{{draft.stage === 'editing'}}">正在填写草案 · 仅保留在本页面</view>
-      <view wx:elif="{{draft.stage === 'considering'}}">考虑中 · 尚未正式保存</view>
-      <view wx:else>已暂缓 · 草案仅保留在本页面</view>
-      <view wx:if="{{draft.revision}}">沿用本版已有的基线，保留目标、观察办法与时段。</view>
+    <view wx:if="{{draft}}" class="x-section">
+      <view class="x-title">{{draft.revision ? '修订目标' : '我的目标草案'}}</view>
+      <view wx:if="{{draft.stage === 'editing'}}" class="x-kicker x-tight">正在填写草案 · 仅保留在本页面</view>
+      <view wx:elif="{{draft.stage === 'considering'}}" class="x-kicker x-tight">考虑中 · 尚未正式保存</view>
+      <view wx:else class="x-kicker x-tight">已暂缓 · 草案仅保留在本页面</view>
+      <view wx:if="{{draft.revision}}" class="x-note x-tight">沿用本版已有的基线，保留目标、观察办法与时段。</view>
       <block wx:if="{{draft.stage !== 'deferred'}}">
-        <view wx:for="{{draft.fields}}" wx:key="key">
-          <view>{{item.label}}</view>
+        <view wx:for="{{draft.fields}}" wx:key="key"
+          class="draft-line {{item.key === 'targetDescription' ? 'goal-focus' : ''}}">
+          <view class="x-strong">{{item.label}}</view>
           <textarea wx:if="{{draft.stage === 'editing' && !item.locked}}" value="{{item.value}}" data-index="{{index}}"
-            bindinput="updateDraft" maxlength="-1"/>
-          <view wx:else>{{item.value}}</view>
+            bindinput="updateDraft" maxlength="-1" class="x-area x-tight draft-area" aria-label="{{item.label}}"/>
+          <view wx:else class="goal-value">{{item.value}}</view>
         </view>
       </block>
-      <view wx:if="{{!draft.revision && !view.firstSaveOffered}}">正式保存还需要本案获准使用的基线和依赖材料。</view>
+      <view wx:if="{{!draft.revision && !view.firstSaveOffered}}" class="x-note x-space">正式保存还需要本案获准使用的基线和依赖材料。</view>
       <block wx:if="{{!draft.revision && view.firstSaveOffered && draft.stage === 'considering'}}">
-        <view>记录你现在观察到的情况</view>
-        <view>这段文字会记录在当前问题下，作为第 {{view.formulation.version}} 版问题理解所对应目标的起点。请写你自己观察到的情况和时间。</view>
-        <textarea wx:if="{{baseline.status === 'editing'}}" value="{{baseline.content}}" bindinput="updateBaseline" maxlength="8000"/>
+        <view class="x-row x-section">
+          <image class="x-icon" mode="aspectFit" src="/art/icon-02.png" aria-hidden="true"/>
+          <view class="x-title x-grow">记录你现在观察到的情况</view>
+        </view>
+        <view class="x-note x-space">这段文字会记录在当前问题下，作为第 {{view.formulation.version}} 版问题理解所对应目标的起点。请写你自己观察到的情况和时间。</view>
+        <textarea wx:if="{{baseline.status === 'editing'}}" value="{{baseline.content}}" bindinput="updateBaseline" maxlength="8000" class="x-area x-space baseline-area" aria-label="记录你现在观察到的情况"/>
         <text wx:else class="goal-value" user-select="true">{{baseline.content}}</text>
-        <button wx:if="{{baseline.status === 'editing'}}" disabled="{{working || !baseline.content}}" bindtap="submitBaseline">记录我现在看到的情况</button>
-        <view wx:if="{{baseline.status === 'recording'}}" role="status">正在记录</view>
-        <button wx:if="{{baseline.status === 'unknown'}}" disabled="{{working}}" bindtap="submitBaseline">重试核对这条记录</button>
+        <button wx:if="{{baseline.status === 'editing'}}" disabled="{{working || !baseline.content}}" bindtap="submitBaseline" class="x-primary x-space {{working || !baseline.content ? 'x-disabled' : ''}}">记录我现在看到的情况</button>
+        <view wx:if="{{baseline.status === 'recording'}}" role="status" class="x-inset">正在记录</view>
+        <button wx:if="{{baseline.status === 'unknown'}}" disabled="{{working}}" bindtap="submitBaseline" class="x-primary x-space {{working ? 'x-disabled' : ''}}">重试核对这条记录</button>
         <block wx:if="{{baseline.status === 'recorded'}}">
-          <view>已记录 · {{baseline.recordedAt}}</view>
-          <button disabled="{{working}}" bindtap="submitFirstGoal">{{firstSavePending ? '重试核对第 1 版目标' : '正式保存第 1 版目标'}}</button>
-          <button wx:if="{{baseline.deletion.status === 'available'}}" disabled="{{working}}" bindtap="chooseBaselineDeletion">申请删除刚记录的这条情况</button>
+          <view class="x-kicker x-space">已记录 · {{baseline.recordedAt}}</view>
+          <button disabled="{{working}}" bindtap="submitFirstGoal" class="x-primary x-space {{working ? 'x-disabled' : ''}}">{{firstSavePending ? '重试核对第 1 版目标' : '正式保存第 1 版目标'}}</button>
+          <button wx:if="{{baseline.deletion.status === 'available'}}" disabled="{{working}}" bindtap="chooseBaselineDeletion" class="x-link request-delete {{working ? 'x-disabled' : ''}}">申请删除刚记录的这条情况</button>
           <block wx:if="{{baseline.deletion.status === 'confirm'}}">
-            <view>你申请删除的是刚才在当前问题下记录的这条本人情况。收到申请后，仍需核对删除范围。</view>
-            <button disabled="{{working}}" bindtap="submitBaselineDeletion">确认提交删除申请</button>
-            <button bindtap="cancelBaselineDeletion">取消</button>
+            <view class="x-error x-space">你申请删除的是刚才在当前问题下记录的这条本人情况。收到申请后，仍需核对删除范围。</view>
+            <button disabled="{{working}}" bindtap="submitBaselineDeletion" class="x-danger x-space {{working ? 'x-disabled' : ''}}">确认提交删除申请</button>
+            <button bindtap="cancelBaselineDeletion" class="x-link">取消</button>
           </block>
-          <view wx:if="{{baseline.deletion.status === 'submitting'}}" role="status">正在核对并提交申请。</view>
+          <view wx:if="{{baseline.deletion.status === 'submitting'}}" role="status" class="x-inset">正在核对并提交申请。</view>
           <block wx:if="{{baseline.deletion.status === 'unknown'}}">
-            <view role="status">暂时无法核实是否收到申请。</view>
-            <button disabled="{{working}}" bindtap="submitBaselineDeletion">重试核对这份申请</button>
+            <view role="status" class="x-inset">暂时无法核实是否收到申请。</view>
+            <button disabled="{{working}}" bindtap="submitBaselineDeletion" class="x-danger x-space {{working ? 'x-disabled' : ''}}">重试核对这份申请</button>
           </block>
           <block wx:if="{{baseline.deletion.status === 'received'}}">
-            <view role="status">已收到删除申请，待核对范围。删除结果以办理进度为准。</view>
-            <view>受理时间（UTC）{{baseline.deletion.submittedAt}}</view>
+            <view role="status" class="x-inset">已收到删除申请，待核对范围。删除结果以办理进度为准。</view>
+            <view class="x-note x-tight">受理时间（UTC）{{baseline.deletion.submittedAt}}</view>
           </block>
-          <view wx:if="{{baseline.deletion.status === 'unavailable'}}" role="status">当前无法提交这条记录的删除申请。</view>
+          <view wx:if="{{baseline.deletion.status === 'unavailable'}}" role="status" class="x-inset">当前无法提交这条记录的删除申请。</view>
         </block>
       </block>
-      <button wx:if="{{draft.stage === 'editing'}}" bindtap="considerDraft">核对填写内容</button>
-      <button wx:if="{{draft.stage !== 'editing' && !firstSavePending}}" disabled="{{working}}" bindtap="openDraft">继续填写</button>
-      <button wx:if="{{draft.stage === 'considering' && draft.revision}}" bindtap="saveDraftRevision">正式保存新版目标</button>
-      <button wx:if="{{draft.stage !== 'deferred'}}" bindtap="deferDraft">稍后再看</button>
-      <button wx:if="{{baseline.status !== 'unknown' && !firstSavePending}}" disabled="{{working}}" bindtap="discardDraft">放弃本次修改</button>
-    </block>
-    <button wx:if="{{view.canConfirm && !reviewing && !draft}}" bindtap="reviewConfirmation">核对这一版目标</button>
+      <button wx:if="{{draft.stage === 'editing'}}" bindtap="considerDraft" class="x-primary x-space">核对填写内容</button>
+      <button wx:if="{{draft.stage !== 'editing' && !firstSavePending}}" disabled="{{working}}" bindtap="openDraft" class="x-secondary x-space {{working ? 'x-disabled' : ''}}">继续填写</button>
+      <button wx:if="{{draft.stage === 'considering' && draft.revision}}" bindtap="saveDraftRevision" class="x-primary x-space">正式保存新版目标</button>
+      <view class="x-wrap draft-exit">
+        <button wx:if="{{draft.stage !== 'deferred'}}" bindtap="deferDraft" class="x-link">稍后再看</button>
+        <button wx:if="{{baseline.status !== 'unknown' && !firstSavePending}}" disabled="{{working}}" bindtap="discardDraft" class="x-link discard {{working ? 'x-disabled' : ''}}">放弃本次修改</button>
+      </view>
+    </view>
+    <button wx:if="{{view.canConfirm && !reviewing && !draft}}" bindtap="reviewConfirmation" class="x-primary x-space">核对这一版目标</button>
     <block wx:if="{{view.canConfirm && reviewing && !draft}}">
-      <view>确认后，系统会记录你确认了第 {{view.goal.version}} 版目标。</view>
-      <button bindtap="submitConfirmation">确认第 {{view.goal.version}} 版目标</button>
-      <button bindtap="deferConfirmation">暂不确认</button>
+      <view class="x-inset">确认后，系统会记录你确认了第 {{view.goal.version}} 版目标。</view>
+      <view class="x-row x-space">
+        <button bindtap="deferConfirmation" class="x-secondary defer">暂不确认</button>
+        <button bindtap="submitConfirmation" class="x-primary x-grow">确认第 {{view.goal.version}} 版目标</button>
+      </view>
     </block>
-    <button wx:if="{{baseline.status !== 'unknown' && !firstSavePending}}" disabled="{{working}}" bindtap="loadGoal">重新读取</button>
+    <view wx:if="{{draft && baseline.status !== 'unknown' && !firstSavePending}}" class="x-note x-tight">重新读取会清除本页草案。</view>
+    <button wx:if="{{baseline.status !== 'unknown' && !firstSavePending}}" disabled="{{working}}" bindtap="loadGoal" class="x-link {{working ? 'x-disabled' : ''}}">重新读取</button>
   </block>
 </view>

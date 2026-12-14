@@ -230,3 +230,28 @@ it('keeps the original 091 appointment visible without offering or writing OPEN 
     vi.unstubAllGlobals();
   }
 });
+
+it('keeps the original time zone label and clears the clock when no visit is readable', async ({ onTestFinished }) => {
+  vi.resetModules();
+  onTestFinished(() => {
+    vi.unstubAllGlobals();
+    vi.resetModules();
+  });
+  let component;
+  vi.stubGlobal('Component', definition => { component = definition; });
+  await import('../../apps/miniprogram/pages/plan-followups/index');
+  const panel = { setData(change) { this.stamp = change.visitStamp; } };
+  const show = view => component.observers.view.call(panel, view);
+  const current = { kind: 'current-return', timezone: 'Asia/Kolkata', time: '2026/01/16 00:00' };
+  show(current);
+  expect(panel.stamp).toEqual({ date: '2026/01/16', clock: '00:00' });
+  expect(current.timezone).toBe('Asia/Kolkata');
+  show({ kind: 'denied' });
+  expect(panel.stamp).toBeNull();
+  show({ ...current, time: 'alternate localized format' });
+  expect(panel.stamp).toBeNull();
+  show({ ...current, time: '2026-01-15 18:30', utcFallback: true });
+  expect(panel.stamp).toEqual({ date: '2026-01-15', clock: '18:30' });
+  show({ kind: 'hidden' });
+  expect(panel.stamp).toBeNull();
+});

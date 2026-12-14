@@ -1,31 +1,67 @@
-<view wx:if="{{view.kind !== 'hidden'}}" class="alliance-actions">
-  <alliance-preparation id="alliance-preparation"></alliance-preparation>
-  <alliance-selection id="alliance-selection" bindsaved="selectionSaved"></alliance-selection>
-  <button wx:if="{{view.kind === 'ready'}}" bindtap="loadActions">查看家庭联盟行动与反馈</button>
-  <view wx:elif="{{view.kind === 'loading'}}">正在读取行动与反馈…</view>
-  <block wx:elif="{{view.kind === 'unavailable'}}">
-    <view>暂时无法查看家庭联盟行动与反馈。</view>
-    <button bindtap="loadActions">重新查看</button>
-  </block>
-  <block wx:elif="{{view.kind === 'available'}}">
-    <view class="alliance-heading">家庭联盟行动与反馈</view>
-    <view wx:if="{{!view.actions.length}}">当前没有可查看的已选行动。</view>
-    <view wx:for="{{view.actions}}" wx:for-item="action" wx:key="key" class="alliance-action">
-      <view class="alliance-heading">{{action.title}}</view>
-      <view>{{action.text || '具体行动待明确。'}}</view>
-      <button data-code="{{action.code}}" data-stage="define" bindtap="openTarget">明确具体目标</button>
-      <button wx:if="{{action.code !== 'EMOTION_REGULATION_1'}}" data-code="{{action.code}}" data-stage="feasibility" bindtap="openTarget">查看可行性步骤</button>
-      <button data-code="{{action.code}}" data-stage="feedback" bindtap="openTarget">查看进度记录步骤</button>
-      <button data-code="{{action.code}}" data-stage="help" bindtap="openTarget">阅读这个目标的帮助</button>
-      <block wx:if="{{action.feedback}}">
-        <view class="alliance-heading">已记录的反馈</view>
-        <view wx:for="{{action.feedback}}" wx:key="key" class="alliance-feedback">
-          <text>{{item.label}}：</text><text>{{item.value}}</text>
-        </view>
-      </block>
-      <view wx:else>当前没有可查看的反馈记录。</view>
+<view wx:if="{{view.kind !== 'hidden'}}" class="x-scope alliance-actions">
+  <block wx:if="{{!view.panel || view.panel === 'menu'}}">
+    <view class="x-row x-kicker"><image class="bud" src="/art/icon-11.png" mode="aspectFit" aria-hidden="true"/>家庭联盟</view>
+    <view class="x-heading x-space">我们能一起做什么？</view>
+    <view class="x-body intro">以身作则、关注孩子的情绪、一起商量，让家人尽量达成一致。</view>
+    <button hover-class="pressed" class="x-option self" data-node="A3000" bindtap="openPreparation">
+      <view class="x-grow">
+        <view class="x-title">先看看自己的做法</view>
+        <view class="x-row cue x-space">家庭联盟原则与家长自评<view class="next" aria-hidden="true"></view></view>
+      </view>
+      <image class="x-actor" mode="aspectFit" src="/art/parent-06.png" aria-hidden="true"/>
+    </button>
+    <view class="x-title x-section">沟通和目标，可以同时开始</view>
+    <view class="x-row choices">
+      <button hover-class="pressed" class="x-option chapter talk" data-node="A3001" bindtap="openPreparation" aria-label="家庭联盟沟通准备">
+        <view class="x-between top"><image class="chapter-art" mode="aspectFit" src="/art/icon-01.png" aria-hidden="true"/><view class="x-row cue">查看<view class="next" aria-hidden="true"></view></view></view>
+        <view class="x-title">沟通准备</view>
+        <view class="x-note">和家人谈谈</view>
+      </button>
+      <button hover-class="pressed" class="x-option chapter" bindtap="openSelection" aria-label="查看和选择家庭联盟目标">
+        <view class="x-between top"><image class="chapter-art" mode="aspectFit" src="/art/icon-11.png" aria-hidden="true"/><view class="x-row cue">查看<view class="next" aria-hidden="true"></view></view></view>
+        <view class="x-title">共同选目标</view>
+        <view class="x-note">管理目标清单</view>
+      </button>
     </view>
-    <button bindtap="loadActions">刷新行动与反馈</button>
+    <button hover-class="pressed" class="x-option entry" bindtap="loadActions"><image class="x-icon" mode="aspectFit" src="/art/icon-16.png" aria-hidden="true"/><view class="x-grow">查看家庭联盟行动与反馈</view><view class="next" aria-hidden="true"></view></button>
   </block>
-  <alliance-target id="alliance-target" bindsaved="refreshVisibleActions"></alliance-target>
+  <view hidden="{{view.panel !== 'preparation'}}">
+    <alliance-preparation id="alliance-preparation"></alliance-preparation>
+  </view>
+  <view hidden="{{view.panel !== 'selection'}}">
+    <alliance-selection id="alliance-selection" bindsaved="selectionSaved"></alliance-selection>
+  </view>
+  <view hidden="{{view.panel !== 'actions'}}">
+    <view class="x-note x-inset" wx:if="{{view.kind === 'loading'}}">正在读取行动与反馈…</view>
+    <block wx:elif="{{view.kind === 'unavailable'}}">
+      <view class="x-note x-inset">暂时无法查看家庭联盟行动与反馈。</view>
+      <button hover-class="pressed" class="x-secondary x-space" bindtap="loadActions">重新查看</button>
+    </block>
+    <block wx:elif="{{view.kind === 'available'}}">
+      <view class="x-title x-section alliance-heading">家庭联盟行动与反馈</view>
+      <view class="x-note x-inset" wx:if="{{!view.actions.length}}">当前没有可查看的已选行动。</view>
+      <view wx:for="{{view.actions}}" wx:for-item="action" wx:key="key" class="x-card alliance-action">
+        <view class="x-title alliance-heading">{{action.title}}</view>
+        <view class="x-body x-tight">{{action.text || '具体行动待明确。'}}</view>
+        <view class="x-wrap stages x-space">
+          <button hover-class="pressed" class="x-link" data-code="{{action.code}}" data-stage="define" bindtap="openTarget">明确具体目标</button>
+          <button hover-class="pressed" class="x-link" wx:if="{{action.code !== 'EMOTION_REGULATION_1'}}" data-code="{{action.code}}" data-stage="feasibility" bindtap="openTarget">查看可行性步骤</button>
+          <button hover-class="pressed" class="x-link" data-code="{{action.code}}" data-stage="feedback" bindtap="openTarget">查看进度记录步骤</button>
+          <button hover-class="pressed" class="x-link" data-code="{{action.code}}" data-stage="help" bindtap="openTarget">阅读这个目标的帮助</button>
+        </view>
+        <block wx:if="{{action.feedback}}">
+          <view class="x-kicker x-space alliance-heading">已记录的反馈</view>
+          <view wx:for="{{action.feedback}}" wx:key="key" class="x-body alliance-feedback">
+            <text>{{item.label}}：</text><text>{{item.value}}</text>
+          </view>
+        </block>
+        <view class="x-note x-tight" wx:else>当前没有可查看的反馈记录。</view>
+      </view>
+      <button hover-class="pressed" class="x-link x-tight" bindtap="loadActions">刷新行动与反馈</button>
+    </block>
+  </view>
+  <view hidden="{{view.panel !== 'target'}}">
+    <alliance-target id="alliance-target" bindsaved="refreshVisibleActions"></alliance-target>
+  </view>
+  <button wx:if="{{view.panel && view.panel !== 'menu'}}" hover-class="pressed" class="x-secondary x-space" bindtap="returnToAlliance">{{view.panel === 'target' ? '返回行动与反馈' : '返回家庭联盟'}}</button>
 </view>

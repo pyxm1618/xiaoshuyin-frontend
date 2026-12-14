@@ -1,34 +1,44 @@
-<view wx:if="{{view.kind !== 'hidden'}}" class="referrals">
-  <button wx:if="{{view.kind === 'ready'}}" bindtap="refresh">查看当前支持与转介</button>
+<view wx:if="{{view.kind !== 'hidden'}}" class="referrals x-scope x-section">
+  <button class="x-option support-entry" wx:if="{{view.kind === 'ready'}}" bindtap="refresh">查看当前支持与转介</button>
   <block wx:else>
-    <view class="referral-heading">当前支持与转介</view>
-    <view wx:if="{{view.kind === 'loading'}}">正在读取转介记录…</view>
-    <view wx:elif="{{view.kind === 'empty'}}">这个问题目前没有转介记录。</view>
-    <view wx:elif="{{view.kind === 'unknown'}}">暂时无法确认这个问题的转介记录。</view>
-    <view wx:elif="{{view.kind === 'unavailable'}}">当前会话暂时无法查看这个问题的转介记录。</view>
-    <view wx:elif="{{view.kind === 'failed'}}">读取转介记录失败，请重试。</view>
+    <view class="referral-heading x-title">当前支持与转介</view>
+    <view class="x-note x-space" wx:if="{{view.kind === 'loading'}}">正在读取转介记录…</view>
+    <view class="x-note x-space" wx:elif="{{view.kind === 'empty'}}">这个问题目前没有转介记录。</view>
+    <view class="x-note x-space" wx:elif="{{view.kind === 'unknown'}}">暂时无法确认这个问题的转介记录。</view>
+    <view class="x-note x-space" wx:elif="{{view.kind === 'unavailable'}}">当前会话暂时无法查看这个问题的转介记录。</view>
+    <view class="x-error x-space" wx:elif="{{view.kind === 'failed'}}">读取转介记录失败，请重试。</view>
     <block wx:elif="{{view.kind === 'records'}}">
-      <button wx:for="{{view.items}}" wx:for-item="record" wx:key="index" data-index="{{record.index}}" bindtap="selectReferral" disabled="{{submitting}}">
-        {{record.name}} · {{record.status}} · {{record.recordedAt}}
+      <button class="x-option support-record x-space {{submitting ? 'x-disabled' : ''}}" wx:for="{{view.items}}" wx:for-item="record" wx:key="index" data-index="{{record.index}}" bindtap="selectReferral" disabled="{{submitting}}">
+        <view class="x-grow">
+          <view class="x-strong">{{record.name}}</view>
+          <view class="x-kicker x-tight">{{record.status}}</view>
+          <view class="x-note timestamp">{{record.recordedAt}}</view>
+        </view>
       </button>
-      <view wx:if="{{view.detail}}" class="referral-detail">
-        <view class="referral-heading">{{view.detail.name || '转介详情'}}</view>
-        <view>{{view.detail.status}} · {{view.detail.recordedAt}}</view>
-        <view wx:if="{{view.detail.contact}}">联系信息：{{view.detail.contact}}</view>
-        <view wx:else>当前没有可提供的联系信息。</view>
-        <block wx:if="{{confirmation}}">
-          <view>{{confirmation}}</view>
-          <button bindtap="confirmDecision">确认提交</button>
-          <button bindtap="cancelDecision">取消</button>
-        </block>
-        <block wx:else>
-          <button wx:if="{{view.detail.canAccept}}" data-decision="accept" bindtap="chooseDecision" disabled="{{submitting}}">愿意尝试</button>
-          <button wx:if="{{view.detail.canDecline}}" data-decision="decline" bindtap="chooseDecision" disabled="{{submitting}}">拒绝这次转介</button>
-        </block>
+      <view wx:if="{{view.detail}}" class="{{confirmation ? 'sheet-layer' : ''}}">
+        <view wx:if="{{confirmation}}" class="sheet-shade" aria-hidden="true"></view>
+        <view class="referral-detail {{confirmation ? 'sheet-body' : 'x-section'}}">
+          <view class="referral-heading x-title">{{view.detail.name || '转介详情'}}</view>
+          <view class="progress-line">
+            <view class="x-strong">{{view.detail.status}}</view>
+            <view class="x-note timestamp">{{view.detail.recordedAt}}</view>
+          </view>
+          <view class="x-body x-inset" wx:if="{{view.detail.contact}}">联系信息：{{view.detail.contact}}</view>
+          <view class="x-note x-inset" wx:else>当前没有可提供的联系信息。</view>
+          <block wx:if="{{confirmation}}">
+            <view class="x-strong confirmation">{{confirmation}}</view>
+            <button class="x-secondary x-space" bindtap="confirmDecision">确认提交</button>
+            <button class="x-link x-tight" bindtap="cancelDecision">取消</button>
+          </block>
+          <view wx:else class="x-row">
+            <button class="x-option x-grow decision {{submitting ? 'x-disabled' : ''}}" wx:if="{{view.detail.canAccept}}" data-decision="accept" bindtap="chooseDecision" disabled="{{submitting}}">愿意尝试</button>
+            <button class="x-option x-grow decision {{submitting ? 'x-disabled' : ''}}" wx:if="{{view.detail.canDecline}}" data-decision="decline" bindtap="chooseDecision" disabled="{{submitting}}">拒绝这次转介</button>
+          </view>
+        </view>
       </view>
     </block>
-    <view wx:if="{{submitting}}">正在提交并核对选择…</view>
-    <view wx:if="{{notice}}">{{notice}}</view>
-    <button wx:if="{{view.kind !== 'loading'}}" bindtap="refresh" disabled="{{submitting}}">刷新转介记录</button>
+    <view class="x-note x-space" wx:if="{{submitting}}">正在提交并核对选择…</view>
+    <view class="x-body x-tile" wx:if="{{notice}}">{{notice}}</view>
+    <button class="x-link x-tight {{submitting ? 'x-disabled' : ''}}" wx:if="{{view.kind !== 'loading'}}" bindtap="refresh" disabled="{{submitting}}">刷新转介记录</button>
   </block>
 </view>

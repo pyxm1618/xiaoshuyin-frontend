@@ -1,0 +1,21 @@
+.recovery-panel { gap: 32rpx; }
+.recovery-target { gap: 12rpx; }
+.recovery-leaf { width: 34rpx; height: 34rpx; flex-shrink: 0; }
+.recovery-heading { font-size: 42rpx; line-height: 1.45; }
+.recovery-list {
+  padding: 0 32rpx;
+  background: #fff;
+  border-radius: 40rpx;
+  box-shadow: 0 6rpx 20rpx rgba(23, 66, 52, .035);
+}
+.recovery-row { padding: 34rpx 0; border-bottom: 2rpx solid #e3ede9; }
+.recovery-row:last-child { border-bottom: none; }
+.recovery-state {
+  flex-shrink: 0;
+  max-width: 54%;
+  padding: 10rpx 22rpx;
+  background: #edf4f1;
+  color: #35574e;
+  font-size: 27rpx;
+}
+.recovery-action { margin-top: 16rpx; }

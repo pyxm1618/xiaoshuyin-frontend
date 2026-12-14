@@ -18,7 +18,13 @@ function checkedOptions(selected: string[]): Record<string, boolean> {
 }
 
 Component({
-  data: { view: { kind: 'hidden' } as View, selected: [] as string[], checked: {} as Record<string, boolean>, message: '' },
+  data: {
+    goalArt: {
+      SLEEP: 'goal-1', EXERCISE: 'goal-2', HOBBIES: 'goal-3', CHORES: 'goal-4',
+      FAMILY_GATHERING: 'goal-5', OUTDOOR_ACTIVITY: 'goal-6', TIME_MANAGEMENT: 'goal-7',
+      EMOTION_REGULATION_2: 'goal-8', FAMILY_RELATIONSHIP: 'icon-16', EMOTION_REGULATION_1: 'goal-8',
+    },
+    view: { kind: 'hidden' } as View, selected: [] as string[], checked: {} as Record<string, boolean>, message: '' },
   methods: {
     configure(transport: Transport, context: AuthorisedReadContext, locator: CaseLocator): void {
       this.clear();

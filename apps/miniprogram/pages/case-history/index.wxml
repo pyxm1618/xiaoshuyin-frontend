@@ -1,131 +1,161 @@
 <template name="caseRow">
-  <button size="mini" class="history-row" data-id="{{record.id}}" bindtap="openRecord">
-    {{record.statusLabel}} · {{record.phaseLabel}}（{{record.createdDate}} {{record.createdTime}} UTC 建立）
+  <button size="mini" class="history-row x-option" data-id="{{record.id}}" bindtap="openRecord">
+    <image class="x-icon" mode="aspectFit" src="{{record.status === 'CLOSED' ? '/art/icon-07.png' : '/art/icon-10.png'}}" aria-hidden="true"/>
+    <view class="x-grow">
+      <view class="x-between">
+        <text class="x-strong">{{record.phaseLabel}}</text>
+        <text class="x-badge {{record.status === 'CLOSED' ? 'closed-label' : ''}}">{{record.statusLabel}}</text>
+      </view>
+      <view class="x-note history-time">{{record.createdDate}} {{record.createdTime}} UTC 建立</view>
+    </view>
   </button>
 </template>
 
-<view wx:if="{{view.kind !== 'hidden'}}" class="history">
-  <button wx:if="{{view.kind === 'ready'}}" size="mini" bindtap="loadHistory">过往问题</button>
-  <view wx:elif="{{view.kind === 'loading'}}">正在读取问题记录…</view>
+<view wx:if="{{view.kind !== 'hidden'}}" class="history x-scope">
+  <view wx:if="{{view.kind === 'ready'}}" class="entry-row">
+    <image class="x-icon" mode="aspectFit" src="/art/icon-07.png" aria-hidden="true" />
+    <button class="x-option" size="mini" bindtap="loadHistory">过往问题</button>
+  </view>
+  <view wx:elif="{{view.kind === 'loading'}}" class="x-inset x-body">正在读取问题记录…</view>
   <block wx:elif="{{view.kind === 'unavailable'}}">
-    <view>暂时无法读取问题记录。</view>
-    <button size="mini" bindtap="loadHistory">重新查看</button>
+    <view class="x-inset x-body">暂时无法读取问题记录。</view>
+    <button size="mini" class="x-secondary x-space" bindtap="loadHistory">重新查看</button>
   </block>
   <block wx:elif="{{view.kind === 'history'}}">
-    <view>已结束的问题</view>
-    <view wx:if="{{!view.closed.length}}">当前没有可查看的已结束问题。</view>
-    <template wx:for="{{view.closed}}" wx:key="id" is="caseRow" data="{{record: item}}" />
-    <view>其他未结束的问题</view>
-    <view wx:if="{{!view.other.length}}">当前没有其他可查看的未结束问题。</view>
-    <template wx:for="{{view.other}}" wx:key="id" is="caseRow" data="{{record: item}}" />
-    <button size="mini" bindtap="loadHistory">重新查看</button>
-    <button size="mini" bindtap="returnToCurrent">返回当前进展</button>
+    <view class="x-between x-space">
+      <view class="x-heading x-grow">一起处理过的事</view>
+      <button size="mini" class="x-link" bindtap="loadHistory">重新查看</button>
+    </view>
+    <view wx:if="{{!view.closed.length && !view.other.length}}" class="history-empty">
+      <image class="history-book" mode="aspectFit" src="/art/icon-02.png" aria-hidden="true"/>
+      <view class="x-body x-space">当前没有可查看的过往问题。</view>
+    </view>
+    <block wx:else>
+      <view class="x-note x-tight">按实际记录回看。</view>
+      <view wx:if="{{view.closed.length}}" class="x-strong x-section">已结束的问题</view>
+      <template wx:for="{{view.closed}}" wx:key="id" is="caseRow" data="{{record: item}}" />
+      <view wx:if="{{view.other.length}}" class="x-strong x-section">其他未结束的问题</view>
+      <template wx:for="{{view.other}}" wx:key="id" is="caseRow" data="{{record: item}}" />
+    </block>
+    <button size="mini" class="x-secondary x-space" bindtap="returnToCurrent">返回当前进展</button>
   </block>
   <block wx:elif="{{view.kind === 'confirm-switch'}}">
-    <view>确认切换主要问题</view>
-    <view>当前主要问题：{{view.previous.statusLabel}} · {{view.previous.phaseLabel}}（{{view.previous.createdDate}} {{view.previous.createdTime}} UTC 建立）</view>
-    <view>切换到：{{view.target.statusLabel}} · {{view.target.phaseLabel}}（{{view.target.createdDate}} {{view.target.createdTime}} UTC 建立）</view>
-    <view>确认后会请求将所选问题设为当前主要问题。</view>
-    <view>切换成功后，原主要问题以后尚未发出的普通提醒会取消，已经记录的执行会保留。所选问题保持原来的状态和阶段。</view>
-    <view>逐项待办会怎样处理，目前还无法确认。</view>
-    <textarea aria-label="切换原因" placeholder="填写切换原因" maxlength="500" value="{{switchReason}}" bindinput="editSwitchReason" />
-    <button size="mini" bindtap="confirmPrimarySwitch" disabled="{{!reasonReady}}">确认切换</button>
-    <button size="mini" bindtap="returnToSelected">取消并返回这件事</button>
+    <view class="x-heading x-space">确认切换主要问题</view>
+    <view class="comparison x-space">
+      <view class="previous">
+        <view class="x-kicker">当前主要问题：</view>
+        <view class="x-body">{{view.previous.statusLabel}} · {{view.previous.phaseLabel}}</view>
+        <view class="x-note timestamp">（{{view.previous.createdDate}} {{view.previous.createdTime}} UTC 建立）</view>
+      </view>
+      <view class="target">
+        <view class="x-kicker">切换到：</view>
+        <view class="x-strong">{{view.target.statusLabel}} · {{view.target.phaseLabel}}</view>
+        <view class="x-note timestamp">（{{view.target.createdDate}} {{view.target.createdTime}} UTC 建立）</view>
+      </view>
+    </view>
+    <view class="x-body x-space">确认后会请求将所选问题设为当前主要问题。</view>
+    <view class="x-body x-tight">切换成功后，原主要问题以后尚未发出的普通提醒会取消，已经记录的执行会保留。所选问题保持原来的状态和阶段。</view>
+    <view class="x-note x-tight">逐项待办会怎样处理，目前还无法确认。</view>
+    <textarea aria-label="切换原因" placeholder="填写切换原因" maxlength="500" value="{{switchReason}}" bindinput="editSwitchReason" class="x-area x-space" />
+    <button size="mini" bindtap="confirmPrimarySwitch" disabled="{{!reasonReady}}" class="x-primary x-space {{!reasonReady ? 'x-disabled' : ''}}">确认切换</button>
+    <button size="mini" class="x-link x-tight switch-return" bindtap="returnToSelected">取消并返回这件事</button>
   </block>
-  <view wx:elif="{{view.kind === 'switch-submitting'}}">正在核对并提交切换…</view>
+  <view wx:elif="{{view.kind === 'switch-submitting'}}" class="x-inset x-body">正在核对并提交切换…</view>
   <block wx:elif="{{view.kind === 'switch-stopped'}}">
-    <view wx:if="{{view.safety}}">当前安全状态阻止切换主要问题。</view>
-    <view wx:else>未能切换。请重新查看当前权限和问题状态。</view>
-    <button size="mini" bindtap="loadHistory">返回问题列表</button>
+    <view wx:if="{{view.safety}}" class="x-inset x-body">当前安全状态阻止切换主要问题。</view>
+    <view wx:else class="x-inset x-body">未能切换。请重新查看当前权限和问题状态。</view>
+    <button size="mini" class="x-secondary x-space" bindtap="loadHistory">返回问题列表</button>
   </block>
   <block wx:elif="{{view.kind === 'switch-unknown'}}">
-    <view>暂时无法确认切换结果，请重新读取当前问题。</view>
-    <button size="mini" bindtap="returnToCurrent">查看当前问题</button>
+    <view class="x-inset x-body">暂时无法确认切换结果，请重新读取当前问题。</view>
+    <button size="mini" class="x-secondary x-space" bindtap="returnToCurrent">查看当前问题</button>
   </block>
   <block wx:elif="{{view.kind === 'switch-confirmed'}}">
-    <view>已切换主要问题</view>
-    <view>{{view.record.statusLabel}} · {{view.record.phaseLabel}}（{{view.record.createdDate}} 建立）</view>
-    <button size="mini" bindtap="returnToCurrent">查看当前问题</button>
-    <button size="mini" bindtap="loadHistory">返回问题列表</button>
+    <view class="x-heading x-space">已切换主要问题</view>
+    <view class="x-tile x-strong">{{view.record.statusLabel}} · {{view.record.phaseLabel}}（{{view.record.createdDate}} 建立）</view>
+    <button size="mini" class="x-secondary x-space" bindtap="returnToCurrent">查看当前问题</button>
+    <button size="mini" class="x-link x-tight" bindtap="loadHistory">返回问题列表</button>
   </block>
   <block wx:elif="{{view.kind === 'confirm-round'}}">
-    <view>确认从这件已结束的问题开新一轮</view>
-    <view>{{view.record.createdDate}} {{view.record.createdTime}} UTC 建立，最近更新于 {{view.record.updatedDate}}。</view>
-    <view>旧记录会保留。新一轮需要你重新描述，现在的评估按新一轮的资格办理。已有主要问题时，新一轮会先作为待选问题。</view>
-    <button size="mini" bindtap="confirmNewRound">确认开新一轮</button>
-    <button size="mini" bindtap="returnToSelected">取消并返回原记录</button>
+    <view class="x-heading x-space">确认从这件已结束的问题开新一轮</view>
+    <view class="x-tile x-strong">{{view.record.createdDate}} {{view.record.createdTime}} UTC 建立，最近更新于 {{view.record.updatedDate}}。</view>
+    <view class="x-body x-space">旧记录会保留。新一轮需要你重新描述，现在的评估按新一轮的资格办理。已有主要问题时，新一轮会先作为待选问题。</view>
+    <button size="mini" class="x-primary x-space" bindtap="confirmNewRound">确认开新一轮</button>
+    <button size="mini" class="x-link x-tight" bindtap="returnToSelected">取消并返回原记录</button>
   </block>
-  <view wx:elif="{{view.kind === 'round-submitting'}}">正在确认这一轮的结果…</view>
+  <view wx:elif="{{view.kind === 'round-submitting'}}" class="x-inset x-body">正在确认这一轮的结果…</view>
   <block wx:elif="{{view.kind === 'round-ready'}}">
-    <view wx:if="{{view.closed}}">新一轮目前也已结束。</view>
-    <view wx:elif="{{view.primary}}">新一轮目前是主要问题。请到当前进展写这轮的新情况。</view>
-    <view wx:else>新一轮已建立，目前是待选问题。有权切换后，才可在这轮重新描述和评估。</view>
-    <button wx:if="{{view.primary && !view.closed}}" size="mini" bindtap="returnToCurrent">查看当前进展</button>
-    <button wx:elif="{{!view.closed}}" size="mini" bindtap="openRoundCandidate">查看新一轮记录</button>
-    <button size="mini" bindtap="returnToSelected">返回原记录</button>
+    <view wx:if="{{view.closed}}" class="x-inset x-body">新一轮目前也已结束。</view>
+    <view wx:elif="{{view.primary}}" class="x-inset x-body">新一轮目前是主要问题。请到当前进展写这轮的新情况。</view>
+    <view wx:else class="x-inset x-body">新一轮已建立，目前是待选问题。有权切换后，才可在这轮重新描述和评估。</view>
+    <button wx:if="{{view.primary && !view.closed}}" size="mini" class="x-secondary x-space" bindtap="returnToCurrent">查看当前进展</button>
+    <button wx:elif="{{!view.closed}}" size="mini" class="x-secondary x-space" bindtap="openRoundCandidate">查看新一轮记录</button>
+    <button size="mini" class="x-link x-tight" bindtap="returnToSelected">返回原记录</button>
   </block>
   <block wx:elif="{{view.kind === 'round-unknown' || view.kind === 'round-stopped'}}">
-    <view wx:if="{{view.kind === 'round-unknown'}}">暂时无法核实这一轮的结果，可以核实同一次申请。</view>
-    <view wx:else>本次未能继续，请返回原记录重新核对。</view>
-    <button wx:if="{{view.kind === 'round-unknown'}}" size="mini" bindtap="confirmNewRound">核实同一次申请</button>
-    <button size="mini" bindtap="returnToSelected">返回原记录</button>
+    <view wx:if="{{view.kind === 'round-unknown'}}" class="x-inset x-body">暂时无法核实这一轮的结果，可以核实同一次申请。</view>
+    <view wx:else class="x-inset x-body">本次未能继续，请返回原记录重新核对。</view>
+    <button wx:if="{{view.kind === 'round-unknown'}}" size="mini" class="x-secondary x-space" bindtap="confirmNewRound">核实同一次申请</button>
+    <button size="mini" class="x-link x-tight" bindtap="returnToSelected">返回原记录</button>
   </block>
   <block wx:elif="{{view.kind === 'return-information'}}">
-    <view>关联新一轮服务</view>
-    <view>{{view.record.createdDate}} 建立的这件事已结束。</view>
-    <view>如果需要新一轮服务，须关联这段历史并保留原记录。目前暂不能从这里发起。</view>
-    <button size="mini" bindtap="returnToSelected">返回这件事的记录</button>
+    <view class="x-heading x-space">关联新一轮服务</view>
+    <view class="x-tile x-strong">{{view.record.createdDate}} 建立的这件事已结束。</view>
+    <view class="x-body x-space">如果需要新一轮服务，须关联这段历史并保留原记录。目前暂不能从这里发起。</view>
+    <button size="mini" class="x-secondary x-space" bindtap="returnToSelected">返回这件事的记录</button>
   </block>
   <block wx:elif="{{view.kind === 'detail'}}">
-    <view>问题记录</view>
-    <view>状态：{{view.record.statusLabel}}</view>
-    <view>阶段：{{view.record.phaseLabel}}</view>
-    <view>建立时间：{{view.record.createdDate}} {{view.record.createdTime}} UTC</view>
-    <view>最近更新：{{view.record.updatedDate}}</view>
-    <block wx:if="{{view.withdrawal.kind === 'recorded'}}">
-      <view>{{view.withdrawal.decision}}</view>
-      <view>结束时间：{{view.withdrawal.closedAt}}</view>
-    </block>
-    <block wx:elif="{{view.withdrawal.kind === 'retry'}}">
-      <view>暂时无法核对主动结束的记录。</view>
-      <button size="mini" bindtap="retryWithdrawal">重新核对结束记录</button>
-    </block>
-    <button wx:if="{{recurrenceEnabled && !sourceView}}" size="mini" bindtap="openA2001Sources">从本案选择本人已保存的评估首答</button>
-    <block wx:if="{{sourceView}}">
-      <view wx:if="{{sourceView.kind === 'loading'}}">正在核对本人可选的首答</view>
-      <block wx:elif="{{sourceView.kind === 'blocked'}}">
-        <view>目前无法查看本案的首答选项</view>
-        <button bindtap="retryA2001Sources">重新读取首答选项</button>
+    <view class="x-heading x-space">问题记录</view>
+    <view class="x-card">
+      <view class="x-badge">状态：{{view.record.statusLabel}}</view>
+      <view class="x-title x-tight">阶段：{{view.record.phaseLabel}}</view>
+      <view class="x-note x-tight">建立时间：{{view.record.createdDate}} {{view.record.createdTime}} UTC</view>
+      <view class="x-note x-tight">最近更新：{{view.record.updatedDate}}</view>
+      <block wx:if="{{view.withdrawal.kind === 'recorded'}}">
+        <view class="x-strong x-line-above">{{view.withdrawal.decision}}</view>
+        <view class="x-note x-tight">结束时间：{{view.withdrawal.closedAt}}</view>
       </block>
-      <button wx:elif="{{sourceView.kind === 'retry'}}" bindtap="retryA2001Sources">重新读取首答选项</button>
+      <block wx:elif="{{view.withdrawal.kind === 'retry'}}">
+        <view class="x-inset x-body">暂时无法核对主动结束的记录。</view>
+        <button size="mini" class="x-secondary x-space" bindtap="retryWithdrawal">重新核对结束记录</button>
+      </block>
+    </view>
+    <button wx:if="{{recurrenceEnabled && !sourceView}}" size="mini" class="x-link x-tight" bindtap="openA2001Sources">从本案选择本人已保存的评估首答</button>
+    <block wx:if="{{sourceView}}">
+      <view wx:if="{{sourceView.kind === 'loading'}}" class="x-body x-space">正在核对本人可选的首答</view>
+      <block wx:elif="{{sourceView.kind === 'blocked'}}">
+        <view class="x-body x-space">目前无法查看本案的首答选项</view>
+        <button class="x-secondary x-space" bindtap="retryA2001Sources">重新读取首答选项</button>
+      </block>
+      <button wx:elif="{{sourceView.kind === 'retry'}}" class="x-secondary x-space" bindtap="retryA2001Sources">重新读取首答选项</button>
       <block wx:elif="{{sourceView.kind === 'choices'}}">
-        <view wx:if="{{!sourceView.items.length && !sourceView.unavailable && !sourceView.more}}">没有可核对的本人首答</view>
-        <view wx:if="{{sourceView.unavailable}}">有首答目前无法核对</view>
+        <view wx:if="{{!sourceView.items.length && !sourceView.unavailable && !sourceView.more}}" class="x-body x-space">没有可核对的本人首答</view>
+        <view wx:if="{{sourceView.unavailable}}" class="x-body x-space">有首答目前无法核对</view>
         <block wx:for="{{sourceView.items}}" wx:key="index">
-          <button wx:if="{{item.selectable}}" data-index="{{index}}" bindtap="selectA2001Source">数字使用评估首答 · {{item.time}}</button>
-          <view wx:else>数字使用评估首答 · {{item.time}} · 无法辨认</view>
+          <button wx:if="{{item.selectable}}" data-index="{{index}}" class="x-option x-space source-choice" bindtap="selectA2001Source">数字使用评估首答 · {{item.time}}</button>
+          <view wx:else class="x-note x-inset source-unavailable">数字使用评估首答 · {{item.time}} · 无法辨认</view>
         </block>
-        <button wx:if="{{sourceView.more}}" bindtap="nextA2001Sources">查看更多首答</button>
+        <button wx:if="{{sourceView.more}}" class="x-link x-tight" bindtap="nextA2001Sources">查看更多首答</button>
       </block>
       <block wx:elif="{{sourceView.kind === 'selected'}}">
-        <view>数字使用评估首答 · {{sourceView.time}}</view>
+        <view class="x-tile x-strong">数字使用评估首答 · {{sourceView.time}}</view>
         <block wx:if="{{sourceView.action.status === 'confirm'}}">
-          <view>是否对这条首答提交删除申请？</view>
-          <button bindtap="submitA2001SourceRequest">确认提交删除申请</button>
-          <button bindtap="retryA2001Sources">改选首答</button>
+          <view class="x-title x-space">是否对这条首答提交删除申请？</view>
+          <button class="x-danger x-space" bindtap="submitA2001SourceRequest">确认提交删除申请</button>
+          <button class="x-secondary x-space" bindtap="retryA2001Sources">改选首答</button>
         </block>
-        <view wx:elif="{{sourceView.action.status === 'submitting'}}">正在核对并提交申请</view>
-        <view wx:elif="{{sourceView.action.status === 'received'}}">申请已收到，待核对范围</view>
-        <button wx:elif="{{sourceView.action.status === 'unknown'}}" bindtap="submitA2001SourceRequest">重新核对本次申请</button>
+        <view wx:elif="{{sourceView.action.status === 'submitting'}}" class="x-body x-space">正在核对并提交申请</view>
+        <view wx:elif="{{sourceView.action.status === 'received'}}" class="x-body x-space">申请已收到，待核对范围</view>
+        <button wx:elif="{{sourceView.action.status === 'unknown'}}" class="x-secondary x-space" bindtap="submitA2001SourceRequest">重新核对本次申请</button>
       </block>
-      <button wx:if="{{sourceView.action.status !== 'submitting'}}" size="mini" bindtap="closeA2001Sources">返回本案详情</button>
+      <button wx:if="{{sourceView.action.status !== 'submitting'}}" size="mini" class="x-secondary x-space" bindtap="closeA2001Sources">返回本案详情</button>
     </block>
     <block wx:else>
-      <button wx:if="{{view.canSwitch}}" size="mini" bindtap="reviewPrimarySwitch">设为主要问题</button>
-      <button wx:if="{{view.record.statusLabel === '已结束' && recurrenceEnabled}}" size="mini" bindtap="reviewNewRound">开新一轮</button>
-      <button wx:elif="{{view.record.statusLabel === '已结束'}}" size="mini" bindtap="explainNewRound">了解关联新一轮服务</button>
-      <button size="mini" bindtap="loadHistory">返回问题列表</button>
-      <button size="mini" bindtap="returnToCurrent">返回当前进展</button>
+      <button wx:if="{{view.canSwitch}}" size="mini" class="x-secondary x-space" bindtap="reviewPrimarySwitch">设为主要问题</button>
+      <button wx:if="{{view.record.statusLabel === '已结束' && recurrenceEnabled}}" size="mini" class="x-secondary x-space" bindtap="reviewNewRound">开新一轮</button>
+      <button wx:elif="{{view.record.statusLabel === '已结束'}}" size="mini" class="x-secondary x-space" bindtap="explainNewRound">了解关联新一轮服务</button>
+      <button size="mini" class="x-link x-tight" bindtap="loadHistory">返回问题列表</button>
+      <button size="mini" class="x-secondary x-space" bindtap="returnToCurrent">返回当前进展</button>
     </block>
   </block>
 </view>

@@ -1,34 +1,64 @@
-.statement {
-  border-top: 1rpx solid #dce5db;
-  margin-top: 32rpx;
-  padding-top: 32rpx;
-}
-
-.statement-title {
-  display: block;
-  font-size: 34rpx;
-  font-weight: 600;
-  line-height: 1.45;
-}
-
-.statement-copy {
-  margin-top: 12rpx;
-  color: #496151;
-  line-height: 1.6;
-}
-
-.statement-input {
-  box-sizing: border-box;
-  width: 100%;
-  min-height: 220rpx;
-  margin-top: 20rpx;
-  padding: 20rpx;
-  border: 2rpx solid #c9d7ca;
-  border-radius: 16rpx;
+@import "../../ui/theme.wxss";
+.statement-heading { padding: 0 8rpx 12rpx; gap: 8rpx; }
+.statement-hint { gap: 12rpx; margin-bottom: 20rpx; }
+.statement-leaf { width: 34rpx; height: 34rpx; }
+.statement-title.x-heading { font-size: 45rpx; }
+.statement-actor { flex-shrink: 0; width: 208rpx; height: 178rpx; transform: scaleX(-1); }
+.paper {
+  padding: 36rpx;
+  border-radius: 44rpx;
   background: #fff;
-  line-height: 1.6;
+  box-shadow: 0 8rpx 28rpx rgba(27, 70, 59, .04);
 }
-
-.statement button {
-  margin-top: 24rpx;
+.paper-caption { gap: 16rpx; padding: 0 6rpx; }
+.person { width: 24rpx; height: 28rpx; position: relative; }
+.person::before, .person::after {
+  content: "";
+  position: absolute;
+  border: 2rpx solid #097458;
+}
+.person::before { top: 0; left: 6rpx; width: 10rpx; height: 10rpx; border-radius: 50%; }
+.person::after { left: 0; bottom: 0; width: 22rpx; height: 9rpx; border-radius: 14rpx 14rpx 5rpx 5rpx; }
+.pencil {
+  flex-shrink: 0;
+  width: 24rpx;
+  height: 7rpx;
+  border: 2rpx solid #176d54;
+  border-radius: 2rpx 5rpx 5rpx 2rpx;
+  transform: rotate(-45deg);
+  position: relative;
+}
+.pencil::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: -10rpx;
+  border-right: 7rpx solid #176d54;
+  border-top: 4rpx solid transparent;
+  border-bottom: 4rpx solid transparent;
+}
+.pencil::after { content: ""; position: absolute; right: 5rpx; height: 100%; border-left: 2rpx solid #176d54; }
+.statement-input {
+  width: 100%;
+  margin-top: 28rpx;
+  height: 300rpx;
+  font-size: 34rpx;
+  line-height: 68rpx;
+  background: repeating-linear-gradient(transparent, transparent 66rpx, #dcece5 66rpx, #dcece5 68rpx);
+}
+.statement-copy { padding: 0 8rpx; }
+.purpose-label { display: flex; flex-wrap: wrap; align-items: baseline; padding: 16rpx 8rpx 0; }
+.purpose-label .x-strong { font-size: 33rpx; }
+.purpose-row {
+  padding: 24rpx 32rpx 24rpx 26rpx;
+  background: #fff;
+  border: 2rpx solid #cfe3da;
+  border-radius: 30rpx;
+}
+.purpose { width: 100%; min-height: 48rpx; font-size: 30rpx; line-height: 48rpx; }
+.statement-submit {
+  margin: 32rpx -36rpx 0;
+  padding: 28rpx 40rpx;
+  border-top: 2rpx solid #e1eee8;
+  background: #fff;
 }
