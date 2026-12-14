@@ -227,3 +227,64 @@ it('does not create a download with an already expired receipt',async()=>{
   expect(page.data.exportView.kind).toBe('expired');
   expect(downloads()).toHaveLength(0);
 });
+
+it.each(['/api/v1/me','/api/v1/families/current','/api/v1/cases',followups])('keeps the original key through an interrupted recheck of %s',async path=>{
+  const {page,replies,posts,receipt}=await setup();
+  await page.chooseExport();
+  replies[requests]=req=>req.fail({errMsg:'request:fail timeout'});
+  await page.confirmExport();
+  const previous=replies[path];
+  replies[path]=req=>req.fail({errMsg:'request:fail network'});
+  await page.confirmExport();
+  expect(posts()).toHaveLength(1);
+  expect(page.data.exportView.kind).toBe('unknown');
+  replies[path]=previous;
+  replies[requests]=[201,receipt];
+  await page.confirmExport();
+  expect(posts()[1]).toEqual(posts()[0]);
+  expect(page.data.exportView.kind).toBe('ready');
+  page.clear();
+});
+
+it('keeps the receipt when download permissions cannot be rechecked until the network recovers',async()=>{
+  const {page,replies,downloads,posts,receipt}=await setup();
+  await page.chooseExport();
+  await page.confirmExport();
+  const me=replies['/api/v1/me'];
+  replies['/api/v1/me']=req=>req.fail({errMsg:'request:fail timeout'});
+  await page.downloadExport();
+  expect(downloads()).toHaveLength(0);
+  expect(page.data.exportView.expiresAt).toBe(receipt.expiresAt);
+  replies['/api/v1/me']=me;
+  await page.downloadExport();
+  expect(page.data.exportView.kind).toBe('downloaded');
+  expect(downloads()).toHaveLength(1);
+  expect(posts()).toHaveLength(1);
+  page.clear();
+});
+
+it.each(['/api/v1/me','/api/v1/families/current','/api/v1/cases',followups])('clears on denied permission at %s',async path=>{
+  const {page,replies,downloads}=await setup();
+  await page.chooseExport();
+  await page.confirmExport();
+  replies[path]=[403,{code:'FORBIDDEN',message:'无权'}];
+  await page.downloadExport();
+  expect(page.data.exportView).toBeNull();
+  expect(page.data.view.kind).toBe('denied');
+  expect(downloads()).toHaveLength(0);
+});
+
+it('keeps an unexpired receipt through a temporary service error on the exact arrangement',async()=>{
+  const {page,replies,receipt,downloads}=await setup();
+  await page.chooseExport();
+  await page.confirmExport();
+  const previous=replies[followups];
+  replies[followups]=[500,{code:'INTERNAL_ERROR',message:'服务暂不可用'}];
+  await page.downloadExport();
+  expect(downloads()).toHaveLength(0);
+  expect(page.data.exportView.expiresAt).toBe(receipt.expiresAt);
+  replies[followups]=previous;
+  await page.downloadExport();
+  expect(page.data.exportView.kind).toBe('downloaded');
+  page.clear();
+});

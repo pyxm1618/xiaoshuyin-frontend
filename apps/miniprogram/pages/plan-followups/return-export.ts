@@ -2,7 +2,6 @@ import type { components } from '../../../../packages/generated/openapi';
 import type { Transport } from '../../transport/index';
 import { createRequestOwner } from '../../transport/lifecycle';
 import { createKey } from '../action-feedback/command-key';
-import { createJourney } from '../family-entry/journey';
 import type { AuthorisedReadContext, CaseLocator } from '../family-entry/journey';
 
 type Arrangement = components['schemas']['ConfirmedReturn'];
@@ -44,6 +43,7 @@ export function createReturnExport(transport: Transport, context: AuthorisedRead
   const { signal } = owner;
   const { caseId, version } = locator;
   const { bearerToken } = context;
+  let submitted = false;
   let selected: Arrangement | undefined;
   let key: string | undefined;
   let receipt: Receipt | undefined;
@@ -83,11 +83,44 @@ export function createReturnExport(transport: Transport, context: AuthorisedRead
     timer = setTimeout(scheduleExpiry, Math.min(2147483647, Date.parse(receipt.expiresAt) - Date.now()));
   }
 
+  function readFailure(result: { kind: string; status?: number }) {
+    if (result.kind === 'network' || result.kind === 'timeout' || (result.status ?? 0) >= 500) {
+      if (receipt && stillValid()) show({ kind: 'device-error', expiresAt: receipt.expiresAt });
+      else if (submitted) show({ kind: 'unknown' });
+      else show({ kind: 'unavailable' });
+    } else {
+      stop(result.status === 409 ? 'changed' : 'denied');
+    }
+    return undefined;
+  }
+
+  // The ordinary journey collapses transient failures and some permission failures
+  // into one unknown state. Preserve the distinction for same-command retries.
   async function readSource(): Promise<Arrangement | undefined> {
-    const current = await createJourney(transport).readAuthorisedCurrent(context, signal);
+    const options = { bearerToken, signal };
+    const me = await transport.request('/api/v1/me', 'get', options);
     if (!owner.active) return;
-    if (current.kind !== 'current' || current.caseId !== caseId || current.status === 'CLOSED'
-      || current.status === 'SAFETY_HOLD' || context.readOnly) {
+    if (me.kind !== 'data') return readFailure(me);
+    const { account, person } = me.data;
+    if (account.id !== context.accountId || account.status !== 'ACTIVE' || person.id !== context.personId
+      || person.profile?.ageBand !== 'ADULT' || person.profile.minorMode !== false || context.readOnly) {
+      stop('denied');
+      return;
+    }
+    const family = await transport.request('/api/v1/families/current', 'get', options);
+    if (!owner.active) return;
+    if (family.kind !== 'data') return readFailure(family);
+    if (family.data.id !== context.familyId) {
+      stop('denied');
+      return;
+    }
+    const list = await transport.request('/api/v1/cases', 'get', options);
+    if (!owner.active) return;
+    if (list.kind !== 'data') return readFailure(list);
+    const primary = list.data.items.filter(item => item.primary);
+    const [current] = primary;
+    if (primary.length !== 1 || !current || current.id !== caseId || current.status === 'CLOSED'
+      || current.status === 'SAFETY_HOLD') {
       stop('denied');
       return;
     }
@@ -99,8 +132,9 @@ export function createReturnExport(transport: Transport, context: AuthorisedRead
       bearerToken, signal, pathParams: { id: caseId }, query: { view: 'CURRENT_CONFIRMED_RETURN' }, exportVersion: true,
     });
     if (!owner.active) return;
-    if (result.kind !== 'data' || result.data.state === 'UNAVAILABLE') {
-      stop(result.kind === 'http' && result.status === 409 ? 'changed' : 'denied');
+    if (result.kind !== 'data') return readFailure(result);
+    if (result.data.state === 'UNAVAILABLE') {
+      stop('denied');
       return;
     }
     const { state, dueAt, timezone } = result.data;
@@ -130,6 +164,7 @@ export function createReturnExport(transport: Transport, context: AuthorisedRead
     key = commandKey;
     const source = await readSource();
     if (!source || !owner.active) return;
+    submitted = true;
     const result = await transport.request('/api/v1/data-requests', 'post', {
       bearerToken, signal, header: { 'Idempotency-Key': commandKey },
       body: { type: 'EXPORT', scope: { kind: 'OWN_CONFIRMED_RETURN', caseId,
