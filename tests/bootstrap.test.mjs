@@ -31,7 +31,7 @@ import {
   verifyTransportMetadataEquivalence,
   verifyTypeFixturePreservation,
 } from '../scripts/governance-policy.mjs';
-import { discoverApplicationTests, REPOSITORY, resolveGovernanceBase, validateGovernance } from '../scripts/governance.mjs';
+import { discoverApplicationTests, REPOSITORY, resolveGovernanceBase, validateGovernance, validateNodeAliasSync } from '../scripts/governance.mjs';
 import { verifyApplicationTests } from '../scripts/verify-all.mjs';
 
 const digest = (bytes) => createHash('sha256').update(bytes).digest('hex');
@@ -3488,4 +3488,46 @@ expect(operation.security).toEqual([{ bearerAuth: [] }]);`;
   assert.ok(migratedRuntime.endsWith('expect(operation.security).toEqual([{ bearerAuth: [] }]);'));
   assert.throws(() => receiptFixtureBaseline(runtimeFixture.replace('MeWithDataRequestReceiptsResponse', 'Other'), runtime, before, after),
     /Unexpected base source choice fixture shape/);
+});
+
+test('#458 binds only eight ordinary node aliases to the exact generated contract', () => {
+  const previous = { sourceCommit: '1452b58e90637b99453c8f645983d760c0eb93e5' };
+  const current = {
+    sourceCommit: '795daa86164f0148d38e8f29914988c601883216',
+    files: [
+      { sourcePath: 'packages/generated/openapi.json', sourceBlob: '086eb12ef42eff47627bbad9b98be7535caf68a9' },
+      { sourcePath: 'packages/generated/openapi.d.ts', sourceBlob: '42d3109ab7e2a07c303ae0e5f15016aa93af8105' },
+    ],
+  };
+  const pairs = new Map();
+  for (const [file, name] of [
+    ['action-feedback/alliance-report', 'Node'], ['action-feedback/target-selection', 'Detail'],
+    ['action-feedback/target-step', 'NodeRead'], ['assessment-recovery/reader', 'NodeDetail'],
+    ['assessment-response/prompt', 'NodeDetail'], ['family-review/reader', 'NodeView'],
+    ['phone-contract-preparation/quiz', 'Detail'], ['phone-contract-preparation/tools', 'SceneNode'],
+  ]) {
+    const operation = file.startsWith('phone-contract-preparation/')
+      ? "paths['/api/v1/cases/{id}/scene/nodes/{nodeCode}']['get']" : "operations['getDigitalUseSceneNode']";
+    const body = operation + "['responses'][200]['content']['application/json']";
+    pairs.set(`apps/miniprogram/pages/${file}.ts`, [
+      Buffer.from(`type ${name} = ${body};\nrender();\n`),
+      Buffer.from(`type ${name} = Extract<${body}, { caseId: string }>;\nrender();\n`),
+    ]);
+  }
+  const paths = [...pairs.keys()];
+  const read = path => pairs.get(path);
+  validateNodeAliasSync(previous, current, paths, read);
+  for (const invalid of [paths.slice(1), [...paths, 'extra.ts'], [...paths.slice(1), paths[1]]]) {
+    assert.throws(() => validateNodeAliasSync(previous, current, invalid, read), /exact #458/);
+  }
+  for (const invalid of [{ ...current, sourceCommit: previous.sourceCommit }, { ...current, files: current.files.slice(1) }]) {
+    assert.throws(() => validateNodeAliasSync(previous, invalid, paths, read), /exact #458/);
+  }
+  const [before, after] = read(paths[0]);
+  for (const change of ['renderOther();', 'render(); // extra']) {
+    assert.throws(() => validateNodeAliasSync(previous, current, paths,
+      () => [before, Buffer.from(after.toString().replace('render();', change))]), /Only the ordinary/);
+  }
+  assert.throws(() => validateNodeAliasSync(previous, current, paths, () => [before, before]), /Only the ordinary/);
+  assert.throws(() => validateNodeAliasSync(previous, current, paths, () => [Buffer.concat([before, before]), after]), /one original/);
 });
