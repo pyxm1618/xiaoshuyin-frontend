@@ -1,117 +1,125 @@
 {
   "repository": "pyxm1618/xiaoshuyin-frontend",
-  "base": "8451e1968e61c9ccad0a9557961282eea1c5f337",
+  "base": "f215e380ba574128ab44f30970e5001c16d62a7f",
   "authority": [
     [
+      "Docs/V1产品需求.md",
+      "139cbe39153fcc5303b46a9d0f2b77e37a547030",
+      "41a04a12db3d3a6ce59141e136de968f8a4944ee"
+    ],
+    [
       "Docs/V1技术设计.md",
-      "669230cca52262ed88f9442dadd8ef8f6539077d",
-      "6e4f449bffb4aa776479b9ffbd82b9bf493113a2"
+      "6e4f449bffb4aa776479b9ffbd82b9bf493113a2",
+      "27a5960fc9b2a8adeb4ce9b44082d0af627ce05e"
     ]
   ],
   "specs": {
     "specs/001-fe-wechat-runtime-transport/spec.md": {
-      "disposition": "converged",
-      "rationale": "同源正式 Authority 镜像及生成闭包变化由通用 Transport 的既有全量义务承接。更新 Spec 与 Analyze，冻结任务、Plan、Checklist、权限及既有业务入口不变。",
-      "evidence": "开发者逐项核对两份正式生成件、九份 Authority blob、仓库既有生成器与计数。独立 Plan AI 2 续签记录见本次 FE-001 Audit 1。",
-      "changedArtifacts": [
-        "specs/001-fe-wechat-runtime-transport/analyze.md",
-        "specs/001-fe-wechat-runtime-transport/spec.md"
-      ]
+      "disposition": "unchanged",
+      "rationale": "D5 第三用途不改变生成合同、HTTP 校验或请求生命周期义务。本轮合同无差额，最小 Transport 不实现业务授权或真实模型处理，原工件及既有 Audit 1 仍适用。",
+      "evidence": "specs/001-fe-wechat-runtime-transport/spec.md 的 Business Semantics Assessment 为 ENGINEERING/NONE；Scope FR-003 保持生成类型唯一来源，FR-006 及 Non-goals 排除生产 AI 流与业务。",
+      "changedArtifacts": []
     },
     "specs/002-fe-first-entry-identity-family/spec.md": {
       "disposition": "unchanged",
-      "rationale": "已交付的普通成人首次入口、身份和建家仍用 Phase 1 的账号／本人／家庭事实。新查询专用于已合法绑定的参与者发现 ACTIVE 标识，不影响成人入口，也不增加登录后请求。",
-      "evidence": "以基线该 Slice 的冻结 Spec、当前引用以及两版完整技术设计 blob 对读。唯一文本差异为 §28.6 的新只读发现说明。既有业务契约和冻结任务证据沿用对应基线。",
+      "rationale": "普通登录、建家和首次低龄 Mode A 仍按原本人、家庭、准确告知与未绑定 v1 同意办理。第三用途不能替代 UNDER_14 监护门禁，也不扩大现有告知的资料处理范围；本组不接 A2001 模型用途，原准入义务不变。",
+      "evidence": "specs/002-fe-first-entry-identity-family/spec.md 的 Scope、Non-goals 及“两种年龄段”验收；tasks.md T004 明确首次 Mode A 的告知、未绑定同意、同家作用域，Case/评估和 Mode B 属其他范围。",
       "changedArtifacts": []
     },
     "specs/003-fe-current-problem-journey-entry/spec.md": {
       "disposition": "unchanged",
-      "rationale": "既有当前案入场、归属、Safety 和 U04 读取依赖 Phase 1 的 Case 合同。参与者的新增本人发现不改变这些入口、拒绝或续接。",
-      "evidence": "以基线该 Slice 的冻结 Spec、当前引用以及两版完整技术设计 blob 对读。唯一文本差异为 §28.6 的新只读发现说明。既有业务契约和冻结任务证据沿用对应基线。",
+      "rationale": "U04 当前主案、默认七字段回访与合法首述交接仍只读授权事实，首述写入由 FE-004 持有。D5 不授予 Case 访问或交接资格，不新增模型请求，原同案版次、Safety 和失效清理义务仍适用。",
+      "evidence": "specs/003-fe-current-problem-journey-entry/spec.md 的 Scope 明确七字段默认摘要和内存交接；Non-goals、Business Semantics Assessment 及“打开首述”验收将业务写与只读分开。",
       "changedArtifacts": []
     },
     "specs/004-fe-assessment-triage/spec.md": {
       "disposition": "unchanged",
-      "rationale": "已冻结的评估入口、首述及分诊响应依赖 Phase 1/2 的 Case 与 Digital Use 场景读写。新增本人参与标识不给评估授权、题目或结果。",
-      "evidence": "以基线该 Slice 的冻结 Spec、当前引用以及两版完整技术设计 blob 对读。唯一文本差异为 §28.6 的新只读发现说明。既有业务契约和冻结任务证据沿用对应基线。",
+      "rationale": "本轮已同步 #480 第三用途 A2001_MODEL_PROCESSING；T015 正常版本暂停仍优先于 T014，不恢复入口、请求或已授权显示。普通首答及未选、拒绝、撤回不受该用途选择影响。D4 服务端成年事实核实、模型前独立确证整条新首答仅涉本人、适用依据、服务及实际启用、影响审查重新准入仍须分别满足；不得先送模型判断范围，不跨题位、回答或用途复用，不批准真实调用、外发或上线。原工件及 Audit 1 保留。",
+      "evidence": "specs/004-fe-assessment-triage/spec.md 的 T014/T015 与 plan.md 的 T015 冻结暂停和恢复条件。analyze.md 的 T015“两项用途、待合入/同步”仅记录前端 #137 当时准入事实；本轮已同步第三项，保留历史工件，不把原合成演练或本次文档同步作为实际启用证据。",
       "changedArtifacts": []
     },
     "specs/005-fe-current-understanding/spec.md": {
       "disposition": "unchanged",
-      "rationale": "Phase 2 下的家长理解版本、纠正、证据与当前案读写没有改动。新增查询不提供理解内容或判断。",
-      "evidence": "以基线该 Slice 的冻结 Spec、当前引用以及两版完整技术设计 blob 对读。唯一文本差异为 §28.6 的新只读发现说明。既有业务契约和冻结任务证据沿用对应基线。",
+      "rationale": "U06 同案当前理解的披露、结构化更正与精确版确认不变。A2001 本人意愿用途不能扩展成理解生成或跨成员使用许可；生成与流恢复仍在本组之外，原正文标识、服务端资格和版本义务仍适用。",
+      "evidence": "specs/005-fe-current-understanding/spec.md 的 Scope、Non-goals、Business Semantics Assessment；Upstream Traceability 以 U06、产品 §19A.4 和当前理解 GET/corrections/confirm/dispute 为依据。",
       "changedArtifacts": []
     },
     "specs/006-fe-goal-solution-direction/spec.md": {
       "disposition": "unchanged",
-      "rationale": "Phase 4 下的同版 Goal、方向及候选动作继续消费原 Goal／Case 合同。本人参与标识不改变目标版次或写入资格。",
-      "evidence": "以基线该 Slice 的冻结 Spec、当前引用以及两版完整技术设计 blob 对读。唯一文本差异为 §28.6 的新只读发现说明。既有业务契约和冻结任务证据沿用对应基线。",
+      "rationale": "U07 本人现况记录、Goal SAVE 与 CONFIRM 仍为独立明确操作，基线、当前理解和精确目标资格由服务端裁定。D5 不授权其他消息或目标处理，不改变 T106 首次保存、T107 同页返回及原版本义务。",
+      "evidence": "specs/006-fe-goal-solution-direction/spec.md 的 Scope、Non-goals、Business Semantics Assessment 及“以本人现况保存第一版”验收；现况消息与目标首次 SAVE 使用各自回执和键。",
       "changedArtifacts": []
     },
     "specs/007-fe-caregiver-intervention-plan/spec.md": {
       "disposition": "unchanged",
-      "rationale": "§7.3、§28.4 与 Phase 4 的原照护计划、个人执行、反馈和后继调整未因 §28.6 变动。合同新增的回访读分支不改变原精确计划历史；准入范围仍是原已审路径。",
-      "evidence": "以基线该 Slice 的冻结 Spec、当前引用以及两版完整技术设计 blob 对读。唯一文本差异为 §28.6 的新只读发现说明。既有业务契约和冻结任务证据沿用对应基线。",
+      "rationale": "已发布干预目录、精确 Goal、计划草稿、可行性、确认及后继版本仍按原 Phase 4 依据。第三用途不是专业发布或计划激活许可，不覆盖计划内容或其他回答；原执行、反馈及 FE-013 回顾交接义务不变。",
+      "evidence": "specs/007-fe-caregiver-intervention-plan/spec.md 的 Scope、Non-goals、Business Semantics Assessment 及 A06–A11；§7.3/§28.4 将选择、提议、可行性、确认与现实执行分开。",
       "changedArtifacts": []
     },
     "specs/008-fe-family-alliance-preparation/spec.md": {
       "disposition": "unchanged",
-      "rationale": "Phase 2 下的联盟准备节点、候选资料及原来源闭包未变。参与记录发现不是联盟准备或回执来源。",
-      "evidence": "以基线该 Slice 的冻结 Spec、当前引用以及两版完整技术设计 blob 对读。唯一文本差异为 §28.6 的新只读发现说明。既有业务契约和冻结任务证据沿用对应基线。",
+      "rationale": "A3000 家长自评与 A3001 准备确认不是 A2001 新首答的模型用途。D5 不改变六题题义、本人回执、节点可达或专业披露依据；A3002 仍交 FE-009，原来源、未知和撤权保护保持。",
+      "evidence": "specs/008-fe-family-alliance-preparation/spec.md 的 Scope、Non-goals 和 Business Semantics Assessment；U10/A3000/A3001 只记录家长观察与准备，不生成孩子同意或现实效果。",
       "changedArtifacts": []
     },
     "specs/009-fe-family-alliance-action/spec.md": {
       "disposition": "unchanged",
-      "rationale": "Phase 2/4 下的联盟目标选项、回执恢复与执行反馈仍按原版本和幂等请求。新增本人参与标识不进入已交付任务组。",
-      "evidence": "以基线该 Slice 的冻结 Spec、当前引用以及两版完整技术设计 blob 对读。唯一文本差异为 §28.6 的新只读发现说明。既有业务契约和冻结任务证据沿用对应基线。",
+      "rationale": "A3002 选择修订、所选目标、A3112 日志及本人材料化任务/Checkin 各用原来源和版本。A2001 用途不得跨题或回答复用，不改变联盟写入资格，仍不能从执行或自述推导孩子同意、效果或下一节点。",
+      "evidence": "specs/009-fe-family-alliance-action/spec.md 的 Scope、Non-goals、Business Semantics Assessment 及“A3112 连续日志”验收；U10/U13 保持联盟反馈与照护计划反馈分域。",
       "changedArtifacts": []
     },
     "specs/010-fe-child-participation/spec.md": {
       "disposition": "unchanged",
-      "rationale": "已冻结的邀请、配对、已知参与标识读取、原有本人撤回及私密应答继续使用原合同，原 withdraw 独立鉴权。§28.6 新增的重登后识别本人 ACTIVE 标识是附加只读能力，既不修改原命令，也不在本轮同步开通新入口或接入任务。",
-      "evidence": "以基线该 Slice 的冻结 Spec、当前引用以及两版完整技术设计 blob 对读。唯一文本差异为 §28.6 的新只读发现说明。既有业务契约和冻结任务证据沿用对应基线。",
+      "rationale": "14–17 岁孩子的邀请、身份核对、ACTIVE 参与、私答和本人退出继续独立授权。成年照护者的 A2001 用途不覆盖儿童回答，不替代监护同意、参与决定或私密内容披露；原自主选择和受众隔离义务不变。",
+      "evidence": "specs/010-fe-child-participation/spec.md 的 Scope、Non-goals、Business Semantics Assessment 及“自主参与与私答”验收；T105/T106 重登退出与新私答仍核本人 ACTIVE 记录。",
       "changedArtifacts": []
     },
     "specs/011-fe-phone-contract-preparation/spec.md": {
       "disposition": "unchanged",
-      "rationale": "Phase 2 原手机合约准备与准确参与来源、草案及授予路径未变。新增标识读取不批准协议、不替代已有绑定和请求。",
-      "evidence": "以基线该 Slice 的冻结 Spec、当前引用以及两版完整技术设计 blob 对读。唯一文本差异为 §28.6 的新只读发现说明。既有业务契约和冻结任务证据沿用对应基线。",
+      "rationale": "A4001–A4009 准备、模板和工具仍按原节点与来源。A4003 Simulation 另需专业内容、模型/Prompt、正式运行及成人合规资格；A2001 用途不能覆盖该练习，本次同步不解除原无合法来源时零练习请求的限制。",
+      "evidence": "specs/011-fe-phone-contract-preparation/spec.md 的 Scope、Non-goals、Backend and Contract Dependencies 及“练习或 HOLD”验收；U14/V1-C40 单列 A4003 运行前提。",
       "changedArtifacts": []
     },
     "specs/012-fe-phone-contract-execution/spec.md": {
       "disposition": "unchanged",
-      "rationale": "Phase 2 与 §12.6 的准确生效协议、双方签署及执行边界保持。参与标识发现不提供约定、签署或取消条件。",
-      "evidence": "以基线该 Slice 的冻结 Spec、当前引用以及两版完整技术设计 blob 对读。唯一文本差异为 §28.6 的新只读发现说明。既有业务契约和冻结任务证据沿用对应基线。",
+      "rationale": "手机约定草稿、两方独立签署、并列生效版和本人执行反馈保持原 §12.6 依据。A2001 模型授权不是条款签名，不能替代孩子参与或扩大反馈受众；原精确修订、暂不签和版本恢复义务仍适用。",
+      "evidence": "specs/012-fe-phone-contract-execution/spec.md 的 Scope、Non-goals、Business Semantics Assessment 及“准确首稿和双签”验收；T106 本人本版反馈不向其他家人披露。",
       "changedArtifacts": []
     },
     "specs/013-fe-digital-use-independent-review/spec.md": {
       "disposition": "unchanged",
-      "rationale": "Phase 4 的 CASE_OVERALL 复盘、已交付同版暂停／恢复及独立专题历史仍沿原合同；新的回访 GET opt-in 不覆盖精确历史，新增本人参与标识不改变复盘受众与写入资格。",
-      "evidence": "以基线该 Slice 的冻结 Spec、当前引用以及两版完整技术设计 blob 对读。唯一文本差异为 §28.6 的新只读发现说明。既有业务契约和冻结任务证据沿用对应基线。",
+      "rationale": "CASE_OVERALL 本人精确计划回顾、同版暂停/恢复与 A5001/A5002 独立专题历史不变。A2001 用途不授予回顾处理或专业结论，也不改变计划资格；原证据、对象、版本和服务端下一步义务保持。",
+      "evidence": "specs/013-fe-digital-use-independent-review/spec.md 的 Scope、Non-goals、Business Semantics Assessment 及“本人暂停与重登回看/显式恢复”验收；三种回顾各有对象和历史。",
       "changedArtifacts": []
     },
     "specs/014-fe-case-continuity-history/spec.md": {
       "disposition": "unchanged",
-      "rationale": "§28.11 与 Phase 5 的已冻结 U17 精确方案历史、结案与复发仍按原规则。#418 新查询需要独立接入和同案授权；当前精确历史请求和响应分支仍受原任务约束。§28.6 的参与标识新增不变更 FE-014 的 Authority。",
-      "evidence": "以基线该 Slice 的冻结 Spec、当前引用以及两版完整技术设计 blob 对读。唯一文本差异为 §28.6 的新只读发现说明。既有业务契约和冻结任务证据沿用对应基线。",
+      "rationale": "本轮已同步 #480 第三用途；T110 正常版本暂停仍优先于 T109，唯一主案、其他案及已结案详情均不恢复用途入口、请求或已授权显示。D4 服务端成年核实、模型前独立确证整条新首答仅涉本人、适用依据、服务及实际启用、影响审查重新准入仍须分别满足，不先送模型判断范围，不跨题位、回答或用途复用，不批准真实调用、外发或上线；未选、拒绝、撤回不影响普通答题。历史、结案、复发及回访义务不变；T111 原页重试/提醒说明与 D5 无关，仍不申请提醒、不发送通知。原工件及 Audit 1 保留。",
+      "evidence": "specs/014-fe-case-continuity-history/spec.md 的 Scope/Non-goals、T109/T110/T111 与 plan.md 的 T110。analyze.md 的 T110“两项用途、待合入/同步”仅为前端 #137 当时准入事实，本轮已同步第三项但不解除实际启用条件；T111 增量另据 U17/§2.9/§28.11，只读重试不新增业务写。",
       "changedArtifacts": []
     },
     "specs/015-fe-data-rights/spec.md": {
       "disposition": "unchanged",
-      "rationale": "Phase 5 的家庭数据权利、告知和本人同意等合同未改。参与查询重新核对 Consent 和 Compliance，不能赋给资料用途或权利管理权限。",
-      "evidence": "以基线该 Slice 的冻结 Spec、当前引用以及两版完整技术设计 blob 对读。唯一文本差异为 §28.6 的新只读发现说明。既有业务契约和冻结任务证据沿用对应基线。",
+      "rationale": "Mode B 仍只对可辨的同一既存孩子及原撤回链重新同意，监护撤回仍核精确用途、对象和版本。第三用途不扩大监护告知，也不将监护管理变成模型许可。A2001 首答来源选择/单条删除申请不是模型授权，受理仍仅 PENDING；本人回执进度、称呼和回访导出保持原范围，不因 D5 改变原资料权利义务。",
+      "evidence": "specs/015-fe-data-rights/spec.md 的 Scope/Non-goals、Business Semantics Assessment 与 T110/T111；明确首次 Mode A 归 FE-002、Mode B 同孩子同链、SELECTABLE 首答来源与删除申请分开，现案可见不等于消息披露或申请资格。",
       "changedArtifacts": []
     },
     "specs/016-fe-family-safety-referral/spec.md": {
       "disposition": "unchanged",
-      "rationale": "Phase 5 与 §27 的 Safety 阻断、资源和家庭转介继续沿已有服务及权利。ACTIVE 参与标识既非资源或安全状态，也不影响已审流程。",
-      "evidence": "以基线该 Slice 的冻结 Spec、当前引用以及两版完整技术设计 blob 对读。唯一文本差异为 §28.6 的新只读发现说明。既有业务契约和冻结任务证据沿用对应基线。",
+      "rationale": "U19 同案转介读取、可辨目标的接受/拒绝及 Safety 优先仍按原授权和资源版本。A2001 用途不授予转介或安全解除权限，不能把本人选择显示为已联系、连接或结果；原服务证据和失效清理义务不变。",
+      "evidence": "specs/016-fe-family-safety-referral/spec.md 的 Scope、Non-goals、Business Semantics Assessment 及“读取与 Safety/明确选择”验收；V1-C25/技术 §27 保持 Staff 解除独立。",
       "changedArtifacts": []
     },
     "specs/017-fe-staff-authority-operations/spec.md": {
       "disposition": "unchanged",
-      "rationale": "Phase 5 的运营本人授权、分派、目标浏览器与披露范围保持。新查询是本人参与者端读取，不能代替 Staff 账号宿主或分派资格。",
-      "evidence": "以基线该 Slice 的冻结 Spec、当前引用以及两版完整技术设计 blob 对读。唯一文本差异为 §28.6 的新只读发现说明。既有业务契约和冻结任务证据沿用对应基线。",
+      "rationale": "工作人员本人分派、DATA_RIGHTS 接手和范围核实仍按当前 capability、GLOBAL/CASE 与原父授权。成年照护者 A2001 用途不是 Staff 或专业资格，不扩大资料访问。T007 本人重登待核来源仍按原独立审核准入；接手、核实与最终删除结果继续分开，原运营义务不变。",
+      "evidence": "specs/017-fe-staff-authority-operations/spec.md 的 Scope、Non-goals、Upstream Traceability 与 T007“本人重登继续核实范围”；FR-01 和 T005–T007 保持精确本人分派与零读取副作用。",
+      "changedArtifacts": []
+    },
+    "specs/018-fe-visual-admission/spec.md": {
+      "disposition": "unchanged",
+      "rationale": "既有 152 项视觉增量不新增路由、接口、授权或专业内容。D5 不改变 Step 4 视觉依据，也不因用途入词表新增或恢复本人模型入口；仍受 FE-004 T015/FE-014 T110 的正常版本暂停约束，原状态条件、受众和技术验收义务保持。",
+      "evidence": "specs/018-fe-visual-admission/spec.md 的 Scope、Non-goals、Business Semantics Assessment 第 3/4 项及 FR-01 验收；原首答、监护、资料权利和运营模板须保留条件渲染，画面不授予业务能力。",
       "changedArtifacts": []
     }
   }

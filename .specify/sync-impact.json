@@ -1,14 +1,14 @@
 {
   "repository": "pyxm1618/xiaoshuyin-frontend",
   "snapshots": {
-    "contract": {
-      "previous": "988dedbdc2e3e9ab68462a2d49bbfb313edf7d0c",
-      "next": "db4c6570f97744f6470b7c321443456fa28fd14e",
+    "authority": {
+      "previous": "22c7de5172c33d48890498392d98990c24c7ca87",
+      "next": "d6081325376e1abfb9f5348ca63e5c30a58dbe21",
       "files": [
-        "packages/generated/openapi.json",
-        "packages/generated/openapi.d.ts"
+        "Docs/V1产品需求.md",
+        "Docs/V1技术设计.md"
       ],
-      "rationale": "同步后端 #476。GET /api/v1/staff/cases/{caseId}/data-requests 可选 view=MY_CLAIMED_PENDING_SCOPE，供原办理人按有效分派找回本人已接手且待核实范围的申请。省略 view 仍列未接手申请。分页、响应及核实操作不变，沿用 #475 保护观察和 #478 本人用途合同。FE017 T007 另行准入与交付。",
+      "rationale": "独立同步已合入后端 #480 的 D5 公开原文及已核来源。仅两份 Authority 改变，合同不变。新增 A2001_MODEL_PROCESSING 与监护、补评用途互不替代，仅覆盖获准成年照护者本人在本案 A2001 当次题位的一条新首答中表达的本人意愿；须按 D4 核实成年，并在模型处理前独立确证整条回答仅涉本人，不能先送模型判断范围。未选、拒绝、撤回不影响正常答题，不跨题位、回答或用途复用，不批准真实模型调用、外发或上线。基线 18 个规格逐项记录 unchanged，原规划和既有 Audit 1 保留；004 T015、014 T110 的正常版本暂停仍优先，实际启用须另行满足条件并重新准入，014 T111 与本次 D5 无关。",
       "changedSpecArtifacts": []
     }
   }
