@@ -4,6 +4,10 @@ import type { StaffAssignment } from './staff-session';
 export const dataRequestsPath = '/api/v1/staff/cases/{caseId}/data-requests';
 export const claimDataRequestPath = '/api/v1/staff/cases/{caseId}/data-requests/{requestId}/claim';
 
+export const verifyScopePath = '/api/v1/staff/cases/{caseId}/data-requests/{requestId}/verify-scope';
+export type ScopeReceipt = Extract<TransportResult<typeof verifyScopePath, 'post'>, { kind: 'data' }>['data'];
+export type ScopeResult = { kind: 'verified'; receipt: ScopeReceipt } | Exclude<ClaimResult, { kind: 'claimed' }>;
+
 type PendingPage = Extract<TransportResult<typeof dataRequestsPath, 'get'>, { kind: 'data' }>['data'];
 export type ClaimReceipt = Extract<TransportResult<typeof claimDataRequestPath, 'post'>, { kind: 'data' }>['data'];
 export type PendingDataRequests = { kind: 'ready'; page: PendingPage }
