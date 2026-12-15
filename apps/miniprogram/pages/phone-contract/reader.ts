@@ -31,7 +31,7 @@ export interface Version {
 
 export type PhoneContractVersions =
   | { kind: 'unavailable' }
-  | { kind: 'available'; active: (Version & { blocked: boolean; reviewUpdatedAt: string | null; canRevise: boolean }) | null; open: (Version & { editableTerms: EditableTerm[] }) | null };
+  | { kind: 'available'; active: (Version & { feedbackTarget: string | null; feedbackWritable: boolean; blocked: boolean; reviewUpdatedAt: string | null; canRevise: boolean }) | null; open: (Version & { editableTerms: EditableTerm[] }) | null };
 type EditableTerm = { field: TermField; label: string; term: DraftTerm };
 
 export function hasPreparationGrant(context: PhoneContractContext, locator: CaseLocator): boolean {
@@ -130,10 +130,76 @@ export async function readPhoneContractSnapshot(
       ...active,
       canRevise: mayRespond && !open && activeVersion.contract.adultPartyPersonId === context.personId
         && (activeVersion.execution.status === 'EXECUTABLE' || canReview),
+      feedbackTarget: activeVersion.execution.status === 'EXECUTABLE' && hasOwnSignature(activeVersion.contract, context)
+        ? activeVersion.contract.childPartyPersonId : null,
+      feedbackWritable: mayRespond,
       blocked: activeVersion.execution.status === 'BLOCKED',
       reviewUpdatedAt: canReview ? activeVersion.contract.updatedAt : null,
     } : null,
     open,
   };
   return { view, openContract: openRevision, ...(effective && { activeContract: effective }) };
+}
+
+type EffectiveVersion = NonNullable<Extract<PhoneContractVersions, { kind: 'available' }>['active']>;
+export type FeedbackItems = components['schemas']['A4011FeedbackView']['items'];
+export type FeedbackIntent = { key: string; note: string; revision: number };
+const feedbackPath = '/api/v1/cases/{id}/scene/nodes/{nodeCode}';
+
+async function currentFeedbackVersion(transport: Transport, context: PhoneContractContext, locator: CaseLocator,
+  selected: EffectiveVersion, signal: TransportSignal) {
+  const view = await readPhoneContractVersions(transport, context, locator, signal);
+  const active = view.kind === 'available' && view.active;
+  return active && active.feedbackTarget && active.feedbackTarget === selected.feedbackTarget
+    && active.id === selected.id && active.version === selected.version && active.revision === selected.revision
+    && !signal.cancelled ? active : null;
+}
+
+export async function readOwnFeedback(transport: Transport, context: PhoneContractContext, locator: CaseLocator,
+  selected: EffectiveVersion, signal: TransportSignal) {
+  const active = await currentFeedbackVersion(transport, context, locator, selected, signal);
+  if (!active) return null;
+  const result = await transport.request(feedbackPath, 'get', {
+    bearerToken: context.bearerToken, signal, pathParams: { id: locator.caseId, nodeCode: 'A4011' },
+    query: { view: 'OWN_EXECUTION_FEEDBACK', contractVersionId: active.id, contractVersion: active.version },
+  });
+  if (result.kind === 'network' || result.kind === 'timeout' || (result.kind === 'http' && result.status >= 500)) {
+    return 'offline' as const;
+  }
+  if (result.kind !== 'data' || !('items' in result.data) || result.data.contractVersionId !== active.id
+    || result.data.contractVersion !== active.version || signal.cancelled) return null;
+  return { items: result.data.items, writable: active.feedbackWritable };
+}
+
+export function validFeedback(note: string): boolean {
+  return !!note.trim() && Array.from(note).length <= 4000;
+}
+
+export async function writeOwnFeedback(transport: Transport, context: PhoneContractContext, locator: CaseLocator,
+  selected: EffectiveVersion, signal: TransportSignal, note: string, retry: FeedbackIntent | undefined,
+  createKey: () => Promise<string | undefined>): Promise<'changed' | 'verified' | 'no-key' | FeedbackIntent> {
+  if (!validFeedback(note) || context.readOnly || (retry && retry.note !== note)) return 'changed';
+  const active = await currentFeedbackVersion(transport, context, locator, selected, signal);
+  if (!active?.feedbackWritable || !active.feedbackTarget) return 'changed';
+  const options = { bearerToken: context.bearerToken, signal, pathParams: { id: locator.caseId, nodeCode: 'A4011' } };
+  const scene = await transport.request(feedbackPath, 'get', options);
+  if (scene.kind !== 'data' || scene.data.caseId !== locator.caseId || scene.data.caseVersion !== locator.version
+    || scene.data.targetPersonId !== active.feedbackTarget || signal.cancelled) return 'changed';
+  const { node, scenePackageVersion, targetPersonId } = scene.data;
+  if (node.nodeCode !== 'A4011' || node.sourceNodeCode !== 'A4011'
+    || !['AVAILABLE', 'IN_PROGRESS', 'COMPLETED'].includes(node.status)
+    || (retry && retry.revision !== node.revision)) return 'changed';
+  const key = retry?.key ?? await createKey();
+  if (!key || signal.cancelled) return 'no-key';
+  const receipt = await transport.request('/api/v1/cases/{id}/scene/nodes/{nodeCode}/responses', 'post', {
+    ...options, header: { 'Idempotency-Key': key },
+    body: { targetPersonId, expectedCaseVersion: locator.version, expectedNodeRevision: node.revision,
+      expectedScenePackageVersion: scenePackageVersion, response: { action: 'EXECUTION_FEEDBACK',
+        contractVersionId: active.id, contractVersion: active.version, note } },
+  });
+  if (receipt.kind === 'http' && [401, 403, 404, 409, 422].includes(receipt.status)) return 'changed';
+  if (receipt.kind === 'data' && receipt.status === 200 && receipt.data.caseId === locator.caseId
+    && receipt.data.targetPersonId === targetPersonId && receipt.data.scenePackageVersion === scenePackageVersion
+    && receipt.data.caseVersion >= locator.version) return 'verified';
+  return { key, note, revision: node.revision };
 }

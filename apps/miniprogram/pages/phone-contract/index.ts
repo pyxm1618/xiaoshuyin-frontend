@@ -12,6 +12,8 @@ import type { CaseLocator } from '../family-entry/journey';
 import { isTermField } from './terms';
 import type { TermField } from './terms';
 import { canReadPhoneContracts, hasOwnSignature, readPhoneContractSnapshot, readPhoneContractVersions } from './reader';
+import { readOwnFeedback, validFeedback, writeOwnFeedback } from './reader';
+import type { FeedbackIntent, FeedbackItems } from './reader';
 import type { DraftTerm, PhoneContractContext, PhoneContractVersions, RevisionTrigger, Version } from './reader';
 
 type VersionSlot = 'active' | 'open';
@@ -19,11 +21,15 @@ type VisibleVersions = Extract<PhoneContractVersions, { kind: 'available' }>;
 type VersionSelection = { slot: VersionSlot; id?: string; version: number; revision: number };
 type CommandStatus = '' | 'confirm' | 'submitting' | 'changed' | 'verified' | 'rejected' | 'unconfirmed' | 'retry-key' | 'deferred-no-actions';
 type Panel = { kind: 'hidden' | 'ready' | 'loading' } | PhoneContractVersions;
-type Binding = { transport: Transport; context: PhoneContractContext; locator: CaseLocator; owner?: RequestOwner };
+type Binding = { transport: Transport; context: PhoneContractContext; locator: CaseLocator; retry?: FeedbackIntent; owner?: RequestOwner };
 
 const bindings = new WeakMap<object, Binding>();
 const closedFaq: ContractFaq = { kind: 'closed' };
 
+const emptyFeedback = {
+  history: 'closed' as 'closed' | 'loading' | 'failed' | 'ready', feedbackItems: [] as FeedbackItems,
+  feedbackNote: '', feedbackWritable: false, feedbackValid: false, feedbackStatus: '' as CommandStatus,
+};
 const emptyEdit = { editStatus: '' as CommandStatus, draftTermState: 'PENDING' as DraftTerm['state'],
   draftTermText: '', draftTermReason: '', draftTermField: '' as TermField | '', draftTermLabel: '', draftTermCanSave: false };
 const emptyRevision = { revisionStatus: '' as CommandStatus, revisionTrigger: '' as RevisionTrigger | '', revisionReason: '' };
@@ -48,7 +54,7 @@ Component({
   data: {
     view: { kind: 'hidden' } as Panel, expanded: '' as VersionSlot | '',
     reviewStatus: '' as CommandStatus, signStatus: '' as CommandStatus,
-    ...emptyRevision,
+    ...emptyFeedback, ...emptyRevision,
     ...emptyEdit,
     faq: closedFaq as ContractFaq, canReadSupervision: false,
   },
@@ -64,10 +70,11 @@ Component({
     async loadVersions(selection?: VersionSelection): Promise<void> {
       const binding = bindings.get(this);
       if (!binding || this.hasSubmission()) return;
+      delete binding.retry;
       binding.owner?.cancel();
       const owner = createRequestOwner();
       binding.owner = owner;
-      this.setData({ view: { kind: 'loading' }, expanded: '', reviewStatus: '', signStatus: '', ...emptyRevision, ...emptyEdit, faq: closedFaq, canReadSupervision: false });
+      this.setData({ view: { kind: 'loading' }, expanded: '', ...emptyFeedback, reviewStatus: '', signStatus: '', ...emptyRevision, ...emptyEdit, faq: closedFaq, canReadSupervision: false });
       const { view, activeContract } = await readPhoneContractSnapshot(binding.transport, binding.context, binding.locator, owner.signal);
       if (!owner.active) return;
       const version = view.kind === 'available' && selection ? view[selection.slot] : undefined;
@@ -105,6 +112,61 @@ Component({
       this.triggerEvent('opensupervision', { id, version, revision });
     },
 
+    closeFeedback(): void {
+      const binding = bindings.get(this);
+      if (!binding || this.hasSubmission() || this.data.history === 'closed') return;
+      binding.owner?.cancel();
+      delete binding.retry;
+      this.setData(emptyFeedback);
+    },
+
+    editFeedback(event: WechatMiniprogram.CustomEvent<{ value: string }>): void {
+      if (!this.data.feedbackWritable || this.hasSubmission() || bindings.get(this)?.retry) return;
+      const feedbackNote = event.detail.value;
+      this.setData({ feedbackNote, feedbackValid: validFeedback(feedbackNote), feedbackStatus: '' });
+    },
+
+    async openFeedback(): Promise<void> { await this.refreshFeedback(false); },
+    async submitFeedback(): Promise<void> { await this.refreshFeedback(true); },
+
+    async refreshFeedback(submit: boolean): Promise<void> {
+      const binding = bindings.get(this);
+      const { view, expanded, feedbackNote, feedbackWritable } = this.data;
+      if (!binding || this.hasSubmission() || expanded !== 'active' || view.kind !== 'available'
+        || !view.active?.feedbackTarget || (submit && (!feedbackWritable || !validFeedback(feedbackNote)))) return;
+      const { transport, context, locator } = binding;
+      binding.owner?.cancel();
+      const owner = createRequestOwner();
+      binding.owner = owner;
+      this.setData({ ...emptyFeedback, ...emptyRevision, history: 'loading', faq: closedFaq,
+        feedbackStatus: submit ? 'submitting' : '' });
+      const result = submit ? await writeOwnFeedback(transport, context, locator, view.active, owner.signal,
+        feedbackNote, binding.retry, createKey) : binding.retry ?? null;
+      if (!owner.active) return;
+      delete binding.retry;
+      if (result === 'changed') {
+        this.setData(emptyFeedback);
+        const refresh = this.loadVersions({ slot: 'active', ...view.active });
+        const refreshOwner = binding.owner;
+        await refresh;
+        if (refreshOwner.active) this.setData({ feedbackStatus: 'changed' });
+        return;
+      }
+      const history = await readOwnFeedback(transport, context, locator, view.active, owner.signal);
+      if (!owner.active) return;
+      const feedbackStatus = !result ? '' : result === 'verified' ? 'verified'
+        : result === 'no-key' ? 'retry-key' : 'unconfirmed';
+      if (!history || history === 'offline') {
+        if (history === 'offline' && result && typeof result === 'object') binding.retry = result;
+        this.setData({ ...emptyFeedback, history: 'failed', feedbackStatus });
+        return;
+      }
+      const keep = history.writable && !!result && result !== 'verified';
+      if (keep && typeof result === 'object') binding.retry = result;
+      this.setData({ history: 'ready', feedbackItems: history.items, feedbackWritable: history.writable,
+        feedbackNote: keep ? binding.retry?.note ?? feedbackNote : '', feedbackValid: keep, feedbackStatus });
+    },
+
     async openFaq(): Promise<void> {
       const binding = bindings.get(this);
       const { view, expanded } = this.data;
@@ -112,7 +174,8 @@ Component({
       binding.owner?.cancel();
       const owner = createRequestOwner();
       binding.owner = owner;
-      this.setData({ faq: { kind: 'loading' } });
+      delete binding.retry;
+      this.setData({ ...emptyFeedback, faq: { kind: 'loading' } });
       const faq = await readPhoneContractFaq(binding.transport, binding.context, binding.locator, view.active, owner.signal);
       if (owner.active) this.setData({ faq });
     },
@@ -151,14 +214,14 @@ Component({
       const active = current.kind === 'available' ? current.active : null;
       if (!active || active.id !== selected.id || active.version !== selected.version
         || active.revision !== selected.revision || active.reviewUpdatedAt !== selected.reviewUpdatedAt) {
-        this.setData({ view: current, expanded: '', reviewStatus: 'changed' });
+        this.setData({ view: current, expanded: '', ...emptyFeedback, reviewStatus: 'changed' });
         return;
       }
 
       const key = await createKey();
       if (!owner.active) return;
       if (!canStillWrite(context)) {
-        this.setData({ view: { kind: 'unavailable' }, expanded: '', reviewStatus: 'changed' });
+        this.setData({ view: { kind: 'unavailable' }, expanded: '', ...emptyFeedback, reviewStatus: 'changed' });
         return;
       }
       if (!key) {
@@ -325,7 +388,8 @@ Component({
       const owner = createRequestOwner();
       binding.owner?.cancel();
       binding.owner = owner;
-      this.setData({ revisionStatus: 'submitting', faq: closedFaq });
+      delete binding.retry;
+      this.setData({ ...emptyFeedback, revisionStatus: 'submitting', faq: closedFaq });
 
       const current = await readPhoneContractVersions(transport, context, locator, owner.signal);
       if (!owner.active) return;
@@ -431,13 +495,13 @@ Component({
 
     hasSubmission(): boolean {
       const { reviewStatus, signStatus, revisionStatus, editStatus } = this.data;
-      return [reviewStatus, signStatus, revisionStatus, editStatus].includes('submitting');
+      return [this.data.feedbackStatus, reviewStatus, signStatus, revisionStatus, editStatus].includes('submitting');
     },
 
     clear(): void {
       bindings.get(this)?.owner?.cancel();
       bindings.delete(this);
-      this.setData({ view: { kind: 'hidden' }, expanded: '', reviewStatus: '', signStatus: '', ...emptyRevision, ...emptyEdit, faq: closedFaq, canReadSupervision: false });
+      this.setData({ view: { kind: 'hidden' }, expanded: '', ...emptyFeedback, reviewStatus: '', signStatus: '', ...emptyRevision, ...emptyEdit, faq: closedFaq, canReadSupervision: false });
     },
   },
 
