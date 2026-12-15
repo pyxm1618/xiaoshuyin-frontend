@@ -81,6 +81,7 @@ interface PlanComponent {
 
 interface UnderstandingGoalComponent {
   configure(transport: Transport, context: UnderstandingGoalContext, locator: CaseLocator): void;
+  takeConfirmedReturn(): CaseLocator | undefined;
   loadPresentedUnderstanding(presented: PresentedUnderstanding): Promise<void>;
   clear(): void;
 }
@@ -288,9 +289,18 @@ Page({
     const value: unknown = event.currentTarget.dataset.chapter;
     if (typeof value !== 'string' || (value !== '' && !Object.prototype.hasOwnProperty.call(chapters, value))) return;
     if ((value === 'review' && !this.data.reviewVisible) || (value === 'contract' && !this.data.contractVisible)) return;
-    this.setData({ chapter: value as Chapter | '' }, () => {
+    const scrollToTop = () => {
       if (typeof wx !== 'undefined') wx.pageScrollTo?.({ scrollTop: 0, duration: 0 });
-    });
+    };
+    const target = value === '' && this.data.chapter === 'goal'
+      ? this.connectedComponent<UnderstandingGoalComponent>('#understanding-goal')?.takeConfirmedReturn()
+      : undefined;
+    if (target && target.caseId === this.lastConfirmedCase) {
+      void this.screen?.open(target);
+      scrollToTop();
+      return;
+    }
+    this.setData({ chapter: value as Chapter | '' }, scrollToTop);
   },
 
   onShow(): void {
