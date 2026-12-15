@@ -289,3 +289,36 @@ async function releasedMaintenanceReads(): Promise<void> {
   await transport.request(path, 'get', { pathParams, query: { view: 'WAIT_FOR_OWN_OBSERVATION', planVersionId } });
 }
 void releasedMaintenanceReads;
+
+async function protectionObservationFlow(body: components['schemas']['CaregiverProtectionObservationRequest']): Promise<void> {
+  const path = '/api/v1/cases/{id}/reviews';
+  const pathParams = { id: 'case-id' };
+  const view = 'REVIEW_PROTECTION_OBSERVATIONS';
+  // @ts-expect-error the server resolves the current plan for this read
+  await transport.request(path, 'get', { pathParams, query: { view, planVersionId: body.planVersionId } });
+  const read = await transport.request(path, 'get', { pathParams, query: { view } });
+  if (read.kind !== 'data') return;
+  const etag: string = read.caseEtag;
+  if (read.data.state === 'UNAVAILABLE') {
+    // @ts-expect-error no conditions may be disclosed
+    void read.data.conditions;
+    return;
+  }
+  const header = { 'If-Match': etag, 'Idempotency-Key': 'record-key' };
+  const recorded = await transport.request(path, 'post', { pathParams, header, body });
+  if (recorded.kind !== 'data') return;
+  const receipt: components['schemas']['CaregiverProtectionObservationReceipt'] = recorded.data;
+  const tag: string = recorded.caseEtag;
+  void [tag, receipt.sourceRef];
+  // @ts-expect-error unknown time cannot carry an invented timestamp
+  await transport.request(path, 'post', { pathParams, header, body: { ...body, occurredTimeState: 'UNKNOWN', occurredAt: '2026-01-01T00:00:00Z' } });
+  const entry = await transport.request(path, 'post', { pathParams, header: { ...header, 'Idempotency-Key': 'enter-key' },
+    body: { operation: 'ENTER_MAINTENANCE', planVersionId: read.data.planVersionId, review: read.data.review,
+      sourceRefs: [{ type: 'OBSERVATION', id: 'selected-observation' }] } });
+  if (entry.kind === 'data') {
+    const revision: 2 = entry.data.review.version;
+    const current: string = entry.caseEtag;
+    void [revision, current, entry.data.enteredAt];
+  }
+}
+void protectionObservationFlow;

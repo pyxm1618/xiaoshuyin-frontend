@@ -1,3 +1,4 @@
+import { createTransport } from "../../apps/miniprogram/transport/index";
 import { describe, expect, test } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { operationResponses, responseSchemas } from '../../apps/miniprogram/transport/contract-statuses';
@@ -612,4 +613,122 @@ test('separates maintenance discovery and exact detail with independent strong E
     [record, detail + '&planVersionId=' + id], [{ ...record, planVersionId: id }, detail]]) {
     expect(decodeResponse(path, 'get', 200, body, headers, query)).toEqual({ kind: 'invalid' });
   }
+});
+
+describe('review protection observations and maintenance entry', () => {
+  const path = '/api/v1/cases/{id}/reviews';
+  const id = '00000000-0000-4000-8000-000000000001';
+  const planVersionId = '00000000-0000-4000-8000-000000000002';
+  const review = { id: '00000000-0000-4000-8000-000000000003', version: 1 };
+  const goal = { id: '00000000-0000-4000-8000-000000000004', version: 2 };
+  const sourceRef = { type: 'OBSERVATION', id: '00000000-0000-4000-8000-000000000005' };
+  const conditionIndex = 0;
+  const definitionRef = 'a'.repeat(64);
+  const recordedAt = '2026-12-10T01:02:03.123456Z';
+  const known = { occurredTimeState: 'KNOWN', occurredAt: recordedAt, value: { state: 'KNOWN', type: 'BOOLEAN', valueBoolean: false } };
+  const target = { caseId: id, caseVersion: 16, planVersionId, review, goal };
+  const query = { view: 'REVIEW_PROTECTION_OBSERVATIONS' };
+  const condition = { conditionIndex, definitionRef, condition: '条件', observationMethod: '记录',
+    input: { valueType: 'BOOLEAN', valueStates: ['KNOWN', 'UNKNOWN'], occurredTimeStates: ['KNOWN', 'UNKNOWN'] },
+    choices: [{ sourceRef, recordedAt, ...known }] };
+  const projection = { ...query, state: 'AVAILABLE', ...target, conditions: [condition] };
+  const operation = 'RECORD_REVIEW_PROTECTION_OBSERVATION';
+  const command = { operation, planVersionId, review, goal, conditionIndex, definitionRef, ...known };
+  const receipt = { operation, ...target, conditionIndex, definitionRef, sourceRef, recordedAt };
+  const tag = '"case-v16"';
+  const header = { 'If-Match': tag, 'Idempotency-Key': 'record-key' };
+  const pathParams = { id };
+  const entry = { operation: 'ENTER_MAINTENANCE', planVersionId, review, sourceRefs: [sourceRef] };
+  const result = { id: goal.id, version: 1, review: { id: review.id, version: 2 }, planVersionId, caseVersion: 17,
+    enteredAt: recordedAt, stableConditions: ['稳定情况'], retainedPractices: ['保留做法'], checkpoints: [recordedAt],
+    relapseSignals: ['再次出现'], reentryConditions: ['重新联系'] };
+
+  function client(data, tags = { ETag: tag }) {
+    const sent = [];
+    const transport = createTransport({ baseUrl: 'https://api.test.invalid', platform: {
+      request(options) {
+        sent.push(options);
+        options.success({ statusCode: 200, data: JSON.stringify(data), header: { 'Content-Type': 'application/json', ...tags } });
+        return { abort() {} };
+      },
+    } });
+    return { sent, read: (params = query) => transport.request(path, 'get', { pathParams, query: params }),
+      write: (body, headers = header) => transport.request(path, 'post', { pathParams, header: headers, body }) };
+  }
+
+  test('only the pure view reads conditions for the current case and strong version', async () => {
+    for (const data of [projection, { ...query, state: 'UNAVAILABLE' }]) {
+      const { sent, read } = client(data);
+      expect(await read()).toMatchObject({ kind: 'data', data, caseEtag: tag });
+      expect(sent[0].url).toBe('https://api.test.invalid/api/v1/cases/' + id + '/reviews?view=' + query.view);
+      for (const tags of [{}, { ETag: 'W/' + tag }, { ETag: tag, etag: tag }]) {
+        expect(await client(data, tags).read()).toEqual({ kind: 'invalid' });
+      }
+    }
+    for (const data of [{ ...projection, caseId: goal.id }, { ...projection, caseVersion: 17 },
+      { ...projection, state: 'UNAVAILABLE' }, { ...projection, conditions: [] }, { planVersionId, items: [] }]) {
+      expect(await client(data).read()).toEqual({ kind: 'invalid' });
+    }
+    expect(await client(projection).read({ view: 'WAIT_FOR_OWN_OBSERVATION' })).toEqual({ kind: 'invalid' });
+    const { sent, read } = client(projection);
+    for (const extra of [{ planVersionId }, { cursor: 'other' }]) {
+      expect(await read({ ...query, ...extra })).toEqual({ kind: 'invalid' });
+    }
+    expect(sent).toHaveLength(0);
+  });
+
+  test('sends known and unknown time without coercion and binds the precise observation receipt', async () => {
+    for (const body of [command, { ...command, occurredTimeState: 'UNKNOWN', occurredAt: null, value: { state: 'UNKNOWN' } },
+      { ...command, value: { state: 'KNOWN', type: 'NUMBER', valueNumber: 0, unit: '次' } },
+      { ...command, value: { state: 'KNOWN', type: 'TEXT', valueText: '记录' } }]) {
+      const { sent, write } = client(receipt);
+      expect(await write(body)).toMatchObject({ kind: 'data', data: receipt, caseEtag: tag });
+      expect(JSON.parse(sent[0].data)).toEqual(body);
+      expect(sent[0].header).toMatchObject(header);
+    }
+    for (const mismatch of [{ caseId: goal.id }, { caseVersion: 17 }, { review: { id, version: 1 } },
+      { goal: { ...goal, version: 3 } }, { planVersionId: id }, { conditionIndex: 1 }, { definitionRef: 'b'.repeat(64) },
+      { sourceRef: { ...sourceRef, type: 'ASSERTION' } }]) {
+      expect(await client({ ...receipt, ...mismatch }).write(command)).toEqual({ kind: 'invalid' });
+    }
+    expect(await client(receipt, {}).write(command)).toEqual({ kind: 'invalid' });
+    expect(await client(receipt).write(command, { ...header, 'If-Match': '"case-v15"' })).toEqual({ kind: 'invalid' });
+    expect(await client(receipt).write({ operation: 'OPEN', planVersionId })).toEqual({ kind: 'invalid' });
+  });
+
+  test('invalid observation or maintenance commands never reach the adapter', async () => {
+    const { sent, write } = client(receipt);
+    for (const invalid of [{ occurredAt: null }, { occurredTimeState: 'UNKNOWN' }, { occurredAt: '2026-02-29T12:00:00Z' },
+      { value: { state: 'UNKNOWN', valueText: 'extra' } }, { conditionIndex: -1 }, { definitionRef: 'unbound' },
+      { review: { ...review, version: 2 } }, { caseVersion: 16 }]) {
+      expect(await write({ ...command, ...invalid })).toEqual({ kind: 'invalid' });
+    }
+    expect(await write(command, { ...header, 'If-Match': 'W/' + tag })).toEqual({ kind: 'invalid' });
+    expect(await write(command, { 'If-Match': tag })).toEqual({ kind: 'invalid' });
+    expect(await write({ ...entry, sourceRefs: [sourceRef, sourceRef] })).toEqual({ kind: 'invalid' });
+    expect(sent).toHaveLength(0);
+  });
+
+  test('entry advances exactly once from the original If-Match, including a same-key replay', async () => {
+    const headers = { ...header, 'Idempotency-Key': 'same-enter-key' };
+    const accepted = client(result, { ETag: '"case-v17"' });
+    for (let attempt = 0; attempt < 2; attempt++) {
+      expect(await accepted.write(entry, headers)).toMatchObject({ kind: 'data', data: result, caseEtag: '"case-v17"' });
+      expect(accepted.sent[attempt].header).toMatchObject(headers);
+    }
+    for (const caseVersion of [15, 16, 18]) {
+      const response = client({ ...result, caseVersion }, { ETag: '"case-v' + caseVersion + '"' });
+      expect(await response.write(entry, headers)).toEqual({ kind: 'invalid' });
+    }
+  });
+
+  test('entry binds the v2 review and returned version, independently of the recorded observation', async () => {
+    const next = '"case-v17"';
+    const headers = { ...header, 'Idempotency-Key': 'new-enter-key' };
+    expect(await client(result, { ETag: next }).write(entry, headers)).toMatchObject({ kind: 'data', data: result, caseEtag: next });
+    expect(await client(result).write(entry, headers)).toEqual({ kind: 'invalid' });
+    expect(await client(result, { ETag: next }).write(command)).toEqual({ kind: 'invalid' });
+    expect(await client(receipt).write(entry, headers)).toEqual({ kind: 'invalid' });
+    expect(await client(result, { ETag: next }).write({ ...entry, review: { ...review, id } }, headers)).toEqual({ kind: 'invalid' });
+  });
 });

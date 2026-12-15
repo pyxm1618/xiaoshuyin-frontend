@@ -2,23 +2,22 @@
   "repository": "pyxm1618/xiaoshuyin-frontend",
   "snapshots": {
     "contract": {
-      "previous": "1c0c1573551ccb2b2bf59d42adb0a09df375d417",
-      "next": "efdc35f6349d211284f43ac6e944a398b9e61b7b",
+      "previous": "efdc35f6349d211284f43ac6e944a398b9e61b7b",
+      "next": "0869172b13823ac530f998cdf92041bc6a820442",
       "files": [
         "packages/generated/openapi.json",
         "packages/generated/openapi.d.ts"
       ],
-      "rationale": "同步 #460 到期处理及 #461 维持合同。FE013 原复盘仅保护兼容旧三种结果，隔离新完成行及其同 ID 开放记录并停止写入。维持详情与过期记录的完整展示留给 T108。",
+      "rationale": "同步后端 #475 的家长复盘保护观察读取和记录合同。FE013 既有等待补报、三种复盘结果和维持重登读取保持原有行为，家长记录、选择观察及首次进入维持的页面由 T109 单独交付。",
       "changedSpecArtifacts": [],
       "maintenance": {
         "feature": "001-fe-wechat-runtime-transport",
-        "rationale": "限定复盘查询组合，按两次读取分别核验响应与强 Case ETag，维持记录精确绑定方案。保留等待、暂停及旧历史读取。",
+        "rationale": "仅允许按本案读取保护观察，核对记录与进入维持的请求、回执及强 Case ETag。记录不推进案版本，进入维持按原请求版本加一，同键重放核对原回执。",
         "files": {
-          "apps/miniprogram/transport/index.ts": "95a6bb1af3a46580d896780636d80f80900bd0ab19fd3241568a51b871180bbc",
-          "apps/miniprogram/transport/response-contract.ts": "922dd4c54fa91ad3e395249ef7adca39a7e273dd02f4c8af2d2a3a44c1d9b052",
-          "tests/fe-001/contract.types.ts": "594add8979522ce2d4e04d0f5239af5c6c3fe06b40a98ae51dd360732a3850b7",
-          "tests/fe-001/transport-contract.test.mjs": "1a6773c51ef5d34177106c343bb0251caf421396ae1c6e0e7bbf55ba0944fa20",
-          "apps/miniprogram/pages/action-feedback/plan-review.ts": "11c0b3a15c5e8aa25f09d98988dc758cb82f7bd4ecc71fbcfb551eae2e9c6e7b"
+          "apps/miniprogram/transport/index.ts": "326fe9c6445e0a105614183aad855a111bff3339c760ba0ced6dc063654387fd",
+          "apps/miniprogram/transport/response-contract.ts": "003efb5e354105c84e61d832b8f1aa8a7f4986725487c7870552f0a96b1401f2",
+          "tests/fe-001/contract.types.ts": "69a7052c46914edeb7a33987c7b1f3a4d796b572c85818ba65a8c0180200c50f",
+          "tests/fe-001/transport-contract.test.mjs": "478874de6d83fe5d878258a407f45db2017abbfff6654bb12718d8e68e2f3161"
         }
       }
     }
