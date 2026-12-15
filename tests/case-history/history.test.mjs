@@ -1,3 +1,7 @@
+import { readCaseHistory } from '../../apps/miniprogram/pages/case-history/reader';
+import { createModelPurpose, discoverDecisions } from '../../apps/miniprogram/pages/a2001-first-answer/model-purpose';
+import { createRequestOwner } from '../../apps/miniprogram/transport/lifecycle';
+import { createKey } from '../../apps/miniprogram/pages/action-feedback/command-key';
 import { readFileSync } from 'node:fs';
 import { afterEach, expect, it, vi } from 'vitest';
 import { date, overview, scenario, testReadContext } from '../family-entry/fixtures.mjs';
@@ -461,11 +465,12 @@ it.each([
 });
 
 async function modelHistoryFixture(past = false) {
+  const target = past === 'other' ? other : closed;
   const { createTransport } = await import('../../apps/miniprogram/transport/index');
   const current = { ...overview, status: 'OPEN', phase: 'EXECUTION' };
-  const { transport: ordinary, calls } = scenario({ ...fixtures,
-    [listPath]: [200, { items: past ? [current, closed] : [current] }] });
-  const caseId = past ? closed.id : current.id;
+  const { transport: ordinary, calls } = scenario({ ...fixtures, [listPath + '/' + other.id]: [200, other],
+    [listPath]: [200, { items: past ? [current, target] : [current] }] });
+  const caseId = past ? target.id : current.id;
   const purpose = 'A2001_MODEL_PROCESSING';
   const scope = { purpose, caseId, caseVersion: 1, nodeId: '55555555-5555-4555-8555-555555555555',
     visitId: '66666666-6666-4666-8666-666666666666', questionVersion: 'q1', scenePackageVersion: 'v1' };
@@ -501,53 +506,83 @@ async function modelHistoryFixture(past = false) {
   } };
   const consent = createTransport({ baseUrl: 'https://fixture.invalid', platform });
   vi.stubGlobal('wx', { getRandomValues({ success }) { success({ randomValues: new Uint8Array(16).fill(3).buffer }); } });
-  const page = await mount({ request(path, method, options) {
+  const transport = { request(path, method, options) {
     return (path.startsWith('/api/v1/consents') ? consent : ordinary).request(path, method, options);
-  } });
-  const pick = () => page.selectModelDecision({ currentTarget: { dataset: { index: 1 } } });
-  return { page, requests, calls, pick, detail, items, platform, purpose, decisionId, caseId };
+  } };
+  return { transport, requests, calls, detail, items, platform, purpose, decisionId, caseId };
 }
 
-it.each([false, true])('discovers only by case and revokes the explicitly selected older grant (past=%s)', async past => {
-  const { page, requests, calls, pick, purpose, caseId, decisionId } = await modelHistoryFixture(past);
+it.each([false, true, 'other'])('keeps normal history free of model controls and requests (past=%s)', async past => {
+  const { transport, requests } = await modelHistoryFixture(past);
+  const page = await mount(transport);
   await page.loadHistory();
-  if (past) await select(page, closed);
+  expect(page.data.view.kind).toBe('history');
+  expect(page.data.view).not.toHaveProperty('currentPurposeCaseId');
+  if (past) {
+    await select(page, past === 'other' ? other : closed);
+    expect(page.data.view.kind).toBe('detail');
+  }
+  expect(Object.keys(page).filter(key => /model|purpose/i.test(key))).toEqual([]);
+  expect(page.data).not.toHaveProperty('purpose');
+  expect(readFileSync(new URL('../../apps/miniprogram/pages/case-history/index.wxml', import.meta.url), 'utf8'))
+    .not.toMatch(/模型|purpose|modelHistory/i);
+  expect(requests).toEqual([]);
+});
+
+async function isolatedDecisions(transport, caseId) {
+  const owner = createRequestOwner();
+  const loseAccess = () => {
+    owner.cancel();
+    model.reset();
+  };
+  const decisions = await discoverDecisions(transport, testReadContext, caseId, owner, () => owner.cancel());
+  const state = { purpose: null };
+  const model = createModelPurpose(transport, testReadContext, caseId,
+    purpose => { state.purpose = purpose; }, createKey, loseAccess);
+  return { decisions, model, state, owner };
+}
+
+it.each([false, true, 'other'])('discovers only by case and revokes the explicitly selected older grant (past=%s)', async past => {
+  const { transport, requests, calls, purpose, caseId, decisionId } = await modelHistoryFixture(past);
+  const owner = createRequestOwner();
+  const view = await readCaseHistory(transport, testReadContext, owner.signal, past ? caseId : undefined,
+    undefined, { includeCurrentPurposeCase: true });
+  if (past) expect(view).toMatchObject({ kind: 'detail', record: { id: caseId } });
   else {
-    expect(page.data.view).toMatchObject({ currentPurposeCaseId: caseId, closed: [], other: [] });
-    await select(page, overview);
+    expect(view).toMatchObject({ currentPurposeCaseId: caseId, closed: [], other: [] });
     expect(calls.some(([path]) => path === listPath + '/' + caseId)).toBe(false);
   }
-  await page.openModelHistory();
+  const { model, decisions, state } = await isolatedDecisions(transport, past ? view.record.id : view.currentPurposeCaseId);
   expect(requests.map(call => call.query)).toEqual([{ purpose, caseId, view: 'OWN_A2001_DECISIONS' }]);
-  expect(page.data.purpose).toBeNull();
-  expect(page.data.decisionList.items[1].text).toContain('.123456Z');
-  await pick();
-  expect(page.data.purpose).toMatchObject({ choose: false, revoke: true, notice: { noticeText: '合成告知' } });
-  page.revokePurpose();
+  expect(state.purpose).toBeNull();
+  expect(decisions.items[1].text).toContain('.123456Z');
+  await model.inspect(decisions.selected(1));
+  expect(state.purpose).toMatchObject({ choose: false, revoke: true, notice: { noticeText: '合成告知' } });
+  model.select('REVOKED');
   expect(requests).toHaveLength(2);
-  await page.confirmPurpose();
+  await model.confirm();
   expect(requests.map(call => call.method)).toEqual(['GET', 'GET', 'GET', 'POST', 'GET']);
   expect(requests[2].query).toEqual(requests[1].query);
   expect(requests[3]).toMatchObject({ path: '/api/v1/consents/' + decisionId + '/revoke', method: 'POST',
     key: expect.any(String), body: { purpose, caseId, expectedVersion: 1 } });
   expect(requests[1].query).toEqual({ purpose, caseId, decisionId });
   expect(requests.at(-1).query).toEqual(requests[1].query);
-  expect(page.data.purpose).toMatchObject({ revoked: true, revoke: false, choose: false });
-  page.closeModelHistory();
-  expect(page.data.view.kind).toBe(past ? 'detail' : 'history');
-  expect(page.data.decisionList).toBeNull();
+  expect(state.purpose).toMatchObject({ revoked: true, revoke: false, choose: false });
+  model.reset();
+  expect(view.kind).toBe(past ? 'detail' : 'history');
+  expect(state.purpose).toBeNull();
 });
 
 it('withholds writes on mismatched original scope and clears personal records after access loss', async () => {
-  const { page, pick, detail, requests, platform } = await modelHistoryFixture();
-  await page.loadHistory();
-  await page.openModelHistory();
+  const { transport, caseId, detail, requests, platform } = await modelHistoryFixture();
+  const { model, decisions, state, owner } = await isolatedDecisions(transport, caseId);
   detail.scope = { ...detail.scope, visitId: other.id };
   detail.record = { ...detail.record, visitId: other.id };
-  await pick();
-  expect(page.data.purpose.revoke).toBe(false);
+  await model.inspect(decisions.selected(1));
+  expect(state.purpose.revoke).toBe(false);
   platform.denied = true;
-  await page.openPurpose();
-  expect(page.data).toMatchObject({ view: { kind: 'hidden' }, purpose: null, decisionList: null, selectedDecision: '' });
+  await model.open();
+  expect(owner.active).toBe(false);
+  expect(state.purpose).toBeNull();
   expect(requests.every(call => call.method === 'GET')).toBe(true);
 });

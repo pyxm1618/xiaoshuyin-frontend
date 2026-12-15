@@ -1,18 +1,32 @@
 {
   "repository": "pyxm1618/xiaoshuyin-frontend",
-  "feature": "017-fe-staff-authority-operations",
-  "base": "7495e1a0b6233a3407315d826955987e3c06bad0",
-  "binding": "6dfd1fdff0d1df8cd779cd919b1387868b343acbd0b029eb841006fff91efdfa",
-  "tasks": {
-    "T007": {
-      "taskDigest": "ac76ab2b17349ceac389831c3a9c18a47d2556aa79eb9a7f5fae1c873543af7c",
-      "files": [
-        "apps/operations/assigned-data-requests.ts",
-        "apps/operations/operations.tsx",
-        "apps/operations/staff-session.ts",
-        "apps/operations/tests/assigned-data-requests.test.ts",
-        "tests/fe-017/assigned-data-requests.test.mjs"
-      ]
+  "kind": "multi-slice",
+  "slices": {
+    "004-fe-assessment-triage": {
+      "tasks": {
+        "T015": {
+          "taskDigest": "8b33b1dd994719a3b3db0eb4d75231f4f5c5011c30055407dc62eb29d451e0ee",
+          "files": [
+            "apps/miniprogram/pages/a2001-first-answer/index.ts",
+            "apps/miniprogram/pages/a2001-first-answer/index.wxml",
+            "tests/a2001-first-answer/answer.test.mjs"
+          ]
+        }
+      }
+    },
+    "014-fe-case-continuity-history": {
+      "tasks": {
+        "T110": {
+          "taskDigest": "7e1145c9d202fb7bb92884d9b1b194005b65e150fbc79aa18843cfb6854d5a4b",
+          "files": [
+            "apps/miniprogram/pages/case-history/index.ts",
+            "apps/miniprogram/pages/case-history/index.wxml",
+            "tests/case-history/history.test.mjs"
+          ]
+        }
+      }
     }
-  }
+  },
+  "base": "42143f759421645435735d123b1d0f63440847e5",
+  "binding": "26a3770926b456e666e5d656d7533c828b5c7bd6f18b754e6fc85d7a6721ec51"
 }
