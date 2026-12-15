@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { createKey } from '../../apps/miniprogram/pages/action-feedback/command-key';
 import { createTransport } from '../../apps/miniprogram/transport/index';
 import { describe, expect, it, vi } from 'vitest';
 import { createFirstAnswerScreen } from '../../apps/miniprogram/pages/a2001-first-answer/answer';
@@ -332,15 +334,45 @@ async function modelFixture() {
   vi.stubGlobal('wx', { getRandomValues({ success }) { success({ randomValues: new Uint8Array(16).fill(++counter).buffer }); } });
   await import('../../apps/miniprogram/pages/a2001-first-answer/index');
   async function login() {
+    const data = {};
+    const screen = createFirstAnswerScreen(transport, { ...testReadContext, bearerToken: 'synthetic-session-' + ++counter },
+      { caseId, version: openAssessment.version }, view => { data.view = view; }, createKey,
+      purpose => { data.purpose = purpose; });
+    await screen.open();
+    return { data, chooseAnswerOption: screen.chooseOption, submitAnswer: screen.submit, hide: screen.clear,
+      openPurpose: screen.model.open, confirmPurpose: screen.model.confirm,
+      allowPurpose: () => screen.model.select('GRANTED'), declinePurpose: () => screen.model.select('DECLINED'),
+      revokePurpose: () => screen.model.select('REVOKED') };
+  }
+  async function mountAnswer() {
     const panel = { ...registration.methods, data: structuredClone(registration.data),
       setData(update) { Object.assign(this.data, update); } };
     panel.configure(transport, { ...testReadContext, bearerToken: 'synthetic-session-' + ++counter }, { caseId, version: openAssessment.version });
     await vi.waitFor(() => expect(panel.data.view.kind).toBe('answer'));
     return panel;
   }
-  return { login, state, platform, requests, hide: panel => registration.pageLifetimes.hide.call(panel),
+  return { login, mountAnswer, state, platform, requests, hide: panel => panel.hide(),
     writes: () => requests.filter(c => c.method === 'POST') };
 }
+
+it('mounts ordinary and resumed answers without model actions or consent traffic', async () => {
+  const { mountAnswer, requests } = await modelFixture();
+  try {
+    const template = readFileSync(new URL('../../apps/miniprogram/pages/a2001-first-answer/index.wxml', import.meta.url), 'utf8');
+    expect(template).not.toMatch(/模型|purpose/i);
+    const first = await mountAnswer();
+    first.clear();
+    const resumed = await mountAnswer();
+    expect(Object.keys(resumed).filter(key => /purpose/i.test(key))).toEqual([]);
+    expect(resumed.data).not.toHaveProperty('purpose');
+    resumed.chooseAnswerOption();
+    resumed.submitAnswer();
+    await vi.waitFor(() => expect(resumed.data.view.kind).toBe('recorded'));
+    expect(resumed.data.view.deletion).toBe('available');
+    expect(resumed.data).not.toHaveProperty('purpose');
+    expect(requests.map(call => call.path)).toEqual([casePath + '/messages']);
+  } finally { vi.unstubAllGlobals(); }
+});
 
 it('keeps model decisions separate from the answer and withdraws by the original grant after saving', async () => {
   const { login, requests, writes, hide } = await modelFixture();

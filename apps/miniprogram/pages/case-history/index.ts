@@ -1,4 +1,3 @@
-import { createModelPurpose, discoverDecisions, type DecisionLabel, type PurposeView } from '../a2001-first-answer/model-purpose';
 import { createHistoryA2001Sources } from './a2001-sources';
 import type { SourceView } from './a2001-sources';
 import type { Transport } from '../../transport/index';
@@ -26,9 +25,6 @@ type Binding = {
   transport: Transport;
   context: CaseHistoryContext;
   owner?: RequestOwner;
-  discovery?: RequestOwner;
-  decisions?: NonNullable<Awaited<ReturnType<typeof discoverDecisions>>>;
-  model?: ReturnType<typeof createModelPurpose>;
   sources?: ReturnType<typeof createHistoryA2001Sources>;
   switchAttempted: boolean;
   rounds: Map<string, RoundAttempt>;
@@ -52,8 +48,6 @@ const sessionRounds = new WeakMap<CaseHistoryContext, {
 
 Component({
   data: {
-    decisionList: null as null | { items: DecisionLabel[]; message: string },
-    selectedDecision: '', purpose: null as PurposeView | null,
     view: { kind: 'hidden' } as View, switchReason: '', reasonReady: false, recurrenceEnabled: false, sourceView: null as SourceView | null },
 
   observers: {
@@ -84,7 +78,6 @@ Component({
       const { view, sourceView } = this.data;
       if (!binding || view.kind === 'switch-submitting' || view.kind === 'round-submitting'
         || (sourceView?.kind === 'selected' && sourceView.action.status === 'submitting')) return;
-      this.closeModelHistory();
       this.closeA2001Sources();
       binding.owner?.cancel();
       delete binding.reviewedRound;
@@ -107,7 +100,6 @@ Component({
     async readHistory(selectedId?: string): Promise<void> {
       const binding = bindings.get(this);
       if (!binding || ['switch-submitting', 'round-submitting'].includes(this.data.view.kind)) return;
-      this.closeModelHistory();
       this.closeA2001Sources();
       delete binding.reviewedRound;
       delete binding.reviewedSwitch;
@@ -116,8 +108,7 @@ Component({
       binding.owner = owner;
       this.setData({ view: { kind: 'loading' }, switchReason: '', reasonReady: false });
       const view = await readCaseHistory(binding.transport, binding.context, owner.signal, selectedId,
-        (records, target) => !binding.switchAttempted && !!eligibleSwitch(binding.context, records, target),
-        { includeCurrentPurposeCase: true });
+        (records, target) => !binding.switchAttempted && !!eligibleSwitch(binding.context, records, target));
       if (!owner.active) return;
       this.setData({ view });
       if (view.kind !== 'detail' || view.record.status !== 'CLOSED' || binding.context.readOnly) return;
@@ -142,64 +133,10 @@ Component({
       const view = this.data.view;
       if (view.kind === 'detail' && view.withdrawal?.kind === 'retry') void this.readHistory(view.record.id);
     },
-
-    async openModelHistory(): Promise<void> {
-      const binding = bindings.get(this);
-      const { view } = this.data;
-      const caseId = view.kind === 'history' ? view.currentPurposeCaseId : view.kind === 'detail' ? view.record.id : undefined;
-      if (!caseId || !binding || binding.context.readOnly || binding.sources || binding.model?.writing()) return;
-      this.closeModelHistory();
-      const owner = createRequestOwner();
-      binding.discovery = owner;
-      const loseAccess = () => {
-        if (!owner.active) return;
-        this.clear();
-        binding.sessionExpired?.();
-      };
-      this.setData({ decisionList: { items: [], message: '正在查看本案的本人决定…' } });
-      const decisions = await discoverDecisions(binding.transport, binding.context, caseId, owner, loseAccess);
-      if (!owner.active) return;
-      if (!decisions) {
-        this.setData({ decisionList: { items: [], message: '暂时无法核对本案决定。' } });
-        return;
-      }
-      binding.decisions = decisions;
-      binding.model = createModelPurpose(binding.transport, binding.context, caseId,
-        purpose => { if (owner.active) this.setData({ purpose }); }, createKey, loseAccess);
-      this.setData({ decisionList: { items: decisions.items, message: decisions.items.length ? '' : '本案没有可查看的本人模型决定。' } });
-    },
-
-    selectModelDecision(event: WechatMiniprogram.BaseEvent) {
-      const binding = bindings.get(this);
-      const index = event.currentTarget.dataset.index;
-      const row = binding?.decisions?.selected(index);
-      if (!row || !binding?.model || this.data.selectedDecision) return;
-      this.setData({ selectedDecision: this.data.decisionList?.items[index]?.text ?? '' });
-      return binding.model.inspect(row);
-    },
-
-    openPurpose() { return bindings.get(this)?.model?.open(); },
-    revokePurpose() { bindings.get(this)?.model?.select('REVOKED'); },
-    confirmPurpose() { return bindings.get(this)?.model?.confirm(); },
-    cancelPurpose() { bindings.get(this)?.model?.cancel(); },
-    closePurpose() { return this.openModelHistory(); },
-
-    closeModelHistory() {
-      const binding = bindings.get(this);
-      binding?.discovery?.cancel();
-      binding?.model?.reset();
-      if (binding) {
-        delete binding.discovery;
-        delete binding.model;
-        delete binding.decisions;
-      }
-      if (this.data.decisionList) this.setData({ decisionList: null, selectedDecision: '', purpose: null });
-    },
-
     async openA2001Sources(): Promise<void> {
       const binding = bindings.get(this);
       const { view } = this.data;
-      if (!binding || binding.context.readOnly || view.kind !== 'detail' || binding.sources || binding.discovery) return;
+      if (!binding || binding.context.readOnly || view.kind !== 'detail' || binding.sources) return;
       const sources = createHistoryA2001Sources(binding.transport, binding.context, view.record.id,
         sourceView => this.setData({ sourceView }), () => {
           this.clear();
@@ -240,7 +177,7 @@ Component({
     async reviewPrimarySwitch(): Promise<void> {
       const binding = bindings.get(this);
       const { view } = this.data;
-      if (!binding || binding.discovery || binding.switchAttempted || view.kind !== 'detail' || !view.canSwitch) return;
+      if (!binding || binding.switchAttempted || view.kind !== 'detail' || !view.canSwitch) return;
       binding.owner?.cancel();
       const owner = createRequestOwner();
       binding.owner = owner;
@@ -299,7 +236,7 @@ Component({
     async reviewNewRound(): Promise<void> {
       const binding = bindings.get(this);
       const { view } = this.data;
-      if (!binding || binding.discovery || binding.context.readOnly || view.kind !== 'detail' || view.record.statusLabel !== '已结束') return;
+      if (!binding || binding.context.readOnly || view.kind !== 'detail' || view.record.statusLabel !== '已结束') return;
       binding.owner?.cancel();
       const owner = createRequestOwner();
       binding.owner = owner;
@@ -377,14 +314,12 @@ Component({
         || this.data.view.kind === 'detail' || this.data.view.kind === 'history'
         || (this.data.view.kind === 'round-ready' && this.data.view.primary && !this.data.view.closed)) {
         bindings.get(this)?.owner?.cancel();
-        this.closeModelHistory();
         this.closeA2001Sources();
         this.triggerEvent('returncurrent');
       }
     },
 
     clear(): void {
-      this.closeModelHistory();
       this.closeA2001Sources();
       bindings.get(this)?.owner?.cancel();
       bindings.delete(this);
