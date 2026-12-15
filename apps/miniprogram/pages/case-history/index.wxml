@@ -1,3 +1,4 @@
+<import src="../a2001-first-answer/index.wxml"/>
 <template name="caseRow">
   <button size="mini" class="history-row x-option" data-id="{{record.id}}" bindtap="openRecord">
     <image class="x-icon" mode="aspectFit" src="{{record.status === 'CLOSED' ? '/art/icon-07.png' : '/art/icon-10.png'}}" aria-hidden="true"/>
@@ -12,7 +13,21 @@
 </template>
 
 <view wx:if="{{view.kind !== 'hidden'}}" class="history x-scope">
-  <view wx:if="{{view.kind === 'ready'}}" class="entry-row">
+  <view wx:if="{{decisionList}}" class="x-stack x-inset">
+    <view class="x-heading">{{view.kind === 'history' ? '当前问题' : '本案'}} · 本人模型用途决定</view>
+    <view wx:if="{{decisionList.message}}" role="status">{{decisionList.message}}</view>
+    <block wx:if="{{selectedDecision}}">
+      <view class="x-note">所选记录 · {{selectedDecision}}</view>
+      <template is="answer-purpose" data="{{purpose, recorded: true}}"/>
+    </block>
+    <block wx:else>
+      <button wx:for="{{decisionList.items}}" wx:key="index" class="x-option" data-index="{{item.index}}"
+        disabled="{{!item.selectable}}" bindtap="selectModelDecision">{{item.text}}{{item.selectable ? '' : '（无法区分）'}}</button>
+    </block>
+    <button wx:if="{{!selectedDecision}}" class="x-link" bindtap="openModelHistory">重新读取决定</button>
+    <button class="x-secondary" disabled="{{purpose.busy}}" bindtap="closeModelHistory">{{view.kind === 'history' ? '返回问题列表' : '返回本案详情'}}</button>
+  </view>
+  <view wx:elif="{{view.kind === 'ready'}}" class="entry-row">
     <image class="x-icon" mode="aspectFit" src="/art/icon-07.png" aria-hidden="true" />
     <button class="x-option" size="mini" bindtap="loadHistory">过往问题</button>
   </view>
@@ -26,6 +41,7 @@
       <view class="x-heading x-grow">一起处理过的事</view>
       <button size="mini" class="x-link" bindtap="loadHistory">重新查看</button>
     </view>
+    <button wx:if="{{view.currentPurposeCaseId}}" class="x-option" bindtap="openModelHistory">查看当前问题的本人模型用途决定</button>
     <view wx:if="{{!view.closed.length && !view.other.length}}" class="history-empty">
       <image class="history-book" mode="aspectFit" src="/art/icon-02.png" aria-hidden="true"/>
       <view class="x-body x-space">当前没有可查看的过往问题。</view>
@@ -120,6 +136,7 @@
         <button size="mini" class="x-secondary x-space" bindtap="retryWithdrawal">重新核对结束记录</button>
       </block>
     </view>
+    <button wx:if="{{recurrenceEnabled && !sourceView}}" class="x-link x-tight" bindtap="openModelHistory">查看本案的本人模型用途决定</button>
     <button wx:if="{{recurrenceEnabled && !sourceView}}" size="mini" class="x-link x-tight" bindtap="openA2001Sources">从本案选择本人已保存的评估首答</button>
     <block wx:if="{{sourceView}}">
       <view wx:if="{{sourceView.kind === 'loading'}}" class="x-body x-space">正在核对本人可选的首答</view>

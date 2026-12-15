@@ -33,7 +33,7 @@ export function projectRecord(record: CaseRecord) {
 export type RecordSummary = ReturnType<typeof projectRecord>;
 export type CaseHistory =
   | { kind: 'unavailable' }
-  | { kind: 'history'; closed: RecordSummary[]; other: RecordSummary[] }
+  | { kind: 'history'; currentPurposeCaseId?: string; closed: RecordSummary[]; other: RecordSummary[] }
   | { kind: 'detail'; record: RecordSummary; canSwitch: boolean };
 
 const unavailable = { kind: 'unavailable' } as const;
@@ -91,6 +91,7 @@ export async function readExactCase(
 export async function readCaseHistory(
   transport: Transport, context: AuthorisedReadContext, signal: TransportSignal, selectedId?: string,
   canSwitch: (records: CaseRecord[], target: CaseRecord) => boolean = () => false,
+  options?: { includeCurrentPurposeCase: boolean },
 ): Promise<CaseHistory> {
   const isCurrent = captureAudience(context, signal);
   const audience = await readScopedCaseAudience(transport, context, signal, false);
@@ -98,8 +99,10 @@ export async function readCaseHistory(
   const visible = audience.records;
   const records = visible.filter(record => record.status === 'CLOSED' || !record.primary);
   if (selectedId === undefined) {
+    const primary = visible.filter(record => record.primary && record.status !== 'CLOSED');
+    const current = options?.includeCurrentPurposeCase && !context.readOnly && primary.length === 1 && primary[0]?.status === 'OPEN' ? primary[0] : undefined;
     return {
-      kind: 'history',
+      kind: 'history', ...(current ? { currentPurposeCaseId: current.id } : {}),
       closed: records.filter(record => record.status === 'CLOSED').map(projectRecord),
       other: records.filter(record => record.status !== 'CLOSED').map(projectRecord),
     };

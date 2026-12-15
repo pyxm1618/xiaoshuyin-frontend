@@ -1,3 +1,4 @@
+import { createModelPurpose, type PurposeView } from './model-purpose';
 import type { components } from '../../../../packages/generated/openapi';
 import { createRequestOwner } from '../../transport/lifecycle';
 import type { RequestOwner } from '../../transport/lifecycle';
@@ -9,6 +10,7 @@ import type { OwnMessageDeletionView } from '../parent-data-rights/own-message-d
 
 type DialogueRequest = Extract<components['schemas']['CreateCaseMessageRequest'], { mode: 'DIALOGUE' }>;
 type Prompt = {
+  caseVersion: number; scenePackageVersion: string;
   target: string;
   source: string;
   body: string;
@@ -29,6 +31,7 @@ export function createFirstAnswerScreen(
   locator: CaseLocator,
   render: (view: AnswerView) => void,
   createKey: () => Promise<string | undefined>,
+  showPurpose?: (view: PurposeView | null) => void,
 ) {
   const journey = createJourney(transport);
   let owner: RequestOwner | undefined;
@@ -37,6 +40,8 @@ export function createFirstAnswerScreen(
   let draft = '';
   let review = false;
   let writing = false;
+  const model = showPurpose ? createModelPurpose(transport, context, locator.caseId, showPurpose, createKey,
+    () => clear('session-unavailable')) : undefined;
   const deletion = createOwnMessageDeletion(transport, context, view => {
     if (!owner?.active) return;
     if (!view) {
@@ -76,6 +81,7 @@ export function createFirstAnswerScreen(
       && question.minSelections === 1 && question.maxSelections === 1 && question.options.length === 1
       && question.options[0]?.value === 'GENERAL_ADVICE' ? question.options[0].label : '';
     return {
+      caseVersion, scenePackageVersion: response.data.scenePackageVersion,
       target: targetPersonId, source: JSON.stringify([provenance.sourceBlob, content.contentVersion]),
       body, question: question.text, option: approvedOption,
       ...(firstAnswerChallenge ? { challenge: firstAnswerChallenge } : {}),
@@ -101,6 +107,7 @@ export function createFirstAnswerScreen(
     owner?.cancel();
     owner = undefined;
     resetAnswer();
+    model?.reset();
     deletion.clear();
     render({ kind: next });
   }
@@ -113,6 +120,7 @@ export function createFirstAnswerScreen(
     const current = await readPrompt(initial.signal, false);
     if (!initial.active || !current?.challenge) return;
     prompt = current;
+    model?.reset({ caseVersion: current.caseVersion, scenePackageVersion: current.scenePackageVersion });
     showAnswer('ready');
   }
 
@@ -130,6 +138,7 @@ export function createFirstAnswerScreen(
   async function reloadAfterConflict(previous: Prompt, submission: RequestOwner): Promise<void> {
     prompt = undefined;
     pending = undefined;
+    model?.reset();
     render({ kind: 'loading' });
     const current = await readPrompt(submission.signal, true);
     if (!submission.active) return;
@@ -141,12 +150,13 @@ export function createFirstAnswerScreen(
     if (current.source !== previous.source || current.question !== previous.question
       || current.option !== previous.option || current.body !== previous.body) draft = '';
     prompt = current;
+    model?.reset({ caseVersion: current.caseVersion, scenePackageVersion: current.scenePackageVersion });
     review = true;
     showAnswer(current.challenge ? 'ready' : 'unavailable');
   }
 
   async function submit(): Promise<void> {
-    if (writing || !owner?.active || !prompt?.challenge || !draft.trim()) return;
+    if (model?.writing() || writing || !owner?.active || !prompt?.challenge || !draft.trim()) return;
     const current = prompt;
     const challenge = prompt.challenge;
     const submission = owner;
@@ -172,6 +182,7 @@ export function createFirstAnswerScreen(
     if (!submission.active) return;
     writing = false;
     if (result.kind === 'data' && result.status === 201 && 'persisted' in result.data && result.data.persisted) {
+      model?.saved();
       resetAnswer();
       if (!deletion.offer({ caseId: locator.caseId, messageId: result.data.message_id })) clear('recorded');
     } else if (result.kind === 'http' && result.status === 409) {
@@ -184,6 +195,6 @@ export function createFirstAnswerScreen(
     }
   }
 
-  return { open, chooseOption, setDraft, submit, clear,
+  return { model, open, chooseOption, setDraft, submit, clear,
     chooseDeletion: deletion.choose, cancelDeletion: deletion.cancel, submitDeletion: deletion.submit };
 }
