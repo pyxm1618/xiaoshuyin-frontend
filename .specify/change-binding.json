@@ -1,11 +1,12 @@
 {
   "repository": "pyxm1618/xiaoshuyin-frontend",
-  "feature": "015-fe-data-rights",
+  "feature": "017-fe-staff-authority-operations",
   "kind": "implementation",
   "files": {
-    "apps/miniprogram/pages/parent-data-rights/receipt-reader.ts": "61dc3513bd74df36f4196e7a5570c146a7154f50031ed7a8be16d446cd0d2073",
-    "apps/miniprogram/pages/parent-data-rights/receipts.ts": "e9641de9a637d1c335d027bb7edac474bbeb89d40304fd6daf0f4693250d92e2",
-    "apps/miniprogram/pages/parent-data-rights/receipts.wxml": "9004d1056ba4509b4ce33afc8d8c9c6b8a8b11ca0af8f5ef7f1e63b9a761c4bf",
-    "tests/parent-data-rights/receipts.test.mjs": "fb122cb5fae55c520ebb1a836336b66cfc7511874c0de093aaee630d9e38b5a8"
+    "apps/operations/assigned-data-requests.ts": "f92e6d0d8682568d4de0d8ed4f03f28de686f45c6b9bae3768abfb64a0740c1d",
+    "apps/operations/operations.tsx": "5d730d40b6aa07c17e8ddf6b89561f2f03f9061dea754bf40621df25498f1e1a",
+    "apps/operations/staff-session.ts": "8966152b73c3fa4255a40a2c2d8f4861ea02d90076843bf29e8bd86bd9600aac",
+    "apps/operations/tests/assigned-data-requests.test.ts": "565aa039d52bde5b8db4fe52da301907aafbe5318cdb9d8181614d806f6f44d7",
+    "tests/fe-017/assigned-data-requests.test.mjs": "dcac49973d8c05dc37312e308a27d1216df68683026f3fe47f3ac00588d8520e"
   }
 }
