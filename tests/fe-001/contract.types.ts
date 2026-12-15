@@ -322,3 +322,59 @@ async function protectionObservationFlow(body: components['schemas']['CaregiverP
   }
 }
 void protectionObservationFlow;
+async function separateModelConsent(choice: operations['chooseA2001ModelProcessing']['requestBody']['content']['application/json']) {
+  const path = '/api/v1/consents';
+  const purpose = 'A2001_MODEL_PROCESSING';
+  const caseId = choice.caseId;
+  const guardian = await transport.request(path, 'get');
+  if (guardian.kind === 'data') {
+    void guardian.data.consentAdministrationRecovery;
+    // @ts-expect-error default read does not supply a model-purpose decision
+    void guardian.data.record;
+  }
+  const view = 'OWN_A2001_DECISIONS';
+  const history = await transport.request(path, 'get', { query: { purpose, caseId, view } });
+  if (history.kind === 'data') {
+    for (const item of history.data.items) {
+      const id: string = item.decisionId;
+      void [id, item.isChainHead, item.revokedBySuccessor];
+    }
+    // @ts-expect-error the history is not a guardian administration list
+    void history.data.consentAdministrationRecovery;
+    // @ts-expect-error selecting a decision requires a separate precise read
+    void history.data.canRevoke;
+  }
+  // @ts-expect-error discovery and a precise decision are mutually exclusive
+  await transport.request(path, 'get', { query: { purpose, caseId, view, decisionId: 'other' } });
+  // @ts-expect-error discovery needs the purpose and case
+  await transport.request(path, 'get', { query: { view } });
+  const current = await transport.request(path, 'get', { query: { purpose, caseId } });
+  if (current.kind === 'data') {
+    const node: string = current.data.scope.nodeId;
+    void [node, current.data.canChoose, current.data.effective];
+    // @ts-expect-error purpose reads do not list guardian records
+    void current.data.items;
+  }
+  // @ts-expect-error the model purpose requires a case
+  await transport.request(path, 'get', { query: { purpose } });
+  // @ts-expect-error a case alone cannot request a consent list
+  await transport.request(path, 'get', { query: { caseId } });
+  const header = { 'Idempotency-Key': 'choice-key' };
+  // @ts-expect-error initial and successor preconditions cannot be mixed
+  await transport.request(path, 'post', { header, body: { ...choice, expectedDecisionId: null, expectedVersion: 1 } });
+  const decision = await transport.request(path, 'post', { header, body: choice });
+  if (decision.kind !== 'data') return;
+  const status: 201 = decision.status;
+  const decisionId = decision.data.decisionId;
+  const exact = await transport.request(path, 'get', { query: { purpose, caseId, decisionId } });
+  if (exact.kind !== 'data' || !exact.data.canRevoke || !exact.data.record) return;
+  const revoke = await transport.request('/api/v1/consents/{id}/revoke', 'post', {
+    pathParams: { id: decisionId }, header: { 'Idempotency-Key': 'withdraw-key' },
+    body: { purpose, caseId, expectedVersion: exact.data.record.version },
+  });
+  if (revoke.kind === 'data') {
+    const received: 200 = revoke.status;
+    void [status, received, revoke.data.decisionId, revoke.data.visitId];
+  }
+}
+void separateModelConsent;

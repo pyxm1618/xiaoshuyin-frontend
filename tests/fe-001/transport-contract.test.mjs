@@ -57,7 +57,7 @@ test('every declared response preserves the full reachable OpenAPI schema and re
     }
   }
   expect({ operationCount, jsonCount, contentlessCount }).toEqual({
-    operationCount: 91, jsonCount: 535, contentlessCount: 1,
+    operationCount: 92, jsonCount: 546, contentlessCount: 1,
   });
 });
 
@@ -680,4 +680,55 @@ test('maintenance receipt binds review v2 and advances exactly one version from 
   }
   expect(decodeResponse(path, 'post', 200, { ...receipt, review }, headers, url, sent, false, '"case-v16"'))
     .toEqual({ kind: 'invalid' });
+});
+
+test('A2001 model consent is separate from guardian consent', () => {
+  const path = '/api/v1/consents';
+  const revoke = '/api/v1/consents/{id}/revoke';
+  const purpose = 'A2001_MODEL_PROCESSING';
+  const caseId = '00000000-0000-4000-8000-000000000001';
+  const decisionId = '00000000-0000-4000-8000-000000000002';
+  const nodeId = '00000000-0000-4000-8000-000000000003';
+  const visitId = '00000000-0000-4000-8000-000000000004';
+  const scope = { purpose, caseId, caseVersion: 7, nodeId, visitId, questionVersion: 'q1', scenePackageVersion: 's1' };
+  const basis = { noticeVersion: 'n1', noticeHash: 'a'.repeat(64), policyVersion: 'p1' };
+  const decidedAt = '2026-12-15T02:00:00Z';
+  const notice = { ...basis, noticeText: '告知', purposeText: '本次用途', category: 'OWN_SINGLE_FIRST_ANSWER',
+    processor: '处理者', destination: '去向', withdrawalPath: '撤回入口', withdrawalEffect: '撤回影响',
+    validFrom: '2026-12-01T02:00:00Z', validUntil: '2027-01-01T02:00:00Z' };
+  const record = { ...scope, ...basis, decision: 'GRANTED', decisionId, version: 1, decidedAt };
+  const model = { scope, familyId: '00000000-0000-4000-8000-000000000005',
+    accountId: '00000000-0000-4000-8000-000000000006', personId: '00000000-0000-4000-8000-000000000007',
+    notice, record, canChoose: true, canRevoke: true, revoked: false, effective: true };
+  const management = { items: [], consentAdministrationRecovery: { scope: 'GUARDIAN_CONSENT_ADMINISTRATION',
+    completeness: 'NOT_A_FAMILY_ROSTER', subjects: [] } };
+  const url = 'https://api.test.invalid' + path;
+  const current = url + '?purpose=' + purpose + '&caseId=' + caseId;
+  const history = current + '&view=OWN_A2001_DECISIONS';
+  const headers = { 'Content-Type': 'application/json' };
+  const item = { caseId, caseVersion: scope.caseVersion, nodeId, visitId, questionVersion: scope.questionVersion,
+    scenePackageVersion: scope.scenePackageVersion, decisionId, version: 1, decision: 'GRANTED', decidedAt: '2026-12-15T02:00:00.123456Z',
+    noticeVersion: basis.noticeVersion, policyVersion: basis.policyVersion, isChainHead: false, revokedBySuccessor: true };
+  for (const [target, data] of [[url, management], [current, model], [current + '&decisionId=' + decisionId, model],
+    [history, { items: [] }], [history, { items: [item] }]]) {
+    expect(decodeResponse(path, 'get', 200, data, headers, target)).toMatchObject({ kind: 'data', data });
+  }
+  for (const [target, data] of [[url, { items: [] }], [current, { items: [] }], [history, management],
+    [history, model], [history, { items: [{ ...item, caseId: nodeId }] }], [history, { items: [{ ...item, decidedAt }] }],
+    [current, { ...model, record: { ...record, visitId: nodeId } }]]) {
+    expect(decodeResponse(path, 'get', 200, data, headers, target)).toEqual({ kind: 'invalid' });
+  }
+  for (const decision of ['GRANTED', 'DECLINED']) {
+    const body = JSON.stringify({ ...scope, ...basis, decision, expectedDecisionId: null, expectedVersion: null });
+    const receipt = { ...record, decision };
+    expect(decodeResponse(path, 'post', 201, receipt, headers, url, body)).toMatchObject({ kind: 'data', data: receipt });
+    for (const mismatch of [{ caseVersion: 8 }, { visitId: nodeId }, { policyVersion: 'p2' },
+      { noticeHash: 'b'.repeat(64) }, { scenePackageVersion: 's2' }, { decision: decision === 'GRANTED' ? 'DECLINED' : 'GRANTED' }]) {
+      expect(decodeResponse(path, 'post', 201, { ...receipt, ...mismatch }, headers, url, body)).toEqual({ kind: 'invalid' });
+    }
+  }
+  const revoked = { ...record, decision: 'REVOKED', version: 2 };
+  const withdrawal = JSON.stringify({ purpose, caseId, expectedVersion: 1 });
+  expect(decodeResponse(revoke, 'post', 200, revoked, headers, url + '/' + decisionId + '/revoke', withdrawal))
+    .toMatchObject({ kind: 'data', data: revoked });
 });
