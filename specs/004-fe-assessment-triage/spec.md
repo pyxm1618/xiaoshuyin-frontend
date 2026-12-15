@@ -28,6 +28,8 @@ FE-003 持有共享入口只读与合法交接。跨会话可用的是发布的�
 [AUTH:V1-PRODUCT] U06
 [AUTH:V1-PRODUCT] V1-C02
 [AUTH:V1-PRODUCT] V1-C20
+[AUTH:V1-PRODUCT] V1-C21
+[AUTH:V1-PRODUCT] V1-C28
 [AUTH:V1-PRODUCT] V1-D01
 [AUTH:V1-PRODUCT] V1-D02
 [AUTH:V1-PRODUCT] V1-C04
@@ -61,6 +63,9 @@ V1 技术 §28.11 的获准当前 Case 和事实采集。沿用原 FE-004 `a2866
 [CONTRACT] GET /api/v1/cases/{id}
 [CONTRACT] GET /api/v1/cases/{id}/return-summary
 [CONTRACT] POST /api/v1/cases/{id}/messages
+[CONTRACT] GET /api/v1/consents
+[CONTRACT] POST /api/v1/consents/{id}/revoke
+[CONTRACT] POST /api/v1/consents
 [CONTRACT] GET /api/v1/cases/{id}/messages/initial-statement-receipt
 <!-- #100 已同步 #442 的两题技术合同。原 wp2-core-assessment-release 的正式专业批准与实际发布仍是开放和验收条件，见下文。 -->
 [CONTRACT] GAP: local:wp2-supplemental-release 01000 具体专业测评包、题面、答卷及结果合同未发布。仅阻断实际补充测评分支；如与普通主线共享路径无法证明分离，依现行治理保持受影响组的阻断，由 Plan AI 2 作有限分组评估；不得扩大至无关工作。
@@ -179,3 +184,9 @@ US-3 (P1) 题面不可用、版本变化、信息不足、事实冲突、F 优�
 ### U05 既有 A1001 补答澄清（#102 后）
 
 当综合分诊资料不足，家长只可按当前服务明确开放的 A1001 补充事实。暂停本身不授予写入。已完成的原题仍可作为明确的补答目标，不要求它重新成为活动题。补答后以重新读取的实际停点继续，不猜测下一题，不自动提交。
+
+## T014 A2001 本人首答的模型用途选择
+
+有权的成年照护者可在本次 A2001 题下单独查看本人一条新首答的模型处理说明、决定和当前有效性。只覆盖本人有权决定的部分，不推定孩子、第三方或混合内容具备许可。首次无决定时保持未选。可退出、明确拒绝或明确授予，均不默认选择。与答题、监护同意、普通服务授权和补评选择分开。未选、拒绝、撤回、告知不可用或单独读取失败不额外阻断本来获准的保存；原有权限、安全及失效检查不放宽。
+
+同一未答题位重登可重新读取。本人持有准确原授予引用时，答后仍可单独核对与撤回。撤回不删除原回答，不宣称撤销既往传输。本人选择本身不触发模型、建任务、入队或外发，不承诺 AI 回答。保存结果、原题选项和本条回答的删除申请维持原行为。已答后重登且无旧引用时，由 FE-014 T109 从本人案内明确选择一条决定，沿用本项精读和撤回，独立于当前题位。

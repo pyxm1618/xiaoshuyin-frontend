@@ -53,3 +53,9 @@ FR-01→T009/AC-02/03；FR-02→T010/AC-02/03；FR-03→T011/AC-03；FR-04→T01
 ### T013 断点与差额
 
 前端 0cc46fed 的睡眠未知分段实测已收到指向 A1001 的 recovery，但未获可达投影。Slice 12 原责任方核定后端 6939a350 同缺口，[#451](https://github.com/pyxm1618/xiaoshuyin/pull/451) b7b2719f 为修正候选，尚不作为正式发布。样例 a1001.impact.sleep / SLEEP / UNKNOWN。另 prompt.ts:214、command.ts 的旧补答判断混用暂停码，assessment-answer.test.mjs:216 及 assessment-recovery.test.mjs:175 需按真实恢复结构验证正反例。只改后端不能解除前端误拒。混合测试不能跨组写入，故只调整其归属和 T012 未来验证引用，不变更 01004、生成件或操作。既有 G4 和 X01–X03 分段证据保留，不计完整旅程通过。
+
+## T014 正式来源与分工
+
+沿 FE-004 G4 原四件与 FE-015 共管，仅新增 model-purpose.ts 的 FE-004 精确归属，保留 G6 专业测评缺口。[后端 #478 正式版本](https://github.com/pyxm1618/xiaoshuyin/commit/988dedbdc2e3e9ab68462a2d49bbfb313edf7d0c) 的生成 JSON、类型 Git blob 为 bf5d96aca7dc0717695ae9aaaf7f1b06d6319839、076c3d364667721ecc2740528d0ebf00ed1bdc69。与隔离预核 63a52ad2 的本人用途三项操作一致。沿 FE-001 同步的查询分支和响应校验，G4 增列 POST /api/v1/consents。FE-014 T109 仅沿本人发现、精读和撤回，不开放历史授予。实际告知、处理方与去向、适用政策及主体权限仍需服务按正式依据提供，合成验证不代表正式模型调用或外发资格。
+
+已有首答后当前题位不能恢复历史决定，须沿本人发现取得准确引用。合同 a2001-model-purpose.openapi.yaml 定义 record 为 Receipt 或 null，非空字段为 record.decisionId。revoked、effective、canRevoke 是视图顶层字段。撤回后按原授予 ID 精读核对三个标志，不推断精读原记录的决定改为 REVOKED，也不要求撤回回执 ID 与原 ID 相同或不同。

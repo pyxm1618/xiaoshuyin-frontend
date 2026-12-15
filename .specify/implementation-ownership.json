@@ -860,6 +860,9 @@
     "tests/family-entry/prior-assessment-start.test.mjs": [
       "004-fe-assessment-triage"
     ],
+    "apps/miniprogram/pages/a2001-first-answer/model-purpose.ts": [
+      "004-fe-assessment-triage"
+    ],
     "apps/miniprogram/pages/a2001-first-answer/answer.ts": [
       "004-fe-assessment-triage",
       "015-fe-data-rights"
