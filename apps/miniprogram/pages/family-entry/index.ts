@@ -1,3 +1,5 @@
+import { readMaintenance } from '../action-feedback/maintenance';
+import type { MaintenanceView } from '../action-feedback/maintenance';
 import type { AssessmentPrompt } from '../assessment-response/prompt';
 import { currentFamilyEntryHost } from '../../family-entry-host';
 import type { FamilyEntryHandoff } from '../../family-entry-host';
@@ -223,6 +225,7 @@ Page({
     closureNotice: '',
     myFollowupPlanAvailable: false,
     myFollowups: 'closed' as 'closed' | 'loading' | 'unavailable' | 'ready',
+    maintenance: null as MaintenanceView | null,
     entry: { kind: 'loading' } as FamilyDisplay,
   },
   visibleSection: undefined as ParentSection | undefined,
@@ -621,7 +624,7 @@ Page({
         ...entry,
       } : entry;
       this.mineReturn = '';
-      this.setData({ chapter: '', minePanel: '', allianceTitle: '', inAllianceTarget: false, contractVisible: false, reviewVisible: false, entry: {
+      this.setData({ maintenance: null, chapter: '', minePanel: '', allianceTitle: '', inAllianceTarget: false, contractVisible: false, reviewVisible: false, entry: {
         ...view,
         ...(canCloseCase ? { canCloseCase: true } : {}),
         ...(this.visibleSection ? { section: this.visibleSection } : {}),
@@ -659,6 +662,15 @@ Page({
         if (entry.kind === 'current') {
           if (this.visibleSection === 'home' && entry.statusLabel === '处理中'
             && (entry.phaseLabel === '尝试方案' || entry.phaseLabel === '回顾' || entry.phaseLabel === '维持')) {
+            if (entry.phaseLabel === '维持') {
+              const owner = createRequestOwner();
+              this.homeRead = owner;
+              this.setData({ maintenance: { kind: 'loading' } });
+              void readMaintenance(transport, context, locator, owner.signal).then(maintenance => {
+                if (owner.active && sequence === this.viewSequence && session === this.connectedContext) this.setData({ maintenance });
+              });
+              return;
+            }
             void this.readHomePlan(transport, context, locator, sequence);
           }
           return;
@@ -1062,6 +1074,8 @@ Page({
   },
 
   onHide(): void {
+    this.homeRead?.cancel();
+    this.setData({ maintenance: null });
     this.connectedComponent<ActiveReentryComponent>('#active-child-reentry')?.clear();
     this.connectedComponent<OwnReceiptsComponent>('#own-request-receipts')?.clear();
     this.clearInitialAssessment();

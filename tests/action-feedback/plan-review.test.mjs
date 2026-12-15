@@ -1,3 +1,4 @@
+import { readMaintenance } from '../../apps/miniprogram/pages/action-feedback/maintenance';
 import { afterEach, expect, it, vi } from 'vitest';
 import { createTransport } from '../../apps/miniprogram/transport/index';
 import { createRequestOwner } from '../../apps/miniprogram/transport/lifecycle';
@@ -934,4 +935,100 @@ it('keeps the scheduled review on the same page through wait, report and explici
   expect(calls.filter(call => call.method === 'POST').map(call => call.body.operation))
     .toEqual(['OPEN', 'WAIT', 'REPORT_WAIT_OBSERVATION', 'RESUME_AFTER_INFORMATION']);
   parent.clear();
+});
+
+it.each(['current', 'expired', 'denied', 'changed', 'wrong-review', 'missing-open', 'duplicate', 'expired-extra', 'revoked'])(
+  'reads maintenance without a local plan receipt and closes stale reads (%s)', async mode => {
+    clearCaregiverPlanReceipt();
+    const version = locator.version + 2;
+    const header = { ETag: '"case-v' + version + '"' };
+    const completed = { ...completedReview('MAINTENANCE'), completionBasis: null };
+    const expired = { id: completed.id, version: 2, completedAt: date, state: 'COMPLETED_BASIS_EXPIRED' };
+    const record = { id: uid(2), version: 1, planVersionId: receipt.id, caseVersion: version,
+      review: { id: mode === 'wrong-review' ? uid(3) : completed.id, version: 2 }, enteredAt: date,
+      stableConditions: ['稳定情况'], retainedPractices: ['保留做法'], checkpoints: [date],
+      relapseSignals: ['再次出现'], reentryConditions: ['重新联系'] };
+    const items = mode === 'expired' ? [readyReview, expired] : mode === 'missing-open' ? [completed]
+      : mode === 'duplicate' ? [readyReview, completed, completed]
+        : mode === 'expired-extra' ? [readyReview, { ...expired, caseId }] : [readyReview, completed];
+    const { transport, calls } = replay({ version, phase: 'MAINTENANCE', reviewWait(call, _, change) {
+      if (call.view === 'FULL_HISTORY') return [200, { planVersionId: receipt.id, items }, header];
+      if (mode === 'denied') return [404, { code: 'CASE_NOT_FOUND', message: 'unavailable' }];
+      if (mode === 'revoked') change('CLOSED');
+      return [200, record, mode === 'changed' ? { ETag: caseEtag } : header];
+    } });
+    const result = await readMaintenance(transport, context, { caseId, version }, signal());
+    expect(result.kind).toBe(['current', 'expired'].includes(mode) ? mode : 'unavailable');
+    if (mode === 'current') expect(result.sections.flatMap(section => section.lines)).toEqual(['稳定情况','保留做法',expect.stringMatching(/^2026-12-/),'再次出现','重新联系']);
+    else expect(result).not.toHaveProperty('sections');
+    expect(calls.map(call => [call.method, call.view, call.planVersionId])).toEqual([
+      ['GET', 'FULL_HISTORY', null], ...(['expired', 'missing-open', 'duplicate', 'expired-extra'].includes(mode)
+        ? [] : [['GET', 'MAINTENANCE', receipt.id]]),
+    ]);
+  });
+
+it('reopens the adult home without receipts, removes maintenance after a 404 and rediscovers expired history only on refresh', async () => {
+  clearCaregiverPlanReceipt();
+  let registration;
+  vi.stubGlobal('Page', page => { registration = page; });
+  await import('../../apps/miniprogram/pages/family-entry/index');
+  const page = { ...registration, selectComponent() { return undefined; },
+    setData(update, done) { this.data = { ...this.data, ...update }; done?.(); } };
+  const version = locator.version + 2;
+  const headers = { ETag: '"case-v' + version + '"' };
+  const completed = { ...completedReview('MAINTENANCE'), completionBasis: null };
+  const expired = { id: completed.id, version: 2, completedAt: date, state: 'COMPLETED_BASIS_EXPIRED' };
+  let stage = 'current';
+  const { transport, calls } = replay({ version, phase: 'MAINTENANCE', reviewWait(call) {
+    if (call.view === 'FULL_HISTORY') return [200, { planVersionId: receipt.id,
+      items: [readyReview, stage === 'expired' ? expired : completed] }, headers];
+    if (stage === 'withdrawn') return [404, { code: 'CASE_NOT_FOUND', message: 'unavailable' }];
+    return [200, { id: uid(5), version: 1, planVersionId: receipt.id, caseVersion: version,
+      review: { id: completed.id, version: 2 }, enteredAt: date, stableConditions: ['稳定情况'],
+      retainedPractices: ['保留做法'], checkpoints: [date], relapseSignals: ['再次出现'], reentryConditions: ['重新联系'] }, headers];
+  } });
+  page.connectJourney(transport, context);
+  await vi.waitFor(() => expect(page.data.maintenance?.kind).toBe('current'));
+  expect(JSON.stringify(page.data)).toContain('保留做法');
+  stage = 'withdrawn';
+  page.refreshEntry();
+  await vi.waitFor(() => expect(page.data.maintenance?.kind).toBe('unavailable'));
+  expect(JSON.stringify(page.data)).not.toContain('保留做法');
+  stage = 'expired';
+  page.refreshEntry();
+  await vi.waitFor(() => expect(page.data.maintenance?.kind).toBe('expired'));
+  expect(calls.map(call => call.view)).toEqual(['FULL_HISTORY', 'MAINTENANCE', 'FULL_HISTORY', 'MAINTENANCE', 'FULL_HISTORY']);
+  page.onHide();
+  expect(page.data.maintenance).toBeNull();
+});
+
+it('keeps old completed decisions and pairs expired completion with its open row without reopening it', async () => {
+  const expired = { id: readyReview.id, version: 2, completedAt: date, state: 'COMPLETED_BASIS_EXPIRED' };
+  const other = { ...completedReview('CONTINUE'), id: uid(5) };
+  const { transport } = replay({ items: [other, readyReview, expired], version: locator.version + 3, phase: 'MAINTENANCE' });
+  const snapshot = await readPlanReview(transport, context, locator, receipt, signal());
+  expect(snapshot.view).toMatchObject({ kind: 'history', canOpen: false, items: [
+    { completion: { action: 'CONTINUE' } }, { canComplete: false, completion: { label: '已完成，相关观察已过有效期' } },
+  ] });
+  expect(snapshot.openReview).toBeUndefined();
+});
+
+it.each(['CONTINUE', 'ADJUST_PLAN', 'REASSESS'])('keeps %s visible without legacy writes alongside maintenance or expired history', async action => {
+  const older = { ...completedReview(action), id: uid(5), caseVersion: locator.version + 3 };
+  const maintenance = { ...completedReview('MAINTENANCE'), completionBasis: null };
+  const expired = { id: readyReview.id, version: 2, completedAt: date, state: 'COMPLETED_BASIS_EXPIRED' };
+  for (const completion of [maintenance, expired]) {
+    for (const phase of ['EXECUTION', 'PLANNING']) {
+      const { transport, calls } = replay({ items: [readyReview, completion, older], version: older.caseVersion,
+        phase, plan: { status: phase === 'PLANNING' ? 'PAUSED' : 'ACTIVE' } });
+      const snapshot = await readPlanReview(transport, context, locator, receipt, signal());
+      expect(snapshot.view).toMatchObject({ kind: 'history', canOpen: false, items: [
+        { canComplete: false, completion: { label: completion === expired ? '已完成，相关观察已过有效期' : '已完成，进入维持阶段' } },
+        { canPrepareSuccessor: false, completion: { action } },
+      ] });
+      expect(snapshot.openReview).toBeUndefined();
+      expect(snapshot.adjustReview).toBeUndefined();
+      expect(calls.every(call => call.method === 'GET')).toBe(true);
+    }
+  }
 });

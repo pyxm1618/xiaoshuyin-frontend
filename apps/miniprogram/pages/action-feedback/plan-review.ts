@@ -33,7 +33,8 @@ function checkinRefs(item: OpenReview): SourceRef[] {
   return item.checkinRefs.filter(ref => ref.type === 'CHECKIN' && ownIds.has(ref.id));
 }
 
-function reviewFacts(item: HistoryItem, key: number, canComplete: boolean, noSelectableFeedback: boolean, canPrepareSuccessor: boolean, voluntaryPauseRecorded: boolean) {
+function reviewFacts(item: HistoryItem, key: number, canComplete: boolean, noSelectableFeedback: boolean, canPrepareSuccessor: boolean, voluntaryPauseRecorded: boolean,
+  separateCompletion?: { time: string; label: string }) {
   const { goal, executionSnapshot } = item;
   const selectableIds = new Set(item.version === 1 && canComplete ? checkinRefs(item).map(ref => ref.id) : []);
   const usedFeedbackIds = new Set(item.version === 2 ? item.completionBasis?.sourceRefs
@@ -51,7 +52,7 @@ function reviewFacts(item: HistoryItem, key: number, canComplete: boolean, noSel
     goal: goal.targetDescription, method: goal.observationMethod, window: goal.observationWindow,
     protectiveConditions: goal.protectiveConditions, baselineTypes: [...new Set(goal.baselineRefs.map(ref => baselineLabels[ref.type]))].join('、'),
     voluntaryPauseRecorded, state: executionLabels[item.executionState], feedbackCount: feedback.length, feedback, canComplete, noSelectableFeedback, canPrepareSuccessor,
-    ...(item.version === 2 ? {
+    ...(separateCompletion ? { completion: separateCompletion } : item.version === 2 ? {
       completion: { time: localDateTime(item.completedAt), action: item.nextAction, label: reviewActionLabels[item.nextAction],
         rationale: item.completionBasis?.rationale, uncertainty: item.uncertainty },
     } : {}),
@@ -120,9 +121,15 @@ export async function readPlanReview(
   if (planVersionId !== plan.id || new Set(rows.map(row => row.id + ':' + row.version)).size !== rows.length
     || rows.some(row => !('state' in row) && !matchesReview(row, plan, current.version))) return unavailable;
   // Keep each newer completion together with its OPEN row outside the legacy action list.
-  const separate = new Set(rows.filter(row => 'state' in row || row.nextAction === 'MAINTENANCE').map(row => row.id));
+  const separate = new Map<string, { time: string; label: string }>();
+  for (const row of rows) {
+    if (!('state' in row) && row.nextAction !== 'MAINTENANCE') continue;
+    const opened = rows.find(item => item.id === row.id && item.version === 1);
+    if (!opened || opened.version !== 1 || opened.caseVersion >= ('state' in row ? current.version : row.caseVersion)) return unavailable;
+    separate.set(row.id, { time: localDateTime(row.completedAt),
+      label: 'state' in row ? '已完成，相关观察已过有效期' : '已完成，进入维持阶段' });
+  }
   const items = rows.filter((row): row is HistoryItem => !separate.has(row.id));
-  if (separate.size && !items.length) return unavailable;
   const finished = new Set(items.filter(item => item.version === 2).map(item => item.id));
   // The original history retains the signed OPEN snapshot for a voluntary pause.
   const paused = new Set<string>();
@@ -147,10 +154,10 @@ export async function readPlanReview(
     && item.nextAction === 'ADJUST_PLAN' && item.caseVersion === current.version);
   const adjustReview = !separate.size && !context.readOnly && current.status === 'OPEN' && current.phase === 'PLANNING'
     && plan.status === 'PAUSED' && adjustments.length === 1 ? adjustments[0] : undefined;
-  const view: ReviewView = items.length ? {
+  const view: ReviewView = rows.length ? {
     kind: 'history',
-    items: items.filter(item => item.version === 2 || !finished.has(item.id))
-      .map((item, key) => reviewFacts(item, key, item === openReview, item === currentOpen && !openReview, item === adjustReview, paused.has(item.id))),
+    items: rows.filter((item): item is HistoryItem => item.version === 1 ? !finished.has(item.id) : !separate.has(item.id))
+      .map((item, key) => reviewFacts(item, key, item === openReview, item === currentOpen && !openReview, item === adjustReview, paused.has(item.id), separate.get(item.id))),
     canOpen, planVersion: plan.version, planPaused: plan.status === 'PAUSED', phase: current.phase,
   } : {
     kind: 'empty', planVersion: plan.version,
@@ -161,7 +168,7 @@ export async function readPlanReview(
   return { view, caseVersion: current.version, phase: current.phase, items, openReview, adjustReview, adjustedIntervention: adjustReview && plan.intervention };
 }
 
-function localDateTime(value: string): string {
+export function localDateTime(value: string): string {
   const date = new Date(value);
   const two = (unit: number) => String(unit).padStart(2, '0');
   return `${date.getFullYear()}-${two(date.getMonth() + 1)}-${two(date.getDate())} ${two(date.getHours())}:${two(date.getMinutes())}`;
