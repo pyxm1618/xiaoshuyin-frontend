@@ -1,16 +1,16 @@
 {
   "repository": "pyxm1618/xiaoshuyin-frontend",
-  "feature": "015-fe-data-rights",
-  "base": "40e84b51608fda582b6fac05837303ae3bb35439",
-  "binding": "cec598ce36705a424ef5b5383ea7660da78787e7b7cd670bc8f891993c3831ef",
+  "feature": "012-fe-phone-contract-execution",
+  "base": "05b835efcc9a8312e865c46f1550adc3ab7fe83f",
+  "binding": "59bbf3f4549266e9a510ac9b2e5e68e4c2e54e7116fd872e87ce36b2613602d7",
   "tasks": {
-    "T111": {
-      "taskDigest": "2090013a8d74a2af336fd0d4df7f818e0ee7626872de771742572fe7f32e2224",
+    "T106": {
+      "taskDigest": "70f2cca2790a8b51db29513674f8a2d5c49f1a4b9febe58675db6f72c5a3c837",
       "files": [
-        "apps/miniprogram/pages/parent-data-rights/receipt-reader.ts",
-        "apps/miniprogram/pages/parent-data-rights/receipts.ts",
-        "apps/miniprogram/pages/parent-data-rights/receipts.wxml",
-        "tests/parent-data-rights/receipts.test.mjs"
+        "apps/miniprogram/pages/phone-contract/index.ts",
+        "apps/miniprogram/pages/phone-contract/index.wxml",
+        "apps/miniprogram/pages/phone-contract/reader.ts",
+        "tests/phone-contract/reader.test.mjs"
       ]
     }
   }
