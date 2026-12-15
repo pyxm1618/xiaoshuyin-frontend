@@ -80,15 +80,20 @@ export async function readPhoneContractVersions(
   return (await readPhoneContractSnapshot(transport, context, locator, signal)).view;
 }
 
+function temporaryReadFailure(result: { kind: string; status?: number }): boolean {
+  return result.kind === 'network' || result.kind === 'timeout' || (result.kind === 'http' && (result.status ?? 0) >= 500);
+}
+
 export async function readPhoneContractSnapshot(
   transport: Transport,
   context: PhoneContractContext,
   locator: CaseLocator,
   signal?: TransportSignal,
-): Promise<{ view: PhoneContractVersions; openContract: Contract | null; activeContract?: Contract }> {
+): Promise<{ view: PhoneContractVersions; openContract: Contract | null; activeContract?: Contract; unverified?: true }> {
   const unavailable = { view: { kind: 'unavailable' } as const, openContract: null };
   if (!canReadPhoneContracts(context, locator)) return unavailable;
   const current = await createJourney(transport).readAuthorisedCurrent(context, signal, true);
+  if (current.kind === 'unknown') return { ...unavailable, unverified: true };
   if (current.kind !== 'current' || current.caseId !== locator.caseId || current.version !== locator.version
     || current.status === 'SAFETY_HOLD') return unavailable;
   const result = await transport.request('/api/v1/cases/{id}/digital-use/contract/current/versions', 'get', {
@@ -96,6 +101,7 @@ export async function readPhoneContractSnapshot(
     pathParams: { id: locator.caseId },
     ...(signal ? { signal } : {}),
   });
+  if (temporaryReadFailure(result)) return { ...unavailable, unverified: true };
   if (result.kind !== 'data' || result.status !== 200) return unavailable;
   const { activeVersion, openRevision } = result.data;
   const effective = activeVersion?.contract;
@@ -148,7 +154,8 @@ const feedbackPath = '/api/v1/cases/{id}/scene/nodes/{nodeCode}';
 
 async function currentFeedbackVersion(transport: Transport, context: PhoneContractContext, locator: CaseLocator,
   selected: EffectiveVersion, signal: TransportSignal) {
-  const view = await readPhoneContractVersions(transport, context, locator, signal);
+  const { view, unverified } = await readPhoneContractSnapshot(transport, context, locator, signal);
+  if (unverified) return 'offline' as const;
   const active = view.kind === 'available' && view.active;
   return active && active.feedbackTarget && active.feedbackTarget === selected.feedbackTarget
     && active.id === selected.id && active.version === selected.version && active.revision === selected.revision
@@ -158,14 +165,12 @@ async function currentFeedbackVersion(transport: Transport, context: PhoneContra
 export async function readOwnFeedback(transport: Transport, context: PhoneContractContext, locator: CaseLocator,
   selected: EffectiveVersion, signal: TransportSignal) {
   const active = await currentFeedbackVersion(transport, context, locator, selected, signal);
-  if (!active) return null;
+  if (!active || active === 'offline') return active;
   const result = await transport.request(feedbackPath, 'get', {
     bearerToken: context.bearerToken, signal, pathParams: { id: locator.caseId, nodeCode: 'A4011' },
     query: { view: 'OWN_EXECUTION_FEEDBACK', contractVersionId: active.id, contractVersion: active.version },
   });
-  if (result.kind === 'network' || result.kind === 'timeout' || (result.kind === 'http' && result.status >= 500)) {
-    return 'offline' as const;
-  }
+  if (temporaryReadFailure(result)) return 'offline' as const;
   if (result.kind !== 'data' || !('items' in result.data) || result.data.contractVersionId !== active.id
     || result.data.contractVersion !== active.version || signal.cancelled) return null;
   return { items: result.data.items, writable: active.feedbackWritable };
@@ -180,9 +185,11 @@ export async function writeOwnFeedback(transport: Transport, context: PhoneContr
   createKey: () => Promise<string | undefined>): Promise<'changed' | 'verified' | 'no-key' | FeedbackIntent> {
   if (!validFeedback(note) || context.readOnly || (retry && retry.note !== note)) return 'changed';
   const active = await currentFeedbackVersion(transport, context, locator, selected, signal);
+  if (active === 'offline') return retry ?? 'changed';
   if (!active?.feedbackWritable || !active.feedbackTarget) return 'changed';
   const options = { bearerToken: context.bearerToken, signal, pathParams: { id: locator.caseId, nodeCode: 'A4011' } };
   const scene = await transport.request(feedbackPath, 'get', options);
+  if (retry && temporaryReadFailure(scene)) return retry;
   if (scene.kind !== 'data' || scene.data.caseId !== locator.caseId || scene.data.caseVersion !== locator.version
     || scene.data.targetPersonId !== active.feedbackTarget || signal.cancelled) return 'changed';
   const { node, scenePackageVersion, targetPersonId } = scene.data;
