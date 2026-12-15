@@ -31,7 +31,7 @@ import {
   verifyTransportMetadataEquivalence,
   verifyTypeFixturePreservation,
 } from '../scripts/governance-policy.mjs';
-import { discoverApplicationTests, REPOSITORY, resolveGovernanceBase, validateGovernance, validateNodeAliasSync } from '../scripts/governance.mjs';
+import { discoverApplicationTests, REPOSITORY, resolveGovernanceBase, validateGovernance, validateNodeAliasSync, validateReviewReaderSync } from '../scripts/governance.mjs';
 import { verifyApplicationTests } from '../scripts/verify-all.mjs';
 
 const digest = (bytes) => createHash('sha256').update(bytes).digest('hex');
@@ -3535,4 +3535,41 @@ test('#458 binds only eight ordinary node aliases to the exact generated contrac
   }
   assert.throws(() => validateNodeAliasSync(previous, current, paths, () => [before, before]), /Only the ordinary/);
   assert.throws(() => validateNodeAliasSync(previous, current, paths, () => [Buffer.concat([before, before]), after]), /one original/);
+});
+
+test('#461 binds both sources and only the exact FE-013 review reader transition', () => {
+  const source = (sourceCommit, json, types) => ({ sourceCommit, files: [
+    { sourcePath: 'packages/generated/openapi.json', sourceBlob: json },
+    { sourcePath: 'packages/generated/openapi.d.ts', sourceBlob: types },
+  ] });
+  const changed = ['.specify/contract-source.json', '.specify/sync-impact.json',
+    'apps/miniprogram/pages/action-feedback/plan-review.ts', 'apps/miniprogram/transport/contract-statuses.ts',
+    'apps/miniprogram/transport/index.ts', 'apps/miniprogram/transport/response-contract.ts',
+    'packages/generated/openapi.json', 'packages/generated/openapi.d.ts',
+    'tests/fe-001/contract.types.ts', 'tests/fe-001/transport-contract.test.mjs'];
+  const valid = {
+    changed, owners: ['013-fe-digital-use-independent-review'],
+    previous: source('1c0c1573551ccb2b2bf59d42adb0a09df375d417',
+      'f3a1769a1a929c608ce81abf7578bb94e900e50a', 'b0e184f192cee36c0f1e79b6135d8fae46cfbab6'),
+    current: source('efdc35f6349d211284f43ac6e944a398b9e61b7b',
+      '96022ea563a17529d73ff81d19b86fb819dcdd46', 'd14d2855c68626612302623e17242b0f70a249d1'),
+    before: '9dce79a1965c1b33237f7555e17a5cd72169695da1539ff4f33be66dce9fd57e',
+    after: '11c0b3a15c5e8aa25f09d98988dc758cb82f7bd4ecc71fbcfb551eae2e9c6e7b',
+  };
+  validateReviewReaderSync(valid);
+  const reject = delta => assert.throws(() => validateReviewReaderSync({ ...valid, ...delta }), /exact #461/);
+  for (const side of ['previous', 'current']) {
+    const snapshot = valid[side];
+    reject({ [side]: { ...snapshot, sourceCommit: '0'.repeat(40) } });
+    for (const i of [0, 1]) {
+      const files = snapshot.files.map((file, j) => i === j ? { ...file, sourceBlob: '0'.repeat(40) } : file);
+      reject({ [side]: { ...snapshot, files } });
+    }
+  }
+  for (const path of changed) reject({ changed: changed.filter(entry => entry !== path) });
+  reject({ changed: [...changed, 'apps/miniprogram/pages/action-feedback/planning.ts'] });
+  reject({ owners: ['001-fe-wechat-runtime-transport'] });
+  reject({ owners: [...valid.owners, '001-fe-wechat-runtime-transport'] });
+  reject({ before: valid.after });
+  reject({ after: '0'.repeat(64) });
 });

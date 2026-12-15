@@ -391,6 +391,28 @@ export function validateNodeAliasSync(previous, current, paths, readPair) {
   }
 }
 
+const reviewReader = 'apps/miniprogram/pages/action-feedback/plan-review.ts';
+const reviewOwner = '013-fe-digital-use-independent-review';
+
+// One reviewed reader transition. Neither endpoint grants general page maintenance.
+export function validateReviewReaderSync({ previous, current, changed, owners, before, after }) {
+  const exactSource = (source, commit, json, types) => source.sourceCommit === commit &&
+    source.files.length === 2 &&
+    source.files.some(file => file.sourcePath === 'packages/generated/openapi.json' && file.sourceBlob === json) &&
+    source.files.some(file => file.sourcePath === 'packages/generated/openapi.d.ts' && file.sourceBlob === types);
+  check(exactSource(previous, '1c0c1573551ccb2b2bf59d42adb0a09df375d417',
+    'f3a1769a1a929c608ce81abf7578bb94e900e50a', 'b0e184f192cee36c0f1e79b6135d8fae46cfbab6') &&
+    exactSource(current, 'efdc35f6349d211284f43ac6e944a398b9e61b7b',
+      '96022ea563a17529d73ff81d19b86fb819dcdd46', 'd14d2855c68626612302623e17242b0f70a249d1') &&
+    sameSet(owners, [reviewOwner]) &&
+    sameSet(changed, [...PATHS.contract, manifestPath('contract'), syncImpactPath, contractIndexPath, reviewReader,
+      'apps/miniprogram/transport/index.ts', 'apps/miniprogram/transport/response-contract.ts',
+      'tests/fe-001/contract.types.ts', 'tests/fe-001/transport-contract.test.mjs']) &&
+    before === '9dce79a1965c1b33237f7555e17a5cd72169695da1539ff4f33be66dce9fd57e' &&
+    after === '11c0b3a15c5e8aa25f09d98988dc758cb82f7bd4ecc71fbcfb551eae2e9c6e7b',
+  'Expected exact #461 review reader transition');
+}
+
 function validateTransportMaintenanceFiles(root, base, feature, files, ownership, syncAliases = []) {
   check(files && typeof files === 'object' && !Array.isArray(files) && Object.keys(files).length > 0,
     'Transport maintenance requires a non-empty file map');
@@ -445,6 +467,18 @@ function validateSync(root, base, changed, authorityPaths, baseOwnership, featur
       const previous = JSON.parse(committedFile(root, base, manifestPath('contract')));
       validateNodeAliasSync(previous, verifySnapshot(root, 'contract', { base }), aliases,
         path => [committedFile(root, base, path), exactCheckoutFile(root, 'HEAD', path)]);
+    }
+    if (maintenancePaths.includes(reviewReader)) {
+      check(sameSet(kinds, ['contract']) && maintenance.feature === '001-fe-wechat-runtime-transport',
+        'Review compatibility requires an independent FE-001 contract sync');
+      validateReviewReaderSync({
+        previous: JSON.parse(committedFile(root, base, manifestPath('contract'))),
+        current: verifySnapshot(root, 'contract', { base }), changed, owners: baseOwnership.owners[reviewReader],
+        before: sha256(committedFile(root, base, reviewReader)),
+        after: sha256(exactCheckoutFile(root, 'HEAD', reviewReader)),
+      });
+      validateAuditAdmission(root, reviewOwner, path => committedFile(root, base, path).toString('utf8'));
+      aliases.push(reviewReader);
     }
     validateTransportMaintenanceFiles(root, base, maintenance.feature, maintenance.files, baseOwnership, aliases);
   }
