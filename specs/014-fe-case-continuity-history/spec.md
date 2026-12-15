@@ -33,6 +33,8 @@
 [AUTH:V1-PRODUCT] U20
 [AUTH:V1-PRODUCT] V1-C14
 [AUTH:V1-PRODUCT] V1-C20
+[AUTH:V1-PRODUCT] V1-C21
+[AUTH:V1-PRODUCT] V1-C28
 [AUTH:V1-TECHNICAL] Phase 5：长期资料、安全运营与权利
 [AUTH:FE-IA] 13. Historical Case / Recurrence
 
@@ -72,6 +74,8 @@
 后端 [#435](https://github.com/pyxm1618/xiaoshuyin/pull/435) 正式 Main `9cd65106f125e95b081b9b862bfda322554d9b25` 发布 [冻结规格](https://github.com/pyxm1618/xiaoshuyin/blob/9cd65106f125e95b081b9b862bfda322554d9b25/specs/036-caregiver-case-closure/spec-withdrawal-history.md)；规格 Git blob `b4063701a56b73bad7bda4f60050f3ffcc745108`，规划经 [#431](https://github.com/pyxm1618/xiaoshuyin/pull/431) 生效。服务核实当下成人管理资格、精确 Account／Person、原案及同一关闭版本的真实本人 USER_WITHDREW。仅对获准详情叠加已披露的本人退出和原时间，不依据案更新时间、普通 CLOSED 状态、历史本机回执或新案推断。404 仅隐藏退出投影，401 清失效会话及旧数据，故障可主动只读重试；换主体、换案、取消及晚到作废。旧案历史与关联新一轮各沿原权限与事实。
 
 [CONTRACT] GET /api/v1/cases/{id}/closure
+[CONTRACT] GET /api/v1/consents
+[CONTRACT] POST /api/v1/consents/{id}/revoke
 
 ## Acceptance Scenarios
 
@@ -95,3 +99,9 @@
 ## #425
 
 「我的 → 回访与提醒」保留原已约回访。仅当正式按需响应给同版 SCHEDULED、同一精确时点和时区、Plan ID 与同次 ETag 时提供回原复盘。091 旧未结算占位无开启目标，仍显示获准原约期；UNAVAILABLE 不披露具体原因。取消沿原时间，确认失权或换版时清旧显示，仅资格核实失败且原时间仍合法时给重试。 [正式规格](https://github.com/pyxm1618/xiaoshuyin/blob/f0b21072a33db21baa50d35cdd034a1c9d20dd04/specs/phase4-caregiver-action-plan/spec-confirmed-return-review-entry.md)
+
+## T109 重登后查看本案本人首答的模型用途决定
+
+从「我的 → 过往问题」可单独查看当前问题的本人模型用途决定，历史为空也能进入。仅当前唯一可见且开放的主案提供此按钮，不开放当前案的历史详情、切换、复发或其他操作。非主案与已结束案仍从原问题记录进入。同一入口不要求重答、仍处于评估、持有消息或旧决定回执。
+
+家长主动查看后，按原题意、决定时间、决定事实、版本与告知版本逐条辨认，可查看每条对应的原告知、返回比较或退出，不默认选最新项。本人明选并精读后，仅在服务确认可撤回时另行明确确认。许可记录不证明曾调用模型、已处理或当前有效。历史查看不改变首答或其他用途，不授予新许可。

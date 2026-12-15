@@ -34,3 +34,9 @@ Backend Main `f0b21072a33db21baa50d35cdd034a1c9d20dd04` / frontend contract cand
 现有实施源 `4ac3885573db00223a8b0932188a1234bc45b7fb`。原有限独审及本机合成微信回放索引 `2026-12-10/new-chat/work/audit2-fe014-fe017/withdrawal-entry-4ac3885.json`、同名 `.log`；前置纯投影证据 `withdrawal-53ea3c4.json`。重登四路、零业务写及历史、传输、独审的原验证按原候选事实继承。正式前端接入绑定合同同步生效后的实际 Main，独立 Audit 2 只复核接入与证据差额。当前保持正式目标环境联验为单独验收。
 
 增量只触及七条产品及测试路径。历史宿主继续依既有共有人范围，唯新加 `case-history/withdrawal.ts` 和 `tests/case-history/withdrawal.test.mjs` 两条精确 FE-014 所有权。T108 连通既有历史详情、家庭入口和事务独立的复发读取；准入路径不得重叠，以原历史组和回访宿主组的并集覆盖传递依赖，T105 保持单组与原结案写职责。原任务行及审核证据继续保留。
+
+## T109 正式来源与依赖
+
+前端 44efd7c6 原 reader.ts 排除未关闭主案，首答组件又依赖可答题面。四项原路径已有 FE-014 归属，reader.ts 由本组独占，其他路径沿共管范围。未改 FE-015 资料申请。原 FE-004 T014 独有的 model-purpose.ts 提供同一套发现、精读与撤回，交付时须已具备该能力或按原跨组流程一同核验。
+
+后端 #478 正式来源 988dedbdc2e3e9ab68462a2d49bbfb313edf7d0c 与 FE-004 T014 同源。001 的 a2001-model-purpose-discovery.openapi.yaml 和 tests/integration/a2001-model-purpose.test.ts 覆盖已答重登、无旧 ID、多访次、本人精读与撤回。发现时间保留六位，精读时间为毫秒。保留真实授权和设备验收条件。

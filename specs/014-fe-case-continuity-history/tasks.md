@@ -12,3 +12,5 @@
 - [x] T107 从本人已约回访核同版预约与复盘定位，验 091 旧占位、取消、失权、换版、同版不可用、失败重读和零写。 [REQ:U17] [VERIFY:test:tests/plan-followups/reader.test.mjs]
 
 - [x] T108 普通成人重新登录，明确选择获准原已结束案，按需读取本人 USER_WITHDREW 和原毫秒时间。验 404 保留详情、401 清会话、故障重试、晚到错案拒收和零写。 [REQ:U16] [VERIFY:test:tests/case-history/withdrawal.test.mjs]
+
+- [ ] T109 重登后从过往问题按案查看本人 A2001 模型用途决定，核唯一开放主案独立入口、历史原案、明选精读撤回与原历史操作隔离 [REQ:V1-C21] [VERIFY:test:tests/case-history/history.test.mjs]
