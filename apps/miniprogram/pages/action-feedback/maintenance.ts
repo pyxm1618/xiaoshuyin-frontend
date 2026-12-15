@@ -5,7 +5,7 @@ import type { AuthorisedReadContext, CaseLocator } from '../family-entry/journey
 
 export type MaintenanceView =
   | { kind: 'loading' | 'unavailable' }
-  | { kind: 'expired'; completedAt: string }
+  | { kind: 'expired' | 'completed'; completedAt: string }
   | { kind: 'current'; enteredAt: string; sections: { title: string; lines: string[] }[] };
 
 const unavailable = { kind: 'unavailable' } as const;
@@ -22,27 +22,43 @@ export async function readMaintenance(transport: Transport, context: AuthorisedR
   if (!await stillCurrent()) return unavailable;
   const options = { bearerToken: context.bearerToken, signal, pathParams: { id: locator.caseId } };
   const etag = `"case-v${locator.version}"`;
-  const history = await transport.request('/api/v1/cases/{id}/reviews', 'get', {
-    ...options, query: { view: 'FULL_HISTORY' },
-  });
-  if (signal.cancelled || history.kind !== 'data' || history.caseEtag !== etag || !('items' in history.data)) return unavailable;
-  const { items, planVersionId } = history.data;
-  if (new Set(items.map(row => row.id + ':' + row.version)).size !== items.length
-    || items.some(row => !('state' in row) && (row.caseId !== locator.caseId || row.planVersionId !== planVersionId
-      || row.reviewerSource !== context.personId || row.planSnapshot.ownerPersonId !== context.personId
-      || row.planSnapshot.id !== planVersionId || row.planSnapshot.caseId !== locator.caseId
-      || row.caseVersion > locator.version))) return unavailable;
-  const candidates = items.filter(row => row.version === 2 && ('state' in row
-    || (row.caseVersion === locator.version && row.nextAction === 'MAINTENANCE')));
-  const completed = candidates[0];
-  if (candidates.length !== 1 || !completed || completed.version !== 2
-    || !items.some(row => row.id === completed.id && row.version === 1 && row.caseVersion < locator.version)) return unavailable;
+  async function readHistory() {
+    const history = await transport.request('/api/v1/cases/{id}/reviews', 'get', {
+      ...options, query: { view: 'FULL_HISTORY' },
+    });
+    if (signal.cancelled || history.kind !== 'data' || history.caseEtag !== etag || !('items' in history.data)) return null;
+    const { items, planVersionId } = history.data;
+    if (new Set(items.map(row => row.id + ':' + row.version)).size !== items.length
+      || items.some(row => !('state' in row) && (row.caseId !== locator.caseId || row.planVersionId !== planVersionId
+        || row.reviewerSource !== context.personId || row.planSnapshot.ownerPersonId !== context.personId
+        || row.planSnapshot.id !== planVersionId || row.planSnapshot.caseId !== locator.caseId
+        || row.caseVersion > locator.version))) return null;
+    const candidates = items.filter(row => row.version === 2 && ('state' in row
+      || (row.caseVersion === locator.version && row.nextAction === 'MAINTENANCE')));
+    const completed = candidates[0];
+    if (candidates.length !== 1 || !completed || completed.version !== 2) return null;
+    const opened = items.find(row => row.id === completed.id && row.version === 1);
+    if (!opened || opened.version !== 1 || opened.caseVersion >= locator.version) return null;
+    return { planVersionId, completed, opened };
+  }
+  const first = await readHistory();
+  if (!first) return unavailable;
+  const { planVersionId, completed } = first;
   if ('state' in completed) {
     return await stillCurrent() ? { kind: 'expired', completedAt: localDateTime(completed.completedAt) } : unavailable;
   }
   const detail = await transport.request('/api/v1/cases/{id}/reviews', 'get', {
     ...options, query: { view: 'MAINTENANCE', planVersionId },
   });
+  if (detail.kind === 'http' && detail.status === 404) {
+    if (!await stillCurrent()) return unavailable;
+    const fresh = await readHistory();
+    if (!fresh || fresh.planVersionId !== planVersionId || fresh.completed.id !== completed.id
+      || fresh.opened.caseVersion !== first.opened.caseVersion || !await stillCurrent()) return unavailable;
+    const completedAt = localDateTime(fresh.completed.completedAt);
+    if ('state' in fresh.completed) return { kind: 'expired', completedAt };
+    return fresh.completed.completionBasis === null ? { kind: 'completed', completedAt } : unavailable;
+  }
   if (signal.cancelled || detail.kind !== 'data' || detail.caseEtag !== etag || !('enteredAt' in detail.data)) return unavailable;
   const record = detail.data;
   if (record.caseVersion !== locator.version || record.planVersionId !== planVersionId

@@ -6,7 +6,7 @@ import { bindCaregiverPlanReceipt, clearCaregiverPlanReceipt } from '../../apps/
 import { readPlanning, writeDraft } from '../../apps/miniprogram/pages/action-feedback/planning';
 import { readVoluntaryReview, submitVoluntaryDecision } from '../../apps/miniprogram/pages/action-feedback/voluntary-review';
 import { projectReviewWait, readReviewWait, recordedWaitResult, resumedObservationSources, reviewWaitCommand } from '../../apps/miniprogram/pages/action-feedback/review-wait';
-import { completePlanReview, openPlanReview, readPlanReview } from '../../apps/miniprogram/pages/action-feedback/plan-review';
+import { completePlanReview, localDateTime, openPlanReview, readPlanReview } from '../../apps/miniprogram/pages/action-feedback/plan-review';
 import { caseId, date, overview, person, scenario, testReadContext } from '../family-entry/fixtures.mjs';
 
 const context = testReadContext;
@@ -937,7 +937,7 @@ it('keeps the scheduled review on the same page through wait, report and explici
   parent.clear();
 });
 
-it.each(['current', 'expired', 'denied', 'changed', 'wrong-review', 'missing-open', 'duplicate', 'expired-extra', 'revoked'])(
+it.each(['current', 'expired', 'denied', 'other-review', 'other-version', 'expired-after', 'changed', 'wrong-review', 'missing-open', 'duplicate', 'expired-extra', 'revoked'])(
   'reads maintenance without a local plan receipt and closes stale reads (%s)', async mode => {
     clearCaregiverPlanReceipt();
     const version = locator.version + 2;
@@ -951,23 +951,36 @@ it.each(['current', 'expired', 'denied', 'changed', 'wrong-review', 'missing-ope
     const items = mode === 'expired' ? [readyReview, expired] : mode === 'missing-open' ? [completed]
       : mode === 'duplicate' ? [readyReview, completed, completed]
         : mode === 'expired-extra' ? [readyReview, { ...expired, caseId }] : [readyReview, completed];
+    const detailMissing = ['denied', 'other-review', 'other-version', 'expired-after'].includes(mode);
+    let reread = false;
     const { transport, calls } = replay({ version, phase: 'MAINTENANCE', reviewWait(call, _, change) {
+      if (reread) {
+        if (mode === 'denied') return [404, { code: 'CASE_NOT_FOUND', message: 'unavailable' }];
+        const pair = mode === 'other-review' ? [readyReview, completed].map(row => ({ ...row, id: uid(77) }))
+          : mode === 'other-version' ? [{ ...readyReview, caseVersion: locator.version }, completed]
+          : [readyReview, expired];
+        return [200, { planVersionId: receipt.id, items: pair }, header];
+      }
       if (call.view === 'FULL_HISTORY') return [200, { planVersionId: receipt.id, items }, header];
-      if (mode === 'denied') return [404, { code: 'CASE_NOT_FOUND', message: 'unavailable' }];
+      if (detailMissing) {
+        reread = true;
+        return [404, { code: 'CASE_NOT_FOUND', message: 'unavailable' }];
+      }
       if (mode === 'revoked') change('CLOSED');
       return [200, record, mode === 'changed' ? { ETag: caseEtag } : header];
     } });
     const result = await readMaintenance(transport, context, { caseId, version }, signal());
-    expect(result.kind).toBe(['current', 'expired'].includes(mode) ? mode : 'unavailable');
+    expect(result.kind).toBe(mode === 'expired-after' ? 'expired' : ['current', 'expired'].includes(mode) ? mode : 'unavailable');
     if (mode === 'current') expect(result.sections.flatMap(section => section.lines)).toEqual(['稳定情况','保留做法',expect.stringMatching(/^2026-12-/),'再次出现','重新联系']);
     else expect(result).not.toHaveProperty('sections');
     expect(calls.map(call => [call.method, call.view, call.planVersionId])).toEqual([
       ['GET', 'FULL_HISTORY', null], ...(['expired', 'missing-open', 'duplicate', 'expired-extra'].includes(mode)
         ? [] : [['GET', 'MAINTENANCE', receipt.id]]),
+      ...(detailMissing ? [['GET', 'FULL_HISTORY', null]] : []),
     ]);
   });
 
-it('reopens the adult home without receipts, removes maintenance after a 404 and rediscovers expired history only on refresh', async () => {
+it.each(['withdrawn', 'completed', 'cold'])('rechecks the adult home history once after a maintenance 404 (%s)', async mode => {
   clearCaregiverPlanReceipt();
   let registration;
   vi.stubGlobal('Page', page => { registration = page; });
@@ -978,26 +991,38 @@ it('reopens the adult home without receipts, removes maintenance after a 404 and
   const headers = { ETag: '"case-v' + version + '"' };
   const completed = { ...completedReview('MAINTENANCE'), completionBasis: null };
   const expired = { id: completed.id, version: 2, completedAt: date, state: 'COMPLETED_BASIS_EXPIRED' };
-  let stage = 'current';
+  const refreshed = { ...completed, completedAt: '2026-12-28T10:15:00.000Z' };
+  let received404 = false;
+  let stage = mode === 'cold' ? 'unavailable' : 'current';
   const { transport, calls } = replay({ version, phase: 'MAINTENANCE', reviewWait(call) {
+    if (stage === 'unavailable' && (call.view === 'MAINTENANCE' || mode === 'withdrawn' && received404)) {
+      received404 = true;
+      return [404, { code: 'CASE_NOT_FOUND', message: 'unavailable' }];
+    }
     if (call.view === 'FULL_HISTORY') return [200, { planVersionId: receipt.id,
-      items: [readyReview, stage === 'expired' ? expired : completed] }, headers];
-    if (stage === 'withdrawn') return [404, { code: 'CASE_NOT_FOUND', message: 'unavailable' }];
+      items: [readyReview, stage === 'expired' ? expired : received404 ? refreshed : completed] }, headers];
     return [200, { id: uid(5), version: 1, planVersionId: receipt.id, caseVersion: version,
       review: { id: completed.id, version: 2 }, enteredAt: date, stableConditions: ['稳定情况'],
       retainedPractices: ['保留做法'], checkpoints: [date], relapseSignals: ['再次出现'], reentryConditions: ['重新联系'] }, headers];
   } });
   page.connectJourney(transport, context);
-  await vi.waitFor(() => expect(page.data.maintenance?.kind).toBe('current'));
-  expect(JSON.stringify(page.data)).toContain('保留做法');
-  stage = 'withdrawn';
-  page.refreshEntry();
-  await vi.waitFor(() => expect(page.data.maintenance?.kind).toBe('unavailable'));
+  const expected = ['FULL_HISTORY', 'MAINTENANCE', 'FULL_HISTORY'];
+  if (mode !== 'cold') {
+    await vi.waitFor(() => expect(page.data.maintenance?.kind).toBe('current'));
+    expect(JSON.stringify(page.data)).toContain('保留做法');
+    stage = 'unavailable';
+    page.refreshEntry();
+    expect(JSON.stringify(page.data)).not.toContain('保留做法');
+    expected.unshift('FULL_HISTORY', 'MAINTENANCE');
+  }
+  await vi.waitFor(() => expect(page.data.maintenance?.kind).toBe(mode === 'withdrawn' ? 'unavailable' : 'completed'));
   expect(JSON.stringify(page.data)).not.toContain('保留做法');
+  if (mode !== 'withdrawn') expect(page.data.maintenance).toEqual({ kind: 'completed', completedAt: localDateTime(refreshed.completedAt) });
+  expect(calls.map(call => call.view)).toEqual(expected);
   stage = 'expired';
   page.refreshEntry();
   await vi.waitFor(() => expect(page.data.maintenance?.kind).toBe('expired'));
-  expect(calls.map(call => call.view)).toEqual(['FULL_HISTORY', 'MAINTENANCE', 'FULL_HISTORY', 'MAINTENANCE', 'FULL_HISTORY']);
+  expect(calls.map(call => call.view)).toEqual([...expected, 'FULL_HISTORY']);
   page.onHide();
   expect(page.data.maintenance).toBeNull();
 });
