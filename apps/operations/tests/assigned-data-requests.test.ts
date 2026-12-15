@@ -148,3 +148,97 @@ it('rechecks authority and rejects late verification after cancellation', async 
   });
   await expect(verify()).resolves.toEqual({ kind: 'unknown' });
 });
+
+const mine = 'MY_CLAIMED_PENDING_SCOPE';
+
+async function readOwnPending() {
+  const { session, request, owner } = setup();
+  request.mockResolvedValueOnce(scope()).mockResolvedValueOnce(Response.json({ items: [item], nextCursor: null }));
+  const result = await session.readDataRequests(assignment, 'a+/=', owner.signal, mine);
+  if (result.kind !== 'ready' || !result.page.items[0]) throw new Error('Missing own pending request');
+  const row = result.page.items[0];
+  const verify = (key = 'own-scope-verification') =>
+    session.verifyDataRequestScope(assignment, row, key, createRequestOwner().signal);
+  return { session, request, owner, row, verify };
+}
+
+it('uses the explicit own view, original submitted time and separate verification without another claim', async () => {
+  const { request, row, verify } = await readOwnPending();
+  const url = new URL(String(request.mock.calls[1]?.[0]), 'https://fixture.invalid');
+  expect(url.pathname).toBe(path);
+  expect(Object.fromEntries(url.searchParams)).toEqual({ view: mine, cursor: 'a+/=' });
+  expect(row).toEqual(item);
+  expect(Object.isFrozen(row)).toBe(true);
+  request.mockResolvedValueOnce(scope()).mockRejectedValueOnce(new Error('connection lost'));
+  await expect(verify()).resolves.toEqual({ kind: 'unknown' });
+  await expect(verify('different-key')).resolves.toEqual({ kind: 'forbidden' });
+  request.mockResolvedValueOnce(scope()).mockResolvedValueOnce(Response.json(verified));
+  await expect(verify()).resolves.toEqual({ kind: 'verified', receipt: verified });
+  await expect(verify()).resolves.toEqual({ kind: 'forbidden' });
+  const writes = request.mock.calls.filter(([, init]) => init?.method === 'POST');
+  expect(writes).toHaveLength(2);
+  for (const [target, init] of writes) {
+    expect(target).toBe(path + '/' + requestId + '/verify-scope');
+    expect(init?.body).toBe('{}');
+    expect(new Headers(init?.headers).get('Idempotency-Key')).toBe('own-scope-verification');
+  }
+});
+
+it('rejects copied, ordinary, abandoned and superseded rows even when all four fields are identical', async () => {
+  const { session, request, row, owner, verify } = await readOwnPending();
+  const check = (candidate: typeof row) => session.verifyDataRequestScope(assignment, candidate, 'own-scope-verification', owner.signal);
+  await expect(check({ ...row })).resolves.toEqual({ kind: 'forbidden' });
+  request.mockResolvedValueOnce(scope()).mockResolvedValueOnce(Response.json({ items: [item], nextCursor: null }));
+  const ordinary = await session.readDataRequests(assignment, undefined, owner.signal);
+  expect(request.mock.calls[3]?.[0]).toBe(path);
+  if (ordinary.kind !== 'ready' || !ordinary.page.items[0]) throw new Error('Missing ordinary row');
+  await expect(check(ordinary.page.items[0])).resolves.toEqual({ kind: 'forbidden' });
+  await expect(verify()).resolves.toEqual({ kind: 'forbidden' });
+  expect(request).toHaveBeenCalledTimes(4);
+  const stale = await readOwnPending();
+  stale.owner.cancel();
+  await expect(stale.verify()).resolves.toEqual({ kind: 'forbidden' });
+  expect(stale.request).toHaveBeenCalledTimes(2);
+});
+
+it.each([
+  [grant], [assignment], [grant, { ...assignment, id: requestId }], [grant, { ...assignment, familyId: requestId }],
+  [{ ...grant, id: personId }, { ...assignment, parentGrantId: personId }], [grant, assignment, { ...assignment, id: personId }],
+])('requires the original current case assignment and parent authority before resuming verification', async (...rows) => {
+  const { verify, request } = await readOwnPending();
+  request.mockResolvedValueOnce(scope(rows));
+  await expect(verify()).resolves.toEqual({ kind: 'forbidden' });
+  await expect(verify()).resolves.toEqual({ kind: 'forbidden' });
+  expect(request).toHaveBeenCalledTimes(3);
+  expect(request.mock.calls[2]?.[0]).toBe('/api/v1/staff/me');
+});
+
+it('drops a selected item when the page changes during the final assignment read', async () => {
+  const { verify, request, owner } = await readOwnPending();
+  request.mockImplementationOnce(async () => { owner.cancel(); return scope(); });
+  await expect(verify()).resolves.toEqual({ kind: 'forbidden' });
+  expect(request).toHaveBeenCalledTimes(3);
+});
+
+it('does not adopt a late own page after another view has been selected', async () => {
+  const { session, request, owner } = setup();
+  let finish!: (response: Response) => void;
+  request.mockResolvedValueOnce(scope()).mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }))
+    .mockResolvedValueOnce(scope()).mockResolvedValueOnce(Response.json({ items: [item], nextCursor: null }));
+  const late = session.readDataRequests(assignment, undefined, owner.signal, mine);
+  await vi.waitFor(() => expect(request).toHaveBeenCalledTimes(2));
+  const ordinary = await session.readDataRequests(assignment, undefined, owner.signal);
+  expect(ordinary.kind).toBe('ready');
+  finish(Response.json({ items: [item], nextCursor: null }));
+  await expect(late).resolves.toEqual({ kind: 'error' });
+  expect(request.mock.calls.map(([url]) => url)).toEqual(['/api/v1/staff/me', path + '?view=' + mine, '/api/v1/staff/me', path]);
+});
+
+it.each([409, 404, 401])('invalidates a recovered row on %i without starting a second claim', async status => {
+  const { verify, request } = await readOwnPending();
+  request.mockResolvedValueOnce(scope()).mockResolvedValueOnce(error(status, 'DATA_REQUEST_SCOPE_UNAVAILABLE'));
+  await expect(verify()).resolves.toEqual({ kind: status === 409 ? 'conflict' : status === 404 ? 'forbidden' : 'unauthenticated' });
+  await expect(verify()).resolves.toEqual({ kind: 'forbidden' });
+  expect(request.mock.calls.filter(([, init]) => init?.method === 'POST').map(([url]) => url))
+    .toEqual([path + '/' + requestId + '/verify-scope']);
+});

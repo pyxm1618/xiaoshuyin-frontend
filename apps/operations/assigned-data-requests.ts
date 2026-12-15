@@ -10,6 +10,8 @@ export type ScopeResult = { kind: 'verified'; receipt: ScopeReceipt } | Exclude<
 
 type PendingPage = Extract<TransportResult<typeof dataRequestsPath, 'get'>, { kind: 'data' }>['data'];
 export type ClaimReceipt = Extract<TransportResult<typeof claimDataRequestPath, 'post'>, { kind: 'data' }>['data'];
+export type VerificationTarget = ClaimReceipt | PendingPage['items'][number];
+export const myPendingScope = 'MY_CLAIMED_PENDING_SCOPE';
 export type PendingDataRequests = { kind: 'ready'; page: PendingPage }
   | { kind: 'unauthenticated' | 'forbidden' | 'error' };
 export type ClaimResult = { kind: 'claimed'; receipt: ClaimReceipt }

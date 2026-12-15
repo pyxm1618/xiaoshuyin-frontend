@@ -11,4 +11,4 @@ T001/T002 按实际技术证据核验。T003 以有实际应用变更的同一�
 
 - [x] T006 同一工作人员凭原分派和本人接手回执明确核实范围，验独立确认、原键恢复、准确期限、冲突、错案、撤权与晚到清理。 [REQ:V1-C34] [VERIFY:test:tests/fe-017/assigned-data-requests.test.mjs]
 
-- [ ] T007 工作人员从本人原分派重登找回待核申请，明确核实后重读。核两视图分页隔离、原同页接手、失权清理和原键恢复。 [REQ:V1-C34] [VERIFY:test:tests/fe-017/assigned-data-requests.test.mjs]
+- [x] T007 工作人员从本人原分派重登找回待核申请，明确核实后重读。核两视图分页隔离、原同页接手、失权清理和原键恢复。 [REQ:V1-C34] [VERIFY:test:tests/fe-017/assigned-data-requests.test.mjs]
