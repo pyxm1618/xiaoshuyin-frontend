@@ -24,7 +24,7 @@ function setup() {
   const request = vi.fn<typeof fetch>();
   const session = createBrowserStaffSession({ accountId, personId, bearerToken: 'synthetic', request });
   const owner = createRequestOwner();
-  return { request, read: (cursor?: string) => session.readDataRequests(assignment, cursor, owner.signal),
+  return { request, session, read: (cursor?: string) => session.readDataRequests(assignment, cursor, owner.signal),
     claim: () => session.claimDataRequest(assignment, requestId, 'claim-key-own-work', owner.signal), owner };
 }
 
@@ -88,4 +88,63 @@ it('cancels an in-flight claim and discards the late exact receipt', async () =>
   owner.cancel();
   respond(Response.json(receipt));
   await expect(pending).resolves.toEqual({ kind: 'unknown' });
+});
+
+const verified = { requestId, verifiedAt: '2026-12-12T08:40:05.123456Z', onlineDueAt: '2026-12-19T08:40:05.123456Z' };
+
+async function claimedRequest() {
+  const { session, request, owner, claim } = setup();
+  request.mockResolvedValueOnce(scope()).mockResolvedValueOnce(Response.json(receipt));
+  const result = await claim();
+  if (result.kind !== 'claimed') throw new Error('Expected current claim');
+  return { request, owner, verify: (key = 'scope-key-own-work', row = assignment) =>
+    session.verifyDataRequestScope(row, result.receipt, key, owner.signal) };
+}
+
+it('requires a separate action and exact original assignment, then recovers only with the verification key', async () => {
+  const { request, verify } = await claimedRequest();
+  await expect(verify('claim-key-own-work')).resolves.toEqual({ kind: 'forbidden' });
+  await expect(verify(undefined, { ...assignment, caseId: familyId })).resolves.toEqual({ kind: 'forbidden' });
+  expect(request).toHaveBeenCalledTimes(2);
+  request.mockResolvedValueOnce(scope()).mockRejectedValueOnce(new Error('connection lost'))
+    .mockResolvedValueOnce(scope()).mockResolvedValueOnce(Response.json(verified));
+  await expect(verify()).resolves.toEqual({ kind: 'unknown' });
+  await expect(verify('different-key')).resolves.toEqual({ kind: 'forbidden' });
+  await expect(verify()).resolves.toEqual({ kind: 'verified', receipt: verified });
+  await expect(verify()).resolves.toEqual({ kind: 'forbidden' });
+  expect(request).toHaveBeenCalledTimes(6);
+  for (const [url, init] of [request.mock.calls[3]!, request.mock.calls[5]!]) {
+    expect(url).toBe(path + '/' + requestId + '/verify-scope');
+    expect(init?.body).toBe('{}');
+    expect(new Headers(init?.headers).get('Idempotency-Key')).toBe('scope-key-own-work');
+  }
+});
+
+it.each([409, 422, 401, 403, 404])('stops verification after %i', async status => {
+  const { request, verify } = await claimedRequest();
+  request.mockResolvedValueOnce(scope()).mockResolvedValueOnce(error(status, 'DATA_REQUEST_SCOPE_UNAVAILABLE'));
+  await expect(verify()).resolves.toEqual({ kind: status === 409 ? 'conflict' : status === 422 ? 'error'
+    : status === 401 ? 'unauthenticated' : 'forbidden' });
+  await expect(verify()).resolves.toEqual({ kind: 'forbidden' });
+  expect(request).toHaveBeenCalledTimes(4);
+});
+
+it.each([{ ...verified, requestId: caseId }, { ...verified, verifiedAt: 'invalid' },
+  { ...verified, onlineDueAt: submittedAt }])('rejects a mismatched or invalid verification receipt', async candidate => {
+  const { request, verify } = await claimedRequest();
+  request.mockResolvedValueOnce(scope()).mockResolvedValueOnce(Response.json(candidate));
+  await expect(verify()).resolves.toEqual({ kind: 'unknown' });
+});
+
+it('rechecks authority and rejects late verification after cancellation', async () => {
+  const revoked = await claimedRequest();
+  revoked.request.mockResolvedValueOnce(scope([grant]));
+  await expect(revoked.verify()).resolves.toEqual({ kind: 'forbidden' });
+  expect(revoked.request).toHaveBeenCalledTimes(3);
+  const { request, verify, owner } = await claimedRequest();
+  request.mockResolvedValueOnce(scope()).mockImplementationOnce(async () => {
+    owner.cancel();
+    return Response.json(verified);
+  });
+  await expect(verify()).resolves.toEqual({ kind: 'unknown' });
 });
