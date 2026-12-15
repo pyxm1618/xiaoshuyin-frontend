@@ -9,4 +9,6 @@
 
 - [x] T106 家长在本人签署的准确生效版明确记录执行情况或困难，独立回读本人本版记录，覆盖普通重登、冲突、未知结果、换版和失权清理 [REQ:A4011] [VERIFY:test:tests/phone-contract/reader.test.mjs]
 
+- [ ] T107 区分本人自愿记录与保存需有正文，沿用同页输入框和保存按钮，验证空白禁用、有字可保存、只读和原请求重试 [REQ:A4011] [VERIFY:test:tests/phone-contract/reader.test.mjs]
+
 T101–T103 的完成依据留在原交付。T104 的状态见复选框，实际环境及独立验收按候选留证。
