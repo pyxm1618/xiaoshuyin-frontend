@@ -13,4 +13,4 @@
 
 - [x] T108 普通成人重新登录，明确选择获准原已结束案，按需读取本人 USER_WITHDREW 和原毫秒时间。验 404 保留详情、401 清会话、故障重试、晚到错案拒收和零写。 [REQ:U16] [VERIFY:test:tests/case-history/withdrawal.test.mjs]
 
-- [ ] T109 重登后从过往问题按案查看本人 A2001 模型用途决定，核唯一开放主案独立入口、历史原案、明选精读撤回与原历史操作隔离 [REQ:V1-C21] [VERIFY:test:tests/case-history/history.test.mjs]
+- [x] T109 重登后从过往问题按案查看本人 A2001 模型用途决定，核唯一开放主案独立入口、历史原案、明选精读撤回与原历史操作隔离 [REQ:V1-C21] [VERIFY:test:tests/case-history/history.test.mjs]

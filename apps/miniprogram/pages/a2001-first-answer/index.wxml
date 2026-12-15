@@ -1,3 +1,39 @@
+<template name="answer-purpose">
+  <view class="x-stack x-space">
+    <button class="x-link" wx:if="{{!purpose || (!purpose.state && !purpose.busy)}}" bindtap="openPurpose">查看本人回答的模型用途</button>
+    <view wx:if="{{purpose.message}}" role="status">{{purpose.message}}</view>
+    <block wx:if="{{purpose.state}}">
+      <view class="x-strong">仅涉及我在这题首次回答中有权决定的部分</view>
+      <view class="x-note" wx:if="{{!recorded}}">可以不作选择，仍可提交回答。这里的选择与监护同意分开。</view>
+      <block wx:if="{{purpose.notice}}">
+        <view>{{purpose.notice.noticeText}}</view>
+        <view>用途：{{purpose.notice.purposeText}}</view>
+        <view>处理者：{{purpose.notice.processor}}</view>
+        <view>去向：{{purpose.notice.destination}}</view>
+        <view>有效期：{{purpose.notice.validFrom}} 至 {{purpose.notice.validUntil}}</view>
+        <view>撤回方式：{{purpose.notice.withdrawalPath}}</view>
+        <view>撤回影响：{{purpose.notice.withdrawalEffect}}</view>
+        <view class="x-note">告知版本 {{purpose.notice.noticeVersion}} · 政策版本 {{purpose.notice.policyVersion}}</view>
+      </block>
+      <view wx:else>当前没有可供选择的告知。</view>
+      <view>本人决定：{{purpose.state}} {{purpose.decidedAt}}</view>
+      <view wx:if="{{purpose.revoked && purpose.state !== '已撤回'}}">已撤回</view>
+      <view>模型许可{{purpose.effective ? '当前有效' : '当前未生效'}}</view>
+      <block wx:if="{{purpose.confirmation}}">
+        <button class="x-primary" disabled="{{purpose.busy}}" bindtap="confirmPurpose">{{purpose.retry ? '按原请求重试' : '确认'}}{{purpose.confirmation}}</button>
+        <button class="x-secondary" wx:if="{{!purpose.retry}}" disabled="{{purpose.busy}}" bindtap="cancelPurpose">取消</button>
+      </block>
+      <block wx:else>
+        <block wx:if="{{purpose.choose}}">
+          <button class="x-option" bindtap="declinePurpose">拒绝</button>
+          <button class="x-option" bindtap="allowPurpose">允许</button>
+        </block>
+        <button class="x-secondary" wx:if="{{purpose.revoke}}" bindtap="revokePurpose">撤回这项许可</button>
+        <button class="x-link" bindtap="closePurpose">收起用途说明</button>
+      </block>
+    </block>
+  </view>
+</template>
 <view class="x-scope x-stack x-section" wx:if="{{view.kind === 'answer'}}">
   <view class="x-body">{{view.body}}</view>
   <view class="x-heading">{{view.question}}</view>
@@ -13,8 +49,9 @@
       placeholder="写下你的回答" bindinput="updateAnswer"
     disabled="{{view.status === 'submitting' || view.status === 'unconfirmed' || view.status === 'unavailable'}}"/>
   </view>
+  <template wx:if="{{view.status === 'ready' || view.status === 'retry-key'}}" is="answer-purpose" data="{{purpose, recorded: false}}"/>
   <button class="x-primary {{!view.draft || view.status === 'submitting' ? 'x-disabled' : ''}}" wx:if="{{view.status !== 'unavailable'}}"
-    disabled="{{!view.draft || view.status === 'submitting'}}" bindtap="submitAnswer">
+    disabled="{{(purpose.busy && purpose.confirmation) || !view.draft || view.status === 'submitting'}}" bindtap="submitAnswer">
     {{view.status === 'unconfirmed' ? '重试确认提交' : '提交回答'}}
   </button>
   <button class="x-secondary" bindtap="closeAnswer">关闭</button>
@@ -24,6 +61,7 @@
 <view class="x-note x-space" wx:elif="{{view.kind === 'session-unavailable'}}" role="status">当前会话或权限已失效，请重新登录后查看。</view>
 <view class="x-scope x-inset x-stack" wx:elif="{{view.kind === 'recorded'}}">
   <view>已记录你的回答。暂时无法继续对话。</view>
+  <template wx:if="{{purpose}}" is="answer-purpose" data="{{purpose, recorded: true}}"/>
   <button class="x-link" wx:if="{{view.deletion === 'available'}}" bindtap="chooseDeletion">申请删除刚提交的这条回答</button>
   <block wx:if="{{view.deletion === 'confirm'}}">
     <view>你申请删除的是刚才在当前问题下提交的这条本人回答。收到申请后，仍需核对删除范围。</view>

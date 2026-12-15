@@ -1,17 +1,35 @@
 {
   "repository": "pyxm1618/xiaoshuyin-frontend",
-  "feature": "013-fe-digital-use-independent-review",
-  "base": "ca9635abaa4e9fa1b6436790a8f386b1c8c04361",
-  "binding": "8bb84d6cdd9ace04f52c545f0f32362aa54b122c7a5be002a95b23faad25d57d",
-  "tasks": {
-    "T109": {
-      "taskDigest": "8283c049def67195bfe914daaecc071430ab2de672dea335fc641e9e36aeacac",
-      "files": [
-        "apps/miniprogram/pages/action-feedback/protection-observations.ts",
-        "apps/miniprogram/pages/family-entry/index.ts",
-        "apps/miniprogram/pages/family-entry/index.wxml",
-        "tests/action-feedback/plan-review.test.mjs"
-      ]
+  "kind": "multi-slice",
+  "slices": {
+    "004-fe-assessment-triage": {
+      "tasks": {
+        "T014": {
+          "taskDigest": "dead33e22258de35b4694a7127d0f23eeff12ec2541ccbaed02246e54429b64b",
+          "files": [
+            "apps/miniprogram/pages/a2001-first-answer/answer.ts",
+            "apps/miniprogram/pages/a2001-first-answer/index.ts",
+            "apps/miniprogram/pages/a2001-first-answer/index.wxml",
+            "apps/miniprogram/pages/a2001-first-answer/model-purpose.ts",
+            "tests/a2001-first-answer/answer.test.mjs"
+          ]
+        }
+      }
+    },
+    "014-fe-case-continuity-history": {
+      "tasks": {
+        "T109": {
+          "taskDigest": "878be92f06dc15c7659262e3a14cc44f7991b9deb0f939fb06acbe1b24ea8cf6",
+          "files": [
+            "apps/miniprogram/pages/case-history/index.ts",
+            "apps/miniprogram/pages/case-history/index.wxml",
+            "apps/miniprogram/pages/case-history/reader.ts",
+            "tests/case-history/history.test.mjs"
+          ]
+        }
+      }
     }
-  }
+  },
+  "base": "7ed6ff65cacd57ae0bbfc0a4be976ba7d55dabdb",
+  "binding": "0dc969d0df3da9bc86d63d9aad72bf532ea83965db4a2a8f6f4acbe554128724"
 }
