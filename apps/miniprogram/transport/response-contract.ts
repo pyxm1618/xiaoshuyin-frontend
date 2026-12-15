@@ -234,6 +234,85 @@ function matchesProtectionReceipt(sent: unknown, receipt: Record<string, unknown
     && receipt.conditionIndex === sent.conditionIndex && receipt.definitionRef === sent.definitionRef;
 }
 
+export const consentsPath = '/api/v1/consents';
+export const revokeConsentPath = '/api/v1/consents/{id}/revoke';
+const modelPurpose = 'A2001_MODEL_PROCESSING';
+const decisionHistory = 'OWN_A2001_DECISIONS';
+const consentId = /^(?:[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/i;
+const scopeFields = ['purpose', 'caseId', 'caseVersion', 'nodeId', 'visitId', 'questionVersion', 'scenePackageVersion'];
+
+function validConsentId(value: unknown): boolean {
+  return typeof value === 'string' && consentId.test(value);
+}
+
+function validConsentVersion(value: unknown): boolean {
+  return typeof value === 'number' && Number.isInteger(value) && value > 0 && value <= 2147483647;
+}
+
+export function validConsentRequest(path: string, method: string, query: Record<string, unknown> | undefined,
+  body: string | undefined, headers: Record<string, string>, id: unknown): boolean {
+  if (method === 'get') {
+    if (body !== undefined) return false;
+    if (!query || Object.keys(query).length === 0) return true;
+    if (query.purpose !== modelPurpose || !validConsentId(query.caseId)) return false;
+    if (hasOwn(query, 'view')) return query.view === decisionHistory && Object.keys(query).length === 3;
+    return (!hasOwn(query, 'decisionId') || validConsentId(query.decisionId))
+      && Object.keys(query).every(name => ['purpose', 'caseId', 'decisionId'].includes(name));
+  }
+  if (query) return false;
+  const sent: unknown = body === undefined ? {} : JSON.parse(body);
+  if (!isObject(sent)) return false;
+  if (path === revokeConsentPath && !hasOwn(sent, 'purpose')) {
+    return Object.keys(sent).every(name => name === 'reason' && typeof sent.reason === 'string');
+  }
+  const key = headers['Idempotency-Key'];
+  if (sent.purpose !== modelPurpose || !validConsentId(sent.caseId)
+    || typeof key !== 'string' || key.length < 8 || key.length > 128
+    || Object.keys(headers).filter(name => name.toLowerCase() === 'idempotency-key').length !== 1) return false;
+  if (path === revokeConsentPath) {
+    return Object.keys(sent).length === 3 && validConsentId(id) && validConsentVersion(sent.expectedVersion);
+  }
+  return Object.keys(sent).length === 13 && validConsentVersion(sent.caseVersion)
+    && validConsentId(sent.nodeId) && validConsentId(sent.visitId)
+    && ['questionVersion', 'scenePackageVersion', 'noticeVersion', 'policyVersion'].every(name => {
+      const value = sent[name];
+      return typeof value === 'string' && value.length > 0;
+    })
+    && typeof sent.noticeHash === 'string' && /^[a-f0-9]{64}$/.test(sent.noticeHash)
+    && (sent.decision === 'GRANTED' || sent.decision === 'DECLINED')
+    && ((sent.expectedDecisionId === null && sent.expectedVersion === null)
+      || (validConsentId(sent.expectedDecisionId) && validConsentVersion(sent.expectedVersion)));
+}
+
+function matchesConsentRead(payload: Record<string, unknown>, url?: string): boolean {
+  const query = url?.split('?')[1];
+  if (!query) return hasOwn(payload, 'consentAdministrationRecovery') && hasOwn(payload, 'items');
+  const fields = query.split('&');
+  if (fields.includes('view=' + decisionHistory)) {
+    const caseId = fields.find(field => field.startsWith('caseId='))?.slice(7);
+    return fields.length === 3 && fields.includes('purpose=' + modelPurpose) && validConsentId(caseId)
+      && !hasOwn(payload, 'consentAdministrationRecovery') && Array.isArray(payload.items)
+      && payload.items.every(item => isObject(item) && item.caseId === caseId);
+  }
+  const scope = payload.scope;
+  if (!isObject(scope) || !fields.includes('purpose=' + modelPurpose)
+    || !fields.includes('caseId=' + scope.caseId)) return false;
+  const record = payload.record;
+  if (record !== null && (!isObject(record) || !scopeFields.every(name => scope[name] === record[name]))) return false;
+  // The original grant is the lookup key. A revoked view may have no record.
+  return fields.length === 2 || (fields.length === 3 && fields.some(field =>
+    field.startsWith('decisionId=') && validConsentId(field.slice('decisionId='.length))));
+}
+
+function matchesConsentWrite(path: string, receipt: Record<string, unknown>, body?: string): boolean {
+  const sent: unknown = body === undefined ? {} : JSON.parse(body);
+  if (!isObject(sent)) return false;
+  if (path === revokeConsentPath && !hasOwn(sent, 'purpose')) return receipt.purpose === 'UNDER_14_GUARDIAN_CONSENT';
+  if (receipt.purpose !== modelPurpose || sent.purpose !== modelPurpose || sent.caseId !== receipt.caseId) return false;
+  if (path === revokeConsentPath) return receipt.decision === 'REVOKED';
+  return [...scopeFields, 'noticeVersion', 'noticeHash', 'policyVersion', 'decision'].every(name => sent[name] === receipt[name]);
+}
+
 export function decodeResponse(
   path: string,
   method: string,
@@ -264,6 +343,10 @@ export function decodeResponse(
           if (!matchesProtectionReceipt(sent, payload, requestUrl, ifMatch)) return { kind: 'invalid' };
           requiresCaseTag = true;
         }
+      }
+      if ((path === consentsPath || path === revokeConsentPath) && (status === 200 || status === 201)) {
+        if (!isObject(payload) || !(method === 'get' ? matchesConsentRead(payload, requestUrl)
+          : matchesConsentWrite(path, payload, requestBody))) return { kind: 'invalid' };
       }
       if (path === dataRequestsPath && method === 'post' && (status === 200 || status === 201)) {
         // Bind the receipt to what was sent, not a possibly edited draft.

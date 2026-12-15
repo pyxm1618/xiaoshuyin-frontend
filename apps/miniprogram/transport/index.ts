@@ -1,7 +1,10 @@
 import type { operations, paths } from '../../../packages/generated/openapi';
 import { createRequestOwner, runOwnedRequest } from './lifecycle';
 import type { CancellationSignal } from './lifecycle';
-import { dataRequestsPath, decodeResponse, followupsPath, mePath, ownDataRequestPath, tasksPath, validProtectionRequest } from './response-contract';
+import {
+  consentsPath, dataRequestsPath, decodeResponse, followupsPath, mePath, ownDataRequestPath,
+  revokeConsentPath, tasksPath, validConsentRequest, validProtectionRequest,
+} from './response-contract';
 import { operationResponses } from './contract-statuses';
 
 type OperationMethods<Path extends keyof paths> = {
@@ -97,6 +100,10 @@ export type RequestOptions<Path extends keyof paths, Method extends OperationMet
   timeoutMs?: number;
 } & (Path extends typeof mePath
   ? Omit<ContractOptions<OperationFor<Path, Method>>, 'query'> & { query?: MeReceiptQuery | MeSourceQuery | { view?: never; cursor?: never } }
+  : Path extends typeof consentsPath
+    ? Method extends 'get'
+      ? Omit<ContractOptions<OperationFor<Path, Method>>, 'query'> & { query?: ModelQuery | ModelHistoryQuery | GuardianQuery }
+      : ContractOptions<OperationFor<Path, Method>>
   : Path extends typeof reviewsPath
     ? Method extends 'get'
       ? Omit<ContractOptions<OperationFor<Path, Method>>, 'query'> & { query: ReviewQuery }
@@ -186,6 +193,18 @@ type OwnDetailResult<Detail> = Exclude<OwnDataRequestResult, { kind: 'data' | 'p
   | (OwnDataRequestSuccess & { data: Extract<Detail, { status: 'PENDING' }> })
   | { kind: 'progress'; status: 200; data: Exclude<Detail, { status: 'PENDING' }>; error: undefined };
 
+type ModelQuery = { purpose: 'A2001_MODEL_PROCESSING'; caseId: string; decisionId?: string; view?: never };
+type ModelHistoryQuery = { purpose: 'A2001_MODEL_PROCESSING'; caseId: string; view: 'OWN_A2001_DECISIONS'; decisionId?: never };
+type GuardianQuery = { purpose?: never; caseId?: never; decisionId?: never; view?: never };
+type ConsentReadOptions = RequestOptions<typeof consentsPath, 'get'>;
+type RevokeOptions = RequestOptions<typeof revokeConsentPath, 'post'>;
+type ModelWithdrawal = Extract<RevokeOptions['body'], { purpose: ModelQuery['purpose'] }>;
+type ConsentBranch<Result, Shape> = Result extends { kind: 'data'; data: infer Data }
+  ? Omit<Result, 'data'> & { data: Extract<Data, Shape> }
+  : Result;
+type ConsentRead = TransportResult<typeof consentsPath, 'get'>;
+type ConsentWithdrawal = TransportResult<typeof revokeConsentPath, 'post'>;
+
 const reviewsPath = '/api/v1/cases/{id}/reviews';
 type ReviewReadResult = TransportResult<typeof reviewsPath, 'get'>;
 type ReviewReadSuccess = Extract<ReviewReadResult, { kind: 'data' }>;
@@ -226,6 +245,16 @@ export interface Transport {
     Promise<ProtectionResult<'get', { view: 'REVIEW_PROTECTION_OBSERVATIONS' }>>;
   request<A extends ProtectionAction>(path: typeof reviewsPath, method: 'post', options: ProtectionWriteOptions<A>):
     Promise<ProtectionResult<'post', A extends 'ENTER_MAINTENANCE' ? { enteredAt: string } : { operation: A }>>;
+  request(path: typeof consentsPath, method: 'get', options: ConsentReadOptions & { query: ModelHistoryQuery }):
+    Promise<ConsentBranch<ConsentRead, { items: { decisionId: string }[] }>>;
+  request(path: typeof consentsPath, method: 'get', options: ConsentReadOptions & { query: ModelQuery }):
+    Promise<ConsentBranch<ConsentRead, { scope: unknown }>>;
+  request(path: typeof consentsPath, method: 'get', options?: ConsentReadOptions & { query?: GuardianQuery }):
+    Promise<ConsentBranch<ConsentRead, { consentAdministrationRecovery: unknown }>>;
+  request(path: typeof revokeConsentPath, method: 'post', options: RevokeOptions & { body: ModelWithdrawal }):
+    Promise<ConsentBranch<ConsentWithdrawal, { purpose: ModelQuery['purpose'] }>>;
+  request(path: typeof revokeConsentPath, method: 'post', options: RevokeOptions & { body?: { reason?: string; purpose?: never } }):
+    Promise<ConsentBranch<ConsentWithdrawal, { purpose: 'UNDER_14_GUARDIAN_CONSENT' }>>;
   request(path: typeof reviewsPath, method: 'get', options: ReviewWaitOptions): Promise<ReviewWaitResult>;
   request<Q extends MaintenanceQuery>(path: typeof reviewsPath, method: 'get', options: MaintenanceOptions<Q>): Promise<MaintenanceResult<Q>>;
   request<T extends SubmitType>(path: typeof dataRequestsPath, method: 'post',
@@ -434,6 +463,16 @@ export function createTransport(config: TransportConfig): Transport {
     Promise<ProtectionResult<'get', { view: 'REVIEW_PROTECTION_OBSERVATIONS' }>>;
   function request<A extends ProtectionAction>(path: typeof reviewsPath, method: 'post', options: ProtectionWriteOptions<A>):
     Promise<ProtectionResult<'post', A extends 'ENTER_MAINTENANCE' ? { enteredAt: string } : { operation: A }>>;
+  function request(path: typeof consentsPath, method: 'get', options: ConsentReadOptions & { query: ModelHistoryQuery }):
+    Promise<ConsentBranch<ConsentRead, { items: { decisionId: string }[] }>>;
+  function request(path: typeof consentsPath, method: 'get', options: ConsentReadOptions & { query: ModelQuery }):
+    Promise<ConsentBranch<ConsentRead, { scope: unknown }>>;
+  function request(path: typeof consentsPath, method: 'get', options?: ConsentReadOptions & { query?: GuardianQuery }):
+    Promise<ConsentBranch<ConsentRead, { consentAdministrationRecovery: unknown }>>;
+  function request(path: typeof revokeConsentPath, method: 'post', options: RevokeOptions & { body: ModelWithdrawal }):
+    Promise<ConsentBranch<ConsentWithdrawal, { purpose: ModelQuery['purpose'] }>>;
+  function request(path: typeof revokeConsentPath, method: 'post', options: RevokeOptions & { body?: { reason?: string; purpose?: never } }):
+    Promise<ConsentBranch<ConsentWithdrawal, { purpose: 'UNDER_14_GUARDIAN_CONSENT' }>>;
   function request(path: typeof reviewsPath, method: 'get', options: ReviewWaitOptions): Promise<ReviewWaitResult>;
   function request<Q extends MaintenanceQuery>(path: typeof reviewsPath, method: 'get', options: MaintenanceOptions<Q>): Promise<MaintenanceResult<Q>>;
   function request(path: typeof followupsPath, method: 'get', options: ExportOptions): Promise<ExportResult>;
@@ -462,6 +501,10 @@ export function createTransport(config: TransportConfig): Transport {
       if (resolvedPath === undefined) return { kind: 'invalid' };
       init = buildInit(baseUrl, resolvedPath, method, timeoutMs, runtime);
       if (path === reviewsPath && !validProtectionRequest(method, runtime?.query, init.data, init.header)) {
+        return { kind: 'invalid' };
+      }
+      if ((path === consentsPath || path === revokeConsentPath)
+        && !validConsentRequest(path, method, runtime?.query, init.data, init.header, runtime?.pathParams?.id)) {
         return { kind: 'invalid' };
       }
     } catch {
