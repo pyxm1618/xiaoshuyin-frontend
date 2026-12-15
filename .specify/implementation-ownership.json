@@ -572,6 +572,9 @@
       "013-fe-digital-use-independent-review",
       "018-fe-visual-admission"
     ],
+    "apps/miniprogram/pages/action-feedback/protection-observations.ts": [
+      "013-fe-digital-use-independent-review"
+    ],
     "apps/miniprogram/pages/action-feedback/maintenance.ts": [
       "013-fe-digital-use-independent-review"
     ],
