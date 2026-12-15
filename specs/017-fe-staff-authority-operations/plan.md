@@ -1,6 +1,6 @@
 # Plan — FE-017 本人分派与范围核对接手
 
-**状态**：FR-01 本人只读沿用原冻结。沿用 T005 接手登记，本批 [Spec](spec.md) 仅增本人原分派内的 T006 范围核实，沿原登记交独立 Audit 1。FR-02–04 保留原验收义务，完整 FE-017 正式验收 0/4。
+**状态**：FR-01 本人只读沿用原冻结。沿用 T005 接手登记，保留 [Spec](spec.md) 的 T006 同页核实，T007 本人重登继续核实待独立审核。FR-02–04 保留原验收义务，完整 FE-017 正式验收 0/4。
 
 ## Upstream Traceability
 
@@ -46,7 +46,7 @@ T004 继承原隔离实现与两份验证入口的计划。正式接入复用运
 [FORBID] apps/miniprogram/
 [FORBID] .specify/
 [FORBID] packages/generated/
-[ADMISSION] {"tasks":["T001","T002","T004","T005","T006"],"paths":["apps/operations/README.md","apps/operations/account-session-host.ts","apps/operations/bun.lock","apps/operations/index.html","apps/operations/main.tsx","apps/operations/operations.tsx","apps/operations/package.json","apps/operations/staff-session.ts","apps/operations/tsconfig.json","apps/operations/vite.config.mjs","tests/fe-017/staff-session.test.mjs","tests/fe-017/account-session-host.test.mjs","apps/operations/tests/account-session-host.test.ts","apps/operations/tests/staff-session.test.ts","apps/operations/assigned-referrals.ts","apps/operations/tests/assigned-referrals.test.ts","apps/operations/assigned-data-requests.ts","apps/operations/tests/assigned-data-requests.test.ts","tests/fe-017/assigned-data-requests.test.mjs"],"operations":["GET /api/v1/staff/me","GET /api/v1/staff/cases/{id}/referrals","GET /api/v1/staff/cases/{caseId}/data-requests","POST /api/v1/staff/cases/{caseId}/data-requests/{requestId}/claim","POST /api/v1/staff/cases/{caseId}/data-requests/{requestId}/verify-scope"],"gaps":[]}
+[ADMISSION] {"tasks":["T001","T002","T004","T005","T006","T007"],"paths":["apps/operations/README.md","apps/operations/account-session-host.ts","apps/operations/bun.lock","apps/operations/index.html","apps/operations/main.tsx","apps/operations/operations.tsx","apps/operations/package.json","apps/operations/staff-session.ts","apps/operations/tsconfig.json","apps/operations/vite.config.mjs","tests/fe-017/staff-session.test.mjs","tests/fe-017/account-session-host.test.mjs","apps/operations/tests/account-session-host.test.ts","apps/operations/tests/staff-session.test.ts","apps/operations/assigned-referrals.ts","apps/operations/tests/assigned-referrals.test.ts","apps/operations/assigned-data-requests.ts","apps/operations/tests/assigned-data-requests.test.ts","tests/fe-017/assigned-data-requests.test.mjs"],"operations":["GET /api/v1/staff/me","GET /api/v1/staff/cases/{id}/referrals","GET /api/v1/staff/cases/{caseId}/data-requests","POST /api/v1/staff/cases/{caseId}/data-requests/{requestId}/claim","POST /api/v1/staff/cases/{caseId}/data-requests/{requestId}/verify-scope"],"gaps":[]}
 [ADMISSION] {"tasks":["T003"],"paths":["tests/evidence/fe-017/staff-me-browser.json"],"operations":["GET /api/v1/staff/me"],"gaps":[]}
 
 T005 复用同文档 Account 宿主和现有 Staff 列表；精确复核本人分派项与父授予。打开案内列表才读申请，分页使用当次游标。明确选中后再次确认并发空 JSON 和幂等键。200 精确回执才报告接手并重读；未知保留原键并由本人主动重试。409 只提示冲突并重读；撤权和换会话清除回执与入口。现有转介保持。原独审运营应用测试经一条根用例入口复用。
@@ -71,4 +71,11 @@ T006 复用应用测试并在根入口增加真实断言。覆盖独立确认、
 
 正式开发准入依冻结 Spec、四份配套规划、独立 Audit 1、明确的 Owner 开发范围和生效的路径登记。目标浏览器使用前，Owner、运营与认证负责人须确认浏览器受众、运营 UX、既有登录宿主、Account／Person 绑定、披露及失效方式。目标环境交接决定 T003 验收时点，隔离技术核验沿准入范围继续。
 
-T006 仅限当次本人接手回执。无已接手重登读取合同，不提供手填 ID、跨会话恢复或代办。缺实库执行权限时仅暂缓该环境联验，不改后端权限。
+T006 仅限当次本人接手回执。该轮无已接手重登读取合同。T007 仅解除凭本人专属视图重新发现待核申请的限制，重登后不复用旧回执或未决意图，不提供手填 ID 或代办。缺实库执行权限时仅暂缓该环境联验，不改后端权限。
+
+## T007 仅沿现有工作台与既有五个文件
+
+- apps/operations/assigned-data-requests.ts、apps/operations/staff-session.ts 沿用 /staff/me 的当前 Account、Person、唯一 DATA_RIGHTS 个案分派、家庭、个案与 GLOBAL 父授权核对。默认 GET 不传 view，本人待核只在同一 GET 显式传 view=MY_CLAIMED_PENDING_SCOPE。翻页沿本视图当次 nextCursor，换视图从首页起读。两个列表形状相同，依据实际请求及会话区分，不能从行字段推断接手人。
+- 本人视图只接受本次读取返回的 requestId、submittedAt、type=DELETE、scopeKind=OWN_DIALOGUE_MESSAGE。将有效选择绑定到当前会话、原分派及父授权和该次本人读取。不把提交时间当接手时间，不合成 ClaimReceipt、旧幂等键或本地持久记录。保留 T006 的已绑定接手回执校验，拒绝手填、复制、普通列表和失效条目。核实前重验原分派，不以同案重新分派替代。
+- apps/operations/operations.tsx 复用原工作台和明确确认，保留同页接手后继续办理、键盘焦点及转介入口。区分待接手和本人待核的加载、空、失败和重读。切换时撤下旧选择、确认、游标和失效意图，隔离迟到结果。不得将未明结果换键重发。只在本人确认后沿 verify-scope 发送空对象与独立幂等键，防连点。未知结果仅当原意图、主体与授权仍有效时允许本人原键重试。409 重读不报成功，失权清屏。200 核同申请及核实时间、在线期限后重读本人待核列表，区分已核实与列表刷新失败，不因消失推断删除。
+- apps/operations/tests/assigned-data-requests.test.ts 与 tests/fe-017/assigned-data-requests.test.mjs 分别覆盖会话与原宿主回归。保留原未绑定回执拒绝用例。禁止修改其他页面、共享传输层、正式合同或测试入口。

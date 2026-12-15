@@ -2,23 +2,23 @@
   "feature": "017-fe-staff-authority-operations",
   "role": "Plan AI 2",
   "decision": "PASS",
-  "checkedAt": "2026-12-14T14:30:51.020Z",
-  "frontendBase": "fbb351c7bacf9b5c5253430a99aced4e59d1c90a",
-  "planningHead": "c56115bc594878befd8366056d78e1e260e880f9",
-  "planningTree": "fa8215f3e047d97cf7d45aa594e87675fb3ceca7",
-  "backendMain": "3ae6eecf3d0ff5bcdfaed483ae61a4920ecffa93",
-  "contractSource": "1c0c1573551ccb2b2bf59d42adb0a09df375d417",
-  "evidence": "独立 Plan AI 2 /root/plan459 对 T006 五件差额正式 Audit 1。核对前端 #115、后端 #459 及当时后端 Main，JSON f3a1769a1a929c608ce81abf7578bb94e900e50a、TS b0e184f192cee36c0f1e79b6135d8fae46cfbab6 同源。Spec Kit prerequisites、checklist/analyze 文件和治理检查通过。原任务保留，原组 5 项操作均有合同，5 条路径均有原许可与归属。沿用 A 版。仅批准本差额规划，合并后验收方可实施。自动测试、同单隔离实库联验、实际渠道及实施 Audit 2 各自留证。",
+  "checkedAt": "2026-12-15T07:18:51.577Z",
+  "frontendBase": "165cc994ff3769808c07d1de0bc295b81be9ee15",
+  "planningHead": "2171640e07652470a9fb36f3267b801a9408bdfb",
+  "planningTree": "d3f8982ce7291ba61b6942e5ab7b9da70d832f07",
+  "backendMain": "db4c6570f97744f6470b7c321443456fa28fd14e",
+  "contractSource": "db4c6570f97744f6470b7c321443456fa28fd14e",
+  "evidence": "独立 Plan AI 2 /root/plan459 对 T006 五件差额正式 Audit 1。核对前端 #115、后端 #459 及当时后端 Main，JSON f3a1769a1a929c608ce81abf7578bb94e900e50a、TS b0e184f192cee36c0f1e79b6135d8fae46cfbab6 同源。Spec Kit prerequisites、checklist/analyze 文件和治理检查通过。原任务保留，原组 5 项操作均有合同，5 条路径均有原许可与归属。沿用 A 版。仅批准本差额规划，合并后验收方可实施。自动测试、同单隔离实库联验、实际渠道及实施 Audit 2 各自留证。 2026-12-15 独立 Plan AI 2 /root/admission_signoff 通过 T007。冻结 2171640e07652470a9fb36f3267b801a9408bdfb 与预审 77fe7075 同树，父 165cc994ff3769808c07d1de0bc295b81be9ee15 与 #133 候选 6b3d6a01 同树。核 #476 同源生成件、五件规范摘要及 Spec Kit prerequisites。原路径与操作保留，实施和独立 Audit 2 另验。",
   "artifacts": {
-    "spec.md": "fa526c4cfd645f131960f2433231caeac3b5b027c06ef527a41761ea45d293f2",
-    "plan.md": "0341e501e4a4865a8bd83ff5603b85e10b8aeb4310fd7e6b7a2eca663eeed0f4",
-    "checklist.md": "5614d6d9ca76bc88b8311fdc0d99521c0d02408d1fd4cc4e8677a96c57427b11",
-    "tasks.md": "ac3d03065abf883211d115e869e1747bf327b1319e089d01770fa410a615ab3f",
-    "analyze.md": "3beeb3cc79ded12fa7ab18af98b30d0e4504b7c1aafa757958052b78682084c4"
+    "spec.md": "02b97d6bf69aaf93b391e12e2690e2e6cfa79c6d2ecb08519ff79b0d04b2bef7",
+    "plan.md": "ba31b75075a1380f40fb5ebc50b792ac0d9693ea7b7a014f0af40e35d02092b5",
+    "checklist.md": "11255f1438e53a2a79f21eed5c4276236598e30eaea21e7733360851d8fb9dc4",
+    "tasks.md": "2ab6a41aef262c5da2e655600a61ddd7ddb007e92c7e73b24457f79e8f2664b4",
+    "analyze.md": "42dbbe2a25481e39668520ec75e55ed2b0f527f486eff875fb059aebc09f9788"
   },
   "semanticAssessment": {
     "businessSemantics": "CHANGED",
-    "rationale": "V1-C34 新增工作人员为本人当次已接手的一条申请明确核实范围。",
-    "evidence": "复核原主体与唯一 DATA_RIGHTS 个案分派及父授权。接手和核实分开确认，严格空对象、独立键、原键恢复和准确 200 时间回执。冲突、撤权、跨会话不得推断成功，无生产执行授权扩张。"
+    "rationale": "V1-C34 新增工作人员为本人当次已接手的一条申请明确核实范围。 T007 允许本人重登后从原分派及原父授权下的本人待核视图恢复，保留 T006 同页接手回执。另行确认才核定，不宣称删除。",
+    "evidence": "复核原主体与唯一 DATA_RIGHTS 个案分派及父授权。接手和核实分开确认，严格空对象、独立键、原键恢复和准确 200 时间回执。冲突、撤权、跨会话不得推断成功，无生产执行授权扩张。 核 GET 可选 MY_CLAIMED_PENDING_SCOPE 与默认待接手列表分离。五条既有路径覆盖双视图分页、撤权清理、原键恢复和核定后重读，列表消失不作成功依据。真实运营环境另验。"
   }
 }
