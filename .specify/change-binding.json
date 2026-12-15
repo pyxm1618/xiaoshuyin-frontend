@@ -5,7 +5,7 @@
   "files": {
     "apps/miniprogram/pages/phone-contract/index.ts": "8da2fa57f51dc39f75c2ca046bc54b8e0efbada655ea6e131381c9f6f6f0ed1e",
     "apps/miniprogram/pages/phone-contract/index.wxml": "47ac00a38ae83109b69ca3d2789d00a1b50e88b624db546915924b327d11b194",
-    "apps/miniprogram/pages/phone-contract/reader.ts": "c476739de8838d27f51c7d915f1802caf18720c19d03c3abac413a671ad1b838",
-    "tests/phone-contract/reader.test.mjs": "5b356d1f01c6b9309681afeae7ebcbc04c495579b6c86e8217068e0df6b4087d"
+    "apps/miniprogram/pages/phone-contract/reader.ts": "9da0d5f10420a3acd597aa4868ec2ce503ad63fd60e5d29dbdddc776a63635aa",
+    "tests/phone-contract/reader.test.mjs": "2dc0ac679e34e842ee920e1a0d198cf221ab3cd434ef126a71fd1ac68e1a1e05"
   }
 }
