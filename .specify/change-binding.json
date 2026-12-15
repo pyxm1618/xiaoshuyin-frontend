@@ -1,12 +1,9 @@
 {
   "repository": "pyxm1618/xiaoshuyin-frontend",
-  "feature": "013-fe-digital-use-independent-review",
+  "feature": "012-fe-phone-contract-execution",
   "kind": "implementation",
   "files": {
-    "apps/miniprogram/pages/action-feedback/maintenance.ts": "dfcfbb1ef239cf75c4886b468ff884ddaed617c65d0dd27c8249130a1c52b594",
-    "apps/miniprogram/pages/action-feedback/plan-review.ts": "77607d1381d24fa7d8bdd34495636d8975fc98924cd958f79936b53888cf0814",
-    "apps/miniprogram/pages/family-entry/index.ts": "89f74bfeaf54eb0adbf631365c585ae0b80b53b374acca12df540dbe42cd66d1",
-    "apps/miniprogram/pages/family-entry/index.wxml": "895d7488a35ae2998e61dbf41511075d8ba00cd9854e79a2943f137a4b4f2da2",
-    "tests/action-feedback/plan-review.test.mjs": "815d7b7675fa44a1ab8e6aa0828083ee343011e20226632084c957c349581d14"
+    "apps/miniprogram/pages/phone-contract/index.wxml": "6f0afeec04d8a8e263806eb4079d8d7c40a8ad26020eb9f0f8d18f5deddabad1",
+    "tests/phone-contract/reader.test.mjs": "43e1d5e961f43f74272329341ba2e1744e44b3a5a07da2d3b5c2218690e41e84"
   }
 }
