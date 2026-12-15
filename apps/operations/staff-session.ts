@@ -10,7 +10,7 @@ import { assignedReferralsPath, readExactAssignedReferrals, referralCaseIds, typ
 
 import {
   claimDataRequestPath, dataRequestsPath, isCurrentDataRightsAssignment,
-  type ClaimResult, type PendingDataRequests,
+  verifyScopePath, type ScopeResult, type ClaimReceipt, type ClaimResult, type PendingDataRequests,
 } from './assigned-data-requests';
 
 const staffMePath = '/api/v1/staff/me';
@@ -25,6 +25,7 @@ export interface StaffSession {
   readAssignments(signal: TransportSignal): Promise<StaffAssignmentsResult>;
   readAssignedReferrals(caseId: string, signal: TransportSignal): Promise<AssignedReferralsResult>;
   readDataRequests(assignment: StaffAssignment, cursor: string | undefined, signal: TransportSignal): Promise<PendingDataRequests>;
+  verifyDataRequestScope(assignment: StaffAssignment, receipt: ClaimReceipt, key: string, signal: TransportSignal): Promise<ScopeResult>;
   claimDataRequest(assignment: StaffAssignment, requestId: string, key: string, signal: TransportSignal): Promise<ClaimResult>;
 }
 
@@ -128,6 +129,7 @@ export function createBrowserStaffSession({
     return { kind: 'ready', caseId: assignment.caseId } as const;
   }
 
+  const claims = new WeakMap<ClaimReceipt, { assignment: StaffAssignment; claimKey: string; verifyKey?: string }>();
   const session: StaffSession = {
     async readAssignments(signal) {
       let httpStatus: number | undefined;
@@ -179,8 +181,40 @@ export function createBrowserStaffSession({
       if (status === 403 || status === 404) return { kind: 'forbidden' };
       if (result.kind === 'http' && result.status === 409) return { kind: 'conflict' };
       if (result.kind === 'http' && result.status === 422) return { kind: 'error' };
-      if (result.kind === 'data' && result.data.requestId === requestId) return { kind: 'claimed', receipt: result.data };
+      if (result.kind === 'data' && result.data.requestId === requestId) {
+        const receipt = Object.freeze(result.data);
+        claims.set(receipt, { assignment: { ...assignment }, claimKey: key });
+        return { kind: 'claimed', receipt };
+      }
       return { kind: 'unknown' };
+    },
+
+    async verifyDataRequestScope(assignment, receipt, key, signal) {
+      const claim = claims.get(receipt);
+      if (!claim || claim.assignment.id !== assignment.id || claim.assignment.caseId !== assignment.caseId
+        || claim.assignment.familyId !== assignment.familyId || claim.assignment.parentGrantId !== assignment.parentGrantId
+        || key === claim.claimKey || (claim.verifyKey && claim.verifyKey !== key)) return { kind: 'forbidden' };
+      claim.verifyKey = key;
+      const { requestId } = receipt;
+      const scope = await checkDataRightsScope(assignment, signal);
+      if (scope.kind !== 'ready') return { kind: scope.kind === 'error' ? 'unknown' : scope.kind };
+      let status: number | undefined;
+      const result = await browserTransport(code => { status = code; }).request(verifyScopePath, 'post', {
+        bearerToken, signal, pathParams: { caseId: scope.caseId, requestId }, header: { 'Idempotency-Key': key }, body: {},
+      });
+      if (signal.cancelled) return { kind: 'unknown' };
+      if (status === 401 || status === 403 || status === 404) {
+        claims.delete(receipt);
+        return { kind: status === 401 ? 'unauthenticated' : 'forbidden' };
+      }
+      if (status === 409 || status === 422) {
+        claims.delete(receipt);
+        return { kind: status === 409 ? 'conflict' : 'error' };
+      }
+      if (status !== 200 || result.kind !== 'data' || result.data.requestId !== requestId
+        || !(Date.parse(result.data.onlineDueAt) > Date.parse(result.data.verifiedAt))) return { kind: 'unknown' };
+      claims.delete(receipt);
+      return { kind: 'verified', receipt: result.data };
     },
 
     async readAssignedReferrals(caseId, signal) {
