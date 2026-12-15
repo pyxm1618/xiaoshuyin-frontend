@@ -1,7 +1,7 @@
 import type { operations, paths } from '../../../packages/generated/openapi';
 import { createRequestOwner, runOwnedRequest } from './lifecycle';
 import type { CancellationSignal } from './lifecycle';
-import { dataRequestsPath, decodeResponse, followupsPath, mePath, ownDataRequestPath, tasksPath } from './response-contract';
+import { dataRequestsPath, decodeResponse, followupsPath, mePath, ownDataRequestPath, tasksPath, validProtectionRequest } from './response-contract';
 import { operationResponses } from './contract-statuses';
 
 type OperationMethods<Path extends keyof paths> = {
@@ -193,6 +193,7 @@ type ReviewQuery =
   | { view?: never; planVersionId: string }
   | { view: 'FULL_HISTORY' | 'VOLUNTARY_PAUSE'; planVersionId?: string }
   | { view: 'WAIT_FOR_OWN_OBSERVATION'; planVersionId?: never }
+  | { view: 'REVIEW_PROTECTION_OBSERVATIONS'; planVersionId?: never }
   | { view: 'MAINTENANCE'; planVersionId: string };
 type MaintenanceQuery = { view: 'FULL_HISTORY'; planVersionId?: never } | { view: 'MAINTENANCE'; planVersionId: string };
 type MaintenanceOptions<Q extends MaintenanceQuery> = RequestOptions<typeof reviewsPath, 'get'> & { query: Q };
@@ -208,7 +209,23 @@ type ReviewWaitResult = Exclude<ReviewReadResult, ReviewReadSuccess> | (ReviewRe
   caseEtag?: string;
 });
 
+type ProtectionReadOptions = RequestOptions<typeof reviewsPath, 'get'> & {
+  query: { view: 'REVIEW_PROTECTION_OBSERVATIONS'; planVersionId?: never };
+};
+type ProtectionAction = 'RECORD_REVIEW_PROTECTION_OBSERVATION' | 'ENTER_MAINTENANCE';
+type ProtectionWriteOptions<A extends ProtectionAction> =
+  RequestOptions<typeof reviewsPath, 'post'> & { body: { operation: A } };
+type ProtectionResult<M extends 'get' | 'post', Shape> =
+  Exclude<TransportResult<typeof reviewsPath, M>, { kind: 'data' }> | {
+    kind: 'data'; status: 200; error: undefined; caseEtag: string;
+    data: Extract<Extract<TransportResult<typeof reviewsPath, M>, { kind: 'data' }>['data'], Shape>;
+  };
+
 export interface Transport {
+  request(path: typeof reviewsPath, method: 'get', options: ProtectionReadOptions):
+    Promise<ProtectionResult<'get', { view: 'REVIEW_PROTECTION_OBSERVATIONS' }>>;
+  request<A extends ProtectionAction>(path: typeof reviewsPath, method: 'post', options: ProtectionWriteOptions<A>):
+    Promise<ProtectionResult<'post', A extends 'ENTER_MAINTENANCE' ? { enteredAt: string } : { operation: A }>>;
   request(path: typeof reviewsPath, method: 'get', options: ReviewWaitOptions): Promise<ReviewWaitResult>;
   request<Q extends MaintenanceQuery>(path: typeof reviewsPath, method: 'get', options: MaintenanceOptions<Q>): Promise<MaintenanceResult<Q>>;
   request<T extends SubmitType>(path: typeof dataRequestsPath, method: 'post',
@@ -390,7 +407,7 @@ function dispatch(
       task = platform.request({
         ...init,
         success: ({ statusCode, data, header }) => {
-          settle(() => decodeResponse(path, method, statusCode, data, header, init.url, init.data, exportVersion));
+          settle(() => decodeResponse(path, method, statusCode, data, header, init.url, init.data, exportVersion, init.header['If-Match']));
         },
         fail: ({ errMsg }) => {
           settle(() => classifyFailure(errMsg));
@@ -413,6 +430,10 @@ export function createTransport(config: TransportConfig): Transport {
     options: SubmitOptions & { body: { type: T } }): Promise<ReceiptResult<T>>;
   function request(path: typeof ownDataRequestPath, method: 'get', options: OwnClaimOptions): Promise<OwnDetailResult<OwnClaimDetail>>;
   function request(path: typeof ownDataRequestPath, method: 'get', options: OwnReceiptOptions): Promise<OwnDetailResult<Exclude<OwnDataRequestSuccess['data'], OwnClaimDetail>>>;
+  function request(path: typeof reviewsPath, method: 'get', options: ProtectionReadOptions):
+    Promise<ProtectionResult<'get', { view: 'REVIEW_PROTECTION_OBSERVATIONS' }>>;
+  function request<A extends ProtectionAction>(path: typeof reviewsPath, method: 'post', options: ProtectionWriteOptions<A>):
+    Promise<ProtectionResult<'post', A extends 'ENTER_MAINTENANCE' ? { enteredAt: string } : { operation: A }>>;
   function request(path: typeof reviewsPath, method: 'get', options: ReviewWaitOptions): Promise<ReviewWaitResult>;
   function request<Q extends MaintenanceQuery>(path: typeof reviewsPath, method: 'get', options: MaintenanceOptions<Q>): Promise<MaintenanceResult<Q>>;
   function request(path: typeof followupsPath, method: 'get', options: ExportOptions): Promise<ExportResult>;
@@ -440,6 +461,9 @@ export function createTransport(config: TransportConfig): Transport {
       const resolvedPath = resolvePath(path, runtime?.pathParams);
       if (resolvedPath === undefined) return { kind: 'invalid' };
       init = buildInit(baseUrl, resolvedPath, method, timeoutMs, runtime);
+      if (path === reviewsPath && !validProtectionRequest(method, runtime?.query, init.data, init.header)) {
+        return { kind: 'invalid' };
+      }
     } catch {
       return { kind: 'invalid' };
     }

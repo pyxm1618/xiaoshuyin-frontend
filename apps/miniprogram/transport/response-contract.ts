@@ -166,6 +166,74 @@ export const mePath = '/api/v1/me';
 export const dataRequestsPath = '/api/v1/data-requests';
 export const ownDataRequestPath = '/api/v1/data-requests/{id}';
 
+const observationView = 'REVIEW_PROTECTION_OBSERVATIONS';
+const recordObservation = 'RECORD_REVIEW_PROTECTION_OBSERVATION';
+const enterMaintenance = 'ENTER_MAINTENANCE';
+const strongCaseTag = /^"case-v[1-9][0-9]{0,9}"$/;
+const reviewId = /^(?:[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/i;
+
+function validObservationValue(value: unknown): boolean {
+  if (!isObject(value)) return false;
+  const count = Object.keys(value).length;
+  if (value.state !== 'KNOWN') {
+    return count === 1 && typeof value.state === 'string'
+      && ['UNKNOWN', 'NOT_COLLECTED', 'DECLINED', 'NOT_APPLICABLE'].includes(value.state);
+  }
+  if (value.type === 'TEXT') return count === 3 && typeof value.valueText === 'string';
+  if (value.type === 'BOOLEAN') return count === 3 && typeof value.valueBoolean === 'boolean';
+  return value.type === 'NUMBER' && Number.isFinite(value.valueNumber)
+    && (hasOwn(value, 'unit') ? count === 4 && typeof value.unit === 'string' : count === 3);
+}
+
+// Validate the serialized command, so later edits to the form cannot change receipt matching.
+export function validProtectionRequest(method: string, query: Record<string, unknown> | undefined,
+  body: string | undefined, headers: Record<string, string>): boolean {
+  if (method === 'get') {
+    if (Array.isArray(query?.view) && query.view.includes(observationView)) return false;
+    return query?.view !== observationView || (Object.keys(query).length === 1 && body === undefined);
+  }
+  if (method !== 'post' || !body) return true;
+  const sent: unknown = JSON.parse(body);
+  if (!isObject(sent) || (sent.operation !== recordObservation && sent.operation !== enterMaintenance)) return true;
+  const id = (value: unknown) => typeof value === 'string' && reviewId.test(value);
+  const key = headers['Idempotency-Key'];
+  if (query || !strongCaseTag.test(headers['If-Match'] ?? '') || typeof key !== 'string' || key.length < 8 || key.length > 128
+    || Object.keys(headers).filter(name => ['if-match', 'idempotency-key'].includes(name.toLowerCase())).length !== 2
+    || !id(sent.planVersionId) || !isObject(sent.review) || Object.keys(sent.review).length !== 2
+    || !id(sent.review.id) || sent.review.version !== 1) return false;
+  if (sent.operation === enterMaintenance) {
+    const refs = sent.sourceRefs;
+    return Object.keys(sent).length === 4 && Array.isArray(refs) && refs.length > 0
+      && refs.every(ref => isObject(ref) && Object.keys(ref).length === 2 && id(ref.id)
+        && typeof ref.type === 'string' && ['ASSERTION', 'OBSERVATION', 'DIALOGUE_MESSAGE', 'CHECKIN'].includes(ref.type))
+      && new Set(refs.map(ref => ref.type + ':' + ref.id)).size === refs.length;
+  }
+  return Object.keys(sent).length === 9 && isObject(sent.goal) && Object.keys(sent.goal).length === 2 && id(sent.goal.id)
+    && typeof sent.goal.version === 'number' && Number.isInteger(sent.goal.version) && sent.goal.version > 0
+    && sent.goal.version <= 2147483647 && typeof sent.conditionIndex === 'number'
+    && Number.isSafeInteger(sent.conditionIndex) && sent.conditionIndex >= 0
+    && typeof sent.definitionRef === 'string' && /^[a-f0-9]{64}$/.test(sent.definitionRef)
+    && (sent.occurredTimeState === 'UNKNOWN' ? sent.occurredAt === null
+      : sent.occurredTimeState === 'KNOWN' && typeof sent.occurredAt === 'string'
+        && isDateTime(sent.occurredAt) && /T\d\d:\d\d:[0-5]\d(?:\.\d+)?Z$/.test(sent.occurredAt))
+    && validObservationValue(sent.value);
+}
+
+function matchesProtectionReceipt(sent: unknown, receipt: Record<string, unknown>, requestUrl?: string, ifMatch?: string): boolean {
+  if (!isObject(sent) || sent.planVersionId !== receipt.planVersionId || !isObject(sent.review)
+    || !isObject(receipt.review) || sent.review.id !== receipt.review.id || sent.review.version !== 1) return false;
+  if (sent.operation === enterMaintenance) {
+    // A same-key replay returns the original transition, relative to the original If-Match.
+    return hasOwn(receipt, 'enteredAt') && receipt.review.version === 2 && typeof receipt.caseVersion === 'number'
+      && ifMatch === '"case-v' + (receipt.caseVersion - 1) + '"';
+  }
+  return sent.operation === recordObservation && receipt.operation === recordObservation
+    && requestUrl?.endsWith('/cases/' + receipt.caseId + '/reviews') === true
+    && ifMatch === '"case-v' + receipt.caseVersion + '"' && isObject(sent.goal) && isObject(receipt.goal)
+    && receipt.goal.id === sent.goal.id && receipt.goal.version === sent.goal.version
+    && receipt.conditionIndex === sent.conditionIndex && receipt.definitionRef === sent.definitionRef;
+}
+
 export function decodeResponse(
   path: string,
   method: string,
@@ -175,11 +243,13 @@ export function decodeResponse(
   requestUrl?: string,
   requestBody?: string,
   exportVersion = false,
+  ifMatch?: string,
 ): ParsedResponse {
   const schema = operationResponses[path]?.[method]?.[status];
   if (schema === undefined) return { kind: 'invalid' };
 
   let payload: unknown;
+  let requiresCaseTag = false;
   if (schema === null) {
     if (body !== '' && body !== undefined) return { kind: 'invalid' };
   } else {
@@ -187,6 +257,14 @@ export function decodeResponse(
       if (!isJsonMediaType(headers)) return { kind: 'invalid' };
       payload = typeof body === 'string' ? JSON.parse(body) : body;
       if (!matchesSchema(payload, schema)) return { kind: 'invalid' };
+      if (path === '/api/v1/cases/{id}/reviews' && method === 'post' && status === 200 && isObject(payload)) {
+        const sent: unknown = requestBody && JSON.parse(requestBody);
+        if (payload.operation === recordObservation || hasOwn(payload, 'enteredAt')
+          || (isObject(sent) && (sent.operation === recordObservation || sent.operation === enterMaintenance))) {
+          if (!matchesProtectionReceipt(sent, payload, requestUrl, ifMatch)) return { kind: 'invalid' };
+          requiresCaseTag = true;
+        }
+      }
       if (path === dataRequestsPath && method === 'post' && (status === 200 || status === 201)) {
         // Bind the receipt to what was sent, not a possibly edited draft.
         const sent: unknown = requestBody && JSON.parse(requestBody);
@@ -227,7 +305,11 @@ export function decodeResponse(
     const view = fields.find(field => field.startsWith('view='))?.slice(5);
     const plan = fields.find(field => field.startsWith('planVersionId='))?.slice(14);
     if (fields.length !== Number(Boolean(view)) + Number(Boolean(plan))) return { kind: 'invalid' };
-    if (view === 'MAINTENANCE') {
+    if (view === observationView) {
+      if (plan || payload.view !== view || (payload.state === 'AVAILABLE'
+        && !requestUrl?.endsWith('/cases/' + payload.caseId + '/reviews?view=' + observationView))) return { kind: 'invalid' };
+      requiresCaseTag = true;
+    } else if (view === 'MAINTENANCE') {
       if (!plan || !hasOwn(payload, 'enteredAt') || payload.planVersionId !== plan) return { kind: 'invalid' };
       exposesCaseEtag = true;
     } else if (view === 'WAIT_FOR_OWN_OBSERVATION' || view === 'VOLUNTARY_PAUSE') {
@@ -252,12 +334,14 @@ export function decodeResponse(
       || requestedView === 'CURRENT_CONFIRMED_RETURN_REVIEW_ENTRY'
       || (exportVersion && requestedView === 'CURRENT_CONFIRMED_RETURN');
   }
-  if (exposesCaseEtag) {
+  if (exposesCaseEtag || requiresCaseTag) {
     const etags = Object.entries(headers ?? {}).filter(([name]) => name.toLowerCase() === 'etag');
     const etag = etags[0]?.[1];
-    if (etags.length === 1 && typeof etag === 'string' && /^"case-v[1-9][0-9]{0,9}"$/.test(etag)) {
+    if (etags.length === 1 && typeof etag === 'string' && strongCaseTag.test(etag)) {
       caseEtag = etag;
     }
+    if (requiresCaseTag && (!caseEtag || !isObject(payload)
+      || (hasOwn(payload, 'caseVersion') && caseEtag !== '"case-v' + payload.caseVersion + '"'))) return { kind: 'invalid' };
   }
   if (path === mePath && method === 'get') {
     const receiptsRequested = /[?&]view=DATA_REQUEST_RECEIPTS(?:&|$)/.test(requestUrl ?? '');

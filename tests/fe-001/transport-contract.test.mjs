@@ -613,3 +613,71 @@ test('separates maintenance discovery and exact detail with independent strong E
     expect(decodeResponse(path, 'get', 200, body, headers, query)).toEqual({ kind: 'invalid' });
   }
 });
+
+test('protection observations only disclose the requested case with a strong version and the exact view', () => {
+  const path = '/api/v1/cases/{id}/reviews';
+  const caseId = '00000000-0000-4000-8000-000000000001';
+  const planVersionId = '00000000-0000-4000-8000-000000000002';
+  const view = 'REVIEW_PROTECTION_OBSERVATIONS';
+  const url = 'https://api.test.invalid/api/v1/cases/' + caseId + '/reviews?view=' + view;
+  const headers = { 'Content-Type': 'application/json', ETag: '"case-v16"' };
+  const data = { view, state: 'AVAILABLE', caseId, caseVersion: 16, planVersionId,
+    review: { id: '00000000-0000-4000-8000-000000000003', version: 1 },
+    goal: { id: '00000000-0000-4000-8000-000000000004', version: 2 },
+    conditions: [{ conditionIndex: 0, definitionRef: 'a'.repeat(64), condition: '条件', observationMethod: '记录',
+      input: { valueType: 'BOOLEAN', valueStates: ['KNOWN', 'UNKNOWN'], occurredTimeStates: ['KNOWN', 'UNKNOWN'] },
+      choices: [] }] };
+  for (const body of [data, { view, state: 'UNAVAILABLE' }]) {
+    expect(decodeResponse(path, 'get', 200, body, headers, url)).toMatchObject({ kind: 'data', data: body, caseEtag: headers.ETag });
+    for (const ETag of [undefined, 'W/"case-v16"']) {
+      expect(decodeResponse(path, 'get', 200, body, { ...headers, ETag }, url)).toEqual({ kind: 'invalid' });
+    }
+  }
+  for (const body of [{ ...data, caseId: planVersionId }, { ...data, caseVersion: 17 }, { ...data, conditions: [] },
+    { ...data, state: 'UNAVAILABLE' }, { planVersionId, items: [] }]) {
+    expect(decodeResponse(path, 'get', 200, body, headers, url)).toEqual({ kind: 'invalid' });
+  }
+  expect(decodeResponse(path, 'get', 200, data, headers, url + '&planVersionId=' + planVersionId)).toEqual({ kind: 'invalid' });
+});
+
+test('recording a protection observation binds the original condition and leaves the case version unchanged', () => {
+  const path = '/api/v1/cases/{id}/reviews';
+  const caseId = '00000000-0000-4000-8000-000000000001';
+  const url = 'https://api.test.invalid/api/v1/cases/' + caseId + '/reviews';
+  const headers = { 'Content-Type': 'application/json', ETag: '"case-v16"' };
+  const target = { operation: 'RECORD_REVIEW_PROTECTION_OBSERVATION', planVersionId: '00000000-0000-4000-8000-000000000002',
+    review: { id: '00000000-0000-4000-8000-000000000003', version: 1 },
+    goal: { id: '00000000-0000-4000-8000-000000000004', version: 2 }, conditionIndex: 0, definitionRef: 'a'.repeat(64) };
+  const sent = JSON.stringify({ ...target, occurredTimeState: 'UNKNOWN', occurredAt: null, value: { state: 'UNKNOWN' } });
+  const receipt = { ...target, caseId, caseVersion: 16, recordedAt: '2026-12-10T01:02:03.123456Z',
+    sourceRef: { type: 'OBSERVATION', id: '00000000-0000-4000-8000-000000000005' } };
+  expect(decodeResponse(path, 'post', 200, receipt, headers, url, sent, false, headers.ETag))
+    .toMatchObject({ kind: 'data', data: receipt, caseEtag: headers.ETag });
+  for (const mismatch of [{ conditionIndex: 1 }, { definitionRef: 'b'.repeat(64) }, { goal: { ...target.goal, version: 3 } },
+    { sourceRef: { ...receipt.sourceRef, type: 'ASSERTION' } }]) {
+    expect(decodeResponse(path, 'post', 200, { ...receipt, ...mismatch }, headers, url, sent, false, headers.ETag))
+      .toEqual({ kind: 'invalid' });
+  }
+  expect(decodeResponse(path, 'post', 200, receipt, headers, url, sent, false, '"case-v15"')).toEqual({ kind: 'invalid' });
+});
+
+test('maintenance receipt binds review v2 and advances exactly one version from the original If-Match', () => {
+  const path = '/api/v1/cases/{id}/reviews';
+  const url = 'https://api.test.invalid/api/v1/cases/00000000-0000-4000-8000-000000000001/reviews';
+  const planVersionId = '00000000-0000-4000-8000-000000000002';
+  const review = { id: '00000000-0000-4000-8000-000000000003', version: 1 };
+  const sent = JSON.stringify({ operation: 'ENTER_MAINTENANCE', planVersionId, review,
+    sourceRefs: [{ type: 'OBSERVATION', id: '00000000-0000-4000-8000-000000000005' }] });
+  const enteredAt = '2026-12-10T01:02:03.123456Z';
+  const receipt = { id: '00000000-0000-4000-8000-000000000006', version: 1, review: { id: review.id, version: 2 },
+    planVersionId, caseVersion: 17, enteredAt, stableConditions: ['稳定情况'], retainedPractices: ['保留做法'],
+    checkpoints: [enteredAt], relapseSignals: ['再次出现'], reentryConditions: ['重新联系'] };
+  const headers = { 'Content-Type': 'application/json', ETag: '"case-v17"' };
+  expect(decodeResponse(path, 'post', 200, receipt, headers, url, sent, false, '"case-v16"'))
+    .toMatchObject({ kind: 'data', data: receipt, caseEtag: headers.ETag });
+  for (const prior of ['"case-v15"', '"case-v17"', '"case-v18"']) {
+    expect(decodeResponse(path, 'post', 200, receipt, headers, url, sent, false, prior)).toEqual({ kind: 'invalid' });
+  }
+  expect(decodeResponse(path, 'post', 200, { ...receipt, review }, headers, url, sent, false, '"case-v16"'))
+    .toEqual({ kind: 'invalid' });
+});
