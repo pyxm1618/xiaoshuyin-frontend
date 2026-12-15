@@ -17,4 +17,4 @@
 
 本冻结范围的任务按各自实现候选及当前有效证据登记。
 
-- [ ] T111 本人重登后从已选回执读取单条删除申请的办理进度。核接手、准确核实时间和期限、剩余类别、状态分离、错配与失权清屏。 [REQ:U18] [VERIFY:test:tests/parent-data-rights/receipts.test.mjs]
+- [x] T111 本人重登后从已选回执读取单条删除申请的办理进度。核接手、准确核实时间和期限、剩余类别、状态分离、错配与失权清屏。 [REQ:U18] [VERIFY:test:tests/parent-data-rights/receipts.test.mjs]

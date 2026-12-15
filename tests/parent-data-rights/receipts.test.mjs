@@ -221,3 +221,71 @@ it('reads claim time only on explicit detail selection and keeps the original su
   expect(panel.data.view).toMatchObject({ kind: 'detail', claimedAt, receipt: { submittedAt: first.submittedAt } });
   expect(calls.slice(1).every(call => call.query[0]?.[1] === 'SCOPE_REVIEW_CLAIM')).toBe(true);
 });
+
+const progress = {
+  ...first, status: 'IN_PROGRESS', scopeReviewClaim: { claimedAt: '2026-12-12T04:35:00.123456Z' },
+  verifiedAt: '2026-12-12T04:37:00.123456Z', onlineDueAt: '2026-12-19T04:37:00.123456Z',
+  pendingCategories: ['SOURCE', 'CASE_PLAN_TASK', 'EXPORT'],
+};
+
+it.each([['IN_PROGRESS', '办理中'], ['PARTIAL', '已部分处理'], ['FAILED', '办理失败']])(
+  'reads %s after login from the selected receipt alone and forgets progress on back and loss of access',
+  async (status, label) => {
+    const { createOwnReceiptReads } = await import('../../apps/miniprogram/pages/parent-data-rights/receipt-reader');
+    const { panel } = await mount();
+    const { transport, calls } = await contractFixture(url => {
+      if (url.pathname === '/api/v1/me') return [200, { ...identity, dataRequestReceipts: { items: [second, first], nextCursor: null } }];
+      if (url.pathname.endsWith(second.id)) return [401, { code: 'UNAUTHENTICATED', message: 'fixture' }];
+      return [200, { ...progress, status }];
+    });
+    panel.configure(createOwnReceiptReads(transport, subject));
+    await panel.openReceipts();
+    expect(calls).toHaveLength(1);
+    await panel.selectReceipt(select(1));
+    expect(panel.data.view).toEqual({
+      kind: 'detail', claimedAt: progress.scopeReviewClaim.claimedAt,
+      receipt: { title: '删除申请', scope: '本人提交的一条对话记录', submittedAt: first.submittedAt, index: 1 },
+      progress: { label, verifiedAt: progress.verifiedAt, onlineDueAt: progress.onlineDueAt, pending: '原始记录、个案、方案与任务、导出文件' },
+    });
+    panel.backToReceipts();
+    expect(panel.data.view.progress).toBeUndefined();
+    await panel.selectReceipt(select(0));
+    expect(panel.data.view).toEqual({ kind: 'expired' });
+    expect(calls.map(call => [call.method, call.path])).toEqual([
+      ['GET', '/api/v1/me'], ['GET', '/api/v1/data-requests/' + first.id], ['GET', '/api/v1/data-requests/' + second.id],
+    ]);
+  },
+);
+
+it.each([
+  { ...progress, submittedAt: '2026-12-12T04:30:22.123457Z' },
+  { ...progress, id: second.id }, { ...progress, scopeReviewClaim: undefined },
+  { ...progress, scopeReviewClaim: null }, { ...progress, pendingCategories: ['UNKNOWN'] },
+])('withholds mismatched or incomplete progress %#', async detail => {
+  const { createOwnReceiptReads } = await import('../../apps/miniprogram/pages/parent-data-rights/receipt-reader');
+  const { panel } = await mount();
+  const { transport } = await contractFixture(url => url.pathname === '/api/v1/me'
+    ? [200, { ...identity, dataRequestReceipts: { items: [first], nextCursor: null } }] : [200, detail]);
+  panel.configure(createOwnReceiptReads(transport, subject));
+  await panel.openReceipts();
+  await panel.selectReceipt(select(0));
+  expect(panel.data.view).toEqual({ kind: 'detail-unavailable' });
+});
+
+it('never replaces a different selected receipt with late progress', async () => {
+  const { panel, hide } = await mount();
+  let finish;
+  const readDetail = vi.fn().mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }))
+    .mockResolvedValueOnce(detailOf(second));
+  panel.configure({ readPage: async () => pageOf([first, second]), readDetail });
+  await panel.openReceipts();
+  const pending = panel.selectReceipt(select(0));
+  panel.backToReceipts();
+  await panel.selectReceipt(select(1));
+  finish({ kind: 'detail', receipt: progress });
+  await pending;
+  expect(panel.data.view.receipt.submittedAt).toBe(second.submittedAt);
+  expect(panel.data.view.progress).toBeUndefined();
+  hide();
+  expect(panel.data.view).toEqual({ kind: 'hidden' });
+});
