@@ -33,3 +33,9 @@ Backend Main `f0b21072a33db21baa50d35cdd034a1c9d20dd04` / frontend contract cand
 上游冻结规格 `9a758172e8410adb732f85be07b1c95e7a8a848f`，规格 blob `cf33b6b321e3c699acc47025aeb0a58497ac961f`。正式后端 Main `ed7ab380d0c7c250c74fe91fa1daca3f93aceee8` 已提供原 reviews 两个方法的新增分支。继承 [正式发布](https://github.com/pyxm1618/xiaoshuyin/pull/436) 和 [上游冻结规格](https://github.com/pyxm1618/xiaoshuyin/blob/9a758172e8410adb732f85be07b1c95e7a8a848f/specs/phase4-caregiver-action-plan/spec-review-wait-for-own-observation.md)；前端实现只消费真实投影、版本及回执。
 
 原隔离实现 `c2b38c23f0b1c1ba89767257d259e535d3a2fce8` 对其独立技术父 `3fcd8e6` 的十二条应用及测试路径继续继承。隔离夹具合同、传输层及派生索引由独立正式同步处理。五条新增精准归属，既有七条保持原归属。#85 触达相同宿主、复盘组件及测试，需合并重叠后只测实际接缝。正常首次使用工作包在本项范围外。正式实施差额独审绑定当时实际 Main 和候选。
+
+## T108 现有交付与依赖
+
+后端正式提交 `efdc35f6349d211284f43ac6e944a398b9e61b7b` 的生成 JSON 与类型分别为 Git blob `96022ea563a17529d73ff81d19b86fb819dcdd46`、`d14d2855c68626612302623e17242b0f70a249d1`，与隔离预核源 796a6589 一致。原 GET reviews 覆盖两次查询。前端 #121 已在 `b79683601912f60338aa3fc4cd7cc5d77f83d73e` 同步，FE-001 区分查询视图并向无计划参数的 FULL_HISTORY 和精确 MAINTENANCE 提供 Case ETag。该组 13 项操作与传递引用仅 GET、POST reviews 变化。沿用 #121 已交付的原三结果兼容，不重复建设；T108 不提交新命令。
+
+继承隔离提交 `c90acfe5ee68b9d4888b243a858c99dc3a4a7969` 相对 f5e2bdb 的五条业务路径。合成验证与隔离独审仅供迁移核对。既有 FE-013 复盘读取和测试沿原归属，新增一个读取文件和两个共享首页文件。FE-006 T107 的目标确认返回及其归属完整保留，FE-014 仅回归共用读取。原专题历史 T103 不变。正式候选须复核实际宿主合流差异和独立审核，部署、专业规则和微信真机另验。

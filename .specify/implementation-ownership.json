@@ -56,12 +56,14 @@
       "018-fe-visual-admission"
     ],
     "apps/miniprogram/pages/family-entry/index.ts": [
+      "006-fe-goal-solution-direction",
       "002-fe-first-entry-identity-family",
       "014-fe-case-continuity-history",
       "004-fe-assessment-triage",
       "010-fe-child-participation",
       "015-fe-data-rights",
-      "018-fe-visual-admission"
+      "018-fe-visual-admission",
+      "013-fe-digital-use-independent-review"
     ],
     "apps/miniprogram/pages/family-entry/index.wxml": [
       "002-fe-first-entry-identity-family",
@@ -70,7 +72,8 @@
       "004-fe-assessment-triage",
       "010-fe-child-participation",
       "015-fe-data-rights",
-      "018-fe-visual-admission"
+      "018-fe-visual-admission",
+      "013-fe-digital-use-independent-review"
     ],
     "apps/miniprogram/pages/family-entry/session.ts": [
       "002-fe-first-entry-identity-family",
@@ -568,6 +571,9 @@
     "apps/miniprogram/pages/action-feedback/plan-review-panel.wxml": [
       "013-fe-digital-use-independent-review",
       "018-fe-visual-admission"
+    ],
+    "apps/miniprogram/pages/action-feedback/maintenance.ts": [
+      "013-fe-digital-use-independent-review"
     ],
     "apps/miniprogram/pages/action-feedback/plan-review.ts": [
       "013-fe-digital-use-independent-review"
