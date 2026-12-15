@@ -1,16 +1,16 @@
 {
   "repository": "pyxm1618/xiaoshuyin-frontend",
-  "feature": "012-fe-phone-contract-execution",
-  "base": "ec2ecfa099cae59c357350f0f84f114de8feb36f",
-  "binding": "0e889985a3ecd169839e45e17a6b192fda78c7c6390026aa6960f49af77d9867",
+  "feature": "006-fe-goal-solution-direction",
+  "base": "6ba30be722eaede7ef36b82bdc0d3c4a79232035",
+  "binding": "ad49d09644bb070b3aa8e2787e3e8151b253ad79887096e50d8b52d8db49cbd4",
   "tasks": {
-    "T106": {
-      "taskDigest": "70f2cca2790a8b51db29513674f8a2d5c49f1a4b9febe58675db6f72c5a3c837",
+    "T107": {
+      "taskDigest": "d5507aace28e92f7b5406cc8ddf06158c09f781fa8d85cb2b8662db435460673",
       "files": [
-        "apps/miniprogram/pages/phone-contract/index.ts",
-        "apps/miniprogram/pages/phone-contract/index.wxml",
-        "apps/miniprogram/pages/phone-contract/reader.ts",
-        "tests/phone-contract/reader.test.mjs"
+        "apps/miniprogram/pages/family-entry/index.ts",
+        "apps/miniprogram/pages/understanding-goal/goal.ts",
+        "apps/miniprogram/pages/understanding-goal/index.ts",
+        "tests/fe-006/first-goal.test.mjs"
       ]
     }
   }

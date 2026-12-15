@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { createTransport } from '../../apps/miniprogram/transport/index';
-import { caseId, date, overview, testReadContext } from '../family-entry/fixtures.mjs';
+import { caseId, date, overview, returnSummary, testReadContext } from '../family-entry/fixtures.mjs';
 
 const { accountId, personId, familyId } = testReadContext;
 const casePath = '/api/v1/cases/' + caseId;
@@ -54,7 +54,16 @@ function server(options = {}) {
       }
       reply = [200, { items: [{ ...overview, status: 'OPEN', id: options.otherCase ?? caseId, version, phase }] }];
     }
-    else if (path.endsWith('/problem-formulations/current')) reply = [200, { caseVersion: version, current: {
+    else if (path === casePath) reply = [200, { ...overview, status: 'OPEN', version, phase }];
+    else if (path.endsWith('/return-summary')) reply = [200, returnSummary({ ...overview, status: 'OPEN', version, phase })];
+    else if (path.endsWith('/reviews')) reply = [200, { view: 'VOLUNTARY_PAUSE', state: 'UNAVAILABLE' }];
+    else if (path.endsWith('/interventions')) {
+      const option = { definitionId: 'f0000000-0000-4000-8000-000000000008', definitionVersion: 1,
+        contentHash: 'a'.repeat(64), interventionCode: 'ISOLATED', rationale: '隔离验证用目录条目' };
+      reply = [200, { caseId, caseVersion: version, goal: { id: goalId, version: 1 },
+        ...(options.released ? { availability: 'AVAILABLE', reasonCode: null, options: [option] }
+          : { availability: 'UNAVAILABLE', reasonCode: 'NO_RELEASED_INTERVENTION', options: [] }) }];
+    } else if (path.endsWith('/problem-formulations/current')) reply = [200, { caseVersion: version, current: {
       id: formulationId, caseId, version: 3, status: 'CONFIRMED', reviewState: 'CURRENT',
       primaryProblem: { text: '晚间家庭冲突', evidenceRefs: [evidence] }, keyFactors: [], evidenceRefs: [evidence],
       unknowns: [], conflicts: [], sceneFit: 'DIGITAL_USE', alternativeExplanations: [], reassessmentConditions: [],
@@ -109,15 +118,16 @@ function server(options = {}) {
       version++;
       phase = 'PLANNING';
       goal = { ...goal, confirmationState: 'CONFIRMED', confirmation: { state: 'AVAILABLE', confirmedBy: personId, confirmedAt: date } };
-      reply = [200, { operation: 'CONFIRM', goalId, goalVersion: 1, caseVersion: version, phase,
+      if (!options.confirmLost) reply = [200, { operation: 'CONFIRM', goalId, goalVersion: 1, caseVersion: version, phase,
         confirmationState: 'CONFIRMED', confirmedBy: personId, confirmedAt: date }];
     }
-    queueMicrotask(() => reply
+    const deliver = path.endsWith('/return-summary') && options.holdSummary ? options.holdSummary : queueMicrotask;
+    deliver(() => reply
       ? request.success({ statusCode: reply[0], data: JSON.stringify(reply[1]), header: { 'content-type': 'application/json' } })
       : request.fail({ errMsg: 'request:fail timeout' }));
     return { abort() {} };
   } } });
-  return { transport, writes: () => calls.filter(call => call.method === 'POST') };
+  return { transport, calls, writes: () => calls.filter(call => call.method === 'POST') };
 }
 
 async function nativePanel(options) {
@@ -406,4 +416,118 @@ it('preserves the six goal fields and the observation when the application ident
   expect(writes().map(call => call.path)).toEqual([casePath + '/messages']);
   await panel.submitBaselineDeletion();
   expect(panel.data.baseline.deletion.status).toBe('received');
+});
+
+async function confirmFromProgress(options) {
+  let page;
+  let component;
+  let random = 0;
+  const children = {};
+  const host = {
+    setData(patch, done) { Object.assign(this.data, patch); done?.(); },
+    selectComponent(selector) { return children[selector]; },
+  };
+  vi.stubGlobal('Page', definition => { page = Object.assign(definition, host); });
+  vi.stubGlobal('Component', definition => { component = definition; });
+  vi.stubGlobal('wx', { pageScrollTo() {}, getRandomValues({ success }) {
+    success({ randomValues: new Uint8Array(16).fill(++random).buffer });
+  } });
+  function mount(selector) {
+    children[selector] = { ...host, ...component.methods, data: structuredClone(component.data) };
+    return children[selector];
+  }
+  await import('../../apps/miniprogram/pages/understanding-goal/index');
+  const panel = mount('#understanding-goal');
+  await import('../../apps/miniprogram/pages/understanding-goal/formulation-panel');
+  mount('#formulation-panel');
+  await import('../../apps/miniprogram/pages/action-feedback/plan');
+  const plan = mount('#caregiver-plan');
+  await import('../../apps/miniprogram/pages/family-entry/index');
+  const { transport, calls, writes } = server(options);
+  const chapter = chapter => page.showChapter({ currentTarget: { dataset: { chapter } } });
+  page.connectJourney(transport, testReadContext);
+  await vi.waitFor(() => expect(page.data.entry.kind).toBe('current'));
+  page.openCurrent();
+  await vi.waitFor(() => expect(page.data.entry.kind).toBe('detail'));
+  chapter('goal');
+  await panel.loadGoal();
+  panel.openDraft();
+  values.forEach((value, index) => panel.updateDraft({ detail: { value }, currentTarget: { dataset: { index } } }));
+  panel.considerDraft();
+  panel.updateBaseline({ detail: { value: observation } });
+  await panel.submitBaseline();
+  await panel.submitFirstGoal();
+  panel.reviewConfirmation();
+  await panel.submitConfirmation();
+  expect(writes().map(write => write.ifMatch)).toEqual([undefined, '"case-v2"', '"case-v3"']);
+  expect(panel.data.notice).toBe(options.confirmLost ? '当前读取到这版目标已确认。' : '已核实你确认了第 1 版目标。');
+  return { page, plan, panel, chapter, calls, writes };
+}
+
+it.each([true, false])('returns from the confirmed first goal to the same plan without reopening home (release %s)', async released => {
+  const { page, plan, chapter, calls, writes } = await confirmFromProgress({ released });
+  const start = calls.length;
+  chapter('');
+  await vi.waitFor(() => expect(page.data.entry.kind).toBe('detail'));
+  expect(page.data.chapter).toBe('');
+  expect(calls.some(call => call.path.endsWith('/interventions'))).toBe(false);
+  chapter('plan');
+  await plan.loadPlan();
+  expect(plan.data.view).toMatchObject({ kind: 'goal', status: 'confirmed', goal: { id: goalId, version: 1 },
+    catalog: { kind: released ? 'available' : 'NO_RELEASED_INTERVENTION' } });
+  expect(plan.data.mayCreate).toBe(released);
+  expect(calls.slice(start).filter(call => call.path.endsWith('/return-summary')).map(call => call.path))
+    .toEqual([casePath + '/return-summary']);
+  expect(calls.slice(start).filter(call => call.path.endsWith('/interventions')).map(call => call.path))
+    .toEqual([casePath + '/interventions']);
+  chapter('');
+  page.goBack();
+  await vi.waitFor(() => expect(page.data.entry.kind).toBe('current'));
+  page.openCurrent();
+  await vi.waitFor(() => expect(page.data.entry.kind).toBe('detail'));
+  chapter('plan');
+  await plan.loadPlan();
+  expect(plan.data.view.catalog.kind).toBe(released ? 'available' : 'NO_RELEASED_INTERVENTION');
+  expect(writes()).toHaveLength(3);
+});
+
+it.each([{ expired: true }, { otherCase: messageId }, { changedVersion: true }])(
+  'drops the prior goal and plan when the return is no longer authorised or current %o', async change => {
+    const options = {};
+    const { page, plan, panel, chapter, calls, writes } = await confirmFromProgress(options);
+    Object.assign(options, change);
+    const start = calls.length;
+    chapter('');
+    await vi.waitFor(() => expect(page.data.entry.kind).not.toBe('loading'));
+    expect(page.data.entry.kind).not.toBe('detail');
+    expect(panel.data.view.kind).toBe('hidden');
+    expect(plan.data.view.kind).toBe('hidden');
+    expect(calls.slice(start).some(call => call.path.endsWith('/return-summary') || call.path.endsWith('/interventions'))).toBe(false);
+    expect(writes()).toHaveLength(3);
+  });
+
+it('does not hand off an observed confirmation without the matching receipt', async () => {
+  const { calls, chapter, writes } = await confirmFromProgress({ confirmLost: true });
+  const start = calls.length;
+  chapter('');
+  await new Promise(resolve => setImmediate(resolve));
+  expect(calls.slice(start)).toEqual([]);
+  expect(writes()).toHaveLength(3);
+});
+
+it('discards the new summary when the page hides during the return', async () => {
+  const options = {};
+  const { page, panel, plan, chapter, calls, writes } = await confirmFromProgress(options);
+  let release;
+  options.holdSummary = deliver => { release = deliver; };
+  chapter('');
+  await vi.waitFor(() => expect(release).toBeTypeOf('function'));
+  page.onHide();
+  release();
+  await new Promise(resolve => setImmediate(resolve));
+  expect(page.data.entry.kind).not.toBe('detail');
+  expect(panel.data.view.kind).toBe('hidden');
+  expect(plan.data.view.kind).toBe('hidden');
+  expect(calls.some(call => call.path.endsWith('/interventions'))).toBe(false);
+  expect(writes()).toHaveLength(3);
 });

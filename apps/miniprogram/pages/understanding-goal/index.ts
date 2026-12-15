@@ -19,6 +19,7 @@ type Binding = {
   transport: Transport;
   context: UnderstandingGoalContext;
   locator: CaseLocator;
+  confirmedReturn?: CaseLocator;
   owner?: RequestOwner;
   snapshot?: Snapshot;
   reviewing?: boolean;
@@ -328,7 +329,17 @@ Component({
       if (!owner.active) return;
       binding.submitting = false;
       binding.snapshot = result;
+      if ('confirmedCaseVersion' in result) {
+        binding.confirmedReturn = { caseId: binding.locator.caseId, version: result.confirmedCaseVersion };
+      }
       this.setData({ view: result.view, notice: result.notice });
+    },
+    takeConfirmedReturn(): CaseLocator | undefined {
+      const binding = bindings.get(this);
+      if (!binding) return;
+      const target = binding.confirmedReturn;
+      delete binding.confirmedReturn;
+      return target;
     },
     formulationPanel(): FormulationPanel | undefined {
       const component: unknown = this.selectComponent?.('#formulation-panel');

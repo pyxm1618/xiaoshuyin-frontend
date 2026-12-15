@@ -160,7 +160,7 @@ export async function readUnderstandingGoal(
 export async function confirmDisplayedGoal(
   transport: Transport, context: UnderstandingGoalContext, locator: CaseLocator, displayed: Confirmation,
   key: string, signal: TransportSignal,
-): Promise<Snapshot & { notice: string }> {
+): Promise<Snapshot & { notice: string; confirmedCaseVersion?: number }> {
   if (context.readOnly === true || !/^[a-f0-9]{32}$/.test(key)) {
     return { view: unavailable, notice: '暂时无法提交确认。' };
   }
@@ -194,7 +194,9 @@ export async function confirmDisplayedGoal(
     : confirmed ? '当前读取到这版目标已确认。'
     : result.kind === 'http' && result.status === 409 ? '目标或问题状态已变化，请重新查看。'
       : '暂未核实本版目标的确认结果，请重新读取。';
-  return { ...reread, notice };
+  return recorded && result.data.phase === 'PLANNING'
+    ? { ...reread, notice, confirmedCaseVersion: result.data.caseVersion }
+    : { ...reread, notice };
 }
 
 export async function saveRevisedGoal(
