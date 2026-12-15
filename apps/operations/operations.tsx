@@ -3,7 +3,7 @@ import { Refine, useMenu } from '@refinedev/core';
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createRequestOwner } from '../miniprogram/transport/lifecycle';
-import { dataRightsAssignments, type ScopeReceipt, type ClaimReceipt, type PendingDataRequests } from './assigned-data-requests';
+import { dataRightsAssignments, myPendingScope, type ScopeReceipt, type ClaimReceipt, type PendingDataRequests } from './assigned-data-requests';
 import { referralCaseIds, type AssignedReferralsResult } from './assigned-referrals';
 import { readCurrentAssignments, readCurrentReferrals } from './staff-session';
 import type { SessionSnapshot, StaffAssignment, StaffAssignmentsResult, StaffSessionStore } from './staff-session';
@@ -132,7 +132,7 @@ function CaseDataRequests({ assignment, snapshot, source, returnToAssignments, l
   loseAccess(kind: 'unauthenticated' | 'forbidden'): void;
 }) {
   const [result, setResult] = useState<PendingDataRequests | null>(null);
-  const [read, setRead] = useState<{ cursor: string | undefined }>({ cursor: undefined });
+  const [read, setRead] = useState<{ cursor?: string; mine: boolean }>({ mine: false });
   const [intent, setIntent] = useState<ClaimIntent | null>(null);
   const [verified, setVerified] = useState<ScopeReceipt | null>(null);
   const verifying = intent?.action === 'verify';
@@ -161,7 +161,16 @@ function CaseDataRequests({ assignment, snapshot, source, returnToAssignments, l
 
   function refresh(cursor?: string) {
     setResult(null);
-    setRead({ cursor });
+    setRead(previous => ({ mine: previous.mine, ...(cursor ? { cursor } : {}) }));
+  }
+
+  function switchList() {
+    setResult(null);
+    setIntent(null);
+    setReceipt(null);
+    setVerified(null);
+    setNotice(null);
+    setRead({ mine: !read.mine });
   }
 
   useEffect(() => {
@@ -173,18 +182,23 @@ function CaseDataRequests({ assignment, snapshot, source, returnToAssignments, l
         return;
       }
       if (reading.kind === 'ready') {
-        setIntent(current => current?.action === 'claim' && current.state === 'confirm'
-          && !reading.page.items.some(item => item.requestId === current.requestId) ? null : current);
+        setIntent(current => current && current.state === 'confirm' && (read.mine || current.action === 'claim')
+          && !reading.page.items.some(item => item.requestId === current.requestId && item.submittedAt === current.submittedAt)
+          ? null : current);
       }
       setResult(reading);
     };
-    void snapshot.session?.readDataRequests(assignment, read.cursor, owner.signal)
+    void snapshot.session?.readDataRequests(assignment, read.cursor, owner.signal, read.mine ? myPendingScope : undefined)
       .then(accept, () => accept({ kind: 'error' }));
     return owner.cancel;
   }, [assignment, read, snapshot, source]);
 
   useEffect(() => {
-    const recheck = () => refresh();
+    const recheck = () => {
+      if (claimOwner.current) return;
+      setResult(null);
+      setRead(previous => previous.mine ? { ...previous } : { mine: false });
+    };
     window.addEventListener('focus', recheck);
     return () => {
       window.removeEventListener('focus', recheck);
@@ -195,7 +209,10 @@ function CaseDataRequests({ assignment, snapshot, source, returnToAssignments, l
   async function submit() {
     if (!intent || intent.state === 'submitting' || claimOwner.current || result?.kind !== 'ready'
       || !snapshot.session || source.getSnapshot() !== snapshot) return;
-    if (verifying ? receipt?.requestId !== intent.requestId : receipt !== null) return;
+    const target = read.mine
+      ? result.page.items.find(item => item.requestId === intent.requestId && item.submittedAt === intent.submittedAt)
+      : receipt;
+    if (verifying ? !target || target.requestId !== intent.requestId : read.mine || receipt !== null) return;
     if (!verifying && intent.state === 'confirm' && !result.page.items.some(item => item.requestId === intent.requestId)) {
       setIntent(null);
       refresh();
@@ -206,8 +223,8 @@ function CaseDataRequests({ assignment, snapshot, source, returnToAssignments, l
     claimOwner.current = owner;
     setIntent({ ...intent, state: 'submitting' });
     setNotice(null);
-    const claim = await (verifying && receipt
-      ? snapshot.session.verifyDataRequestScope(assignment, receipt, intent.key, owner.signal)
+    const claim = await (verifying && target
+      ? snapshot.session.verifyDataRequestScope(assignment, target, intent.key, owner.signal)
       : snapshot.session.claimDataRequest(assignment, intent.requestId, intent.key, owner.signal))
       .catch(() => ({ kind: 'unknown' } as const));
     if (!owner.active || source.getSnapshot() !== snapshot) return;
@@ -217,7 +234,7 @@ function CaseDataRequests({ assignment, snapshot, source, returnToAssignments, l
       loseAccess(claim.kind);
     } else if (claim.kind === 'unknown') {
       setIntent({ ...intent, state: 'unknown' });
-      refresh();
+      refresh(read.mine ? read.cursor : undefined);
     } else {
       setIntent(null);
       if (verifying) setReceipt(null);
@@ -234,12 +251,18 @@ function CaseDataRequests({ assignment, snapshot, source, returnToAssignments, l
     }
   }
 
+  const missingRetry = read.mine && intent?.state === 'unknown' && result?.kind === 'ready'
+    && !result.page.items.some(item => item.requestId === intent.requestId && item.submittedAt === intent.submittedAt);
   return <section aria-labelledby="data-requests-heading">
-    <h2 id="data-requests-heading" tabIndex={-1} ref={requestsHeading}>此案待核对的资料申请</h2>
+    <h2 id="data-requests-heading" tabIndex={-1} ref={requestsHeading}>{read.mine ? '我已接手，待核实范围' : '此案待核对的资料申请'}</h2>
+    <button type="button" disabled={intent?.state === 'submitting' || intent?.state === 'unknown'} onClick={switchList}>
+      {read.mine ? '查看待接手申请' : '我已接手，待核实范围'}
+    </button>
     <p className="case-source">个案编号：<span className="identifier">{assignment.caseId}</span></p>
     {notice && <p role="status">{notice}</p>}
-    {result === null && <p role="status">正在核对当前分派并读取申请…</p>}
-    {result?.kind === 'error' && <p role="alert">暂时无法核实此案的申请。请重新读取。</p>}
+    {result === null && <p role="status">{read.mine ? '正在读取我已接手的申请…' : '正在核对当前分派并读取申请…'}</p>}
+    {result?.kind === 'error' && <p role="alert">{verified ? '范围已核实，尚未确认删除完成。' : ''}
+      {read.mine ? '暂时无法读取我已接手的申请。' : '暂时无法核实此案的申请。'}请重新读取。</p>}
     {result?.kind === 'ready' && <>
       {verified && <p className="receipt" role="status">范围已核实，正在办理，尚未确认删除完成。
         <span>申请编号：{verified.requestId}</span>
@@ -256,23 +279,25 @@ function CaseDataRequests({ assignment, snapshot, source, returnToAssignments, l
           key: crypto.randomUUID(), state: 'confirm' });
       }}>核实申请范围</button>}
       {result.page.items.length === 0
-        ? <p role="status">{read.cursor ? '这一页没有待接手的申请。' : '此案当前没有待接手的申请。'}</p>
+        ? <p role="status">{read.mine ? (read.cursor ? '这一页没有本人待核实的申请。' : '此案当前没有本人待核实的申请。')
+          : read.cursor ? '这一页没有待接手的申请。' : '此案当前没有待接手的申请。'}</p>
         : <ul className="requests">{result.page.items.map(item => <li key={item.requestId}
           className={intent?.requestId === item.requestId ? 'selected' : undefined}>
           <strong>删除本人一条回答的申请</strong>
           <p>提交时间（UTC）：<time dateTime={item.submittedAt}>{item.submittedAt}</time></p>
           <p>申请编号：<span className="identifier">{item.requestId}</span></p>
-          <button className="primary" type="button" disabled={intent !== null || receipt !== null}
+          <button className="primary" type="button" disabled={intent !== null || receipt !== null || verified?.requestId === item.requestId}
             onClick={event => {
               returnFocus.current = event.currentTarget;
-              setIntent({ action: 'claim', requestId: item.requestId, submittedAt: item.submittedAt,
+              setIntent({ action: read.mine ? 'verify' : 'claim', requestId: item.requestId, submittedAt: item.submittedAt,
                 key: crypto.randomUUID(), state: 'confirm' });
-            }}>接手核对</button>
+            }}>{read.mine ? '核实申请范围' : '接手核对'}</button>
         </li>)}</ul>}
       {result.page.nextCursor !== null && <button type="button" disabled={intent !== null}
         onClick={() => refresh(result.page.nextCursor!)}>下一页</button>}
     </>}
-    {intent && <div className="claim" role="group" aria-labelledby="claim-heading"
+    {missingRetry && <p role="status">当前页已找不到这条申请，无法确认核实结果。请重新查看分派。</p>}
+    {intent && !missingRetry && <div className="claim" role="group" aria-labelledby="claim-heading"
       ref={claimPanel} tabIndex={-1} onKeyDown={event => {
         if (event.key === 'Escape' && intent.state === 'confirm') setIntent(null);
       }}>
@@ -282,7 +307,7 @@ function CaseDataRequests({ assignment, snapshot, source, returnToAssignments, l
         <dl>
           <dt>申请范围</dt><dd>删除本人一条回答</dd>
           <dt>申请编号</dt><dd><span className="identifier">{intent.requestId}</span></dd>
-          <dt>{verifying ? '接手' : '提交'}时间（UTC）</dt><dd><time dateTime={intent.submittedAt}>{intent.submittedAt}</time></dd>
+          <dt>{verifying && !read.mine ? '接手' : '提交'}时间（UTC）</dt><dd><time dateTime={intent.submittedAt}>{intent.submittedAt}</time></dd>
         </dl>
         <p>{verifying ? '核实后开始计算办理时限，并停止使用已核实范围内的内容。核实不代表已删除回答。' : '此操作只接手核对。'}</p>
       </>}
@@ -295,7 +320,7 @@ function CaseDataRequests({ assignment, snapshot, source, returnToAssignments, l
       {intent.state === 'confirm' && <button type="button" onClick={() => setIntent(null)}>取消</button>}
     </div>}
     <button className="refresh" type="button" disabled={result === null || intent?.state === 'submitting'}
-      onClick={() => refresh()}>重新读取此案</button>{' '}
+      onClick={() => refresh(read.mine && intent?.state === 'unknown' ? read.cursor : undefined)}>重新读取此案</button>{' '}
     <button type="button" onClick={returnToAssignments}>返回我的分派</button>
   </section>;
 }

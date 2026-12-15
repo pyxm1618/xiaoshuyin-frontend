@@ -10,7 +10,7 @@ import { assignedReferralsPath, readExactAssignedReferrals, referralCaseIds, typ
 
 import {
   claimDataRequestPath, dataRequestsPath, isCurrentDataRightsAssignment,
-  verifyScopePath, type ScopeResult, type ClaimReceipt, type ClaimResult, type PendingDataRequests,
+  verifyScopePath, myPendingScope, type ScopeResult, type VerificationTarget, type ClaimResult, type PendingDataRequests,
 } from './assigned-data-requests';
 
 const staffMePath = '/api/v1/staff/me';
@@ -24,8 +24,8 @@ export type StaffAssignmentsResult =
 export interface StaffSession {
   readAssignments(signal: TransportSignal): Promise<StaffAssignmentsResult>;
   readAssignedReferrals(caseId: string, signal: TransportSignal): Promise<AssignedReferralsResult>;
-  readDataRequests(assignment: StaffAssignment, cursor: string | undefined, signal: TransportSignal): Promise<PendingDataRequests>;
-  verifyDataRequestScope(assignment: StaffAssignment, receipt: ClaimReceipt, key: string, signal: TransportSignal): Promise<ScopeResult>;
+  readDataRequests(assignment: StaffAssignment, cursor: string | undefined, signal: TransportSignal, view?: typeof myPendingScope): Promise<PendingDataRequests>;
+  verifyDataRequestScope(assignment: StaffAssignment, receipt: VerificationTarget, key: string, signal: TransportSignal): Promise<ScopeResult>;
   claimDataRequest(assignment: StaffAssignment, requestId: string, key: string, signal: TransportSignal): Promise<ClaimResult>;
 }
 
@@ -129,7 +129,11 @@ export function createBrowserStaffSession({
     return { kind: 'ready', caseId: assignment.caseId } as const;
   }
 
-  const claims = new WeakMap<ClaimReceipt, { assignment: StaffAssignment; claimKey: string; verifyKey?: string }>();
+  // Only objects returned by this session can authorize a verification.
+  let listRevision = 0;
+  const claims = new WeakMap<VerificationTarget, {
+    assignment: StaffAssignment; claimKey?: string; verifyKey?: string; current?: () => boolean;
+  }>();
   const session: StaffSession = {
     async readAssignments(signal) {
       let httpStatus: number | undefined;
@@ -150,14 +154,18 @@ export function createBrowserStaffSession({
       return { kind: 'ready', assignments };
     },
 
-    async readDataRequests(assignment, cursor, signal) {
+    async readDataRequests(assignment, cursor, signal, view) {
+      const revision = ++listRevision;
+      const current = () => revision === listRevision && !signal.cancelled;
       const scope = await checkDataRightsScope(assignment, signal);
       if (scope.kind !== 'ready') return { kind: scope.kind };
+      if (!current()) return { kind: 'error' };
       let status: number | undefined;
       const result = await browserTransport(code => { status = code; }).request(dataRequestsPath, 'get', {
-        bearerToken, signal, pathParams: { caseId: scope.caseId }, query: cursor === undefined ? {} : { cursor },
+        bearerToken, signal, pathParams: { caseId: scope.caseId },
+        query: { ...(view === myPendingScope ? { view } : {}), ...(cursor === undefined ? {} : { cursor }) },
       });
-      if (signal.cancelled) return { kind: 'error' };
+      if (!current()) return { kind: 'error' };
       if (status === 401) return { kind: 'unauthenticated' };
       if (status === 403 || status === 404) return { kind: 'forbidden' };
       if (result.kind !== 'data') return { kind: 'error' };
@@ -165,6 +173,9 @@ export function createBrowserStaffSession({
       if (new Set(items.map(item => item.requestId)).size !== items.length
         || (nextCursor !== null && (!nextCursor.trim() || nextCursor.length > 128 || nextCursor === cursor))) {
         return { kind: 'error' };
+      }
+      if (view === myPendingScope) {
+        for (const item of items) claims.set(Object.freeze(item), { assignment: { ...assignment }, current });
       }
       return { kind: 'ready', page: result.data };
     },
@@ -191,12 +202,14 @@ export function createBrowserStaffSession({
 
     async verifyDataRequestScope(assignment, receipt, key, signal) {
       const claim = claims.get(receipt);
-      if (!claim || claim.assignment.id !== assignment.id || claim.assignment.caseId !== assignment.caseId
+      if (!claim || (claim.current && !claim.current()) || claim.assignment.id !== assignment.id || claim.assignment.caseId !== assignment.caseId
         || claim.assignment.familyId !== assignment.familyId || claim.assignment.parentGrantId !== assignment.parentGrantId
         || key === claim.claimKey || (claim.verifyKey && claim.verifyKey !== key)) return { kind: 'forbidden' };
       claim.verifyKey = key;
       const { requestId } = receipt;
       const scope = await checkDataRightsScope(assignment, signal);
+      if (claim.current && !claim.current()) return { kind: 'forbidden' };
+      if (scope.kind === 'unauthenticated' || scope.kind === 'forbidden') claims.delete(receipt);
       if (scope.kind !== 'ready') return { kind: scope.kind === 'error' ? 'unknown' : scope.kind };
       let status: number | undefined;
       const result = await browserTransport(code => { status = code; }).request(verifyScopePath, 'post', {

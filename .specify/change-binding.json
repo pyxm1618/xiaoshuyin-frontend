@@ -1,25 +1,12 @@
 {
   "repository": "pyxm1618/xiaoshuyin-frontend",
-  "kind": "multi-slice",
-  "slices": {
-    "004-fe-assessment-triage": {
-      "kind": "implementation",
-      "files": {
-        "apps/miniprogram/pages/a2001-first-answer/answer.ts": "a3508b8b00eca6161174293e8d4c0d273acf3efc057437844202951a07f242e3",
-        "apps/miniprogram/pages/a2001-first-answer/index.ts": "6fea4f9009bdc59e4790188cfb9221948dc86362a5eebe5ca7f68853e61d17b9",
-        "apps/miniprogram/pages/a2001-first-answer/index.wxml": "76e90959fa20711b0c378c6c22504582b04f45aec52d360c5cd10201c31bc631",
-        "apps/miniprogram/pages/a2001-first-answer/model-purpose.ts": "ae306eb68c0c170db644ee41028c0c98138c5e0100f94e987d61802b62bc9808",
-        "tests/a2001-first-answer/answer.test.mjs": "857d35cf0d3f510edbab4377f789ddad74d055c8f38dd57e317834297f7225ab"
-      }
-    },
-    "014-fe-case-continuity-history": {
-      "kind": "implementation",
-      "files": {
-        "apps/miniprogram/pages/case-history/index.ts": "1e0b76c46c9c27bff09e19becadba9806a3d13e947272cc9c3daedcc786c69bc",
-        "apps/miniprogram/pages/case-history/index.wxml": "7fea3a76cbdca0c92fec639adac3aa8cbccaa239aa91c8ac63c6cac3891e7e3b",
-        "apps/miniprogram/pages/case-history/reader.ts": "7230a02c6f10a34633fbb1dea303a9b837c5065cc44f694bea83d3af0e06859f",
-        "tests/case-history/history.test.mjs": "7c70715fbb37a21a95ee8317a903bfd579aa6efbd81389b4a762b088831caa8a"
-      }
-    }
+  "feature": "017-fe-staff-authority-operations",
+  "kind": "implementation",
+  "files": {
+    "apps/operations/assigned-data-requests.ts": "566126c79439c77c99a296394d20dbfd6fc0914aae380f68ed523fc1db951973",
+    "apps/operations/operations.tsx": "f9f8cd7bd673f93cc93c9cee3d17422ac8f23a5608583165b63745ebfca8388a",
+    "apps/operations/staff-session.ts": "3a22536f8fc4e77d338894217b9b81ddf8370f45e94db89a94c5a89bea0192b4",
+    "apps/operations/tests/assigned-data-requests.test.ts": "66d2a5ad28435590ffc3f1f95a02eb2b0fc7ad01349f7df12e2f87b94855cfb6",
+    "tests/fe-017/assigned-data-requests.test.mjs": "47be34ef34c3a558cc8005962bafab22348e7809a6a326b693d262e63f664d32"
   }
 }
