@@ -2,30 +2,23 @@
   "repository": "pyxm1618/xiaoshuyin-frontend",
   "snapshots": {
     "contract": {
-      "previous": "1452b58e90637b99453c8f645983d760c0eb93e5",
-      "next": "1c0c1573551ccb2b2bf59d42adb0a09df375d417",
+      "previous": "1c0c1573551ccb2b2bf59d42adb0a09df375d417",
+      "next": "efdc35f6349d211284f43ac6e944a398b9e61b7b",
       "files": [
         "packages/generated/openapi.json",
         "packages/generated/openapi.d.ts"
       ],
-      "rationale": "同步 #459 核实范围和申请处理进度，区分进度与待处理回执。同步 #458 A4011 本人反馈写入与精确版本读取。普通节点继续只读原详情，八处类型别名按 #113 收窄。FE-012 入口及历史恢复另行准入。",
+      "rationale": "同步 #460 到期处理及 #461 维持合同。FE013 原复盘仅保护兼容旧三种结果，隔离新完成行及其同 ID 开放记录并停止写入。维持详情与过期记录的完整展示留给 T108。",
       "changedSpecArtifacts": [],
       "maintenance": {
         "feature": "001-fe-wechat-runtime-transport",
-        "rationale": "生成并严格校验 exclusiveMinimum。按实际请求区分普通节点与 A4011 私密反馈，核对准确版本，拒绝错配。八处页面只改类型。",
+        "rationale": "限定复盘查询组合，按两次读取分别核验响应与强 Case ETag，维持记录精确绑定方案。保留等待、暂停及旧历史读取。",
         "files": {
-          "apps/miniprogram/pages/action-feedback/alliance-report.ts": "fe3f21cedee98279c0c1b35c2161b0a7cbd58f50bec49284ba2c99c62ad5c1a1",
-          "apps/miniprogram/pages/action-feedback/target-selection.ts": "1e4165f919730fef42b1963c58cf1de06583bde9774d6623046f9c6a3993170c",
-          "apps/miniprogram/pages/action-feedback/target-step.ts": "47f5cd944dca87b3dffbc2548de9abe588f8262d24b80e28c95f8f6b26969c19",
-          "apps/miniprogram/pages/assessment-recovery/reader.ts": "c4a15281f02c68bfe85b98590c7c9a183172a5fcc829107177d61531dafaa803",
-          "apps/miniprogram/pages/assessment-response/prompt.ts": "598f4df7592712c678f173dc0b4c926e86cf9012e4283a585fd5de2a151cc24f",
-          "apps/miniprogram/pages/family-review/reader.ts": "f7cfdc2602f9e361f3b34c71b8e5f9d521b7a61e664fdcc58302a90e8be4b7d5",
-          "apps/miniprogram/pages/phone-contract-preparation/quiz.ts": "39d4daf1753ec622de6f81fc2dafb02c55d5481595afaf3426439780c04cb05e",
-          "apps/miniprogram/pages/phone-contract-preparation/tools.ts": "c7f5b2d2416e7cf30a6346dd5ecfac78b267f04741f851ec5baaf4e5f63272b1",
-          "apps/miniprogram/transport/index.ts": "d6f3f0082387e6569b1a837b5935aaf7d2829a99cb61eb6d2b549d2bbc7af77c",
-          "apps/miniprogram/transport/response-contract.ts": "39f1f39b7e3f86fc4aa24a80062aa2421857bb221f9f0ebfacea13e32aae1b71",
-          "tests/fe-001/generate-transport-contract.mjs": "23ebad64ce270f248c0dd56ff5b8f01f4881489a384bc724fe435d7730ef9350",
-          "tests/fe-001/transport-contract.test.mjs": "4978143167c5ea92521b841c35150b53037b6e09bfe53781b5f26e7d90992c19"
+          "apps/miniprogram/transport/index.ts": "95a6bb1af3a46580d896780636d80f80900bd0ab19fd3241568a51b871180bbc",
+          "apps/miniprogram/transport/response-contract.ts": "922dd4c54fa91ad3e395249ef7adca39a7e273dd02f4c8af2d2a3a44c1d9b052",
+          "tests/fe-001/contract.types.ts": "594add8979522ce2d4e04d0f5239af5c6c3fe06b40a98ae51dd360732a3850b7",
+          "tests/fe-001/transport-contract.test.mjs": "1a6773c51ef5d34177106c343bb0251caf421396ae1c6e0e7bbf55ba0944fa20",
+          "apps/miniprogram/pages/action-feedback/plan-review.ts": "11c0b3a15c5e8aa25f09d98988dc758cb82f7bd4ecc71fbcfb551eae2e9c6e7b"
         }
       }
     }
