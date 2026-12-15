@@ -82,6 +82,52 @@
             <view class="x-body x-tight" wx:elif="{{entry.statusLabel === '处理中'}}">可以从进展里查看这件事的记录。</view>
           </view>
         </view>
+        <block wx:if="{{canReadProtection}}">
+          <button class="x-secondary x-space" wx:if="{{!protection}}" bindtap="openProtectionObservations">查看保护条件</button>
+          <view wx:else class="x-stack x-space">
+            <view class="x-title">这次回顾的保护条件</view>
+            <view class="x-note">可以只查看。保存观察后，你可以另外选择用于这次回顾的记录。</view>
+            <view wx:if="{{protection.message}}" class="x-body">{{protection.message}}</view>
+            <button wx:if="{{!protection.rows.length && !protection.busy}}" class="x-link" bindtap="openProtectionObservations">重新查看保护条件</button>
+            <view wx:for="{{protection.rows}}" wx:for-item="row" wx:key="index" class="x-stack x-space">
+              <view class="x-strong">{{row.title}}</view>
+              <view class="x-body">{{row.method}}</view>
+              <view wx:if="{{!row.choices.length}}" class="x-note">这项还没有可以选择的记录。</view>
+              <button wx:for="{{row.choices}}" wx:key="index" class="x-option {{item.selected ? 'x-selected' : ''}}"
+                disabled="{{!item.distinct || protection.busy || protection.retry}}" data-index="{{row.index}}" data-position="{{index}}"
+                bindtap="selectProtectionObservation">{{item.selected ? '已选 · ' : ''}}{{item.label}}{{item.distinct ? '' : '（无法区分）'}}</button>
+              <block wx:if="{{!protection.retry}}">
+                <view class="x-strong">补记一次观察</view>
+                <button wx:for="{{row.states}}" wx:key="code" class="x-option {{row.draft.state === item.code ? 'x-selected' : ''}}"
+                  data-index="{{row.index}}" data-field="state" data-code="{{item.code}}" disabled="{{protection.busy}}" bindtap="editProtectionObservation">{{item.label}}</button>
+                <block wx:if="{{row.draft.state === 'KNOWN'}}">
+                  <block wx:if="{{row.type === 'BOOLEAN'}}">
+                    <button class="x-option {{row.draft.boolean === 'yes' ? 'x-selected' : ''}}" data-index="{{row.index}}" data-field="boolean" data-code="yes" disabled="{{protection.busy}}" bindtap="editProtectionObservation">是</button>
+                    <button class="x-option {{row.draft.boolean === 'no' ? 'x-selected' : ''}}" data-index="{{row.index}}" data-field="boolean" data-code="no" disabled="{{protection.busy}}" bindtap="editProtectionObservation">否</button>
+                  </block>
+                  <block wx:else>
+                    <view wx:if="{{row.type === 'NUMBER'}}">请输入数值 {{row.unit}}</view>
+                    <textarea class="x-area" maxlength="-1" value="{{row.draft.text}}" placeholder="写下这次观察" disabled="{{protection.busy}}" data-index="{{row.index}}" data-field="text" bindinput="editProtectionObservation"/>
+                  </block>
+                </block>
+                <button wx:for="{{row.times}}" wx:key="code" class="x-option {{row.draft.time === item.code ? 'x-selected' : ''}}"
+                  data-index="{{row.index}}" data-field="time" data-code="{{item.code}}" disabled="{{protection.busy}}" bindtap="editProtectionObservation">{{item.label}}</button>
+                <block wx:if="{{row.draft.time === 'KNOWN'}}">
+                  <picker mode="date" data-index="{{row.index}}" data-field="date" disabled="{{protection.busy}}" bindchange="editProtectionObservation"><view class="x-option">{{row.draft.date || '选择发生日期'}}</view></picker>
+                  <picker mode="time" data-index="{{row.index}}" data-field="clock" disabled="{{protection.busy}}" bindchange="editProtectionObservation"><view class="x-option">{{row.draft.clock || '选择发生时间（本地时间）'}}</view></picker>
+                </block>
+                <button class="x-secondary" disabled="{{protection.busy}}" data-index="{{row.index}}" bindtap="recordProtectionObservation">保存这项观察</button>
+              </block>
+            </view>
+            <block wx:if="{{protection.ready}}">
+              <view class="x-title">用于这次回顾的记录</view>
+              <view wx:for="{{protection.rows}}" wx:key="index">{{item.title}} · {{item.chosen}}</view>
+              <button wx:if="{{!protection.retry}}" class="x-primary" disabled="{{protection.busy}}" bindtap="enterMaintenance">确认以上记录并申请进入维持</button>
+            </block>
+            <button wx:if="{{protection.retry}}" class="x-secondary" disabled="{{protection.busy}}" bindtap="retryProtectionObservation">按原请求重试</button>
+            <button class="x-link" bindtap="closeProtectionObservations">收起保护观察</button>
+          </view>
+        </block>
         <button class="x-primary home-action" wx:if="{{entry.kind === 'current' && entry.statusLabel !== '已结束'}}" bindtap="openCurrent">{{entry.homeActionLabel || (entry.statusLabel === '处理中' ? '查看当前问题' : '查看已有进展')}}
           <image wx:if="{{entry.homeActionText}}" src="/art/write.png" mode="aspectFit" class="login-mark" aria-hidden="true"/>
         </button>
