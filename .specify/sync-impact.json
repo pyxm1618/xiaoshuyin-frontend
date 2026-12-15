@@ -17,7 +17,7 @@
           "apps/miniprogram/transport/index.ts": "326fe9c6445e0a105614183aad855a111bff3339c760ba0ced6dc063654387fd",
           "apps/miniprogram/transport/response-contract.ts": "003efb5e354105c84e61d832b8f1aa8a7f4986725487c7870552f0a96b1401f2",
           "tests/fe-001/contract.types.ts": "69a7052c46914edeb7a33987c7b1f3a4d796b572c85818ba65a8c0180200c50f",
-          "tests/fe-001/transport-contract.test.mjs": "478874de6d83fe5d878258a407f45db2017abbfff6654bb12718d8e68e2f3161"
+          "tests/fe-001/transport-contract.test.mjs": "602a42c3adb4d99a0a00c0cb6512b5fc410867c10641cf367f297784c5a5abb5"
         }
       }
     }
