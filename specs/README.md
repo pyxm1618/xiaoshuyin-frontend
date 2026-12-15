@@ -21,6 +21,8 @@ Authority 同步的 `.specify/sync-impact.json` 包含 `repository` 和 `snapsho
 
 仅在后端 #449 → #459（含 #458）的精确合同同步中，Owner 授权 FE-001 的 `maintenance.files` 同时绑定 `scripts/governance.mjs` 中 `nodeAliases` 列出的八处普通节点类型。八处必须齐全，逐项核对原 Slice 所有权、冻结路径、文件摘要及完整字节差额，只允许将既有响应类型收窄为 `Extract<原类型, { caseId: string }>`。不授予页面运行逻辑、模板、样式或独立维护权限。其余同步与验证规则不变。
 
+仅在 #459 → #461 的独立合同同步中，FE-001 可一次性绑定 FE-013 原有的 `apps/miniprogram/pages/action-feedback/plan-review.ts`。治理校验两个源提交和四个生成件 blob、完整十件差异路径、原唯一归属、冻结路径、Audit 1 与复盘读取文件前后 SHA-256。此兼容仅保护原三种结果，维持和依据已过期的完成记录与同 ID 开放记录不进入旧待办，混合历史保留原有结果并停止写入。新详情展示和命令另行准入，不授予其他页面维护权限。
+
 索引刷新 PR 范围限于官方合同快照、来源与同步影响记录、该索引、上述按实计算的测试计数或经 `maintenance` 声明的传输层兼容性文件，以及索引已登记所有者受到本次同步影响的现有标准规划工件。Plan 的允许与禁止路径以及已完成任务保持原有约束。续期 Audit 1 须绑定候选五份规划工件，`changedSpecArtifacts` 须列出实际改动的规划文件及续期的 `audit1.json`（若除 `tasks.md` 外的规划文件有变更则须同步续期 Audit 1）。同步仍执行正式来源核验、freshness 和独立审核。应在其他实现或治理 PR 中交付非传输应用、门禁或授权记录的变更。
 
 Authority 与合同可在同一受控同步 PR 更新并刷新派生索引。两份快照须来自同一个正式上游提交，额外路径仅限本次变化的已登记上游 Authority 文件、Authority 来源清单和 Authority 下游影响记录。两类快照各自核验正式来源、变更范围与影响，并同时通过 freshness。索引、计数、规划及下游审核仍执行各自的完整门禁。
