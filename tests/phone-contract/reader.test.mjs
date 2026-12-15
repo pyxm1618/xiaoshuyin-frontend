@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import { readContractSupervision } from '../../apps/miniprogram/pages/phone-contract-preparation/tools';
 import { readPhoneContractFaq } from '../../apps/miniprogram/pages/phone-contract/faq';
@@ -764,6 +765,25 @@ async function mountFeedback(settings = {}) {
 }
 
 describe('A4011 signed adult feedback on the current version', () => {
+  it('lets the adult just read or close and enables saving only after writing a note', async () => {
+    const template = readFileSync(new URL('../../apps/miniprogram/pages/phone-contract/index.wxml', import.meta.url), 'utf8');
+    const form = template.match(/<block wx:if="{{feedbackWritable}}">([\s\S]*?)<\/block>/)?.[1];
+    expect(form).toContain('可以只查看，不用记录。想保存时，请写下内容，最多 4000 字。');
+    expect(form).not.toContain('选填');
+    expect(form).toMatch(/<textarea class="x-area [^"]*"[^>]*bindinput="editFeedback"/);
+    expect(form).toMatch(/<button class="x-primary [^"]*x-disabled[^"]*" disabled="{{!feedbackValid}}" bindtap="submitFeedback"/);
+    const { panel, edit, posts } = await mountFeedback();
+    expect(panel.data.feedbackValid).toBe(false);
+    edit('  ');
+    expect(panel.data.feedbackValid).toBe(false);
+    await panel.submitFeedback();
+    edit('今天一起试了试');
+    expect(panel.data.feedbackValid).toBe(true);
+    panel.closeFeedback();
+    expect(panel.data.history).toBe('closed');
+    expect(posts()).toHaveLength(0);
+  });
+
   it('opens voluntarily, keeps a parallel draft separate, verifies the receipt and reads back after reentry', async () => {
     const { panel, state, calls, edit, posts, enter, hide } = await mountFeedback({
       open: { ...draft, id: version.id, version: 3 } });

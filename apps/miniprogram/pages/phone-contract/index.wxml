@@ -66,9 +66,10 @@
               <view>{{item.note}}</view>
             </view>
             <block wx:if="{{feedbackWritable}}">
-              <textarea maxlength="-1" auto-height value="{{feedbackNote}}" disabled="{{feedbackStatus === 'unconfirmed'}}" bindinput="editFeedback" placeholder="可以记下执行情况或遇到的困难（选填）" />
-              <view wx:if="{{feedbackNote && !feedbackValid}}">请写下非空内容，最多 4000 字。</view>
-              <button disabled="{{!feedbackValid}}" bindtap="submitFeedback">{{feedbackStatus === 'unconfirmed' ? '按原请求重试' : '保存我的记录'}}</button>
+              <view class="x-note x-space">可以只查看，不用记录。想保存时，请写下内容，最多 4000 字。</view>
+              <textarea class="x-area x-space {{feedbackStatus === 'unconfirmed' ? 'x-disabled' : ''}}" maxlength="-1" auto-height value="{{feedbackNote}}" disabled="{{feedbackStatus === 'unconfirmed'}}" bindinput="editFeedback" placeholder="记下执行情况或遇到的困难" />
+              <view class="x-error x-tight" wx:if="{{feedbackNote && !feedbackValid}}">内容不能全是空白，也不能超过 4000 字。</view>
+              <button class="x-primary x-space {{!feedbackValid ? 'x-disabled' : ''}}" disabled="{{!feedbackValid}}" bindtap="submitFeedback">{{feedbackStatus === 'unconfirmed' ? '按原请求重试' : '保存我的记录'}}</button>
             </block>
           </block>
           <button class="x-link" disabled="{{feedbackStatus === 'submitting'}}" bindtap="closeFeedback">收起记录</button>
