@@ -102,8 +102,8 @@ export function protectionSession(transport: Transport, context: AuthorisedReadC
 
   function display(message = '') {
     if (!owner.active) return;
-    const rows = snapshot?.conditions.map(c => project(c, drafts.get(c.conditionIndex) ?? empty(), selected.get(c.conditionIndex))) ?? [];
-    publish({ rows, message, busy, retry: !!retry, ready: rows.length > 0 && rows.every(r => r.chosen) });
+    const rows = !etag ? [] : snapshot?.conditions.map(c => project(c, drafts.get(c.conditionIndex) ?? empty(), selected.get(c.conditionIndex))) ?? [];
+    publish({ rows, message, busy, retry: !!retry && !!etag, ready: rows.length > 0 && rows.every(r => r.chosen) });
   }
   function clear() {
     snapshot = undefined;
@@ -122,6 +122,8 @@ export function protectionSession(transport: Transport, context: AuthorisedReadC
     if (!await current()) return 'changed';
     const response = await transport.request(route, 'get', { ...options, query: { view: 'REVIEW_PROTECTION_OBSERVATIONS' } });
     if (!owner.active || !await current()) return 'changed';
+    if (response.kind === 'network' || response.kind === 'timeout'
+      || (response.kind === 'http' && response.status >= 500)) return 'temporary';
     if (response.kind !== 'data' || response.caseEtag !== expectedTag) return 'failed';
     const data = response.data;
     if (data.state === 'UNAVAILABLE') return 'unavailable';
@@ -131,6 +133,13 @@ export function protectionSession(transport: Transport, context: AuthorisedReadC
   }
   function accept(next: Awaited<ReturnType<typeof read>>) {
     if (!owner.active) return false;
+    if (next === 'temporary' && retry) {
+      // Keep the original scope for comparison, never publish it until verified again.
+      etag = undefined;
+      busy = false;
+      display('还无法核对上次提交。请重新查看保护条件，再决定是否按原请求重试。');
+      return false;
+    }
     if (typeof next === 'string') {
       clear();
       busy = false;
@@ -161,7 +170,7 @@ export function protectionSession(transport: Transport, context: AuthorisedReadC
     display('正在读取保护观察…');
     if (!accept(await read())) return;
     busy = false;
-    display();
+    display(retry ? '还无法确认结果，请核对后决定是否按原请求重试。' : '');
   }
   function edit(index: number, field: string, value: string) {
     if (busy || retry || !snapshot?.conditions.some(c => c.conditionIndex === index)) return;
@@ -237,7 +246,7 @@ export function protectionSession(transport: Transport, context: AuthorisedReadC
       if (sourceRefs.length !== snapshot.conditions.length) return;
       return submit({ operation: 'ENTER_MAINTENANCE', planVersionId: snapshot.planVersionId, review: snapshot.review, sourceRefs });
     },
-    retry() { if (retry) return submit(retry.body); },
+    retry() { if (retry && etag) return submit(retry.body); },
     cancel() { owner.cancel(); clear(); },
   };
 }

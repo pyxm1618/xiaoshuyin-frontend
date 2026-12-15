@@ -773,7 +773,7 @@ Page({
     const locator = this.protectionLocator;
     const transport = this.connectedTransport;
     if (!this.data.canReadProtection || !context?.familyId || context.readOnly || !locator || !transport || this.data.protection?.busy) return;
-    this.closeProtectionObservations();
+    if (this.protectionReader) return this.protectionReader.open();
     const sequence = this.viewSequence;
     const current = () => sequence === this.viewSequence && this.connectedContext === context && this.protectionLocator === locator;
     this.protectionReader = protectionSession(transport, context, locator,

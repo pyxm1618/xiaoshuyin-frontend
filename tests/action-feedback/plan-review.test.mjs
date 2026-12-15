@@ -1066,6 +1066,7 @@ async function protectionHome(settings = {}) {
       if (settings.fail) return settings.fail;
       return [200, { view: protectionMode, state: 'AVAILABLE', ...target, conditions }, headers];
     }
+    if (settings.failAfterPost) settings.fail = settings.failAfterPost;
     if (settings.reject) return settings.reject;
     if (call.body.operation === 'ENTER_MAINTENANCE') {
       entered = true;
@@ -1140,6 +1141,35 @@ it.each(['expired', 'changed', 'forbidden', 'unavailable', 'ambiguous'])('clears
   if (mode === 'expired' || settings.fail) expect(JSON.stringify(page.data)).not.toContain('较早记录');
   await page.enterMaintenance();
   expect(posts()).toEqual([]);
+});
+
+it.each(['after POST', 'before retry', 'changed definition', 'lost access'])('protects an unresolved observation when verification fails %s', async mode => {
+  const failure = [500, { code: 'INTERNAL_ERROR', message: 'synthetic' }];
+  const settings = { reject: failure, failAfterPost: mode === 'after POST' ? failure : undefined };
+  const { page, posts, condition } = await protectionHome(settings);
+  await page.openProtectionObservations();
+  protectionInput(page, '待核记录');
+  await page.recordProtectionObservation(protectionEvent(3));
+  if (mode !== 'after POST') {
+    settings.fail = failure;
+    await page.retryProtectionObservation();
+  }
+  expect(posts()).toHaveLength(1);
+  expect(page.data.protection.rows).toEqual([]);
+  expect(JSON.stringify(page.data)).not.toContain('待核记录');
+  settings.failAfterPost = settings.reject = undefined;
+  settings.fail = mode === 'lost access' ? [404, { code: 'CASE_NOT_FOUND', message: 'unavailable' }] : undefined;
+  if (mode === 'changed definition') condition.definitionRef = 'a'.repeat(64);
+  await page.openProtectionObservations();
+  expect(posts()).toHaveLength(1);
+  const allowed = mode === 'after POST' || mode === 'before retry';
+  expect(page.data.protection.retry).toBe(allowed);
+  await page.retryProtectionObservation();
+  expect(posts()).toHaveLength(allowed ? 2 : 1);
+  if (allowed) {
+    expect(posts()[1].body).toEqual(posts()[0].body);
+    expect(posts()[1].header['Idempotency-Key']).toBe(posts()[0].header['Idempotency-Key']);
+  }
 });
 
 it('protects the first observation, declines, numeric units and unknown outcome retries without an automatic selection', async () => {
