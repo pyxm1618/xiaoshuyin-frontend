@@ -270,3 +270,22 @@ async function releasedReviewWaitView(): Promise<void> {
   }
 }
 void releasedReviewWaitView;
+
+async function releasedMaintenanceReads(): Promise<void> {
+  const path = '/api/v1/cases/{id}/reviews';
+  const pathParams = { id: 'case-id' };
+  const history = await transport.request(path, 'get', { pathParams, query: { view: 'FULL_HISTORY' } });
+  if (history.kind !== 'data') return;
+  const planVersionId: string = history.data.planVersionId;
+  void [history.caseEtag, history.data.items];
+  const record = await transport.request(path, 'get', { pathParams, query: { view: 'MAINTENANCE', planVersionId } });
+  if (record.kind === 'data') {
+    const revision: 2 = record.data.review.version;
+    void [record.caseEtag, record.data.enteredAt, revision];
+  }
+  // @ts-expect-error maintenance requires an exact plan
+  await transport.request(path, 'get', { pathParams, query: { view: 'MAINTENANCE' } });
+  // @ts-expect-error observation wait cannot select a plan
+  await transport.request(path, 'get', { pathParams, query: { view: 'WAIT_FOR_OWN_OBSERVATION', planVersionId } });
+}
+void releasedMaintenanceReads;

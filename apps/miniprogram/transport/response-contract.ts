@@ -221,11 +221,24 @@ export function decodeResponse(
   }
   let caseEtag: string | undefined;
   let exposesCaseEtag = false;
-  if (path === '/api/v1/cases/{id}/reviews' && method === 'get' && status === 200 && requestUrl) {
-    const waitRequested = /[?&]view=WAIT_FOR_OWN_OBSERVATION(?:&|$)/.test(requestUrl);
-    const waitReturned = isObject(payload) && payload.view === 'WAIT_FOR_OWN_OBSERVATION';
-    if (waitRequested !== waitReturned) return { kind: 'invalid' };
-    exposesCaseEtag = waitRequested;
+  if (path === '/api/v1/cases/{id}/reviews' && method === 'get' && status === 200) {
+    if (!isObject(payload)) return { kind: 'invalid' };
+    const fields = requestUrl?.split('?')[1]?.split('&') ?? [];
+    const view = fields.find(field => field.startsWith('view='))?.slice(5);
+    const plan = fields.find(field => field.startsWith('planVersionId='))?.slice(14);
+    if (fields.length !== Number(Boolean(view)) + Number(Boolean(plan))) return { kind: 'invalid' };
+    if (view === 'MAINTENANCE') {
+      if (!plan || !hasOwn(payload, 'enteredAt') || payload.planVersionId !== plan) return { kind: 'invalid' };
+      exposesCaseEtag = true;
+    } else if (view === 'WAIT_FOR_OWN_OBSERVATION' || view === 'VOLUNTARY_PAUSE') {
+      if (payload.view !== view || (view === 'WAIT_FOR_OWN_OBSERVATION' && plan)) return { kind: 'invalid' };
+      exposesCaseEtag = view === 'WAIT_FOR_OWN_OBSERVATION';
+    } else {
+      if ((view && view !== 'FULL_HISTORY') || !hasOwn(payload, 'items') || (plan && payload.planVersionId !== plan)) {
+        return { kind: 'invalid' };
+      }
+      exposesCaseEtag = view === 'FULL_HISTORY' && !plan;
+    }
   }
   if ((path === followupsPath || path === tasksPath) && method === 'get' && status === 200 && requestUrl) {
     const requestedView = /[?&]view=([^&]*)/.exec(requestUrl)?.[1];

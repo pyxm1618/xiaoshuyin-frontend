@@ -97,6 +97,10 @@ export type RequestOptions<Path extends keyof paths, Method extends OperationMet
   timeoutMs?: number;
 } & (Path extends typeof mePath
   ? Omit<ContractOptions<OperationFor<Path, Method>>, 'query'> & { query?: MeReceiptQuery | MeSourceQuery | { view?: never; cursor?: never } }
+  : Path extends typeof reviewsPath
+    ? Method extends 'get'
+      ? Omit<ContractOptions<OperationFor<Path, Method>>, 'query'> & { query: ReviewQuery }
+      : ContractOptions<OperationFor<Path, Method>>
   : Path extends typeof tasksPath
     ? Omit<ContractOptions<OperationFor<Path, Method>>, 'query'> & { query: TaskQuery }
     : Path extends typeof followupsPath
@@ -185,6 +189,17 @@ type OwnDetailResult<Detail> = Exclude<OwnDataRequestResult, { kind: 'data' | 'p
 const reviewsPath = '/api/v1/cases/{id}/reviews';
 type ReviewReadResult = TransportResult<typeof reviewsPath, 'get'>;
 type ReviewReadSuccess = Extract<ReviewReadResult, { kind: 'data' }>;
+type ReviewQuery =
+  | { view?: never; planVersionId: string }
+  | { view: 'FULL_HISTORY' | 'VOLUNTARY_PAUSE'; planVersionId?: string }
+  | { view: 'WAIT_FOR_OWN_OBSERVATION'; planVersionId?: never }
+  | { view: 'MAINTENANCE'; planVersionId: string };
+type MaintenanceQuery = { view: 'FULL_HISTORY'; planVersionId?: never } | { view: 'MAINTENANCE'; planVersionId: string };
+type MaintenanceOptions<Q extends MaintenanceQuery> = RequestOptions<typeof reviewsPath, 'get'> & { query: Q };
+type MaintenanceResult<Q extends MaintenanceQuery> = Exclude<ReviewReadResult, ReviewReadSuccess> | (ReviewReadSuccess & {
+  data: Extract<ReviewReadSuccess['data'], Q extends { view: 'MAINTENANCE' } ? { enteredAt: string } : { items: unknown[] }>;
+  caseEtag?: string;
+});
 type ReviewWaitOptions = RequestOptions<typeof reviewsPath, 'get'> & {
   query: { view: 'WAIT_FOR_OWN_OBSERVATION'; planVersionId?: never };
 };
@@ -195,6 +210,7 @@ type ReviewWaitResult = Exclude<ReviewReadResult, ReviewReadSuccess> | (ReviewRe
 
 export interface Transport {
   request(path: typeof reviewsPath, method: 'get', options: ReviewWaitOptions): Promise<ReviewWaitResult>;
+  request<Q extends MaintenanceQuery>(path: typeof reviewsPath, method: 'get', options: MaintenanceOptions<Q>): Promise<MaintenanceResult<Q>>;
   request<T extends SubmitType>(path: typeof dataRequestsPath, method: 'post',
     options: SubmitOptions & { body: { type: T } }): Promise<ReceiptResult<T>>;
   request(path: typeof ownDataRequestPath, method: 'get', options: OwnClaimOptions): Promise<OwnDetailResult<OwnClaimDetail>>;
@@ -398,6 +414,7 @@ export function createTransport(config: TransportConfig): Transport {
   function request(path: typeof ownDataRequestPath, method: 'get', options: OwnClaimOptions): Promise<OwnDetailResult<OwnClaimDetail>>;
   function request(path: typeof ownDataRequestPath, method: 'get', options: OwnReceiptOptions): Promise<OwnDetailResult<Exclude<OwnDataRequestSuccess['data'], OwnClaimDetail>>>;
   function request(path: typeof reviewsPath, method: 'get', options: ReviewWaitOptions): Promise<ReviewWaitResult>;
+  function request<Q extends MaintenanceQuery>(path: typeof reviewsPath, method: 'get', options: MaintenanceOptions<Q>): Promise<MaintenanceResult<Q>>;
   function request(path: typeof followupsPath, method: 'get', options: ExportOptions): Promise<ExportResult>;
   function request(path: typeof followupsPath, method: 'get', options: FollowupHistoryOptions): Promise<FollowupHistoryResult>;
   function request<View extends FollowupView>(path: typeof followupsPath, method: 'get', options: FollowupViewOptions<View>): Promise<FollowupViewResult<View>>;

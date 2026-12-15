@@ -9,7 +9,9 @@ import type { ConfirmedReturnReviewTarget } from '../plan-followups/reader';
 import { readReviewWait, resumedObservationSources } from './review-wait';
 import type { WaitSnapshot } from './review-wait';
 
-type HistoryItem = components['schemas']['CaregiverReviewFullHistoryCollection']['items'][number];
+type HistoryRow = components['schemas']['CaregiverReviewFullHistoryCollection']['items'][number];
+type FullReview = Exclude<HistoryRow, { state: 'COMPLETED_BASIS_EXPIRED' }>;
+type HistoryItem = Exclude<FullReview, { nextAction: 'MAINTENANCE' }>;
 type OpenReview = Extract<HistoryItem, { version: 1 }>;
 type CompletedReview = Extract<HistoryItem, { version: 2 }>;
 type SourceRef = OpenReview['checkinRefs'][number];
@@ -72,7 +74,7 @@ function readFailure(result: { kind: string; status?: number }): Snapshot {
   return result.kind === 'http' && (result.status === 401 || result.status === 403 || result.status === 404) ? unavailable : failed;
 }
 
-function matchesReview(item: HistoryItem, plan: Plan, caseVersion: number): boolean {
+function matchesReview(item: FullReview, plan: Plan, caseVersion: number): boolean {
   const snapshot = item.planSnapshot;
   return item.review_scope === 'CASE_OVERALL' && item.caseId === plan.caseId && item.caseVersion <= caseVersion
     && item.planVersionId === plan.id && item.executionSnapshot.planVersionId === plan.id
@@ -114,9 +116,13 @@ export async function readPlanReview(
   if (signal.cancelled) return unavailable;
   if (reviews.kind !== 'data') return readFailure(reviews);
   if (!('items' in reviews.data)) return failed;
-  const { planVersionId, items } = reviews.data;
-  if (planVersionId !== plan.id || new Set(items.map(item => item.id + ':' + item.version)).size !== items.length
-    || items.some(item => !matchesReview(item, plan, current.version))) return unavailable;
+  const { planVersionId, items: rows } = reviews.data;
+  if (planVersionId !== plan.id || new Set(rows.map(row => row.id + ':' + row.version)).size !== rows.length
+    || rows.some(row => !('state' in row) && !matchesReview(row, plan, current.version))) return unavailable;
+  // Keep each newer completion together with its OPEN row outside the legacy action list.
+  const separate = new Set(rows.filter(row => 'state' in row || row.nextAction === 'MAINTENANCE').map(row => row.id));
+  const items = rows.filter((row): row is HistoryItem => !separate.has(row.id));
+  if (separate.size && !items.length) return unavailable;
   const finished = new Set(items.filter(item => item.version === 2).map(item => item.id));
   // The original history retains the signed OPEN snapshot for a voluntary pause.
   const paused = new Set<string>();
@@ -131,7 +137,7 @@ export async function readPlanReview(
     }
   }
   const open = items.filter((item): item is OpenReview => item.version === 1 && !finished.has(item.id) && !paused.has(item.id));
-  const mayWrite = !context.readOnly && current.status === 'OPEN' && plan.status === 'ACTIVE';
+  const mayWrite = !separate.size && !context.readOnly && current.status === 'OPEN' && plan.status === 'ACTIVE';
   // The plan reader's feasibility projection is bound to the activation Case version.
   // Review commands use the exact plan and live server eligibility instead.
   const currentOpen = mayWrite && current.phase === 'REVIEW' && open.length === 1 ? open[0] : undefined;
@@ -139,7 +145,7 @@ export async function readPlanReview(
   const canOpen = mayWrite && current.phase === 'EXECUTION' && open.length === 0;
   const adjustments = items.filter((item): item is CompletedReview => item.version === 2
     && item.nextAction === 'ADJUST_PLAN' && item.caseVersion === current.version);
-  const adjustReview = !context.readOnly && current.status === 'OPEN' && current.phase === 'PLANNING'
+  const adjustReview = !separate.size && !context.readOnly && current.status === 'OPEN' && current.phase === 'PLANNING'
     && plan.status === 'PAUSED' && adjustments.length === 1 ? adjustments[0] : undefined;
   const view: ReviewView = items.length ? {
     kind: 'history',
@@ -198,7 +204,7 @@ export async function openPlanReview(
     return { ...unavailable, notice: '暂时无法开始计划回顾。' };
   }
   const latest = await readPlanReview(transport, context, locator, receipt, signal);
-  if (result.kind === 'data' && result.status === 200 && 'version' in result.data && result.data.version === 1) {
+  if (result.kind === 'data' && result.status === 200 && 'openedAt' in result.data && result.data.version === 1) {
     const opened = result.data;
     const confirmed = latest.phase === 'REVIEW' && latest.items?.some(item => item.id === opened.id
       && item.version === opened.version && item.caseVersion === opened.caseVersion

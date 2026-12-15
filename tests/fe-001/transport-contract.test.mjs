@@ -587,3 +587,29 @@ test('verified deletion progress stays separate from pending receipts and claim 
     expect(decodeResponse(path, 'get', 200, progress, headers, selected)).toEqual({ kind: 'invalid' });
   }
 });
+
+test('separates maintenance discovery and exact detail with independent strong ETags', () => {
+  const path = '/api/v1/cases/{id}/reviews';
+  const url = 'https://api.test.invalid/api/v1/cases/1/reviews?view=';
+  const planVersionId = '00000000-0000-4000-8000-000000000001';
+  const id = '00000000-0000-4000-8000-000000000002';
+  const date = '2026-12-10T01:02:03.123456Z';
+  const history = { planVersionId, items: [{ id, version: 2, completedAt: date, state: 'COMPLETED_BASIS_EXPIRED' }] };
+  const record = { id, version: 1, review: { id, version: 2 }, planVersionId, caseVersion: 16, enteredAt: date,
+    stableConditions: ['稳定情况'], retainedPractices: ['保留做法'], checkpoints: [date],
+    relapseSignals: ['再次出现'], reentryConditions: ['重新联系'] };
+  const discover = url + 'FULL_HISTORY';
+  const detail = url + 'MAINTENANCE&planVersionId=' + planVersionId;
+  const headers = { 'Content-Type': 'application/json' };
+  for (const [body, query, tag] of [[history, discover, '"case-v15"'], [record, detail, '"case-v16"']]) {
+    expect(decodeResponse(path, 'get', 200, body, { ...headers, ETag: tag }, query)).toMatchObject({ kind: 'data', caseEtag: tag, data: body });
+    for (const tags of [{}, { ETag: 'W/' + tag }, { ETag: tag, etag: tag }]) {
+      expect(decodeResponse(path, 'get', 200, body, { ...headers, ...tags }, query)).not.toHaveProperty('caseEtag');
+    }
+  }
+  expect(decodeResponse(path, 'get', 200, history, { ...headers, ETag: '"case-v15"' }, discover + '&planVersionId=' + planVersionId)).not.toHaveProperty('caseEtag');
+  for (const [body, query] of [[history, detail], [record, discover], [record, url + 'MAINTENANCE'],
+    [record, detail + '&planVersionId=' + id], [{ ...record, planVersionId: id }, detail]]) {
+    expect(decodeResponse(path, 'get', 200, body, headers, query)).toEqual({ kind: 'invalid' });
+  }
+});
