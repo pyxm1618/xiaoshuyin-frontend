@@ -16,3 +16,5 @@
 - [x] T110 本人已确认回访安排明确选择与确认，原精确版本及原键恢复、就绪到期、鉴权附件交付和失权清理。 [REQ:U18] [VERIFY:test:tests/parent-data-rights/return-export.test.mjs]
 
 本冻结范围的任务按各自实现候选及当前有效证据登记。
+
+- [ ] T111 本人重登后从已选回执读取单条删除申请的办理进度。核接手、准确核实时间和期限、剩余类别、状态分离、错配与失权清屏。 [REQ:U18] [VERIFY:test:tests/parent-data-rights/receipts.test.mjs]

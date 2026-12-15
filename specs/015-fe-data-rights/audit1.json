@@ -2,23 +2,23 @@
   "feature": "015-fe-data-rights",
   "role": "Plan AI 2",
   "decision": "PASS",
-  "checkedAt": "2026-12-13T14:54:10Z",
-  "frontendBase": "693f70f1a8f0f0a17ebb096d41617edac46a2b86",
-  "planningHead": "f5e3eb2a4920bbe69197e425f25859676e25d54f",
-  "planningTree": "2a7640c560a86cf9d321bacaa37c7b5d5205ccd5",
-  "backendMain": "e338c9f796b4485a624a3262c281116fcad80307",
-  "contractSource": "1452b58e90637b99453c8f645983d760c0eb93e5",
-  "evidence": "独立 Plan AI 2（/root/export_plan2）对 T110 执行有限 Audit 1。检查 #105 实际基线、五件及 ownership 完整差额，GitHub 当时后端 Main JSON 043c9994d4abe01d0381cad03a719b398c548fdc、TS d157378725a7609cb4b600418fe65eecc5acf634 与正式源一致。Spec Kit prerequisites 通过，独立比对六条精确路径与登记差额一一相符，原任务行和 Owner 全保留，13 项操作均已生成，组间路径无交叉，Spec 操作并集一致。复核 FE-014 caseOnly/精确计划、FE-001 默认版本隔离和共享传输全量 freshness 要求。放行本规划，实施以规划合入及后验收为前提，实际附件、真实设备、部署有效期与实施 Audit 2 分别留证。",
+  "checkedAt": "2026-12-14T14:30:50.941Z",
+  "frontendBase": "fbb351c7bacf9b5c5253430a99aced4e59d1c90a",
+  "planningHead": "c56115bc594878befd8366056d78e1e260e880f9",
+  "planningTree": "fa8215f3e047d97cf7d45aa594e87675fb3ceca7",
+  "backendMain": "3ae6eecf3d0ff5bcdfaed483ae61a4920ecffa93",
+  "contractSource": "1c0c1573551ccb2b2bf59d42adb0a09df375d417",
+  "evidence": "独立 Plan AI 2 /root/plan459 对 T111 五件差额正式 Audit 1。核对前端 #115、后端 #459 及当时后端 Main，JSON f3a1769a1a929c608ce81abf7578bb94e900e50a、TS b0e184f192cee36c0f1e79b6135d8fae46cfbab6 同源。Spec Kit prerequisites、checklist/analyze 文件和治理检查通过。原任务保留，原组 14 项操作均有合同，4 条路径均有原许可与归属。沿用 A 版。仅批准本差额规划，合并后验收方可实施。自动测试、同单隔离实库联验、实际渠道及实施 Audit 2 各自留证。",
   "artifacts": {
-    "spec.md": "62fdf6d80061d5d3cb3c3e87a2f46ee8220757afc1be75c0951628ddf9b3adcd",
-    "plan.md": "2befa0ee1b8312f3ee56ae4c7fa66b1ec66d4c03e22f5ec74203e2cbfbcf446b",
-    "checklist.md": "d0a3c5aa2d7b2fe18625412ff6c93e39a1ea917e480e016905f3217bf745e6d7",
-    "tasks.md": "bd07b99cf26bdfde1d525acf1f9f9f3e8531888aaf0eb3b8156a99bc1744503d",
-    "analyze.md": "fcdffd589c78d2dd528d7da4c6443bc232ab29b47982aee9c41771d0cf3d35fb"
+    "spec.md": "d0969a286317057dfdbf50702ab7aa5f5fed843d7c74933a3184a94c6f119933",
+    "plan.md": "d5d412c4971292cff2eeb67d4886585d406b939ee9b477c883fbd1a4cafa9a98",
+    "checklist.md": "1437c828ec00a7be8ac899c1176f9ae1e7a2c307a991f620f3ac166eeb0f8816",
+    "tasks.md": "dc49dd6d4e95c0ea0ba89c2395d826ae6a1052494e2851b64121c62b117d77ec",
+    "analyze.md": "73ac60a0dd92af7347efe7d1425e1e5a0f51cace04949ce38b9f479b403cf9b5"
   },
   "semanticAssessment": {
     "businessSemantics": "CHANGED",
-    "rationale": "沿 U18 和 Phase 5 新增本人已确认回访安排的明确申请和限时取件。",
-    "evidence": "权限复核后按同次原始三字段和强 Case 版本明确确认，未知结果原键重试，READY 不代表已交付，下载鉴权、核对附件和有效期，失权或晚到结果清理，不影响复盘、删除和其他成员。"
+    "rationale": "U18、V1-C33 新增本人单条删除申请已核实后的真实办理进度。",
+    "evidence": "续用本人索引与明确选择的接手详情，核准确主体、单条范围及原时间，分开 PENDING 与三种进度。核实时间、期限和待处置类别来自服务。无写入，失权或迟到不披露，不推断删除完成。"
   }
 }

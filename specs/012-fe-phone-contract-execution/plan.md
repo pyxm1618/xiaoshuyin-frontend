@@ -24,6 +24,12 @@ T104 使用既有成人可编辑草稿入口及单条显式保存。提交前复
 
 T105 仅把「我的参与」的本人唯一 ACTIVE 记录接到既有约定显示和本人签署。普通重登入口和路由保持原有，#424 的唯一 ID 来自服务，参与详情继续核本人及准确 Case。从已核本人记录明确打开约定。展示、提交前与读回均核该选择仍获准，并由原 #410 请求决定当前案版、约定版、修订和签署资格；空资格仅可读。原约定区提为共用 WXML 以避免行为分叉。原邀请及退出保持原行为，孩子可收起约定后按原手势退出。页面隐藏、离开、换人、重读不再匹配时清除旧约定；无数据、不可辨和未知沿原参与及约定反馈。保留原准确回执核对及同一意图的重试，禁止凭列表消失推定签署。成年 Case 无新增读写。普通宿主的 service-entry、微信登入与登出作为回归验证的现有传递依赖登记。
 
+T106 复用家长手机约定的生效版区域。沿用 Step 4 已冻结的 A 版控件和交互，显式区分「记录执行情况或困难」与「查看我的记录」。差额仅限 `apps/miniprogram/pages/phone-contract/{reader.ts,index.ts,index.wxml}` 和 `tests/phone-contract/reader.test.mjs`。不增加路由、共享传输逻辑、孩子入口或视觉资产。
+
+- 打开本人记录、写入前和普通重登后，按本次会话重验本人、家庭、当前主案与签约身份。复用 `readPhoneContractSnapshot` 和 `hasOwnSignature`，同一目标、准确 ACTIVE 版 ID 与版号、EXECUTABLE 同时成立。并列修订不替换生效版。读取与写入分别遵守各自权限，只读不提交，孩子与非本人不得读取反馈。
+- 仅本人明确提交时，核对同案 A4011 当前目标、案版、节点修订、场景包及写资格。向节点 responses 传 Idempotency-Key、targetPersonId、expectedCaseVersion、expectedNodeRevision、expectedScenePackageVersion，response 仅含 action=EXECUTION_FEEDBACK、contractVersionId、contractVersion 和本人 note（1–4000 字符，拒绝空白）。同次未知结果仅在原意图与全部参数、本人及授权不变时以原键显式重试。冲突重读，不静默套用新版或另键补写。
+- 200 必须核对场景回执，回执不含本人正文，不能要求案版或修订必然递增。独立读取 A4011 节点的 view=OWN_EXECUTION_FEEDBACK，携带精确 contractVersionId、contractVersion。核对私有不可缓存响应及本版身份，只显示本人 items 中的正文和服务时间。回读失败、空记录和提交未知分开处理，不能仅凭同文推定写入成功。离页、换人、换案、换版和失权清除私有内容与失效意图，阻止迟到结果。重登只从当前授权服务读取，禁止本地跨会话恢复正文或自动重发。
+
 [ALLOW] apps/miniprogram/pages/participation/active-reentry.ts
 [ALLOW] apps/miniprogram/pages/participation/active-reentry.wxml
 [ALLOW] apps/miniprogram/pages/participation/index.wxml
@@ -51,7 +57,7 @@ T105 仅把「我的参与」的本人唯一 ACTIVE 记录接到既有约定显�
 [FORBID] apps/miniprogram/transport/
 [FORBID] packages/generated/
 [FORBID] .github/
-[ADMISSION] {"tasks":["T101","T102","T103","T104"],"paths":["apps/miniprogram/pages/phone-contract/editor.ts","apps/miniprogram/pages/phone-contract/faq.ts","apps/miniprogram/pages/phone-contract/index.json","apps/miniprogram/pages/phone-contract/index.ts","apps/miniprogram/pages/phone-contract/index.wxml","apps/miniprogram/pages/phone-contract/index.wxss","apps/miniprogram/pages/phone-contract/reader.ts","apps/miniprogram/pages/phone-contract/terms.ts","apps/miniprogram/pages/participation/phone-agreement.ts","apps/miniprogram/pages/phone-contract-preparation/first-draft.ts","tests/phone-contract/reader.test.mjs","tests/participation/return.test.mjs"],"operations":["GET /api/v1/me","GET /api/v1/families/current","GET /api/v1/cases","GET /api/v1/cases/{id}","GET /api/v1/participations/{id}","GET /api/v1/cases/{id}/scene","GET /api/v1/cases/{id}/scene/nodes/{nodeCode}","POST /api/v1/cases/{id}/scene/nodes/{nodeCode}/responses","GET /api/v1/cases/{id}/digital-use/contract/template","GET /api/v1/cases/{id}/digital-use/contract/current/versions","POST /api/v1/cases/{id}/digital-use/contract/drafts","PATCH /api/v1/cases/{id}/digital-use/contract/drafts/{version}","POST /api/v1/cases/{id}/digital-use/contract/{version}/confirm","GET /api/v1/cases/{id}/digital-use/contract/faq","POST /api/v1/cases/{id}/digital-use/contract/{version}/review","POST /api/v1/cases/{id}/digital-use/contract/{version}/revise"],"gaps":[]}
+[ADMISSION] {"tasks":["T101","T102","T103","T104","T106"],"paths":["apps/miniprogram/pages/phone-contract/editor.ts","apps/miniprogram/pages/phone-contract/faq.ts","apps/miniprogram/pages/phone-contract/index.json","apps/miniprogram/pages/phone-contract/index.ts","apps/miniprogram/pages/phone-contract/index.wxml","apps/miniprogram/pages/phone-contract/index.wxss","apps/miniprogram/pages/phone-contract/reader.ts","apps/miniprogram/pages/phone-contract/terms.ts","apps/miniprogram/pages/participation/phone-agreement.ts","apps/miniprogram/pages/phone-contract-preparation/first-draft.ts","tests/phone-contract/reader.test.mjs","tests/participation/return.test.mjs"],"operations":["GET /api/v1/me","GET /api/v1/families/current","GET /api/v1/cases","GET /api/v1/cases/{id}","GET /api/v1/participations/{id}","GET /api/v1/cases/{id}/scene","GET /api/v1/cases/{id}/scene/nodes/{nodeCode}","POST /api/v1/cases/{id}/scene/nodes/{nodeCode}/responses","GET /api/v1/cases/{id}/digital-use/contract/template","GET /api/v1/cases/{id}/digital-use/contract/current/versions","POST /api/v1/cases/{id}/digital-use/contract/drafts","PATCH /api/v1/cases/{id}/digital-use/contract/drafts/{version}","POST /api/v1/cases/{id}/digital-use/contract/{version}/confirm","GET /api/v1/cases/{id}/digital-use/contract/faq","POST /api/v1/cases/{id}/digital-use/contract/{version}/review","POST /api/v1/cases/{id}/digital-use/contract/{version}/revise"],"gaps":[]}
 
 [ADMISSION] {"tasks":["T105"],"paths":["apps/miniprogram/pages/participation/active-reentry.ts","apps/miniprogram/pages/participation/active-reentry.wxml","apps/miniprogram/pages/participation/index.wxml","apps/miniprogram/pages/participation/screen.ts","apps/miniprogram/pages/participation/phone-agreement-panel.wxml","tests/family-entry/child-active-reentry.test.mjs"],"operations":["GET /api/v1/service-entry","POST /api/v1/auth/wechat","POST /api/v1/auth/logout","GET /api/v1/me","GET /api/v1/participations/self/active","GET /api/v1/participations/{id}","POST /api/v1/participations/{id}/withdraw","GET /api/v1/cases/{id}/digital-use/contract/current/versions","POST /api/v1/cases/{id}/digital-use/contract/{version}/confirm"],"gaps":[]}
 
@@ -62,6 +68,8 @@ T105 仅把「我的参与」的本人唯一 ACTIVE 记录接到既有约定显�
 T104 定向复验普通入口、已保存 v1 及后续修订，核对本人保存三态、无效理由与取消零写、其余六项及依赖准确保留、读回回执、丢失资格与陈旧结果。最后一条实质行动改为留待商量后，草稿读回仍可见，签署依原条件。相邻签署和生效槽原用例继续运行。
 
 T105 使用正常微信重登入口，在合成 HTTPS 分别验证唯一参与到可读当前约定、明确签署及准确读回、空签署上下文仅可读、重新发现时失权或出现歧义、退出及清理。原邀请签署及本人退出既有用例继续回归。
+
+T106 从本人签署的生效版进入，定向覆盖记录、私有回读、重登、同文多条、并列草稿、易主或换版、过期、阻断、未知原键与冲突。检查无反馈时的正常空态与无权限、错误版本、错误响应和迟到结果，保证 FAQ、监督帮助、复核、签署与孩子原行为不变。沿授权隔离环境用真实服务和合成主体联验写入、读回、重登与隔离，合成测试、微信设备和部署各自留证。
 
 ## STOP Conditions
 

@@ -2,23 +2,23 @@
   "feature": "017-fe-staff-authority-operations",
   "role": "Plan AI 2",
   "decision": "PASS",
-  "checkedAt": "2026-12-12T07:30:16.992Z",
-  "frontendBase": "6d627c903dbd52aea8d3f34929084252d4112a94",
-  "planningHead": "3c171057963324235bf1f4fc2843398a3d97cded",
-  "planningTree": "0420f7925f6e3d36fb42c3e66de7b936d6bbfa48",
-  "backendMain": "3b4564373447c38409d2451cf836546695d4d99c",
-  "contractSource": "3b4564373447c38409d2451cf836546695d4d99c",
-  "evidence": "独立 Plan AI 2 审核人 Codex /root/plan_c。审核输入、树及前端实际目标基线见本记录。按后端 [#440](https://github.com/pyxm1618/xiaoshuyin/pull/440) 的正式服务及 [前端 #84](https://github.com/pyxm1618/xiaoshuyin-frontend/pull/84) 已合入契约核对。OpenAPI JSON blob a32415578f16439136040674663954bf48c6c8cb、TypeScript blob c908f327fa29dd1eaffd69395d1dd5b83d0145dd；前端基线 Git 对象与后端正式来源一致。独立复核五份工件，既有任务行和所有权保持。按产品候选 f1bee899435e11937573b615777e7f62624b892a 对照本 Slice 的 5 条实际应用及测试路径，均由 T005 组覆盖并获明确允许和登记。合同组的 4 个操作存在于正式合同，补核共用身份与传输依赖。继承原合成回放和产品移植审查的适用结论。此回签限规划。正式开发依 Owner 授权和规划合入后的有效登记，实施候选、正式 CI、独立 Audit 2 与目标环境验收分别绑定实际证据。",
+  "checkedAt": "2026-12-14T14:30:51.020Z",
+  "frontendBase": "fbb351c7bacf9b5c5253430a99aced4e59d1c90a",
+  "planningHead": "c56115bc594878befd8366056d78e1e260e880f9",
+  "planningTree": "fa8215f3e047d97cf7d45aa594e87675fb3ceca7",
+  "backendMain": "3ae6eecf3d0ff5bcdfaed483ae61a4920ecffa93",
+  "contractSource": "1c0c1573551ccb2b2bf59d42adb0a09df375d417",
+  "evidence": "独立 Plan AI 2 /root/plan459 对 T006 五件差额正式 Audit 1。核对前端 #115、后端 #459 及当时后端 Main，JSON f3a1769a1a929c608ce81abf7578bb94e900e50a、TS b0e184f192cee36c0f1e79b6135d8fae46cfbab6 同源。Spec Kit prerequisites、checklist/analyze 文件和治理检查通过。原任务保留，原组 5 项操作均有合同，5 条路径均有原许可与归属。沿用 A 版。仅批准本差额规划，合并后验收方可实施。自动测试、同单隔离实库联验、实际渠道及实施 Audit 2 各自留证。",
   "artifacts": {
-    "spec.md": "5c51a2bf0e5c6b456e9d7076592f55abff0604db874b506eb5bab0d77e97e4b9",
-    "plan.md": "5e6cd0c519b3b6f62a4dd400dd1c78cac0ffd56c873ecc6056009751044c7f44",
-    "checklist.md": "0cb2baaf986a442b2674bea03c92ef44257c2894ee4bb6d7ef8b0f92b2531bb0",
-    "tasks.md": "76a952748dff8e4d8ec30b3af7891570ddb704c64f9f43331cb9b6aef7357914",
-    "analyze.md": "d3f4c804c55417d64328dedd641f373046036ba2df9cac5666e6a1c0a667b540"
+    "spec.md": "fa526c4cfd645f131960f2433231caeac3b5b027c06ef527a41761ea45d293f2",
+    "plan.md": "0341e501e4a4865a8bd83ff5603b85e10b8aeb4310fd7e6b7a2eca663eeed0f4",
+    "checklist.md": "5614d6d9ca76bc88b8311fdc0d99521c0d02408d1fd4cc4e8677a96c57427b11",
+    "tasks.md": "ac3d03065abf883211d115e869e1747bf327b1319e089d01770fa410a615ab3f",
+    "analyze.md": "3beeb3cc79ded12fa7ab18af98b30d0e4504b7c1aafa757958052b78682084c4"
   },
   "semanticAssessment": {
     "businessSemantics": "CHANGED",
-    "rationale": "V1-C34 与 V1 技术设计 Phase 5 要求 Staff 最小授权。T005 增加受控运营端本人获准分派内的主动接手登记，属于可观察业务语义变化。",
-    "evidence": "正式端点验证当前全局 DATA_RIGHTS 父授权及本人唯一精确个案分派。显示获准最小待接手列表，工作人员明确选条并确认后用严格空对象和独立幂等键提交，成功以准确 200 回执为准。未知原键重试、409 重读、撤权和切换会话清除、原转介保留均在冻结验收范围。接手只表示范围核对已接手，申请仍为 PENDING，实际删除和最终处置沿各自批准。"
+    "rationale": "V1-C34 新增工作人员为本人当次已接手的一条申请明确核实范围。",
+    "evidence": "复核原主体与唯一 DATA_RIGHTS 个案分派及父授权。接手和核实分开确认，严格空对象、独立键、原键恢复和准确 200 时间回执。冲突、撤权、跨会话不得推断成功，无生产执行授权扩张。"
   }
 }
