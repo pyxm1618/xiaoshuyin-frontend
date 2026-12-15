@@ -27,3 +27,9 @@
 - 前端 Main `57446008089462d37746b95e794f12e628e22501` 的既有新目标草案无真实基线。现行 `getCurrentGoal.save.basis` 只有 Case 版和理解 ID/版。旧 `evidenceRefs` 说明理解的材料来源，缺少供当前目标辨认和选择基线的依据。历史分支未发现实际已交付的本人基线保存。
 - 正式后端 `0936da22` 的消息 raw 分支可由当前授权本人把这次明确输入保存在所选案，返回消息 ID、Case ID 和时间。Goal 服务以真实证据解析验证同案与当时可用性，以确切理解验证依赖覆盖，并在首次使用 201 发行 v1。V1 产品 §2.6 要求当前基线和本人行动。用本人明确采用的当前消息补足该范围。 [消息落库和幂等](https://github.com/pyxm1618/xiaoshuyin/blob/0936da22c0b6a08b42bef76d7ac9b20ae168c1b3/apps/server/api/src/routes/messages.ts#L476-L528) · [依据与引用约束](https://github.com/pyxm1618/xiaoshuyin/blob/0936da22c0b6a08b42bef76d7ac9b20ae168c1b3/packages/domain/src/goal-runtime.ts#L164-L219) · [对外理解披露](https://github.com/pyxm1618/xiaoshuyin/blob/0936da22c0b6a08b42bef76d7ac9b20ae168c1b3/apps/server/api/src/services/problem-formulations.ts#L598-L618)
 - 实现范围为已有 `understanding-goal` 的 `goal.ts`、`index.ts`、`index.wxml`，以及该组件的 `first-goal.ts` 和一套定向测试。已有 `goal.test.mjs` 的组件清理断言覆盖新增数据。既有修订、确认、理解展示和 A2010 证据按其旧范围使用。前端合成候选及目标实际环境验收分别取证。
+
+## T107 同页返回的案版
+
+在前端 `840de959` 用 Node 驱动原生 Page 和组件，按 WXML 事件顺序使用 T106 合成家庭及 FE-007 未发布目录响应。首次 SAVE 使用 v2，独立 CONFIRM 使用 v3，确认读回 v4。「返回全部进展」仅切换章节，原计划组件仍绑定 v2，查看及重新查看均停在 `current-plan-unknown`，目录请求为零。再经底部返回首页并打开当前问题，目录读取一次，得到 `NO_RELEASED_INTERVENTION`。原重进路径有效。此次复现不代表微信真机、实际干预发布或真实环境通过。
+
+修复点是确认后普通进展的定位交接。沿用服务端确认结果与现成主案、详情和摘要复核，不能放宽 FE-007 的案版检查。原组增列一个精确共享路径和四项已发布读取，原 T106 回归文件扩测，无新增接口、持久化、计划写入或视觉改动。

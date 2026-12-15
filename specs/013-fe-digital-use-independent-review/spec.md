@@ -99,3 +99,11 @@ T105 以当前前端 Main `57446008089462d37746b95e794f12e628e22501` 锁定的�
 按同次服务 ETag、准确身份、当前案、方案与复盘核验。失权、Safety、非本流程 WAITING、错案错版与迟到响应不提供可写入口。旧任务和已取消预约保持服务事实。与 #425 已交付入口共存，进入已约回访仍须按原要求明确 OPEN；已恢复并核实当前复盘时结束消耗过的原预约定位。保留原本人暂停／恢复和已有三个结算动作。
 
 沿用正式后端 [#436](https://github.com/pyxm1618/xiaoshuyin/pull/436) 的 `ed7ab380d0c7c250c74fe91fa1daca3f93aceee8` 及同源生成合同。新增 `WAIT_FOR_OWN_OBSERVATION` 读投影和 `WAIT`、`REPORT_WAIT_OBSERVATION`、`RESUME_AFTER_INFORMATION` 三个显式命令分支。冻结需求和业务边界来自 [上游正式规格](https://github.com/pyxm1618/xiaoshuyin/blob/9a758172e8410adb732f85be07b1c95e7a8a848f/specs/phase4-caregiver-action-plan/spec-review-wait-for-own-observation.md) 与 [Audit 1](https://github.com/pyxm1618/xiaoshuyin/pull/429#issuecomment-7639560181)。
+
+## #461 本人重新登录查看已进入的维持阶段
+
+家长次日重新登录，无需本机计划回执，从首页本人当前唯一 OPEN 主案的 MAINTENANCE 阶段查看服务已保存的稳定条件、保留做法、观察时间、复发信号和再次求助条件。按本地时间显示观察时点。只读本人已获准的记录，无需再次提交回顾。
+
+若服务仅给同一回顾的已授权原记录和依据到期的完成记录，显示已完成与观察已过期，保留原历史，不再显示当前做法、观察安排或回顾待办。读取中途失权、切案、版本变化或第二读 404 时收起旧内容，允许重新查看，不自行推断依据到期。保留继续、调整、重评及暂停、等待、恢复的原操作。
+
+本次仅消费 [#461](https://github.com/pyxm1618/xiaoshuyin/pull/461) 的已进入记录。主动进入维持另需服务认可的保护条件观察来源，未开放 ENTER_MAINTENANCE。个人打卡及补报陈述不得替代这些观察。

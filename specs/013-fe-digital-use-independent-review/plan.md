@@ -28,6 +28,15 @@ T106 沿 FE-014 准确预约与 FE-007 原计划面板加载原 CASE_OVERALL 历
 
 两条共享 `plan.ts` 和 `plan.wxml` 仅为原宿主等待入口、重登读取和准确返回接缝，FE-007／009 的原业务与归属保持。T107 与 T101/T102/T104/T105/T106 共用已有组，保留其 operation、路径和全部既有证据。只增加等待实现的五个精确文件。
 
+### T108
+
+复用家庭首页当前问题分支，限定 index.ts 的维持读取、请求取消和换页清理，以及 index.wxml 的只读内容。保留其他共有人及 FE-006 T107 的目标确认后回到同案行为。其余家庭入口文件均不可改。沿用 #121 的 plan-review.ts 对四字段完成行和完整快照的区分，保留原 OPEN 回执核验及 CONTINUE、ADJUST_PLAN、REASSESS。维持或依据到期的完成行与同 ID 开放行不得进入原待办；混合历史保留原三种结果，正确区分维持完成及依据到期完成。保留 #121 对 mayWrite 和 adjustReview 的两处禁写及 OPEN 回执的 openedAt 判别，不得用 c90acfe 的旧文件覆盖。原 plan-review.test.mjs 覆盖新读取及正常首页重登。沿原整案任务组，仅扩三条路径，不增加操作。
+
+用当前本人会话、家庭及唯一 OPEN 主案授权，核 MAINTENANCE 后无计划 ID 读取 FULL_HISTORY。根 planVersionId 必须可核，Case ETag 必须与当前主案版本相符。第二读只用第一读根级计划引用和原案 ID，不从旧回执恢复。本人同案同计划 v1 配对唯一同 ID 当前案版本的 v2 MAINTENANCE，才携准确计划 ID 读取 MAINTENANCE。第二读核同一 ETag、caseVersion、planVersionId 和 review.id、review.version=2。顶层 id 属维持记录。若为严格四字段 COMPLETED_BASIS_EXPIRED 与已授权同 ID v1 配对，止于完成历史。返回前复核当前案和授权。验证两读与到期单读、无缓存、撤权与重试、旧三动作及 FE-014 读取，另验零业务写。
+
+[ALLOW] apps/miniprogram/pages/action-feedback/maintenance.ts
+[ALLOW] apps/miniprogram/pages/family-entry/index.ts
+[ALLOW] apps/miniprogram/pages/family-entry/index.wxml
 [ALLOW] apps/miniprogram/pages/action-feedback/plan-review-panel.json
 [ALLOW] apps/miniprogram/pages/action-feedback/plan-review-panel.ts
 [ALLOW] apps/miniprogram/pages/action-feedback/plan-review-panel.wxml
@@ -54,14 +63,18 @@ T106 沿 FE-014 准确预约与 FE-007 原计划面板加载原 CASE_OVERALL 历
 [ALLOW] tests/action-feedback/review-wait-form.test.mjs
 [FORBID] apps/miniprogram/app.ts
 [FORBID] apps/miniprogram/app.json
-[FORBID] apps/miniprogram/pages/family-entry/
+[FORBID] apps/miniprogram/pages/family-entry/entry-screen.ts
+[FORBID] apps/miniprogram/pages/family-entry/index.json
+[FORBID] apps/miniprogram/pages/family-entry/index.wxss
+[FORBID] apps/miniprogram/pages/family-entry/journey.ts
+[FORBID] apps/miniprogram/pages/family-entry/session.ts
 [FORBID] apps/miniprogram/pages/action-feedback/planning.ts
 [FORBID] apps/miniprogram/pages/action-feedback/draft-receipt.ts
 [FORBID] apps/miniprogram/pages/plan-followups/
 [FORBID] apps/miniprogram/transport/
 [FORBID] packages/generated/
 [FORBID] .github/
-[ADMISSION] {"tasks":["T101","T102","T104","T105","T106","T107"],"paths":["apps/miniprogram/pages/action-feedback/plan-review-panel.json","apps/miniprogram/pages/action-feedback/plan-review-panel.ts","apps/miniprogram/pages/action-feedback/plan-review-panel.wxml","apps/miniprogram/pages/action-feedback/plan-review.ts","tests/action-feedback/plan-review.test.mjs","apps/miniprogram/pages/action-feedback/plan.json","apps/miniprogram/pages/action-feedback/plan.ts","apps/miniprogram/pages/action-feedback/plan.wxml","apps/miniprogram/pages/action-feedback/plan-voluntary.json","apps/miniprogram/pages/action-feedback/plan-voluntary.ts","apps/miniprogram/pages/action-feedback/plan-voluntary.wxml","apps/miniprogram/pages/action-feedback/review-time.ts","apps/miniprogram/pages/action-feedback/voluntary-review.ts","apps/miniprogram/pages/action-feedback/review-wait-form.json","apps/miniprogram/pages/action-feedback/review-wait-form.ts","apps/miniprogram/pages/action-feedback/review-wait-form.wxml","apps/miniprogram/pages/action-feedback/review-wait.ts","tests/action-feedback/review-wait-form.test.mjs"],"operations":["GET /api/v1/me","GET /api/v1/families/current","GET /api/v1/cases","GET /api/v1/cases/{id}","GET /api/v1/cases/{id}/return-summary","GET /api/v1/plans/{id}","GET /api/v1/cases/{id}/reviews","POST /api/v1/cases/{id}/reviews","GET /api/v1/cases/{id}/followups","GET /api/v1/cases/{id}/tasks","GET /api/v1/cases/{id}/goals/current","GET /api/v1/cases/{id}/interventions","POST /api/v1/cases/{id}/plans/propose"],"gaps":[]}
+[ADMISSION] {"tasks":["T101","T102","T104","T105","T106","T107","T108"],"paths":["apps/miniprogram/pages/action-feedback/plan-review-panel.json","apps/miniprogram/pages/action-feedback/plan-review-panel.ts","apps/miniprogram/pages/action-feedback/plan-review-panel.wxml","apps/miniprogram/pages/action-feedback/plan-review.ts","tests/action-feedback/plan-review.test.mjs","apps/miniprogram/pages/action-feedback/plan.json","apps/miniprogram/pages/action-feedback/plan.ts","apps/miniprogram/pages/action-feedback/plan.wxml","apps/miniprogram/pages/action-feedback/plan-voluntary.json","apps/miniprogram/pages/action-feedback/plan-voluntary.ts","apps/miniprogram/pages/action-feedback/plan-voluntary.wxml","apps/miniprogram/pages/action-feedback/review-time.ts","apps/miniprogram/pages/action-feedback/voluntary-review.ts","apps/miniprogram/pages/action-feedback/review-wait-form.json","apps/miniprogram/pages/action-feedback/review-wait-form.ts","apps/miniprogram/pages/action-feedback/review-wait-form.wxml","apps/miniprogram/pages/action-feedback/review-wait.ts","tests/action-feedback/review-wait-form.test.mjs","apps/miniprogram/pages/action-feedback/maintenance.ts","apps/miniprogram/pages/family-entry/index.ts","apps/miniprogram/pages/family-entry/index.wxml"],"operations":["GET /api/v1/me","GET /api/v1/families/current","GET /api/v1/cases","GET /api/v1/cases/{id}","GET /api/v1/cases/{id}/return-summary","GET /api/v1/plans/{id}","GET /api/v1/cases/{id}/reviews","POST /api/v1/cases/{id}/reviews","GET /api/v1/cases/{id}/followups","GET /api/v1/cases/{id}/tasks","GET /api/v1/cases/{id}/goals/current","GET /api/v1/cases/{id}/interventions","POST /api/v1/cases/{id}/plans/propose"],"gaps":[]}
 [ADMISSION] {"tasks":["T103"],"paths":["apps/miniprogram/pages/family-review/index.json","apps/miniprogram/pages/family-review/index.ts","apps/miniprogram/pages/family-review/index.wxml","apps/miniprogram/pages/family-review/index.wxss","apps/miniprogram/pages/family-review/reader.ts","tests/family-review/history.test.mjs"],"operations":["GET /api/v1/me","GET /api/v1/families/current","GET /api/v1/cases","GET /api/v1/cases/{id}","GET /api/v1/cases/{id}/scene","GET /api/v1/cases/{id}/scene/nodes/{nodeCode}","GET /api/v1/cases/{id}/digital-use/contract/current/versions"],"gaps":[]}
 
 T104 与原整案回顾共用现有组件和根测试。三个 Plan 宿主文件仅允许恢复已确认版入口及处理同版暂停／恢复的界面交接，保留 FE-007／009 的现有归属与行为，五个新增位置均为具体文件。原整案续约和同版恢复共用 `review-time.ts` 中沿用的本地日期、显式时区与将来时间检查。前端 Main 已经同步正式合同。复用隔离成果 `94f8781`，只合入其应用和测试增量。
