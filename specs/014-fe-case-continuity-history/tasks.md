@@ -15,3 +15,5 @@
 
 - [x] T109 重登后从过往问题按案查看本人 A2001 模型用途决定，核唯一开放主案独立入口、历史原案、明选精读撤回与原历史操作隔离 [REQ:V1-C21] [VERIFY:test:tests/case-history/history.test.mjs]
 - [x] T110 正常版本暂停过往问题中的唯一开放主案、其他案和已结案详情的本人模型用途入口、显示和请求，保留原业务与隔离精读撤回验证 [REQ:V1-C21] [VERIFY:test:tests/case-history/history.test.mjs]
+
+- [ ] T111 普通家长重登后按当前案首读回访技术失败，仅在 caseOnly 的 failed 原页绑定 openFollowups 重试，核本人、当前案/版本、失效清理及未知不留旧时间或回顾入口；SCHEDULED 说明按约自行返回且本页不能确认提醒，CANCELLED 不催返或作提醒结论。保留 reviewCheckFailed、!caseOnly、原导出和写入保护，仅改原 WXML 与根测试，验真实按钮接线、合成失败恢复与零新增业务写，不申请提醒权限或发送通知 [REQ:U17] [VERIFY:test:tests/plan-followups/reader.test.mjs]

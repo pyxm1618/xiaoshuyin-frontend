@@ -44,3 +44,11 @@ Backend Main `f0b21072a33db21baa50d35cdd034a1c9d20dd04` / frontend contract cand
 ## T110 与 T109 的开放边界
 
 前端 #132 记录的是合成演练。Docs/V1产品需求.md 第 5710–5725 行和 Docs/V1技术设计.md 第 1375–1383 行要求服务端核准年龄来源，当前导入的 D5 文档仅列监护和补评。Owner 已批准用途增补，仍待上位文档正式合入、同步及实际启用获准。后端负责人交接 656f05d7 的本人模型许可依赖只在集成测试装配。尚无真实授权或部署证据。按 AGENTS.md 上游变更规则暂停正常挂载，保留原隔离能力。FE-004 T015 与 FE-014 T110 同批验收，各自只改原宿主及对应测试，原签字不作上线许可。
+
+## T111 增量与准入复核
+
+依据 `Docs/V1产品需求.md` §2.9、U17、V1-C16/C17 与 `Docs/V1技术设计.md` §28.11，安排存在不证明提醒许可、发送或送达。冻结 Step 1–3 的真实当前状态、无债务/不强制恢复、日程与提醒分离及「我的」入口继续适用。本地 `packages/generated/openapi.json` 的 followups Path Item 列仅 GET、bearerAuth、互斥 view/planVersionId、严格 SCHEDULED/CANCELLED/UNAVAILABLE 投影及 401/404/409/422/500；`packages/generated/openapi.d.ts` 的 `listCaregiverPlanFollowups` 承载相应查询及响应类型。本增量不需新合同或业务资格。
+
+直接核对的现状：`apps/miniprogram/pages/plan-followups/index.wxml:16` 首读 failed 仅提示重试，没有 caseOnly 按钮；第 34–36 行已有回顾核实失败的独立重读，第 105–106 行已有 `!caseOnly` 的准确版本记录重读。`apps/miniprogram/pages/family-entry/index.ts:882–917` 与对应 WXML 第 307–324 行提供普通「我的 → 回访与提醒」入口，无精确回执时已配置 caseOnly 并首读，故无需新宿主接线。
+
+`apps/miniprogram/pages/plan-followups/index.ts:48–70,112–120` 已提供请求互斥、loading 清目标、导出互斥与撤场取消；`apps/miniprogram/pages/plan-followups/reader.ts:81–148` 复用 `createJourney.readAuthorisedCurrent` 核本人 Account/Person、当前家庭、唯一当前案/版本，再按原回顾资格事实提供目标。失败、失权、变化和无安排不带旧时间；仅原 SCHEDULED 安排仍获准而回顾精读失败时保留时间。新增按钮只复用这些能力，不重写读层或把业务状态归为网络故障。
