@@ -2,24 +2,14 @@
   "repository": "pyxm1618/xiaoshuyin-frontend",
   "snapshots": {
     "contract": {
-      "previous": "0869172b13823ac530f998cdf92041bc6a820442",
-      "next": "988dedbdc2e3e9ab68462a2d49bbfb313edf7d0c",
+      "previous": "988dedbdc2e3e9ab68462a2d49bbfb313edf7d0c",
+      "next": "db4c6570f97744f6470b7c321443456fa28fd14e",
       "files": [
         "packages/generated/openapi.json",
         "packages/generated/openapi.d.ts"
       ],
-      "rationale": "同步后端 #478 的 A2001 本人单题模型处理许可。新增 POST /api/v1/consents，扩展本人决定读取、重登找回和撤回。保留无查询监护管理与原监护撤回，FE004、FE014 页面另行交付。",
-      "changedSpecArtifacts": [],
-      "maintenance": {
-        "feature": "001-fe-wechat-runtime-transport",
-        "rationale": "按请求区分监护列表、当前题位、原决定和本人历史，核对许可决定范围及告知版本，决定与撤回分别要求幂等键。保留 #475 保护观察与进入维持的案版核对。",
-        "files": {
-          "apps/miniprogram/transport/index.ts": "941a21256dcabd10b865e5c57a1e2985b9a4a4062a25556229f50aa014f7317e",
-          "apps/miniprogram/transport/response-contract.ts": "d6cf3c5321bfb20723bbae6bb82f5e39d88daf51146b70adae18ae4990f0fabc",
-          "tests/fe-001/contract.types.ts": "da2bfbc76d62a0285d93b2961c487d4eda7447c91cf5b3c30422357e52deb442",
-          "tests/fe-001/transport-contract.test.mjs": "a7f6e1142f6331767517620524a45d2d4095e1be9a08a33636ae71058426929c"
-        }
-      }
+      "rationale": "同步后端 #476。GET /api/v1/staff/cases/{caseId}/data-requests 可选 view=MY_CLAIMED_PENDING_SCOPE，供原办理人按有效分派找回本人已接手且待核实范围的申请。省略 view 仍列未接手申请。分页、响应及核实操作不变，沿用 #475 保护观察和 #478 本人用途合同。FE017 T007 另行准入与交付。",
+      "changedSpecArtifacts": []
     }
   }
 }
