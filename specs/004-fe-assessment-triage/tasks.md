@@ -17,6 +17,7 @@
 - [ ] T012 FR-04（条件）：保留 01004 原精确披露和明确选择；只在 01000 正式专业包、当前适用批准/Consent、题面/答卷/结果合同到位后接真实测评，验证拒绝无答卷、未发布真实 unavailable、类别非完成，正式合同到位后核实际路径及需要的定向验证范围 [REQ:V1-D02] [VERIFY:test:tests/family-entry/supplemental-assessment.test.mjs]
 - [x] T013 U05 A1001 补答：按双读可达、同一恢复依据和版本显式全量提交，验证暂停码不能授权、缺项不符零写、冲突重读、明确读回及重登撤入口，联跑 assessment-answer.test.mjs 保留 01004 断言 [REQ:V1-D02] [VERIFY:test:tests/family-entry/assessment-recovery.test.mjs]
 - [x] T014 本人单独查看 A2001 本次首答的模型用途，拒绝或授予、同题重登读回、凭原决定明确撤回，核未选仍可合法保存与旧分支隔离 [REQ:V1-C21] [VERIFY:test:tests/a2001-first-answer/answer.test.mjs]
+- [ ] T015 正常版本暂停原题、重登同题和答后回执的本人模型用途入口、显示和请求，保留原业务与隔离精读撤回验证 [REQ:V1-C21] [VERIFY:test:tests/a2001-first-answer/answer.test.mjs]
 
 G4 保留历史 T007，T009–T011 仅在本次规划合并且 Main 验收通过后按 Owner 授权实施。G6 T012 受 supplemental 缺口阻断，原披露测试只读回归。正式专业发布与真实用户验收另核。
 
