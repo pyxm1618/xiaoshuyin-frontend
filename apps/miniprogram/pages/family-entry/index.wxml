@@ -45,7 +45,20 @@
           </view>
         </view>
 
-        <view wx:if="{{entry.homeActionText}}" class="focus-note">
+        <view wx:if="{{maintenance}}" class="focus-note">
+          <view wx:if="{{maintenance.kind === 'loading'}}">正在查看这次回顾…</view>
+          <view wx:elif="{{maintenance.kind === 'expired'}}">{{maintenance.completedAt}} 已完成回顾。相关观察已过有效期。</view>
+          <block wx:elif="{{maintenance.kind === 'current'}}">
+            <view class="x-title">这次回顾后</view>
+            <view class="x-note">{{maintenance.enteredAt}} 进入维持阶段</view>
+            <view wx:for="{{maintenance.sections}}" wx:key="title" class="x-space">
+              <view class="x-strong">{{item.title}}</view>
+              <view wx:for="{{item.lines}}" wx:for-item="line" wx:key="index" class="x-body">{{line}}</view>
+            </view>
+          </block>
+          <view wx:else>暂时无法查看这次回顾。可以点上方日期重新查看。</view>
+        </view>
+        <view wx:elif="{{entry.homeActionText}}" class="focus-note">
           <view class="x-between">
             <view class="home-prefix">
               <image class="inline-symbol" mode="aspectFit" src="/art/clock.png" aria-hidden="true"/>

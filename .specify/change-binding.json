@@ -1,11 +1,12 @@
 {
   "repository": "pyxm1618/xiaoshuyin-frontend",
-  "feature": "006-fe-goal-solution-direction",
+  "feature": "013-fe-digital-use-independent-review",
   "kind": "implementation",
   "files": {
-    "apps/miniprogram/pages/family-entry/index.ts": "18d81d74816773ea9dece3ff20a5ef0e91952c2f0e3e5124e0200b986e4424c4",
-    "apps/miniprogram/pages/understanding-goal/goal.ts": "daea4068ee222759a03f47acf2e7f8dc33430bdba91391666bd83ca2a2817d41",
-    "apps/miniprogram/pages/understanding-goal/index.ts": "ea9380733c4947abb3e704f318fe159db2d70cc9241ec59c8bd97503c5758d31",
-    "tests/fe-006/first-goal.test.mjs": "941ca7051699641a4ab1050cc6d87b9173be37e466bd23d63dc1844272c1b6bc"
+    "apps/miniprogram/pages/action-feedback/maintenance.ts": "dfcfbb1ef239cf75c4886b468ff884ddaed617c65d0dd27c8249130a1c52b594",
+    "apps/miniprogram/pages/action-feedback/plan-review.ts": "77607d1381d24fa7d8bdd34495636d8975fc98924cd958f79936b53888cf0814",
+    "apps/miniprogram/pages/family-entry/index.ts": "89f74bfeaf54eb0adbf631365c585ae0b80b53b374acca12df540dbe42cd66d1",
+    "apps/miniprogram/pages/family-entry/index.wxml": "895d7488a35ae2998e61dbf41511075d8ba00cd9854e79a2943f137a4b4f2da2",
+    "tests/action-feedback/plan-review.test.mjs": "815d7b7675fa44a1ab8e6aa0828083ee343011e20226632084c957c349581d14"
   }
 }

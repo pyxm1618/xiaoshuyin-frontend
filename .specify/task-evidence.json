@@ -1,16 +1,17 @@
 {
   "repository": "pyxm1618/xiaoshuyin-frontend",
-  "feature": "006-fe-goal-solution-direction",
-  "base": "6ba30be722eaede7ef36b82bdc0d3c4a79232035",
-  "binding": "ad49d09644bb070b3aa8e2787e3e8151b253ad79887096e50d8b52d8db49cbd4",
+  "feature": "013-fe-digital-use-independent-review",
+  "base": "7b40375c6114cfa1eaf712a4a0c9b2e70c4fc01c",
+  "binding": "39afd0b54d42da0bb41a9c3824f6f7accf1cc9155f878341f9749d38a2829253",
   "tasks": {
-    "T107": {
-      "taskDigest": "d5507aace28e92f7b5406cc8ddf06158c09f781fa8d85cb2b8662db435460673",
+    "T108": {
+      "taskDigest": "98e8d7f37e6b2def5deda856a584e66fe2f7b9e54562784681e074b9705173e5",
       "files": [
+        "apps/miniprogram/pages/action-feedback/maintenance.ts",
+        "apps/miniprogram/pages/action-feedback/plan-review.ts",
         "apps/miniprogram/pages/family-entry/index.ts",
-        "apps/miniprogram/pages/understanding-goal/goal.ts",
-        "apps/miniprogram/pages/understanding-goal/index.ts",
-        "tests/fe-006/first-goal.test.mjs"
+        "apps/miniprogram/pages/family-entry/index.wxml",
+        "tests/action-feedback/plan-review.test.mjs"
       ]
     }
   }
