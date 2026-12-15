@@ -89,11 +89,10 @@ export async function readPhoneContractSnapshot(
   context: PhoneContractContext,
   locator: CaseLocator,
   signal?: TransportSignal,
-): Promise<{ view: PhoneContractVersions; openContract: Contract | null; activeContract?: Contract; unverified?: true }> {
+): Promise<{ view: PhoneContractVersions; openContract: Contract | null; activeContract?: Contract }> {
   const unavailable = { view: { kind: 'unavailable' } as const, openContract: null };
   if (!canReadPhoneContracts(context, locator)) return unavailable;
   const current = await createJourney(transport).readAuthorisedCurrent(context, signal, true);
-  if (current.kind === 'unknown') return { ...unavailable, unverified: true };
   if (current.kind !== 'current' || current.caseId !== locator.caseId || current.version !== locator.version
     || current.status === 'SAFETY_HOLD') return unavailable;
   const result = await transport.request('/api/v1/cases/{id}/digital-use/contract/current/versions', 'get', {
@@ -101,7 +100,6 @@ export async function readPhoneContractSnapshot(
     pathParams: { id: locator.caseId },
     ...(signal ? { signal } : {}),
   });
-  if (temporaryReadFailure(result)) return { ...unavailable, unverified: true };
   if (result.kind !== 'data' || result.status !== 200) return unavailable;
   const { activeVersion, openRevision } = result.data;
   const effective = activeVersion?.contract;
@@ -154,8 +152,18 @@ const feedbackPath = '/api/v1/cases/{id}/scene/nodes/{nodeCode}';
 
 async function currentFeedbackVersion(transport: Transport, context: PhoneContractContext, locator: CaseLocator,
   selected: EffectiveVersion, signal: TransportSignal) {
-  const { view, unverified } = await readPhoneContractSnapshot(transport, context, locator, signal);
-  if (unverified) return 'offline' as const;
+  // Journey also returns unknown for some denials. Preserve the actual failure category
+  // without repeating identity reads or changing the shared authorization checks.
+  let temporary = false;
+  const request = new Proxy(transport.request, {
+    async apply(target, _receiver, args: Parameters<Transport['request']>) {
+      const result = await target.apply(transport, args);
+      temporary = temporaryReadFailure(result);
+      return result;
+    },
+  });
+  const view = await readPhoneContractVersions({ request }, context, locator, signal);
+  if (temporary) return 'offline' as const;
   const active = view.kind === 'available' && view.active;
   return active && active.feedbackTarget && active.feedbackTarget === selected.feedbackTarget
     && active.id === selected.id && active.version === selected.version && active.revision === selected.revision

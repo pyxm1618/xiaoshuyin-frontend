@@ -941,3 +941,27 @@ it('drops a pending A4011 intent after a lost signature, changed version or sess
     expect(posts()).toHaveLength(1);
   }
 });
+
+it.each([
+  ['/api/v1/me', 403, false], ['/api/v1/me', 404, false], ['/api/v1/cases', 404, false],
+  ['/api/v1/me', 500, true], ['/api/v1/cases', 500, true],
+])('distinguishes a temporary authority read from denied access at %s %i', async (path, status, retain) => {
+  const { panel, state, replies, edit, posts } = await mountFeedback({ lost: true, disconnectAfterPost: true });
+  edit();
+  await panel.submitFeedback();
+  state.versionsOffline = state.disconnectAfterPost = state.lost = false;
+  const previous = replies[path];
+  replies[path] = [status, { code: 'CASE_FORBIDDEN', message: 'synthetic' }];
+  await panel.openFeedback();
+  expect(panel.data).toMatchObject({ history: 'failed', feedbackNote: '', feedbackItems: [] });
+  if (previous) replies[path] = previous;
+  else delete replies[path];
+  await panel.openFeedback();
+  expect(panel.data.feedbackNote).toBe(retain ? feedbackItem.note : '');
+  expect(panel.data.feedbackStatus).toBe(retain ? 'unconfirmed' : '');
+  expect(posts()).toHaveLength(1);
+  edit();
+  await panel.submitFeedback();
+  expect(posts()).toHaveLength(2);
+  expect(posts()[1].header['Idempotency-Key'] === posts()[0].header['Idempotency-Key']).toBe(retain);
+});
