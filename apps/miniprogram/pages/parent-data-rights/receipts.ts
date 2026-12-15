@@ -1,12 +1,23 @@
 import { createRequestOwner } from '../../transport/lifecycle';
 import type { RequestOwner } from '../../transport/lifecycle';
-import type { ReceiptItem, ReceiptReads } from './receipt-reader';
+import type { ReceiptItem, ReceiptProgress, ReceiptReads } from './receipt-reader';
 
 type ReceiptLabel = { index: number; title: string; scope: string; submittedAt: string };
+const progressLabels = {
+  IN_PROGRESS: '办理中', PARTIAL: '已部分处理', FAILED: '办理失败',
+} satisfies Record<ReceiptProgress['status'], string>;
+const categoryLabels = {
+  SOURCE: '原始记录', EVIDENCE: '相关证据', CASE_PLAN_TASK: '个案、方案与任务',
+  AI_RUN_CONTEXT_CACHE: 'AI 运行记录、上下文与缓存', MEMORY_EMBEDDING_INDEX: '记忆、向量与索引',
+  SCHEDULE_JOB: '排期与后台任务', EXPORT: '导出文件', OBSERVABILITY: '日志与监测记录',
+  CONTROLLED_OBJECT: '受控存储对象',
+} satisfies Record<ReceiptProgress['pendingCategories'][number], string>;
+
 type ReceiptView =
   | { kind: 'hidden' | 'closed' | 'loading' | 'expired' | 'unavailable' | 'detail-loading' | 'detail-unavailable' }
   | { kind: 'list'; items: ReceiptLabel[]; hasMore: boolean; more: 'idle' | 'loading' | 'unavailable' }
-  | { kind: 'detail'; receipt: ReceiptLabel; claimedAt: string | null };
+  | { kind: 'detail'; receipt: ReceiptLabel; claimedAt: string | null;
+      progress?: { label: string; verifiedAt: string; onlineDueAt: string; pending: string } };
 
 type Binding = {
   reads: ReceiptReads;
@@ -104,9 +115,16 @@ Component({
         clearIndex(binding);
         this.setData({ view: { kind: 'expired' } });
       } else if (result.kind === 'detail' && result.receipt.id === item.id && result.receipt.type === item.type
-        && result.receipt.scopeKind === item.scopeKind && result.receipt.submittedAt === item.submittedAt
-        && result.receipt.status === 'PENDING') {
-        this.setData({ view: { kind: 'detail', receipt: label(item, index), claimedAt: result.receipt.scopeReviewClaim?.claimedAt ?? null } });
+        && result.receipt.scopeKind === item.scopeKind && result.receipt.submittedAt === item.submittedAt) {
+        const detail = result.receipt;
+        const view: ReceiptView = { kind: 'detail', receipt: label(item, index), claimedAt: detail.scopeReviewClaim?.claimedAt ?? null };
+        if (detail.status !== 'PENDING') {
+          view.progress = {
+            label: progressLabels[detail.status], verifiedAt: detail.verifiedAt, onlineDueAt: detail.onlineDueAt,
+            pending: detail.pendingCategories.map(category => categoryLabels[category]).join('、'),
+          };
+        }
+        this.setData({ view });
       } else this.setData({ view: { kind: 'detail-unavailable' } });
     },
 

@@ -33,8 +33,15 @@
         <view class="receipt-content x-stack">
           <text class="x-strong">{{view.receipt.title}} · {{view.receipt.scope}}</text>
           <text class="x-note">提交时间 {{view.receipt.submittedAt}}</text>
-          <text class="receipt-step">已收到，待核对范围。</text>
+          <text class="receipt-step" wx:if="{{!view.progress}}">已收到，待核对范围。</text>
           <text class="receipt-step" wx:if="{{view.claimedAt}}">已接手核对范围 · {{view.claimedAt}}</text>
+          <block wx:if="{{view.progress}}">
+            <text class="receipt-step">已核实范围 · {{view.progress.verifiedAt}}</text>
+            <text class="x-strong">{{view.progress.label}}</text>
+            <text class="x-body" wx:if="{{view.progress.pending}}">仍待处理的类别：{{view.progress.pending}}</text>
+            <text class="x-note">在线处理期限 {{view.progress.onlineDueAt}}</text>
+            <text class="x-note">到期不代表数据已清除。</text>
+          </block>
         </view>
       </block>
       <button class="x-secondary" bindtap="backToReceipts">返回回执列表</button>

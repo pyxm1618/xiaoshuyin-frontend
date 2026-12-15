@@ -2,7 +2,8 @@ import type { components } from '../../../../packages/generated/openapi';
 import type { Transport, TransportSignal } from '../../transport/index';
 
 export type ReceiptItem = components['schemas']['DataRequestReceiptItem'];
-type ReceiptDetail = components['schemas']['DataRequestDetailsWithClaim'];
+export type ReceiptProgress = components['schemas']['DataRequestProgressWithClaim'];
+type ReceiptDetail = components['schemas']['DataRequestDetailsWithClaim'] | ReceiptProgress;
 type ReadFailure = { kind: 'expired' | 'unavailable' };
 export type ReceiptReads = {
   readPage(cursor: string | undefined, signal: TransportSignal): Promise<
@@ -33,7 +34,7 @@ export function createOwnReceiptReads(transport: Transport, subject: ReceiptSubj
       const result = await transport.request('/api/v1/data-requests/{id}', 'get', {
         bearerToken, signal, pathParams: { id }, query: { view: 'SCOPE_REVIEW_CLAIM' },
       });
-      return result.kind === 'data' && 'scopeReviewClaim' in result.data
+      return (result.kind === 'data' || result.kind === 'progress') && 'scopeReviewClaim' in result.data
         ? { kind: 'detail', receipt: result.data } : readFailure(result);
     },
   };
