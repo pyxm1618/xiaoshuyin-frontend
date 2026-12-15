@@ -1,12 +1,11 @@
 {
   "repository": "pyxm1618/xiaoshuyin-frontend",
-  "feature": "017-fe-staff-authority-operations",
+  "feature": "012-fe-phone-contract-execution",
   "kind": "implementation",
   "files": {
-    "apps/operations/assigned-data-requests.ts": "f92e6d0d8682568d4de0d8ed4f03f28de686f45c6b9bae3768abfb64a0740c1d",
-    "apps/operations/operations.tsx": "5d730d40b6aa07c17e8ddf6b89561f2f03f9061dea754bf40621df25498f1e1a",
-    "apps/operations/staff-session.ts": "8966152b73c3fa4255a40a2c2d8f4861ea02d90076843bf29e8bd86bd9600aac",
-    "apps/operations/tests/assigned-data-requests.test.ts": "565aa039d52bde5b8db4fe52da301907aafbe5318cdb9d8181614d806f6f44d7",
-    "tests/fe-017/assigned-data-requests.test.mjs": "dcac49973d8c05dc37312e308a27d1216df68683026f3fe47f3ac00588d8520e"
+    "apps/miniprogram/pages/phone-contract/index.ts": "8da2fa57f51dc39f75c2ca046bc54b8e0efbada655ea6e131381c9f6f6f0ed1e",
+    "apps/miniprogram/pages/phone-contract/index.wxml": "47ac00a38ae83109b69ca3d2789d00a1b50e88b624db546915924b327d11b194",
+    "apps/miniprogram/pages/phone-contract/reader.ts": "9da0d5f10420a3acd597aa4868ec2ce503ad63fd60e5d29dbdddc776a63635aa",
+    "tests/phone-contract/reader.test.mjs": "2dc0ac679e34e842ee920e1a0d198cf221ab3cd434ef126a71fd1ac68e1a1e05"
   }
 }

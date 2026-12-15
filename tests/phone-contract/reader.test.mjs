@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { readContractSupervision } from '../../apps/miniprogram/pages/phone-contract-preparation/tools';
 import { readPhoneContractFaq } from '../../apps/miniprogram/pages/phone-contract/faq';
-import { assessmentNode } from '../family-entry/assessment-fixtures.mjs';
+import { assessmentNode, assessmentScene } from '../family-entry/assessment-fixtures.mjs';
 import { createRequestOwner } from '../../apps/miniprogram/transport/lifecycle';
 import { caseId, date, family, overview, person, scenario, testReadContext, token } from '../family-entry/fixtures.mjs';
 import { createTransport } from '../../apps/miniprogram/transport/index';
@@ -694,4 +694,274 @@ it('requires the exact active agreement and a reachable A4006 for its subject', 
   expect(await read()).toEqual({ kind: 'unavailable' });
   expect(calls.slice(start).some(([path]) => path === nodePath)).toBe(false);
   expect(calls.every(([, method]) => method === 'GET')).toBe(true);
+});
+
+const feedbackCode = 'A4011';
+const feedbackRoute = '/api/v1/cases/' + caseId + '/scene/nodes/A4011';
+const feedbackRef = { contractVersionId: signedActive.id, contractVersion: signedActive.version };
+const feedbackItem = { id: version.id, note: '一起试了一次', recordedAt: date };
+async function mountFeedback(settings = {}) {
+  let registration;
+  vi.resetModules();
+  vi.stubGlobal('Component', options => { registration = options; });
+  let keyNumber = 0;
+  vi.stubGlobal('wx', { getRandomValues: ({ success }) => success({ randomValues: new Uint8Array(16).fill(++keyNumber).buffer }) });
+  await import('../../apps/miniprogram/pages/phone-contract/index');
+  const state = { active: signedActive, items: [], ...settings };
+  const node = { ...assessmentNode.node, nodeCode: feedbackCode, sourceNodeCode: feedbackCode };
+  const shared = { targetPersonId: signedActive.childPartyPersonId, activeNodes: [node],
+    reachableNodes: [{ ...assessmentNode.reachableNodes[0], nodeCode: feedbackCode, sourceNodeCode: feedbackCode }] };
+  const calls = [];
+  const transport = createTransport({ baseUrl: 'https://fixture.invalid', platform: {
+    request(options) {
+      const url = new URL(options.url);
+      calls.push(options);
+      queueMicrotask(() => {
+        const respond = (data, statusCode = 200, header = {}) => options.success({
+          data: JSON.stringify(data), statusCode, header: { 'content-type': 'application/json', ...header } });
+        if (url.pathname === versionsPath) {
+          if (state.versionsOffline) return options.fail({ errMsg: 'request:fail connection lost' });
+          respond({ activeVersion: { contract: state.active, execution: { status: 'EXECUTABLE' } }, openRevision: state.open ?? null });
+        } else if (url.pathname === feedbackRoute && url.search) {
+          const complete = () => respond({ ...feedbackRef, items: state.items }, 200,
+            { 'Cache-Control': state.unsafe ? 'public' : 'private, no-store' });
+          if (state.offline) options.fail({ errMsg: 'request:fail connection lost' });
+          else if (state.delay) state.complete = complete;
+          else complete();
+        } else if (url.pathname === feedbackRoute) {
+          respond({ ...assessmentNode, ...shared, node: { ...node, revision: state.revision ?? 1 },
+            targetPersonId: state.target ?? shared.targetPersonId, content: { ...assessmentNode.content, nodeCode: feedbackCode } });
+        } else if (url.pathname === feedbackRoute + '/responses') {
+          state.items = [feedbackItem];
+          if (state.disconnectAfterPost) state.versionsOffline = true;
+          if (state.lost) options.fail({ errMsg: 'request:fail connection lost' });
+          else if (state.conflict) respond({ code: 'STALE_NODE_REVISION', message: 'changed' }, 409);
+          else respond({ ...assessmentScene, ...shared, currentNode: node, nodes: [node] });
+        } else throw new Error(url.pathname);
+      });
+      return { abort() {} };
+    },
+  } });
+  const replies = { '/api/v1/cases': [200, { items: [{ ...overview, status: 'OPEN', phase: 'EXECUTION' }] }],
+    ['/api/v1/cases/' + caseId + '/scene/nodes/A4006']: [200, assessmentNode] };
+  const { transport: fallback } = scenario(replies);
+  const panel = { ...registration.methods, data: registration.data, setData(update) { this.data = { ...this.data, ...update }; } };
+  async function enter() {
+    panel.configure({ request(path, method, options) {
+      return (path.includes('/contract/') || options.pathParams?.nodeCode === feedbackCode ? transport : fallback)
+        .request(path, method, options);
+    } }, settings.readOnly ? readOnlyContext : context, locator);
+    panel.openVersions();
+    await vi.waitFor(() => expect(panel.data.view.kind).toBe('available'));
+    panel.openVersion({ currentTarget: { dataset: { slot: 'active' } } });
+    await vi.waitFor(() => expect(panel.data.expanded).toBe('active'));
+    await panel.openFeedback();
+  }
+  await enter();
+  return { panel, calls, state, replies, enter, hide: () => registration.pageLifetimes.hide.call(panel),
+    edit: (value = feedbackItem.note) => panel.editFeedback({ detail: { value } }),
+    posts: () => calls.filter(call => call.method === 'POST') };
+}
+
+describe('A4011 signed adult feedback on the current version', () => {
+  it('opens voluntarily, keeps a parallel draft separate, verifies the receipt and reads back after reentry', async () => {
+    const { panel, state, calls, edit, posts, enter, hide } = await mountFeedback({
+      open: { ...draft, id: version.id, version: 3 } });
+    expect(panel.data).toMatchObject({ history: 'ready', feedbackItems: [], feedbackWritable: true });
+    expect(posts()).toHaveLength(0);
+    expect(Object.fromEntries(new URL(calls.at(-1).url).searchParams)).toEqual({
+      view: 'OWN_EXECUTION_FEEDBACK', contractVersionId: signedActive.id, contractVersion: '2' });
+    for (const note of [' ', '字'.repeat(4001)]) {
+      edit(note);
+      await panel.submitFeedback();
+      expect(posts()).toHaveLength(0);
+    }
+    edit('字'.repeat(4000));
+    expect(panel.data.feedbackValid).toBe(true);
+    edit();
+    await Promise.all([panel.submitFeedback(), panel.submitFeedback()]);
+    expect(posts()).toHaveLength(1);
+    expect(JSON.parse(posts()[0].data)).toEqual({
+      targetPersonId: state.active.childPartyPersonId, expectedCaseVersion: locator.version, expectedNodeRevision: 1,
+      expectedScenePackageVersion: 'v1', response: { action: 'EXECUTION_FEEDBACK', ...feedbackRef, note: feedbackItem.note } });
+    expect(panel.data).toMatchObject({ feedbackStatus: 'verified', feedbackItems: [feedbackItem], feedbackNote: '' });
+    hide();
+    expect(panel.data.feedbackItems).toEqual([]);
+    await enter();
+    expect(panel.data.feedbackItems).toEqual([feedbackItem]);
+    expect(posts()).toHaveLength(1);
+  });
+
+  it('does not infer success from identical text, retries explicitly with the same key and exact body', async () => {
+    const { panel, state, edit, posts } = await mountFeedback({ lost: true });
+    edit();
+    await panel.submitFeedback();
+    expect(panel.data).toMatchObject({ feedbackStatus: 'unconfirmed', feedbackItems: [feedbackItem] });
+    expect(posts()).toHaveLength(1);
+    state.lost = false;
+    edit('不能替换');
+    await panel.submitFeedback();
+    expect(posts()[0].header['Idempotency-Key']).toBeTruthy();
+    expect(posts()[1].header['Idempotency-Key']).toBe(posts()[0].header['Idempotency-Key']);
+    expect(posts()[1].data).toEqual(posts()[0].data);
+    expect(panel.data.feedbackStatus).toBe('verified');
+  });
+
+  it('clears private content and stops after target change, lost signature or changed version', async () => {
+    for (const change of [{ target: person }, { active: { ...signedActive, parentConfirmation: null } },
+      { active: { ...signedActive, version: 3 } }]) {
+      const { panel, state, edit, posts } = await mountFeedback({ items: [feedbackItem] });
+      edit();
+      Object.assign(state, change);
+      await panel.submitFeedback();
+      expect(posts()).toHaveLength(0);
+      expect(panel.data).toMatchObject({ feedbackStatus: 'changed', feedbackItems: [], feedbackNote: '' });
+    }
+  });
+
+  it('separates private read failure, read-only history and delayed responses after leaving', async () => {
+    const { panel, state, posts, hide, edit } = await mountFeedback({ readOnly: true, items: [feedbackItem] });
+    expect(panel.data).toMatchObject({ feedbackItems: [feedbackItem], feedbackWritable: false });
+    edit();
+    await panel.submitFeedback();
+    expect(posts()).toHaveLength(0);
+    state.unsafe = true;
+    await panel.openFeedback();
+    expect(panel.data).toMatchObject({ history: 'failed', feedbackItems: [] });
+    state.unsafe = false;
+    state.delay = true;
+    const pendingRead = panel.openFeedback();
+    await vi.waitFor(() => expect(state.complete).toBeTypeOf('function'));
+    hide();
+    state.complete();
+    await pendingRead;
+    expect(panel.data).toMatchObject({ history: 'closed', feedbackItems: [], feedbackNote: '' });
+  });
+});
+
+it('rereads after a 409 and never retries an unknown A4011 write against a different node revision', async () => {
+  const { panel, edit, state, posts, calls } = await mountFeedback({ conflict: true });
+  edit();
+  await panel.submitFeedback();
+  expect(panel.data).toMatchObject({ feedbackStatus: 'changed', feedbackItems: [], feedbackNote: '' });
+  expect(new URL(calls.at(-1).url).pathname).toBe(versionsPath);
+  state.conflict = false;
+  state.lost = true;
+  await panel.openFeedback();
+  edit();
+  await panel.submitFeedback();
+  state.revision = 2;
+  await panel.submitFeedback();
+  expect(panel.data.feedbackStatus).toBe('changed');
+  expect(posts()).toHaveLength(2);
+});
+
+it('does not open a private view for an unsigned adult, and keeps receipt success separate from read failure', async () => {
+  const other = await mountFeedback({ active: version });
+  expect(other.calls.every(call => new URL(call.url).pathname === versionsPath)).toBe(true);
+  expect(other.panel.data.history).toBe('closed');
+  const { panel, edit, state, posts } = await mountFeedback();
+  edit();
+  state.unsafe = true;
+  await panel.submitFeedback();
+  expect(panel.data).toMatchObject({ feedbackStatus: 'verified', history: 'failed', feedbackItems: [], feedbackNote: '' });
+  state.unsafe = false;
+  await panel.openFeedback();
+  expect(panel.data.feedbackItems).toEqual([feedbackItem]);
+  expect(posts()).toHaveLength(1);
+});
+
+it('retains an unknown intent privately across a failed history request and rechecks before explicit retry', async () => {
+  const { panel, state, edit, posts } = await mountFeedback({ lost: true });
+  edit();
+  state.offline = true;
+  await panel.submitFeedback();
+  expect(panel.data).toMatchObject({ history: 'failed', feedbackStatus: 'unconfirmed', feedbackNote: '' });
+  state.offline = state.lost = false;
+  await panel.openFeedback();
+  expect(panel.data).toMatchObject({ history: 'ready', feedbackStatus: 'unconfirmed', feedbackNote: feedbackItem.note });
+  expect(posts()).toHaveLength(1);
+  await panel.submitFeedback();
+  expect(posts()[1].header['Idempotency-Key']).toBe(posts()[0].header['Idempotency-Key']);
+  expect(posts()[1].data).toEqual(posts()[0].data);
+  expect(panel.data.feedbackStatus).toBe('verified');
+});
+
+it('keeps the original A4011 intent when the POST response and subsequent versions read are lost', async () => {
+  const { panel, state, edit, posts } = await mountFeedback({ lost: true, disconnectAfterPost: true });
+  edit();
+  await panel.submitFeedback();
+  expect(panel.data).toMatchObject({ history: 'failed', feedbackStatus: 'unconfirmed', feedbackNote: '', feedbackItems: [] });
+  await panel.openFeedback();
+  expect(panel.data.feedbackStatus).toBe('unconfirmed');
+  state.versionsOffline = state.disconnectAfterPost = state.lost = false;
+  await panel.openFeedback();
+  expect(panel.data).toMatchObject({ history: 'ready', feedbackStatus: 'unconfirmed', feedbackNote: feedbackItem.note });
+  expect(posts()).toHaveLength(1);
+  state.versionsOffline = true;
+  await panel.submitFeedback();
+  expect(panel.data.feedbackStatus).toBe('unconfirmed');
+  state.versionsOffline = false;
+  await panel.openFeedback();
+  await panel.submitFeedback();
+  expect(posts()).toHaveLength(2);
+  expect(posts()[1].header['Idempotency-Key']).toBe(posts()[0].header['Idempotency-Key']);
+  expect(posts()[1].data).toBe(posts()[0].data);
+  expect(panel.data.feedbackStatus).toBe('verified');
+});
+
+it('drops a pending A4011 intent after a lost signature, changed version or session reentry', async () => {
+  for (const boundary of ['signature', 'version', 'session', 'case', 'manager', 'person']) {
+    const { panel, state, replies, edit, posts, enter, hide } = await mountFeedback({ lost: true, disconnectAfterPost: true });
+    edit();
+    await panel.submitFeedback();
+    state.versionsOffline = state.disconnectAfterPost = state.lost = false;
+    if (boundary === 'session') {
+      hide();
+      await enter();
+    } else {
+      if (boundary === 'version') state.active = { ...signedActive, version: 3 };
+      if (boundary === 'signature') state.active = { ...signedActive, parentConfirmation: null };
+      if (boundary === 'case') replies['/api/v1/cases'][1].items[0].id = version.id;
+      if (boundary === 'manager') replies['/api/v1/families/current'] = [200, { id: family, createdAt: date, isManager: false }];
+      if (boundary === 'person') replies['/api/v1/me'] = [200, {
+        account: { id: context.accountId, createdAt: date, status: 'ACTIVE' },
+        person: { id: version.id, createdAt: date, profile: { ageBand: 'ADULT', minorMode: false, verifiedSource: 'SELF_STATEMENT' } },
+      }];
+      await panel.openFeedback();
+      expect(panel.data).toMatchObject({ history: 'failed', feedbackNote: '', feedbackItems: [] });
+      state.active = signedActive;
+      replies['/api/v1/cases'][1].items[0].id = caseId;
+      delete replies['/api/v1/families/current'];
+      delete replies['/api/v1/me'];
+      await panel.openFeedback();
+    }
+    expect(panel.data).toMatchObject({ feedbackNote: '', feedbackStatus: '' });
+    await panel.submitFeedback();
+    expect(posts()).toHaveLength(1);
+  }
+});
+
+it.each([
+  ['/api/v1/me', 403, false], ['/api/v1/me', 404, false], ['/api/v1/cases', 404, false],
+  ['/api/v1/me', 500, true], ['/api/v1/cases', 500, true],
+])('distinguishes a temporary authority read from denied access at %s %i', async (path, status, retain) => {
+  const { panel, state, replies, edit, posts } = await mountFeedback({ lost: true, disconnectAfterPost: true });
+  edit();
+  await panel.submitFeedback();
+  state.versionsOffline = state.disconnectAfterPost = state.lost = false;
+  const previous = replies[path];
+  replies[path] = [status, { code: 'CASE_FORBIDDEN', message: 'synthetic' }];
+  await panel.openFeedback();
+  expect(panel.data).toMatchObject({ history: 'failed', feedbackNote: '', feedbackItems: [] });
+  if (previous) replies[path] = previous;
+  else delete replies[path];
+  await panel.openFeedback();
+  expect(panel.data.feedbackNote).toBe(retain ? feedbackItem.note : '');
+  expect(panel.data.feedbackStatus).toBe(retain ? 'unconfirmed' : '');
+  expect(posts()).toHaveLength(1);
+  edit();
+  await panel.submitFeedback();
+  expect(posts()).toHaveLength(2);
+  expect(posts()[1].header['Idempotency-Key'] === posts()[0].header['Idempotency-Key']).toBe(retain);
 });

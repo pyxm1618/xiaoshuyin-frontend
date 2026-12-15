@@ -31,6 +31,7 @@
   </block>
   <block wx:elif="{{view.kind === 'available'}}">
     <view class="x-heading phone-contract-heading">手机使用约定</view>
+    <view wx:if="{{feedbackStatus === 'changed'}}">约定或权限需要重新核对，请重新打开当前约定。</view>
     <view class="contract-version contract-active {{expanded === 'open' ? 'contract-summary' : ''}}" wx:if="{{view.active}}">
       <view class="x-strong contract-version-title">当前生效 · 第 {{view.active.version}} 版（修订 {{view.active.revision}}）</view>
       <view class="x-note x-tight" wx:if="{{view.active.signature === 'active'}}">你和对方已签署这一版。</view>
@@ -46,6 +47,31 @@
               <text class="contract-body">{{item.value}}</text>
             </view>
           </view>
+        </view>
+        <button class="x-link x-tight" wx:if="{{view.active.feedbackTarget && history === 'closed'}}" bindtap="openFeedback">我的执行记录</button>
+        <view wx:if="{{history !== 'closed'}}">
+          <view class="x-strong">我在这一版的记录</view>
+          <view wx:if="{{feedbackStatus === 'verified'}}">这次记录已保存。</view>
+          <view wx:if="{{feedbackStatus === 'unconfirmed'}}">还不能确认这次是否保存，请先核对记录。</view>
+          <view wx:if="{{feedbackStatus === 'retry-key'}}">这次没有发出，可以再试。</view>
+          <view wx:if="{{history === 'loading'}}">{{feedbackStatus === 'submitting' ? '正在提交并核对记录' : '正在读取记录'}}</view>
+          <block wx:elif="{{history === 'failed'}}">
+            <view>暂时无法读取这版记录。</view>
+            <button bindtap="openFeedback">重新读取</button>
+          </block>
+          <block wx:else>
+            <view wx:if="{{!feedbackItems.length}}">这版还没有你的记录。</view>
+            <view wx:for="{{feedbackItems}}" wx:key="id">
+              <text class="x-note">{{item.recordedAt}}</text>
+              <view>{{item.note}}</view>
+            </view>
+            <block wx:if="{{feedbackWritable}}">
+              <textarea maxlength="-1" auto-height value="{{feedbackNote}}" disabled="{{feedbackStatus === 'unconfirmed'}}" bindinput="editFeedback" placeholder="可以记下执行情况或遇到的困难（选填）" />
+              <view wx:if="{{feedbackNote && !feedbackValid}}">请写下非空内容，最多 4000 字。</view>
+              <button disabled="{{!feedbackValid}}" bindtap="submitFeedback">{{feedbackStatus === 'unconfirmed' ? '按原请求重试' : '保存我的记录'}}</button>
+            </block>
+          </block>
+          <button class="x-link" disabled="{{feedbackStatus === 'submitting'}}" bindtap="closeFeedback">收起记录</button>
         </view>
         <button class="x-link x-tight" wx:if="{{canReadSupervision}}" bindtap="openSupervision">查看监督工具</button>
         <button class="x-link x-tight" wx:if="{{faq.kind === 'closed'}}" bindtap="openFaq">查看这版约定的常见问题</button>
