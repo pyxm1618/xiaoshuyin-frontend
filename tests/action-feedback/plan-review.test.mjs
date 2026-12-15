@@ -1066,6 +1066,7 @@ async function protectionHome(settings = {}) {
       if (settings.fail) return settings.fail;
       return [200, { view: protectionMode, state: 'AVAILABLE', ...target, conditions }, headers];
     }
+    if (settings.disconnectAfterPost) settings.offline = true;
     if (settings.failAfterPost) settings.fail = settings.failAfterPost;
     if (settings.reject) return settings.reject;
     if (call.body.operation === 'ENTER_MAINTENANCE') {
@@ -1081,7 +1082,10 @@ async function protectionHome(settings = {}) {
     const completed = { ...completedReview('MAINTENANCE'), completionBasis: null, checkinRefs: [], executionSnapshot: openReview.executionSnapshot };
     return [200, call.view === 'FULL_HISTORY' ? { planVersionId: receipt.id, items: [openReview, completed] } : maintenance, advanced];
   } });
-  const transport = { request(...args) { return (entered ? after : before).transport.request(...args); } };
+  const transport = { request(...args) {
+    if (settings.offline && args[0] === '/api/v1/me') return Promise.resolve({ kind: 'network' });
+    return (entered ? after : before).transport.request(...args);
+  } };
   page.connectJourney(transport, settings.context ?? context);
   await vi.waitFor(() => expect(page.data.entry.kind).toBe('current'));
   return { page, condition, calls: before.calls, after: after.calls, posts: () => before.calls.filter(c => c.method === 'POST') };
@@ -1143,26 +1147,28 @@ it.each(['expired', 'changed', 'forbidden', 'unavailable', 'ambiguous'])('clears
   expect(posts()).toEqual([]);
 });
 
-it.each(['after POST', 'before retry', 'changed definition', 'lost access'])('protects an unresolved observation when verification fails %s', async mode => {
+it.each(['after POST', 'before retry', 'offline after POST', 'offline before retry', 'changed definition', 'lost access'])('protects an unresolved observation when verification fails %s', async mode => {
   const failure = [500, { code: 'INTERNAL_ERROR', message: 'synthetic' }];
-  const settings = { reject: failure, failAfterPost: mode === 'after POST' ? failure : undefined };
+  const settings = { reject: failure, disconnectAfterPost: mode === 'offline after POST', failAfterPost: mode === 'after POST' ? failure : undefined };
   const { page, posts, condition } = await protectionHome(settings);
   await page.openProtectionObservations();
   protectionInput(page, '待核记录');
   await page.recordProtectionObservation(protectionEvent(3));
-  if (mode !== 'after POST') {
-    settings.fail = failure;
+  if (!mode.endsWith('after POST')) {
+    if (mode === 'offline before retry') settings.offline = true;
+    else settings.fail = failure;
     await page.retryProtectionObservation();
   }
   expect(posts()).toHaveLength(1);
   expect(page.data.protection.rows).toEqual([]);
   expect(JSON.stringify(page.data)).not.toContain('待核记录');
+  settings.offline = settings.disconnectAfterPost = false;
   settings.failAfterPost = settings.reject = undefined;
   settings.fail = mode === 'lost access' ? [404, { code: 'CASE_NOT_FOUND', message: 'unavailable' }] : undefined;
   if (mode === 'changed definition') condition.definitionRef = 'a'.repeat(64);
   await page.openProtectionObservations();
   expect(posts()).toHaveLength(1);
-  const allowed = mode === 'after POST' || mode === 'before retry';
+  const allowed = mode.endsWith('after POST') || mode.endsWith('before retry');
   expect(page.data.protection.retry).toBe(allowed);
   await page.retryProtectionObservation();
   expect(posts()).toHaveLength(allowed ? 2 : 1);

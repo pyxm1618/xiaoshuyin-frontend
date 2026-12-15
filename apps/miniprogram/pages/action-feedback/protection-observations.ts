@@ -90,7 +90,13 @@ function validRows(s: Snapshot) {
 export function protectionSession(transport: Transport, context: AuthorisedReadContext, locator: CaseLocator,
   publish: (view: ProtectionView | null) => void, refresh: () => void) {
   const owner = createRequestOwner();
-  const journey = createJourney(transport);
+  // Journey folds transient failures and ambiguous identity into the same unknown result.
+  let temporaryFailure = false;
+  const journey = createJourney({ request: (async (...args: unknown[]) => {
+    const result = await Reflect.apply(transport.request, transport, args);
+    temporaryFailure = temporary(result);
+    return result;
+  }) as Transport['request'] });
   const options = { signal: owner.signal, bearerToken: context.bearerToken, pathParams: { id: locator.caseId } };
   const expectedTag = '"case-v' + locator.version + '"';
   let etag: string | undefined;
@@ -112,22 +118,32 @@ export function protectionSession(transport: Transport, context: AuthorisedReadC
     selected.clear();
     retry = undefined;
   }
+  function temporary(result: { kind: string; status?: number }) {
+    return result.kind === 'network' || result.kind === 'timeout'
+      || (result.kind === 'http' && result.status !== undefined && result.status >= 500);
+  }
   async function current() {
-    if (!owner.active || context.readOnly) return false;
+    if (!owner.active || context.readOnly) return 'changed';
+    temporaryFailure = false;
     const result = await journey.readAuthorisedCurrent(context, owner.signal);
+    if (owner.active && temporaryFailure) return 'temporary';
     return owner.active && result.kind === 'current' && result.caseId === locator.caseId && result.version === locator.version
-      && result.status === 'OPEN' && result.phase === 'REVIEW';
+      && result.status === 'OPEN' && result.phase === 'REVIEW' ? 'matched' : 'changed';
   }
   async function read() {
-    if (!await current()) return 'changed';
+    const before = await current();
+    if (before !== 'matched') return before;
     const response = await transport.request(route, 'get', { ...options, query: { view: 'REVIEW_PROTECTION_OBSERVATIONS' } });
-    if (!owner.active || !await current()) return 'changed';
-    if (response.kind === 'network' || response.kind === 'timeout'
-      || (response.kind === 'http' && response.status >= 500)) return 'temporary';
-    if (response.kind !== 'data' || response.caseEtag !== expectedTag) return 'failed';
+    if (response.kind !== 'data') {
+      if (!temporary(response)) return 'failed';
+      return await current() === 'changed' ? 'changed' : 'temporary';
+    }
+    if (response.caseEtag !== expectedTag) return 'failed';
     const data = response.data;
     if (data.state === 'UNAVAILABLE') return 'unavailable';
     if (data.caseId !== locator.caseId || data.caseVersion !== locator.version || !validRows(data)) return 'failed';
+    const after = await current();
+    if (after !== 'matched') return after;
     etag = response.caseEtag;
     return data;
   }
