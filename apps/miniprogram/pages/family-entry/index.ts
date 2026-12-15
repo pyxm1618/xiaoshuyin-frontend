@@ -1,3 +1,4 @@
+import { protectionSession, type ProtectionView } from '../action-feedback/protection-observations';
 import { readMaintenance } from '../action-feedback/maintenance';
 import type { MaintenanceView } from '../action-feedback/maintenance';
 import type { AssessmentPrompt } from '../assessment-response/prompt';
@@ -225,6 +226,8 @@ Page({
     closureNotice: '',
     myFollowupPlanAvailable: false,
     myFollowups: 'closed' as 'closed' | 'loading' | 'unavailable' | 'ready',
+    protection: null as ProtectionView | null,
+    canReadProtection: false,
     maintenance: null as MaintenanceView | null,
     entry: { kind: 'loading' } as FamilyDisplay,
   },
@@ -246,6 +249,8 @@ Page({
   sessionTimer: undefined as ReturnType<typeof setTimeout> | undefined,
   followupOwner: undefined as RequestOwner | undefined,
   myFollowupLocator: undefined as CaseLocator | undefined,
+  protectionReader: undefined as ReturnType<typeof protectionSession> | undefined,
+  protectionLocator: undefined as CaseLocator | undefined,
   homeRead: undefined as RequestOwner | undefined,
   lastConfirmedCase: undefined as string | undefined,
   homePlan: undefined as PlanResume | undefined,
@@ -586,6 +591,8 @@ Page({
       if (entry.kind !== 'detail' || !entry.canCheckPriorAssessment) {
         this.connectedComponent<InitialAssessmentComponent>('#initial-assessment-start')?.clear();
       }
+      this.closeProtectionObservations();
+      this.protectionLocator = undefined;
       this.homeRead?.cancel();
       this.homePlan = undefined;
       this.closureLocator = undefined;
@@ -624,7 +631,10 @@ Page({
         ...entry,
       } : entry;
       this.mineReturn = '';
-      this.setData({ maintenance: null, chapter: '', minePanel: '', allianceTitle: '', inAllianceTarget: false, contractVisible: false, reviewVisible: false, entry: {
+      const canReadProtection = !!context && !context.readOnly && !!locator && this.visibleSection === 'home'
+        && entry.kind === 'current' && entry.statusLabel === '处理中' && entry.phaseLabel === '回顾';
+      if (canReadProtection) this.protectionLocator = locator;
+      this.setData({ canReadProtection, maintenance: null, chapter: '', minePanel: '', allianceTitle: '', inAllianceTarget: false, contractVisible: false, reviewVisible: false, entry: {
         ...view,
         ...(canCloseCase ? { canCloseCase: true } : {}),
         ...(this.visibleSection ? { section: this.visibleSection } : {}),
@@ -756,6 +766,44 @@ Page({
     });
     if (openedCase) void this.screen.open(openedCase);
     else void this.screen.refresh();
+  },
+
+  openProtectionObservations() {
+    const context = this.connectedContext;
+    const locator = this.protectionLocator;
+    const transport = this.connectedTransport;
+    if (!this.data.canReadProtection || !context?.familyId || context.readOnly || !locator || !transport || this.data.protection?.busy) return;
+    this.closeProtectionObservations();
+    const sequence = this.viewSequence;
+    const current = () => sequence === this.viewSequence && this.connectedContext === context && this.protectionLocator === locator;
+    this.protectionReader = protectionSession(transport, context, locator,
+      protection => { if (current()) this.setData({ protection }); },
+      () => { if (current()) this.refreshEntry(); });
+    return this.protectionReader.open();
+  },
+
+  editProtectionObservation(event: WechatMiniprogram.CustomEvent<{ value?: string }>) {
+    const { index, field, code } = event.currentTarget.dataset;
+    const value = code ?? event.detail.value;
+    if (typeof value === 'string') this.protectionReader?.edit(index, field, value);
+  },
+
+  recordProtectionObservation(event: WechatMiniprogram.BaseEvent) {
+    return this.protectionReader?.record(event.currentTarget.dataset.index);
+  },
+
+  selectProtectionObservation(event: WechatMiniprogram.BaseEvent) {
+    const { index, position } = event.currentTarget.dataset;
+    this.protectionReader?.select(index, position);
+  },
+
+  enterMaintenance() { return this.protectionReader?.enter(); },
+  retryProtectionObservation() { return this.protectionReader?.retry(); },
+
+  closeProtectionObservations() {
+    this.protectionReader?.cancel();
+    this.protectionReader = undefined;
+    if (this.data.protection) this.setData({ protection: null });
   },
 
   async readHomePlan(transport: Transport, context: PlanningContext, locator: CaseLocator, sequence: number): Promise<void> {
@@ -1075,7 +1123,9 @@ Page({
 
   onHide(): void {
     this.homeRead?.cancel();
-    this.setData({ maintenance: null });
+    this.closeProtectionObservations();
+    this.protectionLocator = undefined;
+    this.setData({ maintenance: null, canReadProtection: false });
     this.connectedComponent<ActiveReentryComponent>('#active-child-reentry')?.clear();
     this.connectedComponent<OwnReceiptsComponent>('#own-request-receipts')?.clear();
     this.clearInitialAssessment();

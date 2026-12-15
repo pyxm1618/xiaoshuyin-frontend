@@ -1,5 +1,5 @@
 import { readMaintenance } from '../../apps/miniprogram/pages/action-feedback/maintenance';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createTransport } from '../../apps/miniprogram/transport/index';
 import { createRequestOwner } from '../../apps/miniprogram/transport/lifecycle';
 import { bindCaregiverPlanReceipt, clearCaregiverPlanReceipt } from '../../apps/miniprogram/pages/action-feedback/draft-receipt';
@@ -100,7 +100,7 @@ function replay(options = {}) {
   const network = createTransport({ baseUrl: 'https://fixture.invalid', platform: {
     request(request) {
       const url = new URL(request.url);
-      calls.push({ path: url.pathname, planVersionId: url.searchParams.get('planVersionId'), view: url.searchParams.get('view'), method: request.method,
+      calls.push({ url: request.url, path: url.pathname, planVersionId: url.searchParams.get('planVersionId'), view: url.searchParams.get('view'), method: request.method,
         header: request.header, body: request.data && JSON.parse(request.data) });
       const reply = options.routes?.[request.method + ' ' + url.pathname]
         ?? (url.pathname.endsWith('/reviews') ? options.reviewWait?.(calls.at(-1), version, status => {
@@ -1031,4 +1031,291 @@ it.each(['CONTINUE', 'ADJUST_PLAN', 'REASSESS'])('keeps %s visible without legac
       expect(calls.every(call => call.method === 'GET')).toBe(true);
     }
   }
+});
+
+const protectionMode = 'REVIEW_PROTECTION_OBSERVATIONS';
+const protectionEvent = (index, field, code, position) => ({ currentTarget: { dataset: { index, field, code, position } }, detail: {} });
+const protectionChoice = (id, text, recordedAt) => ({
+  sourceRef: { type: 'OBSERVATION', id }, recordedAt, occurredTimeState: 'UNKNOWN', occurredAt: null,
+  value: { state: 'KNOWN', type: 'TEXT', valueText: text },
+});
+
+async function protectionHome(settings = {}) {
+  clearCaregiverPlanReceipt();
+  let definition;
+  let keyNumber = 0;
+  vi.stubGlobal('Page', page => { definition = page; });
+  vi.stubGlobal('wx', { getRandomValues: ({ success }) => success({ randomValues: new Uint8Array(16).fill(++keyNumber).buffer }) });
+  await import('../../apps/miniprogram/pages/family-entry/index');
+  const page = { ...definition, selectComponent() { return undefined; },
+    setData(update, done) { this.data = { ...this.data, ...update }; done?.(); } };
+  const version = openReview.caseVersion;
+  const headers = { ETag: '"case-v' + version + '"' };
+  const advanced = { ETag: '"case-v' + (version + 1) + '"' };
+  const target = { caseId, caseVersion: version, planVersionId: receipt.id, review: { id: openReview.id, version: 1 }, goal: goal.goal };
+  const condition = { conditionIndex: 3, definitionRef: 'c'.repeat(64), condition: '合成保护条件', observationMethod: '本人观察',
+    input: { valueType: 'TEXT', valueStates: ['KNOWN', 'DECLINED'], occurredTimeStates: ['KNOWN', 'UNKNOWN'] },
+    choices: settings.empty ? [] : [protectionChoice(uid(8), '较早记录', '2026-12-01T08:10:00.123456Z')] };
+  const conditions = [condition, ...(settings.extra ?? [])];
+  const maintenance = { id: uid(2), version: 1, planVersionId: receipt.id, caseVersion: version + 1,
+    review: { id: openReview.id, version: 2 }, enteredAt: date, stableConditions: ['稳定情况'], retainedPractices: ['保留做法'],
+    checkpoints: [date], relapseSignals: ['再次出现'], reentryConditions: ['重新联系'] };
+  let entered = false;
+  const before = replay({ phase: 'REVIEW', version, reviewWait(call) {
+    if (call.method === 'GET') {
+      if (settings.fail) return settings.fail;
+      return [200, { view: protectionMode, state: 'AVAILABLE', ...target, conditions }, headers];
+    }
+    if (settings.reject) return settings.reject;
+    if (call.body.operation === 'ENTER_MAINTENANCE') {
+      entered = true;
+      return [200, maintenance, advanced];
+    }
+    const { operation, conditionIndex, definitionRef, value } = call.body;
+    const recordedAt = '2026-12-02T08:10:00.123457Z';
+    if (value.state === 'KNOWN') condition.choices.unshift(protectionChoice(uid(9), value.valueText, recordedAt));
+    return [200, { operation, ...target, conditionIndex, definitionRef, recordedAt, sourceRef: { type: 'OBSERVATION', id: uid(9) } }, headers];
+  } });
+  const after = replay({ phase: 'MAINTENANCE', version: version + 1, reviewWait(call) {
+    const completed = { ...completedReview('MAINTENANCE'), completionBasis: null, checkinRefs: [], executionSnapshot: openReview.executionSnapshot };
+    return [200, call.view === 'FULL_HISTORY' ? { planVersionId: receipt.id, items: [openReview, completed] } : maintenance, advanced];
+  } });
+  const transport = { request(...args) { return (entered ? after : before).transport.request(...args); } };
+  page.connectJourney(transport, settings.context ?? context);
+  await vi.waitFor(() => expect(page.data.entry.kind).toBe('current'));
+  return { page, condition, calls: before.calls, after: after.calls, posts: () => before.calls.filter(c => c.method === 'POST') };
+}
+
+function protectionInput(page, text) {
+  page.editProtectionObservation(protectionEvent(3, 'state', 'KNOWN'));
+  page.editProtectionObservation(protectionEvent(3, 'text', text));
+  page.editProtectionObservation(protectionEvent(3, 'time', 'UNKNOWN'));
+}
+
+it('uses the review home without cached receipts or checkins, saves then chooses an older observation and reopens maintenance', async () => {
+  const { page, calls, posts, after } = await protectionHome();
+  expect(calls).toEqual([]);
+  await page.openProtectionObservations();
+  expect(calls.map(c => [c.view, c.planVersionId])).toEqual([[protectionMode, null]]);
+  expect(page.data.protection.rows[0].choices[0].label).toContain('2026-12-01T08:10:00.123456Z');
+  protectionInput(page, '第二次观察');
+  await Promise.all([page.recordProtectionObservation(protectionEvent(3)), page.recordProtectionObservation(protectionEvent(3))]);
+  expect(posts()).toHaveLength(1);
+  expect(posts()[0].body).toEqual({ operation: 'RECORD_REVIEW_PROTECTION_OBSERVATION', planVersionId: receipt.id,
+    review: { id: openReview.id, version: 1 }, goal: goal.goal, conditionIndex: 3, definitionRef: 'c'.repeat(64),
+    occurredTimeState: 'UNKNOWN', occurredAt: null, value: { state: 'KNOWN', type: 'TEXT', valueText: '第二次观察' } });
+  expect(calls.at(-1).view).toBe(protectionMode);
+  expect(page.data.protection.rows[0].choices).toHaveLength(2);
+  await page.enterMaintenance();
+  expect(posts()).toHaveLength(1);
+  page.selectProtectionObservation(protectionEvent(3, null, null, 1));
+  expect(page.data.protection.rows[0].chosen).toContain('较早记录');
+  await Promise.all([page.enterMaintenance(), page.enterMaintenance()]);
+  expect(posts()).toHaveLength(2);
+  expect(posts()[1].body).toEqual({ operation: 'ENTER_MAINTENANCE', planVersionId: receipt.id,
+    review: { id: openReview.id, version: 1 }, sourceRefs: [{ type: 'OBSERVATION', id: uid(8) }] });
+  expect(posts().map(c => c.header['If-Match'])).toEqual(Array(2).fill('"case-v' + openReview.caseVersion + '"'));
+  expect(new Set(posts().map(c => c.header['Idempotency-Key'])).size).toBe(2);
+  await vi.waitFor(() => expect(page.data.maintenance?.kind).toBe('current'));
+  expect(after.map(c => c.view)).toEqual(['FULL_HISTORY', 'MAINTENANCE']);
+  expect(page.data.protection).toBeNull();
+  expect(JSON.stringify(page.data.maintenance)).toContain('保留做法');
+});
+
+it.each(['expired', 'changed', 'forbidden', 'unavailable', 'ambiguous'])('clears an invalid protection choice before entering (%s)', async mode => {
+  const settings = {};
+  const { page, condition, posts } = await protectionHome(settings);
+  await page.openProtectionObservations();
+  page.selectProtectionObservation(protectionEvent(3, null, null, 0));
+  expect(page.data.protection.ready).toBe(true);
+  if (mode === 'expired') condition.choices = [protectionChoice(uid(9), '另一条记录', date)];
+  if (mode === 'changed') condition.definitionRef = 'a'.repeat(64);
+  if (mode === 'ambiguous') condition.choices.push({ ...condition.choices[0], sourceRef: { type: 'OBSERVATION', id: uid(9) } });
+  if (mode === 'forbidden') settings.fail = [404, { code: 'CASE_NOT_FOUND', message: 'unavailable' }];
+  if (mode === 'unavailable') settings.fail = [200, { view: protectionMode, state: 'UNAVAILABLE' },
+    { ETag: '"case-v' + openReview.caseVersion + '"' }];
+  await page.enterMaintenance();
+  expect(posts()).toEqual([]);
+  expect(page.data.protection.ready).toBe(false);
+  if (mode === 'expired' || settings.fail) expect(JSON.stringify(page.data)).not.toContain('较早记录');
+  await page.enterMaintenance();
+  expect(posts()).toEqual([]);
+});
+
+it('protects the first observation, declines, numeric units and unknown outcome retries without an automatic selection', async () => {
+  const settings = { empty: true, reject: [500, { code: 'INTERNAL_ERROR', message: 'synthetic' }] };
+  const { page, condition, posts } = await protectionHome(settings);
+  condition.input = { ...condition.input, valueType: 'NUMBER', unit: '次' };
+  await page.openProtectionObservations();
+  protectionInput(page, '  ');
+  await page.recordProtectionObservation(protectionEvent(3));
+  expect(posts()).toHaveLength(0);
+  protectionInput(page, '0');
+  await page.recordProtectionObservation(protectionEvent(3));
+  expect(posts()).toHaveLength(1);
+  expect(posts()[0].body.value).toEqual({ state: 'KNOWN', type: 'NUMBER', valueNumber: 0, unit: '次' });
+  expect(page.data.protection.retry).toBe(true);
+  page.editProtectionObservation(protectionEvent(3, 'text', '2'));
+  settings.reject = [409, { code: 'PLAN_NOT_CURRENT', message: 'synthetic' }];
+  await page.retryProtectionObservation();
+  expect(posts()[1].body).toEqual(posts()[0].body);
+  expect(posts()[1].header['Idempotency-Key']).toBe(posts()[0].header['Idempotency-Key']);
+  expect(page.data.protection.retry).toBe(false);
+  settings.reject = undefined;
+  page.editProtectionObservation(protectionEvent(3, 'state', 'DECLINED'));
+  await page.recordProtectionObservation(protectionEvent(3));
+  expect(posts()[2].body.value).toEqual({ state: 'DECLINED' });
+  expect(page.data.protection.rows[0].choices).toEqual([]);
+  expect(page.data.protection.ready).toBe(false);
+});
+
+it('keeps a rejected time editable and never treats a false observation as blank', async () => {
+  const { page, condition, posts } = await protectionHome({ empty: true, reject: [422, { code: 'VALIDATION_ERROR', message: 'synthetic' }] });
+  condition.input.valueType = 'BOOLEAN';
+  await page.openProtectionObservations();
+  for (const [field, value] of Object.entries({ state: 'KNOWN', boolean: 'no', time: 'KNOWN', date: '2099-01-01', clock: '14:35' })) {
+    page.editProtectionObservation(protectionEvent(3, field, value));
+  }
+  await page.recordProtectionObservation(protectionEvent(3));
+  expect(posts()[0].body).toMatchObject({ occurredAt: new Date('2099-01-01T14:35:00').toISOString(),
+    value: { state: 'KNOWN', type: 'BOOLEAN', valueBoolean: false } });
+  expect(page.data.protection.rows[0].draft).toMatchObject({ date: '2099-01-01', clock: '14:35', boolean: 'no' });
+  expect(page.data.protection.retry).toBe(false);
+});
+
+it('requires a separate choice per original condition and ignores late results on hide', async () => {
+  const extra = { conditionIndex: 7, definitionRef: 'd'.repeat(64), condition: '另一项', observationMethod: '第二项本人观察',
+    input: { valueType: 'TEXT', valueStates: ['KNOWN'], occurredTimeStates: ['UNKNOWN'] },
+    choices: [protectionChoice(uid(7), '第二项记录', date)] };
+  const { page, posts } = await protectionHome({ extra: [extra] });
+  await page.openProtectionObservations();
+  page.selectProtectionObservation(protectionEvent(3, null, null, 0));
+  await page.enterMaintenance();
+  expect(posts()).toEqual([]);
+  page.selectProtectionObservation(protectionEvent(7, null, null, 0));
+  expect(page.data.protection.ready).toBe(true);
+  const late = page.enterMaintenance();
+  page.onHide();
+  await late;
+  expect(posts()).toEqual([]);
+  expect(page.data.protection).toBeNull();
+  expect(JSON.stringify(page.data)).not.toContain('第二项记录');
+});
+
+it('does not expose protection actions in a restricted session', async () => {
+  const { page, calls } = await protectionHome({ context: { ...context, readOnly: true } });
+  await page.openProtectionObservations();
+  expect(page.data.canReadProtection).toBe(false);
+  expect(calls).toEqual([]);
+});
+
+describe('review protection observations and maintenance entry', () => {
+  const path = '/api/v1/cases/{id}/reviews';
+  const id = caseId;
+  const planVersionId = openReview.planVersionId;
+  const review = { id: openReview.id, version: 1 };
+  const goal = { id: uid(4), version: 2 };
+  const sourceRef = { type: 'OBSERVATION', id: uid(5) };
+  const conditionIndex = 0;
+  const definitionRef = 'a'.repeat(64);
+  const recordedAt = '2026-12-10T01:02:03.123456Z';
+  const known = { occurredTimeState: 'KNOWN', occurredAt: recordedAt, value: { state: 'KNOWN', type: 'BOOLEAN', valueBoolean: false } };
+  const target = { caseId: id, caseVersion: 16, planVersionId, review, goal };
+  const query = { view: protectionMode };
+  const condition = { conditionIndex, definitionRef, condition: '条件', observationMethod: '记录',
+    input: { valueType: 'BOOLEAN', valueStates: ['KNOWN', 'UNKNOWN'], occurredTimeStates: ['KNOWN', 'UNKNOWN'] },
+    choices: [{ sourceRef, recordedAt, ...known }] };
+  const projection = { ...query, state: 'AVAILABLE', ...target, conditions: [condition] };
+  const operation = 'RECORD_REVIEW_PROTECTION_OBSERVATION';
+  const command = { operation, planVersionId, review, goal, conditionIndex, definitionRef, ...known };
+  const receipt = { operation, ...target, conditionIndex, definitionRef, sourceRef, recordedAt };
+  const tag = '"case-v16"';
+  const header = { 'If-Match': tag, 'Idempotency-Key': 'record-key' };
+  const pathParams = { id };
+  const entry = { operation: 'ENTER_MAINTENANCE', planVersionId, review, sourceRefs: [sourceRef] };
+  const result = { id: goal.id, version: 1, review: { id: review.id, version: 2 }, planVersionId, caseVersion: 17,
+    enteredAt: recordedAt, stableConditions: ['稳定情况'], retainedPractices: ['保留做法'], checkpoints: [recordedAt],
+    relapseSignals: ['再次出现'], reentryConditions: ['重新联系'] };
+
+  function client(data, tags = { ETag: tag }) {
+    const { calls: sent, transport } = replay({ reviewWait: () => [200, data, tags] });
+    return { sent, read: (params = query) => transport.request(path, 'get', { pathParams, query: params }),
+      write: (body, headers = header) => transport.request(path, 'post', { pathParams, header: headers, body }) };
+  }
+
+  it('only the pure view reads conditions for the current case and strong version', async () => {
+    for (const data of [projection, { ...query, state: 'UNAVAILABLE' }]) {
+      const { sent, read } = client(data);
+      expect(await read()).toMatchObject({ kind: 'data', data, caseEtag: tag });
+      expect(sent[0].url).toBe('https://fixture.invalid/api/v1/cases/' + id + '/reviews?view=' + query.view);
+      for (const tags of [{}, { ETag: 'W/' + tag }, { ETag: tag, etag: tag }]) {
+        expect(await client(data, tags).read()).toEqual({ kind: 'invalid' });
+      }
+    }
+    for (const data of [{ ...projection, caseId: goal.id }, { ...projection, caseVersion: 17 },
+      { ...projection, state: 'UNAVAILABLE' }, { ...projection, conditions: [] }, { planVersionId, items: [] }]) {
+      expect(await client(data).read()).toEqual({ kind: 'invalid' });
+    }
+    expect(await client(projection).read({ view: 'WAIT_FOR_OWN_OBSERVATION' })).toEqual({ kind: 'invalid' });
+    const { sent, read } = client(projection);
+    for (const extra of [{ planVersionId }, { cursor: 'other' }]) {
+      expect(await read({ ...query, ...extra })).toEqual({ kind: 'invalid' });
+    }
+    expect(sent).toHaveLength(0);
+  });
+
+  it('sends known and unknown time without coercion and binds the precise observation receipt', async () => {
+    for (const body of [command, { ...command, occurredTimeState: 'UNKNOWN', occurredAt: null, value: { state: 'UNKNOWN' } },
+      { ...command, value: { state: 'KNOWN', type: 'NUMBER', valueNumber: 0, unit: '次' } },
+      { ...command, value: { state: 'KNOWN', type: 'TEXT', valueText: '记录' } }]) {
+      const { sent, write } = client(receipt);
+      expect(await write(body)).toMatchObject({ kind: 'data', data: receipt, caseEtag: tag });
+      expect(sent[0].body).toEqual(body);
+      expect(sent[0].header).toMatchObject(header);
+    }
+    for (const mismatch of [{ caseId: goal.id }, { caseVersion: 17 }, { review: { id, version: 1 } },
+      { goal: { ...goal, version: 3 } }, { planVersionId: id }, { conditionIndex: 1 }, { definitionRef: 'b'.repeat(64) },
+      { sourceRef: { ...sourceRef, type: 'ASSERTION' } }]) {
+      expect(await client({ ...receipt, ...mismatch }).write(command)).toEqual({ kind: 'invalid' });
+    }
+    expect(await client(receipt, {}).write(command)).toEqual({ kind: 'invalid' });
+    expect(await client(receipt).write(command, { ...header, 'If-Match': '"case-v15"' })).toEqual({ kind: 'invalid' });
+    expect(await client(receipt).write({ operation: 'OPEN', planVersionId })).toEqual({ kind: 'invalid' });
+  });
+
+  it('invalid observation or maintenance commands never reach the adapter', async () => {
+    const { sent, write } = client(receipt);
+    for (const invalid of [{ occurredAt: null }, { occurredTimeState: 'UNKNOWN' }, { occurredAt: '2026-02-29T12:00:00Z' },
+      { value: { state: 'UNKNOWN', valueText: 'extra' } }, { conditionIndex: -1 }, { definitionRef: 'unbound' },
+      { review: { ...review, version: 2 } }, { caseVersion: 16 }]) {
+      expect(await write({ ...command, ...invalid })).toEqual({ kind: 'invalid' });
+    }
+    expect(await write(command, { ...header, 'If-Match': 'W/' + tag })).toEqual({ kind: 'invalid' });
+    expect(await write(command, { 'If-Match': tag })).toEqual({ kind: 'invalid' });
+    expect(await write({ ...entry, sourceRefs: [sourceRef, sourceRef] })).toEqual({ kind: 'invalid' });
+    expect(sent).toHaveLength(0);
+  });
+
+  it('entry advances exactly once from the original If-Match, including a same-key replay', async () => {
+    const headers = { ...header, 'Idempotency-Key': 'same-enter-key' };
+    const accepted = client(result, { ETag: '"case-v17"' });
+    for (let attempt = 0; attempt < 2; attempt++) {
+      expect(await accepted.write(entry, headers)).toMatchObject({ kind: 'data', data: result, caseEtag: '"case-v17"' });
+      expect(accepted.sent[attempt].header).toMatchObject(headers);
+    }
+    for (const caseVersion of [15, 16, 18]) {
+      const response = client({ ...result, caseVersion }, { ETag: '"case-v' + caseVersion + '"' });
+      expect(await response.write(entry, headers)).toEqual({ kind: 'invalid' });
+    }
+  });
+
+  it('entry binds the v2 review and returned version, independently of the recorded observation', async () => {
+    const next = '"case-v17"';
+    const headers = { ...header, 'Idempotency-Key': 'new-enter-key' };
+    expect(await client(result, { ETag: next }).write(entry, headers)).toMatchObject({ kind: 'data', data: result, caseEtag: next });
+    expect(await client(result).write(entry, headers)).toEqual({ kind: 'invalid' });
+    expect(await client(result, { ETag: next }).write(command)).toEqual({ kind: 'invalid' });
+    expect(await client(receipt).write(entry, headers)).toEqual({ kind: 'invalid' });
+    expect(await client(result, { ETag: next }).write({ ...entry, review: { ...review, id } }, headers)).toEqual({ kind: 'invalid' });
+  });
 });

@@ -15,4 +15,4 @@
 
 - [x] T108 本人无本地回执重登后从首页查看当前主案的维持记录，依据到期仅留完成历史，核两读失权、换版清理与原三种后续兼容，零业务写。 [REQ:U15] [VERIFY:test:tests/action-feedback/plan-review.test.mjs]
 
-- [ ] T109 本人从首页当前案找回未结回顾，逐条件记录、重读和明选仍有效的保护观察，明确进入维持后接回 T108，核失权过期和原三种回顾 [REQ:U15] [VERIFY:test:tests/action-feedback/plan-review.test.mjs]
+- [x] T109 本人从首页当前案找回未结回顾，逐条件记录、重读和明选仍有效的保护观察，明确进入维持后接回 T108，核失权过期和原三种回顾 [REQ:U15] [VERIFY:test:tests/action-feedback/plan-review.test.mjs]
