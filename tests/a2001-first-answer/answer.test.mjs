@@ -296,11 +296,13 @@ async function modelFixture() {
     if (call.method === 'GET') {
       const answer = { ...testReadContext, ...state };
       delete answer.bearerToken;
-      if (platform.hold) platform.release = () => respond(200, answer);
+      if (platform.offline) options.fail({ errMsg: 'request:fail' });
+      else if (platform.hold) platform.release = () => respond(200, answer);
       else if (platform.denied) respond(404, { code: 'CONSENT_NOT_FOUND', message: 'unavailable' });
       else if (platform.unavailable) respond(500, { code: 'INTERNAL_ERROR', message: 'unavailable' });
       else respond(200, answer);
     } else if (call.path === modelPath) {
+      if (platform.disconnect) platform.offline = true;
       if (platform.lost) options.fail({ errMsg: 'request:fail' });
       else {
         state.record = { ...grant, decision: body.decision, decisionId: body.decision === 'DECLINED' ? declinedId : decisionId,
@@ -566,4 +568,40 @@ describe('A2001 model consent is separate from guardian consent', () => {
     expect(await request(revoke, 'post', { ...withdrawal, body: { purpose, caseId } })).toEqual({ kind: 'invalid' });
     expect(sent).toHaveLength(0);
   });
+});
+
+it.each(['retry', 'applied', 'changed', 'denied'])('rechecks a lost write after offline reads: %s', async mode => {
+  const { login, platform, state, writes } = await modelFixture();
+  try {
+    const panel = await login();
+    await panel.openPurpose();
+    panel.allowPurpose();
+    platform.lost = platform.disconnect = true;
+    await panel.confirmPurpose();
+    expect(panel.data.purpose).toMatchObject({ retry: true, notice: null, state: '' });
+    await panel.openPurpose();
+    expect(panel.data.purpose.retry).toBe(true);
+    platform.offline = platform.lost = platform.disconnect = false;
+    if (mode === 'applied') Object.assign(state, { record: grant, effective: true, canRevoke: true });
+    if (mode === 'changed') state.scope = { ...scope, visitId: grant.decisionId };
+    if (mode === 'denied') platform.denied = true;
+    await panel.openPurpose();
+    expect(writes()).toHaveLength(1);
+    if (mode === 'retry') {
+      expect(panel.data.purpose.notice).toEqual(notice);
+      platform.unavailable = true;
+      await panel.confirmPurpose();
+      expect(panel.data.purpose).toMatchObject({ retry: true, notice: null, state: '' });
+      platform.unavailable = false;
+      await panel.openPurpose();
+      expect(writes()).toHaveLength(1);
+      await panel.confirmPurpose();
+      expect(writes()[1]).toEqual(writes()[0]);
+    } else {
+      if (mode === 'denied') expect(panel.data.purpose).toBeNull();
+      else expect(panel.data.purpose).toMatchObject({ retry: false, effective: mode === 'applied' });
+      await panel.confirmPurpose();
+      expect(writes()).toHaveLength(1);
+    }
+  } finally { vi.unstubAllGlobals(); }
 });

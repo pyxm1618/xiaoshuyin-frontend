@@ -8,8 +8,8 @@
         "apps/miniprogram/pages/a2001-first-answer/answer.ts": "a3508b8b00eca6161174293e8d4c0d273acf3efc057437844202951a07f242e3",
         "apps/miniprogram/pages/a2001-first-answer/index.ts": "6fea4f9009bdc59e4790188cfb9221948dc86362a5eebe5ca7f68853e61d17b9",
         "apps/miniprogram/pages/a2001-first-answer/index.wxml": "76e90959fa20711b0c378c6c22504582b04f45aec52d360c5cd10201c31bc631",
-        "apps/miniprogram/pages/a2001-first-answer/model-purpose.ts": "9a52db1ffd886cebcfbbb2bf990713c582ac6dec9e1e04200aeaf13bdf15cef2",
-        "tests/a2001-first-answer/answer.test.mjs": "2f52caeb208494ff6526f5c694bee10f099482f57e53ef06d52ed1d1706efc06"
+        "apps/miniprogram/pages/a2001-first-answer/model-purpose.ts": "ae306eb68c0c170db644ee41028c0c98138c5e0100f94e987d61802b62bc9808",
+        "tests/a2001-first-answer/answer.test.mjs": "857d35cf0d3f510edbab4377f789ddad74d055c8f38dd57e317834297f7225ab"
       }
     },
     "014-fe-case-continuity-history": {

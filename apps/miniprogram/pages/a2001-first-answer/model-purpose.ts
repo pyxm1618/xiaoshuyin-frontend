@@ -70,7 +70,8 @@ export function createModelPurpose(transport: Transport, context: AuthorisedRead
   let recorded = false;
   let historical: Decision | undefined;
   let busy = false;
-  let intent: { action: Action; key?: string } | undefined;
+  let transientReadFailure = false;
+  let intent: { action: Action; key?: string; pending?: Read } | undefined;
 
   function display(message = '') {
     const record = view?.record;
@@ -115,11 +116,17 @@ export function createModelPurpose(transport: Transport, context: AuthorisedRead
   }
 
   async function read(active: RequestOwner, decisionId?: string) {
+    transientReadFailure = false;
     if (!active.active || (!slot && !historical) || context.readOnly || (recorded && !decisionId)) return;
     const result = await transport.request('/api/v1/consents', 'get', {
       bearerToken: context.bearerToken, signal: active.signal, query: { purpose, caseId, ...(decisionId ? { decisionId } : {}) },
     });
-    if (!active.active || denied(result) || result.kind !== 'data') return;
+    if (!active.active || denied(result)) return;
+    if (result.kind !== 'data') {
+      transientReadFailure = result.kind === 'network' || result.kind === 'timeout'
+        || (result.kind === 'http' && result.status >= 500);
+      return;
+    }
     const data = result.data;
     if (data.accountId !== context.accountId || data.personId !== context.personId || data.familyId !== context.familyId) {
       loseAccess();
@@ -153,7 +160,15 @@ export function createModelPurpose(transport: Transport, context: AuthorisedRead
     display(next ? message : '暂时无法核对这题的模型用途。');
   }
 
+  function deferRead(previous: Read, action: Action, key: string) {
+    view = undefined;
+    busy = false;
+    intent = { action, key, pending: previous };
+    display('还不能确认结果。请先重新查看本人选择。');
+  }
+
   async function open() {
+    if (!busy && intent?.pending && owner?.active) return confirm();
     if ((!slot && !historical) || context.readOnly || busy || intent?.key || (recorded && !original && !historical)) return;
     close();
     const active = owner = createRequestOwner();
@@ -174,22 +189,31 @@ export function createModelPurpose(transport: Transport, context: AuthorisedRead
   function unchanged(previous: Read, next: Read, action: Action) {
     return sameSlot(previous.scope, next.scope) && next.record?.decisionId === previous.record?.decisionId
       && next.record?.version === previous.record?.version && next.record?.decision === previous.record?.decision
+      && JSON.stringify(previous.notice) === JSON.stringify(next.notice)
       && (action === 'REVOKED' ? next.canRevoke && !next.revoked && next.record?.decision === 'GRANTED'
-        : !!choiceBody(next, action) && JSON.stringify(previous.notice) === JSON.stringify(next.notice));
+        : !!choiceBody(next, action));
   }
 
   async function confirm() {
-    if (busy || !intent || !view || !owner?.active) return;
+    const previous = view ?? intent?.pending;
+    if (busy || !intent || !previous || !owner?.active) return;
     const active = owner;
-    const previous = view;
     const { action } = intent;
     const id = action === 'REVOKED' ? previous.record?.decisionId : undefined;
     busy = true;
     display('正在核对本人选择…');
     const fresh = await read(active, id);
     if (!active.active) return;
+    if (!fresh && transientReadFailure && intent.key) return deferRead(previous, action, intent.key);
     if (!fresh || !unchanged(previous, fresh, action)) {
       finish(fresh, '信息已有变化，请重新查看。');
+      return;
+    }
+    if (intent.pending && intent.key) {
+      view = fresh;
+      busy = false;
+      intent = { action, key: intent.key };
+      display('还不能确认结果。可以按原请求重试。');
       return;
     }
     const key = intent.key ?? await createKey();
@@ -211,6 +235,7 @@ export function createModelPurpose(transport: Transport, context: AuthorisedRead
       } else {
         const current = await read(active, id);
         if (!active.active) return;
+        if (!current && transientReadFailure) return deferRead(fresh, action, key);
         if (!current || !unchanged(fresh, current, action)) {
           finish(current, '请核对重新读取的决定。');
           return;
