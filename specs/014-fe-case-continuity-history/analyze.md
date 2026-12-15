@@ -40,3 +40,7 @@ Backend Main `f0b21072a33db21baa50d35cdd034a1c9d20dd04` / frontend contract cand
 前端 44efd7c6 原 reader.ts 排除未关闭主案，首答组件又依赖可答题面。四项原路径已有 FE-014 归属，reader.ts 由本组独占，其他路径沿共管范围。未改 FE-015 资料申请。原 FE-004 T014 独有的 model-purpose.ts 提供同一套发现、精读与撤回，交付时须已具备该能力或按原跨组流程一同核验。
 
 后端 #478 正式来源 988dedbdc2e3e9ab68462a2d49bbfb313edf7d0c 与 FE-004 T014 同源。001 的 a2001-model-purpose-discovery.openapi.yaml 和 tests/integration/a2001-model-purpose.test.ts 覆盖已答重登、无旧 ID、多访次、本人精读与撤回。发现时间保留六位，精读时间为毫秒。保留真实授权和设备验收条件。
+
+## T110 与 T109 的开放边界
+
+前端 #132 记录的是合成演练。Docs/V1产品需求.md 第 5710–5725 行和 Docs/V1技术设计.md 第 1375–1383 行要求服务端核准年龄来源，当前导入的 D5 文档仅列监护和补评。Owner 已批准用途增补，仍待上位文档正式合入、同步及实际启用获准。后端负责人交接 656f05d7 的本人模型许可依赖只在集成测试装配。尚无真实授权或部署证据。按 AGENTS.md 上游变更规则暂停正常挂载，保留原隔离能力。FE-004 T015 与 FE-014 T110 同批验收，各自只改原宿主及对应测试，原签字不作上线许可。

@@ -59,3 +59,7 @@ FR-01→T009/AC-02/03；FR-02→T010/AC-02/03；FR-03→T011/AC-03；FR-04→T01
 沿 FE-004 G4 原四件与 FE-015 共管，仅新增 model-purpose.ts 的 FE-004 精确归属，保留 G6 专业测评缺口。[后端 #478 正式版本](https://github.com/pyxm1618/xiaoshuyin/commit/988dedbdc2e3e9ab68462a2d49bbfb313edf7d0c) 的生成 JSON、类型 Git blob 为 bf5d96aca7dc0717695ae9aaaf7f1b06d6319839、076c3d364667721ecc2740528d0ebf00ed1bdc69。与隔离预核 63a52ad2 的本人用途三项操作一致。沿 FE-001 同步的查询分支和响应校验，G4 增列 POST /api/v1/consents。FE-014 T109 仅沿本人发现、精读和撤回，不开放历史授予。实际告知、处理方与去向、适用政策及主体权限仍需服务按正式依据提供，合成验证不代表正式模型调用或外发资格。
 
 已有首答后当前题位不能恢复历史决定，须沿本人发现取得准确引用。合同 a2001-model-purpose.openapi.yaml 定义 record 为 Receipt 或 null，非空字段为 record.decisionId。revoked、effective、canRevoke 是视图顶层字段。撤回后按原授予 ID 精读核对三个标志，不推断精读原记录的决定改为 REVOKED，也不要求撤回回执 ID 与原 ID 相同或不同。
+
+## T015 与 T014 的开放边界
+
+前端 #132 记录的是合成演练。Docs/V1产品需求.md 第 5710–5725 行和 Docs/V1技术设计.md 第 1375–1383 行要求服务端核准年龄来源，当前导入的 D5 文档仅列监护和补评。Owner 已批准用途增补，仍待上位文档正式合入、同步及实际启用获准。后端负责人交接 656f05d7 的本人模型许可依赖只在集成测试装配。尚无真实授权或部署证据。按 AGENTS.md 上游变更规则暂停正常挂载，保留原隔离能力。FE-004 T015 与 FE-014 T110 同批验收，各自只改原宿主及对应测试，原签字不作上线许可。
