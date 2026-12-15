@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { expect, it, vi } from 'vitest';
 import { account, caseId, date, family, overview, person, testReadContext } from '../family-entry/fixtures.mjs';
 import { createTransport } from '../../apps/miniprogram/transport/index';
@@ -254,4 +255,87 @@ it('keeps the original time zone label and clears the clock when no visit is rea
   expect(panel.stamp).toEqual({ date: '2026-01-15', clock: '18:30' });
   show({ kind: 'hidden' });
   expect(panel.stamp).toBeNull();
+});
+
+it('retries a failed initial case-only return read via the wired button and separates scheduled and cancelled guidance', async ({ onTestFinished }) => {
+  const template = readFileSync(new URL('../../apps/miniprogram/pages/plan-followups/index.wxml', import.meta.url), 'utf8');
+  const retryMatch = template.match(/<button\b[^>]*wx:if="\{\{caseOnly && view\.kind === 'failed'\}\}"[^>]*bindtap="(\w+)"[^>]*>/);
+  expect(retryMatch?.[1]).toBe('openFollowups');
+  const retryMethod = retryMatch[1];
+  expect(template).toMatch(/<view wx:elif="\{\{view\.kind === 'failed'\}\}"[^>]*>回访记录读取失败，请重试。<\/view>\s*<view wx:elif="\{\{view\.kind === 'empty'\}\}"/);
+  expect(template).toContain('wx:if="{{!caseOnly && (view.kind === \'records\' || view.kind === \'empty\' || view.kind === \'failed\')}}"');
+  expect(template).toContain('wx:if="{{view.reviewCheckFailed && !exportView}}" bindtap="openFollowups"');
+
+  const scheduledCopy = template.match(/<block wx:if="\{\{view\.status === 'SCHEDULED'\}\}">([\s\S]*?)<\/block>/)?.[1];
+  const cancelledCopy = template.match(/<view wx:elif="\{\{view\.status === 'CANCELLED'\}\}"[^>]*>([\s\S]*?)<\/view>/)?.[1];
+  expect(scheduledCopy).toMatch(/自行返回/);
+  expect(scheduledCopy).toMatch(/无法确认.*提醒/);
+  expect(scheduledCopy).toMatch(/进展/);
+  expect(cancelledCopy).toMatch(/已取消/);
+  expect(cancelledCopy).toMatch(/原.*时间/);
+  expect(cancelledCopy).toMatch(/进展/);
+  expect(cancelledCopy).not.toMatch(/按原时间|届时|到期|提醒/);
+
+  vi.resetModules();
+  onTestFinished(() => {
+    vi.unstubAllGlobals();
+    vi.resetModules();
+  });
+  let definition;
+  vi.stubGlobal('Component', options => { definition = options; });
+  await import('../../apps/miniprogram/pages/plan-followups/index');
+
+  let attempt = 0;
+  const { transport, calls } = server({
+    [followupsPath + '?view=CURRENT_CONFIRMED_RETURN']: () => (++attempt === 2 ? [200, projected] : null),
+    [followupsPath + '?view=CURRENT_CONFIRMED_RETURN_REVIEW_ENTRY']: [200,
+      { ...projected, view: 'CURRENT_CONFIRMED_RETURN_REVIEW_ENTRY', planVersionId: planId },
+      { ETag: `"case-v${locator.version}"` }],
+  });
+  const component = {
+    ...definition.methods,
+    data: { ...definition.data },
+    triggerEvent: vi.fn(),
+    setData(update) {
+      this.data = { ...this.data, ...update };
+      if ('view' in update) definition.observers.view.call(this, update.view);
+    },
+  };
+
+  component.configure(transport, testReadContext, locator);
+  expect(component.data).toMatchObject({ caseOnly: true, view: { kind: 'ready' } });
+
+  await component[retryMethod]();
+  expect(component.data).toMatchObject({
+    caseOnly: true, view: { kind: 'failed' }, visitStamp: null, mayReturnToReview: false, mayExport: false,
+  });
+  expect(component.data.view).toEqual({ kind: 'failed' });
+  expect(calls).toEqual([['GET', followupsPath, '?view=CURRENT_CONFIRMED_RETURN']]);
+
+  await new Promise(resolve => setTimeout(resolve, 0));
+  expect(calls).toHaveLength(1);
+
+  await component[retryMethod]();
+  expect(component.data).toMatchObject({
+    caseOnly: true,
+    view: { kind: 'current-return', status: 'SCHEDULED', timezone: projected.timezone,
+      time: expect.stringMatching(/2026.*01.*16.*00:00/), utcFallback: false },
+    visitStamp: { date: expect.stringMatching(/2026.*01.*16/), clock: '00:00' },
+    mayReturnToReview: true,
+    mayExport: true,
+  });
+
+  const retryFail = component[retryMethod]();
+  expect(component.data).toMatchObject({ view: { kind: 'loading' }, visitStamp: null, mayReturnToReview: false, mayExport: false });
+  await component[retryMethod]();
+  await retryFail;
+  expect(component.data).toMatchObject({ view: { kind: 'failed' }, visitStamp: null, mayReturnToReview: false, mayExport: false });
+  expect(component.data.view).toEqual({ kind: 'failed' });
+  component.openScheduledReview();
+  expect(component.triggerEvent).not.toHaveBeenCalled();
+
+  await new Promise(resolve => setTimeout(resolve, 0));
+  expect(calls.filter(([, path, query]) => path === followupsPath && query === '?view=CURRENT_CONFIRMED_RETURN')).toHaveLength(3);
+  expect(calls.every(([method]) => method === 'GET')).toBe(true);
+  component.clear();
 });
