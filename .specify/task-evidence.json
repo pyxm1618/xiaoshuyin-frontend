@@ -1,32 +1,16 @@
 {
   "repository": "pyxm1618/xiaoshuyin-frontend",
-  "kind": "multi-slice",
-  "slices": {
-    "004-fe-assessment-triage": {
-      "tasks": {
-        "T015": {
-          "taskDigest": "8b33b1dd994719a3b3db0eb4d75231f4f5c5011c30055407dc62eb29d451e0ee",
-          "files": [
-            "apps/miniprogram/pages/a2001-first-answer/index.ts",
-            "apps/miniprogram/pages/a2001-first-answer/index.wxml",
-            "tests/a2001-first-answer/answer.test.mjs"
-          ]
-        }
-      }
-    },
-    "014-fe-case-continuity-history": {
-      "tasks": {
-        "T110": {
-          "taskDigest": "7e1145c9d202fb7bb92884d9b1b194005b65e150fbc79aa18843cfb6854d5a4b",
-          "files": [
-            "apps/miniprogram/pages/case-history/index.ts",
-            "apps/miniprogram/pages/case-history/index.wxml",
-            "tests/case-history/history.test.mjs"
-          ]
-        }
-      }
+  "feature": "013-fe-digital-use-independent-review",
+  "base": "dbd66dabccb2779297d15f03d0c858c087595d36",
+  "binding": "589dbca0bb16ac1179c4e084d3528f889312fa4aa7107f852f3b24da87b528fa",
+  "tasks": {
+    "T110": {
+      "taskDigest": "39738620be3279e0f4be7d35037a2ffdda892692436e021fa61f37b10ac282c8",
+      "files": [
+        "apps/miniprogram/pages/action-feedback/maintenance.ts",
+        "apps/miniprogram/pages/family-entry/index.wxml",
+        "tests/action-feedback/plan-review.test.mjs"
+      ]
     }
-  },
-  "base": "42143f759421645435735d123b1d0f63440847e5",
-  "binding": "26a3770926b456e666e5d656d7533c828b5c7bd6f18b754e6fc85d7a6721ec51"
+  }
 }

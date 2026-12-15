@@ -47,6 +47,7 @@
 
         <view wx:if="{{maintenance}}" class="focus-note">
           <view wx:if="{{maintenance.kind === 'loading'}}">正在查看这次回顾…</view>
+          <view wx:elif="{{maintenance.kind === 'completed'}}">{{maintenance.completedAt}} 已完成回顾。</view>
           <view wx:elif="{{maintenance.kind === 'expired'}}">{{maintenance.completedAt}} 已完成回顾。相关观察已过有效期。</view>
           <block wx:elif="{{maintenance.kind === 'current'}}">
             <view class="x-title">这次回顾后</view>

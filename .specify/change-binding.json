@@ -1,22 +1,10 @@
 {
   "repository": "pyxm1618/xiaoshuyin-frontend",
-  "kind": "multi-slice",
-  "slices": {
-    "004-fe-assessment-triage": {
-      "kind": "implementation",
-      "files": {
-        "apps/miniprogram/pages/a2001-first-answer/index.ts": "56073cc89ebd2766fe188a4aa54a708ebd3333e36b639e97cc8b8e23354304cc",
-        "apps/miniprogram/pages/a2001-first-answer/index.wxml": "0ae324695a6a79568c34bedcf2bedc297dc859c4d5f034a87f3f486869c3832a",
-        "tests/a2001-first-answer/answer.test.mjs": "ca3e9cf0b57f4e0780616798513083d7ece357c66f9fa31329feff7ae97c42fc"
-      }
-    },
-    "014-fe-case-continuity-history": {
-      "kind": "implementation",
-      "files": {
-        "apps/miniprogram/pages/case-history/index.ts": "0fa7aebba6c1b99a02de8f283dcdaf9b73043fdd26f39ae73b3d6ffbd98e7259",
-        "apps/miniprogram/pages/case-history/index.wxml": "13995850ef11172ac7cbc77bda4d33479b8948dfdeedb50302e95a1ba07f2cf7",
-        "tests/case-history/history.test.mjs": "5b72c469207fcd2989377339091e32c1abc1c176d07f3f39a62ec0a3b90f9847"
-      }
-    }
+  "feature": "013-fe-digital-use-independent-review",
+  "kind": "implementation",
+  "files": {
+    "apps/miniprogram/pages/action-feedback/maintenance.ts": "c3194a8de144cce50b598f95d60c8c31a7d12c72e60b9132ccad39da5cb9a798",
+    "apps/miniprogram/pages/family-entry/index.wxml": "4c1f7a2f3c85c21a567e63420ff25fbc5c56d0dd2ac00e658ecd9d2eb19fec16",
+    "tests/action-feedback/plan-review.test.mjs": "687073ee44a791f616f543e52d9755c25ba185f7962c8117ecffcfcbe9d16e77"
   }
 }
