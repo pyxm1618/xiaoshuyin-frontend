@@ -1,9 +1,10 @@
 {
   "repository": "pyxm1618/xiaoshuyin-frontend",
-  "feature": "014-fe-case-continuity-history",
+  "feature": "004-fe-assessment-triage",
   "kind": "implementation",
   "files": {
-    "apps/miniprogram/pages/plan-followups/index.wxml": "c320cd6fd9c4e1d0a45c24bd313f773e1e3490f0e49f5ab56f1f1c63e6d4dba8",
-    "tests/plan-followups/reader.test.mjs": "c3873311110a747d662033d9d72a6d4ab7d53cd1430975f8363a987423165733"
+    "apps/miniprogram/pages/family-entry/index.ts": "c11c29615f50fff2a6081b8479dc6eef98c30fe862801b4d064b20835fc74965",
+    "apps/miniprogram/pages/family-entry/index.wxml": "10bec15f0c8a9b13c594ef2c8a6d5d975b34514b1d80b36e96196c7569a3a429",
+    "tests/family-entry/current-assessment-choices.test.mjs": "bc133a3dd2c77dc1fbd23d8eac4e420871feb9160c4160044cb8c14ccdec18f0"
   }
 }

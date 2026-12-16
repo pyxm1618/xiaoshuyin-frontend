@@ -40,7 +40,7 @@ import type { PriorAssessmentContext } from '../prior-assessment-start/screen';
 import { createEntryScreen } from './entry-screen';
 import type { EntryView, ParentSection } from './entry-screen';
 import { createJourney } from './journey';
-import type { AuthorisedReadContext, CaseLocator, PresentedUnderstanding } from './journey';
+import type { AuthorisedReadContext, CaseLocator, CurrentProblem, PresentedUnderstanding } from './journey';
 
 interface OwnSectionComponent {
   configure(transport: Transport, context: AuthorisedReadContext): void;
@@ -203,11 +203,18 @@ type FamilyDisplay = EntryView & {
   canCloseCase?: true;
 };
 
+function matchesIntake(current: CurrentProblem, original: CaseLocator): boolean {
+  return current.kind === 'current' && current.status === 'OPEN' && current.phase === 'INTAKE'
+    && current.caseId === original.caseId && current.version === original.version;
+}
+
 Page({
   data: {
     chapter: '' as Chapter | '',
     chapters,
     mineTitles,
+    intakeChanged: false,
+    returnToIntake: '' as '' | 'ready' | 'checking' | 'busy',
     allianceTitle: '',
     inAllianceTarget: false,
     minePanel: '' as MinePanel | '',
@@ -252,6 +259,9 @@ Page({
   protectionReader: undefined as ReturnType<typeof protectionSession> | undefined,
   protectionLocator: undefined as CaseLocator | undefined,
   homeRead: undefined as RequestOwner | undefined,
+  lastIntake: undefined as CaseLocator | undefined,
+  openingIntake: undefined as CaseLocator | undefined,
+  focusedStory: false,
   lastConfirmedCase: undefined as string | undefined,
   homePlan: undefined as PlanResume | undefined,
   pendingPlan: undefined as PlanResume | undefined,
@@ -300,6 +310,11 @@ Page({
     const scrollToTop = () => {
       if (typeof wx !== 'undefined') wx.pageScrollTo?.({ scrollTop: 0, duration: 0 });
     };
+    if (value === '' && this.focusedStory) {
+      void this.screen?.select('progress');
+      scrollToTop();
+      return;
+    }
     const target = value === '' && this.data.chapter === 'goal'
       ? this.connectedComponent<UnderstandingGoalComponent>('#understanding-goal')?.takeConfirmedReturn()
       : undefined;
@@ -576,14 +591,42 @@ Page({
     this.setData({ closureNotice: '' });
     this.screen?.clear();
     const journey = transport && createJourney(transport);
-    this.screen = createEntryScreen(journey, (entry, locator, prompt, presented) => {
+    this.screen = createEntryScreen(journey && {
+      ...journey,
+      readAuthorisedReturn: async (viewer, selected, signal) => {
+        const detail = await journey.readAuthorisedReturn(viewer, selected, signal);
+        if (selected !== this.openingIntake || detail.kind !== 'return-detail') return detail;
+        if (detail.record.status !== 'OPEN' || detail.record.phase !== 'INTAKE') return { kind: 'unknown' };
+        // A positive statement grant already included a final manager check. A missing
+        // grant is ambiguous: a recorded statement does not bar choosing a child.
+        if (!detail.initialStatementAllowed) {
+          const current = await journey.readAuthorisedCurrent(viewer, signal, true);
+          if (current.kind === 'session-unavailable') return current;
+          if (!matchesIntake(current, selected)) return { kind: 'unknown' };
+        }
+        return detail;
+      },
+    }, (entry, locator, prompt, presented) => {
       const sequence = ++this.viewSequence;
+      const opening = this.openingIntake;
+      // Only the loading view of this particular open may carry the shortcut forward.
+      if (entry.kind !== 'loading' || this.data.entry.kind !== 'mine') this.openingIntake = undefined;
+      const story = !!opening && entry.kind === 'detail' && entry.canCheckPriorAssessment
+        && locator?.caseId === opening.caseId && locator.version === opening.version;
+      this.focusedStory = story;
+      if (opening && entry.kind !== 'loading' && !story) this.clearInitialAssessment();
       this.clearMyFollowups();
       if (entry.kind === 'unavailable' || entry.kind === 'safety' || entry.kind === 'no-current'
         || (locator && this.lastConfirmedCase && locator.caseId !== this.lastConfirmedCase)) {
         this.clearFreshConcern();
       }
-      if (locator && entry.kind !== 'safety') this.lastConfirmedCase = locator.caseId;
+      if (locator && this.initialAssessmentChild && this.lastIntake?.version !== locator.version) this.clearInitialAssessment();
+      if (locator && entry.kind !== 'safety') {
+        this.lastConfirmedCase = locator.caseId;
+        this.lastIntake = (entry.kind === 'detail' && entry.canCheckPriorAssessment)
+          || (entry.kind === 'current' && entry.statusLabel === '处理中' && entry.phaseLabel === '初步了解')
+          ? locator : undefined;
+      }
       if (entry.kind === 'unavailable' || entry.kind === 'safety' || entry.kind === 'no-current'
         || (locator && this.initialAssessmentChild && locator.caseId !== this.initialAssessmentChild.caseId)) {
         this.clearInitialAssessment();
@@ -596,7 +639,7 @@ Page({
       this.homeRead?.cancel();
       this.homePlan = undefined;
       this.closureLocator = undefined;
-      const canCloseCase = entry.kind === 'detail' && !entry.focusUnderstanding && entry.statusLabel === '处理中'
+      const canCloseCase = !story && entry.kind === 'detail' && !entry.focusUnderstanding && entry.statusLabel === '处理中'
         && !!context && !context.readOnly;
       // Cancel any confirmation before another result can replace the selected Case.
       if (!canCloseCase) this.connectedComponent<CaseClosureComponent>('#case-closure')?.clear();
@@ -634,7 +677,7 @@ Page({
       const canReadProtection = !!context && !context.readOnly && !!locator && this.visibleSection === 'home'
         && entry.kind === 'current' && entry.statusLabel === '处理中' && entry.phaseLabel === '回顾';
       if (canReadProtection) this.protectionLocator = locator;
-      this.setData({ canReadProtection, maintenance: null, chapter: '', minePanel: '', allianceTitle: '', inAllianceTarget: false, contractVisible: false, reviewVisible: false, entry: {
+      this.setData({ canReadProtection, maintenance: null, intakeChanged: false, chapter: story ? 'story' : '', minePanel: '', allianceTitle: '', inAllianceTarget: false, contractVisible: false, reviewVisible: false, entry: {
         ...view,
         ...(canCloseCase ? { canCloseCase: true } : {}),
         ...(this.visibleSection ? { section: this.visibleSection } : {}),
@@ -685,6 +728,24 @@ Page({
           }
           return;
         }
+        if (entry.kind === 'detail' && !entry.focusUnderstanding) {
+          if (entry.canCheckPriorAssessment) {
+            this.connectedComponent<InitialAssessmentComponent>('#initial-assessment-start')?.configure(
+              transport, context, locator, this.initialAssessmentChild,
+            );
+            this.connectedComponent<PriorAssessmentComponent>('#prior-assessment-start')?.configure(transport, context, locator);
+          }
+          this.connectedComponent<StatementComponent>('#initial-statement')?.configure(transport, context, locator, async (currentContext, currentCase, signal) => {
+            if (sequence !== this.viewSequence || currentContext !== context
+              || currentCase.caseId !== locator.caseId || currentCase.version !== locator.version) return false;
+            const summary = await journey.readAuthorisedReturn(currentContext, currentCase, signal);
+            return sequence === this.viewSequence && summary.kind === 'return-detail' && summary.initialStatementAllowed;
+          });
+          if (story) {
+            this.scrollToStart();
+            return;
+          }
+        }
         const understanding = this.connectedComponent<UnderstandingGoalComponent>('#understanding-goal');
         if (entry.kind === 'detail') understanding?.configure(transport, context, locator);
         if (entry.kind === 'detail' && entry.focusUnderstanding) {
@@ -720,18 +781,6 @@ Page({
         this.setData({
           contractVisible: contract?.data?.view?.kind === 'ready',
           reviewVisible: review?.data?.view?.kind === 'ready',
-        });
-        if (entry.kind === 'detail' && entry.canCheckPriorAssessment) {
-          this.connectedComponent<InitialAssessmentComponent>('#initial-assessment-start')?.configure(
-            transport, context, locator, this.initialAssessmentChild,
-          );
-          this.connectedComponent<PriorAssessmentComponent>('#prior-assessment-start')?.configure(transport, context, locator);
-        }
-        this.connectedComponent<StatementComponent>('#initial-statement')?.configure(transport, context, locator, async (currentContext, currentCase, signal) => {
-          if (sequence !== this.viewSequence || currentContext !== context
-            || currentCase.caseId !== locator.caseId || currentCase.version !== locator.version) return false;
-          const summary = await journey.readAuthorisedReturn(currentContext, currentCase, signal);
-          return sequence === this.viewSequence && summary.kind === 'return-detail' && summary.initialStatementAllowed;
         });
       });
     }, context, (section, visible) => {
@@ -1052,16 +1101,15 @@ Page({
     const target = { familyId: member.familyId, personId: member.personId, ageBand: member.ageBand };
     this.newChildReceipt = target;
     this.initialAssessmentChild = undefined;
-    this.childIntakeRead?.cancel();
     const owner = createRequestOwner();
-    const previousCase = this.lastConfirmedCase;
+    const original = this.lastIntake;
     this.childIntakeRead = owner;
-    void createJourney(transport).readAuthorisedCurrent(context, owner.signal).then(current => {
+    void createJourney(transport).readAuthorisedCurrent(context, owner.signal, true).then(current => {
       if (!owner.active || this.connectedContext !== context || this.childIntakeRead !== owner
-        || current.kind !== 'current' || current.status !== 'OPEN' || current.phase !== 'INTAKE'
-        || previousCase && current.caseId !== previousCase
-        || this.lastConfirmedCase && current.caseId !== this.lastConfirmedCase) return;
-      const child = { caseId: current.caseId, targetPersonId: target.personId };
+        || this.newChildReceipt !== target || !original || original !== this.lastIntake
+        || !matchesIntake(current, original)) return;
+      this.setData({ returnToIntake: 'ready' });
+      const child = { caseId: original.caseId, targetPersonId: target.personId };
       this.initialAssessmentChild = child;
       this.connectedComponent<InitialAssessmentComponent>('#initial-assessment-start')?.rememberNewChild(child);
     });
@@ -1078,7 +1126,58 @@ Page({
     });
   },
 
+  canLeaveChildProfile(): boolean {
+    const profile = this.connectedComponent<OwnSectionComponent & {
+      data: { stage: string; nameStage: string; draftName: string };
+    }>('#child-profile')?.data;
+    const invite = this.connectedComponent<ParentInviteComponent & { data: { stage: string } }>('#parent-invite')?.data;
+    const pairing = this.connectedComponent<BindingConfirmationComponent & { data: { stage: string } }>('#binding-confirmation')?.data;
+    return profile?.stage === 'created' && profile.draftName === ''
+      && ['closed', 'recorded', 'unavailable'].includes(profile.nameStage)
+      && !['submitting', 'unconfirmed', 'retry'].includes(invite?.stage ?? '')
+      && !['review', 'submitting', 'unconfirmed', 'retry'].includes(pairing?.stage ?? '');
+  },
+
+  async returnToProblem(): Promise<void> {
+    const context = this.connectedContext;
+    const transport = this.connectedTransport;
+    const original = this.lastIntake;
+    const target = this.newChildReceipt;
+    if (!context?.familyId || context.readOnly || !transport || !original || !target
+      || this.data.entry.kind !== 'mine' || this.data.minePanel !== 'child'
+      || !['ready', 'busy'].includes(this.data.returnToIntake)) return;
+    if (!this.canLeaveChildProfile()) {
+      this.setData({ returnToIntake: 'busy' });
+      return;
+    }
+    this.childIntakeRead?.cancel();
+    const owner = createRequestOwner();
+    this.childIntakeRead = owner;
+    this.setData({ returnToIntake: 'checking' });
+    const current = await createJourney(transport).readAuthorisedCurrent(context, owner.signal, true);
+    if (!owner.active || this.connectedContext !== context || this.newChildReceipt !== target
+      || original !== this.lastIntake || this.data.minePanel !== 'child') return;
+    if (!this.canLeaveChildProfile()) {
+      this.setData({ returnToIntake: 'busy' });
+      return;
+    }
+    if (!matchesIntake(current, original)) {
+      this.clearInitialAssessment();
+      this.clearFreshConcern();
+      this.closeMinePanel();
+      if (current.kind === 'session-unavailable' || (current.kind === 'current' && current.status === 'SAFETY_HOLD')) {
+        void this.screen?.select('home');
+      } else {
+        this.setData({ intakeChanged: true });
+      }
+      return;
+    }
+    this.openingIntake = original;
+    await this.screen?.open(original);
+  },
+
   clearFreshConcern(): void {
+    this.lastIntake = undefined;
     const context = this.connectedContext;
     if (context?.familyId) forgetFreshInitialStatement(context);
     this.lastConfirmedCase = undefined;
@@ -1092,12 +1191,15 @@ Page({
   },
 
   clearNewChildTarget(): void {
+    this.childIntakeRead?.cancel();
+    if (this.data.returnToIntake) this.setData({ returnToIntake: '' });
     this.newChildReceipt = undefined;
     this.connectedComponent<ParentInviteComponent>('#parent-invite')?.clear();
     this.connectedComponent<BindingConfirmationComponent>('#binding-confirmation')?.clear();
   },
 
   childProfileCleared(): void {
+    if (this.newChildReceipt) this.clearInitialAssessment();
     this.clearNewChildTarget();
     if (this.data.entry.canInviteNewChild || this.data.entry.canConfirmNewChildBinding) {
       const { canInviteNewChild, canConfirmNewChildBinding, ...entry } = this.data.entry;

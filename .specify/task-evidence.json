@@ -1,14 +1,15 @@
 {
   "repository": "pyxm1618/xiaoshuyin-frontend",
-  "feature": "014-fe-case-continuity-history",
-  "base": "bf10b19b1dd4bf7c8a0e134e22833131e0aefdd4",
-  "binding": "9bbb1e255ab79cdbd452e34ad846da004561bfff942892ec9e0917a35646a3b2",
+  "feature": "004-fe-assessment-triage",
+  "base": "02132cdc3e81e3fa49b1b172720e740c709b1df4",
+  "binding": "577431b49a4fecaf7604da79c78af90fe5c4c960ad9848fe38f7890478ba1de0",
   "tasks": {
-    "T111": {
-      "taskDigest": "88ed05763b23542a3935495a1caf3e1bd03816429d6358887e8a3e98527fcedc",
+    "T016": {
+      "taskDigest": "275049993d60db659b10e1e9936d2eff1a8629deffe769d807a6c5f0f755bcdc",
       "files": [
-        "apps/miniprogram/pages/plan-followups/index.wxml",
-        "tests/plan-followups/reader.test.mjs"
+        "apps/miniprogram/pages/family-entry/index.ts",
+        "apps/miniprogram/pages/family-entry/index.wxml",
+        "tests/family-entry/current-assessment-choices.test.mjs"
       ]
     }
   }

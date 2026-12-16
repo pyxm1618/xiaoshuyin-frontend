@@ -15,7 +15,7 @@ const currentInclude = 'CURRENT_ASSESSMENT_TARGET_CHOICES';
 
 afterEach(() => { vi.unstubAllGlobals(); vi.resetModules(); });
 
-async function mount({ unnamed = false, switched = false, mismatchRead = false, fresh = false, uncertainFirstStart = false } = {}) {
+async function mount({ rejectName = false, noOriginal = false, selectedId = childId, unnamed = false, switched = false, mismatchRead = false, fresh = false, uncertainFirstStart = false } = {}) {
   const calls = [];
   let version = switched ? 2 : 3;
   let statement = fresh ? undefined : sourceId;
@@ -24,13 +24,16 @@ async function mount({ unnamed = false, switched = false, mismatchRead = false, 
   let started = false;
   let startCount = 0;
   let manager = true;
+  let revokeOnSummary = false;
+  let viewer = person;
+  let primary = !noOriginal;
   let choiceOverride;
   let issued = 0;
   let writeKey = 0;
   const closed = { ...overview, id: otherId, status: 'CLOSED', phase: 'CLOSED', primary: false };
-  const current = () => ({ ...overview, id: active, version, primary: true, status: 'OPEN', phase: started ? 'ASSESSMENT' : 'INTAKE' });
+  const current = () => ({ ...overview, id: active, version, primary, status: 'OPEN', phase: started ? 'ASSESSMENT' : 'INTAKE' });
   const authenticated = () => ({ account: { id: account, status: 'ACTIVE', createdAt: date },
-    person: { id: person, createdAt: date, profile: { ageBand: 'ADULT', minorMode: false, verifiedSource: 'SELF_STATEMENT' } } });
+    person: { id: viewer, createdAt: date, profile: { ageBand: 'ADULT', minorMode: false, verifiedSource: 'SELF_STATEMENT' } } });
   const transport = createTransport({ baseUrl: 'https://fixture.invalid', platform: {
     request(options) {
       const url = new URL(options.url);
@@ -47,6 +50,7 @@ async function mount({ unnamed = false, switched = false, mismatchRead = false, 
       if (path === '/api/v1/families/current') reply = [200, { id: family, createdAt: date, isManager: manager }];
       if (path === '/api/v1/cases') reply = [200, { items: switched ? [closed, current()] : [current()] }];
       if (path === '/api/v1/cases/' + active) reply = [200, current()];
+      if (path.endsWith('/return-summary') && revokeOnSummary) manager = false;
       if (path.endsWith('/return-summary') && !include) reply = [200, { ...returnSummary(current()),
         ...(statement ? {} : { actions: { state: 'VERIFIED', items: [{
           actionCode: 'CASE_WRITE_INITIAL_PROBLEM_STATEMENT', decision: 'ALLOWED',
@@ -73,7 +77,9 @@ async function mount({ unnamed = false, switched = false, mismatchRead = false, 
             state: 'AVAILABLE', items: [{ displayName: subjectName, targetPersonId: childId }], hasUnidentifiedChoices: false,
           } })];
       }
-      if (path === memberRoute && options.method === 'PATCH') {
+      if (path === memberRoute && options.method === 'PATCH' && rejectName) {
+        reply = [422, { code: 'VALIDATION_ERROR', message: 'synthetic rejected name' }];
+      } else if (path === memberRoute && options.method === 'PATCH') {
         subjectName = body.values[0].value;
         reply = [200, { personId: childId, familyId: family, accountBound: false,
           profile: { ageBand: 'MINOR_14_17', minorMode: true, verifiedSource: 'GUARDIAN_OBSERVATION' },
@@ -82,17 +88,17 @@ async function mount({ unnamed = false, switched = false, mismatchRead = false, 
       }
       if (path === assessmentRoute) {
         expect(body).toEqual({ mode: 'INITIAL_PROBLEM_STATEMENT', initialStatementId: statement,
-          expectedCaseVersion: version, targetPersonId: childId });
+          expectedCaseVersion: version, targetPersonId: selectedId });
         startCount++;
         if (uncertainFirstStart && startCount === 1) reply = [500, { code: 'INTERNAL_ERROR', message: 'synthetic unknown outcome' }];
         else {
           started = true;
           version++;
-          reply = [200, { ...assessmentScene, targetPersonId: childId, caseVersion: version }];
+          reply = [200, { ...assessmentScene, targetPersonId: selectedId, caseVersion: version }];
         }
       }
-      if (path.endsWith('/scene')) reply = [200, { ...assessmentScene, targetPersonId: childId, caseVersion: version }];
-      if (path.endsWith('/scene/nodes/A1001')) reply = [200, { ...assessmentNode, targetPersonId: mismatchRead ? otherId : childId, caseVersion: version }];
+      if (path.endsWith('/scene')) reply = [200, { ...assessmentScene, targetPersonId: selectedId, caseVersion: version }];
+      if (path.endsWith('/scene/nodes/A1001')) reply = [200, { ...assessmentNode, targetPersonId: mismatchRead ? otherId : selectedId, caseVersion: version }];
       queueMicrotask(() => reply
         ? options.success({ statusCode: reply[0], ...(reply[1] ? { data: JSON.stringify(reply[1]), header: { 'content-type': 'application/json' } } : {}) })
         : options.fail({ errMsg: 'unexpected fixture route: ' + path }));
@@ -116,22 +122,37 @@ async function mount({ unnamed = false, switched = false, mismatchRead = false, 
   const setData = function (fields, done) { this.data = { ...this.data, ...fields }; done?.(); };
   const child = { ...assessment.methods, data: assessment.data, setData, triggerEvent(name) { if (name === 'checkprogress') page.refreshEntry(); } };
   const statementPanel = { ...statementComponent.methods, data: statementComponent.data, setData, triggerEvent() {} };
-  const profilePanel = { ...profile.methods, data: profile.data, setData, triggerEvent(name, detail) {
+  const profilePanel = { ...profile.methods, data: profile.data, setData(fields, done) {
+    setData.call(this, fields, done);
+    if ('stage' in fields) profile.observers.stage.call(this, fields.stage);
+  }, triggerEvent(name, detail) {
+    if (name === 'panelstate') page.minePanelChanged({ currentTarget: { dataset: { panel: 'child' } }, detail });
     if (name === 'childprofilecreated') page.childProfileCreated({ detail });
     if (name === 'childprofilecleared') page.childProfileCleared();
   } };
+  const plan = { configure: vi.fn(), clear: vi.fn() };
+  const invite = { configure: vi.fn(), clear: vi.fn(), data: { stage: 'ready' } };
+  const pairing = { configure: vi.fn(), clear: vi.fn(), data: { stage: 'closed' } };
   const page = { ...pageMethods, data: pageMethods.data, setData,
     selectComponent: id => ({ '#initial-assessment-start': child, '#initial-statement': statementPanel,
-      '#child-profile': profilePanel })[id] };
+      '#caregiver-plan': plan, '#parent-invite': invite, '#binding-confirmation': pairing, '#child-profile': profilePanel })[id] };
   const ready = async () => {
     page.offerApprovedWechatEntry(transport, { ordinaryWechatLogin: 'APPROVED_ACCOUNT_CREATION_OR_REUSE' });
     await page.beginWechatSignIn();
+    if (noOriginal) {
+      await vi.waitFor(() => expect(page.data.entry.kind).toBe('no-current'));
+      primary = true;
+      return;
+    }
     await vi.waitFor(() => expect(page.data.entry.kind).toBe('current'));
     const homeMethod = markup('family-entry').match(/bindtap="(\w+)">\{\{entry.homeActionLabel/)[1];
     page[homeMethod]();
     await vi.waitFor(() => expect(child.data.stage).toBe('ready'));
   };
-  return { child, page, ready, calls, statementPanel, profilePanel, editStatement(next) { statement = next; },
+  return { child, page, ready, calls, statementPanel, profilePanel, plan, invite, pairing,
+    switchViewer() { viewer = otherId; }, revokeDuringDetail() { revokeOnSummary = true; },
+    losePrimary() { primary = false; }, enterAssessment() { started = true; },
+    bumpVersion() { version++; }, editStatement(next) { statement = next; },
     switchAway() { active = otherId; }, revoke() { manager = false; }, overrideChoices(next) { choiceOverride = next; } };
 }
 
@@ -186,19 +207,182 @@ it.each([
   } finally { page.onUnload(); }
 });
 
-it('records a guardian-observed name for a just-created child and only uses the next official choice', async () => {
-  const { child, page, ready, calls, profilePanel } = await mount({ unnamed: true });
+async function submitTeenProfile(flow) {
+  const { page, profilePanel } = flow;
+  await flow.ready();
+  const mine = markup('family-entry').match(/data-section="mine" bindtap="(\w+)"/)[1];
+  page[mine]({ currentTarget: { dataset: { section: 'mine' } } });
+  await vi.waitFor(() => expect(page.data.entry.kind).toBe('mine'));
+  await profilePanel[markup('child-profile').match(/bindtap="(\w+)">建立孩子档案/)[1]]();
+  await profilePanel.chooseAge({ currentTarget: { dataset: { band: 'MINOR_14_17' } } });
+  profilePanel.confirmObservation({ detail: { value: ['observed'] } });
+  await profilePanel[markup('child-profile').match(/bindtap="(\w+)">确认建立档案/)[1]]();
+  expect(profilePanel.data.stage).toBe('created');
+}
+
+async function createTeenProfile(flow) {
+  const { page } = flow;
+  await submitTeenProfile(flow);
+  await vi.waitFor(() => expect(page.data).toMatchObject({
+    returnToIntake: 'ready', minePanel: 'child',
+    entry: { kind: 'mine', canCreateChildProfile: true, canInviteNewChild: true, canConfirmNewChildBinding: true },
+  }));
+  expect(page.initialAssessmentChild?.targetPersonId).toBe(childId);
+  flow.plan.configure.mockClear();
+  const host = markup('family-entry');
+  expect(host).toContain("minePanel === 'child' && returnToIntake");
+  const handler = host.match(/bindtap="(\w+)">回到这次问题<\/button>/)[1];
+  return () => page[handler]();
+}
+
+async function returnToStory(flow, go) {
+  const { page, child, calls, plan } = flow;
+  const before = calls.length;
+  await go();
+  await vi.waitFor(() => expect(child.data.stage).toBe('ready'));
+  expect(page.data).toMatchObject({ chapter: 'story', minePanel: '',
+    entry: { kind: 'detail', section: 'progress', canCheckPriorAssessment: true } });
+  expect(page.data.entry.focusUnderstanding).toBeFalsy();
+  expect(markup('family-entry')).toMatch(/hidden="{{chapter !== 'story'}}">[\s\S]*?<initial-assessment-start wx:if="{{entry.canCheckPriorAssessment}}"/);
+  expect(calls.slice(before).every(call => call.method === 'GET')).toBe(true);
+  expect(calls.slice(before).map(call => call.path)).toEqual(expect.arrayContaining([
+    '/api/v1/me', '/api/v1/families/current', '/api/v1/cases', '/api/v1/cases/' + caseId, '/api/v1/cases/' + caseId + '/return-summary',
+  ]));
+  expect(plan.configure).not.toHaveBeenCalled();
+  expect(projections(calls)).toHaveLength(0);
+}
+
+it('does not infer an original issue from a primary Case first seen after sign-in', async () => {
+  const flow = await mount({ noOriginal: true });
   try {
-    await ready();
-    page.selectSection({ currentTarget: { dataset: { section: 'mine' } } });
-    await vi.waitFor(() => expect(page.data.entry.kind).toBe('mine'));
-    await profilePanel.openProfile();
-    await profilePanel.chooseAge({ currentTarget: { dataset: { band: 'MINOR_14_17' } } });
-    profilePanel.confirmObservation({ detail: { value: ['observed'] } });
-    await profilePanel.createProfile();
-    await vi.waitFor(() => expect(page.initialAssessmentChild?.targetPersonId).toBe(childId));
+    await submitTeenProfile(flow);
+    await new Promise(resolve => setImmediate(resolve));
+    expect(flow.page.data.returnToIntake).toBe('');
+    expect(flow.page.initialAssessmentChild).toBeUndefined();
+    expect(flow.page.data.entry.canInviteNewChild).toBe(true);
+    expect(starts(flow.calls)).toHaveLength(0);
+  } finally { flow.page.onUnload(); }
+});
+
+it('returns to the visible story and lets the parent choose explicitly among named children', async () => {
+  const flow = await mount({ selectedId: otherId });
+  try {
+    const go = await createTeenProfile(flow);
+    await returnToStory(flow, go);
+    flow.overrideChoices({ ...returnSummary({ ...overview, version: 3, phase: 'INTAKE', status: 'OPEN' }),
+      initialStatementId: sourceId, assessmentTargetChoices: { state: 'AVAILABLE', hasUnidentifiedChoices: false, items: [
+        { targetPersonId: childId, displayName: '刚建档的孩子' }, { targetPersonId: otherId, displayName: '另一位孩子' },
+      ] } });
+    await tap(flow.child, 'loadChoices');
+    expect(flow.child.data).toMatchObject({ stage: 'choices', names: ['刚建档的孩子', '另一位孩子'], name: '' });
+    tap(flow.child, 'chooseChild', { currentTarget: { dataset: { index: 1 } } });
+    expect(starts(flow.calls)).toHaveLength(0);
+    await tap(flow.child, 'confirmStart');
+    expect(flow.child.data.stage).toBe('started');
+  } finally { flow.page.onUnload(); }
+});
+
+it('returns from the shortcut to normal progress only on the parent’s back action', async () => {
+  const flow = await mount();
+  try {
+    await returnToStory(flow, await createTeenProfile(flow));
+    const back = markup('family-entry').match(/aria-label="返回全部进展" data-chapter="" bindtap="(\w+)"/)[1];
+    flow.page[back]({ currentTarget: { dataset: { chapter: '' } } });
+    await vi.waitFor(() => expect(flow.plan.configure).toHaveBeenCalledTimes(1));
+    expect(flow.page.data).toMatchObject({ chapter: '', entry: { kind: 'detail', section: 'progress' } });
+    expect(starts(flow.calls)).toHaveLength(0);
+  } finally { flow.page.onUnload(); }
+});
+
+it.each([
+  ['case switch', flow => flow.switchAway()],
+  ['version change', flow => flow.bumpVersion()],
+  ['loss of management', flow => flow.revoke()],
+  ['loss of management during return summary', flow => flow.revokeDuringDetail()],
+  ['person change', flow => flow.switchViewer()],
+  ['no primary', flow => flow.losePrimary()],
+  ['assessment already started', flow => flow.enterAssessment()],
+  ['hide during check', () => {}, true],
+])('drops the shortcut on %s without writing', async (_label, change, hide) => {
+  const flow = await mount();
+  try {
+    const go = await createTeenProfile(flow);
+    change(flow);
+    const before = flow.calls.length;
+    const pending = go();
+    if (hide) flow.page.onHide();
+    await pending;
+    expect(flow.page.data.chapter).toBe('');
+    expect(flow.page.data.returnToIntake).toBe('');
+    expect(flow.page.initialAssessmentChild).toBeUndefined();
+    expect(flow.calls.slice(before).every(call => call.method === 'GET')).toBe(true);
+    expect(projections(flow.calls)).toHaveLength(0);
+  } finally { flow.page.onUnload(); }
+});
+
+it('keeps the family panel and draft, unresolved writes and another profile in place', async () => {
+  const flow = await mount();
+  try {
+    const go = await createTeenProfile(flow);
+    const { page, profilePanel, invite, pairing } = flow;
+    const before = flow.calls.length;
+    profilePanel.openChildName();
+    profilePanel.editChildName({ detail: { value: '未保存的称呼' } });
+    await go();
+    expect(profilePanel.data.draftName).toBe('未保存的称呼');
+    profilePanel.closeChildName();
+    const pending = go();
+    profilePanel.openChildName();
+    profilePanel.editChildName({ detail: { value: '核实期间输入' } });
+    await pending;
+    expect(profilePanel.data.draftName).toBe('核实期间输入');
+    expect(page.data.minePanel).toBe('child');
+    profilePanel.closeChildName();
+    const afterRead = flow.calls.length;
+    expect(flow.calls.slice(before).every(call => call.method === 'GET')).toBe(true);
+    for (const [panel, stage] of [[invite, 'submitting'], [invite, 'retry'], [pairing, 'review'], [pairing, 'unconfirmed']]) {
+      const previous = panel.data.stage;
+      panel.data.stage = stage;
+      await go();
+      expect(page.data).toMatchObject({ minePanel: 'child', returnToIntake: 'busy' });
+      panel.data.stage = previous;
+    }
+    expect(flow.calls).toHaveLength(afterRead);
+    profilePanel.startAnother();
+    await go();
+    expect(page.data.returnToIntake).toBe('');
+    await vi.waitFor(() => expect(profilePanel.data.stage).toBe('choose'));
+    profilePanel.closeProfile();
+    expect(page.data.minePanel).toBe('');
     page.selectSection({ currentTarget: { dataset: { section: 'progress' } } });
-    await vi.waitFor(() => expect(child.data.stage).toBe('ready'));
+    await vi.waitFor(() => expect(flow.child.data.stage).toBe('ready'));
+    expect(page.data.chapter).toBe('');
+  } finally { flow.page.onUnload(); }
+});
+
+it('returns to the same intake after a 422 without reusing or resending the rejected name', async () => {
+  const flow = await mount({ unnamed: true, rejectName: true });
+  try {
+    const go = await createTeenProfile(flow);
+    const { profilePanel, child, calls } = flow;
+    const profile = markup('child-profile');
+    profilePanel[profile.match(/bindtap="(\w+)">\{\{observedName/)[1]]();
+    profilePanel.editChildName({ detail: { value: '未保存的称呼' } });
+    await profilePanel[profile.match(/bindtap="(\w+)"[^>]*>保存这个称呼/)[1]]();
+    expect(profilePanel.data).toMatchObject({ nameStage: 'unavailable', draftName: '', observedName: '' });
+    await returnToStory(flow, go);
+    await tap(child, 'loadChoices');
+    expect(child.data).toMatchObject({ stage: 'identification', canNameNewChild: true, names: [], newChildName: '' });
+    expect(calls.filter(call => call.path === memberRoute)).toHaveLength(1);
+    expect(starts(calls)).toHaveLength(0);
+  } finally { flow.page.onUnload(); }
+});
+
+it('records a guardian-observed name for a just-created child and only uses the next official choice', async () => {
+  const flow = await mount({ unnamed: true });
+  const { child, page, calls } = flow;
+  try {
+    await returnToStory(flow, await createTeenProfile(flow));
     await tap(child, 'loadChoices');
     expect(child.data).toMatchObject({ stage: 'identification', canNameNewChild: true, names: [] });
     tap(child, 'openNewChildName');
