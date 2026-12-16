@@ -3,6 +3,10 @@
   <view wx:if="{{notice}}" role="status" class="x-inset">{{notice}}</view>
   <view wx:if="{{view.kind === 'loading'}}" role="status" class="x-note x-tight">正在读取问题理解。</view>
   <view wx:if="{{view.kind === 'submitting'}}" role="status" class="x-note x-tight">正在提交并核对结果。</view>
+  <block wx:if="{{view.kind === 'temporary'}}">
+    <view role="status" class="x-note x-tight">暂时没能读取当前问题理解。</view>
+    <button bindtap="retryRead" class="x-secondary x-space">重新读取</button>
+  </block>
   <view wx:if="{{view.kind === 'unavailable'}}" class="x-note x-tight">当前暂无可展示的问题理解。</view>
   <block wx:if="{{view.kind === 'present' && deferred}}">
     <view class="x-strong x-tight">第 {{view.version}} 版理解仍待你核对。</view>

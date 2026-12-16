@@ -95,11 +95,12 @@ const evidenceLabels = { DIALOGUE_MESSAGE: '对话记录', ASSERTION: '陈述记
 
 async function readExact(
   transport: Transport, context: FormulationContext, locator: CaseLocator, signal: TransportSignal,
-  presented?: PresentedUnderstanding,
+  presented?: PresentedUnderstanding, requireSameVersion = false,
 ): Promise<{ snapshot: Snapshot; formulation?: Formulation; caseVersion?: number; mayReview?: boolean; inGoals?: boolean }> {
   if (signal.cancelled) return { snapshot: hidden };
   const current = await createJourney(transport).readAuthorisedCurrent(context, signal, context.readOnly !== true);
   if (current.kind !== 'current' || current.caseId !== locator.caseId || current.version < locator.version
+    || (requireSameVersion && current.version !== locator.version)
     || current.status === 'SAFETY_HOLD' || signal.cancelled) return { snapshot: hidden };
   if (presented && (current.version !== locator.version || current.status !== 'OPEN'
     || current.phase !== 'PROBLEM_FORMULATION')) return { snapshot: hidden };
@@ -168,6 +169,24 @@ function projectFormulation(context: FormulationContext, formulation: Formulatio
     ...(canDispute || canConfirm ? { basis: responseBasis } : {}),
     ...(correctableItems.length ? { correction: { ...responseBasis, items: correctableItems } } : {}),
   };
+}
+
+export async function readPanelFormulation(
+  transport: Transport, context: FormulationContext, locator: CaseLocator, signal: TransportSignal,
+  presented: PresentedUnderstanding | undefined, retry: boolean,
+): Promise<{ snapshot: Snapshot; temporary: boolean }> {
+  // Journey also uses unknown for ambiguous identity. Observe only this round's actual result.
+  let temporary = false;
+  const request = new Proxy(transport.request, {
+    async apply(target, _receiver, args: Parameters<Transport['request']>) {
+      const result = await target.apply(transport, args);
+      temporary = result.kind === 'network' || result.kind === 'timeout'
+        || (result.kind === 'http' && result.status >= 500 && result.status < 600);
+      return result;
+    },
+  });
+  const { snapshot } = await readExact({ request }, context, locator, signal, presented, retry);
+  return { snapshot, temporary: temporary && !signal.cancelled };
 }
 
 export async function readProblemFormulation(

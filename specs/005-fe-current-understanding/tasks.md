@@ -9,4 +9,4 @@
 
 ## 本次增量
 
-- [ ] T105 普通核对和评估已呈现理解首次加载遇网络、超时或已解码 5xx 后，允许本人原位手动重读。验同案同版、原呈现引用、单次鉴权读取、来源与选择保留，空版、失权、换版、会话切换及晚到清旧，无目标请求、生成或写入。 [REQ:U06] [VERIFY:test:tests/understanding-goal/formulation.test.mjs]
+- [x] T105 普通核对和评估已呈现理解首次加载遇网络、超时或已解码 5xx 后，允许本人原位手动重读。验同案同版、原呈现引用、单次鉴权读取、来源与选择保留，空版、失权、换版、会话切换及晚到清旧，无目标请求、生成或写入。 [REQ:U06] [VERIFY:test:tests/understanding-goal/formulation.test.mjs]

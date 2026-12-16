@@ -4,13 +4,14 @@ import type { RequestOwner } from '../../transport/lifecycle';
 import type { CaseLocator, PresentedUnderstanding } from '../family-entry/journey';
 import { createKey } from '../action-feedback/command-key';
 import type { UnderstandingGoalContext } from './goal';
-import { correctDisplayedField, respondToDisplayedFormulation, readProblemFormulation } from './formulation';
+import { correctDisplayedField, respondToDisplayedFormulation, readPanelFormulation } from './formulation';
 import type { FormulationView } from './formulation';
 
-type Panel = FormulationView | { kind: 'hidden' | 'loading' | 'submitting' };
+type Panel = FormulationView | { kind: 'hidden' | 'temporary' | 'loading' | 'submitting' };
 type Binding = {
   transport: Transport; context: UnderstandingGoalContext; locator: CaseLocator;
-  owner: RequestOwner; snapshot?: Awaited<ReturnType<typeof readProblemFormulation>>;
+  owner: RequestOwner; presented: PresentedUnderstanding | undefined;
+  snapshot?: Awaited<ReturnType<typeof readPanelFormulation>>['snapshot'];
 };
 const bindings = new WeakMap<object, Binding>();
 
@@ -22,13 +23,25 @@ Component({
     async load(transport: Transport, context: UnderstandingGoalContext, locator: CaseLocator, presented?: PresentedUnderstanding): Promise<void> {
       this.clear();
       const owner = createRequestOwner();
-      const binding: Binding = { transport, context, locator, owner };
+      const binding: Binding = { transport, context, locator, owner, presented };
       bindings.set(this, binding);
-      this.setData({ view: { kind: 'loading' } });
-      const snapshot = await readProblemFormulation(transport, context, locator, owner.signal, presented);
+      await this.readPanel(false);
+    },
+
+    async retryRead(): Promise<void> {
+      await this.readPanel(true);
+    },
+
+    async readPanel(retry: boolean): Promise<void> {
+      const binding = bindings.get(this);
+      if (!binding || this.data.view.kind !== (retry ? 'temporary' : 'hidden')) return;
+      const { transport, context, locator, owner, presented } = binding;
+      delete binding.snapshot;
+      this.setData({ view: { kind: 'loading' }, notice: '' });
+      const { snapshot, temporary } = await readPanelFormulation(transport, context, locator, owner.signal, presented, retry);
       if (!owner.active) return;
       binding.snapshot = snapshot;
-      this.setData({ view: snapshot.view, notice: snapshot.notice ?? '' });
+      this.setData({ view: temporary ? { kind: 'temporary' } : snapshot.view, notice: snapshot.notice ?? '' });
     },
 
     reviewConfirmation(): void {
