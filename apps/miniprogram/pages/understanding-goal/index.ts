@@ -20,6 +20,7 @@ type Binding = {
   context: UnderstandingGoalContext;
   locator: CaseLocator;
   confirmedReturn?: CaseLocator;
+  openedFromUnderstanding?: boolean;
   owner?: RequestOwner;
   snapshot?: Snapshot;
   reviewing?: boolean;
@@ -101,9 +102,16 @@ Component({
       const binding = bindings.get(this);
       if (!binding || binding.submitting) return;
       void this.formulationPanel()?.load(binding.transport, binding.context, binding.locator);
-      await this.loadGoalOnly();
+      binding.openedFromUnderstanding = false;
+      await this.refreshGoal();
     },
     async loadGoalOnly(): Promise<void> {
+      const binding = bindings.get(this);
+      if (!binding || binding.submitting || binding.openedFromUnderstanding) return;
+      binding.openedFromUnderstanding = true;
+      await this.refreshGoal();
+    },
+    async refreshGoal(): Promise<void> {
       const binding = bindings.get(this);
       if (!binding || binding.submitting) return;
       binding.owner?.cancel();

@@ -1,16 +1,14 @@
 {
   "repository": "pyxm1618/xiaoshuyin-frontend",
-  "feature": "005-fe-current-understanding",
-  "base": "fdf6bc1181881ccff00939934bf9a1fe8e51f86c",
-  "binding": "0de46e590fc2d39c59303f6d811f7581ab7447b9ff06e28f6d27cbafb09ba21b",
+  "feature": "006-fe-goal-solution-direction",
+  "base": "e901146e75fafca067645d280152eda5afd2cdfb",
+  "binding": "f7c473a23b6219b3edafccde9e38afdf8c2c8d55ab7708d14d81a14b9ae40cef",
   "tasks": {
-    "T105": {
-      "taskDigest": "7dec9e8f97f4a80a3608626660851bc4425d1cd1fc931acc06e1a993ad1f893b",
+    "T108": {
+      "taskDigest": "f73deeadc1ade5dd5c97a19f08f9d7bd4d8e7eba87eb5fbe1f2fae3bae8675ec",
       "files": [
-        "apps/miniprogram/pages/understanding-goal/formulation-panel.ts",
-        "apps/miniprogram/pages/understanding-goal/formulation-panel.wxml",
-        "apps/miniprogram/pages/understanding-goal/formulation.ts",
-        "tests/understanding-goal/formulation.test.mjs"
+        "apps/miniprogram/pages/understanding-goal/index.ts",
+        "tests/fe-006/first-goal.test.mjs"
       ]
     }
   }

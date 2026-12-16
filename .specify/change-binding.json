@@ -1,11 +1,9 @@
 {
   "repository": "pyxm1618/xiaoshuyin-frontend",
-  "feature": "005-fe-current-understanding",
+  "feature": "006-fe-goal-solution-direction",
   "kind": "implementation",
   "files": {
-    "apps/miniprogram/pages/understanding-goal/formulation-panel.ts": "f9a5163db95efdd28e88eeb8a65795b8d84a7754a44179ba135521c06540f74d",
-    "apps/miniprogram/pages/understanding-goal/formulation-panel.wxml": "6bbcd4962be722658e311c29e98cfc2d39d372974d0d0c2dd794372a8a168233",
-    "apps/miniprogram/pages/understanding-goal/formulation.ts": "604a11c753b5c151aa95d18a11d840a5b14c6420bf44876f7093cd78d21b85ec",
-    "tests/understanding-goal/formulation.test.mjs": "5c87004ad31e1ae396ea8276e214ebcdafa7b3f7b63a94120ab189c8643385dd"
+    "apps/miniprogram/pages/understanding-goal/index.ts": "ab9a7bdbda9f685e26eb2c37c44cc8de0bed7c31b9e34fbf1113f1ec3188cfb2",
+    "tests/fe-006/first-goal.test.mjs": "db7abe5e2e044e646da91e67c0f47c903b9fae59d779dabede6fde1492d2b3ce"
   }
 }
