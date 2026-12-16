@@ -1,4 +1,4 @@
-import { readAssessmentScene } from '../assessment-recovery/reader';
+import { otherContentReturnMatches, readAssessmentScene } from '../assessment-recovery/reader';
 import { factsRecoveryMatches, intakeRecoveryMatches, intakeResponse } from './prompt';
 import type { IntakeDraft, IntakePrompt } from './prompt';
 import { noticeHash } from '../guardian-consent/notice-hash';
@@ -113,6 +113,11 @@ export async function answerAssessment(
   if (reread.kind !== 'data' || signal.cancelled || reread.data.caseVersion < result.data.caseVersion) return { kind: 'uncertain' };
   const verified = acceptedNode(reread.data, prompt);
   if (!written || !verified || verified.revision !== written.revision || verified.status !== written.status) return { kind: 'uncertain' };
+  if (prompt.nodeCode === 'A2002' && option?.value === 'OTHER_CONTENT') {
+    return otherContentReturnMatches(result.data, written) && otherContentReturnMatches(reread.data, verified)
+      ? { kind: 'recorded', hasNext: false, returnsHome: true }
+      : { kind: 'uncertain' };
+  }
   if (correctingFacts) {
     const receipt = result.data;
     const scene = reread.data;

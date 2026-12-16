@@ -1,11 +1,10 @@
 {
   "repository": "pyxm1618/xiaoshuyin-frontend",
-  "feature": "011-fe-phone-contract-preparation",
+  "feature": "004-fe-assessment-triage",
   "kind": "implementation",
   "files": {
-    "apps/miniprogram/pages/phone-contract-preparation/index.ts": "98ab0dd1d2056dc3f071efc658b2b14845eea4eed16cf996b1ab2e2fa7dfb941",
-    "apps/miniprogram/pages/phone-contract-preparation/index.wxml": "17fd9c66d5c2965a3bf75bd9e52f2151fe12aa915dea922646acb28e5587c8c7",
-    "apps/miniprogram/pages/phone-contract-preparation/roleplay.ts": "ae6793725795b3005038d865265bc65f97b4f777e0eba139a1757eb7ca7ece72",
-    "tests/phone-contract-preparation/roleplay.test.mjs": "493a71b4cf4590b8f9fba37da6951b9508aa3f736cd9772b4e50e4c79c53dcc6"
+    "apps/miniprogram/pages/assessment-recovery/reader.ts": "b5991fdfa879aa6a91805ea32ce73bdb71099347c33d000dc76937bcea57123a",
+    "apps/miniprogram/pages/assessment-response/command.ts": "388a8f73576bf53f0125f4b13a837184a17caf73a1d02c2c3c8dfd9aa9787536",
+    "tests/family-entry/assessment-answer.test.mjs": "773323b0f97bccd5eec8f5ff53549bb0b3ff64824981339af611520c290a55ad"
   }
 }
