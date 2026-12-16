@@ -2,14 +2,14 @@
   "feature": "005-fe-current-understanding",
   "role": "Plan AI 2",
   "decision": "PASS",
-  "checkedAt": "2026-12-16T06:24:55.296Z",
+  "checkedAt": "2026-12-16T06:25:18.130Z",
   "frontendBase": "da5a5236361b43b293fabe94689bfe73767030b8",
-  "planningHead": "a638b95ea90cdb5a7e4c38f6583120bd11e48a60",
+  "planningHead": "ada8d6e91883c0bdb5338ef8edf47df0303e9e13",
   "contractSource": "db4c6570f97744f6470b7c321443456fa28fd14e",
-  "evidence": "Plan AI 2 /root/ai_understanding 对 Plan AI 1 /root 冻结的 T105 做增量 Audit 1。规划树 ccff165e3af41e953b57953be2c8c24640e4d000。复核五件、U06、M2、工程失败恢复要求及 CHK105–107。Spec Kit 已定位原目录并通过 require-spec、require-tasks。原四项完成行未动，四个实施文件均已登记 FE-005，不改变共同归属、宿主、目标或共享传输。只准入 T105 规划，旧审核按 frontendBase 保留，不替代实施授权、定向验证、独立 Audit 2、真实环境或产品验收。",
+  "evidence": "Plan AI 2 /root/ai_understanding 对 Plan AI 1 /root 冻结的 T105 做增量 Audit 1。规划树 0a96b29941c855016fc03a8b6d5cb51ae0ef0734。复核五件、U06、M2、工程失败恢复要求及 CHK105–107。Spec Kit 已定位原目录并通过 require-spec、require-tasks。原四项完成行未动，四个实施文件均已登记 FE-005，不改变共同归属、宿主、目标或共享传输。只准入 T105 规划，旧审核按 frontendBase 保留，不替代实施授权、定向验证、独立 Audit 2、真实环境或产品验收。 初检发现 T105 未列入 ADMISSION，已纳入原组并核对路径与操作集合不变。",
   "artifacts": {
     "spec.md": "1875ad63348bbbebfeb0e21388c10a641b5cda3e45230096392bd0f35dc2ca06",
-    "plan.md": "62c63e4e7c6bb8d3e4698d3857f2cd76d7d3190075b23e1f6758f992fe58c447",
+    "plan.md": "d9fd10dae47d3c4d5708ce85751e5aef1feeabb2f2ff8eb34fb9141ba560a189",
     "checklist.md": "20496ae3dc0b4c26934fac939c40c318dce90bdbc206aeb6058932c3596fd477",
     "tasks.md": "3c371307e7b8beea5e03011d397c5572b9111601f1130ba196b347efbef82249",
     "analyze.md": "ac7c70b655aee69f434110bb5a33a2c7f933fab984470353b5ad91fb6a1f278e"
