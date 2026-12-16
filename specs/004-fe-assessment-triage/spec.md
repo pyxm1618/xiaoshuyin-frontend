@@ -42,11 +42,15 @@ V1 技术 §28.11 的获准当前 Case 和事实采集。沿用原 FE-004 `a2866
 
 ## Business Semantics Assessment
 
+T016 · U05（Plan AI 1 冻结）。普通成年家长在「我的」完成孩子建档，现有合法读取确认原问题仍为本人家庭唯一开放、待起评的主案时，可点「回到这次问题」直接看见最初记录与选人入口。点击后重新核对本人、家庭与原案。只读返回，不自动选刚建档的孩子，不披露原首述。按原有可辨对象和补称呼流程，由家长明选并单独确认后才可启动评估。换案、失权、身份变化不沿用旧目标或称呼。保留继续建档、返回家庭资料、邀请、本人确认和未知结果、写入中保护，不更改监护、隐私或暂停中的用途。
+
 首述是同案家长当次所写。服务端确认记录后才展示成功。当前案、成功记录和评估资格各自保有来源。客户端按已授权事实及用户手势调用现有 W2。
 
 评估后直接查看以同案当前理解的可披露版本提供实际返路。查看零写入，确认或其他响应仍由 FE-005 的现行操作处理。
 
 ## Backend and Contract Dependencies
+
+T016 沿用下列正式操作。基线 bf10b19b 的 .specify/contract-source.json 锁定 db4c6570f97744f6470b7c321443456fa28fd14e，OpenAPI JSON / d.ts 的 Git blob 分别为 d44bc95ca3901f076becc5e023d8d2f577fbbe03、3fac59d521fd86148bbba83702c0a304f1aa4821。#414 的 CURRENT_ASSESSMENT_TARGET_CHOICES 仍是当前首述选人的来源。无可用响应时不推断，不新增合同或声称真实环境已验证。
 
 [CONTRACT] POST /api/v1/cases
 [CONTRACT] POST /api/v1/cases/{id}/assessments
