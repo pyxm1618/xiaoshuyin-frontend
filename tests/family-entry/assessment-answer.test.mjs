@@ -360,20 +360,23 @@ const explicitDetail = { ...detail, node: explicitNode, activeNodes: [explicitNo
   },
 };
 
-it('makes only the published standalone A2001 choice writable without treating it as a conversational first answer', async () => {
+it('makes only the two authorised standalone A2001 choice writable without treating it as a conversational first answer', async () => {
   const prompt = projectAssessmentPrompt(explicitDetail);
-  expect(prompt.options).toEqual([{ value: 'GENERAL_ADVICE', label: '合成明确选择建议' }]);
+  expect(prompt.options).toEqual([{ value: 'GENERAL_ADVICE', label: '合成明确选择建议' },
+    { value: 'CONTINUE_DIGITAL_USE', label: '我还是想继续解决手机使用问题' }]);
   expect(JSON.stringify(prompt)).not.toContain('firstAnswerChallenge');
   const resultScene = { ...progressed, nodes: [{ ...explicitNode, revision: 2, status: 'COMPLETED' }] };
   const { transport, calls } = replay({ progressed: resultScene });
-  expect(await answerAssessment(transport, context, prompt, 1, key, createRequestOwner().signal)).toEqual({ kind: 'denied' });
+  expect(await answerAssessment(transport, context, prompt, 2, key, createRequestOwner().signal)).toEqual({ kind: 'denied' });
   expect(calls).toHaveLength(0);
   expect(await answerAssessment(transport, context, prompt, 0, key, createRequestOwner().signal))
     .toEqual({ kind: 'recorded', hasNext: true });
   expect(JSON.parse(calls[0].data).response).toEqual({ choice: 'GENERAL_ADVICE' });
   expect(calls[0].url).toContain('/scene/nodes/A2001/responses');
-  expect(projectAssessmentPrompt({ ...explicitDetail, content: { ...explicitDetail.content, explicitIntentSubmission: undefined } }))
-    .toBeUndefined();
+  expect(projectAssessmentPrompt({ ...explicitDetail, content: { ...explicitDetail.content, explicitIntentSubmission: undefined } }).options)
+    .toEqual([]);
+  expect(projectAssessmentPrompt({ ...explicitDetail, content: { ...explicitDetail.content,
+    firstAnswerChallenge: undefined, explicitIntentSubmission: undefined } })).toBeUndefined();
 });
 
 const disclosureSection = readFileSync(new URL('../../Docs/V1产品需求.md', import.meta.url), 'utf8')
@@ -587,4 +590,29 @@ it('the native disclosure buttons cannot show a successful or return-home state 
   view.reopen();
   expect(view.triggerEvent).toHaveBeenCalledWith('continueassessment');
   expect(calls.map(call => call.method)).toEqual(['POST', 'GET']);
+});
+
+it.each([true, false])('offers explicit continuation independently of the challenge (%s)', async challenge => {
+  const content = { ...explicitDetail.content, question: { ...explicitDetail.content.question,
+    options: [explicitDetail.content.question.options[0]] } };
+  if (!challenge) delete content.firstAnswerChallenge;
+  const current = { ...scene, currentNode: explicitNode, nodes: [explicitNode], activeNodes: [explicitNode],
+    reachableNodes: [explicitReachable] };
+  const interview = { ...next, nodeCode: 'A2003', sourceNodeCode: 'A2003' };
+  const result = { ...progressed, currentNode: interview, activeNodes: [interview],
+    reachableNodes: [{ ...reachable, nodeCode: 'A2003', sourceNodeCode: 'A2003' }],
+    nodes: [{ ...explicitNode, revision: 2, status: 'COMPLETED' }, interview] };
+  const { transport, calls } = replay({ scene: current, progressed: result, detail: { ...explicitDetail, content } });
+  const views = [];
+  const screen = createEntryScreen(createJourney(transport), (view, _locator, prompt) => views.push({ view, prompt }), context);
+  await screen.open(locator);
+  await screen.readAssessment();
+  const { prompt } = views.at(-1);
+  expect(prompt?.options.map(item => item.value)).toEqual(['GENERAL_ADVICE', 'CONTINUE_DIGITAL_USE']);
+  expect(calls.every(call => call.method === 'GET')).toBe(true);
+  expect(await answerAssessment(transport, context, prompt, 1, key, createRequestOwner().signal))
+    .toEqual({ kind: 'recorded', hasNext: true });
+  expect(calls.map(call => call.method)).toEqual(['GET', 'POST', 'GET']);
+  expect(JSON.parse(calls[1].data)).toEqual({ expectedCaseVersion: locator.version, targetPersonId,
+    expectedScenePackageVersion: 'v1', expectedNodeRevision: explicitNode.revision, response: { choice: 'CONTINUE_DIGITAL_USE' } });
 });

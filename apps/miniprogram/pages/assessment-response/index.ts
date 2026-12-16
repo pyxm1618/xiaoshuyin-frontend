@@ -17,21 +17,22 @@ type Panel = AnswerOutcome | { kind: 'hidden' | 'submitting' } | { kind: 'summar
   | { kind: 'intake'; question: string; multi: boolean; correcting: boolean; notice: string; canSubmit: boolean;
       options: { value: string; label: string; selected: boolean }[] }
   | { kind: 'question'; question: string; options: string[]; selected: number; notice: string; explicitIntent: boolean };
-type Binding = { transport: Transport; context: AuthorisedReadContext; prompt: AssessmentPrompt; owner?: RequestOwner };
+type Binding = { transport: Transport; context: AuthorisedReadContext; prompt: AssessmentPrompt; beginChoice?: () => boolean; owner?: RequestOwner };
 const bindings = new WeakMap<object, Binding>();
 
 Component({
   data: { view: { kind: 'hidden' } as Panel },
   methods: {
-    configure(transport: Transport, context: AuthorisedReadContext, prompt: AssessmentPrompt): void {
+    configure(transport: Transport, context: AuthorisedReadContext, prompt: AssessmentPrompt, beginChoice?: () => boolean): void {
       this.clear();
-      bindings.set(this, { transport, context, prompt });
+      bindings.set(this, { transport, context, prompt, ...(beginChoice ? { beginChoice } : {}) });
       if (prompt.kind === 'intake') {
         const reasons = Object.entries(answerStateLabels).map(([value, label]) => ({ value, label }));
         this.setData({ view: { kind: 'intake', question: prompt.question.text, multi: prompt.nodeCode === '01002',
           correcting: !!prompt.correction, notice: '', canSubmit: false,
           options: [...prompt.question.options, ...reasons].map(item => ({ ...item, selected: false })) } });
       } else if (prompt.kind === 'choice') {
+        if (!prompt.options.length) return;
         this.setData({ view: { kind: 'question', question: prompt.question,
           options: prompt.options.map(option => option.label), selected: -1, notice: '', explicitIntent: ['A2001', '01005', '01006', 'A1000'].includes(prompt.nodeCode) } });
       } else if (prompt.kind === 'summary') {
@@ -137,6 +138,10 @@ Component({
         if (!intakeResponse(binding.prompt, answers)) return;
         input = { answers };
       } else if (view.kind === 'question' && binding.prompt.kind === 'choice' && binding.prompt.options[view.selected]) {
+        if (binding.beginChoice && !binding.beginChoice()) {
+          this.setData({ view: { ...view, notice: '请先处理原话草稿或提交结果。已记录回答时，请从回执核对当前评估。' } });
+          return;
+        }
         input = view.selected;
       } else if (view.kind === 'interview' && binding.prompt.kind === 'interview') {
         if (!interviewResponse(binding.prompt.interview, view.fields)) {

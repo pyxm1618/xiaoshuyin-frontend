@@ -90,7 +90,7 @@ interface UnderstandingGoalComponent {
 }
 
 interface AssessmentResponseComponent {
-  configure(transport: Transport, context: AuthorisedReadContext, prompt: AssessmentPrompt): void;
+  configure(transport: Transport, context: AuthorisedReadContext, prompt: AssessmentPrompt, beginChoice?: () => boolean): void;
   clear(): void;
 }
 
@@ -679,6 +679,7 @@ Page({
       if (canReadProtection) this.protectionLocator = locator;
       this.setData({ canReadProtection, maintenance: null, intakeChanged: false, chapter: story ? 'story' : '', minePanel: '', allianceTitle: '', inAllianceTarget: false, contractVisible: false, reviewVisible: false, entry: {
         ...view,
+        ...(prompt?.nodeCode === 'A2001' && context && !context.readOnly ? { firstAnswer: true } : {}),
         ...(canCloseCase ? { canCloseCase: true } : {}),
         ...(this.visibleSection ? { section: this.visibleSection } : {}),
         ...(canReadOwnReceipts ? { canReadOwnReceipts: true } : {}),
@@ -710,7 +711,19 @@ Page({
           }
           return;
         }
-        if (prompt) this.connectedComponent<AssessmentResponseComponent>('#assessment-response')?.configure(transport, context, prompt);
+        if (prompt) {
+          const answer = prompt.nodeCode === 'A2001' && !context.readOnly
+            ? this.connectedComponent<{ clear(): void; mayLeave(choice: boolean): boolean;
+              configure(t: Transport, c: AuthorisedReadContext, l: CaseLocator, p: AssessmentPrompt): void }>('#a2001-first-answer')
+            : undefined;
+          answer?.configure(transport, context, { caseId: prompt.caseId, version: prompt.caseVersion }, prompt);
+          this.connectedComponent<AssessmentResponseComponent>('#assessment-response')?.configure(transport, context, prompt,
+            answer ? () => {
+              if (sequence !== this.viewSequence || !answer.mayLeave(true)) return false;
+              answer.clear();
+              return true;
+            } : undefined);
+        }
         if (!locator) return;
         if (entry.kind === 'current') {
           if (this.visibleSection === 'home' && entry.statusLabel === '处理中'
@@ -1293,6 +1306,8 @@ Page({
   },
 
   readAssessment(): void {
+    const answer = this.connectedComponent<PhoneContractComponent & { mayLeave(): boolean }>('#a2001-first-answer');
+    if (answer && !answer.mayLeave()) return;
     void this.screen?.readAssessment();
   },
 

@@ -7,6 +7,11 @@
   <view wx:if="{{view.status === 'retry-key'}}">暂时无法提交，请重试。</view>
   <button class="x-option" wx:if="{{view.option && (view.status === 'ready' || view.status === 'retry-key')}}"
     bindtap="chooseAnswerOption">{{view.option}}</button>
+  <block wx:if="{{view.replacement}}">
+    <view>要用上面的选项替换你写的原话吗？</view>
+    <button data-token="{{view.replacement}}" bindtap="resolveReplacement">保留原话</button>
+    <button data-token="{{view.replacement}}" data-action="replace" bindtap="resolveReplacement">替换原话</button>
+  </block>
   <view class="paper" wx:if="{{view.status !== 'unavailable' || view.draft}}">
     <view class="x-kicker">本人原话</view>
       <textarea class="statement-input" cursor-spacing="36" value="{{view.draft}}" maxlength="8000"
@@ -14,16 +19,17 @@
     disabled="{{view.status === 'submitting' || view.status === 'unconfirmed' || view.status === 'unavailable'}}"/>
   </view>
   <button class="x-primary {{!view.draft || view.status === 'submitting' ? 'x-disabled' : ''}}" wx:if="{{view.status !== 'unavailable'}}"
-    disabled="{{!view.draft || view.status === 'submitting'}}" bindtap="submitAnswer">
+    disabled="{{view.replacement || !view.draft || view.status === 'submitting'}}" bindtap="submitAnswer">
     {{view.status === 'unconfirmed' ? '重试确认提交' : '提交回答'}}
   </button>
-  <button class="x-secondary" bindtap="closeAnswer">关闭</button>
+  <button class="x-secondary" wx:if="{{view.status !== 'submitting' && view.status !== 'unconfirmed'}}" bindtap="closeAnswer">{{view.draft ? '放弃草稿并关闭' : '关闭'}}</button>
 </view>
 <view class="x-note x-space" wx:elif="{{view.kind === 'loading'}}">正在重新核对当前问题…</view>
 <view class="x-note x-space" wx:elif="{{view.kind === 'blocked'}}">当前无法继续这轮回答。</view>
 <view class="x-note x-space" wx:elif="{{view.kind === 'session-unavailable'}}" role="status">当前会话或权限已失效，请重新登录后查看。</view>
 <view class="x-scope x-inset x-stack" wx:elif="{{view.kind === 'recorded'}}">
   <view>已记录你的回答。暂时无法继续对话。</view>
+  <button class="x-primary" wx:if="{{view.deletion !== 'confirm' && view.deletion !== 'submitting' && view.deletion !== 'unknown'}}" bindtap="checkAssessment">核对当前评估</button>
   <button class="x-link" wx:if="{{view.deletion === 'available'}}" bindtap="chooseDeletion">申请删除刚提交的这条回答</button>
   <block wx:if="{{view.deletion === 'confirm'}}">
     <view>你申请删除的是刚才在当前问题下提交的这条本人回答。收到申请后，仍需核对删除范围。</view>
