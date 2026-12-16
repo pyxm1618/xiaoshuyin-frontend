@@ -77,3 +77,11 @@ bf10b19b 的 family-entry/index.ts:1043–1080 在 14–17 岁建档回执后只
 answer.ts 第 127–136 行直接覆盖原话。生成类型第 2845–2875 行对话回执只有已保存且运行失败。family-entry/index.wxml 第 207、242–243 行的评估按钮和首答位于不同视图，entry-screen.ts 第 188–193 行可复用原案读取。离开详情会卸载首答，须在触发前保护本人未决删除操作。parent-data-rights/own-message-deletion.ts 第 76–125 行复核当前案和提交申请，纳入合同范围，仅回归原语义。核当前 D5 已同步（V1 产品第 5721–5723 行、技术第 1379–1381 行），T015 分析中的待同步为当时记录。未获模型实际开放批准。合成夹具不足以证明真实 AI、专业发布、微信或部署通过。
 
 entry-screen.ts 第 74–85、188–215 行表明评估投影保留内部定位，向宿主传题面时不传详情定位。readAssessment 只接受详情，评估回执应沿 continueAssessment 的原案重读。缺少意愿时 prompt 可能为空，原话资格仍从独立授权重读取得。两种入口互斥，免于重复挂载或共享本地敏感缓存。
+
+## T018 · U05 家长查看已获准的手机使用建议
+
+前端基准 c7aa81c4，正式合同 db4c6570 的节点内容已含 contentVersion、availability、authorityKind、provenance、body、question、missing（packages/generated/openapi.d.ts:17939–17953）。现 reader.ts:65–70 的通用 `approvedNodeBody` 只收 PRODUCT_FROZEN，会漏 A1000 获准的 PROFESSIONAL_PUBLISHED 正文；reader.ts:158、178 已输出 body 与缺项提示，family-entry/index.wxml:351–352 展示 entry.body 和 stopMessage；prompt.ts:175–186 与 command.ts:162–165 保留 RETURN_MAIN 明选、确认及读回（assessment-answer.test.mjs:554–570 已有覆盖）。故 T018 仅需在现有 reader.ts 对同案、同目标、同版、可达且活动的 A1000 读取补获准正文条件，并在 assessment-recovery.test.mjs 增测；不改其他节点、页面或退出逻辑。
+
+正向仅接受 AVAILABLE、PROFESSIONAL_PUBLISHED、非空正文、question 为 null、missing 为空，内容版本非空并与 provenance 一致，且来源为 Docs/V1产品需求.md v3.9、Git Blob 41a04a12db3d3a6ce59141e136de968f8a4944ee 与「使用手机的建议」；历史参考限定原样展示。不可用或来源不符不得显示正文或旧内容，沿用缺项提示与当前合法返回；撤权、身份或个案变化沿现有保护，不由已完成节点推断可再次答题。不得内嵌原文、推算年龄或时长、增设模型处理或替家长选择。允许路径仍为原既有两件，T018 仅加入原含 T017 的 [ADMISSION] 组，不新增 paths/operations/所有权；定向联跑 assessment-answer.test.mjs 保留返回。
+
+边界分列：设计义务来自冻结 spec 与 V1 产品 957–999、1889–1935、V1-D43、技术 §7.5、§12.2A；正式服务及专业发布均未据此确认，后端 #486 1216a2a7 仅为隔离候选，不是正式服务或开放依据；合成响应测试只验证前端读取与保护，不能证明真实发布、正式服务、微信或真机验收。未获准发布前仅做隔离验证。
