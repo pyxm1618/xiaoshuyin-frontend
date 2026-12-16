@@ -11,6 +11,6 @@
     "apps/miniprogram/pages/family-entry/index.ts": "10eaa6318be061d74348c4a06b77b4833d7ec83663bdbeb9c4fedae11dd49dbc",
     "apps/miniprogram/pages/family-entry/index.wxml": "dc434dc756b694fac1341655960f58c1a7e7b438644b5bd0b2283421c10d435f",
     "tests/a2001-first-answer/answer.test.mjs": "58202679666337e0238a76e765450546035f32f963dbdfce48dd93f80fe1ec1b",
-    "tests/family-entry/assessment-answer.test.mjs": "c350b9f53d2cbaf8a1a41b33bdf10937e0e078e6c8d8e814d3c6127917b4b0a8"
+    "tests/family-entry/assessment-answer.test.mjs": "d257468cfd8d56bab7305c406cccf0de45613e95caabb3eb1dfcdade14cb923d"
   }
 }
