@@ -33,7 +33,7 @@
 [FORBID] apps/miniprogram/transport/
 [FORBID] packages/generated/
 [FORBID] .github/
-[ADMISSION] {"tasks":["T101","T102","T103","T104"],"paths":["apps/miniprogram/pages/understanding-goal/formulation.ts","apps/miniprogram/pages/understanding-goal/formulation-panel.json","apps/miniprogram/pages/understanding-goal/formulation-panel.ts","apps/miniprogram/pages/understanding-goal/formulation-panel.wxml","tests/fe-005/current-understanding.test.mjs","tests/understanding-goal/formulation.test.mjs"],"operations":["GET /api/v1/me","GET /api/v1/families/current","GET /api/v1/cases","GET /api/v1/cases/{id}/problem-formulations/current","POST /api/v1/cases/{id}/problem-formulations/{version}/corrections","POST /api/v1/cases/{id}/problem-formulations/{version}/confirm","POST /api/v1/cases/{id}/problem-formulations/{version}/dispute","GET /api/v1/cases/{id}/goals/current"],"gaps":[]}
+[ADMISSION] {"tasks":["T101","T102","T103","T104","T105"],"paths":["apps/miniprogram/pages/understanding-goal/formulation.ts","apps/miniprogram/pages/understanding-goal/formulation-panel.json","apps/miniprogram/pages/understanding-goal/formulation-panel.ts","apps/miniprogram/pages/understanding-goal/formulation-panel.wxml","tests/fe-005/current-understanding.test.mjs","tests/understanding-goal/formulation.test.mjs"],"operations":["GET /api/v1/me","GET /api/v1/families/current","GET /api/v1/cases","GET /api/v1/cases/{id}/problem-formulations/current","POST /api/v1/cases/{id}/problem-formulations/{version}/corrections","POST /api/v1/cases/{id}/problem-formulations/{version}/confirm","POST /api/v1/cases/{id}/problem-formulations/{version}/dispute","GET /api/v1/cases/{id}/goals/current"],"gaps":[]}
 
 ## Verification Plan
 
