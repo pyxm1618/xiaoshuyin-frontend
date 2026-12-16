@@ -130,21 +130,30 @@ function server(options = {}) {
   return { transport, calls, writes: () => calls.filter(call => call.method === 'POST') };
 }
 
-async function nativePanel(options) {
+async function mountGoal(options) {
   let registered;
   let random = 0;
   vi.stubGlobal('Component', component => { registered = component; });
   vi.stubGlobal('wx', { getRandomValues({ success }) { success({ randomValues: new Uint8Array(16).fill(++random).buffer }); } });
   await import('../../apps/miniprogram/pages/understanding-goal/index');
-  const { transport, writes } = server(options);
+  const { transport, writes, calls } = server(options);
   const panel = { ...registered.methods, data: registered.data, setData(patch) { this.data = { ...this.data, ...patch }; } };
   panel.configure(transport, testReadContext, locator);
   await panel.loadGoal();
+  return { panel, writes, calls, hide: () => registered.pageLifetimes.hide.call(panel) };
+}
+
+async function nativePanel(options) {
+  const { panel, writes } = await mountGoal(options);
+  fillGoal(panel);
+  return { panel, writes };
+}
+
+function fillGoal(panel) {
   panel.openDraft();
   values.forEach((value, index) => panel.updateDraft({ detail: { value }, currentTarget: { dataset: { index } } }));
   panel.considerDraft();
   panel.updateBaseline({ detail: { value: observation } });
-  return { panel, writes };
 }
 
 afterEach(() => { vi.unstubAllGlobals(); vi.resetModules(); });
@@ -178,18 +187,65 @@ it('records the caregiver’s current observation, saves a distinct first versio
   expect(writes()[2]).toMatchObject({ path: casePath + '/goals', ifMatch: '"case-v3"', body: { operation: 'CONFIRM', goalVersion: 1 } });
 });
 
+it('refreshes once on the confirmed understanding event and preserves edits until an explicit reload', async () => {
+  const { panel, calls } = await mountGoal();
+  const initial = structuredClone(calls);
+  expect(initial.some(call => call.path === casePath + '/goals/current')).toBe(true);
+  const first = panel.loadGoalOnly();
+  expect(panel.data.view.kind).toBe('loading');
+  await Promise.all([first, panel.loadGoalOnly()]);
+  expect(calls).toEqual([...initial, ...initial]);
+  fillGoal(panel);
+  panel.openDraft();
+  expect(panel.data.draft.stage).toBe('editing');
+  await expectReentryUnchanged(panel, calls);
+  panel.deferDraft();
+  expect(panel.data.draft.stage).toBe('deferred');
+  await expectReentryUnchanged(panel, calls);
+  await panel.loadGoal();
+  expect(calls).toEqual([...initial, ...initial, ...initial]);
+  expect(panel.data.draft).toBeNull();
+  expect(panel.data.baseline.content).toBe('');
+});
+
+it('ignores a late goal read after hiding the page', async () => {
+  const { panel, hide } = await mountGoal();
+  const first = panel.loadGoalOnly();
+  hide();
+  await first;
+  expect(panel.data.view.kind).toBe('hidden');
+  expect(panel.data.draft).toBeNull();
+});
+
+async function expectReentryUnchanged(panel, calls) {
+  const before = structuredClone({ view: panel.data, calls });
+  await panel.loadGoalOnly();
+  expect({ view: panel.data, calls }).toEqual(before);
+}
+
 it('reuses the exact baseline and goal commands after an uncertain receipt', async () => {
-  const { panel, writes } = await nativePanel({ messageLost: true, saveLostBeforeWrite: true });
-  await panel.submitBaseline();
+  const { panel, writes, calls } = await mountGoal({ messageLost: true, saveLostBeforeWrite: true });
+  await panel.loadGoalOnly();
+  fillGoal(panel);
+  await expectReentryUnchanged(panel, calls);
+  const recording = panel.submitBaseline();
+  expect(panel.data.working).toBe(true);
+  const beforeTap = structuredClone({ view: panel.data, calls });
+  const repeated = panel.loadGoalOnly();
+  expect({ view: panel.data, calls }).toEqual(beforeTap);
+  await Promise.all([recording, repeated]);
   expect(panel.data.baseline.status).toBe('unknown');
+  await expectReentryUnchanged(panel, calls);
   panel.updateBaseline({ detail: { value: '不能替换原请求' } });
   await panel.submitFirstGoal();
   expect(writes()).toHaveLength(1);
   await panel.submitBaseline();
   expect(panel.data.baseline.status).toBe('recorded');
+  await expectReentryUnchanged(panel, calls);
   expect(writes()[1]).toEqual(writes()[0]);
   await panel.submitFirstGoal();
   expect(panel.data.firstSavePending).toBe(true);
+  await expectReentryUnchanged(panel, calls);
   await panel.submitFirstGoal();
   expect(writes()[3]).toEqual(writes()[2]);
   expect(panel.data.notice).toBe('已保存第 1 版目标，仍待你另行确认。');
