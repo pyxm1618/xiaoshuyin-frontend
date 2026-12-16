@@ -47,7 +47,11 @@ export function projectChoicePrompt(detail: NodeDetail): ChoicePrompt | undefine
       && intent?.when === 'USER_EXPLICITLY_STATES_INTENT' && intent.field === 'choice'
       && intent.acceptedValues.includes('GENERAL_ADVICE'))
     : question.options;
-  if (!options.length) return undefined;
+  if (node.nodeCode === 'A2001' && intent?.when === 'USER_EXPLICITLY_STATES_INTENT'
+    && intent.field === 'choice' && intent.acceptedValues.includes('CONTINUE_DIGITAL_USE')) {
+    options.push({ value: 'CONTINUE_DIGITAL_USE', label: '我还是想继续解决手机使用问题' });
+  }
+  if (!options.length && !(node.nodeCode === 'A2001' && content.firstAnswerChallenge)) return undefined;
   return {
     kind: 'choice', caseId, caseVersion, targetPersonId, nodeCode: node.nodeCode, nodeRevision: node.revision, scenePackageVersion,
     question: question.text, options,

@@ -1,15 +1,21 @@
 {
   "repository": "pyxm1618/xiaoshuyin-frontend",
   "feature": "004-fe-assessment-triage",
-  "base": "02132cdc3e81e3fa49b1b172720e740c709b1df4",
-  "binding": "577431b49a4fecaf7604da79c78af90fe5c4c960ad9848fe38f7890478ba1de0",
+  "base": "3d4305a33f1dd2c3ef9f321379111acddbd854a4",
+  "binding": "626236f3ce36a29242121f96950d5a3867d870137c1a76c328f5955283f58064",
   "tasks": {
-    "T016": {
-      "taskDigest": "275049993d60db659b10e1e9936d2eff1a8629deffe769d807a6c5f0f755bcdc",
+    "T017": {
+      "taskDigest": "4eb846299cdf64ee63138570385e57e65f537296e8ff3125652f0ce5de50f18a",
       "files": [
+        "apps/miniprogram/pages/a2001-first-answer/answer.ts",
+        "apps/miniprogram/pages/a2001-first-answer/index.ts",
+        "apps/miniprogram/pages/a2001-first-answer/index.wxml",
+        "apps/miniprogram/pages/assessment-response/index.ts",
+        "apps/miniprogram/pages/assessment-response/prompt.ts",
         "apps/miniprogram/pages/family-entry/index.ts",
         "apps/miniprogram/pages/family-entry/index.wxml",
-        "tests/family-entry/current-assessment-choices.test.mjs"
+        "tests/a2001-first-answer/answer.test.mjs",
+        "tests/family-entry/assessment-answer.test.mjs"
       ]
     }
   }

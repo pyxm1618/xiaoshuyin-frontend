@@ -240,7 +240,7 @@
             </view>
           </view>
           <view hidden="{{chapter !== 'story'}}">
-            <a2001-first-answer wx:if="{{entry.kind === 'detail' && entry.canReadAssessment}}" id="a2001-first-answer"></a2001-first-answer>
+            <a2001-first-answer wx:if="{{entry.kind === 'detail' && entry.canReadAssessment}}" id="a2001-first-answer" bind:checkassessment="readAssessment"></a2001-first-answer>
             <view class="x-note x-space" wx:if="{{entry.kind === 'detail' && !entry.canReadAssessment && !entry.canWriteInitialStatement && !entry.canCheckPriorAssessment}}">暂时无法确认可以继续的步骤。</view>
             <prior-assessment-start wx:if="{{entry.kind === 'detail' && entry.canCheckPriorAssessment}}"
               id="prior-assessment-start" bind:checkprogress="refreshEntry"></prior-assessment-start>
@@ -352,6 +352,7 @@
         <view wx:elif="{{entry.stopMessage}}" class="x-card x-body">{{entry.stopMessage}}</view>
         <view wx:elif="{{!entry.hasPrompt}}" class="x-card x-body">当前没有可展示的评估内容。</view>
         <button class="x-primary x-space" wx:if="{{entry.canOpenUnderstanding}}" bindtap="openAssessmentUnderstanding">核对当前问题理解</button>
+        <a2001-first-answer wx:if="{{entry.firstAnswer}}" id="a2001-first-answer" bind:checkassessment="continueAssessment"></a2001-first-answer>
         <assessment-response wx:if="{{entry.hasPrompt}}" id="assessment-response"
           bind:continueassessment="continueAssessment" bind:assessmenthome="assessmentHome"></assessment-response>
       </block>

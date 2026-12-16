@@ -22,7 +22,7 @@ type Attempt = { content: string; challenge: string; key: string };
 export type AnswerView =
   | { kind: 'hidden' | 'loading' | 'blocked' | 'session-unavailable' }
   | { kind: 'recorded'; deletion?: OwnMessageDeletionView['status']; submittedAt?: string }
-  | { kind: 'answer'; body: string; question: string; option: string; draft: string; review: boolean;
+  | { kind: 'answer'; body: string; question: string; option: string; draft: string; replacement?: number; review: boolean;
       status: 'ready' | 'submitting' | 'unconfirmed' | 'retry-key' | 'unavailable' };
 
 export function createFirstAnswerScreen(
@@ -32,12 +32,15 @@ export function createFirstAnswerScreen(
   render: (view: AnswerView) => void,
   createKey: () => Promise<string | undefined>,
   showPurpose?: (view: PurposeView | null) => void,
+  expected?: { targetPersonId: string; nodeRevision: number; scenePackageVersion: string },
 ) {
   const journey = createJourney(transport);
   let owner: RequestOwner | undefined;
   let prompt: Prompt | undefined;
   let pending: Attempt | undefined;
   let draft = '';
+  let replacement: number | undefined;
+  let sequence = 0;
   let review = false;
   let writing = false;
   const model = showPurpose ? createModelPurpose(transport, context, locator.caseId, showPurpose, createKey,
@@ -70,6 +73,8 @@ export function createFirstAnswerScreen(
       || !reachableNodes.some(reachable => reachable.nodeCode === node.nodeCode
         && reachable.sourceNodeCode === node.sourceNodeCode)) return undefined;
 
+    if (!afterConflict && expected && (expected.targetPersonId !== targetPersonId || expected.nodeRevision !== node.revision
+      || expected.scenePackageVersion !== response.data.scenePackageVersion)) return undefined;
     const { body, question, provenance, firstAnswerChallenge } = content;
     if (content.nodeCode !== node.nodeCode || content.availability !== 'AVAILABLE'
       || content.authorityKind !== 'PRODUCT_FROZEN' || provenance?.contentVersion !== content.contentVersion
@@ -91,7 +96,7 @@ export function createFirstAnswerScreen(
   function showAnswer(status: Extract<AnswerView, { kind: 'answer' }>['status']): void {
     if (prompt) {
       const { body, question, option } = prompt;
-      render({ kind: 'answer', body, question, option, draft, review, status });
+      render({ kind: 'answer', body, question, option, draft, review, status, ...(replacement ? { replacement } : {}) });
     }
   }
 
@@ -99,6 +104,7 @@ export function createFirstAnswerScreen(
     prompt = undefined;
     pending = undefined;
     draft = '';
+    replacement = undefined;
     review = false;
     writing = false;
   }
@@ -126,13 +132,24 @@ export function createFirstAnswerScreen(
 
   function setDraft(value: string): void {
     if (!writing && !pending && prompt?.challenge) {
+      replacement = undefined;
       draft = value.slice(0, 8000);
       showAnswer('ready');
     }
   }
 
   function chooseOption(): void {
-    if (prompt?.option) setDraft(prompt.option);
+    if (!prompt?.option || writing || pending) return;
+    if (!draft.trim() || draft === prompt.option) setDraft(prompt.option);
+    else {
+      replacement = ++sequence;
+      showAnswer('ready');
+    }
+  }
+
+  function resolveReplacement(token: unknown, replace: boolean): void {
+    if (!replacement || token !== replacement || !prompt) return;
+    setDraft(replace ? prompt.option : draft);
   }
 
   async function reloadAfterConflict(previous: Prompt, submission: RequestOwner): Promise<void> {
@@ -156,7 +173,7 @@ export function createFirstAnswerScreen(
   }
 
   async function submit(): Promise<void> {
-    if (model?.writing() || writing || !owner?.active || !prompt?.challenge || !draft.trim()) return;
+    if (replacement || model?.writing() || writing || !owner?.active || !prompt?.challenge || !draft.trim()) return;
     const current = prompt;
     const challenge = prompt.challenge;
     const submission = owner;
@@ -195,6 +212,6 @@ export function createFirstAnswerScreen(
     }
   }
 
-  return { model, open, chooseOption, setDraft, submit, clear,
+  return { model, open, chooseOption, resolveReplacement, setDraft, submit, clear,
     chooseDeletion: deletion.choose, cancelDeletion: deletion.cancel, submitDeletion: deletion.submit };
 }
