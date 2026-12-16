@@ -209,17 +209,31 @@ Component({
     },
 
     startPractice(): void { void bindings.get(this)?.roleplay?.act({ kind: 'start' }); },
-    retryPractice(): void { void bindings.get(this)?.roleplay?.retry(); },
+
+    async retryPractice(): Promise<void> {
+      const binding = bindings.get(this);
+      const practice = binding?.roleplay;
+      if (!binding || !practice) return;
+      const sent = await practice.retry();
+      if (bindings.get(this) !== binding || binding.roleplay !== practice || !binding.owner?.active
+        || this.data.view.kind !== 'roleplay' || this.data.practice.kind !== 'open'
+        || typeof sent !== 'string') return;
+      if (this.data.practiceInput.trim() === sent.trim()) this.setData({ practiceInput: '' });
+    },
 
     updatePracticeInput(event: WechatMiniprogram.CustomEvent<{ value: string }>): void {
       if (this.data.view.kind === 'roleplay' && this.data.practice.kind === 'open') this.setData({ practiceInput: event.detail.value });
     },
 
     async submitPracticeTurn(): Promise<void> {
-      const practice = bindings.get(this)?.roleplay;
-      if (this.data.practice.kind !== 'open' || !practice) return;
-      await practice.act({ kind: 'turn', text: this.data.practiceInput });
-      if (this.data.practice.kind === 'open') this.setData({ practiceInput: '' });
+      const binding = bindings.get(this);
+      const practice = binding?.roleplay;
+      if (!binding || this.data.view.kind !== 'roleplay' || this.data.practice.kind !== 'open' || !practice) return;
+      const sent = await practice.act({ kind: 'turn', text: this.data.practiceInput });
+      if (bindings.get(this) !== binding || binding.roleplay !== practice || !binding.owner?.active
+        || this.data.view.kind !== 'roleplay' || this.data.practice.kind !== 'open'
+        || typeof sent !== 'string') return;
+      if (this.data.practiceInput.trim() === sent.trim()) this.setData({ practiceInput: '' });
     },
 
     ratePractice(event: WechatMiniprogram.BaseEvent): void {

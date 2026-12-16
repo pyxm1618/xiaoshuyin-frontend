@@ -127,6 +127,20 @@
     <block wx:elif="{{practice.kind === 'hold'}}">
       <view class="x-error x-space" wx:if="{{practice.reason === 'PROFESSIONAL_CONTENT_NOT_VERIFIED'}}">练习暂未开放。可以继续查看模板或示范。</view>
       <view class="x-error x-space" wx:else>{{practice.reason === 'PROFESSIONAL_CONTENT_UNAVAILABLE' ? '这项练习的专业内容暂未开放。' : 'AI 模拟暂时无法使用。'}}</view>
+      <view class="x-note x-tight" wx:if="{{practice.version}}">练习内容版本 {{practice.version}}</view>
+      <block wx:if="{{practice.turns}}">
+        <view class="prep-turn" wx:for="{{practice.turns}}" wx:key="id" wx:for-item="turn">
+          <view class="x-strong">第 {{turn.roundNumber}} 轮</view>
+          <text class="prep-bubble prep-mine contract-preparation-text">你的模拟表达：{{turn.simulatedChildInput}}</text>
+          <text class="prep-bubble prep-ai contract-preparation-text">AI 模拟回复：{{turn.simulatedParentOutput}}</text>
+          <view class="x-kicker x-space" wx:if="{{turn.userRating}}">你的评分 {{turn.userRating}} 分</view>
+        </view>
+      </block>
+      <view class="prep-turn" wx:if="{{practice.pending}}">
+        <view class="x-strong">第 {{practice.turns.length + 1}} 轮 · 本次待重试表达（尚未核实）</view>
+        <text class="prep-bubble prep-mine contract-preparation-text">你的模拟表达：{{practice.pending}}</text>
+        <view class="x-note x-tight">这一轮尚未获核实，AI 模拟未回复。只有你点“再试一次”才会重新核对当前条件并续交同一轮。</view>
+      </view>
       <button class="x-secondary x-space" wx:if="{{practice.canResume}}" bindtap="retryPractice">再试一次</button>
     </block>
     <view class="x-error x-space" wx:elif="{{practice.kind === 'unavailable'}}">当前无法开始练习，可以继续查看模板或示范。</view>

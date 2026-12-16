@@ -1,16 +1,11 @@
 {
   "repository": "pyxm1618/xiaoshuyin-frontend",
-  "feature": "004-fe-assessment-triage",
+  "feature": "011-fe-phone-contract-preparation",
   "kind": "implementation",
   "files": {
-    "apps/miniprogram/pages/assessment-response/command.ts": "bd195a4836f72987c6f5ea6ade3ee74e8f941f3cc11e061808c7d610b6afbf12",
-    "apps/miniprogram/pages/assessment-response/index.ts": "3de571448cc4b51bf4ea5648ed7f1dd4af33097050c6d2f51eb4f0af1d7858e4",
-    "apps/miniprogram/pages/assessment-response/prompt.ts": "c594ffcf7c1cab7ef78d43c77cf9f0c522ba74b46485a54f82852af074ce5e1c",
-    "apps/miniprogram/pages/family-entry/entry-screen.ts": "462474d4453f9d694683df09b3daf076c0062e88607afe94faf101da738d593a",
-    "apps/miniprogram/pages/family-entry/index.ts": "a8ee84a61c6a3a3c7bf9677bc7fe619e309ad380eb2479227f894e621d18ac21",
-    "apps/miniprogram/pages/family-entry/index.wxml": "3b57af8a13e18aefff97233a7235776f75c63fc6482dc8a065111594cea80f83",
-    "apps/miniprogram/pages/family-entry/journey.ts": "c34f907b65f44a68da1a51ee163c437de0101d63e76cee85addc5267f194138e",
-    "tests/family-entry/assessment-answer.test.mjs": "4935ed31748bc8655a24d72c1b3f35f5b06b44f35eed755cff0f4a62f0e805c5",
-    "tests/family-entry/assessment-understanding.test.mjs": "947c999744abc8cba80a0bebc6a9f2fd3d98af066ae5e36bf58716c234e2d8e9"
+    "apps/miniprogram/pages/phone-contract-preparation/index.ts": "98ab0dd1d2056dc3f071efc658b2b14845eea4eed16cf996b1ab2e2fa7dfb941",
+    "apps/miniprogram/pages/phone-contract-preparation/index.wxml": "17fd9c66d5c2965a3bf75bd9e52f2151fe12aa915dea922646acb28e5587c8c7",
+    "apps/miniprogram/pages/phone-contract-preparation/roleplay.ts": "ae6793725795b3005038d865265bc65f97b4f777e0eba139a1757eb7ca7ece72",
+    "tests/phone-contract-preparation/roleplay.test.mjs": "493a71b4cf4590b8f9fba37da6951b9508aa3f736cd9772b4e50e4c79c53dcc6"
   }
 }

@@ -12,7 +12,8 @@ type Action = { kind: 'start' } | { kind: 'turn'; text: string }
   | { kind: 'rate'; turnId: string; rating: number } | { kind: 'select'; turnId: string };
 export type RoleplayState =
   | { kind: 'ready' | 'loading' | 'unavailable' | 'unconfirmed' }
-  | { kind: 'hold'; reason: Hold | 'PROFESSIONAL_CONTENT_NOT_VERIFIED'; canResume: boolean }
+  | { kind: 'hold'; reason: Hold | 'PROFESSIONAL_CONTENT_NOT_VERIFIED'; canResume: boolean;
+      version?: string; turns?: Turn[]; pending?: string }
   | { kind: 'open'; version: string; turns: Turn[] }
   | { kind: 'saved-reference'; version: string; round: number }
   | { kind: 'saved'; version: string; selected: Turn };
@@ -81,10 +82,15 @@ export function createRoleplay(transport: Transport, context: PhoneContractConte
 
   function hold(action: Action, reason: Hold): void {
     held = action;
+    if (action.kind === 'turn' && approvedVersion) {
+      show({ kind: 'hold', reason, canResume: true, version: approvedVersion,
+        turns: [...turns], pending: action.text.trim() });
+      return;
+    }
     show({ kind: 'hold', reason, canResume: true });
   }
 
-  async function act(action: Action): Promise<void> {
+  async function act(action: Action): Promise<string | undefined> {
     if (busy || signal.cancelled || !approvedVersion || (action.kind === 'start' ? !!session : !session)) return;
     const active = session;
     const chosen = action.kind === 'rate' || action.kind === 'select' ? turns.find(turn => turn.id === action.turnId) : undefined;
@@ -95,6 +101,7 @@ export function createRoleplay(transport: Transport, context: PhoneContractConte
     busy = true;
     held = undefined;
     show({ kind: 'loading' });
+    let verifiedTurnText: string | undefined;
     try {
       const node = await recheckNode();
       if (!node || !isAvailable(node)) { show({ kind: 'unavailable' }); return; }
@@ -125,6 +132,7 @@ export function createRoleplay(transport: Transport, context: PhoneContractConte
             || result.data.simulatedChildInput !== action.text.trim() || !result.data.simulatedParentOutput.trim()
             || result.data.roundNumber !== turns.length + 1) { show({ kind: 'unconfirmed' }); return; }
           turns = [...turns, result.data];
+          verifiedTurnText = result.data.simulatedChildInput;
         } else if (action.kind === 'rate') {
           const result = await transport.request('/api/v1/cases/{id}/digital-use/roleplays/{sessionId}/rate', 'post', {
             ...options, pathParams, body: { expectedCaseVersion, turnId: action.turnId, rating: action.rating },
@@ -155,10 +163,11 @@ export function createRoleplay(transport: Transport, context: PhoneContractConte
         }
       }
       show({ kind: 'open', version: approvedVersion, turns });
+      return verifiedTurnText;
     } finally {
       busy = false;
     }
   }
 
-  return { open, act, retry: () => held && act(held) };
+  return { open, act, retry: async () => (held ? act(held) : undefined) };
 }
