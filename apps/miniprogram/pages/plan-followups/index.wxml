@@ -30,7 +30,11 @@
         <image wx:if="{{view.status === 'SCHEDULED' && !view.reviewCheckFailed}}" class="x-actor visit-actor" mode="aspectFit" src="/art/parent-06.png" aria-hidden="true"/>
       </view>
       <view class="visit-foot x-space">
-        <view class="x-body">你可以主动从进展回到当前问题。</view>
+        <block wx:if="{{view.status === 'SCHEDULED'}}">
+          <view class="x-body">需要按约定时间自行返回，你也可以主动从进展回到当前问题。</view>
+          <view class="x-note x-tight">当前页面无法确认是否有提醒。</view>
+        </block>
+        <view wx:elif="{{view.status === 'CANCELLED'}}" class="x-body">这条回访安排已取消，以上仅保留原安排时间。你仍可以主动从进展回到当前问题。</view>
         <view wx:if="{{view.reviewCheckFailed}}" role="status" class="x-error x-tight">暂时无法核实能否开始这次回顾。</view>
         <button wx:if="{{view.reviewCheckFailed && !exportView}}" bindtap="openFollowups" class="x-secondary x-space">重新核实回访与回顾</button>
         <button wx:if="{{mayReturnToReview && !exportView}}" bindtap="openScheduledReview" class="x-primary x-space">回到这版计划的回顾</button>
@@ -102,6 +106,7 @@
         </view>
       </view>
     </block>
+    <button wx:if="{{caseOnly && view.kind === 'failed'}}" bindtap="openFollowups" class="x-secondary x-space">重新读取回访安排</button>
     <button wx:if="{{!caseOnly && (view.kind === 'records' || view.kind === 'empty' || view.kind === 'failed')}}"
       bindtap="openFollowups" class="x-link x-tight">重新读取回访记录</button>
   </block>
