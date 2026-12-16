@@ -2,22 +2,22 @@
   "feature": "004-fe-assessment-triage",
   "role": "Plan AI 2",
   "decision": "PASS",
-  "evidence": "Plan AI 1 冻结 T019，Plan AI 2 对照前端基准 56cd71cb 与正式合同 db4c6570 复核五件。冻结 spec 原文逐字保留；tasks 仅新增单条未完成 T019（U05，tests/family-entry/assessment-answer.test.mjs），其他任务、勾选与历史不动；T019 仅追加到原含 T018 的 [ADMISSION] 组，原四条准入分组、路径、操作、所有权与 G6 T012 的 wp2-supplemental-release 阻断保留。范围限 assessment-response/{prompt.ts,index.ts,index.wxml,command.ts}、family-entry/{journey.ts,entry-screen.ts,index.ts,index.wxml} 及 tests/family-entry/{assessment-answer,assessment-understanding}.test.mjs 的必要子集；仅将两处既有返回接回同案最新进展并按需重登只读查看唯一关联 A2007 时间线的 A2010 已存总结，不新增合同、路径、操作、页面或任务线。详见 analyze.md T019。本次为规划复核，不是实现、上线、专业批准或真实服务/设备验收。",
+  "evidence": "Plan AI 1 冻结 T020 后，Plan AI 2 复核五份冻结工件并完成本次 Audit 1 续签（analyze.md 末段未签记录属 Analyze 当时状态，原时点保持不变）。对照基线 4418792d 与已锁定合同 db4c6570：spec.md 逐字保留 T020 冻结原文；tasks.md 仅新增单条未完成 T020（REQ:U05，tests/family-entry/assessment-answer.test.mjs），既有任务状态与 T012 条件停点不变；T020 仅追加至含 T019 的 [ADMISSION] 组，原四组、路径、操作、所有权及 G6 T012 的 wp2-supplemental-release 阻断不变。实施限 assessment-response/command.ts、assessment-recovery/reader.ts、tests/family-entry/assessment-answer.test.mjs 与 T020 勾选，仅承接 A2002 OTHER_CONTENT 返回首页及换会话只读提示，不接 A2001 OTHER_CONTENT 或 A1000 重新选择。后端 44a45259 写入返回原因来自既有后端测试、重读形状据后端实现核对，不构成前端已联调；本次仅为规划准入复核，不代表实现、正式服务、真机或上线验收。",
   "artifacts": {
-    "spec.md": "6b0df01c0dcb29bbff998d1023b68afa3f2ec269dd3ca0756f144c773c962897",
-    "plan.md": "c558f7bbbe445dc5a67633515f53a6247297956c85b3776cdba7809dc4038a29",
-    "checklist.md": "ab1c3e0dd001130fb9fb4540bd64944281c038405bc7e9b589245dcb6172869b",
-    "tasks.md": "1b78c631687e4252e7ddc4f776af6ca4023fdaa731c4eb7a8aeab7b77f426f06",
-    "analyze.md": "deffe29dfbac2f2eb8daa1b4b3cf5c8a52622de5b56423cd75f465996206181d"
+    "spec.md": "b3906ab565748b59cde60d2b6f7c4134e1f758c52e6e75325aedcf83d18885e8",
+    "plan.md": "21e70cc94316e5aebe8972de867276a770a03dfe1be6fc72815a3fc3eed7fe9a",
+    "checklist.md": "58d126ac2a060eebd45cad13e5de2eba298c6c2962dba3f44c3a0acf467f580e",
+    "tasks.md": "36d87ff6a803dfb6b3eef19ac75404803893e7ea0baf96e4e99e56aa8833cc3d",
+    "analyze.md": "c4e4262fba360b4dee784e62bfef875a0b7a184a0a6ba31d44eca502fcea8055"
   },
   "semanticAssessment": {
     "businessSemantics": "CHANGED",
-    "rationale": "仅两处既有返回目的地改为同案最新进展，并按需在重登只读查看由已完成 A2010 唯一关联 A2007 时间线的已生成方案总结；A3000 与 A4001 同时活动时不当作下一道评估、不代选、不确认目标、不启动计划或提醒。保留理解/目标、家庭联盟、手机约定各自合法入口与表单、写入、重试、暂缓、其他评估和返回首页行为；仅以本次授权、同案同版 Scene 和当前已确认有效理解为准，异常时清旧展示且不拦合法入口，无本地重建、跨会话缓存、重复生成或写入。",
-    "evidence": "冻结 spec T019；V1 产品原 A 2010、V1-D07/D08/D30/D31，V1 技术 §12.3B.6 及 A2007/A2010 产物约束。核对 command.ts:151–171、assessment-response/index.ts:184–186、entry-screen.ts:203–215 与 257–260、family-entry/index.ts:1286–1288、prompt.ts:335–355 及 journey.ts:146–210 的既有投影与返回路径。CHK038–039 区分设计、正式服务与合成验证。"
+    "rationale": "仅补齐 A2002 本人明确选择 OTHER_CONTENT 后的返回首页及换会话只读提示：沿既有节点应答提交后，须写回执与独立重读均核实同案、同评估对象、同场景包及同一已完成 A2002 修订，branchReasonCodes 与 routeReasonCode 均为 USER_WANTS_OTHER_CONTENT 且无活动后续或恢复要求，才显示已记录选择并经既有 assessmenthome 按钮回首页，不把已完成 currentNode 当作下一题，未核实时不声称返回成功或追加写入；换会话仅凭本次授权同案同版 Scene 仍满足上述完成事实时以既有只读 stopMessage 提示已记录、可回首页，不重开节点、不复用旧回执、不代选。愿意进一步评估（01004）、坚持继续当前问题（A2003）、失权与恢复路径及既有退出分支均不变，不接 A2001 OTHER_CONTENT、A1000 重新选择或改变其他内容、AI、专业规则与初始分流。",
+    "evidence": "冻结 spec T020；Docs/V1产品需求.md:1004–1022（A2002 三种选择）与 Docs/V1技术设计.md §12.3A（1951–1957）；已锁定合同 db4c6570；前端静态核对 prompt.ts:26–58、command.ts:14–23/93–115/158–169、assessment-response/index.ts:184–187、reader.ts:103–138、family-entry/index.wxml:367–374 及 assessment-answer.test.mjs:16–81/640–695。后端 44a45259 写入 routeReasonCode 来自原测试、重读分支来自实现核对，未计前端联调。CHK040–041 区分设计、合成测试与真实服务及真机验收。"
   },
-  "checkedAt": "2026-12-16T15:36:27Z",
-  "frontendBase": "56cd71cb886412e5a5d32e2c7b44c551c514fe41",
-  "planningHead": "a811cc0312477b10bdbc4a3a777a68a0005be97e",
-  "planningTree": "88d1d8c97e991455cb3d4e08f9413fea08e5bdab",
+  "checkedAt": "2026-12-16T22:10:35Z",
+  "frontendBase": "4418792de6490275898baab056342ba171bfd541",
+  "planningHead": "83f3c8541a6892382eeb88e4ca65ffd809e53ea9",
+  "planningTree": "2462afa734561056bf51f0a489b903509a02cd89",
   "contractSource": "db4c6570f97744f6470b7c321443456fa28fd14e"
 }
