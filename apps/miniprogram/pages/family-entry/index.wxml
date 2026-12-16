@@ -238,6 +238,23 @@
                 <view class="small-arrow"></view>
               </button>
             </view>
+            <view wx:if="{{entry.canCheckSummary}}" class="x-space">
+              <button class="x-secondary x-space" bindtap="openSavedSummary">查看方案总结</button>
+              <view wx:if="{{savedSummary}}" class="x-card x-space">
+                <view wx:if="{{savedSummary.kind === 'loading'}}" role="status" class="x-note">正在核对本案已保存的方案总结…</view>
+                <view wx:elif="{{savedSummary.kind === 'unavailable'}}" role="status" class="x-note">{{savedSummary.notice}}</view>
+                <block wx:else>
+                  <view class="x-heading">{{savedSummary.document.title}}</view>
+                  <view class="x-body">{{savedSummary.document.introduction}}</view>
+                  <view wx:for="{{savedSummary.document.timing}}" wx:key="label">{{item.label}}：{{item.time}}</view>
+                  <view class="x-tile" wx:for="{{savedSummary.document.nextSteps}}" wx:key="title">
+                    <view class="x-strong">{{item.title}}</view><view>{{item.description}}</view>
+                  </view>
+                  <view class="x-note">{{savedSummary.document.reminderNote}}</view>
+                </block>
+                <button class="x-link" bindtap="closeSavedSummary">{{savedSummary.kind === 'loading' ? '取消查看' : '收起方案总结'}}</button>
+              </view>
+            </view>
           </view>
           <view hidden="{{chapter !== 'story'}}">
             <a2001-first-answer wx:if="{{entry.kind === 'detail' && entry.canReadAssessment}}" id="a2001-first-answer" bind:checkassessment="readAssessment"></a2001-first-answer>
@@ -354,7 +371,7 @@
         <button class="x-primary x-space" wx:if="{{entry.canOpenUnderstanding}}" bindtap="openAssessmentUnderstanding">核对当前问题理解</button>
         <a2001-first-answer wx:if="{{entry.firstAnswer}}" id="a2001-first-answer" bind:checkassessment="continueAssessment"></a2001-first-answer>
         <assessment-response wx:if="{{entry.hasPrompt}}" id="assessment-response"
-          bind:continueassessment="continueAssessment" bind:assessmenthome="assessmentHome"></assessment-response>
+          bind:continueassessment="continueAssessment" bind:assessmenthome="assessmentHome" bind:assessmentprogress="assessmentProgress"></assessment-response>
       </block>
 
       <block wx:elif="{{entry.kind === 'loading'}}">

@@ -338,7 +338,11 @@ export function readSummaryDocument(
   const artifact = scene.artifacts.find(item => item.type === 'SOLUTION_SUMMARY' && item.sourceNodeCode === 'A2010'
     && item.schemaVersion === 'v1' && item.data.derivedFromTimelineArtifactId === prompt.timelineId
     && node.outputRefs.some(ref => ref.type === 'SCENE_ARTIFACT' && ref.id === item.id));
-  const document = asRecord(artifact?.data.document);
+  return projectSummaryDocument(artifact?.data.document);
+}
+
+function projectSummaryDocument(value: unknown): SummaryDocument | undefined {
+  const document = asRecord(value);
   if (!document || typeof document.title !== 'string' || typeof document.introduction !== 'string'
     || typeof document.reminderNote !== 'string' || !Array.isArray(document.timing) || !Array.isArray(document.nextSteps)) return undefined;
   const timing = document.timing.flatMap((value: unknown) => {
@@ -352,6 +356,30 @@ export function readSummaryDocument(
   });
   if (!timing.length || timing.length !== document.timing.length || nextSteps.length !== document.nextSteps.length) return undefined;
   return { title: document.title, introduction: document.introduction, timing, nextSteps, reminderNote: document.reminderNote };
+}
+
+export function readStoredSummaryDocument(scene: Scene): SummaryDocument | undefined {
+  const nodes = scene.nodes.filter(node => node.nodeCode === 'A2010');
+  const [node] = nodes;
+  if (nodes.length !== 1 || node?.sourceNodeCode !== 'A 2010' || node.status !== 'COMPLETED') return undefined;
+  const timelineId = uniqueArtifactId(node.inputRefs);
+  const summaryId = uniqueArtifactId(node.outputRefs);
+  if (!timelineId || !summaryId || timelineId === summaryId) return undefined;
+  const timelines = scene.artifacts.filter(item => item.id === timelineId);
+  const summaries = scene.artifacts.filter(item => item.id === summaryId);
+  const [timeline] = timelines;
+  const [summary] = summaries;
+  if (timelines.length !== 1 || timeline?.type !== 'TIMELINE' || timeline.sourceNodeCode !== 'A2007'
+    || timeline.schemaVersion !== 'v1' || !asRecord(timeline.data.timeline)
+    || summaries.length !== 1 || summary?.type !== 'SOLUTION_SUMMARY' || summary.sourceNodeCode !== 'A2010'
+    || summary.schemaVersion !== 'v1' || uniqueArtifactId(summary.sourceRefs) !== timelineId
+    || summary.data.derivedFromTimelineArtifactId !== timelineId) return undefined;
+  return projectSummaryDocument(summary.data.document);
+}
+
+function uniqueArtifactId(refs: Scene['nodes'][number]['inputRefs']): string | undefined {
+  const artifacts = refs.filter(ref => ref.type === 'SCENE_ARTIFACT');
+  return artifacts.length === 1 ? artifacts[0]?.id : undefined;
 }
 
 // Canonical SHA-256 of the two ordered V1 questions, as checked by #442.

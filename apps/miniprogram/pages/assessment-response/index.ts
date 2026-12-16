@@ -183,7 +183,8 @@ Component({
     },
     reopen(): void {
       const { view } = this.data;
-      this.triggerEvent(view.kind === 'recorded' && view.returnsHome ? 'assessmenthome' : 'continueassessment');
+      this.triggerEvent(view.kind === 'recorded' && view.returnsHome ? 'assessmenthome'
+        : view.kind === 'recorded' && view.document ? 'assessmentprogress' : 'continueassessment');
     },
     clear(): void {
       bindings.get(this)?.owner?.cancel();

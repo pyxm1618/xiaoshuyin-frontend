@@ -1,7 +1,7 @@
 import { protectionSession, type ProtectionView } from '../action-feedback/protection-observations';
 import { readMaintenance } from '../action-feedback/maintenance';
 import type { MaintenanceView } from '../action-feedback/maintenance';
-import type { AssessmentPrompt } from '../assessment-response/prompt';
+import type { AssessmentPrompt, SummaryDocument } from '../assessment-response/prompt';
 import { currentFamilyEntryHost } from '../../family-entry-host';
 import type { FamilyEntryHandoff } from '../../family-entry-host';
 import { readConfiguredTransport } from '../../configured-api';
@@ -165,6 +165,9 @@ type ChildEntry = {
   actor: ChildParticipationSession;
 };
 
+type SavedSummaryView = { kind: 'loading' } | { kind: 'unavailable'; notice: string }
+  | { kind: 'document'; document: SummaryDocument };
+
 type PlanResume = {
   locator: CaseLocator;
   taskId?: string;
@@ -236,6 +239,7 @@ Page({
     protection: null as ProtectionView | null,
     canReadProtection: false,
     maintenance: null as MaintenanceView | null,
+    savedSummary: null as SavedSummaryView | null,
     entry: { kind: 'loading' } as FamilyDisplay,
   },
   visibleSection: undefined as ParentSection | undefined,
@@ -270,6 +274,7 @@ Page({
   newChildReceipt: undefined as NewChildReceipt | undefined,
   initialAssessmentChild: undefined as { caseId: string; targetPersonId: string } | undefined,
   childIntakeRead: undefined as RequestOwner | undefined,
+  summaryOwner: undefined as RequestOwner | undefined,
 
   positionHeader(): void {
     if (typeof wx === 'undefined') return;
@@ -307,6 +312,7 @@ Page({
     const value: unknown = event.currentTarget.dataset.chapter;
     if (typeof value !== 'string' || (value !== '' && !Object.prototype.hasOwnProperty.call(chapters, value))) return;
     if ((value === 'review' && !this.data.reviewVisible) || (value === 'contract' && !this.data.contractVisible)) return;
+    this.closeSavedSummary();
     const scrollToTop = () => {
       if (typeof wx !== 'undefined') wx.pageScrollTo?.({ scrollTop: 0, duration: 0 });
     };
@@ -556,6 +562,7 @@ Page({
   },
 
   connectJourney(transport?: Transport, session?: EntryContext, openedCase?: CaseLocator): void {
+    this.closeSavedSummary();
     if (this.connectedContext !== session) {
       this.clearFreshConcern();
       this.connectedComponent<OwnReceiptsComponent>('#own-request-receipts')?.clear();
@@ -608,6 +615,8 @@ Page({
       },
     }, (entry, locator, prompt, presented) => {
       const sequence = ++this.viewSequence;
+      this.summaryOwner?.cancel();
+      this.summaryOwner = undefined;
       const opening = this.openingIntake;
       // Only the loading view of this particular open may carry the shortcut forward.
       if (entry.kind !== 'loading' || this.data.entry.kind !== 'mine') this.openingIntake = undefined;
@@ -677,7 +686,7 @@ Page({
       const canReadProtection = !!context && !context.readOnly && !!locator && this.visibleSection === 'home'
         && entry.kind === 'current' && entry.statusLabel === '处理中' && entry.phaseLabel === '回顾';
       if (canReadProtection) this.protectionLocator = locator;
-      this.setData({ canReadProtection, maintenance: null, intakeChanged: false, chapter: story ? 'story' : '', minePanel: '', allianceTitle: '', inAllianceTarget: false, contractVisible: false, reviewVisible: false, entry: {
+      this.setData({ canReadProtection, maintenance: null, intakeChanged: false, savedSummary: null, chapter: story ? 'story' : '', minePanel: '', allianceTitle: '', inAllianceTarget: false, contractVisible: false, reviewVisible: false, entry: {
         ...view,
         ...(prompt?.nodeCode === 'A2001' && context && !context.readOnly ? { firstAnswer: true } : {}),
         ...(canCloseCase ? { canCloseCase: true } : {}),
@@ -1240,6 +1249,7 @@ Page({
     this.homeRead?.cancel();
     this.closeProtectionObservations();
     this.protectionLocator = undefined;
+    this.closeSavedSummary();
     this.setData({ maintenance: null, canReadProtection: false });
     this.connectedComponent<ActiveReentryComponent>('#active-child-reentry')?.clear();
     this.connectedComponent<OwnReceiptsComponent>('#own-request-receipts')?.clear();
@@ -1317,6 +1327,32 @@ Page({
 
   continueAssessment(): void {
     void this.screen?.continueAssessment();
+  },
+
+  assessmentProgress(): void {
+    void this.screen?.returnToProgress();
+  },
+
+  async openSavedSummary(): Promise<void> {
+    if (!this.screen || this.data.chapter || this.data.entry.kind !== 'detail' || !this.data.entry.canCheckSummary) return;
+    this.summaryOwner?.cancel();
+    const owner = createRequestOwner();
+    this.summaryOwner = owner;
+    this.setData({ savedSummary: { kind: 'loading' } });
+    const result = await this.screen.readSavedSummary(owner.signal);
+    if (!owner.active || !result) return;
+    this.summaryOwner = undefined;
+    if (result.kind !== 'saved-summary') {
+      this.setData({ savedSummary: { kind: 'unavailable', notice: '暂时无法查看方案总结。' } });
+      return;
+    }
+    this.setData({ savedSummary: { kind: 'document', document: result.document } });
+  },
+
+  closeSavedSummary(): void {
+    this.summaryOwner?.cancel();
+    this.summaryOwner = undefined;
+    if (this.data.savedSummary) this.setData({ savedSummary: null });
   },
 
   async openAssessmentUnderstanding(): Promise<void> {

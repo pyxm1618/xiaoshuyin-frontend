@@ -1,14 +1,21 @@
 {
   "repository": "pyxm1618/xiaoshuyin-frontend",
   "feature": "004-fe-assessment-triage",
-  "base": "fb5d401b496c891fbb6ac6e638826aa7567ab4be",
-  "binding": "4fc405b7fb255b6b7df7dd453c9478e8696274c47abc3872908507d066cbcb43",
+  "base": "6fe9791dc764bdfe63d372a27f4f54300e49a1af",
+  "binding": "4cadf72c1634852c22a7c6880e2a3420a3584db34047748b70bda9f46fccf5d7",
   "tasks": {
-    "T018": {
-      "taskDigest": "56a003c27cdfa71e7bb5ac2bfecc76f3e45120c447123962c70a9b0767886a98",
+    "T019": {
+      "taskDigest": "70047805a5444450efd1b0c16c77382dc71671075eab64c62d6cd4c5d8e09b5c",
       "files": [
-        "apps/miniprogram/pages/assessment-recovery/reader.ts",
-        "tests/family-entry/assessment-recovery.test.mjs"
+        "apps/miniprogram/pages/assessment-response/command.ts",
+        "apps/miniprogram/pages/assessment-response/index.ts",
+        "apps/miniprogram/pages/assessment-response/prompt.ts",
+        "apps/miniprogram/pages/family-entry/entry-screen.ts",
+        "apps/miniprogram/pages/family-entry/index.ts",
+        "apps/miniprogram/pages/family-entry/index.wxml",
+        "apps/miniprogram/pages/family-entry/journey.ts",
+        "tests/family-entry/assessment-answer.test.mjs",
+        "tests/family-entry/assessment-understanding.test.mjs"
       ]
     }
   }
