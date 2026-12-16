@@ -67,6 +67,7 @@ T016 沿用下列正式操作。基线 bf10b19b 的 .specify/contract-source.jso
 [CONTRACT] GET /api/v1/cases/{id}
 [CONTRACT] GET /api/v1/cases/{id}/return-summary
 [CONTRACT] POST /api/v1/cases/{id}/messages
+[CONTRACT] POST /api/v1/data-requests
 [CONTRACT] GET /api/v1/consents
 [CONTRACT] POST /api/v1/consents/{id}/revoke
 [CONTRACT] POST /api/v1/consents
@@ -198,3 +199,11 @@ US-3 (P1) 题面不可用、版本变化、信息不足、事实冲突、F 优�
 ## T015 正常版本暂停本人模型用途
 
 原题、重登同题和答后回执均不提供 A2001 本人模型用途入口，不读写该用途，不显示已授权。此限制优先于 T014 的正常页面挂载要求。未开放不表示本人拒绝、已撤回或记录被删除。保留原决定及隔离演练中的本人查询、精读和明确撤回。不得自动转授、启动模型或外发。普通答题、监护、补评及其他资料权利保持原状。
+
+## T017 · U05 本人仍想继续解决手机使用问题（Plan AI 1 冻结）
+
+家长从原问题核对当前评估时，只在当前获准且题面有效的 A2001 上，若同次 explicitIntentSubmission 的 when 为 USER_EXPLICITLY_STATES_INTENT、field 为 choice、acceptedValues 含 CONTINUE_DIGITAL_USE，可主动选择「我还是想继续解决手机使用问题」。这是本人表达意愿的独立操作，允许 question.options 仅列一般建议。保留建议的原有资格与原标签，两者互斥、初始均未选。本人选定后另行确认，才按当前题位提交 choice。只按服务端回执和重新读取的可用结果核对后续题或理解。不得从文字或失败推断意愿、预设 A2003、宣称已生成理解，或提前展示 OTHER_CONTENT 和三项澄清。
+
+家长也可以只写原话。快捷选项可填入空白输入框，仍可修改。原话非空且不同时须让本人明确保留或替换，默认保留。填入不提交、不代选。沿用首答挑战、本人提交、结果未知的原键重试、409 同题重核及换人清空。对话 201 且 persisted 为真时仅说明回答已记录、暂未获得对话结果。本人可从该回执点击核对原案当前评估，无需再次发送原话。保留原消息的删除申请与回执，确认中、提交中或结果不明时不得因新入口丢失状态。T015 的正常版本隔离继续生效。
+
+普通「核对当前评估」的 A2001 题面也能直接触达上述本人原话。与「最初的记录」复用同一组件及合法重读，同一时刻只有一个输入和一份草稿。只在当次已核准的 firstAnswerChallenge 有效时可提交原话。缺少挑战不表示已答，不影响独立表达继续意愿。

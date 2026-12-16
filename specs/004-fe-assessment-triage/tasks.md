@@ -19,6 +19,7 @@
 - [x] T014 本人单独查看 A2001 本次首答的模型用途，拒绝或授予、同题重登读回、凭原决定明确撤回，核未选仍可合法保存与旧分支隔离 [REQ:V1-C21] [VERIFY:test:tests/a2001-first-answer/answer.test.mjs]
 - [x] T015 正常版本暂停原题、重登同题和答后回执的本人模型用途入口、显示和请求，保留原业务与隔离精读撤回验证 [REQ:V1-C21] [VERIFY:test:tests/a2001-first-answer/answer.test.mjs]
 - [x] T016 从孩子建档成功面板只读返回同一开放待起评问题，复核本人、家庭和案版后显示最初记录与选人入口，核补称呼、主动明选再确认、换案失权与未决保护 [REQ:U05] [VERIFY:test:tests/family-entry/current-assessment-choices.test.mjs]
+- [ ] T017 在 A2001 由本人明确选择继续解决手机使用问题，独立确认后按节点回执与重读核实。正常题面复用本人原话入口，保护快捷填入前的草稿，首答已存时可主动核对当前评估，保全删除申请未决状态，联验 tests/a2001-first-answer/answer.test.mjs [REQ:U05] [VERIFY:test:tests/family-entry/assessment-answer.test.mjs]
 
 G4 保留历史 T007，T009–T011 仅在本次规划合并且 Main 验收通过后按 Owner 授权实施。G6 T012 受 supplemental 缺口阻断，原披露测试只读回归。正式专业发布与真实用户验收另核。
 
