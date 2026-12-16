@@ -1,9 +1,9 @@
 {
   "repository": "pyxm1618/xiaoshuyin-frontend",
-  "feature": "006-fe-goal-solution-direction",
+  "feature": "004-fe-assessment-triage",
   "kind": "implementation",
   "files": {
-    "apps/miniprogram/pages/understanding-goal/index.ts": "ab9a7bdbda9f685e26eb2c37c44cc8de0bed7c31b9e34fbf1113f1ec3188cfb2",
-    "tests/fe-006/first-goal.test.mjs": "db7abe5e2e044e646da91e67c0f47c903b9fae59d779dabede6fde1492d2b3ce"
+    "apps/miniprogram/pages/assessment-recovery/reader.ts": "0b351dd2bbe00e26ecc6239e72113612e0cf00378cfdbc059c1d00c9a7c8142b",
+    "tests/family-entry/assessment-recovery.test.mjs": "97143a5047ccf7b5e92196251a28e11e6b3ab4d66d02f9da4b4a0a7f87fc2505"
   }
 }

@@ -332,3 +332,108 @@ it.each(['evidenceCode','reasonCode','evidenceFamily'])('refuses mismatched reco
   expect(opened.prompt).toBeUndefined();
   expect(f.writes).toHaveLength(0);
 });
+
+const advicePath = scenePath + '/nodes/A1000';
+const adviceNode = { ...assessmentNode.node, nodeCode: 'A1000', sourceNodeCode: 'A1000', status: 'AVAILABLE' };
+const adviceReachable = { ...assessmentScene.reachableNodes[0], nodeCode: 'A1000', sourceNodeCode: 'A1000' };
+const adviceScene = { ...assessmentScene, nodes: [adviceNode], activeNodes: [adviceNode],
+  currentNode: adviceNode, reachableNodes: [adviceReachable], recovery: null };
+const adviceVersion = 'synthetic-advice-v1';
+const adviceBody = '合成建议第一行\n  合成建议第二行（历史参考限定）\n';
+const adviceDetail = { ...assessmentNode, node: adviceNode, activeNodes: [adviceNode],
+  reachableNodes: [adviceReachable], recovery: null, content: {
+    ...assessmentNode.content, nodeCode: 'A1000', availability: 'AVAILABLE',
+    authorityKind: 'PROFESSIONAL_PUBLISHED', contentVersion: adviceVersion,
+    provenance: {
+      authorityDocument: 'Docs/V1产品需求.md', authorityDocumentVersion: 'v3.9',
+      sourceBlob: '41a04a12db3d3a6ce59141e136de968f8a4944ee', sectionHeading: '使用手机的建议',
+      contentVersion: adviceVersion,
+    },
+    body: adviceBody, question: null, missing: [],
+  } };
+
+async function adviceScreen(overrides = {}, onSessionUnavailable) {
+  const responses = { ...assessmentResponses, [scenePath]: [200, adviceScene], [advicePath]: [200, adviceDetail], ...overrides };
+  const { journey, calls } = scenario(responses);
+  const views = [];
+  const screen = createEntryScreen(journey, (view, _locator, prompt) => views.push({ view, prompt }), context, undefined, onSessionUnavailable);
+  await screen.refresh();
+  await screen.open();
+  await screen.readAssessment();
+  return { screen, views, calls, responses };
+}
+
+it('shows published A1000 advice verbatim only for the active current node without writes', async () => {
+  const { views, calls } = await adviceScreen();
+  expect(views.at(-1).view).toMatchObject({ kind: 'assessment', hasPrompt: true });
+  expect(views.at(-1).view.body).toBe(adviceBody);
+  expect(views.at(-1).view).not.toHaveProperty('stopMessage');
+  expect(views.at(-1).prompt).toMatchObject({ kind: 'choice', nodeCode: 'A1000',
+    options: [{ value: 'RETURN_MAIN' }] });
+  expect(calls.every(([, method]) => method === 'GET')).toBe(true);
+});
+
+it.each([
+  ['ordinary frozen text', { authorityKind: 'PRODUCT_FROZEN' }],
+  ['source mismatch', { provenance: { ...adviceDetail.content.provenance, sourceBlob: 'a'.repeat(40) } }],
+  ['withdrawn content', { availability: 'UNAVAILABLE',
+    missing: [{ contentKind: 'PROFESSIONAL_APPROVED_CONTENT', authorityRef: 'synthetic', reason: 'synthetic' }] }],
+  ['blank body', { body: ' \n ' }],
+])('withholds A1000 advice for %s while keeping the return action', async (_name, content) => {
+  const { views, calls } = await adviceScreen({
+    [advicePath]: [200, { ...adviceDetail, content: { ...adviceDetail.content, ...content } }],
+  });
+  expect(views.at(-1).view).toMatchObject({
+    kind: 'assessment', body: null, stopMessage: '当前没有可展示的手机使用建议。',
+  });
+  expect(views.at(-1).prompt).toMatchObject({ kind: 'choice', nodeCode: 'A1000',
+    options: [{ value: 'RETURN_MAIN' }] });
+  expect(calls.every(([, method]) => method === 'GET')).toBe(true);
+});
+
+it.each([
+  ['scene', { ...adviceScene, activeNodes: [] }, adviceDetail],
+  ['node', adviceScene, { ...adviceDetail, activeNodes: [] }],
+])('withholds A1000 advice when %s activeNodes omits the node', async (_source, sceneResponse, detailResponse) => {
+  const { views } = await adviceScreen({
+    [scenePath]: [200, sceneResponse],
+    [advicePath]: [200, detailResponse],
+  });
+  expect(views.at(-1).view).toMatchObject({
+    kind: 'assessment', body: null, stopMessage: '当前没有可展示的手机使用建议。',
+  });
+});
+
+it('clears shown A1000 advice after the scene moves to another case version', async () => {
+  const { screen, views, responses } = await adviceScreen();
+  expect(views.at(-1).view.body).toBe(adviceBody);
+  responses[scenePath] = [200, { ...adviceScene, caseVersion: adviceScene.caseVersion + 1 }];
+  await screen.continueAssessment();
+  expect(views.at(-1).view).toEqual({ kind: 'unknown' });
+  expect(JSON.stringify(views.at(-1))).not.toContain(adviceBody);
+});
+
+it('clears shown A1000 advice after node access is revoked', async () => {
+  const invalidated = vi.fn();
+  const { screen, views, responses } = await adviceScreen({}, invalidated);
+  expect(views.at(-1).view.body).toBe(adviceBody);
+  responses[advicePath] = [401, { code: 'UNAUTHENTICATED', message: 'synthetic expiry' }];
+  await screen.continueAssessment();
+  expect(invalidated).toHaveBeenCalledOnce();
+  expect(views.at(-1).view.kind).toBe('unavailable');
+  expect(JSON.stringify(views.at(-1))).not.toContain(adviceBody);
+});
+
+it('does not extend published A1000 body rules to other nodes', async () => {
+  const { screen, views, calls } = await assessmentScreen({
+    [targetPath]: [200, {
+      ...targetDetail,
+      content: { ...targetDetail.content, availability: 'AVAILABLE', authorityKind: 'PROFESSIONAL_PUBLISHED',
+        contentVersion: adviceVersion, provenance: adviceDetail.content.provenance, body: '合成非目标正文',
+        question: null, missing: [] },
+    }],
+  });
+  await screen.openAssessmentCorrection();
+  expect(views.at(-1)).toMatchObject({ kind: 'assessment-recovery', opening: 'unavailable-content', body: null });
+  expect(calls.every(([, method]) => method === 'GET')).toBe(true);
+});
