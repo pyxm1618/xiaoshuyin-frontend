@@ -50,7 +50,7 @@ T107 限本组已有 `understanding-goal/goal.ts`、`understanding-goal/index.ts
 [FORBID] apps/miniprogram/transport/
 [FORBID] packages/generated/
 [FORBID] .github/
-[ADMISSION] {"tasks":["T101","T102","T103","T104","T105","T106","T107"],"paths":["apps/miniprogram/pages/understanding-goal/goal.ts","apps/miniprogram/pages/understanding-goal/first-goal.ts","apps/miniprogram/pages/understanding-goal/goal-panel.json","apps/miniprogram/pages/understanding-goal/goal-panel.ts","apps/miniprogram/pages/understanding-goal/goal-panel.wxml","tests/fe-006/existing-goal.test.mjs","tests/fe-006/first-goal.test.mjs","apps/miniprogram/pages/understanding-goal/index.json","apps/miniprogram/pages/understanding-goal/index.ts","apps/miniprogram/pages/understanding-goal/index.wxml","apps/miniprogram/pages/understanding-goal/index.wxss","tests/understanding-goal/draft.test.mjs","tests/understanding-goal/goal.test.mjs","apps/miniprogram/pages/family-entry/index.ts"],"operations":["GET /api/v1/me","GET /api/v1/families/current","GET /api/v1/cases","GET /api/v1/cases/{id}/goals/current","POST /api/v1/cases/{id}/goals","POST /api/v1/cases/{id}/messages","GET /api/v1/cases/{id}/problem-formulations/current","POST /api/v1/cases/{id}/problem-formulations/{version}/corrections","POST /api/v1/cases/{id}/problem-formulations/{version}/dispute","POST /api/v1/cases/{id}/problem-formulations/{version}/confirm","GET /api/v1/cases/{id}","GET /api/v1/cases/{id}/return-summary","GET /api/v1/cases/{id}/reviews","GET /api/v1/cases/{id}/interventions"],"gaps":[]}
+[ADMISSION] {"tasks":["T101","T102","T103","T104","T105","T106","T107","T108"],"paths":["apps/miniprogram/pages/understanding-goal/goal.ts","apps/miniprogram/pages/understanding-goal/first-goal.ts","apps/miniprogram/pages/understanding-goal/goal-panel.json","apps/miniprogram/pages/understanding-goal/goal-panel.ts","apps/miniprogram/pages/understanding-goal/goal-panel.wxml","tests/fe-006/existing-goal.test.mjs","tests/fe-006/first-goal.test.mjs","apps/miniprogram/pages/understanding-goal/index.json","apps/miniprogram/pages/understanding-goal/index.ts","apps/miniprogram/pages/understanding-goal/index.wxml","apps/miniprogram/pages/understanding-goal/index.wxss","tests/understanding-goal/draft.test.mjs","tests/understanding-goal/goal.test.mjs","apps/miniprogram/pages/family-entry/index.ts"],"operations":["GET /api/v1/me","GET /api/v1/families/current","GET /api/v1/cases","GET /api/v1/cases/{id}/goals/current","POST /api/v1/cases/{id}/goals","POST /api/v1/cases/{id}/messages","GET /api/v1/cases/{id}/problem-formulations/current","POST /api/v1/cases/{id}/problem-formulations/{version}/corrections","POST /api/v1/cases/{id}/problem-formulations/{version}/dispute","POST /api/v1/cases/{id}/problem-formulations/{version}/confirm","GET /api/v1/cases/{id}","GET /api/v1/cases/{id}/return-summary","GET /api/v1/cases/{id}/reviews","GET /api/v1/cases/{id}/interventions"],"gaps":[]}
 
 ## Verification Plan
 
@@ -63,3 +63,9 @@ T107 用真实宿主及目标和计划组件按页面事件复演，从首版基
 ## STOP Conditions
 
 实际准入需独立 Audit 1、Owner 开发范围及生效的路径登记。缺少可辨的本人基线、当前获准正文或获准动作时按实际边界停在现态。后续专业采集和外部目标环境继续待各自依据与验收。
+
+## T108 在当前页继续填写目标
+
+仅在原组合父组件 `apps/miniprogram/pages/understanding-goal/index.ts` 区分理解确认后的首次进入、同次重复进入与用户明确重新读取。必要时仅调整同目录 `index.wxml` 的事件绑定。首次进入仍读取最新同案目标，不能沿用理解确认前的快照。首次读取进行中也要防止重复触发。沿用原会话和案的组件生命周期，不跨页持久化，不改 FE-005 的事件与权限。
+
+扩测 `tests/fe-006/first-goal.test.mjs` 的原生组件事件和合成请求。比较每次重入前后目标区内容与请求序列，核对恢复时各写入原键和原请求。联跑原目标与草案回归。身份或授权变化时停止，按既有规则清理，保留原主动重读、写前核验与确认门槛。
