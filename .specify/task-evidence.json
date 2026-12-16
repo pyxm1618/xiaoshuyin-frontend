@@ -1,21 +1,16 @@
 {
   "repository": "pyxm1618/xiaoshuyin-frontend",
-  "feature": "004-fe-assessment-triage",
-  "base": "6fe9791dc764bdfe63d372a27f4f54300e49a1af",
-  "binding": "4cadf72c1634852c22a7c6880e2a3420a3584db34047748b70bda9f46fccf5d7",
+  "feature": "011-fe-phone-contract-preparation",
+  "base": "6b751edaa2fcd6ba0d3691a2bb423400a6888e19",
+  "binding": "738f7c644830e17765304d150c7e48d27cf3a9711b7b4cd67206e75773af006b",
   "tasks": {
-    "T019": {
-      "taskDigest": "70047805a5444450efd1b0c16c77382dc71671075eab64c62d6cd4c5d8e09b5c",
+    "T104": {
+      "taskDigest": "7d23eb5a0ea23b08fcca4c6b77253392e7a26c4e170d59ed72aa5dfee910246b",
       "files": [
-        "apps/miniprogram/pages/assessment-response/command.ts",
-        "apps/miniprogram/pages/assessment-response/index.ts",
-        "apps/miniprogram/pages/assessment-response/prompt.ts",
-        "apps/miniprogram/pages/family-entry/entry-screen.ts",
-        "apps/miniprogram/pages/family-entry/index.ts",
-        "apps/miniprogram/pages/family-entry/index.wxml",
-        "apps/miniprogram/pages/family-entry/journey.ts",
-        "tests/family-entry/assessment-answer.test.mjs",
-        "tests/family-entry/assessment-understanding.test.mjs"
+        "apps/miniprogram/pages/phone-contract-preparation/index.ts",
+        "apps/miniprogram/pages/phone-contract-preparation/index.wxml",
+        "apps/miniprogram/pages/phone-contract-preparation/roleplay.ts",
+        "tests/phone-contract-preparation/roleplay.test.mjs"
       ]
     }
   }
