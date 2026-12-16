@@ -688,6 +688,7 @@ async function mountFamilyEntryHost(detailCheck = 'readAssessment', assessmentCh
   const responsePanel = makeComponent(responseDef, name => {
     if (name === 'continueassessment') page.continueAssessment();
     if (name === 'assessmenthome') page.assessmentHome();
+    if (name === 'assessmentprogress') page.assessmentProgress();
   });
   const storyConfigure = vi.spyOn(storyAnswer, 'configure');
   const assessmentConfigure = vi.spyOn(assessmentAnswer, 'configure');
@@ -863,4 +864,239 @@ it('withholds A2001 continuation and advice options when explicit intent metadat
     .toEqual([{ value: 'GENERAL_ADVICE', label: '合成明确选择建议' }]);
   expect(withIntent({ ...explicitDetail.content.explicitIntentSubmission, acceptedValues: ['CONTINUE_DIGITAL_USE'] }, false)?.options)
     .toEqual([{ value: 'CONTINUE_DIGITAL_USE', label: '我还是想继续解决手机使用问题' }]);
+});
+
+const savedSummaryDocument = {
+  title: '合成已保存方案总结', introduction: '合成已保存说明',
+  timing: [{ label: '回顾日期', time: '2026-12-15' }],
+  nextSteps: [{ nodeCode: 'A3000', title: '合成下一步', description: '合成已保存说明' }],
+  reminderNote: '系统尚未安排提醒。',
+};
+const publicSavedSummary = {
+  title: savedSummaryDocument.title, introduction: savedSummaryDocument.introduction,
+  timing: savedSummaryDocument.timing,
+  nextSteps: [{ title: '合成下一步', description: '合成已保存说明' }],
+  reminderNote: savedSummaryDocument.reminderNote,
+};
+const completedSummaryNode = { ...summaryNode, revision: 2, status: 'COMPLETED',
+  outputRefs: [{ type: 'SCENE_ARTIFACT', id: summaryId }] };
+const storedSummaryArtifact = { ...timelineArtifact, id: summaryId, type: 'SOLUTION_SUMMARY', sourceNodeCode: 'A2010',
+  sourceRefs: [{ type: 'SCENE_ARTIFACT', id: timelineId }],
+  data: { derivedFromTimelineArtifactId: timelineId, document: savedSummaryDocument } };
+const a3000Node = { ...assessmentNode.node, nodeCode: 'A3000', sourceNodeCode: 'A3000', status: 'AVAILABLE',
+  revision: 1, branchReasonCodes: [], inputRefs: [], outputRefs: [] };
+const a4001Node = { ...a3000Node, nodeCode: 'A4001', sourceNodeCode: 'A4001' };
+
+function completedSummarySceneFor(caseVersion = 4) {
+  return structuredClone({
+    ...summaryScene, caseVersion, currentNode: a3000Node,
+    nodes: [completedSummaryNode, a3000Node, a4001Node], activeNodes: [a3000Node, a4001Node],
+    reachableNodes: [{ ...reachable, nodeCode: 'A3000', sourceNodeCode: 'A3000' }],
+    artifacts: [timelineArtifact, storedSummaryArtifact],
+  });
+}
+
+const summaryPath = '/api/v1/cases/' + caseId;
+const formulationPath = summaryPath + '/problem-formulations/current';
+function savedSummaryScope(phase = 'GOALS', version = 4) {
+  const record = { ...summaryCase, phase, version };
+  return {
+    '/api/v1/cases': [200, { items: [record] }],
+    [summaryPath]: [200, record],
+    [summaryPath + '/return-summary']: [200, {
+      ...goalsScope[summaryPath + '/return-summary'][1], case: record,
+      scene: { state: 'AVAILABLE', value: { sceneCode: 'DIGITAL_USE', scenePackageVersion: 'v1',
+        currentNodeCode: 'A3000', activeNodeCodes: ['A3000', 'A4001'] } },
+      understanding: { state: 'AVAILABLE', value: { formulationId: confirmedUnderstanding.id,
+        formulationVersion: confirmedUnderstanding.version, status: 'CONFIRMED', reviewState: 'CURRENT' } },
+    }],
+    [formulationPath]: [200, { caseVersion: version, current: confirmedUnderstanding }],
+    [path]: [200, completedSummarySceneFor(version)],
+  };
+}
+
+async function openProgressHost(responses) {
+  const { page } = await mountFamilyEntryHost();
+  const raw = scenario(responses);
+  page.connectJourney(raw.transport, context);
+  await vi.waitFor(() => expect(page.data.entry.kind).toBe('current'));
+  page.openCurrent();
+  await vi.waitFor(() => expect(page.data.entry.kind).toBe('detail'));
+  expect(page.data.entry.canCheckSummary).toBe(true);
+  return { page, raw };
+}
+
+it.each(['GOALS', 'PLANNING'])('reopens the exact saved A2010 summary from progress on demand in %s with read-only requests', async phase => {
+  const responses = savedSummaryScope(phase);
+  const { page, raw } = await openProgressHost(responses);
+  const markup = readFileSync(new URL('../../apps/miniprogram/pages/family-entry/index.wxml', import.meta.url), 'utf8');
+  const openAction = markup.match(/bindtap="(\w+)">查看方案总结</)?.[1];
+  expect(openAction).toBe('openSavedSummary');
+  const before = raw.calls.length;
+  expect(raw.calls.slice(0, before).some(([route]) => route === path
+    || route === '/api/v1/cases/' + caseId + '/problem-formulations/current')).toBe(false);
+  const sequence = page.viewSequence;
+  await page[openAction]();
+  expect(page.viewSequence).toBe(sequence);
+  expect(page.data.entry.kind).toBe('detail');
+  expect(page.data.savedSummary).toEqual({ kind: 'document', document: publicSavedSummary });
+  const serialized = JSON.stringify(page.data.savedSummary);
+  expect(serialized).not.toMatch(/A3000|A 2010|A2007|A2010/);
+  expect(serialized).not.toContain(timelineId);
+  expect(serialized).not.toContain(summaryId);
+  expect(serialized).not.toContain(caseId);
+  expect(serialized).not.toContain(testReadContext.bearerToken);
+  expect(raw.calls.slice(before).map(([route]) => route)).toEqual(expect.arrayContaining([
+    '/api/v1/cases/' + caseId + '/problem-formulations/current',
+    '/api/v1/cases/' + caseId + '/scene',
+  ]));
+  expect(raw.calls.every(([, method]) => method === 'GET')).toBe(true);
+});
+
+it.each(['cancel', 'chapter', 'hide'])('discards a late saved summary after %s', async reason => {
+  const { page, raw } = await openProgressHost(savedSummaryScope());
+  const original = raw.transport.request.bind(raw.transport);
+  const gate = Promise.withResolvers();
+  const started = Promise.withResolvers();
+  vi.spyOn(raw.transport, 'request').mockImplementation(async (...args) => {
+    const result = await original(...args);
+    if (args[0] === '/api/v1/cases/{id}/scene') {
+      started.resolve();
+      await gate.promise;
+    }
+    return result;
+  });
+  const pending = page.openSavedSummary();
+  await started.promise;
+  expect(page.data.savedSummary).toEqual({ kind: 'loading' });
+  if (reason === 'cancel') page.closeSavedSummary();
+  else if (reason === 'chapter') page.showChapter({ currentTarget: { dataset: { chapter: 'goal' } } });
+  else page.onHide();
+  expect(page.data.savedSummary).toBeNull();
+  gate.resolve();
+  await pending;
+  expect(page.data.savedSummary).toBeNull();
+});
+
+it('clears the private view when only the final Scene read reports an expired session', async () => {
+  const responses = savedSummaryScope();
+  const { page } = await openProgressHost(responses);
+  await page.openSavedSummary();
+  expect(page.data.savedSummary.kind).toBe('document');
+  responses[path] = [401, { code: 'UNAUTHENTICATED', message: 'expired' }];
+  await page.openSavedSummary();
+  expect(page.data.savedSummary).toBeNull();
+  expect(page.data.entry.kind).toBe('unavailable');
+  expect(page.connectedContext).toBeUndefined();
+});
+
+it('clears the old saved summary on mismatched references, a switched case and lost access', async () => {
+  const responses = savedSummaryScope();
+  const { page, raw } = await openProgressHost(responses);
+  await page.openSavedSummary();
+  expect(page.data.savedSummary).toEqual({ kind: 'document', document: publicSavedSummary });
+  const wrongScene = structuredClone(responses[path][1]);
+  const summaryArtifact = wrongScene.artifacts.find(artifact => artifact.type === 'SOLUTION_SUMMARY');
+  summaryArtifact.sourceRefs = [];
+  responses[path] = [200, wrongScene];
+  await page.openSavedSummary();
+  expect(page.data.savedSummary).toMatchObject({ kind: 'unavailable' });
+  expect(JSON.stringify(page.data.savedSummary)).not.toContain(publicSavedSummary.title);
+  expect(page.data.entry.kind).toBe('detail');
+  responses['/api/v1/cases'] = [200, { items: [{ ...responses['/api/v1/cases'][1].items[0], id: timelineId }] }];
+  await page.openSavedSummary();
+  expect(page.data.savedSummary).toMatchObject({ kind: 'unavailable' });
+  expect(JSON.stringify(page.data.savedSummary)).not.toContain(publicSavedSummary.title);
+  expect(page.data.entry.kind).toBe('detail');
+  responses['/api/v1/families/current'] = [200, { id: timelineId, createdAt: openAssessment.updatedAt, isManager: true }];
+  await page.openSavedSummary();
+  expect(page.data.savedSummary).toBeNull();
+  await vi.waitFor(() => expect(page.data.entry.kind).toBe('unavailable'));
+  expect(JSON.stringify(page.data)).not.toContain(publicSavedSummary.title);
+  expect(raw.calls.every(([, method]) => method === 'GET')).toBe(true);
+});
+
+it.each([
+  ['with no completed A2010', scene => scene.nodes.shift()],
+  ['with duplicate A2010 nodes', scene => scene.nodes.push(scene.nodes[0])],
+  ['with a timeline from another node', scene => { scene.artifacts[0].sourceNodeCode = 'A2008'; }],
+  ['with an unsupported timeline schema', scene => { scene.artifacts[0].schemaVersion = 'v2'; }],
+  ['with non-object timeline data', scene => { scene.artifacts[0].data = { timeline: [] }; }],
+  ['with an extra input', scene => scene.nodes[0].inputRefs.push({ type: 'SCENE_ARTIFACT', id: summaryId })],
+  ['with a mismatched output', scene => { scene.nodes[0].outputRefs[0].id = timelineId; }],
+  ['with duplicate summary artifacts', scene => scene.artifacts.push(scene.artifacts[1])],
+  ['with ambiguous sources', scene => scene.artifacts[1].sourceRefs.push({ type: 'SCENE_ARTIFACT', id: summaryId })],
+  ['with a different derived timeline', scene => { scene.artifacts[1].data.derivedFromTimelineArtifactId = caseId; }],
+  ['with an unsupported summary schema', scene => { scene.artifacts[1].schemaVersion = 'v2'; }],
+  ['with an invalid title', scene => { scene.artifacts[1].data.document.title = 42; }],
+  ['with a mismatched scene version', scene => { scene.caseVersion = 5; }],
+  ['with a mismatched scene case', scene => { scene.caseId = timelineId; }],
+  ['with a mismatched formulation version', (_, result) => { result.caseVersion = 5; }],
+  ['with a presented understanding', (_, result) => { result.current = { ...confirmedUnderstanding, status: 'PRESENTED' }; }],
+  ['with a stale understanding', (_, result) => { result.current = { ...confirmedUnderstanding, reviewState: 'NEEDS_REVIEW' }; }],
+  ['with a closed case', (_, __, record) => { record.status = 'CLOSED'; }],
+  ['with a newer case version', (_, __, record) => { record.version++; }],
+])('refuses a saved summary read %s', async (_name, mutate) => {
+  const responses = savedSummaryScope();
+  mutate(responses[path][1], responses[formulationPath][1], responses[summaryPath][1]);
+  const { journey, calls } = scenario(responses);
+  expect(await journey.readAuthorisedSavedSummary(context, { caseId, version: 4 })).toEqual({ kind: 'unavailable' });
+  expect(calls.every(([, method]) => method === 'GET')).toBe(true);
+});
+
+it('returns session-unavailable for a saved summary read when the current family is no longer authorised', async () => {
+  const responses = savedSummaryScope();
+  responses['/api/v1/families/current'] = [200, { id: timelineId, createdAt: openAssessment.updatedAt, isManager: true }];
+  const { journey, calls } = scenario(responses);
+  expect(await journey.readAuthorisedSavedSummary(context, { caseId, version: 4 })).toEqual({ kind: 'session-unavailable' });
+  expect(calls.map(([route]) => route)).toEqual(['/api/v1/me', '/api/v1/families/current']);
+});
+
+it('returns A2010 summary progress to the same case latest progress without treating A3000 as a question', async () => {
+  const { page, responsePanel } = await mountFamilyEntryHost();
+  const pageMarkup = readFileSync(new URL('../../apps/miniprogram/pages/family-entry/index.wxml', import.meta.url), 'utf8');
+  expect(pageMarkup.match(/<assessment-response[^>]*bind:assessmentprogress="(\w+)"/)?.[1]).toBe('assessmentProgress');
+
+  const progressed = completedSummarySceneFor(3);
+  const initial = { ...goalsScope };
+  initial[path] = [200, summaryScene];
+  initial[path + '/nodes/A2010'] = [200, summaryDetail];
+  initial[path + '/nodes/A2010/responses'] = [200, progressed];
+  const raw = scenario(initial);
+  const transport = { request(route, method, options) {
+    if (method === 'post' && route === '/api/v1/cases/{id}/scene/nodes/{nodeCode}/responses') {
+      Object.assign(initial, savedSummaryScope('GOALS', 3));
+    }
+    return raw.transport.request(route, method, options);
+  } };
+  page.connectJourney(transport, context);
+  await vi.waitFor(() => expect(page.data.entry.kind).toBe('current'));
+  page.openCurrent();
+  await vi.waitFor(() => expect(page.data.entry.kind).toBe('detail'));
+  page.readAssessment();
+  await vi.waitFor(() => expect(page.data.entry).toMatchObject({ kind: 'assessment', hasPrompt: true }));
+  expect(responsePanel.data.view).toEqual({ kind: 'summary', notice: '' });
+
+  await responsePanel.submit();
+  expect(responsePanel.data.view).toEqual({ kind: 'recorded', document: publicSavedSummary,
+    hasNext: false });
+  expect(JSON.stringify(responsePanel.data.view)).not.toMatch(/A3000|A4001/);
+
+  const beforeReturn = raw.calls.length;
+  responsePanel.reopen();
+  await vi.waitFor(() => expect(page.data.entry.kind).toBe('detail'));
+  expect(page.data.entry).toMatchObject({ kind: 'detail', statusLabel: '处理中', phaseLabel: '确定目标' });
+  expect(page.data.entry.focusUnderstanding).toBeFalsy();
+  expect(page.data.entry.canReadAssessment).toBe(false);
+  expect(page.data.chapter).toBe('');
+  expect(responsePanel.data.view.kind).toBe('hidden');
+  expect(raw.calls.slice(beforeReturn).every(([, method]) => method === 'GET')).toBe(true);
+  expect(raw.calls.slice(beforeReturn).map(([route]) => route)).toEqual(expect.arrayContaining([
+    '/api/v1/me', '/api/v1/families/current', '/api/v1/cases',
+    '/api/v1/cases/' + caseId, '/api/v1/cases/' + caseId + '/return-summary',
+  ]));
+  expect(raw.calls.every(([route, method]) => !route.includes('/nodes/A3000')
+    && (method === 'GET' || route.endsWith('/scene/nodes/A2010/responses')))).toBe(true);
+  expect(raw.calls.filter(([, method]) => method === 'POST')).toHaveLength(1);
+  page.onHide();
 });

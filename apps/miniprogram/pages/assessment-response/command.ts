@@ -153,6 +153,7 @@ export async function answerAssessment(
   if (prompt.kind === 'summary') {
     if (verified.status === 'IN_PROGRESS') return { kind: 'timeline-required' };
     if (!document) return { kind: 'uncertain' };
+    return { kind: 'recorded', document, hasNext: false };
   }
   const homeReason = prompt.nodeCode === '01004' && option?.value === 'DECLINED' ? 'CONSENT_DECLINED'
     : prompt.nodeCode === 'A2008' && option?.value === 'DISAGREE' ? 'FAMILY_ALLIANCE_DECLINED'
@@ -164,7 +165,7 @@ export async function answerAssessment(
   if (homeReason && reread.data.nodes.some(node => node.nodeCode === prompt.nodeCode && node.status === 'COMPLETED'
     && node.branchReasonCodes.includes(homeReason))) return { kind: 'recorded', hasNext: false, returnsHome: true };
   const next = reread.data.currentNode;
-  return { kind: 'recorded', ...(document ? { document } : {}), hasNext: !!next && (next.status === 'AVAILABLE' || next.status === 'IN_PROGRESS')
+  return { kind: 'recorded', hasNext: !!next && (next.status === 'AVAILABLE' || next.status === 'IN_PROGRESS')
     && reread.data.reachableNodes.some(node => node.nodeCode === next.nodeCode && node.sourceNodeCode === next.sourceNodeCode) };
 }
 

@@ -18,7 +18,7 @@ export type EntryView =
   | { kind: 'current'; statusLabel: string; phaseLabel: string }
   | {
     kind: 'detail'; statusLabel: string; phaseLabel: string;
-    focusUnderstanding?: true; understandingLabel: string; caseChanges: string; supportText?: string;
+    focusUnderstanding?: true; canCheckSummary?: true; understandingLabel: string; caseChanges: string; supportText?: string;
     canReadAssessment: boolean; canCheckPriorAssessment: boolean; canWriteInitialStatement: boolean;
   };
 
@@ -44,7 +44,7 @@ export function createEntryScreen(
 ) {
   let owner: RequestOwner | undefined;
   let locator: CaseLocator | undefined;
-  let route: 'current' | 'detail' | 'assessment' | undefined;
+  let route: 'current' | 'understanding' | 'detail' | 'assessment' | undefined;
   let section: ParentSection = 'home';
   let navigationVisible = false;
 
@@ -98,7 +98,7 @@ export function createEntryScreen(
     }
     if (facts.kind === 'return-detail') {
       const { record } = facts;
-      route = 'detail';
+      route = focusUnderstanding ? 'understanding' : 'detail';
       locator = { caseId: record.caseId, version: record.version };
       canReadAssessment = facts.canReadAssessment;
       const understanding = facts.understanding;
@@ -110,6 +110,9 @@ export function createEntryScreen(
       render({
         kind: 'detail', statusLabel: statusLabels[record.status], phaseLabel: phaseLabels[record.phase],
         ...(focusUnderstanding ? { focusUnderstanding: true } : {}),
+        ...(!focusUnderstanding && record.status === 'OPEN'
+          && ['GOALS', 'PLANNING', 'EXECUTION', 'REVIEW', 'MAINTENANCE'].includes(record.phase)
+          ? { canCheckSummary: true } : {}),
         understandingLabel, caseChanges: facts.caseChanges.join('\n'),
         ...(facts.support.length ? { supportText: supportText(facts.support) } : {}),
         canReadAssessment, canCheckPriorAssessment: !authorisation?.readOnly && record.status === 'OPEN' && record.phase === 'INTAKE',
@@ -247,6 +250,30 @@ export function createEntryScreen(
     }
   }
 
+  async function readSavedSummary(signal: CancellationSignal) {
+    if (!journey || !authorisation || !locator || route !== 'detail' || !owner?.active) return;
+    const request = owner;
+    const result = await journey.readAuthorisedSavedSummary(authorisation, locator, signal);
+    if (!request.active || signal.cancelled) return;
+    if (result.kind === 'session-unavailable') {
+      await load(async () => result);
+      return;
+    }
+    return result;
+  }
+
+  async function returnToProgress(): Promise<void> {
+    if (!journey || !authorisation || !locator || (route !== 'understanding' && route !== 'assessment')) return;
+    const previous = locator;
+    const context = authorisation;
+    await load(async signal => {
+      const current = await journey.readAuthorisedCurrent(context, signal);
+      if (current.kind === 'session-unavailable' || current.kind === 'unknown') return current;
+      if (current.kind !== 'current' || current.caseId !== previous.caseId || current.version < previous.version) return { kind: 'unknown' };
+      return journey.readAuthorisedReturn(context, current, signal);
+    });
+  }
+
   async function select(next: ParentSection): Promise<void> {
     if (!authorisation || !navigationVisible) return;
     section = next;
@@ -255,7 +282,8 @@ export function createEntryScreen(
   }
 
   async function back(): Promise<void> {
-    if (route === 'detail') await select('home');
+    if (route === 'understanding') await returnToProgress();
+    else if (route === 'detail') await select('home');
     else await refresh();
   }
 
@@ -265,5 +293,5 @@ export function createEntryScreen(
     render({ kind: 'loading' });
   }
 
-  return { refresh, open, readAssessment, openAssessmentCorrection, continueAssessment, openAssessmentUnderstanding, select, back, clear };
+  return { refresh, open, readAssessment, openAssessmentCorrection, continueAssessment, openAssessmentUnderstanding, readSavedSummary, returnToProgress, select, back, clear };
 }

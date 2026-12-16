@@ -25,6 +25,7 @@ async function openAssessmentScreen() {
   const screen = createEntryScreen(journey, view => views.push(view), { ...testReadContext, assessmentRead: true });
   await screen.refresh();
   await screen.open();
+  expect(views.at(-1).canCheckSummary).toBeUndefined();
   await screen.readAssessment();
   return { screen, responses, calls, views };
 }
@@ -53,6 +54,49 @@ it('opens the same case detail from the assessment after the first understanding
   expect(await screen.openAssessmentUnderstanding()).toBe('opened');
   expect(views.at(-1)).toMatchObject({ kind: 'detail', understandingLabel: '', focusUnderstanding: true });
   expect(calls.every(([, method]) => method === 'GET')).toBe(true);
+});
+
+it.each([
+  ['deferred', 'PROBLEM_FORMULATION', 3],
+  ['confirmed', 'GOALS', 4],
+  ['goal saved', 'GOALS', 5],
+])('returns from the focused understanding to the latest same-case progress when %s', async (_, phase, version) => {
+  const { screen, responses, views, calls } = await openAssessmentScreen();
+  setPresented(responses);
+  await screen.continueAssessment();
+  expect(await screen.openAssessmentUnderstanding()).toBe('opened');
+
+  const latest = { ...record, phase, version };
+  responses['/api/v1/cases'] = [200, { items: [latest] }];
+  responses[casePath] = [200, latest];
+  const summary = responses[casePath + '/return-summary'][1];
+  summary.case = latest;
+  summary.scene = { state: 'AVAILABLE', value: { sceneCode: 'DIGITAL_USE', scenePackageVersion: 'v1',
+    currentNodeCode: 'A2003', activeNodeCodes: ['A2003'] } };
+  if (phase === 'GOALS') summary.understanding.value.status = 'CONFIRMED';
+  responses[casePath + '/scene'][1].caseVersion = version;
+  responses[casePath + '/scene/nodes/A2003'][1].caseVersion = version;
+  const before = calls.length;
+  await screen.back();
+  expect(views.at(-1)).toMatchObject({ kind: 'detail', canReadAssessment: true,
+    phaseLabel: phase === 'GOALS' ? '确定目标' : '理解问题' });
+  expect(views.at(-1).focusUnderstanding).toBeUndefined();
+  expect(calls.slice(before).at(-1)[0]).toBe(casePath + '/return-summary');
+  await screen.readAssessment();
+  expect(views.at(-1).kind).toBe('assessment');
+  expect(calls.slice(before).some(([path]) => path === casePath + '/scene/nodes/A2003')).toBe(true);
+  expect(calls.every(([, method]) => method === 'GET')).toBe(true);
+});
+
+it('does not follow a new primary case on return from the focused understanding', async () => {
+  const { screen, responses, views, calls } = await openAssessmentScreen();
+  setPresented(responses);
+  await screen.continueAssessment();
+  expect(await screen.openAssessmentUnderstanding()).toBe('opened');
+  responses['/api/v1/cases'] = [200, { items: [{ ...record, id: formulationId }] }];
+  await screen.back();
+  expect(views.at(-1)).toEqual({ kind: 'unknown' });
+  expect(calls.at(-1)[0]).toBe('/api/v1/cases');
 });
 
 it('keeps the assessment when the understanding is absent or changes before opening', async () => {

@@ -1,7 +1,8 @@
 import type { components } from '../../../../packages/generated/openapi';
 import type { Transport, TransportSignal } from '../../transport/index';
 
-import { isPreparationStep } from '../assessment-response/prompt';
+import { isPreparationStep, readStoredSummaryDocument } from '../assessment-response/prompt';
+import type { SummaryDocument } from '../assessment-response/prompt';
 import { readAssessmentScene } from '../assessment-recovery/reader';
 import type { Assessment } from '../assessment-recovery/reader';
 
@@ -27,6 +28,7 @@ export interface CaseLocator {
 }
 
 export type PresentedUnderstanding = { kind: 'presented'; id: string; version: number };
+type SavedSummary = { kind: 'saved-summary'; document: SummaryDocument } | { kind: 'unavailable' } | SessionUnavailable;
 type SessionUnavailable = { kind: 'session-unavailable'; reason?: 'no-family' };
 
 export type OwnProfile = {
@@ -239,5 +241,27 @@ export function createJourney(transport: Transport) {
     return presentedUnderstanding ? { ...assessment, presentedUnderstanding } : assessment;
   }
 
-  return { readPublicEntry, readOwnProfile, readAuthorisedCurrent, openAuthorisedCurrent, readAuthorisedReturn, readAuthorisedAssessment, readPresentedUnderstanding };
+  async function readAuthorisedSavedSummary(
+    context: AuthorisedReadContext, locator: CaseLocator, signal?: TransportSignal,
+  ): Promise<SavedSummary> {
+    const current = await openAuthorisedCurrent(context, locator, signal);
+    if (current.kind === 'session-unavailable') return current;
+    if (current.kind !== 'current' || current.status !== 'OPEN' || signal?.cancelled) return { kind: 'unavailable' };
+    const options = { bearerToken: context.bearerToken, pathParams: { id: current.caseId }, ...(signal ? { signal } : {}) };
+    const formulation = await transport.request('/api/v1/cases/{id}/problem-formulations/current', 'get', options);
+    if (formulation.kind === 'http' && formulation.status === 401) return sessionUnavailable;
+    if (formulation.kind !== 'data' || formulation.status !== 200 || formulation.data.caseVersion !== current.version
+      || formulation.data.current?.caseId !== current.caseId || formulation.data.current.status !== 'CONFIRMED'
+      || formulation.data.current.reviewState !== 'CURRENT') return { kind: 'unavailable' };
+    if (signal?.cancelled) return { kind: 'unavailable' };
+    const sceneResult = await transport.request('/api/v1/cases/{id}/scene', 'get', options);
+    if (sceneResult.kind === 'http' && sceneResult.status === 401) return sessionUnavailable;
+    if (sceneResult.kind !== 'data' || sceneResult.status !== 200 || sceneResult.data.caseId !== current.caseId
+      || sceneResult.data.caseVersion !== current.version) return { kind: 'unavailable' };
+    if (signal?.cancelled) return { kind: 'unavailable' };
+    const document = readStoredSummaryDocument(sceneResult.data);
+    return document ? { kind: 'saved-summary', document } : { kind: 'unavailable' };
+  }
+
+  return { readPublicEntry, readOwnProfile, readAuthorisedCurrent, openAuthorisedCurrent, readAuthorisedReturn, readAuthorisedAssessment, readPresentedUnderstanding, readAuthorisedSavedSummary };
 }
