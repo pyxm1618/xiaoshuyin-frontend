@@ -350,3 +350,140 @@ it('requires the ordinary adult to be the verified family manager on this Case r
   expect((await readProblemFormulation(transport, context, locator, createRequestOwner().signal)).view).toEqual({ kind: 'unavailable' });
   expect(requests).toHaveLength(0);
 });
+
+const readPath = '/api/v1/cases/{id}/problem-formulations/current';
+const authorisedRound = ['/api/v1/me', '/api/v1/families/current', '/api/v1/cases', readPath];
+
+async function openInterruptedPanel(exact, failure, next, failAt = readPath) {
+  let definition;
+  vi.stubGlobal('Component', component => { definition = component; });
+  const instance = component => ({
+    ...component.methods, data: { ...component.data },
+    setData(fields, rendered) { Object.assign(this.data, fields); rendered?.(); },
+  });
+  await import('../../apps/miniprogram/pages/understanding-goal/formulation-panel');
+  const panel = instance(definition);
+  const lifecycle = { hide: definition.pageLifetimes.hide, detach: definition.lifetimes.detached };
+  await import('../../apps/miniprogram/pages/understanding-goal/index');
+  const parent = { ...instance(definition), selectComponent: () => panel };
+  const paths = [];
+  const normal = replay().transport;
+  let interrupted = false;
+  let panelSignal;
+  const transport = {
+    async request(path, method, options) {
+      paths.push(method === 'get' ? path : method + ' ' + path);
+      if (path.endsWith('/goals/current')) return { kind: 'network' };
+      // The ordinary host starts the panel before its independent goal read.
+      panelSignal ??= options.signal;
+      if (options.signal !== panelSignal) return normal.request(path, method, options);
+      if (!interrupted && path === failAt) {
+        interrupted = true;
+        if (failure.status === 500) {
+          return scenario({ [readPath.replace('{id}', caseId)]: [500, failure.data] }).transport.request(path, method, options);
+        }
+        return failure;
+      }
+      const result = await normal.request(path, method, options);
+      return interrupted && next ? next(path, result) : result;
+    },
+  };
+  parent.configure(transport, { ...context, sourceDisclosure: {
+    caseId, caseVersion: locator.version, formulationId, formulationVersion: 3, aiFragments: { primary: 'AI_GENERATED' },
+  } }, locator);
+  if (exact) await parent.loadPresentedUnderstanding({ kind: 'presented', id: formulationId, version: 3 });
+  else await parent.loadGoal();
+  await vi.waitFor(() => expect(panel.data.view.kind).not.toBe('loading'));
+  paths.length = 0;
+  return { panel, paths, lifecycle, parent, transport };
+}
+
+for (const exact of [false, true]) {
+  it.each([
+    [{ kind: 'network' }, '/api/v1/me'],
+    [{ kind: 'timeout' }, '/api/v1/families/current'],
+    [{ kind: 'http', status: 500, data: { code: 'INTERNAL_ERROR', message: 'synthetic' } }, readPath],
+  ])('recovers only by hand with one authorised round (presented=' + exact + ') %j', async (failure, path) => {
+    const { panel, paths } = await openInterruptedPanel(exact, failure, undefined, path);
+    expect(panel.data.view.kind).toBe('temporary');
+    await Promise.all([panel.retryRead(), panel.retryRead()]);
+    expect(paths).toEqual(authorisedRound);
+    expect(panel.data.view).toMatchObject({ kind: 'present', version: 3, primaryAiGenerated: true,
+      evidenceTypes: '对话记录', canConfirm: true, canDispute: true });
+    panel.deferConfirmation();
+    expect(panel.data.deferred).toBe(true);
+    await panel.retryRead();
+    expect(paths).toEqual(authorisedRound);
+  });
+}
+
+it.each([{ kind: 'cancelled' }, { kind: 'invalid' }, ...[401, 404, 409].map(status => ({ kind: 'http', status }))])(
+  'does not offer recovery for %j', async failure => {
+    const { panel, paths } = await openInterruptedPanel(true, failure);
+    await panel.retryRead();
+    expect(paths).toEqual([]);
+    expect(panel.data.view).toEqual({ kind: 'unavailable' });
+  });
+
+it.each([
+  [false, '/api/v1/cases', { items: [{ ...overview, status: 'OPEN', version: locator.version + 1 }] }],
+  [true, '/api/v1/families/current', { id: family, isManager: false }],
+  [true, '/api/v1/me', { account: { id: person }, person: { id: person } }],
+  [true, readPath, { current: null }],
+  [true, readPath, { current: { ...presented, version: 4 } }],
+  [true, readPath, { current: { ...presented, id: ref.id } }],
+  [true, readPath, { current: { ...presented, reviewState: 'NEEDS_REVIEW' } }],
+])('stops when the recovered binding differs at %s %s', async (exact, changedPath, fields) => {
+  const { panel, paths } = await openInterruptedPanel(exact, { kind: 'network' }, (path, result) =>
+    path === changedPath ? { ...result, data: { ...result.data, ...fields } } : result);
+  await panel.retryRead();
+  await panel.retryRead();
+  expect(paths).toEqual(authorisedRound.slice(0, authorisedRound.indexOf(changedPath) + 1));
+  expect(panel.data.view).toEqual({ kind: 'unavailable' });
+});
+
+it.each(['hide', 'detach', 'rebind'])('ignores a late recovery after %s', async action => {
+  const waiting = Promise.withResolvers();
+  const { panel, paths, lifecycle, parent, transport } = await openInterruptedPanel(true, { kind: 'network' },
+    (path, result) => path === readPath ? waiting.promise.then(() => result) : result);
+  const pending = panel.retryRead();
+  await vi.waitFor(() => expect(paths).toEqual(authorisedRound));
+  if (action === 'rebind') parent.configure(transport, { ...context, bearerToken: 'new-session' }, locator);
+  else lifecycle[action].call(panel);
+  waiting.resolve();
+  await pending;
+  expect(panel.data.view).toEqual({ kind: 'hidden' });
+});
+
+it('renews recovery only after another transient failure and stops on a denial', async () => {
+  const failures = [{ kind: 'timeout' }, { kind: 'http', status: 404 }];
+  const { panel, paths } = await openInterruptedPanel(true, { kind: 'network' },
+    (path, result) => path === readPath ? failures.shift() : result);
+  await panel.retryRead();
+  expect(panel.data.view.kind).toBe('temporary');
+  await panel.retryRead();
+  expect(panel.data.view.kind).toBe('unavailable');
+  await panel.retryRead();
+  expect(paths).toEqual([...authorisedRound, ...authorisedRound]);
+});
+
+it('does not convert a command readback failure into initial load recovery', async () => {
+  vi.stubGlobal('wx', { getRandomValues({ success }) { success({ randomValues: new Uint8Array(16).buffer }); } });
+  const { panel, transport, paths } = await openInterruptedPanel(true, { kind: 'network' });
+  await panel.retryRead();
+  const confirmed = confirmedReplay().transport;
+  let submitted = false;
+  transport.request = (path, method, options) => {
+    paths.push(method);
+    if (method === 'post') submitted = true;
+    else if (submitted && path === readPath) return Promise.resolve({ kind: 'network' });
+    return confirmed.request(path, method, options);
+  };
+  panel.reviewConfirmation();
+  await panel.submitConfirmation();
+  expect(submitted).toBe(true);
+  expect(panel.data.view.kind).not.toBe('temporary');
+  paths.length = 0;
+  await panel.retryRead();
+  expect(paths).toEqual([]);
+});

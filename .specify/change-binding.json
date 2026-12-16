@@ -1,16 +1,11 @@
 {
   "repository": "pyxm1618/xiaoshuyin-frontend",
-  "feature": "004-fe-assessment-triage",
+  "feature": "005-fe-current-understanding",
   "kind": "implementation",
   "files": {
-    "apps/miniprogram/pages/a2001-first-answer/answer.ts": "bed96ad53ab3b133880addcea3491d7e5d7c2375798965abaf3e100ed2990380",
-    "apps/miniprogram/pages/a2001-first-answer/index.ts": "32af5a9eaef7387e134625489ff87ba34f8cda7c17399b36f288237b3ab798b8",
-    "apps/miniprogram/pages/a2001-first-answer/index.wxml": "7d61e4ac25705f5d3ac29f06ea69d79f244338c8d11b0f03f68023a3640b849e",
-    "apps/miniprogram/pages/assessment-response/index.ts": "ae8810f80fd008241ef30b8261d8ad8f0883cf52d0f51092ca17e2908b1da990",
-    "apps/miniprogram/pages/assessment-response/prompt.ts": "64b0fd94696054275d51498d9967c25269adfeb2fbc1a8754bc4a27ffa860925",
-    "apps/miniprogram/pages/family-entry/index.ts": "10eaa6318be061d74348c4a06b77b4833d7ec83663bdbeb9c4fedae11dd49dbc",
-    "apps/miniprogram/pages/family-entry/index.wxml": "dc434dc756b694fac1341655960f58c1a7e7b438644b5bd0b2283421c10d435f",
-    "tests/a2001-first-answer/answer.test.mjs": "58202679666337e0238a76e765450546035f32f963dbdfce48dd93f80fe1ec1b",
-    "tests/family-entry/assessment-answer.test.mjs": "d257468cfd8d56bab7305c406cccf0de45613e95caabb3eb1dfcdade14cb923d"
+    "apps/miniprogram/pages/understanding-goal/formulation-panel.ts": "f9a5163db95efdd28e88eeb8a65795b8d84a7754a44179ba135521c06540f74d",
+    "apps/miniprogram/pages/understanding-goal/formulation-panel.wxml": "6bbcd4962be722658e311c29e98cfc2d39d372974d0d0c2dd794372a8a168233",
+    "apps/miniprogram/pages/understanding-goal/formulation.ts": "604a11c753b5c151aa95d18a11d840a5b14c6420bf44876f7093cd78d21b85ec",
+    "tests/understanding-goal/formulation.test.mjs": "5c87004ad31e1ae396ea8276e214ebcdafa7b3f7b63a94120ab189c8643385dd"
   }
 }
