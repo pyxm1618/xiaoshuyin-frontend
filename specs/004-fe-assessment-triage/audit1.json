@@ -2,22 +2,22 @@
   "feature": "004-fe-assessment-triage",
   "role": "Plan AI 2",
   "decision": "PASS",
-  "evidence": "Plan AI 1 冻结 T018，Plan AI 2 对照前端基准 c7aa81c4 与正式合同 db4c6570 复核五件。冻结 spec 原文逐字保留；tasks 仅新增未完成 T018 及 U05/assessment-recovery.test.mjs 引用，其他任务与历史不动；T018 仅加入原含 T017 的准入组，原四条准入分组、既有路径、操作、所有权与 G6 T012 的 wp2-supplemental-release 阻断保留。范围限现有 reader.ts 与该用例，A1000 只按冻结条件展示获准完整正文并保留缺项提示、撤权/切案保护及原 RETURN_MAIN 明选、确认、读回；不新增合同、路径或操作。详见 analyze.md T018。设计依据与正式服务、合成验证分列；后端 #486 1216a2a7 仅隔离候选，不是正式服务或开放依据。本次为规划复核，不是实现、上线、专业批准或真实家庭实测。",
+  "evidence": "Plan AI 1 冻结 T019，Plan AI 2 对照前端基准 56cd71cb 与正式合同 db4c6570 复核五件。冻结 spec 原文逐字保留；tasks 仅新增单条未完成 T019（U05，tests/family-entry/assessment-answer.test.mjs），其他任务、勾选与历史不动；T019 仅追加到原含 T018 的 [ADMISSION] 组，原四条准入分组、路径、操作、所有权与 G6 T012 的 wp2-supplemental-release 阻断保留。范围限 assessment-response/{prompt.ts,index.ts,index.wxml,command.ts}、family-entry/{journey.ts,entry-screen.ts,index.ts,index.wxml} 及 tests/family-entry/{assessment-answer,assessment-understanding}.test.mjs 的必要子集；仅将两处既有返回接回同案最新进展并按需重登只读查看唯一关联 A2007 时间线的 A2010 已存总结，不新增合同、路径、操作、页面或任务线。详见 analyze.md T019。本次为规划复核，不是实现、上线、专业批准或真实服务/设备验收。",
   "artifacts": {
-    "spec.md": "c4077fdba65fbb89760c684412f3013416464495f2fbbedaec7def353bb481d4",
-    "plan.md": "5543639a7a77bdac7e8dd1a51bd121f2d742df669e180d58bcef315b821dd91b",
-    "checklist.md": "e3c53a44c524a5e05cb9015b3ce2c0b4a4745ac2ba39943c15eaf7d9411b137c",
-    "tasks.md": "34b37b32dd3ba3de32afea9bf271c0df778e01e1a019c94763ccbc5df51ba3e3",
-    "analyze.md": "532721baecda5ee525153770bab9e42ed57b41000a1753a1121727a8a98aac42"
+    "spec.md": "6b0df01c0dcb29bbff998d1023b68afa3f2ec269dd3ca0756f144c773c962897",
+    "plan.md": "c558f7bbbe445dc5a67633515f53a6247297956c85b3776cdba7809dc4038a29",
+    "checklist.md": "ab1c3e0dd001130fb9fb4540bd64944281c038405bc7e9b589245dcb6172869b",
+    "tasks.md": "1b78c631687e4252e7ddc4f776af6ca4023fdaa731c4eb7a8aeab7b77f426f06",
+    "analyze.md": "deffe29dfbac2f2eb8daa1b4b3cf5c8a52622de5b56423cd75f465996206181d"
   },
   "semanticAssessment": {
     "businessSemantics": "CHANGED",
-    "rationale": "家长明确选择了解建议后，只在同案、同目标、同版、可达且活动的 A1000 读取展示本次服务获准披露的完整正文；不可用或来源不符不露正文或旧内容，沿用缺项提示及仍合法返回。保留原 RETURN_MAIN 明选、确认和读回，不由已完成节点推断可再次答题；不内嵌原文、推算年龄或时长、增设模型或替家长选择，其余节点规则不变。未获准发布前仅隔离验证。",
-    "evidence": "冻结 spec T018；V1 产品 957–999、1889–1935、V1-D43，技术 §7.5、§12.2A。openapi.d.ts:17939–17953 含 contentVersion、availability、authorityKind、provenance、body、question、missing。核对 reader.ts:65–70 approvedNodeBody 仅收 PRODUCT_FROZEN、reader.ts:158/178 缺项提示、family-entry/index.wxml:351–352 entry.body/stopMessage、prompt.ts:175–186 与 command.ts:162–165 及 assessment-answer.test.mjs:554–570 的 RETURN_MAIN。CHK036–037 区分设计、正式服务与合成验证；#486 1216a2a7 仅隔离候选。"
+    "rationale": "仅两处既有返回目的地改为同案最新进展，并按需在重登只读查看由已完成 A2010 唯一关联 A2007 时间线的已生成方案总结；A3000 与 A4001 同时活动时不当作下一道评估、不代选、不确认目标、不启动计划或提醒。保留理解/目标、家庭联盟、手机约定各自合法入口与表单、写入、重试、暂缓、其他评估和返回首页行为；仅以本次授权、同案同版 Scene 和当前已确认有效理解为准，异常时清旧展示且不拦合法入口，无本地重建、跨会话缓存、重复生成或写入。",
+    "evidence": "冻结 spec T019；V1 产品原 A 2010、V1-D07/D08/D30/D31，V1 技术 §12.3B.6 及 A2007/A2010 产物约束。核对 command.ts:151–171、assessment-response/index.ts:184–186、entry-screen.ts:203–215 与 257–260、family-entry/index.ts:1286–1288、prompt.ts:335–355 及 journey.ts:146–210 的既有投影与返回路径。CHK038–039 区分设计、正式服务与合成验证。"
   },
-  "checkedAt": "2026-12-16T12:04:28Z",
-  "frontendBase": "c7aa81c4d81f6a75a318eca5312317d387dd619d",
-  "planningHead": "f45ead6a72c2b566cb9c11e394caf55bbc0bacf8",
-  "planningTree": "74fbc4917aea90652f5ac17d110ab1d9270891ef",
+  "checkedAt": "2026-12-16T15:36:27Z",
+  "frontendBase": "56cd71cb886412e5a5d32e2c7b44c551c514fe41",
+  "planningHead": "a811cc0312477b10bdbc4a3a777a68a0005be97e",
+  "planningTree": "88d1d8c97e991455cb3d4e08f9413fea08e5bdab",
   "contractSource": "db4c6570f97744f6470b7c321443456fa28fd14e"
 }
