@@ -62,7 +62,25 @@ function recoverySnapshot(recovery: Recovery | null) {
   ];
 }
 
-function approvedNodeBody(content: NodeDetail['content']): string | null {
+function isActiveNode(nodes: SceneNode[], selected: SceneNode): boolean {
+  return nodes.some(node => node.nodeCode === selected.nodeCode && node.sourceNodeCode === selected.sourceNodeCode
+    && node.revision === selected.revision && node.status === selected.status);
+}
+
+function approvedNodeBody(content: NodeDetail['content'], nodeCode: string, active: boolean): string | null {
+  if (nodeCode === 'A1000') {
+    const source = content.provenance;
+    const body = content.body;
+    if (!active || content.availability !== 'AVAILABLE' || content.authorityKind !== 'PROFESSIONAL_PUBLISHED'
+      || typeof body !== 'string' || !body.trim() || content.question !== null
+      || content.missing.length !== 0 || !content.contentVersion.trim() || !source
+      || source.contentVersion !== content.contentVersion
+      || source.authorityDocument !== 'Docs/V1产品需求.md'
+      || source.authorityDocumentVersion !== 'v3.9'
+      || source.sourceBlob !== '41a04a12db3d3a6ce59141e136de968f8a4944ee'
+      || source.sectionHeading !== '使用手机的建议') return null;
+    return body;
+  }
   return content.availability === 'AVAILABLE' && content.authorityKind === 'PRODUCT_FROZEN'
     && content.provenance?.contentVersion === content.contentVersion && content.missing.length === 0
     ? content.body
@@ -155,7 +173,10 @@ export async function readAssessmentScene(
       ? { ...recoveryView, opening: 'unavailable-content' }
       : { kind: 'assessment', body: null, stopMessage: '当前暂无可展示的评估题。' };
   }
-  const body = approvedNodeBody(content);
+  const activeAdvice = node.nodeCode === 'A1000' && node.sourceNodeCode === 'A1000'
+    && ['AVAILABLE', 'IN_PROGRESS'].includes(node.status)
+    && isActiveNode(scene.activeNodes, node) && isActiveNode(detail.data.activeNodes, node);
+  const body = approvedNodeBody(content, node.nodeCode, activeAdvice);
   const correctionPrompt = recoveryView && selected.nodeCode === 'A1001' && !signal?.cancelled ? projectInitialFacts(detail.data, correction) : undefined;
   if (correctionPrompt) return { kind: 'assessment', body, prompt: correctionPrompt };
   let prompt = recoveryView ? undefined : projectAssessmentPrompt(detail.data);
@@ -175,7 +196,7 @@ export async function readAssessmentScene(
     && content.missing.some(item => item.contentKind === 'PROFESSIONAL_APPROVED_CONTENT');
   const stopMessage = noProfessionalContent && selected.nodeCode === '01000' ? '当前没有已批准并可用的补充测评内容。'
     : noProfessionalContent && (selected.nodeCode === '01002' || selected.nodeCode === '01003') ? '当前暂无可展示的评估题。'
-      : content.availability === 'UNAVAILABLE' && selected.nodeCode === 'A1000' ? '当前没有可展示的手机使用建议。'
+      : selected.nodeCode === 'A1000' && !body ? '当前没有可展示的手机使用建议。'
         : undefined;
   return recoveryView
     ? { ...recoveryView, opening: body ? 'available' : 'unavailable-content', body }

@@ -1,14 +1,14 @@
 {
   "repository": "pyxm1618/xiaoshuyin-frontend",
-  "feature": "006-fe-goal-solution-direction",
-  "base": "e901146e75fafca067645d280152eda5afd2cdfb",
-  "binding": "f7c473a23b6219b3edafccde9e38afdf8c2c8d55ab7708d14d81a14b9ae40cef",
+  "feature": "004-fe-assessment-triage",
+  "base": "fb5d401b496c891fbb6ac6e638826aa7567ab4be",
+  "binding": "4fc405b7fb255b6b7df7dd453c9478e8696274c47abc3872908507d066cbcb43",
   "tasks": {
-    "T108": {
-      "taskDigest": "f73deeadc1ade5dd5c97a19f08f9d7bd4d8e7eba87eb5fbe1f2fae3bae8675ec",
+    "T018": {
+      "taskDigest": "56a003c27cdfa71e7bb5ac2bfecc76f3e45120c447123962c70a9b0767886a98",
       "files": [
-        "apps/miniprogram/pages/understanding-goal/index.ts",
-        "tests/fe-006/first-goal.test.mjs"
+        "apps/miniprogram/pages/assessment-recovery/reader.ts",
+        "tests/family-entry/assessment-recovery.test.mjs"
       ]
     }
   }
