@@ -616,3 +616,251 @@ it.each([true, false])('offers explicit continuation independently of the challe
   expect(JSON.parse(calls[1].data)).toEqual({ expectedCaseVersion: locator.version, targetPersonId,
     expectedScenePackageVersion: 'v1', expectedNodeRevision: explicitNode.revision, response: { choice: 'CONTINUE_DIGITAL_USE' } });
 });
+
+const a2001Scene = { ...scene, currentNode: explicitNode, nodes: [explicitNode], activeNodes: [explicitNode],
+  reachableNodes: [explicitReachable] };
+const a2001Progressed = {
+  ...progressed, currentNode: interviewNode, activeNodes: [interviewNode], reachableNodes: [interviewReachable],
+  nodes: [{ ...explicitNode, revision: 2, status: 'COMPLETED' }, interviewNode],
+};
+const a2001DialogueReceipt = {
+  message_id: '11111111-1111-4111-8111-111111111111', run_id: '22222222-2222-4222-8222-222222222222',
+  persisted: true, state: 'FAILED', error_code: 'DIALOGUE_RUNTIME_UNAVAILABLE',
+};
+
+function a2001Detail(challenge = true) {
+  const content = {
+    ...explicitDetail.content, body: '合成 A2001 说明',
+    question: { ...explicitDetail.content.question, options: [explicitDetail.content.question.options[0]] },
+  };
+  if (!challenge) delete content.firstAnswerChallenge;
+  return { ...explicitDetail, content };
+}
+
+async function mountFamilyEntryHost(detailCheck = 'readAssessment', assessmentCheck = 'continueAssessment') {
+  let pageDef;
+  let componentDef;
+  let nonce = 0;
+  vi.stubGlobal('Page', definition => { pageDef = definition; });
+  vi.stubGlobal('Component', definition => { componentDef = definition; });
+  vi.stubGlobal('wx', {
+    getRandomValues({ success }) {
+      success({ randomValues: new Uint8Array(16).fill((++nonce & 255) || 1).buffer });
+    },
+  });
+  await import('../../apps/miniprogram/pages/family-entry/index');
+  await import('../../apps/miniprogram/pages/a2001-first-answer/index');
+  const firstAnswerDef = componentDef;
+  await import('../../apps/miniprogram/pages/assessment-response/index');
+  const responseDef = componentDef;
+
+  const makeComponent = (def, onEvent) => ({
+    ...def.methods,
+    data: structuredClone(def.data),
+    setData(update) { this.data = { ...this.data, ...update }; },
+    triggerEvent: vi.fn((name, detail) => onEvent?.(name, detail)),
+  });
+
+  const page = {
+    ...pageDef,
+    data: structuredClone(pageDef.data),
+    selectComponent(id) {
+      if (id === '#a2001-first-answer') {
+        if (this.data.entry.kind === 'detail' && this.data.entry.canReadAssessment) return storyAnswer;
+        if (this.data.entry.kind === 'assessment' && this.data.entry.firstAnswer) return assessmentAnswer;
+      }
+      if (id === '#assessment-response' && this.data.entry.kind === 'assessment' && this.data.entry.hasPrompt) {
+        return responsePanel;
+      }
+      return undefined;
+    },
+    setData(update, finished) {
+      this.data = { ...this.data, ...update };
+      finished?.();
+    },
+  };
+  const storyAnswer = makeComponent(firstAnswerDef, name => {
+    if (name === 'checkassessment') page[detailCheck]();
+  });
+  const assessmentAnswer = makeComponent(firstAnswerDef, name => {
+    if (name === 'checkassessment') page[assessmentCheck]();
+  });
+  const responsePanel = makeComponent(responseDef, name => {
+    if (name === 'continueassessment') page.continueAssessment();
+    if (name === 'assessmenthome') page.assessmentHome();
+  });
+  const storyConfigure = vi.spyOn(storyAnswer, 'configure');
+  const assessmentConfigure = vi.spyOn(assessmentAnswer, 'configure');
+  return { page, storyAnswer, assessmentAnswer, responsePanel, storyConfigure, assessmentConfigure };
+}
+
+it.each([true, false])('wires the registered family-entry page and A2001 components for explicit continuation (%s)', async challenge => {
+  const { page, storyAnswer, assessmentAnswer, responsePanel, storyConfigure, assessmentConfigure } = await mountFamilyEntryHost();
+  const { transport, calls } = replay({
+    scene: a2001Scene, progressed: a2001Progressed, detail: a2001Detail(challenge),
+    identity: { [path + '/nodes/A2003']: [200, interviewDetail] },
+  });
+  const transportSpy = vi.spyOn(transport, 'request');
+
+  page.connectJourney(transport, context);
+  await vi.waitFor(() => expect(page.data.entry.kind).toBe('current'));
+  page.openCurrent();
+  await vi.waitFor(() => expect(page.data.entry.kind).toBe('detail'));
+  expect(page.data.entry.canReadAssessment).toBe(true);
+  expect(storyConfigure).toHaveBeenCalledWith(transport, context, locator);
+  if (challenge) await vi.waitFor(() => expect(storyAnswer.data.view.kind).toBe('answer'));
+  else {
+    await vi.waitFor(() => expect(transportSpy).toHaveBeenCalledWith(
+      '/api/v1/cases/{id}/scene/nodes/{nodeCode}', 'get', expect.objectContaining({ pathParams: { id: caseId, nodeCode: 'A2001' } }),
+    ));
+    await new Promise(resolve => setTimeout(resolve, 0));
+    expect(storyAnswer.data.view).toEqual({ kind: 'hidden' });
+  }
+  expect(JSON.stringify(page.data)).not.toMatch(/firstAnswerChallenge|synthetic-independent-first-answer/);
+
+  page.readAssessment();
+  await vi.waitFor(() => expect(page.data.entry).toMatchObject({ kind: 'assessment', hasPrompt: true, firstAnswer: true }));
+  expect(storyAnswer.data.view).toEqual({ kind: 'hidden' });
+  expect(assessmentConfigure).toHaveBeenCalledWith(
+    transport, context, { caseId, version: locator.version },
+    expect.objectContaining({
+      caseId, caseVersion: locator.version, targetPersonId, nodeCode: 'A2001',
+      nodeRevision: explicitNode.revision, scenePackageVersion: 'v1',
+    }),
+  );
+  expect(JSON.stringify(page.data)).not.toMatch(/firstAnswerChallenge|synthetic-independent-first-answer/);
+  expect(responsePanel.data.view).toMatchObject({
+    kind: 'question', selected: -1, explicitIntent: true,
+    options: ['合成明确选择建议', '我还是想继续解决手机使用问题'],
+  });
+  expect(transportSpy.mock.calls.filter(([, method]) => method === 'post')).toHaveLength(0);
+
+  if (challenge) {
+    await vi.waitFor(() => expect(assessmentAnswer.data.view.kind).toBe('answer'));
+    assessmentAnswer.updateAnswer({ detail: { value: '待提交的合成原话' } });
+    responsePanel.choose({ currentTarget: { dataset: { index: 1 } } });
+    expect(transportSpy.mock.calls.filter(([, method]) => method === 'post')).toHaveLength(0);
+    await responsePanel.submit();
+    expect(responsePanel.data.view).toMatchObject({ kind: 'question', selected: 1, notice: expect.stringContaining('原话') });
+    expect(assessmentAnswer.data.view).toMatchObject({ kind: 'answer', draft: '待提交的合成原话' });
+    expect(transportSpy.mock.calls.filter(([, method]) => method === 'post')).toHaveLength(0);
+    assessmentAnswer.updateAnswer({ detail: { value: '' } });
+    expect(assessmentAnswer.data.view).toMatchObject({ kind: 'answer', draft: '' });
+    await responsePanel.submit();
+    expect(assessmentAnswer.data.view).toEqual({ kind: 'hidden' });
+  } else {
+    await vi.waitFor(() => expect(
+      transportSpy.mock.calls.filter(([route]) => route === '/api/v1/cases/{id}/scene/nodes/{nodeCode}').length,
+    ).toBeGreaterThanOrEqual(3));
+    await new Promise(resolve => setTimeout(resolve, 0));
+    expect(assessmentAnswer.data.view).toEqual({ kind: 'hidden' });
+    responsePanel.choose({ currentTarget: { dataset: { index: 1 } } });
+    expect(transportSpy.mock.calls.filter(([, method]) => method === 'post')).toHaveLength(0);
+    await responsePanel.submit();
+  }
+
+  expect(responsePanel.data.view).toEqual({ kind: 'recorded', hasNext: true });
+  const posts = transportSpy.mock.calls.filter(([, method]) => method === 'post');
+  expect(posts).toHaveLength(1);
+  expect(posts[0][0]).toBe('/api/v1/cases/{id}/scene/nodes/{nodeCode}/responses');
+  expect(calls.map(call => call.method)).toEqual(['GET', 'POST', 'GET']);
+  expect(JSON.parse(calls[1].data)).toEqual({
+    expectedCaseVersion: locator.version, targetPersonId,
+    expectedScenePackageVersion: 'v1', expectedNodeRevision: explicitNode.revision,
+    response: { choice: 'CONTINUE_DIGITAL_USE' },
+  });
+  responsePanel.reopen();
+  await vi.waitFor(() => expect(responsePanel.data.view.kind).toBe('interview'));
+  expect(page.data.entry.firstAnswer).toBeUndefined();
+  page.onHide();
+});
+
+it('binds detail and assessment receipts to readAssessment and continueAssessment while guarding pending deletion', async () => {
+  const pageMarkup = readFileSync(new URL('../../apps/miniprogram/pages/family-entry/index.wxml', import.meta.url), 'utf8');
+  const detailHandler = pageMarkup.match(/<a2001-first-answer[^>]*entry\.kind === 'detail' && entry\.canReadAssessment[^>]*bind:checkassessment="(\w+)"/)?.[1];
+  const assessmentHandler = pageMarkup.match(/<a2001-first-answer[^>]*entry\.firstAnswer[^>]*bind:checkassessment="(\w+)"/)?.[1];
+  expect(detailHandler).toBe('readAssessment');
+  expect(assessmentHandler).toBe('continueAssessment');
+
+  const { page, storyAnswer, assessmentAnswer, responsePanel, assessmentConfigure } = await mountFamilyEntryHost(detailHandler, assessmentHandler);
+  const { transport, calls } = replay({
+    scene: a2001Scene, detail: a2001Detail(true),
+    identity: { ['/api/v1/cases/' + caseId + '/messages']: [201, a2001DialogueReceipt] },
+  });
+  const transportSpy = vi.spyOn(transport, 'request');
+
+  page.connectJourney(transport, context);
+  await vi.waitFor(() => expect(page.data.entry.kind).toBe('current'));
+  page.openCurrent();
+  await vi.waitFor(() => expect(page.data.entry.kind).toBe('detail'));
+  await vi.waitFor(() => expect(storyAnswer.data.view.kind).toBe('answer'));
+
+  storyAnswer.updateAnswer({ detail: { value: '故事页合成原话' } });
+  storyAnswer.submitAnswer();
+  await vi.waitFor(() => expect(storyAnswer.data.view).toEqual({ kind: 'recorded', deletion: 'available' }));
+  storyAnswer.chooseDeletion();
+  expect(storyAnswer.data.view).toEqual({ kind: 'recorded', deletion: 'confirm' });
+  storyAnswer.checkAssessment();
+  page.readAssessment();
+  expect(page.data.entry.kind).toBe('detail');
+  expect(storyAnswer.data.view).toEqual({ kind: 'recorded', deletion: 'confirm' });
+  expect(calls).toHaveLength(0);
+
+  storyAnswer.cancelDeletion();
+  storyAnswer.checkAssessment();
+  await vi.waitFor(() => expect(page.data.entry).toMatchObject({ kind: 'assessment', hasPrompt: true, firstAnswer: true }));
+  expect(calls.filter(call => call.method === 'GET')).toHaveLength(1);
+  await vi.waitFor(() => expect(assessmentAnswer.data.view.kind).toBe('answer'));
+
+  assessmentAnswer.updateAnswer({ detail: { value: '评估页合成原话' } });
+  assessmentAnswer.submitAnswer();
+  await vi.waitFor(() => expect(assessmentAnswer.data.view).toEqual({ kind: 'recorded', deletion: 'available' }));
+
+  responsePanel.choose({ currentTarget: { dataset: { index: 1 } } });
+  await responsePanel.submit();
+  expect(responsePanel.data.view).toMatchObject({ kind: 'question', selected: 1, notice: expect.stringContaining('回执') });
+  expect(assessmentAnswer.data.view).toEqual({ kind: 'recorded', deletion: 'available' });
+  expect(calls.filter(call => call.method === 'POST')).toHaveLength(0);
+
+  assessmentAnswer.chooseDeletion();
+  expect(assessmentAnswer.data.view).toEqual({ kind: 'recorded', deletion: 'confirm' });
+  assessmentAnswer.checkAssessment();
+  expect(assessmentAnswer.data.view).toEqual({ kind: 'recorded', deletion: 'confirm' });
+  expect(calls.filter(call => call.method === 'GET')).toHaveLength(1);
+  expect(assessmentConfigure).toHaveBeenCalledTimes(1);
+
+  assessmentAnswer.cancelDeletion();
+  assessmentAnswer.checkAssessment();
+  await vi.waitFor(() => expect(assessmentConfigure).toHaveBeenCalledTimes(2));
+  await vi.waitFor(() => expect(page.data.entry.kind).toBe('assessment'));
+  await vi.waitFor(() => expect(assessmentAnswer.data.view.kind).toBe('answer'));
+  expect(calls.filter(call => call.method === 'GET')).toHaveLength(2);
+  expect(transportSpy.mock.calls.filter(([, method]) => method === 'post').map(([route]) => route))
+    .toEqual(['/api/v1/cases/{id}/messages', '/api/v1/cases/{id}/messages']);
+  expect(transportSpy.mock.calls.some(([route]) => route.startsWith('/api/v1/consents'))).toBe(false);
+  page.onHide();
+});
+
+it('withholds A2001 continuation and advice options when explicit intent metadata is wrong or incomplete', () => {
+  const withIntent = (explicitIntentSubmission, challenge = true) => projectAssessmentPrompt({
+    ...explicitDetail,
+    content: {
+      ...explicitDetail.content,
+      explicitIntentSubmission,
+      ...(challenge ? {} : { firstAnswerChallenge: undefined }),
+    },
+  });
+  for (const badIntent of [
+    { ...explicitDetail.content.explicitIntentSubmission, when: 'IMPLICIT' },
+    { ...explicitDetail.content.explicitIntentSubmission, field: 'action' },
+    { ...explicitDetail.content.explicitIntentSubmission, acceptedValues: ['OTHER_CONTENT'] },
+    undefined,
+  ]) {
+    expect(withIntent(badIntent, true)?.options).toEqual([]);
+    expect(withIntent(badIntent, false)).toBeUndefined();
+  }
+  expect(withIntent({ ...explicitDetail.content.explicitIntentSubmission, acceptedValues: ['GENERAL_ADVICE'] }, false)?.options)
+    .toEqual([{ value: 'GENERAL_ADVICE', label: '合成明确选择建议' }]);
+  expect(withIntent({ ...explicitDetail.content.explicitIntentSubmission, acceptedValues: ['CONTINUE_DIGITAL_USE'] }, false)?.options)
+    .toEqual([{ value: 'CONTINUE_DIGITAL_USE', label: '我还是想继续解决手机使用问题' }]);
+});
