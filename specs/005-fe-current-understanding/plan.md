@@ -42,3 +42,13 @@
 ## STOP Conditions
 
 正式开发需独立 Audit 1、Owner 开发范围及生效路径登记。无有效同案投影时停读；动作的精确版、核心阅读或权限条件不成立时停写。需要识别 AI 正文的片段按适用的可见来源和标识处理。新的专业发布、历史各版和实际目标环境各自留证。
+
+## T105 实施边界
+
+仅用上述允许路径中的 `formulation.ts`、`formulation-panel.ts`、`formulation-panel.wxml` 和 `tests/understanding-goal/formulation.test.mjs`。不改宿主、FE-006、共享 Transport 或合同。普通面板与携带呈现引用的面板复用同一读取逻辑，恢复手势不可调用外层 loadGoal。
+
+1. 首次加载只对本轮 GET 实际返回的 network、timeout 或合同已解码的 5xx 提供“重新读取”。鉴权读取沿用 readAuthorisedCurrent，若需识别其内部请求的瞬时失败，仅在本次读取局部观察原 Transport 结果并原样传递，禁止把合并后的 unknown 当作失败依据。取消、无效响应、无权限、冲突及空投影不开放重试。写操作的预读、结果回读不接入。
+2. 仅在面板当前绑定中保留初始定位及可选 presented 引用。重读开始即撤旧内容和交互，禁用并发点击。沿原 GET me、current family、cases 检查身份、授权及唯一当前案，要求原案版一致，再 GET 当前理解。响应案版、同案及已有呈现引用须完全匹配，呈现路径还要求 OPEN、PROBLEM_FORMULATION、PRESENTED、CURRENT。普通路径无呈现引用时遵守原披露与只读约束。成功复用原投影，禁止从旧快照补字段。
+3. 失败后只凭本轮新证据决定能否再次手动读取。切案、换会话、隐藏、卸载或重新绑定须使旧请求失效，晚到响应不得恢复正文或操作。无精确匹配时停止，沿现有入口核对进展。
+
+开发验收用原生面板及合成 Transport 记录每次请求、顺序和次数，运行根 Vitest 的 tests/understanding-goal/formulation.test.mjs 和 tests/fe-005/current-understanding.test.mjs，按工程规则执行类型检查、verify-all 与独立 Audit 2。不得据此声称已完成微信或真实服务验收。

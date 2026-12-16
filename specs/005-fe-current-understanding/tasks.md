@@ -6,3 +6,7 @@
 - [x] T104 接原生当版异议及明确的逐项更正。验确切正文与来源、本人、原版、独立回读及拒绝和取消零写，保留原版确认后只交接目标读取。 [REQ:U06] [VERIFY:test:tests/understanding-goal/formulation.test.mjs]
 
 本冻结四项待按实际候选绑定，原二十一项仍由完整 FE-005 规划与审计负责。
+
+## 本次增量
+
+- [ ] T105 普通核对和评估已呈现理解首次加载遇网络、超时或已解码 5xx 后，允许本人原位手动重读。验同案同版、原呈现引用、单次鉴权读取、来源与选择保留，空版、失权、换版、会话切换及晚到清旧，无目标请求、生成或写入。 [REQ:U06] [VERIFY:test:tests/understanding-goal/formulation.test.mjs]
