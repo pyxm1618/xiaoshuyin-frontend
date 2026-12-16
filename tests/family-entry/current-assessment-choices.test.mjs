@@ -15,7 +15,7 @@ const currentInclude = 'CURRENT_ASSESSMENT_TARGET_CHOICES';
 
 afterEach(() => { vi.unstubAllGlobals(); vi.resetModules(); });
 
-async function mount({ noOriginal = false, selectedId = childId, unnamed = false, switched = false, mismatchRead = false, fresh = false, uncertainFirstStart = false } = {}) {
+async function mount({ rejectName = false, noOriginal = false, selectedId = childId, unnamed = false, switched = false, mismatchRead = false, fresh = false, uncertainFirstStart = false } = {}) {
   const calls = [];
   let version = switched ? 2 : 3;
   let statement = fresh ? undefined : sourceId;
@@ -77,7 +77,9 @@ async function mount({ noOriginal = false, selectedId = childId, unnamed = false
             state: 'AVAILABLE', items: [{ displayName: subjectName, targetPersonId: childId }], hasUnidentifiedChoices: false,
           } })];
       }
-      if (path === memberRoute && options.method === 'PATCH') {
+      if (path === memberRoute && options.method === 'PATCH' && rejectName) {
+        reply = [422, { code: 'VALIDATION_ERROR', message: 'synthetic rejected name' }];
+      } else if (path === memberRoute && options.method === 'PATCH') {
         subjectName = body.values[0].value;
         reply = [200, { personId: childId, familyId: family, accountBound: false,
           profile: { ageBand: 'MINOR_14_17', minorMode: true, verifiedSource: 'GUARDIAN_OBSERVATION' },
@@ -355,6 +357,24 @@ it('keeps the family panel and draft, unresolved writes and another profile in p
     page.selectSection({ currentTarget: { dataset: { section: 'progress' } } });
     await vi.waitFor(() => expect(flow.child.data.stage).toBe('ready'));
     expect(page.data.chapter).toBe('');
+  } finally { flow.page.onUnload(); }
+});
+
+it('returns to the same intake after a 422 without reusing or resending the rejected name', async () => {
+  const flow = await mount({ unnamed: true, rejectName: true });
+  try {
+    const go = await createTeenProfile(flow);
+    const { profilePanel, child, calls } = flow;
+    const profile = markup('child-profile');
+    profilePanel[profile.match(/bindtap="(\w+)">\{\{observedName/)[1]]();
+    profilePanel.editChildName({ detail: { value: '未保存的称呼' } });
+    await profilePanel[profile.match(/bindtap="(\w+)"[^>]*>保存这个称呼/)[1]]();
+    expect(profilePanel.data).toMatchObject({ nameStage: 'unavailable', draftName: '', observedName: '' });
+    await returnToStory(flow, go);
+    await tap(child, 'loadChoices');
+    expect(child.data).toMatchObject({ stage: 'identification', canNameNewChild: true, names: [], newChildName: '' });
+    expect(calls.filter(call => call.path === memberRoute)).toHaveLength(1);
+    expect(starts(calls)).toHaveLength(0);
   } finally { flow.page.onUnload(); }
 });
 

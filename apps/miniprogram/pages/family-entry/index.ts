@@ -1128,11 +1128,12 @@ Page({
 
   canLeaveChildProfile(): boolean {
     const profile = this.connectedComponent<OwnSectionComponent & {
-      data: { stage: string; nameStage: string };
+      data: { stage: string; nameStage: string; draftName: string };
     }>('#child-profile')?.data;
     const invite = this.connectedComponent<ParentInviteComponent & { data: { stage: string } }>('#parent-invite')?.data;
     const pairing = this.connectedComponent<BindingConfirmationComponent & { data: { stage: string } }>('#binding-confirmation')?.data;
-    return profile?.stage === 'created' && ['closed', 'recorded'].includes(profile.nameStage)
+    return profile?.stage === 'created' && profile.draftName === ''
+      && ['closed', 'recorded', 'unavailable'].includes(profile.nameStage)
       && !['submitting', 'unconfirmed', 'retry'].includes(invite?.stage ?? '')
       && !['review', 'submitting', 'unconfirmed', 'retry'].includes(pairing?.stage ?? '');
   },
