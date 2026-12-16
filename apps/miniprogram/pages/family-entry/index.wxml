@@ -300,6 +300,7 @@
           </view>
           <image class="wave-actor" src="/art/wave.png" mode="aspectFit" aria-hidden="true"/>
         </view>
+        <view wx:if="{{!minePanel && intakeChanged}}" class="x-inset x-body" role="status">暂时无法核实原来的问题，请从进展重新查看。</view>
         <view wx:if="{{closureNotice}}" class="x-inset x-body" role="status">{{closureNotice}}</view>
         <view hidden="{{minePanel && minePanel !== 'rights'}}">
           <parent-data-rights id="parent-data-rights" data-panel="rights" bind:panelstate="minePanelChanged" bind:openunit="openDataRightsUnit"></parent-data-rights>
@@ -327,6 +328,10 @@
         <view wx:if="{{entry.canCreateChildProfile}}" hidden="{{minePanel && minePanel !== 'child'}}">
           <view wx:if="{{!minePanel}}" class="mine-label x-kicker">家庭资料</view>
           <child-profile id="child-profile" data-panel="child" bind:panelstate="minePanelChanged" bind:childprofilecreated="childProfileCreated" bind:childprofilecleared="childProfileCleared"></child-profile>
+          <block wx:if="{{minePanel === 'child' && returnToIntake}}">
+            <view class="x-note" wx:if="{{returnToIntake === 'busy'}}">请先完成或取消正在填写的内容，核实未完成的提交后再返回。</view>
+            <button class="x-primary x-space" disabled="{{returnToIntake === 'checking'}}" bindtap="returnToProblem">回到这次问题</button>
+          </block>
           <parent-invite wx:if="{{entry.canInviteNewChild}}" id="parent-invite"></parent-invite>
           <binding-confirmation wx:if="{{entry.canConfirmNewChildBinding}}" id="binding-confirmation"></binding-confirmation>
         </view>
