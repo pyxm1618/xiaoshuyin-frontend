@@ -2,22 +2,22 @@
   "feature": "004-fe-assessment-triage",
   "role": "Plan AI 2",
   "decision": "PASS",
-  "evidence": "Plan AI 1 /root 冻结 T017，Plan AI 2 /root/ai_family_entry 对照 da5a5236 审核五件。用原基线核对 T001–016 任务行未变、51 条准入路径不变、合并组 36 条路径逐项匹配现有 Owner，原 T012 阻断组原样保留。评估、原话与宿主须在同一任务验收，合组 19 个操作覆盖既有操作及删除申请依赖。详见 analyze.md T017。既有审查保留在基线 audit1.json，本次未签实现或真实环境。",
+  "evidence": "Plan AI 1 冻结 T018，Plan AI 2 对照前端基准 c7aa81c4 与正式合同 db4c6570 复核五件。冻结 spec 原文逐字保留；tasks 仅新增未完成 T018 及 U05/assessment-recovery.test.mjs 引用，其他任务与历史不动；T018 仅加入原含 T017 的准入组，原四条准入分组、既有路径、操作、所有权与 G6 T012 的 wp2-supplemental-release 阻断保留。范围限现有 reader.ts 与该用例，A1000 只按冻结条件展示获准完整正文并保留缺项提示、撤权/切案保护及原 RETURN_MAIN 明选、确认、读回；不新增合同、路径或操作。详见 analyze.md T018。设计依据与正式服务、合成验证分列；后端 #486 1216a2a7 仅隔离候选，不是正式服务或开放依据。本次为规划复核，不是实现、上线、专业批准或真实家庭实测。",
   "artifacts": {
-    "spec.md": "c490d27519012c8e44139258ce4e09cf5257fedea5deee43ec2d8aceb7e78672",
-    "plan.md": "957a5eadd92de8c0064fa6ab664913708f1231fa6e2163296910ad66c9f454c8",
-    "checklist.md": "6e8e9d1ce5d83e5b0e5efcfdc9df12921c9a30f03f0c0f56e2072fa20ecf8385",
-    "tasks.md": "56966b0f4d7fa8fd68a7370bd4eaf111580ab97a631de3eb989892a3961a18f8",
-    "analyze.md": "4dd5921eeb8c13c6d7494eadb5748fc43ba9ca96f368bc6ee6e16a49c3574b5b"
+    "spec.md": "c4077fdba65fbb89760c684412f3013416464495f2fbbedaec7def353bb481d4",
+    "plan.md": "5543639a7a77bdac7e8dd1a51bd121f2d742df669e180d58bcef315b821dd91b",
+    "checklist.md": "e3c53a44c524a5e05cb9015b3ce2c0b4a4745ac2ba39943c15eaf7d9411b137c",
+    "tasks.md": "34b37b32dd3ba3de32afea9bf271c0df778e01e1a019c94763ccbc5df51ba3e3",
+    "analyze.md": "532721baecda5ee525153770bab9e42ed57b41000a1753a1121727a8a98aac42"
   },
   "semanticAssessment": {
     "businessSemantics": "CHANGED",
-    "rationale": "家长能在 A2001 直接明确表达继续意愿或写下原话，控制草稿替换并核对当前评估。原话、意愿与删除申请各有独立确认和写入语义。T015 隔离不变，未开放模型、澄清或新路由。",
-    "evidence": "V1 产品 957–967、1070、5721–5723，技术 1957、1379–1381。openapi.d.ts:17921–17927 与 2845–2875 分隔主动意愿、原话资格与失败回执。核对 assessment-response/prompt.ts、command.ts、family-entry/entry-screen.ts、a2001-first-answer/answer.ts 和原本人删除实现。CHK031–035 对照两处入口和独立提交，普通评估与详情分用现有授权重读，保存不等于完成或获得建议。"
+    "rationale": "家长明确选择了解建议后，只在同案、同目标、同版、可达且活动的 A1000 读取展示本次服务获准披露的完整正文；不可用或来源不符不露正文或旧内容，沿用缺项提示及仍合法返回。保留原 RETURN_MAIN 明选、确认和读回，不由已完成节点推断可再次答题；不内嵌原文、推算年龄或时长、增设模型或替家长选择，其余节点规则不变。未获准发布前仅隔离验证。",
+    "evidence": "冻结 spec T018；V1 产品 957–999、1889–1935、V1-D43，技术 §7.5、§12.2A。openapi.d.ts:17939–17953 含 contentVersion、availability、authorityKind、provenance、body、question、missing。核对 reader.ts:65–70 approvedNodeBody 仅收 PRODUCT_FROZEN、reader.ts:158/178 缺项提示、family-entry/index.wxml:351–352 entry.body/stopMessage、prompt.ts:175–186 与 command.ts:162–165 及 assessment-answer.test.mjs:554–570 的 RETURN_MAIN。CHK036–037 区分设计、正式服务与合成验证；#486 1216a2a7 仅隔离候选。"
   },
-  "checkedAt": "2026-12-16T06:24:05.898Z",
-  "frontendBase": "da5a5236361b43b293fabe94689bfe73767030b8",
-  "planningHead": "4ff08e95b71fdfaf1ec53ae288ada1018ffd1c6e",
-  "planningTree": "e2f845c5d50c1825395f156b1c4ceda3a7435aed",
+  "checkedAt": "2026-12-16T12:04:28Z",
+  "frontendBase": "c7aa81c4d81f6a75a318eca5312317d387dd619d",
+  "planningHead": "f45ead6a72c2b566cb9c11e394caf55bbc0bacf8",
+  "planningTree": "74fbc4917aea90652f5ac17d110ab1d9270891ef",
   "contractSource": "db4c6570f97744f6470b7c321443456fa28fd14e"
 }
