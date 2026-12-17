@@ -48,6 +48,25 @@ export type Assessment =
 
 const unknown = { kind: 'unknown' } as const;
 const sessionUnavailable = { kind: 'session-unavailable' } as const;
+const otherContentReason = 'USER_WANTS_OTHER_CONTENT';
+
+export function otherContentReturnMatches(
+  scene: Pick<Scene, 'routeReasonCode' | 'recovery' | 'activeNodes'>,
+  node: SceneNode,
+): boolean {
+  return node.nodeCode === 'A2002' && node.sourceNodeCode === 'A2002' && node.status === 'COMPLETED'
+    && node.branchReasonCodes.length > 0
+    && node.branchReasonCodes.every(code => code === otherContentReason)
+    && scene.routeReasonCode === otherContentReason
+    && !scene.recovery
+    && scene.activeNodes.length === 0;
+}
+
+function otherContentRecorded(scene: Scene): boolean {
+  const nodes = scene.nodes.filter(node => node.nodeCode === 'A2002');
+  const [node] = nodes;
+  return nodes.length === 1 && node ? otherContentReturnMatches(scene, node) : false;
+}
 
 function isReachable(scene: Pick<Scene, 'reachableNodes'>, selected: SceneNode): boolean {
   return scene.reachableNodes.some(node =>
@@ -135,7 +154,9 @@ export async function readAssessmentScene(
     if (!correction || correction !== latestCorrection) return recoveryView;
   } else if (correction || !selected || !['AVAILABLE', 'IN_PROGRESS'].includes(selected.status)
     || !isReachable(scene, selected)) {
-    return unknown;
+    return !correction && otherContentRecorded(scene)
+      ? { kind: 'assessment', body: null, stopMessage: '已记录你的选择，可以返回首页。' }
+      : unknown;
   }
 
   if (!selected) return unknown;

@@ -1,16 +1,15 @@
 {
   "repository": "pyxm1618/xiaoshuyin-frontend",
-  "feature": "011-fe-phone-contract-preparation",
-  "base": "6b751edaa2fcd6ba0d3691a2bb423400a6888e19",
-  "binding": "738f7c644830e17765304d150c7e48d27cf3a9711b7b4cd67206e75773af006b",
+  "feature": "004-fe-assessment-triage",
+  "base": "fb258a739eafb6eb2108df154406019d2c22957b",
+  "binding": "12f8e3caf38fe4eef101f3fc342065f058dc946bbc3b8568ba0ba27024c38e00",
   "tasks": {
-    "T104": {
-      "taskDigest": "7d23eb5a0ea23b08fcca4c6b77253392e7a26c4e170d59ed72aa5dfee910246b",
+    "T020": {
+      "taskDigest": "e699d08fbd88ec1a671ec6df98b2dfbc4d9ce012854f87d4aff280eca27c9a80",
       "files": [
-        "apps/miniprogram/pages/phone-contract-preparation/index.ts",
-        "apps/miniprogram/pages/phone-contract-preparation/index.wxml",
-        "apps/miniprogram/pages/phone-contract-preparation/roleplay.ts",
-        "tests/phone-contract-preparation/roleplay.test.mjs"
+        "apps/miniprogram/pages/assessment-recovery/reader.ts",
+        "apps/miniprogram/pages/assessment-response/command.ts",
+        "tests/family-entry/assessment-answer.test.mjs"
       ]
     }
   }

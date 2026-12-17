@@ -24,12 +24,17 @@ const detail = { ...assessmentNode, ...basisScene, node, content: {
   provenance: { authorityDocument: 'Docs/V1产品需求.md', authorityDocumentVersion: 'synthetic',
     sourceBlob: 'a'.repeat(40), sectionHeading: '原始需求正文镜像 / A2002', contentVersion: 'isolated-replay' },
   question: { text: '合成 A2002 问题', selection: 'SINGLE', submissionKind: 'CHOICE', minSelections: 1, maxSelections: 1,
-    options: [{ value: 'FURTHER_ASSESSMENT', label: '合成愿意进一步评估' }, { value: 'OTHER_CONTENT', label: '合成了解其他内容' }] },
+    options: [{ value: 'FURTHER_ASSESSMENT', label: '合成愿意进一步评估' },
+      { value: 'OTHER_CONTENT', label: '合成了解其他内容' },
+      { value: 'CONTINUE_DIGITAL_USE', label: '合成坚持当前问题' }] },
 } };
 const consumed = { ...node, revision: node.revision + 1, status: 'COMPLETED' };
 const next = { ...node, nodeCode: '01004', sourceNodeCode: '01004', status: 'AVAILABLE' };
 const progressed = { ...scene, nodes: [consumed, next], reachableNodes: [{ ...reachable, nodeCode: '01004', sourceNodeCode: '01004' }],
   currentNode: next, activeNodes: [next] };
+const otherContentCompletedNode = { ...consumed, branchReasonCodes: ['USER_WANTS_OTHER_CONTENT'] };
+const otherContentCompleted = { ...scene, routeReasonCode: 'USER_WANTS_OTHER_CONTENT',
+  nodes: [otherContentCompletedNode], reachableNodes: [], currentNode: otherContentCompletedNode, activeNodes: [] };
 const key = 'a'.repeat(32);
 
 function replay(opts = {}) {
@@ -1099,4 +1104,207 @@ it('returns A2010 summary progress to the same case latest progress without trea
     && (method === 'GET' || route.endsWith('/scene/nodes/A2010/responses')))).toBe(true);
   expect(raw.calls.filter(([, method]) => method === 'POST')).toHaveLength(1);
   page.onHide();
+});
+
+it.each([
+  [0, 'FURTHER_ASSESSMENT', '01004'],
+  [2, 'CONTINUE_DIGITAL_USE', 'A2003'],
+])('leaves the A2002 %s choice to its approved next node %s', async (index, choice, nextCode) => {
+  const nextNode = { ...next, nodeCode: nextCode, sourceNodeCode: nextCode };
+  const nextReachable = { ...reachable, nodeCode: nextCode, sourceNodeCode: nextCode };
+  const progressedScene = { ...scene, nodes: [consumed, nextNode], reachableNodes: [nextReachable],
+    currentNode: nextNode, activeNodes: [nextNode] };
+  const { transport, calls } = replay({ progressed: progressedScene });
+  const outcome = await answerAssessmentChoice(transport, context, projectChoicePrompt(detail), index, key, createRequestOwner().signal);
+  expect(outcome).toEqual({ kind: 'recorded', hasNext: true });
+  expect(outcome.returnsHome).toBeUndefined();
+  expect(calls.map(call => call.method)).toEqual(['POST', 'GET']);
+  expect(JSON.parse(calls[0].data)).toEqual({
+    targetPersonId, expectedCaseVersion: locator.version, expectedNodeRevision: node.revision,
+    expectedScenePackageVersion: 'v1', response: { choice },
+  });
+});
+
+function otherContentRecovery() {
+  return {
+    reasonCode: 'DIRECT_IMPACT_MISSING_FAMILY', correctionTargetNodeCode: 'A1001',
+    missingRequirements: [{ evidenceCode: 'a1001.impact.sleep', evidenceFamily: 'SLEEP',
+      missingState: 'UNKNOWN', nodeCode: 'A1001', reasonCode: 'DIRECT_IMPACT_MISSING_FAMILY' }],
+  };
+}
+
+it.each([
+  ['missing receipt branch', values => { values.receipt.nodes[0].branchReasonCodes = []; }],
+  ['missing readback branch', values => { values.readback.nodes[0].branchReasonCodes = []; }],
+  ['different readback branch', values => { values.readback.nodes[0].branchReasonCodes = ['USER_WANTS_FURTHER_ASSESSMENT']; }],
+  ['mixed receipt branch', values => { values.receipt.nodes[0].branchReasonCodes.push('SERVICE_DECISION'); }],
+  ['missing receipt route reason', values => { values.receipt.routeReasonCode = null; }],
+  ['wrong readback route reason', values => { values.readback.routeReasonCode = 'USER_WANTS_FURTHER_ASSESSMENT'; }],
+  ['active receipt follow-up', values => { values.receipt.activeNodes = [{ ...next }]; }],
+  ['active readback follow-up', values => { values.readback.activeNodes = [{ ...next }]; }],
+  ['receipt recovery', values => { values.receipt.recovery = otherContentRecovery(); }],
+  ['readback recovery', values => { values.readback.recovery = otherContentRecovery(); }],
+  ['wrong receipt case', values => { values.receipt.caseId = caseId + '-other'; }],
+  ['wrong readback target', values => { values.readback.targetPersonId = testReadContext.personId; }],
+  ['wrong readback package', values => { values.readback.scenePackageVersion = 'v2'; }],
+  ['stale readback revision', values => { values.readback.nodes[0].revision = node.revision; }],
+  ['different readback revision', values => { values.readback.nodes[0].revision = values.receipt.nodes[0].revision + 1; }],
+])('does not report the A2002 other-content return on %s', async (_name, mutate) => {
+  const receipt = structuredClone(otherContentCompleted);
+  const readback = structuredClone(otherContentCompleted);
+  mutate({ receipt, readback });
+  const { transport, calls } = replay({ write: [200, receipt], readback });
+  const outcome = await answerAssessmentChoice(transport, context, projectChoicePrompt(detail), 1, key, createRequestOwner().signal);
+  expect(outcome).toEqual({ kind: 'uncertain' });
+  expect(calls[0].method).toBe('POST');
+  expect(calls.filter(call => call.method === 'POST')).toHaveLength(1);
+  expect(calls.slice(1).every(call => call.method === 'GET')).toBe(true);
+});
+
+it('does not report the A2002 other-content return after lost access or a late cancellation', async () => {
+  const forbidden = replay({ write: [404, { code: 'CASE_NOT_FOUND', message: 'synthetic' }] });
+  expect(await answerAssessmentChoice(forbidden.transport, context, projectChoicePrompt(detail), 1, key, createRequestOwner().signal))
+    .toEqual({ kind: 'denied' });
+  expect(forbidden.calls.filter(call => call.method === 'POST')).toHaveLength(1);
+  expect(forbidden.calls.some(call => call.method === 'GET')).toBe(false);
+
+  const owner = createRequestOwner();
+  const { transport } = replay({ progressed: otherContentCompleted });
+  const base = transport.request.bind(transport);
+  const late = { request(route, method, ...args) {
+    const pending = base(route, method, ...args);
+    if (method === 'post') owner.cancel();
+    return pending;
+  } };
+  expect(await answerAssessmentChoice(late, context, projectChoicePrompt(detail), 1, key, owner.signal))
+    .toEqual({ kind: 'denied' });
+});
+
+it('records the explicit A2002 other-content choice, returns home through the original button and does not open another question', async () => {
+  const { page, responsePanel } = await mountFamilyEntryHost();
+  const { transport, calls } = replay({ progressed: otherContentCompleted });
+  const transportSpy = vi.spyOn(transport, 'request');
+  page.connectJourney(transport, context);
+  await vi.waitFor(() => expect(page.data.entry.kind).toBe('current'));
+  page.openCurrent();
+  await vi.waitFor(() => expect(page.data.entry.kind).toBe('detail'));
+  page.readAssessment();
+  await vi.waitFor(() => expect(page.data.entry).toMatchObject({ kind: 'assessment', hasPrompt: true }));
+  await vi.waitFor(() => expect(responsePanel.data.view.kind).toBe('question'));
+  expect(responsePanel.data.view).toMatchObject({
+    kind: 'question', selected: -1,
+    options: ['合成愿意进一步评估', '合成了解其他内容', '合成坚持当前问题'],
+  });
+  responsePanel.choose({ currentTarget: { dataset: { index: 1 } } });
+  expect(responsePanel.data.view).toMatchObject({ kind: 'question', selected: 1 });
+  expect(transportSpy.mock.calls.filter(([, method]) => method === 'post')).toHaveLength(0);
+  await responsePanel.submit();
+  expect(responsePanel.data.view).toEqual({ kind: 'recorded', hasNext: false, returnsHome: true });
+  expect(calls.map(call => call.method)).toEqual(['GET', 'POST', 'GET']);
+  const posts = transportSpy.mock.calls.filter(([, method]) => method === 'post');
+  expect(posts).toHaveLength(1);
+  expect(posts[0][0]).toBe('/api/v1/cases/{id}/scene/nodes/{nodeCode}/responses');
+  expect(JSON.parse(calls[1].data)).toEqual({
+    targetPersonId, expectedCaseVersion: locator.version, expectedNodeRevision: node.revision,
+    expectedScenePackageVersion: 'v1', response: { choice: 'OTHER_CONTENT' },
+  });
+  const beforeReturn = transportSpy.mock.calls.length;
+  responsePanel.reopen();
+  await vi.waitFor(() => expect(page.data.entry.kind).toBe('current'));
+  const afterReturn = transportSpy.mock.calls.slice(beforeReturn);
+  expect(afterReturn.length).toBeGreaterThan(0);
+  expect(afterReturn.every(([, method]) => method === 'get')).toBe(true);
+  expect(afterReturn.map(([route]) => route)).toEqual(expect.arrayContaining([
+    '/api/v1/me', '/api/v1/families/current', '/api/v1/cases',
+  ]));
+  expect(afterReturn.some(([route]) => route === '/api/v1/cases/{id}/scene'
+    || route === '/api/v1/cases/{id}/scene/nodes/{nodeCode}')).toBe(false);
+  expect(calls.map(call => call.method)).toEqual(['GET', 'POST', 'GET']);
+  page.onHide();
+});
+
+it('shows the recorded A2002 other-content stop message on a fresh read without node detail or prompt', async () => {
+  for (const currentNode of [otherContentCompleted.currentNode, null]) {
+    const { journey, calls } = scenario({ ...assessmentResponses,
+      [path]: [200, { ...otherContentCompleted, currentNode }] });
+    const result = await journey.readAuthorisedAssessment(context, locator);
+    expect(result).toMatchObject({ kind: 'assessment', body: null,
+      stopMessage: expect.stringMatching(/已记录.*首页/) });
+    expect(result.hasPrompt).toBeUndefined();
+    expect(result.prompt).toBeUndefined();
+    expect(calls.every(([, method]) => method === 'GET')).toBe(true);
+    expect(calls.some(([route]) => route.includes('/scene/nodes/'))).toBe(false);
+  }
+});
+
+it('shows the recorded A2002 other-content message on a fresh relogin page with only GET requests', async () => {
+  const { page, responsePanel } = await mountFamilyEntryHost();
+  const { transport, calls } = replay({ scene: otherContentCompleted });
+  const transportSpy = vi.spyOn(transport, 'request');
+  const configurePanel = vi.spyOn(responsePanel, 'configure');
+  page.connectJourney(transport, context);
+  await vi.waitFor(() => expect(page.data.entry.kind).toBe('current'));
+  page.openCurrent();
+  await vi.waitFor(() => expect(page.data.entry.kind).toBe('detail'));
+  page.readAssessment();
+  await vi.waitFor(() => expect(page.data.entry.kind).toBe('assessment'));
+  expect(page.data.entry).toMatchObject({ kind: 'assessment', body: null,
+    stopMessage: expect.stringMatching(/已记录.*首页/) });
+  expect(page.data.entry.hasPrompt).toBeUndefined();
+  expect(page.data.entry.prompt).toBeUndefined();
+  expect(configurePanel).not.toHaveBeenCalled();
+  expect(calls.map(call => call.method)).toEqual(['GET']);
+  expect(transportSpy.mock.calls.every(([, method]) => method === 'get')).toBe(true);
+  expect(transportSpy.mock.calls.some(([route, , options]) => route === '/api/v1/cases/{id}/scene/nodes/{nodeCode}'
+    && options?.pathParams?.nodeCode === 'A2002')).toBe(false);
+  page.onHide();
+});
+
+it.each([
+  ['scene case mismatch', value => { value.caseId = timelineId; }],
+  ['scene version mismatch', value => { value.caseVersion++; }],
+  ['missing completed evidence', value => { value.nodes = []; value.currentNode = null; }],
+  ['wrong source node', value => { value.nodes[0].sourceNodeCode = 'A2001'; }],
+  ['not completed', value => { value.nodes[0].status = 'IN_PROGRESS'; }],
+  ['missing branch reason', value => { value.nodes[0].branchReasonCodes = []; }],
+  ['wrong branch reason', value => { value.nodes[0].branchReasonCodes = ['USER_WANTS_FURTHER_ASSESSMENT']; }],
+  ['mixed branch reason', value => { value.nodes[0].branchReasonCodes = ['USER_WANTS_OTHER_CONTENT', 'SERVICE_DECISION']; }],
+  ['missing route reason', value => { value.routeReasonCode = null; }],
+  ['wrong route reason', value => { value.routeReasonCode = 'USER_WANTS_FURTHER_ASSESSMENT'; }],
+  ['active follow-up', value => { value.activeNodes = [{ ...next }]; }],
+  ['duplicate A2002', value => { value.nodes.push(structuredClone(value.nodes[0])); }],
+])('keeps the fresh A2002 read unknown on %s', async (_name, mutate) => {
+  const sceneValue = structuredClone(otherContentCompleted);
+  mutate(sceneValue);
+  const { journey, calls } = scenario({ ...assessmentResponses, [path]: [200, sceneValue] });
+  expect(await journey.readAuthorisedAssessment(context, locator)).toEqual({ kind: 'unknown' });
+  expect(calls.every(([, method]) => method === 'GET')).toBe(true);
+  expect(calls.some(([route]) => route.includes('/scene/nodes/'))).toBe(false);
+});
+
+it('keeps A2002 recovery requirements and other active assessment nodes on their existing paths', async () => {
+  const recoveryScene = structuredClone(otherContentCompleted);
+  recoveryScene.recovery = otherContentRecovery();
+  const recovery = scenario({ ...assessmentResponses, [path]: [200, recoveryScene] });
+  const recoveryResult = await recovery.journey.readAuthorisedAssessment(context, locator);
+  expect(recoveryResult).toMatchObject({ kind: 'assessment-recovery' });
+  expect(recoveryResult.stopMessage).toBeUndefined();
+  expect(recovery.calls.some(([route]) => route.includes('/scene/nodes/'))).toBe(false);
+
+  const activeScene = { ...scene, nodes: [otherContentCompletedNode, interviewNode], activeNodes: [interviewNode],
+    reachableNodes: [interviewReachable], currentNode: interviewNode };
+  const active = scenario({ ...assessmentResponses, [path]: [200, activeScene],
+    [path + '/nodes/A2003']: [200, interviewDetail] });
+  const activeResult = await active.journey.readAuthorisedAssessment(context, locator);
+  expect(activeResult).toMatchObject({ kind: 'assessment', prompt: { kind: 'interview', nodeCode: 'A2003' } });
+  expect(activeResult.stopMessage).toBeUndefined();
+  expect(active.calls.some(([route]) => route === path + '/nodes/A2003')).toBe(true);
+});
+
+it('keeps the existing session-unavailable result on an expired fresh A2002 read without writing', async () => {
+  const { journey, calls } = scenario({ ...assessmentResponses,
+    [path]: [401, { code: 'UNAUTHENTICATED', message: 'synthetic' }] });
+  expect(await journey.readAuthorisedAssessment(context, locator)).toEqual({ kind: 'session-unavailable' });
+  expect(calls.every(([, method]) => method === 'GET')).toBe(true);
+  expect(calls.some(([route]) => route.includes('/scene/nodes/'))).toBe(false);
 });
