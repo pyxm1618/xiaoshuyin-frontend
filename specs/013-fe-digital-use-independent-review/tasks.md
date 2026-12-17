@@ -18,3 +18,5 @@
 - [x] T109 本人从首页当前案找回未结回顾，逐条件记录、重读和明选仍有效的保护观察，明确进入维持后接回 T108，核失权过期和原三种回顾 [REQ:U15] [VERIFY:test:tests/action-feedback/plan-review.test.mjs]
 
 - [x] T110 首页维持精读 404 后仅一次重新授权读取同案历史，按本人同版同计划同回顾核实完成事实，区分明确到期与不可见，验证撤下旧建议和读取次数。 [REQ:U15] [VERIFY:test:tests/action-feedback/plan-review.test.mjs]
+
+- [ ] T111 在原整案回顾勾选区补齐本人反馈区分信息并增加快照依据可展开对照，核精确引用、来源归属、409 未核实保态与零增请求 [REQ:U15] [VERIFY:test:tests/action-feedback/plan-review.test.mjs]
