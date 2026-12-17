@@ -51,3 +51,7 @@ Backend Main `f0b21072a33db21baa50d35cdd034a1c9d20dd04` / frontend contract cand
 ## T110 差额分析
 
 3d181038 的 readMaintenance 将精读失败统一归为不可查。首页已有加载前清空和迟到保护。沿本仓 db4c6570 同源合同与原任务组，无新增操作、路径或所有权。原 denied 和 withdrawn 用例只拒绝精读，历史始终成功。保留撤下建议断言，令拒绝场景明确拒绝追加历史并核次数，另验重读获准、明确到期和复核期间撤权。仅服务明确返回到期行才解释为自然到期。A3000 更正后服务是否实际拒绝旧建议、真实微信路径另验。
+
+## T111 分析
+
+前端基线为 `56033a2c27566e375f9b743a84b29bbfec9b7f73`，同期后端 `d41e0791b0d98332dd7d6e7d7416379a3b49aafe`，同源生成合同 `openapi.json` blob `d44bc95ca3901f076becc5e023d8d2f577fbbe03`、`openapi.d.ts` blob `3fac59d521fd86148bbba83702c0a304f1aa4821`。T101–T110 既有实现与审核结论原样继承，T111 复用原 T101/T102 `ADMISSION` 组，无新权限、新接口或新路径所有权；`plan-review-panel.wxml` 保持 FE-018 既有视觉边界。主要风险在于：须将内部绑定键保留与可见文案去标识分开断言；`sourceIndex` 须按具体依据类型与 ID 精确匹配避免串贴无关来源；`goalParentActions` 缺项时留空不借用任务表；`conflicts` 含 `unknown` 分支须运行时窄化。本计划仅交付规划正文，正式登记、准入、独立 Audit 1/2、微信原生渲染与真机联调由内部按既定流程办理。
