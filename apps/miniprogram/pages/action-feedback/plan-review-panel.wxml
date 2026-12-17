@@ -25,14 +25,45 @@
       <view class="x-note x-tight">观察方法：{{item.method}}</view>
       <view class="x-note x-tight">观察时段：{{item.window}}</view>
       <view class="x-note x-tight" wx:for="{{item.protectiveConditions}}" wx:for-item="condition" wx:key="*this">保护条件：{{condition}}</view>
+      <block wx:if="{{item.basis}}">
+        <button hover-class="pressed" class="x-link x-tight" data-key="{{item.key}}" bindtap="toggleBasis" aria-expanded="{{expandedBasis[item.key] ? 'true' : 'false'}}">{{expandedBasis[item.key] ? '收起当时的问题与依据' : '查看当时的问题与依据'}}</button>
+        <view class="x-inset" wx:if="{{expandedBasis[item.key]}}">
+          <block wx:if="{{item.basis.primaryProblem}}">
+            <view class="x-strong">当时关注的问题</view>
+            <view class="x-body x-tight">{{item.basis.primaryProblem}}</view>
+            <view class="x-note x-tight" wx:if="{{item.basis.primaryProblemSources}}">观察来源：{{item.basis.primaryProblemSources}}</view>
+          </block>
+          <view class="x-note x-tight" wx:if="{{item.basis.goalSources}}">目标起点来源：{{item.basis.goalSources}}</view>
+          <block wx:if="{{item.basis.plannedActions && item.basis.plannedActions.length}}">
+            <view class="x-strong x-space">原本准备怎样做</view>
+            <view class="x-body x-tight" wx:for="{{item.basis.plannedActions}}" wx:for-item="plannedAction" wx:key="*this">{{plannedAction}}</view>
+          </block>
+          <block wx:if="{{item.basis.unknowns && item.basis.unknowns.length}}">
+            <view class="x-strong x-space">当时还不确定的事</view>
+            <block wx:for="{{item.basis.unknowns}}" wx:for-item="unknownItem" wx:key="key">
+              <view class="x-body x-tight">{{unknownItem.topic}}（{{unknownItem.state}}）</view>
+              <view class="x-note" wx:if="{{unknownItem.sources}}">观察来源：{{unknownItem.sources}}</view>
+            </block>
+          </block>
+          <block wx:if="{{item.basis.conflicts && item.basis.conflicts.length}}">
+            <view class="x-strong x-space">当时有分歧的事</view>
+            <block wx:for="{{item.basis.conflicts}}" wx:for-item="conflictItem" wx:key="key">
+              <view class="x-body x-tight">{{conflictItem.topic}}</view>
+              <view class="x-note" wx:if="{{conflictItem.sources}}">观察来源：{{conflictItem.sources}}</view>
+            </block>
+          </block>
+        </view>
+      </block>
       <view class="x-body x-space">开始回顾时的执行情况：{{item.state}}</view>
       <view class="x-note x-tight">开始时已记录你填写的 {{item.feedbackCount}} 项反馈。</view>
       <view class="x-inset" wx:for="{{item.feedback}}" wx:for-item="record" wx:key="index">
         <view class="x-strong">{{record.time}} · {{record.state}}</view>
+        <view class="x-note x-tight" wx:if="{{record.taskAction}}">对应行动：{{record.taskAction}}</view>
+        <view class="x-note x-tight" wx:if="{{record.sources}}">观察来源：{{record.sources}}</view>
         <view class="x-kicker x-tight" wx:if="{{record.usedInCompletion}}">本次回顾采用了这条反馈</view>
-        <view class="x-body x-tight" wx:for="{{record.barriers}}" wx:key="*this">遇到的困难：{{item}}</view>
-        <view class="x-body x-tight" wx:for="{{record.observedChanges}}" wx:key="*this">你观察到的变化：{{item}}</view>
-        <view class="x-body x-tight" wx:for="{{record.newConcerns}}" wx:key="*this">你补充的担忧：{{item}}</view>
+        <view class="x-body x-tight" wx:for="{{record.barriers}}" wx:for-item="barrier" wx:key="*this">遇到的困难：{{barrier}}</view>
+        <view class="x-body x-tight" wx:for="{{record.observedChanges}}" wx:for-item="change" wx:key="*this">你观察到的变化：{{change}}</view>
+        <view class="x-body x-tight" wx:for="{{record.newConcerns}}" wx:for-item="concern" wx:key="*this">你补充的担忧：{{concern}}</view>
         <button hover-class="pressed" class="x-link x-tight" wx:if="{{!historical}}" data-task="{{record.taskId}}" data-checkin="{{record.id}}" bindtap="returnToFeedback">返回这条已有反馈</button>
       </view>
       <block wx:if="{{item.completion}}">
@@ -56,6 +87,9 @@
             <block wx:for="{{item.feedback}}" wx:for-item="source" wx:key="id">
             <label class="source x-tight" wx:if="{{source.selectable}}">
               <checkbox color="#0B7756" value="{{source.id}}" /> {{source.time}} · {{source.state}}
+              <view class="x-note x-tight" wx:if="{{source.taskAction}}">对应行动：{{source.taskAction}}</view>
+              <view class="x-note x-tight" wx:if="{{source.sources}}">观察来源：{{source.sources}}</view>
+              <view class="x-note x-tight" wx:for="{{source.barriers}}" wx:for-item="barrier" wx:key="*this">遇到的困难：{{barrier}}</view>
               <view class="x-note x-tight" wx:for="{{source.observedChanges}}" wx:for-item="change" wx:key="*this">观察到：{{change}}</view>
               <view class="x-note x-tight" wx:for="{{source.newConcerns}}" wx:for-item="concern" wx:key="*this">担忧：{{concern}}</view>
             </label>

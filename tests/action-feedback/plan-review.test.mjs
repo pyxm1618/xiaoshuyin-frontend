@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { readMaintenance } from '../../apps/miniprogram/pages/action-feedback/maintenance';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createTransport } from '../../apps/miniprogram/transport/index';
@@ -1378,5 +1379,543 @@ describe('review protection observations and maintenance entry', () => {
     expect(await client(result, { ETag: next }).write(command)).toEqual({ kind: 'invalid' });
     expect(await client(receipt).write(entry, headers)).toEqual({ kind: 'invalid' });
     expect(await client(result, { ETag: next }).write({ ...entry, review: { ...review, id } }, headers)).toEqual({ kind: 'invalid' });
+  });
+});
+
+describe('T111 review feedback selection and expandable snapshot basis', () => {
+  const tuid = n => 'b0000000-0000-4000-8000-' + String(n).padStart(12, '0');
+  const minuteFirst = '2026-12-10T08:15:05.000Z';
+  const minuteSecond = '2026-12-10T08:15:42.000Z';
+  const makeCheckin = (id, overrides = {}) => ({
+    id, clientSubmissionId: tuid(Number(id.slice(-4)) + 500), caseId, planVersionId: receipt.id,
+    taskId: null, submittedByPersonId: person, submittedAt: minuteFirst, executionState: 'PARTIAL',
+    barriers: [], observedChanges: [], newConcerns: [], sourceRefs: [], ...overrides,
+  });
+  const makeTask = (id, action, ownerPersonId = person) => ({
+    id, ownerPersonId, action, triggerOrCadence: '晚饭后', observationMethod: '家长记录',
+    supportOrBarrierPlan: '提前提醒', state: 'PARTIAL', reviewState: 'CURRENT',
+  });
+  const makeSourceEntry = (ref, sourceKind, overrides = {}) => ({
+    ref, sourcePersonId: person, subjectPersonId: person, sourceKind,
+    occurredTimeState: 'KNOWN', occurredAt: date, recordedAt: date,
+    validFrom: null, validUntil: null, confirmationStatus: 'UNCONFIRMED',
+    conflictGroupId: null, assertionKind: 'STATEMENT', observationValueState: 'KNOWN', ...overrides,
+  });
+
+  let panelDefinition;
+  afterEach(() => { panelDefinition = undefined; });
+
+  async function mountPanel() {
+    vi.stubGlobal('wx', { getRandomValues: ({ success }) => success({ randomValues: new Uint8Array(16).fill(0xab).buffer }) });
+    if (!panelDefinition) {
+      vi.stubGlobal('Component', options => { panelDefinition = options; });
+      await import('../../apps/miniprogram/pages/action-feedback/plan-review-panel');
+    }
+    const definition = panelDefinition;
+    const panel = {
+      ...definition.methods,
+      data: structuredClone(definition.data),
+      triggerEvent: vi.fn(),
+      selectComponent: () => undefined,
+      setData(fields, done) { this.data = { ...this.data, ...fields }; done?.(); },
+    };
+    return { panel, definition };
+  }
+
+  async function loadedPanel(transport, historicalReceipt) {
+    const mounted = await mountPanel();
+    const slot = bindCaregiverPlanReceipt(context, locator);
+    slot.save(receipt);
+    mounted.panel.configure(transport, context, locator, slot, historicalReceipt);
+    await mounted.panel.loadReview();
+    return { ...mounted, slot };
+  }
+
+  it('baseline-replayable: submits only the second same-minute barrier-only feedback on explicit confirmation with unchanged schedule', async () => {
+    const first = makeCheckin(tuid(101), { submittedAt: minuteFirst, barriers: ['第一条困难：晚饭后时间太赶'] });
+    const second = makeCheckin(tuid(102), { submittedAt: minuteSecond, barriers: ['第二条困难：临时加班没来得及'] });
+    const reviewV1 = {
+      ...openReview,
+      checkinRefs: [{ type: 'CHECKIN', id: first.id }, { type: 'CHECKIN', id: second.id }],
+      executionSnapshot: { ...openReview.executionSnapshot, checkins: [first, second] },
+    };
+    const rationale = '两条反馈时间相同，以第二条加班阻碍为依据继续观察。';
+    const { assessmentStatus: _, ...baseSnapshot } = reviewV1;
+    const completedV2 = {
+      ...baseSnapshot, version: 2, caseVersion: locator.version + 2, completedAt: date,
+      nextAction: 'CONTINUE',
+      completionBasis: { rationale, sourceRefs: [{ type: 'CHECKIN', id: second.id }] },
+      uncertainty: ['加班安排仍可能变动'],
+    };
+    const { transport, calls } = replay({
+      items: [reviewV1],
+      write: store => { store(completedV2); return [200, completedV2]; },
+    });
+    const { panel } = await loadedPanel(transport);
+
+    expect(panel.data.view.kind).toBe('history');
+    const [row] = panel.data.view.items;
+    expect(row.feedback).toHaveLength(2);
+    expect(row.feedback[0].time).toBe(row.feedback[1].time);
+    expect(row.feedback[0].state).toBe(row.feedback[1].state);
+    expect(row.feedback[0].observedChanges).toEqual([]);
+    expect(row.feedback[0].newConcerns).toEqual([]);
+    expect(row.feedback[1].observedChanges).toEqual([]);
+    expect(row.feedback[1].newConcerns).toEqual([]);
+    expect(row.feedback[0].barriers).toEqual(['第一条困难：晚饭后时间太赶']);
+    expect(row.feedback[1].barriers).toEqual(['第二条困难：临时加班没来得及']);
+    expect(row.feedback.every(item => item.selectable)).toBe(true);
+
+    panel.beginCompletion();
+    panel.selectFeedback({ detail: { value: [second.id] } });
+    panel.selectAction({ detail: { value: 'CONTINUE' } });
+    panel.enterRationale({ detail: { value: rationale } });
+    panel.enterReviewDate({ detail: { value: '2037-03-03' } });
+    panel.enterReviewTime({ detail: { value: '19:30' } });
+    expect(calls.filter(call => call.method === 'POST')).toHaveLength(0);
+
+    const expectedDueAt = new Date('2037-03-03T19:30').toISOString();
+    const expectedTimezone = panel.data.timezone;
+    await panel.submitCompletion();
+
+    const posts = calls.filter(call => call.method === 'POST');
+    expect(posts).toHaveLength(1);
+    expect(posts[0].header).toMatchObject({ 'If-Match': '"case-v' + (locator.version + 1) + '"' });
+    expect(posts[0].body).toEqual({
+      operation: 'COMPLETE', planVersionId: receipt.id, review: { id: reviewV1.id, version: 1 },
+      rationale, sourceRefs: [{ type: 'CHECKIN', id: second.id }], requestedNextAction: 'CONTINUE',
+      nextReview: { dueAt: expectedDueAt, timezone: expectedTimezone },
+    });
+    expect(posts[0].body.sourceRefs.some(ref => ref.id === first.id)).toBe(false);
+    expect(calls.map(call => [call.method, call.path.endsWith('/reviews') ? call.view ?? call.body?.operation : 'PLAN'])).toEqual([
+      ['GET', 'PLAN'], ['GET', 'FULL_HISTORY'],
+      ['GET', 'PLAN'], ['GET', 'FULL_HISTORY'],
+      ['POST', 'COMPLETE'],
+      ['GET', 'PLAN'], ['GET', 'FULL_HISTORY'],
+    ]);
+    expect(panel.data).toMatchObject({
+      notice: '已完成这次回顾。',
+      view: { kind: 'history', canOpen: true, items: [{ completion: { action: 'CONTINUE', rationale } }] },
+    });
+    panel.clear();
+  });
+
+  it('distinguishes same-minute barrier-only feedback in checkbox WXML bindings and attaches only unique own task action', async () => {
+    const template = readFileSync(new URL('../../apps/miniprogram/pages/action-feedback/plan-review-panel.wxml', import.meta.url), 'utf8');
+    const checkboxSection = template.slice(
+      template.indexOf('<checkbox-group bindchange="selectFeedback">'),
+      template.indexOf('</checkbox-group>') + '</checkbox-group>'.length,
+    );
+    expect(checkboxSection).not.toContain('checked=');
+    for (const token of [
+      'value="{{source.id}}"', 'wx:for="{{source.barriers}}"', 'wx:for="{{source.observedChanges}}"',
+      'wx:for="{{source.newConcerns}}"', 'wx:if="{{source.taskAction}}"', 'wx:if="{{source.sources}}"',
+    ]) expect(checkboxSection).toContain(token);
+    for (const token of [
+      'wx:if="{{item.basis}}"', 'bindtap="toggleBasis"', 'data-key="{{item.key}}"',
+      'wx:if="{{expandedBasis[item.key]}}"', '{{item.basis.primaryProblem}}', '{{item.basis.primaryProblemSources}}',
+      '{{item.basis.goalSources}}', 'wx:for="{{item.basis.plannedActions}}"', 'wx:for="{{item.basis.unknowns}}"',
+      'wx:for="{{item.basis.conflicts}}"', 'data-task="{{record.taskId}}"', 'data-checkin="{{record.id}}"',
+    ]) expect(template).toContain(token);
+
+    const ownTaskId = tuid(201);
+    const otherOwnerTaskId = tuid(202);
+    const duplicateTaskId = tuid(203);
+    const missingTaskId = tuid(204);
+    const otherPersonId = tuid(209);
+    const cUnique = makeCheckin(tuid(211), { taskId: ownTaskId, barriers: ['困难一：睡前收手机容易拖延'] });
+    const cPlanLevel = makeCheckin(tuid(212), { taskId: null, submittedAt: minuteSecond, barriers: ['困难二：计划级整体阻力'] });
+    const cOtherTask = makeCheckin(tuid(213), { taskId: otherOwnerTaskId, barriers: ['困难三：绑定他人任务'] });
+    const cDupTask = makeCheckin(tuid(214), { taskId: duplicateTaskId, barriers: ['困难四：重复任务标识'] });
+    const cMissingTask = makeCheckin(tuid(215), { taskId: missingTaskId, barriers: ['困难五：快照无此任务'] });
+    const cOtherMember = makeCheckin(tuid(216), { submittedByPersonId: otherPersonId, barriers: ['他人反馈不可见'] });
+
+    const reviewV1 = {
+      ...openReview,
+      goalParentActions: ['目标级家长原计划动作'],
+      checkinRefs: [cUnique, cPlanLevel, cOtherTask, cDupTask, cMissingTask, cOtherMember].map(c => ({ type: 'CHECKIN', id: c.id })),
+      executionSnapshot: {
+        planVersionId: receipt.id,
+        items: [
+          makeTask(ownTaskId, '晚饭后一起收起设备'),
+          makeTask(otherOwnerTaskId, '他人名下任务文字', otherPersonId),
+          makeTask(duplicateTaskId, '重复任务文字一'),
+          makeTask(duplicateTaskId, '重复任务文字二'),
+        ],
+        checkins: [cUnique, cPlanLevel, cOtherTask, cDupTask, cMissingTask, cOtherMember],
+      },
+    };
+    const result = await readPlanReview(replay({ items: [reviewV1] }).transport, context, locator, receipt, signal());
+    expect(result.view.kind).toBe('history');
+    const [row] = result.view.items;
+    expect(row.feedback.map(f => f.id)).toEqual([cUnique.id, cPlanLevel.id, cOtherTask.id, cDupTask.id, cMissingTask.id]);
+    expect(row.feedback[0].taskAction).toBe('晚饭后一起收起设备');
+    expect(row.feedback[1].taskId).toBeNull();
+    for (const i of [1, 2, 3, 4]) expect(row.feedback[i]).not.toHaveProperty('taskAction');
+    for (const hidden of ['他人反馈不可见', '他人名下任务文字', '重复任务文字一']) expect(JSON.stringify(row)).not.toContain(hidden);
+    expect(row.basis.plannedActions).toEqual(['目标级家长原计划动作']);
+  });
+
+  it('selects exact second checkin across reversed order, mixed resumed observation, single item, no selectable, defer and reenter', async () => {
+    const first = makeCheckin(tuid(301), { submittedAt: minuteFirst, barriers: ['第一条困难'] });
+    const second = makeCheckin(tuid(302), { submittedAt: minuteSecond, barriers: ['第二条困难'] });
+    const waitId = tuid(303);
+    const reportId = tuid(304);
+    const obsRef = { type: 'ASSERTION', id: tuid(305) };
+    const waitVersion = locator.version + 4;
+    const waitHeaders = { ETag: '"case-v' + waitVersion + '"' };
+    const waitHistoryEntry = {
+      wait: {
+        ...waitPlan, ...waitPair, operation: 'WAIT', caseId, waitId, caseVersion: waitVersion - 2,
+        actorPersonId: person, recordedAt: date, reason: '等待补充观察', nextAction: 'WAIT',
+        expectedInformation: 'CAREGIVER_OBSERVATION_REPORT', reentryCondition: 'CAREGIVER_REPORT_AND_CONFIRM_RESUME',
+      },
+      report: {
+        state: 'REPORTED',
+        receipt: {
+          operation: 'REPORT_WAIT_OBSERVATION', caseId, caseVersion: waitVersion - 1,
+          actorPersonId: person, waitId, reportId, recordedAt: date,
+          result: { state: 'OBSERVED_CHANGE', statement: '补报观察：睡前冲突有所缓和', sourceRef: obsRef },
+        },
+      },
+      resume: {
+        ...waitPlan, operation: 'RESUME_AFTER_INFORMATION', caseId, waitId, reportId,
+        caseVersion: waitVersion, actorPersonId: person, recordedAt: date,
+      },
+    };
+
+    const reversedV1 = {
+      ...openReview,
+      caseVersion: locator.version + 1,
+      checkinRefs: [{ type: 'CHECKIN', id: second.id }, { type: 'CHECKIN', id: first.id }],
+      executionSnapshot: { ...openReview.executionSnapshot, checkins: [second, first] },
+    };
+    const { assessmentStatus: _, ...revBase } = reversedV1;
+    const mixedCompleted = {
+      ...revBase, version: 2, caseVersion: waitVersion + 1, completedAt: date, nextAction: 'ADJUST_PLAN',
+      completionBasis: { rationale: '结合第二条反馈和补报结果微调方案', sourceRefs: [{ type: 'CHECKIN', id: second.id }, obsRef] },
+      uncertainty: [],
+    };
+    const { transport, calls } = replay({
+      items: [reversedV1],
+      version: waitVersion,
+      phase: 'REVIEW',
+      reviewWait(call) {
+        if (call.method === 'GET' && call.view === waitView) {
+          return [200, { view: waitView, state: 'AVAILABLE', review_scope: 'CASE_OVERALL', target: null, history: [waitHistoryEntry] }, waitHeaders];
+        }
+      },
+      write: store => { store(mixedCompleted); return [200, mixedCompleted]; },
+    });
+    const { panel } = await loadedPanel(transport);
+    await panel.loadWait();
+    expect(panel.data.observationSources).toEqual([{ id: obsRef.id, statement: '补报观察：睡前冲突有所缓和' }]);
+
+    panel.beginCompletion();
+    panel.selectFeedback({ detail: { value: [first.id] } });
+    panel.selectAction({ detail: { value: 'REASSESS' } });
+    panel.enterRationale({ detail: { value: '暂不提交的草稿' } });
+    panel.deferCompletion();
+    expect(panel.data).toMatchObject({ completing: false, feedbackIds: [], observationIds: [], action: '', rationale: '' });
+    expect(calls.filter(call => call.method === 'POST')).toHaveLength(0);
+
+    panel.beginCompletion();
+    expect(panel.data.feedbackIds).toEqual([]);
+    expect(panel.data.observationIds).toEqual([]);
+    panel.selectFeedback({ detail: { value: [second.id] } });
+    panel.selectObservation({ detail: { value: [obsRef.id] } });
+    panel.selectAction({ detail: { value: 'ADJUST_PLAN' } });
+    panel.enterRationale({ detail: { value: '结合第二条反馈和补报结果微调方案' } });
+    await panel.submitCompletion();
+
+    const posts = calls.filter(call => call.method === 'POST');
+    expect(posts).toHaveLength(1);
+    expect(posts[0].body.sourceRefs.filter(ref => ref.type === 'CHECKIN')).toEqual([{ type: 'CHECKIN', id: second.id }]);
+    expect(posts[0].body.sourceRefs.filter(ref => ref.type === 'ASSERTION')).toEqual([obsRef]);
+    panel.clear();
+
+    const singleV1 = { ...openReview, checkinRefs: [{ type: 'CHECKIN', id: first.id }], executionSnapshot: { ...openReview.executionSnapshot, checkins: [first] } };
+    const singleRead = await readPlanReview(replay({ items: [singleV1] }).transport, context, locator, receipt, signal());
+    expect(singleRead.view.items[0]).toMatchObject({ canComplete: true, noSelectableFeedback: false, feedbackCount: 1 });
+    expect(singleRead.view.items[0].feedback[0]).toMatchObject({ id: first.id, selectable: true });
+
+    const noneSelectableV1 = { ...openReview, checkinRefs: [], executionSnapshot: { ...openReview.executionSnapshot, checkins: [first] } };
+    const { transport: noneTransport, calls: noneCalls } = replay({ items: [noneSelectableV1] });
+    const { panel: nonePanel } = await loadedPanel(noneTransport);
+    expect(nonePanel.data.view.items[0]).toMatchObject({ canComplete: false, noSelectableFeedback: true });
+    nonePanel.beginCompletion();
+    expect(nonePanel.data.completing).toBe(false);
+    expect(noneCalls.every(call => call.method === 'GET')).toBe(true);
+    nonePanel.clear();
+  });
+
+  it('keeps review incomplete with no new schedule on 409 REVIEW_EVIDENCE_UNVERIFIED and drops stale or revoked state', async () => {
+    const first = makeCheckin(tuid(401), { barriers: ['困难一'] });
+    const second = makeCheckin(tuid(402), { submittedAt: minuteSecond, barriers: ['困难二'] });
+    const reviewV1 = {
+      ...openReview,
+      checkinRefs: [{ type: 'CHECKIN', id: first.id }, { type: 'CHECKIN', id: second.id }],
+      executionSnapshot: { ...openReview.executionSnapshot, checkins: [first, second] },
+    };
+    let revoked = false;
+    const { transport, calls } = replay({
+      items: [reviewV1],
+      reviewWait(call) {
+        if (revoked && call.method === 'GET' && call.view === 'FULL_HISTORY') {
+          return [401, { code: 'UNAUTHENTICATED', message: 'revoked' }];
+        }
+      },
+      write: () => [409, { code: 'REVIEW_EVIDENCE_UNVERIFIED', message: 'synthetic unverified' }],
+    });
+    const { panel, definition, slot } = await loadedPanel(transport);
+
+    panel.toggleBasis({ currentTarget: { dataset: { key: 0 } } });
+    expect(panel.data.expandedBasis[0]).toBe(true);
+
+    panel.beginCompletion();
+    panel.selectFeedback({ detail: { value: [second.id] } });
+    panel.selectAction({ detail: { value: 'CONTINUE' } });
+    panel.enterRationale({ detail: { value: '尝试继续计划' } });
+    panel.enterReviewDate({ detail: { value: '2037-03-03' } });
+    panel.enterReviewTime({ detail: { value: '19:30' } });
+    await panel.submitCompletion();
+
+    expect(panel.data.notice).toBe('暂时无法核实这项下一步所需的依据。');
+    expect(panel.data.completing).toBe(false);
+    expect(panel.data.expandedBasis).toEqual({});
+    expect(panel.data.view).toMatchObject({ kind: 'history', canOpen: false, phase: 'REVIEW' });
+    expect(panel.data.view.items[0].completion).toBeUndefined();
+    expect(calls.filter(call => call.method === 'POST')).toHaveLength(1);
+    expect(calls.some(call => call.path.endsWith('/followups'))).toBe(false);
+
+    panel.toggleBasis({ currentTarget: { dataset: { key: 0 } } });
+    expect(panel.data.expandedBasis[0]).toBe(true);
+    revoked = true;
+    await panel.loadReview();
+    expect(panel.data.view).toEqual({ kind: 'unavailable' });
+    expect(panel.data.expandedBasis).toEqual({});
+
+    // Deterministic late response: confirm /reviews read actually dispatched before hide, then deliver late 200 payload
+    let markReviewsDispatched;
+    const reviewsDispatched = new Promise(resolve => { markReviewsDispatched = resolve; });
+    let releaseReviews;
+    const holdReviews = new Promise(resolve => { releaseReviews = resolve; });
+    let lateReviewsReturned = false;
+    const base = replay({ items: [reviewV1] }).transport;
+    const slowTransport = {
+      async request(path, method, req) {
+        if (path === '/api/v1/cases/{id}/reviews') {
+          const response = await base.request(path, method, { ...req, signal: undefined });
+          markReviewsDispatched();
+          await holdReviews;
+          lateReviewsReturned = true;
+          return response;
+        }
+        return base.request(path, method, req);
+      },
+    };
+    panel.configure(slowTransport, context, locator, slot);
+    const pendingLoad = panel.loadReview();
+    await reviewsDispatched;
+    definition.pageLifetimes.hide.call(panel);
+    releaseReviews();
+    await pendingLoad;
+    expect(lateReviewsReturned).toBe(true);
+    expect(panel.data.view).toEqual({ kind: 'hidden' });
+    expect(panel.data.expandedBasis).toEqual({});
+    expect(JSON.stringify(panel.data)).not.toContain('困难一');
+  });
+
+  it('projects expandable snapshot basis with exact sourceIndex matching, four unknown states, conflicts, and goalParentActions without leaking IDs or enums into visible text', async () => {
+    const [refA, refB, refC, refD, refE, refDup, refUnrelated] = [
+      { type: 'OBSERVATION', id: tuid(501) }, { type: 'ASSERTION', id: tuid(502) },
+      { type: 'DIALOGUE_MESSAGE', id: tuid(503) }, { type: 'OBSERVATION', id: tuid(504) },
+      { type: 'ASSERTION', id: tuid(505) }, { type: 'OBSERVATION', id: tuid(506) },
+      { type: 'OBSERVATION', id: tuid(507) },
+    ];
+    const feedbackOwn = makeCheckin(tuid(508), {
+      observedChanges: ['手机使用时长下降'], newConcerns: ['睡眠变差'], barriers: ['睡前交接容易起急'],
+    });
+    const feedbackWrongSourcePerson = makeCheckin(tuid(509), { submittedAt: minuteSecond, barriers: ['第二条反馈来源主体不符'] });
+
+    const richReview = {
+      ...openReview,
+      goal: { ...goal, baselineRefs: [refC] },
+      goalParentActions: ['睡前提前十五分钟一起收手机', '睡前提前十五分钟一起收手机'],
+      planSnapshot: { ...openReview.planSnapshot, tasks: [{ ...tasks[0], action: '计划表里的另一句任务文案' }] },
+      formulationSnapshot: {
+        ...openReview.formulationSnapshot,
+        primaryProblem: { text: '晚间手机时长拉长且睡前情绪波动', evidenceRefs: [refA, refB, refDup] },
+        unknowns: [
+          { topic: '周末在外时的手机使用', state: 'NOT_COLLECTED', evidenceRefs: [] },
+          { topic: '白天的作业专注情况', state: 'UNKNOWN', evidenceRefs: [refD] },
+          { topic: '家庭内部沟通频率', state: 'DECLINED', evidenceRefs: [] },
+          { topic: '寄宿学校作息安排', state: 'NOT_APPLICABLE', evidenceRefs: [] },
+        ],
+        conflicts: [
+          { topic: '睡前是否按约定放下手机', conflictGroupId: tuid(510), evidenceRefs: [refB, refE] },
+          { topic: '周末时长上限是否达成一致', conflictGroupId: tuid(511) },
+        ],
+      },
+      executionSnapshot: { planVersionId: receipt.id, items: [], checkins: [feedbackOwn, feedbackWrongSourcePerson] },
+      checkinRefs: [{ type: 'CHECKIN', id: feedbackOwn.id }],
+      sourceIndex: [
+        makeSourceEntry(refA, 'GUARDIAN_OBSERVATION'),
+        makeSourceEntry(refB, 'GUARDIAN_RELAY', { confirmationStatus: 'UNCONFIRMED' }),
+        makeSourceEntry(refC, 'SELF_STATEMENT'),
+        makeSourceEntry(refD, 'SOURCE_CONFIRMED'),
+        makeSourceEntry(refE, 'OTHER_MEMBER_RELAY'),
+        makeSourceEntry(refDup, 'STAFF_RECORD'),
+        makeSourceEntry(refDup, 'MANUAL_DEVICE_DATA'),
+        makeSourceEntry(refUnrelated, 'AI_HYPOTHESIS'),
+        makeSourceEntry({ type: 'CHECKIN', id: feedbackOwn.id }, 'GUARDIAN_OBSERVATION', { sourcePersonId: person }),
+        makeSourceEntry({ type: 'CHECKIN', id: feedbackWrongSourcePerson.id }, 'GUARDIAN_OBSERVATION', { sourcePersonId: tuid(599) }),
+      ],
+    };
+
+    const snapshot = await readPlanReview(replay({ items: [richReview] }).transport, context, locator, receipt, signal());
+    expect(snapshot.view.kind).toBe('history');
+    expect(snapshot.view.phase).toBe('REVIEW');
+    const [row] = snapshot.view.items;
+    expect(row.feedback[0].id).toBe(feedbackOwn.id);
+    expect(row.feedback[0].taskId).toBeNull();
+    expect(row.basis).toEqual({
+      primaryProblem: '晚间手机时长拉长且睡前情绪波动',
+      primaryProblemSources: '监护人观察、监护人转述',
+      goalSources: '本人陈述',
+      plannedActions: ['睡前提前十五分钟一起收手机'],
+      unknowns: [
+        { key: 0, topic: '周末在外时的手机使用', state: '未采集' },
+        { key: 1, topic: '白天的作业专注情况', state: '未知' },
+        { key: 2, topic: '家庭内部沟通频率', state: '不愿回答' },
+        { key: 3, topic: '寄宿学校作息安排', state: '不适用' },
+      ],
+      conflicts: [
+        { key: 0, topic: '睡前是否按约定放下手机', sources: '监护人转述、其他成员转述' },
+        { key: 1, topic: '周末时长上限是否达成一致' },
+      ],
+    });
+    expect(row.feedback[0].sources).toBe('监护人观察');
+    expect(row.feedback[1]).not.toHaveProperty('sources');
+    expect(row.feedback[0].observedChanges).toEqual(['手机使用时长下降']);
+    expect(row.feedback[0].newConcerns).toEqual(['睡眠变差']);
+
+    const visibleText = JSON.stringify({
+      goal: row.goal, baselineTypes: row.baselineTypes, basis: row.basis,
+      feedbackDisplay: row.feedback.map(({ time, state, taskAction, sources, barriers, observedChanges, newConcerns }) => ({
+        time, state, taskAction, sources, barriers, observedChanges, newConcerns,
+      })),
+    });
+    expect(visibleText).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}-/i);
+    for (const forbidden of [
+      'SELF_STATEMENT', 'GUARDIAN_OBSERVATION', 'GUARDIAN_RELAY', 'OTHER_MEMBER_RELAY',
+      'MANUAL_DEVICE_DATA', 'STAFF_RECORD', 'AI_HYPOTHESIS', 'SOURCE_CONFIRMED',
+      'NOT_COLLECTED', 'UNKNOWN', 'DECLINED', 'NOT_APPLICABLE', 'NOT_ASSESSED', 'CASE_OVERALL',
+      'AI 假设', '工作人员记录', '手动记录的设备数据', '计划表里的另一句任务文案', '有效', '当事人确认', '来源已确认',
+    ]) expect(visibleText).not.toContain(forbidden);
+
+    const noActionsView = (await readPlanReview(replay({ items: [{ ...richReview, goalParentActions: [] }] }).transport, context, locator, receipt, signal())).view;
+    expect(noActionsView.items[0].basis).not.toHaveProperty('plannedActions');
+  });
+
+  it('keeps historical snapshot basis immutable when current case problem changes, toggles expand with zero requests, and excludes expired and maintenance rows', async () => {
+    const v1Text = '历史快照当时的核心问题';
+    const v1Snapshot = {
+      ...openReview,
+      formulationSnapshot: { ...openReview.formulationSnapshot, primaryProblem: { text: v1Text, evidenceRefs: goal.baselineRefs } },
+      goalParentActions: ['历史快照原准备行动'],
+    };
+    const { assessmentStatus: _, ...v1Base } = v1Snapshot;
+    const v2Completed = {
+      ...v1Base, version: 2, caseVersion: locator.version + 2, completedAt: date,
+      nextAction: 'CONTINUE', completionBasis: basis, uncertainty: ['仍需核实假期规律'],
+    };
+
+    const v1Only = await readPlanReview(replay({ items: [v1Snapshot] }).transport, context, locator, receipt, signal());
+    expect(v1Only.view).toMatchObject({
+      kind: 'history',
+      items: [{ feedbackCount: 0, basis: { primaryProblem: v1Text, plannedActions: ['历史快照原准备行动'] } }],
+    });
+    expect(v1Only.view.items[0].completion).toBeUndefined();
+    expect(JSON.stringify(v1Only.view)).not.toContain('NOT_ASSESSED');
+
+    // Intercept at transport boundary so any read of /problem-formulations/current would be recorded and return updated text
+    const { transport: rawTransport } = replay({ items: [v1Snapshot, v2Completed], version: locator.version + 2, phase: 'EXECUTION' });
+    const requestedPaths = [];
+    const transport = {
+      request(path, method, req) {
+        requestedPaths.push(`${method.toUpperCase()} ${path}`);
+        if (path.includes('problem-formulations')) {
+          return Promise.resolve({
+            kind: 'data', status: 200,
+            data: { caseVersion: locator.version + 2, current: { ...v1Snapshot.formulationSnapshot, version: 2, primaryProblem: { text: '后来已修改的新问题', evidenceRefs: [] } } },
+          });
+        }
+        return rawTransport.request(path, method, req);
+      },
+    };
+    const { panel, slot } = await loadedPanel(transport);
+
+    expect(requestedPaths).toEqual([
+      'GET /api/v1/me', 'GET /api/v1/families/current', 'GET /api/v1/cases',
+      'GET /api/v1/plans/{id}', 'GET /api/v1/cases/{id}/reviews',
+    ]);
+    expect(requestedPaths.some(entry => entry.includes('problem-formulations'))).toBe(false);
+    expect(panel.data.view.items[0].basis.primaryProblem).toBe(v1Text);
+    expect(panel.data.view.items[0].completion).toMatchObject({ action: 'CONTINUE', rationale: basis.rationale, uncertainty: ['仍需核实假期规律'] });
+    expect(JSON.stringify(panel.data.view)).not.toContain('后来已修改的新问题');
+
+    const requestsAfterLoad = requestedPaths.length;
+    panel.toggleBasis({ currentTarget: { dataset: { key: 0 } } });
+    expect(panel.data.expandedBasis[0]).toBe(true);
+    panel.toggleBasis({ currentTarget: { dataset: { key: '0' } } });
+    expect(panel.data.expandedBasis[0]).toBe(false);
+    expect(requestedPaths).toHaveLength(requestsAfterLoad);
+
+    panel.toggleBasis({ currentTarget: { dataset: { key: 0 } } });
+    panel.returnToPlan();
+    expect(panel.data.expandedBasis).toEqual({});
+
+    panel.configure(transport, context, locator, slot, receipt);
+    await panel.loadReview();
+    const requestsBeforeHistoricalToggle = requestedPaths.length;
+    expect(panel.data.historical).toBe(true);
+    expect(panel.data.view.items[0].basis.primaryProblem).toBe(v1Text);
+    panel.toggleBasis({ currentTarget: { dataset: { key: 0 } } });
+    expect(panel.data.expandedBasis[0]).toBe(true);
+    expect(requestedPaths).toHaveLength(requestsBeforeHistoricalToggle);
+    expect(requestedPaths.every(entry => entry.startsWith('GET '))).toBe(true);
+    panel.clear();
+
+    const expiredRow = { id: v1Snapshot.id, version: 2, completedAt: date, state: 'COMPLETED_BASIS_EXPIRED' };
+    const maintenanceRow = { ...v2Completed, nextAction: 'MAINTENANCE', completionBasis: null };
+    for (const pair of [[v1Snapshot, expiredRow], [v1Snapshot, maintenanceRow]]) {
+      const { transport: sepTransport } = replay({ items: pair, version: locator.version + 2, phase: 'MAINTENANCE' });
+      const { panel: sepPanel } = await loadedPanel(sepTransport);
+      expect(sepPanel.data.view.kind).toBe('history');
+      expect(sepPanel.data.view.items[0]).not.toHaveProperty('basis');
+      sepPanel.toggleBasis({ currentTarget: { dataset: { key: 0 } } });
+      expect(sepPanel.data.expandedBasis).toEqual({});
+      sepPanel.clear();
+    }
+
+    const safetyTransport = scenario({
+      '/api/v1/cases': [200, { items: [{ ...overview, status: 'SAFETY_HOLD', version: locator.version + 1 }] }],
+      ['/api/v1/cases/' + caseId]: [200, { ...overview, status: 'SAFETY_HOLD', version: locator.version + 1 }],
+    }).transport;
+    const otherCaseId = tuid(888);
+    const switchedCaseTransport = scenario({
+      '/api/v1/cases': [200, { items: [{ ...overview, id: otherCaseId, status: 'OPEN', version: locator.version + 1 }] }],
+      ['/api/v1/cases/' + otherCaseId]: [200, { ...overview, id: otherCaseId, status: 'OPEN', version: locator.version + 1 }],
+    }).transport;
+    for (const [badTransport, badContext] of [
+      [replay({ items: [v1Snapshot], plan: { version: receipt.version + 1 } }).transport, context],
+      [replay({ items: [v1Snapshot] }).transport, { ...context, personId: tuid(999) }],
+      [safetyTransport, context],
+      [switchedCaseTransport, context],
+    ]) {
+      const res = await readPlanReview(badTransport, badContext, locator, receipt, signal());
+      expect(res.view).toEqual({ kind: 'unavailable' });
+    }
   });
 });
