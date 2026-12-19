@@ -40,7 +40,7 @@ const waitBindings = new WeakMap<object, WaitBinding>();
 type WaitForm = { show(view: ReviewWaitFormView): void; clear(): void };
 
 Component({
-  data: { historical: false, view: { kind: 'hidden' } as Panel, reviewing: false, notice: '', actions, ...emptyCompletion,
+  data: { historical: false, view: { kind: 'hidden' } as Panel, reviewing: false, notice: '', actions, expandedBasis: {} as Record<number, boolean>, ...emptyCompletion,
     waitEnabled: false, waitState: 'ready', waitNotice: '', observationSources: [] as { id: string; statement: string }[] },
   methods: {
     configure(transport: Transport, context: PlanningContext, locator: CaseLocator, slot: ReturnType<typeof bindCaregiverPlanReceipt>,
@@ -115,7 +115,7 @@ Component({
       const owner = createRequestOwner();
       binding.owner = owner;
       this.waitForm()?.clear();
-      this.setData({ waitState: 'loading', waitNotice: '', reviewing: false, ...emptyCompletion });
+      this.setData({ waitState: 'loading', waitNotice: '', reviewing: false, expandedBasis: {}, ...emptyCompletion });
       const { transport, context, locator, isCurrent } = binding;
       const before = await readReviewWait(transport, context, locator, owner.signal);
       if (!owner.active || !isCurrent()) return;
@@ -139,7 +139,7 @@ Component({
       if (write.kind === 'http' && [401, 404].includes(write.status)) {
         delete binding.attempt;
         this.showWait({ kind: 'denied' });
-        this.setData({ view: { kind: 'unavailable' }, waitNotice: '当前无法提交这次回顾操作。' });
+        this.setData({ view: { kind: 'unavailable' }, waitNotice: '当前无法提交这次回顾操作。', expandedBasis: {} });
         return;
       }
       const latest = await readReviewWait(transport, context, locator, owner.signal);
@@ -160,7 +160,7 @@ Component({
       } else {
         if (reviewBinding) {
           delete reviewBinding.snapshot;
-          this.setData({ view: { kind: 'ready' }, reviewing: false, ...emptyCompletion });
+          this.setData({ view: { kind: 'ready' }, reviewing: false, expandedBasis: {}, ...emptyCompletion });
           void this.loadReview();
         }
         this.setData({ waitNotice: command.operation === 'WAIT' ? '已记录等待这项观察。' : '已记录补报。你可以另行确认是否恢复回顾。' });
@@ -172,13 +172,20 @@ Component({
       binding.owner?.cancel();
       const owner = createRequestOwner();
       binding.owner = owner;
-      this.setData({ view: { kind: 'loading' }, reviewing: false, notice: '', observationSources: [], ...emptyCompletion });
+      this.setData({ view: { kind: 'loading' }, reviewing: false, notice: '', observationSources: [], expandedBasis: {}, ...emptyCompletion });
       const result = await readPlanReview(binding.transport, binding.context, binding.locator, binding.receipt, owner.signal);
       if (!owner.active) return;
       if (!binding.receiptIsCurrent()) { this.clear(); return; }
       binding.caseVersion = result.caseVersion;
       binding.snapshot = result;
       this.setData({ view: result.view });
+    },
+    toggleBasis(event: WechatMiniprogram.BaseEvent): void {
+      if (this.data.view.kind !== 'history') return;
+      const raw = event.currentTarget?.dataset?.key;
+      const key = typeof raw === 'number' ? raw : typeof raw === 'string' && /^\d+$/.test(raw) ? Number(raw) : -1;
+      if (!this.data.view.items.some(item => item.key === key && Boolean(item.basis))) return;
+      this.setData({ expandedBasis: { ...this.data.expandedBasis, [key]: !this.data.expandedBasis[key] } });
     },
     reviewOpen(): void {
       if ((this.data.view.kind === 'empty' || this.data.view.kind === 'history') && this.data.view.canOpen) this.setData({ reviewing: true, notice: '' });
@@ -193,7 +200,7 @@ Component({
       binding.owner?.cancel();
       const owner = createRequestOwner();
       binding.owner = owner;
-      this.setData({ view: { kind: 'loading' }, reviewing: false, notice: '', ...emptyCompletion });
+      this.setData({ view: { kind: 'loading' }, reviewing: false, notice: '', expandedBasis: {}, ...emptyCompletion });
       const key = await createKey();
       if (!owner.active) return;
       if (!binding.receiptIsCurrent()) { this.clear(); return; }
@@ -252,7 +259,7 @@ Component({
       binding.owner?.cancel();
       const owner = createRequestOwner();
       binding.owner = owner;
-      this.setData({ view: { kind: 'loading' }, notice: '' });
+      this.setData({ view: { kind: 'loading' }, notice: '', expandedBasis: {} });
       const key = await createKey();
       if (!owner.active) return;
       const { receiptIsCurrent } = binding;
@@ -265,7 +272,7 @@ Component({
       if (!receiptIsCurrent()) { this.clear(); return; }
       binding.caseVersion = result.caseVersion;
       binding.snapshot = result;
-      this.setData({ view: result.view, notice: result.notice, ...emptyCompletion });
+      this.setData({ view: result.view, notice: result.notice, expandedBasis: {}, ...emptyCompletion });
       if (result.waitDisclosure) this.showWait(result.waitDisclosure);
     },
     prepareSuccessor(): void {
@@ -287,7 +294,7 @@ Component({
       if (checkinId && (view.kind !== 'history' || !view.items.some(item => item.feedback.some(row =>
         row.taskId === (taskId ?? null) && row.id === checkinId)))) return;
       binding.owner?.cancel();
-      this.setData({ view: { kind: 'ready' }, reviewing: false, notice: '', ...emptyCompletion });
+      this.setData({ view: { kind: 'ready' }, reviewing: false, notice: '', expandedBasis: {}, ...emptyCompletion });
       if (this.data.historical) return;
       const { id, version, contentHash } = binding.receipt;
       const detail: PlanReviewReturn = { caseVersion: binding.caseVersion, planId: id, planVersion: version, contentHash,
@@ -299,7 +306,7 @@ Component({
       if (!binding?.receiptIsCurrent()) return;
       binding.owner?.cancel();
       delete binding.snapshot;
-      this.setData({ view: { kind: 'ready' }, reviewing: false, notice: '', ...emptyCompletion });
+      this.setData({ view: { kind: 'ready' }, reviewing: false, notice: '', expandedBasis: {}, ...emptyCompletion });
       this.triggerEvent('voluntarychange', event.detail);
     },
 
@@ -310,7 +317,7 @@ Component({
       this.waitForm()?.clear();
       bindings.get(this)?.owner?.cancel();
       bindings.delete(this);
-      this.setData({ historical: false, view: { kind: 'hidden' }, reviewing: false, notice: '', ...emptyCompletion,
+      this.setData({ historical: false, view: { kind: 'hidden' }, reviewing: false, notice: '', expandedBasis: {}, ...emptyCompletion,
         waitEnabled: false, waitState: 'ready', waitNotice: '', observationSources: [] });
     },
   },

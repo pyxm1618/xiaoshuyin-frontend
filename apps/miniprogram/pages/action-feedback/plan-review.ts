@@ -15,6 +15,8 @@ type HistoryItem = Exclude<FullReview, { nextAction: 'MAINTENANCE' }>;
 type OpenReview = Extract<HistoryItem, { version: 1 }>;
 type CompletedReview = Extract<HistoryItem, { version: 2 }>;
 type SourceRef = OpenReview['checkinRefs'][number];
+type SourceEntry = HistoryItem['sourceIndex'][number];
+type RefLike = { type: SourceEntry['ref']['type']; id: string };
 export type ReviewAction = CompletedReview['nextAction'];
 export const reviewActionLabels = {
   CONTINUE: '继续这版计划', ADJUST_PLAN: '调整照护计划', REASSESS: '重新了解当前问题',
@@ -26,6 +28,108 @@ const executionLabels = {
 const baselineLabels = {
   ASSERTION: '陈述记录', OBSERVATION: '观察记录', DIALOGUE_MESSAGE: '交流记录', CHECKIN: '行动反馈',
 } satisfies Record<HistoryItem['goal']['baselineRefs'][number]['type'], string>;
+const unknownStateLabels = {
+  NOT_COLLECTED: '未采集', UNKNOWN: '未知', DECLINED: '不愿回答', NOT_APPLICABLE: '不适用',
+} satisfies Record<HistoryItem['formulationSnapshot']['unknowns'][number]['state'], string>;
+const sourceKindLabels: Partial<Record<NonNullable<SourceEntry['sourceKind']>, string>> = {
+  SELF_STATEMENT: '本人陈述',
+  GUARDIAN_OBSERVATION: '监护人观察',
+  GUARDIAN_RELAY: '监护人转述',
+  OTHER_MEMBER_RELAY: '其他成员转述',
+  MANUAL_DEVICE_DATA: '手动记录的设备数据',
+  STAFF_RECORD: '工作人员记录',
+  AI_HYPOTHESIS: 'AI 假设',
+};
+const refTypes = new Set<string>(['ASSERTION', 'OBSERVATION', 'DIALOGUE_MESSAGE', 'CHECKIN']);
+
+type ReviewBasis = {
+  primaryProblem?: string;
+  primaryProblemSources?: string;
+  goalSources?: string;
+  plannedActions?: string[];
+  unknowns?: { key: number; topic: string; state: string; sources?: string }[];
+  conflicts?: { key: number; topic: string; sources?: string }[];
+};
+
+function indexSources(entries: SourceEntry[]): Map<string, SourceEntry | null> {
+  const index = new Map<string, SourceEntry | null>();
+  for (const entry of entries) {
+    const key = `${entry.ref.type}:${entry.ref.id}`;
+    index.set(key, index.has(key) ? null : entry);
+  }
+  return index;
+}
+
+function describeSources(
+  refs: readonly RefLike[],
+  sources: Map<string, SourceEntry | null>,
+  ownCheckin?: { id: string; personId: string },
+): string | undefined {
+  const labels: string[] = [];
+  for (const ref of refs) {
+    const entry = sources.get(`${ref.type}:${ref.id}`);
+    if (!entry || !entry.sourceKind) continue;
+    if (ownCheckin && ref.type === 'CHECKIN' && ref.id === ownCheckin.id
+      && entry.sourcePersonId !== null && entry.sourcePersonId !== ownCheckin.personId) continue;
+    const label = sourceKindLabels[entry.sourceKind];
+    if (label && !labels.includes(label)) labels.push(label);
+  }
+  return labels.length ? labels.join('、') : undefined;
+}
+
+function extractRefs(value: unknown): RefLike[] {
+  if (!Array.isArray(value)) return [];
+  const refs: RefLike[] = [];
+  for (const item of value) {
+    if (item && typeof item === 'object' && 'type' in item && 'id' in item
+      && typeof item.type === 'string' && refTypes.has(item.type) && typeof item.id === 'string') {
+      refs.push({ type: item.type as SourceEntry['ref']['type'], id: item.id });
+    }
+  }
+  return refs;
+}
+
+function ownTaskAction(item: HistoryItem, taskId: string | null): string | undefined {
+  if (!taskId) return undefined;
+  const matched = item.executionSnapshot.items.filter(task => task.id === taskId);
+  if (matched.length !== 1) return undefined;
+  const [task] = matched;
+  if (!task || task.ownerPersonId !== item.reviewerSource) return undefined;
+  const action = task.action.trim();
+  return action || undefined;
+}
+
+function buildBasis(item: HistoryItem, sources: Map<string, SourceEntry | null>): ReviewBasis | undefined {
+  const { formulationSnapshot, goal } = item;
+  const primaryProblem = formulationSnapshot.primaryProblem.text.trim();
+  const primaryProblemSources = primaryProblem ? describeSources(formulationSnapshot.primaryProblem.evidenceRefs, sources) : undefined;
+  const goalSources = describeSources(goal.baselineRefs, sources);
+  const plannedActions = item.goalParentActions
+    .map(action => action.trim())
+    .filter((action, index, list) => action.length > 0 && list.indexOf(action) === index);
+  const unknowns = formulationSnapshot.unknowns.flatMap(entry => {
+    const topic = entry.topic.trim();
+    if (!topic) return [];
+    const unknownSources = describeSources(entry.evidenceRefs, sources);
+    return [{ topic, state: unknownStateLabels[entry.state], ...(unknownSources ? { sources: unknownSources } : {}) }];
+  }).map((entry, key) => ({ key, ...entry }));
+  const conflicts = formulationSnapshot.conflicts.flatMap(entry => {
+    if (!entry || typeof entry !== 'object' || !('topic' in entry) || typeof entry.topic !== 'string') return [];
+    const topic = entry.topic.trim();
+    if (!topic) return [];
+    const conflictSources = 'evidenceRefs' in entry ? describeSources(extractRefs(entry.evidenceRefs), sources) : undefined;
+    return [{ topic, ...(conflictSources ? { sources: conflictSources } : {}) }];
+  }).map((entry, key) => ({ key, ...entry }));
+  const basis: ReviewBasis = {
+    ...(primaryProblem ? { primaryProblem } : {}),
+    ...(primaryProblemSources ? { primaryProblemSources } : {}),
+    ...(goalSources ? { goalSources } : {}),
+    ...(plannedActions.length ? { plannedActions } : {}),
+    ...(unknowns.length ? { unknowns } : {}),
+    ...(conflicts.length ? { conflicts } : {}),
+  };
+  return Object.keys(basis).length ? basis : undefined;
+}
 
 function checkinRefs(item: OpenReview): SourceRef[] {
   const ownIds = new Set(item.executionSnapshot.checkins.filter(record => record.submittedByPersonId === item.reviewerSource
@@ -39,18 +143,28 @@ function reviewFacts(item: HistoryItem, key: number, canComplete: boolean, noSel
   const selectableIds = new Set(item.version === 1 && canComplete ? checkinRefs(item).map(ref => ref.id) : []);
   const usedFeedbackIds = new Set(item.version === 2 ? item.completionBasis?.sourceRefs
     .filter(ref => ref.type === 'CHECKIN').map(ref => ref.id) : []);
+  const sources = separateCompletion ? new Map<string, SourceEntry | null>() : indexSources(item.sourceIndex);
+  const basis = separateCompletion ? undefined : buildBasis(item, sources);
   const feedback = executionSnapshot.checkins
     .filter(record => record.submittedByPersonId === item.reviewerSource
       && record.caseId === item.caseId && record.planVersionId === item.planVersionId)
-    .map((record, index) => ({
-      index, id: record.id, taskId: record.taskId, time: localDateTime(record.submittedAt), state: executionLabels[record.executionState],
-      selectable: selectableIds.has(record.id), usedInCompletion: usedFeedbackIds.has(record.id),
-      barriers: record.barriers, observedChanges: record.observedChanges, newConcerns: record.newConcerns,
-    }));
+    .map((record, index) => {
+      const taskAction = separateCompletion ? undefined : ownTaskAction(item, record.taskId);
+      const recordSources = separateCompletion ? undefined
+        : describeSources([{ type: 'CHECKIN', id: record.id }, ...record.sourceRefs], sources, { id: record.id, personId: item.reviewerSource });
+      return {
+        index, id: record.id, taskId: record.taskId, time: localDateTime(record.submittedAt), state: executionLabels[record.executionState],
+        selectable: selectableIds.has(record.id), usedInCompletion: usedFeedbackIds.has(record.id),
+        barriers: record.barriers, observedChanges: record.observedChanges, newConcerns: record.newConcerns,
+        ...(taskAction ? { taskAction } : {}),
+        ...(recordSources ? { sources: recordSources } : {}),
+      };
+    });
   return {
     key, openedAt: localDateTime(item.openedAt), planVersion: item.planSnapshot.version,
     goal: goal.targetDescription, method: goal.observationMethod, window: goal.observationWindow,
     protectiveConditions: goal.protectiveConditions, baselineTypes: [...new Set(goal.baselineRefs.map(ref => baselineLabels[ref.type]))].join('、'),
+    ...(basis ? { basis } : {}),
     voluntaryPauseRecorded, state: executionLabels[item.executionState], feedbackCount: feedback.length, feedback, canComplete, noSelectableFeedback, canPrepareSuccessor,
     ...(separateCompletion ? { completion: separateCompletion } : item.version === 2 ? {
       completion: { time: localDateTime(item.completedAt), action: item.nextAction, label: reviewActionLabels[item.nextAction],
