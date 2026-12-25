@@ -112,3 +112,7 @@ TypeScript 从仓库根 `tsconfig.json` 执行检查。配置直接声明检查�
 本地 integrity 重算 pinned 字节。`authority:check --remote` / `contract:check --remote` 同时验证 pinned 来源和真实上游 Main 的相关 blob。后端内部变化若受控 blob 一致，继续为 `CURRENT`。只有已受审的局部任务能证明 operation 的响应、请求、权限、协议、错误、传递组件及实际引用的生成类型等价时，才可将合同增量判为 `CURRENT_WITH_UNRELATED_DRIFT`。无法证明等价的生成类型变化继续要求影响评估。Transport 索引和计数仍从正式来源重新生成并校验字节。纯派生更新且冻结义务未变时，在原同步 PR 记录影响和验证，沿用有效的规划与 Audit 1。
 
 远端实现准入仅在本次完成任务和全量改动均能按已冻结的审查范围绑定时，采用该任务组的 operation 及组件闭包。Audit 1 须确认该组的共享与传递依赖已完整声明，完整类型面或泛型消费纳入其实际依赖。共享工程、全量索引或泛型消费者、规划、同步、公开检查和无法证明局部范围的候选执行全量合同比较。FE-001 按其冻结 Spec 作为全量 Transport 消费者，新增 operation 或生成类型成员也须评估。Imported Authority 保持完整已引用文件的 blob 比较。实际相关漂移须完成适用的影响评估、受控同步和复核。纯治理修复的受控范围不授予业务准入；在官方 `refs/heads/main` `push` 触发且未传 `GOVERNANCE_BASE` 时，如由有效 GitHub `push` 事件载荷可核实精确 `before` 基线（与 `HEAD` 绑定且为其祖先），门禁按合并前后实际差异执行同一规则与全量远端源完整性校验，使纯治理合并后 `main` 不致因上游待同步漂移而阻断，而同步/规划/实现合并后仍强制要求 freshness 通过；未提供 `push` 基线与事件上下文的独立 `--remote` 运行继续执行全量 freshness。Step 4 路径沿用正式主仓 `Docs/frontend/design-system/` 与 `Docs/frontend/screens/` 的独立 Registry 准入及已批准来源。
+
+## 专用集成分支
+
+`integration/dot-v1` 是受独立同强度规则保护的集成基线，不是 `main` 的替代名。来自同仓的集成 PR 在六项正式检查中按事件里的 PR 编号、目标分支、base SHA、head SHA 及对应合成提交验明身份；六项均使用同一经验证基线。合并后的正常 push 另验事件的 before/after。独立审核与合并窗口须核 **本 PR、此目标分支和此基线** 对应的真实 Actions 运行，不能拿另一 PR 同一 head 的绿灯代替；合后再核集成 push。集成分支不豁免任何业务任务或 T023 主线来源要求。管理员核验无 bypass；只读 CI 若未获该字段，不能作为无 bypass 的证明。
