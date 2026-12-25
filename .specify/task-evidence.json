@@ -1,16 +1,14 @@
 {
   "repository": "pyxm1618/xiaoshuyin-frontend",
   "feature": "013-fe-digital-use-independent-review",
-  "base": "fe41573326a995b57457a630270c3a657ffc0b88",
-  "binding": "f953bbfbc4fb06305e893dfbb39c8d25d217e337ec28addc13098e0cd3f6c417",
+  "base": "d30aad9237bb0f62cdc04177a766c275ff7615ab",
+  "binding": "b143d1e719f9eee13a62b66770ecbaabc700403c9ecd3f6c579cbc3ec5d26e8d",
   "tasks": {
-    "T111": {
-      "taskDigest": "578c477c94a35611cfa379b1605fd2114bf5ca0732872cdfd48479ec53ffb1e2",
+    "T112": {
+      "taskDigest": "9e9736c8f3210c3d064906d019c6fac0bcd7b944f85ca48cd71afc7d9b836333",
       "files": [
-        "apps/miniprogram/pages/action-feedback/plan-review-panel.ts",
-        "apps/miniprogram/pages/action-feedback/plan-review-panel.wxml",
-        "apps/miniprogram/pages/action-feedback/plan-review.ts",
-        "tests/action-feedback/plan-review.test.mjs"
+        "apps/miniprogram/pages/family-review/reader.ts",
+        "tests/family-review/history.test.mjs"
       ]
     }
   }

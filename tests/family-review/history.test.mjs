@@ -41,6 +41,16 @@ function scene(path, artifacts) {
 }
 const reply = (path, records) => [200, scene(path, records)];
 
+async function createPanel() {
+  let registration;
+  vi.resetModules();
+  vi.stubGlobal('Component', options => { registration = options; });
+  await import('../../apps/miniprogram/pages/family-review/index');
+  const panel = { ...registration.methods, data: registration.data, triggerEvent: vi.fn(),
+    setData(update) { this.data = { ...this.data, ...update }; } };
+  return { panel, registration };
+}
+
 describe('two path review history', () => {
   it('reads each path on demand and preserves historical subject versions using the real JSON transport', async () => {
     const { transport, calls } = scenario({
@@ -122,17 +132,133 @@ describe('two path review history', () => {
     }
   });
 
-  it('keeps a path switch and page hide from rendering cancelled reads', async () => {
-    let registration;
-    vi.stubGlobal('Component', options => { registration = options; });
+  it('distinguishes both emotion regulation skills in history and returns through the family page to each exact current feedback', async () => {
+    const path = 'A5001';
+    const skills = [
+      { code: 'EMOTION_REGULATION_1', label: '情绪调节技能 1', currentId: uuid(31), oldId: uuid(41),
+        node: 'A3082', field: 'listening' },
+      { code: 'EMOTION_REGULATION_2', label: '情绪调节技能 2', currentId: uuid(32), oldId: uuid(42),
+        node: 'A3112', field: 'entry.childEmotion' },
+    ];
+    const snapshot = { ...alliance, selectedTargets: skills.map(skill => ({
+      id: skill.oldId, targetCode: skill.code, revision: 4, selectionRevision: 2,
+    })) };
+    const detail = scene(path, [artifact(path, snapshot, 1)]);
+    detail.targets = [...skills].reverse().map(skill => ({
+      id: skill.currentId, targetCode: skill.code, selected: true, revision: 4,
+      selectionRevision: detail.targetSelectionRevision, concreteTargetText: '合成目标：' + skill.label, feasibility: null,
+      progress: null, progressEvidenceRefs: [], helpHistoryRefs: [], sourceRefs: [], createdAt: date,
+    }));
+    const feedbackNodes = skills.map(skill => {
+      const feedback = scene(skill.node, []);
+      feedback.node = { ...feedback.node, status: 'AVAILABLE', completedAt: null };
+      feedback.activeNodes = [feedback.node];
+      feedback.reachableNodes = [{ nodeCode: skill.node, sourceNodeCode: skill.node, entryModes: ['USER_INITIATED'],
+        interactionRefs: [], outputRefs: [], helpOrReentryRefs: [], reasonCode: 'ISOLATED_REPLAY' }];
+      feedback.content.missing = [{ contentKind: 'NODE_CONTENT_NOT_REGISTERED', authorityRef: 'synthetic', reason: '合成测试' }];
+      feedback.targets = detail.targets.map(target => ({ ...target }));
+      return feedback;
+    });
+    const { node, targetCatalog, content, ...common } = detail;
+    const actions = { ...common, currentNode: feedbackNodes[0].node, nodes: feedbackNodes.map(item => item.node),
+      activeNodes: feedbackNodes.map(item => item.node), reachableNodes: feedbackNodes.flatMap(item => item.reachableNodes),
+      artifacts: [], targets: detail.targets.map(target => ({ ...target })) };
+    const current = { ...overview, status: 'OPEN', phase: 'EXECUTION' };
+    const { transport, calls } = scenario({
+      '/api/v1/cases': [200, { items: [current] }], ['/api/v1/cases/' + caseId]: [200, current],
+      [endpoint(path)]: [200, detail], ['/api/v1/cases/' + caseId + '/scene']: [200, actions],
+      ...Object.fromEntries(feedbackNodes.map(item => [endpoint(item.node.nodeCode), [200, item]])),
+    });
+    const { panel } = await createPanel();
     try {
-      await import('../../apps/miniprogram/pages/family-review/index');
+      let componentRegistration, pageRegistration;
+      vi.stubGlobal('Component', options => { componentRegistration = options; });
+      vi.stubGlobal('Page', options => { pageRegistration = options; });
+      vi.stubGlobal('wx', { pageScrollTo: vi.fn() });
+      const mount = (definition, components = {}) => ({
+        ...definition.methods, data: definition.data, triggerEvent: vi.fn(),
+        selectComponent(id) { return components[id]; },
+        setData(update, done) { this.data = { ...this.data, ...update }; done?.(); },
+      });
+      await import('../../apps/miniprogram/pages/action-feedback/target-actions');
+      const target = mount(componentRegistration);
+      const openTarget = vi.spyOn(target, 'openTarget');
+      await import('../../apps/miniprogram/pages/action-feedback/index');
+      const actionPanel = mount(componentRegistration, { '#alliance-target': target });
+      await import('../../apps/miniprogram/pages/family-entry/index');
+      const page = {
+        ...pageRegistration,
+        data: { ...pageRegistration.data, entry: { kind: 'detail', section: 'progress' } },
+        connectedContext: context,
+        selectComponent: id => id === '#action-feedback' ? actionPanel : undefined,
+        setData(update, done) { this.data = { ...this.data, ...update }; done?.(); },
+      };
+      let navigation;
+      panel.triggerEvent = vi.fn((name, detail) => {
+        expect(name).toBe('returntoreviewsubject');
+        navigation = page.returnToReviewSubject({ detail });
+      });
+      panel.configure(transport, context, locator);
+      actionPanel.configure(transport, context, locator);
+      const tap = async skill => {
+        page.setData({ chapter: 'review' });
+        await panel.loadHistory(path);
+        const view = panel.data.view;
+        expect(view.records[0]).toMatchObject({ selectionRevision: 2 });
+        expect(view.records[0].targets).toEqual(skills.map(item => ({ id: item.oldId, label: item.label, revision: 4 })));
+        expect(view.targets.map(item => item.label).sort()).toEqual(skills.map(item => item.label));
+        const button = view.targets.find(item => item.label === skill.label);
+        panel.returnToSubject({ currentTarget: { dataset: { id: button.id } } });
+        expect(panel.triggerEvent).toHaveBeenLastCalledWith('returntoreviewsubject', { path, target: {
+          id: skill.currentId, code: skill.code, label: skill.label, revision: 4, selectionRevision: 10,
+        } });
+        expect(panel.data.view.kind).toBe('ready');
+        await navigation;
+        expect(page.data.chapter).toBe('alliance');
+      };
+      for (const skill of skills) {
+        const start = calls.length;
+        await tap(skill);
+        await openTarget.mock.results.at(-1).value; // openTarget runs asynchronously behind the page event.
+        expect(actionPanel.data.view.panel).toBe('target');
+        expect(target.data.view).toMatchObject({
+          kind: 'step', code: skill.code, stage: 'feedback', nodeCode: skill.node,
+          targetId: skill.currentId, targetRevision: 4, selectionRevision: 10, maySubmit: true,
+        });
+        expect(target.data.text).toBe('合成目标：' + skill.label);
+        expect(target.data.fields.map(field => field.key)).toContain(skill.field);
+        expect(calls.slice(start).filter(([url]) => url.includes('/scene/nodes/')).map(([url]) => url))
+          .toEqual([endpoint(path), endpoint(skill.node)]);
+      }
+
+      // Target changes between the review read and the fresh action list.
+      actions.targets.find(item => item.id === skills[0].currentId).revision += 1;
+      openTarget.mockClear();
+      await tap(skills[0]);
+      expect(actionPanel.data.view.panel).toBe('actions');
+      expect(openTarget).not.toHaveBeenCalled();
+
+      // A change during the subsequent precise node read also cannot open an outdated feedback form.
+      actions.targets.find(item => item.id === skills[0].currentId).revision = 4;
+      feedbackNodes[0].targets.find(item => item.id === skills[0].currentId).revision += 1;
+      await tap(skills[0]);
+      expect(openTarget).toHaveBeenCalledOnce();
+      await openTarget.mock.results.at(-1).value;
+      expect(target.data.view).toEqual({ kind: 'changed' });
+      expect(target.data.fields).toEqual([]);
+      expect(calls.every(([, method, authorization]) => method === 'GET' && authorization === 'Bearer ' + context.bearerToken)).toBe(true);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('keeps a path switch and page hide from rendering cancelled reads', async () => {
+    const { panel, registration } = await createPanel();
+    try {
       const { transport } = scenario({
         [endpoint('A5001')]: reply('A5001', [artifact('A5001', alliance, 1)]),
         [endpoint('A5002')]: reply('A5002', [artifact('A5002', contract, 1)]),
       });
-      const panel = { ...registration.methods, data: registration.data, triggerEvent: vi.fn(),
-        setData(update) { this.data = { ...this.data, ...update }; } };
       panel.configure(transport, context, locator);
       const allianceLoad = panel.loadHistory('A5001');
       const contractLoad = panel.loadHistory('A5002');

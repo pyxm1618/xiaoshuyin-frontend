@@ -33,10 +33,10 @@ const targetLabels: Record<TargetCode, string> = {
   CHORES: '家务',
   FAMILY_GATHERING: '家庭聚会',
   OUTDOOR_ACTIVITY: '户外活动',
-  EMOTION_REGULATION_1: '情绪调节',
+  EMOTION_REGULATION_1: '情绪调节技能 1',
   TIME_MANAGEMENT: '时间管理',
   FAMILY_RELATIONSHIP: '家庭关系',
-  EMOTION_REGULATION_2: '情绪调节',
+  EMOTION_REGULATION_2: '情绪调节技能 2',
 };
 
 function record(value: unknown): Record<string, unknown> | undefined {
