@@ -3,9 +3,7 @@
   "feature": "013-fe-digital-use-independent-review",
   "kind": "implementation",
   "files": {
-    "apps/miniprogram/pages/action-feedback/plan-review-panel.ts": "4c8ca805c223728ed4715ef5688a396c2801b00652e296c1599a8beff56b2dd3",
-    "apps/miniprogram/pages/action-feedback/plan-review-panel.wxml": "02e957d4be37b26948eb86fc0146a70e26e39363d1c65f9fdb49e552fbbee95a",
-    "apps/miniprogram/pages/action-feedback/plan-review.ts": "ef6acf7c21feda295448865629c3968a5bd554a6dd82c598d1149936e5d0ed9e",
-    "tests/action-feedback/plan-review.test.mjs": "7dc82b4ece640283ba75509ff433b4ab918cbe929334102ecada3c8ffa2f8c6d"
+    "apps/miniprogram/pages/family-review/reader.ts": "e6781a1979a1889cd8fdb50efa2870583123671ec990e561d0c5abd89d00050e",
+    "tests/family-review/history.test.mjs": "f1a03e84c8b8cd7f2209a75be9eeea3719826a2d82c84b458481438135a90d4e"
   }
 }
