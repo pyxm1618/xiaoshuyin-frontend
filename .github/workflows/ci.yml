@@ -2,10 +2,10 @@ name: Frontend Verification
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, 'integration/dot-v1']
     types: [opened, reopened, synchronize, ready_for_review]
   push:
-    branches: [main]
+    branches: [main, 'integration/dot-v1']
 
 permissions:
   contents: read
@@ -52,11 +52,16 @@ jobs:
         env:
           EXPECTED_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
         run: test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+      - name: Bind verification to the workflow event
+        id: candidate
+        run: node scripts/check-ruleset.mjs --event-base
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - name: Run verification command
         if: matrix.name != 'Spec Governance'
         run: ${{ matrix.command }}
         env:
-          GOVERNANCE_BASE: ${{ github.event.pull_request.base.sha }}
+          GOVERNANCE_BASE: ${{ steps.candidate.outputs.base }}
       - name: Build registered operations app
         if: matrix.name == 'Static Checks' && hashFiles('apps/operations/package.json') != ''
         working-directory: apps/operations
@@ -67,10 +72,11 @@ jobs:
         if: matrix.name == 'Spec Governance'
         run: ${{ matrix.command }}
         env:
-          GOVERNANCE_BASE: ${{ github.event.pull_request.base.sha }}
+          GOVERNANCE_BASE: ${{ steps.candidate.outputs.base }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - name: Verify active frontend Ruleset
         if: matrix.name == 'Spec Governance'
         run: node scripts/check-ruleset.mjs
         env:
+          RULESET_TARGET: ${{ steps.candidate.outputs.target }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

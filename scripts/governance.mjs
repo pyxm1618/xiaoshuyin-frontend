@@ -1317,6 +1317,54 @@ export async function validateGovernance(root, { base, repository, remote = fals
   return features.size;
 }
 
+export const INTEGRATION_BRANCH = 'integration/dot-v1';
+const sha = (value) => typeof value === 'string' && /^[0-9a-f]{40}$/.test(value) && !/^0{40}$/.test(value);
+
+// One binding for all matrix jobs. A same-head run for another PR/target is not evidence for this one.
+export async function bindWorkflowEvent(root, env, event, getCommit) {
+  check(env.GITHUB_REPOSITORY === REPOSITORY && event?.repository?.full_name === REPOSITORY,
+    'Wrong workflow repository');
+  const prEvent = env.GITHUB_EVENT_NAME === 'pull_request';
+  check(prEvent || env.GITHUB_EVENT_NAME === 'push', 'Unsupported workflow event');
+  const pr = event.pull_request;
+  const target = prEvent ? env.GITHUB_BASE_REF : env.GITHUB_REF?.replace(/^refs\/heads\//, '');
+  check(target === 'main' || target === INTEGRATION_BRANCH, 'Unsupported verification target');
+  const ref = 'refs/heads/' + target;
+  const head = git(root, 'rev-parse', 'HEAD').trim();
+  if (prEvent) {
+    check(pr?.base?.repo?.full_name === REPOSITORY && pr.base.ref === target && sha(pr.base.sha) &&
+      pr.head?.sha === head && sha(env.GITHUB_SHA) && Number.isSafeInteger(event.number) && event.number > 0 &&
+      event.number === pr.number && env.GITHUB_REF === 'refs/pull/' + event.number + '/merge', 'Invalid pull request context');
+  } else {
+    check(event.ref === ref && env.GITHUB_REF === ref && event.after === head && env.GITHUB_SHA === head, 'Invalid push context');
+  }
+  // Keep main's original PR base and per-command push semantics, including the existing
+  // resolveGovernanceBase(main push) check and T023's independent current-main source anchor.
+  if (target === 'main') return {target, base: prEvent ? pr.base.sha : ''};
+  let base;
+  if (prEvent) {
+    check(pr.head?.repo?.full_name === REPOSITORY && typeof pr.head.ref === 'string' && pr.head.ref.length > 0 &&
+      env.GITHUB_HEAD_REF === pr.head.ref, 'Expected a same-repository PR head');
+    base = pr.base.sha;
+  } else {
+    check(event.created === false && event.deleted === false && event.forced === false,
+      'Integration push cannot create, delete, or force-update its ref');
+    base = event.before;
+  }
+  check(sha(base) && base !== head && spawnSync('git', ['merge-base','--is-ancestor',base,head], {cwd: root}).status === 0,
+    'Integration event base must be a distinct ancestor of the checkout');
+  if (prEvent) {
+    // SHA-only checkout need not contain GitHub's synthetic merge. Fetch that immutable commit,
+    // not the latest merge ref: a later synchronize event may already have replaced it.
+    const commit = await getCommit(env.GITHUB_SHA);
+    const tree = git(root, 'rev-parse', 'HEAD^{tree}').trim();
+    check(commit?.sha === env.GITHUB_SHA && Array.isArray(commit.parents) && commit.parents.length === 2 &&
+      commit.parents[0]?.sha === base && commit.parents[1]?.sha === head && commit.tree?.sha === tree,
+      'Event merge SHA, parents or tree do not match the checked-out PR candidate');
+  }
+  return {target, base};
+}
+
 export function resolveGovernanceBase(root, env = process.env) {
   if (env.GOVERNANCE_BASE) return env.GOVERNANCE_BASE;
   if (env.GITHUB_EVENT_NAME !== 'push' || env.GITHUB_REF !== 'refs/heads/main' || !env.GITHUB_EVENT_PATH) {

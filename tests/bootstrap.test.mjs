@@ -15,6 +15,7 @@ import {
   isAdditionalAuthority,
 } from '../scripts/upstream.mjs';
 import {
+  verifyRuleset,
   githubGet as rulesetGithubGet,
   githubHeaders as rulesetGithubHeaders,
 } from '../scripts/check-ruleset.mjs';
@@ -31,7 +32,7 @@ import {
   verifyTransportMetadataEquivalence,
   verifyTypeFixturePreservation,
 } from '../scripts/governance-policy.mjs';
-import { discoverApplicationTests, REPOSITORY, resolveGovernanceBase, validateGovernance, validateNodeAliasSync, validateReviewReaderSync } from '../scripts/governance.mjs';
+import { bindWorkflowEvent, INTEGRATION_BRANCH, discoverApplicationTests, REPOSITORY, resolveGovernanceBase, validateGovernance, validateNodeAliasSync, validateReviewReaderSync } from '../scripts/governance.mjs';
 import { verifyApplicationTests } from '../scripts/verify-all.mjs';
 
 const digest = (bytes) => createHash('sha256').update(bytes).digest('hex');
@@ -3572,4 +3573,94 @@ test('#461 binds both sources and only the exact FE-013 review reader transition
   reject({ owners: [...valid.owners, '001-fe-wechat-runtime-transport'] });
   reject({ before: valid.after });
   reject({ after: '0'.repeat(64) });
+});
+
+test('hosted integration binds PR, base, exact merge commit and checkout, never another ref or head-only evidence', async (t) => {
+  const f = fixture(t);
+  f.write('specs/README.md', 'a candidate');
+  const head = f.commit();
+  const tree = execFileSync('git', ['rev-parse', 'HEAD^{tree}'], {cwd: f.root, encoding: 'utf8'}).trim();
+  const merge = 'a'.repeat(40);
+  const repo = {full_name: REPOSITORY};
+  const pr = {number: 7, base: {ref: INTEGRATION_BRANCH, sha: f.base, repo},
+    head: {ref: 'topic', sha: head, repo}};
+  const env = {GITHUB_REPOSITORY: REPOSITORY, GITHUB_EVENT_NAME: 'pull_request', GITHUB_REF: 'refs/pull/7/merge',
+    GITHUB_SHA: merge, GITHUB_HEAD_REF: 'topic', GITHUB_BASE_REF: INTEGRATION_BRANCH, GOVERNANCE_BASE: 'forged-override'};
+  const event = {number: 7, repository: repo, pull_request: pr};
+  const commit = {sha: merge, parents: [{sha: f.base}, {sha: head}], tree: {sha: tree}};
+  const run = (e, v, c = commit) => bindWorkflowEvent(f.root, e, v, async requested => {
+    assert.equal(requested, merge);
+    return c;
+  });
+  assert.deepEqual(await run(env, event), {target: INTEGRATION_BRANCH, base: f.base});
+  const main = {...pr, base: {...pr.base, ref: 'main'}};
+  assert.deepEqual(await run({...env, GITHUB_BASE_REF: 'main'}, {...event, pull_request: main}), {target: 'main', base: f.base});
+  const push = {repository: repo, ref: 'refs/heads/' + INTEGRATION_BRANCH, before: f.base, after: head,
+    created: false, forced: false, deleted: false};
+  const pushEnv = {GITHUB_REPOSITORY: REPOSITORY, GITHUB_EVENT_NAME: 'push', GITHUB_REF: push.ref, GITHUB_SHA: head};
+  assert.deepEqual(await run(pushEnv, push), {target: INTEGRATION_BRANCH, base: f.base});
+  assert.deepEqual(await run({...pushEnv, GITHUB_REF: 'refs/heads/main'}, {...push, ref: 'refs/heads/main'}), {target: 'main', base: ''});
+  for (const wrong of [
+    {...env, GITHUB_REPOSITORY: 'other/repo'}, {...env, GITHUB_EVENT_NAME: 'workflow_dispatch'},
+    {...env, GITHUB_REF: 'refs/pull/8/merge'}, {...env, GITHUB_BASE_REF: 'main'},
+    {...env, GITHUB_BASE_REF: INTEGRATION_BRANCH + '-next'}, {...env, GITHUB_HEAD_REF: 'other'},
+  ]) await assert.rejects(run(wrong, event));
+  for (const wrong of [
+    {...event, repository: undefined}, {...event, number: 8}, {...event, pull_request: undefined},
+    {...event, pull_request: {...pr, number: 8}}, {...event, pull_request: {...pr, base: {...pr.base, ref: 'main'}}},
+    {...event, pull_request: {...pr, head: {...pr.head, sha: f.base}}},
+    {...event, pull_request: {...pr, head: {...pr.head, repo: {full_name: 'other/repo'}}}},
+    {...event, pull_request: {...pr, base: {...pr.base, sha: head}}},
+  ]) await assert.rejects(run(env, wrong));
+  for (const wrong of [
+    {...commit, sha: head}, {...commit, tree: {sha: 'b'.repeat(40)}},
+    {...commit, parents: [...commit.parents].reverse()}, {...commit, parents: [commit.parents[1]]},
+    {...commit, parents: [...commit.parents, {sha: head}]},
+  ]) await assert.rejects(run(env, event, wrong));
+  // The actual tip's child is locally present, valid SHA, but is not an ancestor of the checked-out tip.
+  f.write('specs/README.md', 'subsequent revision');
+  const future = f.commit();
+  execFileSync('git', ['checkout', '--detach', head], {cwd: f.root, stdio: 'ignore'});
+  for (const patch of [
+    {created: true}, {forced: true}, {deleted: true}, {forced: undefined}, {before: '0'.repeat(40)},
+    {before: head}, {before: future}, {before: undefined}, {after: f.base}, {ref: 'refs/heads/main'},
+  ]) await assert.rejects(run(pushEnv, {...push, ...patch}));
+  await assert.rejects(run({...pushEnv, GITHUB_SHA: future}, push));
+  await assert.rejects(run(env, {...event, pull_request: {...pr, base: {...pr.base, sha: future}}}));
+});
+
+test('target-specific ruleset checks bind the repository, ID, ref, actual/effective parameters and provenance', async () => {
+  const read = name => JSON.parse(readFileSync('.specify/' + name + '-ruleset-contract.json','utf8'));
+  const integration = read('integration'), main = read('repository');
+  const make = (contract, branch, mutate) => {
+    const {id, name, enforcement, target, conditions, bypass_actors, rules} = contract;
+    const source = REPOSITORY;
+    const list = [{id, name, source}];
+    const detail = structuredClone({id, name, source, source_type: 'Repository', enforcement, target, conditions, bypass_actors, rules});
+    const effective = structuredClone(rules).map(rule => ({...rule, ruleset_id: id,
+      ruleset_source_type: 'Repository', ruleset_source: source}));
+    mutate?.(list, detail, effective);
+    const routes = new Map([['/rulesets', list], ['/rulesets/' + id, detail], ['/rules/branches/' + encodeURIComponent(branch), effective]]);
+    return async path => { assert.ok(routes.has(path), 'Wrong API path ' + path); return routes.get(path); };
+  };
+  await verifyRuleset('main', make(main, 'main'));
+  await verifyRuleset(INTEGRATION_BRANCH, make(integration, INTEGRATION_BRANCH));
+  await assert.rejects(verifyRuleset(INTEGRATION_BRANCH, make(main, 'main')));
+  await assert.rejects(verifyRuleset('integration/other', make(integration, INTEGRATION_BRANCH)));
+  const statuses = (rules) => rules.find(r => r.type === 'required_status_checks').parameters;
+  for (const mutate of [
+    (l) => { l[0].id = main.id; }, (l) => { l[0].source = 'other/repo'; },
+    (_, d) => { d.enforcement = 'disabled'; }, (_, d) => { d.bypass_actors.push({actor_id: 1}); },
+    (_, d) => { d.conditions.ref_name.include = ['refs/heads/main']; },
+    (_, d) => { d.conditions.ref_name.exclude = ['refs/heads/' + INTEGRATION_BRANCH]; },
+    (_, d) => { d.id = main.id; }, (_, d) => { d.source = 'other/repo'; },
+    (_, d) => { d.source_type = 'Organization'; }, (_, d) => { d.name = main.name; },
+    (_, d) => { statuses(d.rules).do_not_enforce_on_create = true; },
+    (_, d) => { delete d.rules.find(r => r.type === 'pull_request').parameters.required_reviewers; },
+    (_, d) => { d.rules.find(r => r.type === 'pull_request').parameters.require_extra_approval_for_unattributed_changes = false; },
+    (_, _d, e) => { statuses(e).required_status_checks.pop(); },
+    (_, _d, e) => { statuses(e).strict_required_status_checks_policy = false; },
+    (_, _d, e) => { statuses(e).required_status_checks[0].integration_id++; },
+    (_, _d, e) => { e[0].ruleset_source = 'other/repo'; }, (_, _d, e) => { e[0].ruleset_id = main.id; },
+  ]) await assert.rejects(verifyRuleset(INTEGRATION_BRANCH, make(integration, INTEGRATION_BRANCH, mutate)));
 });
