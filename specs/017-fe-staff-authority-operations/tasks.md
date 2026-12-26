@@ -19,4 +19,4 @@ T001/T002 按实际技术证据核验。T003 以有实际应用变更的同一�
 
 - [x] T008 从本人现势受信分派选择同案已接受服务及已发生联系尝试，明确确认、登记、核对准确回执并刷新；含可辨性、同键未明恢复与原分派复核。缺源/撤权不写且不冒充已接通。 [REQ:V1-C34] [VERIFY:test:tests/fe-017/account-session-host.test.mjs]
 
-- [ ] T011 获得唯一有效全局专业审核分派的工作人员查看专业知识候选版本的只读元信息及当前有效来源数；实际分页、重新核权、错误/空列表、换人清理，无审核写入或资格认定。 [REQ:V1-C34] [VERIFY:test:tests/fe-017/professional-candidates.test.mjs]
+- [x] T011 获得唯一有效全局专业审核分派的工作人员查看专业知识候选版本的只读元信息及当前有效来源数；实际分页、重新核权、错误/空列表、换人清理，无审核写入或资格认定。 [REQ:V1-C34] [VERIFY:test:tests/fe-017/professional-candidates.test.mjs]
