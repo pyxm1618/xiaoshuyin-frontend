@@ -129,9 +129,9 @@ Unknown on final authorization reread hides result and reports unavailable; defi
 **独立复核冻结（仅 T011）**：授权绑定为“本次 session snapshot + 正在读取的请求代 + 本条现行分派 id”。打开、翻页先清旧页并核该绑定，再发受保护 GET；采用响应（含401/403/422/500）及其副作用之前再次确认仍为同一活动请求/会话/分派。新账号已就位时，旧页晚到的 401 不得登出新账号，403 不得撤下新人的入口。当前账号权限与资格是两件事，不显示审批操作。重新核查授权不确定时不展示旧页，不把暂时不可读写成撤权。
 分页严格按后端真实 keyset：返回20条并不意味着有下一页；合法非空 nextAfter 必须是本页末条 versionId，且当前页恰20条，行的版本ID互不重复，后端按该版本UUID排序。nextAfter 为 null 时即使本页正好20条也不显示“下一页”。游标不持久化、不接受手填，用户无须理解内部ID。因真实列表是现时视图而非永恒快照，后续空页允许返回首页，不臆测已删或统计总量。
 
-## T012 · 同源已受理、待独立规划签发（仅四已有路径）
+## T012 · 同源已受理、待独立规划签发（四原有源/测试＋一既有根验证路径）
 
-仅 apps/operations/assigned-data-requests.ts、apps/operations/staff-session.ts、apps/operations/operations.tsx、apps/operations/tests/assigned-data-requests.test.ts；原测试入口 tests/fe-017/assigned-data-requests.test.mjs 只继承、无需修改。四路径都已真实登记原017（operations.tsx 原017/018双拥有关系维持，不新登记）。T012 当前唯一查询原 GET，使用原 GET /staff/me 的现势同身份/同分派检查；现有 T006/T007 的明确 POST（原确认、原当前列表对象、原独立幂等键）按原语义保留。
+仅 apps/operations/assigned-data-requests.ts、apps/operations/staff-session.ts、apps/operations/operations.tsx、apps/operations/tests/assigned-data-requests.test.ts；并在已归属的根测试入口 tests/fe-017/assigned-data-requests.test.mjs 增加实际可执行的同键GET而非POST、现时会话宿主替换清理断言。根验证是 T012 [VERIFY] 的真实交付路径，不能仅沿用原文件而缺少此次验证。五路径都已真实登记原017（operations.tsx 原017/018双拥有关系维持，不新登记）。T012 当前唯一查询原 GET，使用原 GET /staff/me 的现势同身份/同分派检查；现有 T006/T007 的明确 POST（原确认、原当前列表对象、原独立幂等键）按原语义保留。
 1. 仅实际 dispatch 且结果未知的明确核实 POST 创建内存中的不透明只读恢复 handle；它固化本次原请求、原键、会话/原分派。授权读故障发生于尚未 dispatch 时无该 handle。原列表仍有本次当前有效行，可继续明确同原键办理；原行已移出不得再 POST。用户可主动“查询本次核实回执”，严格 GET + 原 Idempotency-Key + Bearer，无 body/query，新键、自动重放与跨登录恢复禁止。
 2. 查询前后重核原 Account/Person + 同确切原 DATA_RIGHTS CASE + GLOBAL 父授权，保持同一活动 handler/session snapshot/页面；失权、401/403、退出/换人/离开、确切结算销毁；迟到响应不显示。有效同案重新分派不得采用旧意图。404 不区分未结算或该回执不可用；仅报“暂未取得本次核实回执，不能确认核实成功。查询不会重新办理”，不推断未提交也不自动写。503/500/异常、无权威确认不显示成功，只有合法严格 200 同 requestId/真实 verifiedAt 与 onlineDueAt（按原物理精度，不能自行推算）可采用；明确尚未确认删除。再次重读待核列表保持旧语义。
 3. 真实私有 BE f026 已独审且普通PG/HTTP，实际 Chrome 5 场：同一原Staff由实际接手后真实重登，真 POST已结但回包丢失→列表移出→GET原回执准确时间和期限，只有一次真实核实；另真实未送达+GET404零写；真撤权、换号旧响应拒、旧正常POST保留。独立A2已PASS。该私有结果不代表前端已发布。BE #504 与 FE001 #186 的正式合后六绿、双生成和派生索引同源已核；本前端正式产品仍须本规划独立签发并合后受理，按当时真实基线正规合成、独立 Audit 2 与正式 CI/合后验收。当真实新父与已审源变化只做受影响审查，不重跑无关老用例。严禁017写共享、改归属、伪造签发、绕过门禁。四源 private candidate 与单独原真实证据留档；正式只经现时父合法准入与独立A1/A2审批，实际 CI 和合后验收。
