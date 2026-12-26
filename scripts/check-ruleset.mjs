@@ -1,31 +1,13 @@
 import assert from 'node:assert/strict';
 import { appendFileSync, readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
-import { bindWorkflowEvent, INTEGRATION_BRANCH, REPOSITORY } from './governance.mjs';
+import { bindWorkflowEvent, INTEGRATION_BRANCH, REPOSITORY, githubGet } from './governance-policy.mjs';
+export { githubGet, githubHeaders } from './governance-policy.mjs';
 
 const mainContract = JSON.parse(readFileSync('.specify/repository-ruleset-contract.json', 'utf8'));
 const integrationContract = JSON.parse(readFileSync('.specify/integration-ruleset-contract.json', 'utf8'));
 assert.equal(mainContract.repository, REPOSITORY);
 assert.equal(integrationContract.repository, REPOSITORY);
-const url = `https://api.github.com/repos/${REPOSITORY}`;
-
-export function githubHeaders(token = process.env.GITHUB_TOKEN) {
-  return {
-    Accept: 'application/vnd.github+json',
-    'User-Agent': 'xiaoshuyin-frontend-governance',
-    ...(token ? {Authorization: `Bearer ${token}`} : {}),
-  };
-}
-
-export async function githubGet(path, { token = process.env.GITHUB_TOKEN, fetchImpl = fetch, timeout = 15000 } = {}) {
-  const response = await fetchImpl(url + path, {
-    headers: githubHeaders(token),
-    signal: AbortSignal.timeout(timeout),
-  });
-  if (!response.ok) throw new Error(`GitHub GET ${path}: HTTP ${response.status}`);
-  return response.json();
-}
-
 export async function verifyRuleset(target = 'main', get = githubGet) {
   assert.ok(target === 'main' || target === INTEGRATION_BRANCH, 'Unknown Ruleset target');
   const integration = target === INTEGRATION_BRANCH;

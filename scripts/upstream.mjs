@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, lstatSync, readdirSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { verifiedFreshnessTarget } from './governance-policy.mjs';
 
 export const SOURCE = 'pyxm1618/xiaoshuyin';
 export const PATHS = {
@@ -382,12 +383,31 @@ async function rawSnapshot(main, sourcePath, get) {
   return Buffer.from(await (await get(`https://raw.githubusercontent.com/${SOURCE}/${main}/${encoded}`)).arrayBuffer());
 }
 
-const undecidable = (kind, main, manifest, changed, reason) => new Error(
-  `STALE ${kind}: upstream main ${main} differs from pinned ${manifest.sourceCommit}: ${changed.join(', ')}; ` +
+// The authority and declarations must be compared with one immutable upstream tree,
+// even if the branch advances between the two comparisons.
+export async function resolveVerifiedUpstream(target, get = githubGet) {
+  if (!['main', 'integration/dot-v1'].includes(target)) throw new Error('Unsupported upstream verification target');
+  const root = 'https://api.github.com/repos/' + SOURCE + '/git/';
+  const ref = await (await get(root + 'ref/heads/' + target)).json();
+  const revision = ref?.object?.sha;
+  const validSha = value => typeof value === 'string' && commitSyntax.test(value) && !/^0{40}$/.test(value);
+  if (ref?.ref !== 'refs/heads/' + target || ref?.object?.type !== 'commit' || !validSha(revision)) {
+    throw new Error('Invalid upstream ' + target + ' reference');
+  }
+  const commit = await (await get(root + 'commits/' + revision)).json();
+  if (commit?.sha !== revision || !validSha(commit?.tree?.sha)) throw new Error('Unbound upstream commit/tree');
+  const tree = await (await get(root + 'trees/' + commit.tree.sha + '?recursive=1')).json();
+  if (tree?.sha !== commit.tree.sha || tree.truncated !== false || !Array.isArray(tree.tree)
+    || new Set(tree.tree.map(entry => entry.path)).size !== tree.tree.length) throw new Error('Upstream tree is incomplete or differs from commit');
+  return {target, revision, tree};
+}
+
+const undecidable = (kind, main, manifest, changed, reason, target = 'main') => new Error(
+  `STALE ${kind}: upstream ${target} ${main} differs from pinned ${manifest.sourceCommit}: ${changed.join(', ')}; ` +
   `cannot reliably determine relevance (${reason}); impact assessment and controlled sync required`);
 
-const stale = (kind, main, manifest, paths) => new Error(
-  `STALE ${kind}: upstream main ${main} differs from pinned ${manifest.sourceCommit}: ${paths.join(', ')}; ` +
+const stale = (kind, main, manifest, paths, target = 'main') => new Error(
+  `STALE ${kind}: upstream ${target} ${main} differs from pinned ${manifest.sourceCommit}: ${paths.join(', ')}; ` +
   'impact assessment and controlled sync required');
 
 // Integrity establishes the pinned source; freshness compares imported files with
@@ -395,7 +415,7 @@ const stale = (kind, main, manifest, paths) => new Error(
 // relevance defaults to the whole surface and narrows only for reviewed tasks
 // with a proven partial operation and type dependency closure.
 export async function verifyFreshness(manifest, kind, {
-  get = githubGet,
+  get = githubGet, snapshot,
   root = process.cwd(),
   dependencies = { authorityUnits: new Set(), operations: new Set() },
 } = {}) {
@@ -413,19 +433,27 @@ export async function verifyFreshness(manifest, kind, {
       paths.some((path) => !PATHS.contract.includes(path))))) {
     throw new Error(`Invalid ${kind} freshness manifest entries`);
   }
+  let main, tree;
+  const target = snapshot?.target ?? 'main';
+  if (snapshot) {
+    ({revision: main, tree} = snapshot);
+  } else {
   const reference = await (await get(`https://api.github.com/repos/${SOURCE}/git/ref/heads/main`)).json();
-  const main = reference.object?.sha;
+  main = reference.object?.sha;
   if (reference.ref !== 'refs/heads/main' || reference.object?.type !== 'commit' || !commitSyntax.test(main)) {
     throw new Error('Invalid upstream main reference');
   }
-  const tree = await (await get(`https://api.github.com/repos/${SOURCE}/git/trees/${main}?recursive=1`)).json();
+  tree = await (await get(`https://api.github.com/repos/${SOURCE}/git/trees/${main}?recursive=1`)).json();
   if (tree.truncated || !Array.isArray(tree.tree)) throw new Error('Upstream main tree is incomplete');
+  }
+  const boundStale = paths => stale(kind, main, manifest, paths, target);
+  const boundUndecidable = (paths, reason) => undecidable(kind, main, manifest, paths, reason, target);
   const entries = new Map(tree.tree.map((entry) => [entry.path, entry]));
   const abnormal = manifest.files.filter(({sourcePath}) => {
     const upstream = entries.get(sourcePath);
     return !upstream || upstream.type !== 'blob' || upstream.mode !== '100644';
   }).map(({sourcePath}) => sourcePath);
-  if (abnormal.length) throw stale(kind, main, manifest, abnormal);
+  if (abnormal.length) throw boundStale(abnormal);
   const changed = manifest.files.filter(({sourcePath, sourceBlob}) =>
     entries.get(sourcePath).sha !== sourceBlob).map(({sourcePath}) => sourcePath);
   if (!changed.length) {
@@ -433,14 +461,14 @@ export async function verifyFreshness(manifest, kind, {
   }
   if (kind === 'authority') {
     const related = dependencies.authorityUnits ?? new Set();
-    if (!related.size) throw undecidable(kind, main, manifest, changed, 'no governed Spec cites an imported Authority');
+    if (!related.size) throw boundUndecidable(changed, 'no governed Spec cites an imported Authority');
     const drifted = changed.filter((path) => related.has(path));
-    if (drifted.length) throw stale(kind, main, manifest, drifted);
+    if (drifted.length) throw boundStale(drifted);
     return { kind, sourceCommit: manifest.sourceCommit, main, status: 'CURRENT_WITH_UNRELATED_DRIFT',
       files: manifest.files.length, unrelated: changed };
   }
   const operations = [...(dependencies.operations ?? [])];
-  if (!operations.length) throw undecidable(kind, main, manifest, changed, 'no Spec declares a contract operation');
+  if (!operations.length) throw boundUndecidable(changed, 'no Spec declares a contract operation');
   const documentPath = 'packages/generated/openapi.json';
   const declarationsPath = 'packages/generated/openapi.d.ts';
   const localContract = (path) => {
@@ -475,9 +503,9 @@ export async function verifyFreshness(manifest, kind, {
     upstream = JSON.parse(upstreamBytes);
     relevant = contractDrift(pinned, upstream, operations);
   } catch (error) {
-    throw undecidable(kind, main, manifest, changed, error.message);
+    throw boundUndecidable(changed, error.message);
   }
-  if (relevant.length) throw stale(kind, main, manifest, relevant);
+  if (relevant.length) throw boundStale(relevant);
   const pinnedOperations = operationKeys(pinned);
   const reviewedOperations = new Set(operations);
   // A list of every pinned operation is a full index, even if marked task-scoped.
@@ -486,7 +514,7 @@ export async function verifyFreshness(manifest, kind, {
   if (!taskScoped && canonical(pinned) !== canonical(upstream)) {
     const upstreamOperations = operationKeys(upstream);
     const added = [...upstreamOperations].filter((operation) => !pinnedOperations.has(operation));
-    throw stale(kind, main, manifest, [`whole OpenAPI contract (${pinnedOperations.size} → ${upstreamOperations.size} operations)`, ...added]);
+    throw boundStale([`whole OpenAPI contract (${pinnedOperations.size} → ${upstreamOperations.size} operations)`, ...added]);
   }
   if (upstreamDeclarations) {
     try {
@@ -495,7 +523,7 @@ export async function verifyFreshness(manifest, kind, {
         throw new Error('the required type surface differs');
       }
     } catch (error) {
-      throw undecidable(kind, main, manifest, changed, `generated declarations changed: ${error.message}`);
+      throw boundUndecidable(changed, `generated declarations changed: ${error.message}`);
     }
   }
   return { kind, sourceCommit: manifest.sourceCommit, main, status: 'CURRENT_WITH_UNRELATED_DRIFT',
@@ -547,8 +575,10 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     if (!PATHS[command] || args.some((arg) => arg !== '--remote')) throw new Error('Expected authority, contract, or preview');
     const manifest = verifySnapshot(process.cwd(), command, { base: process.env.GOVERNANCE_BASE || undefined });
     if (args.includes('--remote')) {
+      const target = await verifiedFreshnessTarget(process.cwd());
+      const snapshot = await resolveVerifiedUpstream(target);
       await verifyRemote(manifest, command);
-      const freshness = await verifyFreshness(manifest, command, { dependencies: declaredDependencies(process.cwd()) });
+      const freshness = await verifyFreshness(manifest, command, { snapshot, dependencies: declaredDependencies(process.cwd()) });
       if (freshness.status === 'CURRENT_WITH_UNRELATED_DRIFT') {
         console.warn(`Freshness notice: unrelated upstream drift in ${freshness.unrelated.join(', ')}`);
       }
