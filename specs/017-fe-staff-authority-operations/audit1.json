@@ -2,42 +2,41 @@
   "feature": "017-fe-staff-authority-operations",
   "role": "Plan AI 2",
   "decision": "PASS",
-  "frontendBase": "adca8a4c04e157b50644f8d21f508e5a5d75ca35",
-  "planningHead": "9cad6f11e74ccb9fde8bd0195721b5fd58c618fe",
-  "planningTree": "b4e91682216241bb497c7fd80d1838e4259206af",
+  "frontendBase": "f288391a6362ccdfa3422740f2844b3b3a3bed93",
+  "planningHead": "6d0306075d0ac2d2dc28e2f968f0d4cb6d20b53d",
+  "planningTree": "8870d42c23ebffb0c833282485555054ba5fe58d",
   "contractSource": "db4c6570f97744f6470b7c321443456fa28fd14e",
   "reviewedBackend": "fcc8f8e5e47a67437080a692db35b3464b492705",
-  "evidence": "T001–T007 admission and review retained at frontendBase. T010: technical admission of the five exact frozen planning artifacts, two path registrations only, no merge, production or release approval. Source decision from ops_t010_read_scope_plan_audit: Independent Audit 1 LIMITED PASS: approved private implementation, not release.",
+  "evidence": "T009 limited planning admission ONLY. Verified actual parent integration #162 (257e7ac9), existing T001–T007/T010 checked and unchanged, T010 protected delivery and its canonical Audit1 preserved in the parent. Scoped to assigned-referrals.ts, its existing app test and executable tests/fe-017/account-session-host.test.mjs verification. No new paths, authorities, HTTP operations, edits to generated contracts, or changes to T008/T010. Original 09d845b8 two-file isolated technical audit at earlier base is supporting evidence only; not a code Audit2 on the future exact implementation. T009 remains unchecked until actual delivery. Equivalence rebind: current accepted integration #164 at f288391a and actual post-push run 51919152033 six checks success. Direct old accepted base -> current accepted base comparison has no delta in FE-017 planning, ownership, apps/operations, tests/fe-017, generated contracts or governance. Original T009 audited planning artifacts all byte-identical at new planning commit; T010 checked and original ownership unchanged.",
   "artifacts": {
     "spec.md": "a0db419b432ad61f527b60ffb7e7533f26f61ab08563ed59ce9d486b2f4b1f45",
-    "plan.md": "94c8955b85623ae8612d72f9bdb1aa7c03ac767dcb00a93a0c92a44f9db3fb7a",
-    "checklist.md": "781618f2f1bf00b98068c2a499883fccfb7a1bc263a57420ec908931daf0e9e0",
-    "tasks.md": "d4bfc5f0143f07ce740dbed1e1e320a80f3d1fd04b6d70b5bf664acc57815dd4",
-    "analyze.md": "74fe87bd490d8f4df04643aefcf44a4c1dc1cf81bd952dc7c78ee9567fdc71cc"
+    "plan.md": "4717871e36d41f5f01204faa36cb0a86cadef953b1af29da2b4d610b8f717617",
+    "checklist.md": "a3fbd81e0056b5791b9155aa7659dee435ead004fbdbd013ea80568f0eca2eca",
+    "tasks.md": "0fbf19b76e1203578b444c239abba212d57d7d50831c1dd564422e79c4d5ee7e",
+    "analyze.md": "44515905f49269033752f45a1c0f6cf20ed7f5af7ab2591237af223cc87d8db2"
   },
   "semanticAssessment": {
     "businessSemantics": "CHANGED",
-    "rationale": "T010 adds a staff-facing read-only scope view to the existing BUSINESS slice, not a new authority, service-opening decision, provider contract, or write operation.",
-    "evidence": "Normal feature only uses staff/me (confirmed active GLOBAL SERVICE_CONTROL) and public credential-free service-entry. Reject stale DOM and out-of-order results. Differentiate unknown and revoked. No public service opening mutation."
+    "rationale": "The inherited FE-017 business-slice marker stays CHANGED. This narrow maintenance protects the existing assigned-staff default read: incompatible nonempty selection/mixed payloads are not displayed as default referral rows. It adds no staff capability, endpoint, broader visibility, write or new user journey.",
+    "evidence": "V1-C34 and FR-01/T004 retain the current approved personal assignment/case boundary. The no-view GET keeps the original referralId/status/version/recordedAt and accepts the legitimate empty list; existing assignment/session checks and error behavior stay. A real executable root-host assertion, plus subject/shape and zero-write tests under old and isolated new pins, remains mandatory in the subsequent implementation PR."
   },
-  "originalAudit1": {
-    "auditor": "ops_t010_read_scope_plan_audit",
-    "decision": "Independent Audit 1 LIMITED PASS: approved private implementation, not release",
-    "originalEvidenceSha256": "fe3d6ca6215a5d514145c52af29bb542b6c79e70e078bad794e4a7551c2a968f",
-    "sourceArchiveSha256": "6f0746680ca3ff181acbd2ee2f2950b580451f180c27fdd4b78d8205916d94e6",
-    "frozenFileSha256": {
+  "reviewer": "ops_t009_legal_admission_a1_1545",
+  "checkedAt": "2026-12-26T08:44:12.601Z",
+  "signoff": "Original independent reviewer ops_t009_legal_admission_a1_1545 renews only exact T009 admission on current accepted integration base; all five planning artifacts byte-identical. Does not sign final implementation Audit2/CI/merge/opening or a contract update.",
+  "equivalenceRenewal": {
+    "priorSignedHead": "bf0d7a2838bf923db52aaa8ac2413aec97862e16",
+    "priorSignedTree": "5eb40c54cbfb1680d13c9a280258d20eabf87647",
+    "priorPlanningHead": "11c003ad00f3cb6b3c13af10bd1d50ca47db4385",
+    "priorPlanningTree": "3a25a0fc573e6758c28bf4c408953830b8956955",
+    "priorFrontendBase": "257e7ac989740597702cb017466d20823ab684c7",
+    "priorArtifactDigests": {
       "spec.md": "a0db419b432ad61f527b60ffb7e7533f26f61ab08563ed59ce9d486b2f4b1f45",
-      "plan.md": "94c8955b85623ae8612d72f9bdb1aa7c03ac767dcb00a93a0c92a44f9db3fb7a",
-      "checklist.md": "781618f2f1bf00b98068c2a499883fccfb7a1bc263a57420ec908931daf0e9e0",
-      "tasks.md": "bf9134d6b76422b1ad75eddad4974141b8a29616a819cfe21b7e501fb1eae136",
-      "analyze.md": "74fe87bd490d8f4df04643aefcf44a4c1dc1cf81bd952dc7c78ee9567fdc71cc"
+      "plan.md": "4717871e36d41f5f01204faa36cb0a86cadef953b1af29da2b4d610b8f717617",
+      "checklist.md": "a3fbd81e0056b5791b9155aa7659dee435ead004fbdbd013ea80568f0eca2eca",
+      "tasks.md": "0fbf19b76e1203578b444c239abba212d57d7d50831c1dd564422e79c4d5ee7e",
+      "analyze.md": "44515905f49269033752f45a1c0f6cf20ed7f5af7ab2591237af223cc87d8db2"
     },
-    "conclusions": [
-      "Normal feature only uses staff/me (confirmed active GLOBAL SERVICE_CONTROL) and public credential-free service-entry. Reject stale DOM and out-of-order results. Differentiate unknown and revoked. No public service opening mutation.",
-      "Real synthetic HTTP/ordinary PG/Chrome must validate positive, renewed login, non-service-control, separate operator withdrawal, and zero feature business writes. Replace write-requiring 035 test driver. Current plan audit ran no product acceptance.",
-      "Preserve existing family flows. Add two exact path ownerships only through separate proper admission, unique host writer, no shared generated edits. No Audit2/CI/merge or production authorization."
-    ]
-  },
-  "checkedAt": "2026-12-26T06:02:06.844Z",
-  "signoff": "Original T010 Plan AI2/Audit1 signer ops_t010_read_scope_plan_audit: canonical-equivalence PASS on the exact planning head/tree above; frozen bytes and scope unchanged. Approval is limited to five planning artifacts and two ownership entries, not product release, actual acceptance, independent Audit2 or merge."
+    "acceptedBasePostPushCI": 51919152033,
+    "decision": "LIMITED PASS — byte-identical artifact rebind; not new code approval or release."
+  }
 }

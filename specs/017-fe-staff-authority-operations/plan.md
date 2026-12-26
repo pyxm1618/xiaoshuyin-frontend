@@ -46,7 +46,7 @@ T004 继承原隔离实现与两份验证入口的计划。正式接入复用运
 [FORBID] apps/miniprogram/
 [FORBID] .specify/
 [FORBID] packages/generated/
-[ADMISSION] {"tasks":["T001","T002","T004","T005","T006","T007","T010"],"paths":["apps/operations/README.md","apps/operations/account-session-host.ts","apps/operations/bun.lock","apps/operations/index.html","apps/operations/main.tsx","apps/operations/operations.tsx","apps/operations/package.json","apps/operations/staff-session.ts","apps/operations/tsconfig.json","apps/operations/vite.config.mjs","tests/fe-017/staff-session.test.mjs","tests/fe-017/account-session-host.test.mjs","apps/operations/tests/account-session-host.test.ts","apps/operations/tests/staff-session.test.ts","apps/operations/assigned-referrals.ts","apps/operations/tests/assigned-referrals.test.ts","apps/operations/assigned-data-requests.ts","apps/operations/tests/assigned-data-requests.test.ts","tests/fe-017/assigned-data-requests.test.mjs","apps/operations/service-scope.tsx","tests/fe-017/service-scope.test.mjs"],"operations":["GET /api/v1/staff/me","GET /api/v1/staff/cases/{id}/referrals","GET /api/v1/staff/cases/{caseId}/data-requests","POST /api/v1/staff/cases/{caseId}/data-requests/{requestId}/claim","POST /api/v1/staff/cases/{caseId}/data-requests/{requestId}/verify-scope","GET /api/v1/service-entry"],"gaps":[]}
+[ADMISSION] {"tasks":["T001","T002","T004","T005","T006","T007","T009","T010"],"paths":["apps/operations/README.md","apps/operations/account-session-host.ts","apps/operations/bun.lock","apps/operations/index.html","apps/operations/main.tsx","apps/operations/operations.tsx","apps/operations/package.json","apps/operations/staff-session.ts","apps/operations/tsconfig.json","apps/operations/vite.config.mjs","tests/fe-017/staff-session.test.mjs","tests/fe-017/account-session-host.test.mjs","apps/operations/tests/account-session-host.test.ts","apps/operations/tests/staff-session.test.ts","apps/operations/assigned-referrals.ts","apps/operations/tests/assigned-referrals.test.ts","apps/operations/assigned-data-requests.ts","apps/operations/tests/assigned-data-requests.test.ts","tests/fe-017/assigned-data-requests.test.mjs","apps/operations/service-scope.tsx","tests/fe-017/service-scope.test.mjs"],"operations":["GET /api/v1/staff/me","GET /api/v1/staff/cases/{id}/referrals","GET /api/v1/staff/cases/{caseId}/data-requests","POST /api/v1/staff/cases/{caseId}/data-requests/{requestId}/claim","POST /api/v1/staff/cases/{caseId}/data-requests/{requestId}/verify-scope","GET /api/v1/service-entry"],"gaps":[]}
 [ADMISSION] {"tasks":["T003"],"paths":["tests/evidence/fe-017/staff-me-browser.json"],"operations":["GET /api/v1/staff/me"],"gaps":[]}
 
 T005 复用同文档 Account 宿主和现有 Staff 列表；精确复核本人分派项与父授予。打开案内列表才读申请，分页使用当次游标。明确选中后再次确认并发空 JSON 和幂等键。200 精确回执才报告接手并重读；未知保留原键并由本人主动重试。409 只提示冲突并重读；撤权和换会话清除回执与入口。现有转介保持。原独审运营应用测试经一条根用例入口复用。
@@ -94,3 +94,9 @@ T006 仅限当次本人接手回执。该轮无已接手重登读取合同。T00
 真浏览器/真实 TCP/真实普通 PostgreSQL 办理验收用法及负例见 analyze；单测的拦网错误、合成特例与真服务执行分列。正式 CI / 准入 / 独审分别核当前准确候选，本轮不触发。
 
 Unknown on final authorization reread hides result and reports unavailable; definitive lost entitlement removes entry. Match session revision, subject, exact original grant and request generation again before publication. Do not poll.
+
+## T009 原默认转介清单的同操作多投影兼容（限量维护）
+
+继续使用 T004 的既有语义、已有原属主及同一数据链：
+本人有效 Staff 分派 → 主动打开获准 Case → 默认无 view GET → 原样呈现系统记录的时间和状态；不读取服务选择、不新增写。允许产品文件仅 apps/operations/assigned-referrals.ts；允许验证文件仅 apps/operations/tests/assigned-referrals.test.ts 与 tests/fe-017/account-session-host.test.mjs。后一文件须新增可执行的宿主断言，不能以变更注释冒作证据。不得改旧已完成任务、共享 Transport、生成件、服务端、权限、分派机制和其他应用行为。
+旧 pin 按正式合同运行；新 pin 仅在独立副本精确导入 fcc8f8e5 的双生成件并以现有生成器重建索引，以旧形正常/空、错形、错案、本人会话采用以及无额外请求验收。候选新 pin 不代表已发布、整仓新 pin 已过或新服务可用。
