@@ -1285,6 +1285,12 @@
     ],
     "tests/parent-data-rights/return-session-expiry.test.mjs": [
       "015-fe-data-rights"
+    ],
+    "apps/operations/professional-candidates.tsx": [
+      "017-fe-staff-authority-operations"
+    ],
+    "tests/fe-017/professional-candidates.test.mjs": [
+      "017-fe-staff-authority-operations"
     ]
   }
 }
