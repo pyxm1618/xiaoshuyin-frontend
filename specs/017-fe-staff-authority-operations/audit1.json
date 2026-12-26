@@ -2,21 +2,21 @@
   "feature": "017-fe-staff-authority-operations",
   "role": "Plan AI 2",
   "decision": "PASS",
-  "reviewer": "ops_t012_official_thin_plan_a1",
-  "checkedAt": "2026-12-26T20:57:31.918Z",
+  "reviewer": "ops_t012_corrected_root_verification_a1",
+  "checkedAt": "2026-12-26T21:04:42.744Z",
   "frontendBase": "53d3ca6363a13c8872975be07e7c6397ecda53e7",
-  "planningHead": "7cc6e943047b857855a4cc3f17114dbfdc69e4ad",
-  "planningTree": "c391109a10e085592037a00659cb273e25849f44",
+  "planningHead": "28c73a6858be2806d077a7e52e0a4492228ac824",
+  "planningTree": "f2da5d800565c9c448fadc051c3e0543d0b99c0a",
   "reviewedBackend": "efa8b919bace1b7b29ad84076d561218b0b19ed8",
   "contractSource": "efa8b919bace1b7b29ad84076d561218b0b19ed8",
   "authoritySource": "d6081325376e1abfb9f5348ca63e5c30a58dbe21",
-  "evidence": "Independent T012 plan-only admission. Checked actual FE #186 post 52006886247, BE #504 CI 51998927406 and Spec Governance 51998927308, both accepted exact pushes; main refs unchanged. Reviewed final 7cc6e943 five-file delta vs sole current parent 53d3ca63, including corrected backend run labels. Existing ownership, ALLOW/FORBID, previous tasks and frozen scope remain unmodified; adds only unchecked T012 and one GET in current group. Four implementation paths already owned by 017 (operations.tsx retains 017/018). Current same-source JSON/types 6ede7d52c26b64721f62ac0ce75022fc76d3b06c and 214d6911ee5aa34a1166913b085dae79cc48ea7f match official backend. Whole decoded prior OpenAPI equals current after removing exactly that GET: 89 paths, 94 prior operations and 207 schemas intact. Seven original backend route/service/migration/domain/generated/test blobs from f026 match official tree. Checked canonical repository validateSpecs for 18 slices incl T012 and five artifact digests. Existing isolated code A2 and five browser/ordinary-PG cases are inherited evidence, not rerun, not a new code A2 or formal delivery. No clinical/deletion/launch or merge authorization.",
+  "evidence": "Independent corrected T012 planning Audit 1. Reviewed the exact three-document append against 327708fc on accepted 53d3, not the subsequent product or hosted CI. The unchanged unchecked T012 requires its existing tests/fe-017/assigned-data-requests.test.mjs; unchanged governance requires that path in both the implementation diff and task evidence. Its existing unique 017 ownership and existing task-group authorization are unchanged. Recomputed all five canonical digests and validateSpecs (18). On independent worktrees, the two added executable tests failed on the accepted pre-feature code specifically for missing recovery and the corrected product root suite passed 44/44 with Node 26.13.0. They exercise the real Staff session store and session interface with synthetic transport: same-key manual GET after a lost POST response, no second command after row removal, exact original receipt, and a changed session suppresses the pending reply and revokes the handle. All four previous business/test source blobs match the original c712 private Audit 2. No authenticated real-world requests, no new capabilities or source paths registered, no changes to prior POST, no cross-login recovery. Original five real HTTP/PG/Chrome cases inherited, not rerun; final product Audit 2, exact hosted CI and merge approval are separate.",
   "artifacts": {
     "spec.md": "4fed52ab90e36e73e556f73d91999f6d1deff3a5d7a9fd696a4f184c54cbb0bc",
-    "plan.md": "9f841c4749624d37f463b4dade793892fa826ae10afa7d99ad00f9d7871ebacc",
-    "checklist.md": "395d842cbc9e8bb1708b685914fac6e77332d701817e23cd45b9b32b0a759eca",
+    "plan.md": "d069c5a6cf33751b822706df01156e1e9fdcba48a9fde367fd901588bd739924",
+    "checklist.md": "d00cbd691f97a823cf517e45838fa8f43df4d04c0fab6ab42170da0abc70ae73",
     "tasks.md": "837b224d1000fa6d5d4858c9a51d290cc273a63e33b29143247279be981199c2",
-    "analyze.md": "7e4c16d5f561ab3b16f568d00d46c13ab97bcc52711dfcc71517a084b62e3899"
+    "analyze.md": "9fcb7e0cf500ef101ff8d7dd0c60fee6a08ad36dc7c144fbdf568e3043c67681"
   },
   "semanticAssessment": {
     "businessSemantics": "CHANGED",
@@ -96,5 +96,20 @@
         "decision": "LIMITED PASS- precise accepted parent and actual five-file content rebound; no future base or code Audit2 signature."
       }
     }
+  },
+  "supersededT012PlanningSignature": {
+    "signedCommit": "327708fc65c4d20a13d2a4d28700a13fe3973963",
+    "path": "specs/017-fe-staff-authority-operations/audit1.json",
+    "sha256": "892e806094b54c05710d26167c862db1bfdf7417fbe822942149dfd8a63d3581",
+    "reviewer": "ops_t012_official_thin_plan_a1",
+    "planningHead": "7cc6e943047b857855a4cc3f17114dbfdc69e4ad",
+    "artifacts": {
+      "spec.md": "4fed52ab90e36e73e556f73d91999f6d1deff3a5d7a9fd696a4f184c54cbb0bc",
+      "plan.md": "9f841c4749624d37f463b4dade793892fa826ae10afa7d99ad00f9d7871ebacc",
+      "checklist.md": "395d842cbc9e8bb1708b685914fac6e77332d701817e23cd45b9b32b0a759eca",
+      "tasks.md": "837b224d1000fa6d5d4858c9a51d290cc273a63e33b29143247279be981199c2",
+      "analyze.md": "7e4c16d5f561ab3b16f568d00d46c13ab97bcc52711dfcc71517a084b62e3899"
+    },
+    "reason": "Originally excluded changes to the existing root VERIFY target. Original signature preserved verbatim in Git and in evidence pack; corrected scope is narrow, not a business-semantics change."
   }
 }
