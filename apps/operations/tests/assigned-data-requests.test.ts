@@ -108,7 +108,7 @@ it('requires a separate action and exact original assignment, then recovers only
   expect(request).toHaveBeenCalledTimes(2);
   request.mockResolvedValueOnce(scope()).mockRejectedValueOnce(new Error('connection lost'))
     .mockResolvedValueOnce(scope()).mockResolvedValueOnce(Response.json(verified));
-  await expect(verify()).resolves.toEqual({ kind: 'unknown' });
+  await expect(verify()).resolves.toEqual({ kind: 'unknown', recovery: { read: expect.any(Function), dispose: expect.any(Function) } });
   await expect(verify('different-key')).resolves.toEqual({ kind: 'forbidden' });
   await expect(verify()).resolves.toEqual({ kind: 'verified', receipt: verified });
   await expect(verify()).resolves.toEqual({ kind: 'forbidden' });
@@ -133,7 +133,7 @@ it.each([{ ...verified, requestId: caseId }, { ...verified, verifiedAt: 'invalid
   { ...verified, onlineDueAt: submittedAt }])('rejects a mismatched or invalid verification receipt', async candidate => {
   const { request, verify } = await claimedRequest();
   request.mockResolvedValueOnce(scope()).mockResolvedValueOnce(Response.json(candidate));
-  await expect(verify()).resolves.toEqual({ kind: 'unknown' });
+  await expect(verify()).resolves.toEqual({ kind: 'unknown', recovery: { read: expect.any(Function), dispose: expect.any(Function) } });
 });
 
 it('rechecks authority and rejects late verification after cancellation', async () => {
@@ -170,7 +170,7 @@ it('uses the explicit own view, original submitted time and separate verificatio
   expect(row).toEqual(item);
   expect(Object.isFrozen(row)).toBe(true);
   request.mockResolvedValueOnce(scope()).mockRejectedValueOnce(new Error('connection lost'));
-  await expect(verify()).resolves.toEqual({ kind: 'unknown' });
+  await expect(verify()).resolves.toEqual({ kind: 'unknown', recovery: { read: expect.any(Function), dispose: expect.any(Function) } });
   await expect(verify('different-key')).resolves.toEqual({ kind: 'forbidden' });
   request.mockResolvedValueOnce(scope()).mockResolvedValueOnce(Response.json(verified));
   await expect(verify()).resolves.toEqual({ kind: 'verified', receipt: verified });
@@ -241,4 +241,88 @@ it.each([409, 404, 401])('invalidates a recovered row on %i without starting a s
   await expect(verify()).resolves.toEqual({ kind: 'forbidden' });
   expect(request.mock.calls.filter(([, init]) => init?.method === 'POST').map(([url]) => url))
     .toEqual([path + '/' + requestId + '/verify-scope']);
+});
+
+async function attemptAndLoseReceipt() {
+  const { session, request, owner, row, verify } = await readOwnPending();
+  request.mockResolvedValueOnce(scope()).mockRejectedValueOnce(new Error('connection lost after dispatch'));
+  const result = await verify();
+  if (result.kind !== 'unknown' || !result.recovery) throw new Error('Missing actual recovery handle');
+  return { session, request, owner, row, verify, recovery: result.recovery };
+}
+
+it('reads the original settled receipt without a second POST after the current list no longer includes the item', async () => {
+  const { session, request, owner, verify, recovery } = await attemptAndLoseReceipt();
+  request.mockResolvedValueOnce(scope()).mockResolvedValueOnce(Response.json({ items: [], nextCursor: null }));
+  await expect(session.readDataRequests(assignment, undefined, owner.signal, mine))
+    .resolves.toEqual({ kind: 'ready', page: { items: [], nextCursor: null } });
+  await expect(verify()).resolves.toEqual({ kind: 'forbidden' });
+  request.mockResolvedValueOnce(scope()).mockResolvedValueOnce(Response.json(verified)).mockResolvedValueOnce(scope());
+  await expect(recovery.read(owner.signal)).resolves.toEqual({ kind: 'verified', receipt: verified });
+  const calls = request.mock.calls.filter(([url]) => url === path + '/' + requestId + '/verify-scope');
+  expect(calls.map(([, options]) => options?.method)).toEqual(['POST', 'GET']);
+  expect(calls[1]![1]?.body).toBeNull();
+  expect(new Headers(calls[1]![1]?.headers).get('Idempotency-Key')).toBe('own-scope-verification');
+  expect(calls[1]![1]?.cache).toBe('no-store');
+  await expect(recovery.read(owner.signal)).resolves.toEqual({ kind: 'forbidden' });
+  expect(request.mock.calls.filter(([url]) => url === path + '/' + requestId + '/verify-scope')).toHaveLength(2);
+});
+
+it('does not create a recovery handle from an authority read that failed before any POST', async () => {
+  const { request, verify } = await readOwnPending();
+  request.mockRejectedValueOnce(new Error('scope unavailable before dispatch'));
+  await expect(verify()).resolves.toEqual({ kind: 'unknown' });
+  expect(request.mock.calls.filter(([, opts]) => opts?.method === 'POST')).toHaveLength(0);
+});
+
+it.each([404, 503])('reports %i receipt lookup without inferring success or writing', async status => {
+  const { recovery, request, owner } = await attemptAndLoseReceipt();
+  request.mockResolvedValueOnce(scope()).mockResolvedValueOnce(error(status, 'DATA_RIGHTS_CASE_UNAVAILABLE'))
+    .mockResolvedValueOnce(scope());
+  await expect(recovery.read(owner.signal)).resolves.toEqual({ kind: status === 404 ? 'unavailable' : 'unknown' });
+  expect(request.mock.calls.filter(([, opts]) => opts?.method === 'POST')).toHaveLength(1);
+  request.mockResolvedValueOnce(scope()).mockResolvedValueOnce(Response.json(verified)).mockResolvedValueOnce(scope());
+  await expect(recovery.read(owner.signal)).resolves.toEqual({ kind: 'verified', receipt: verified });
+});
+
+it('disposes a recovery handle when original assignment is lost before or after GET', async () => {
+  const before = await attemptAndLoseReceipt();
+  before.request.mockResolvedValueOnce(scope([grant]));
+  await expect(before.recovery.read(before.owner.signal)).resolves.toEqual({ kind: 'forbidden' });
+  expect(before.request.mock.calls.filter(([url]) => url === path + '/' + requestId + '/verify-scope')).toHaveLength(1);
+  const after = await attemptAndLoseReceipt();
+  after.request.mockResolvedValueOnce(scope()).mockResolvedValueOnce(Response.json(verified)).mockResolvedValueOnce(scope([grant]));
+  await expect(after.recovery.read(after.owner.signal)).resolves.toEqual({ kind: 'forbidden' });
+  const count = after.request.mock.calls.length;
+  await expect(after.recovery.read(after.owner.signal)).resolves.toEqual({ kind: 'forbidden' });
+  expect(after.request.mock.calls).toHaveLength(count);
+});
+
+it('rejects a late GET after the original account session is retired', async () => {
+  const { session, request, recovery, owner } = await attemptAndLoseReceipt();
+  let finish!: (response: Response) => void;
+  request.mockResolvedValueOnce(scope()).mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+  const pendingRead = recovery.read(owner.signal);
+  await vi.waitFor(() => expect(request.mock.calls.filter(([url]) => url === path + '/' + requestId + '/verify-scope')).toHaveLength(2));
+  session.retireReferralContact?.();
+  finish(Response.json(verified));
+  await expect(pendingRead).resolves.toEqual({ kind: 'unknown' });
+  await expect(recovery.read(owner.signal)).resolves.toEqual({ kind: 'forbidden' });
+});
+
+it('explicit disposal invalidates an unused recovery without additional calls', async () => {
+  const { recovery, request, owner } = await attemptAndLoseReceipt();
+  const count = request.mock.calls.length;
+  recovery.dispose();
+  await expect(recovery.read(owner.signal)).resolves.toEqual({ kind: 'forbidden' });
+  expect(request.mock.calls).toHaveLength(count);
+});
+
+it('does not keep a recovery handle after an explicit denial from the receipt endpoint', async () => {
+  const { recovery, request, owner } = await attemptAndLoseReceipt();
+  request.mockResolvedValueOnce(scope()).mockResolvedValueOnce(error(403, 'FORBIDDEN')).mockResolvedValueOnce(scope());
+  await expect(recovery.read(owner.signal)).resolves.toEqual({ kind: 'forbidden' });
+  const count = request.mock.calls.length;
+  await expect(recovery.read(owner.signal)).resolves.toEqual({ kind: 'forbidden' });
+  expect(request.mock.calls).toHaveLength(count);
 });
