@@ -1,3 +1,4 @@
+import { createReturnHistoryReads } from './return-history';
 import type { components } from '../../../../packages/generated/openapi';
 import type { Transport, TransportSignal } from '../../transport/index';
 
@@ -6,6 +7,8 @@ export type ReceiptProgress = components['schemas']['DataRequestProgressWithClai
 type ReceiptDetail = components['schemas']['DataRequestDetailsWithClaim'] | ReceiptProgress;
 type ReadFailure = { kind: 'expired' | 'unavailable' };
 export type ReceiptReads = {
+  returnHistory?: ReturnType<typeof createReturnHistoryReads>;
+  onReturnSessionExpired?: () => void;
   readPage(cursor: string | undefined, signal: TransportSignal): Promise<
     { kind: 'page'; items: ReceiptItem[]; nextCursor: string | null } | ReadFailure>;
   readDetail(id: string, signal: TransportSignal): Promise<{ kind: 'detail'; receipt: ReceiptDetail } | ReadFailure>;
@@ -16,9 +19,11 @@ function readFailure(result: { kind: string; status?: number }): ReadFailure {
   return { kind: result.kind === 'http' && (result.status === 401 || result.status === 403) ? 'expired' : 'unavailable' };
 }
 
-export function createOwnReceiptReads(transport: Transport, subject: ReceiptSubject): ReceiptReads {
+export function createOwnReceiptReads(transport: Transport, subject: ReceiptSubject, onReturnSessionExpired?: () => void): ReceiptReads {
   const bearerToken = subject.bearerToken;
   return {
+    returnHistory:createReturnHistoryReads(transport,subject),
+    ...(onReturnSessionExpired ? { onReturnSessionExpired } : {}),
     async readPage(cursor, signal) {
       const result = await transport.request('/api/v1/me', 'get', {
         bearerToken, signal, query: { view: 'DATA_REQUEST_RECEIPTS', ...(cursor === undefined ? {} : { cursor }) },

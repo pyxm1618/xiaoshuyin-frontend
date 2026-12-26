@@ -43,6 +43,7 @@ import { createJourney } from './journey';
 import type { AuthorisedReadContext, CaseLocator, CurrentProblem, PresentedUnderstanding } from './journey';
 
 interface OwnSectionComponent {
+  bindSessionExpiry?(onReturnSessionExpired: () => void): void;
   configure(transport: Transport, context: AuthorisedReadContext): void;
   clear(): void;
 }
@@ -527,7 +528,7 @@ Page({
     this.setData({ childEntryVisible: false, wechatEntry: 'idle', mayLogOut: false, sessionNotice: notice });
   },
 
-  expireClosureSession(context: CaseClosureContext, entry: FamilyEntryHandoff | undefined): void {
+  expireClosureSession(context: EntryContext, entry: FamilyEntryHandoff | undefined): void {
     if (this.connectedContext !== context || this.runtimeEntry !== entry) return;
     const host = currentFamilyEntryHost();
     if (entry !== host?.readFamilyEntry()) return;
@@ -714,7 +715,9 @@ Page({
             void history?.readHistory(closedRecord);
           }
           this.connectedComponent<OwnSectionComponent>('#guardian-consent')?.configure(transport, context);
-          this.connectedComponent<OwnSectionComponent>('#parent-data-rights')?.configure(transport, context);
+          const rights = this.connectedComponent<OwnSectionComponent>('#parent-data-rights');
+          rights?.configure(transport, context);
+          rights?.bindSessionExpiry?.(() => this.expireClosureSession(context, runtimeEntry));
           if (!context.readOnly) {
             this.connectedComponent<OwnSectionComponent>('#child-profile')?.configure(transport, context);
           }
@@ -1058,7 +1061,11 @@ Page({
     const transport = this.connectedTransport;
     if (!this.data.entry.canReadOwnReceipts || !transport || !context || context.familyId !== undefined
       || context.readOnly || !context.dataReceiptEntry) return;
-    this.connectedComponent<OwnReceiptsComponent>('#own-request-receipts')?.configure(createOwnReceiptReads(transport, context));
+    const runtimeEntry = this.runtimeEntry;
+    if (runtimeEntry !== currentFamilyEntryHost()?.readFamilyEntry()) return;
+    this.connectedComponent<OwnReceiptsComponent>('#own-request-receipts')?.configure(
+      createOwnReceiptReads(transport, context, () => this.expireClosureSession(context, runtimeEntry)),
+    );
   },
 
   openDataRightsUnit(event: WechatMiniprogram.CustomEvent<{ unit: 'consent' | 'history' }>): void {

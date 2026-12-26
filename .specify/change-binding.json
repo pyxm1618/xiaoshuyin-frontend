@@ -1,9 +1,15 @@
 {
   "repository": "pyxm1618/xiaoshuyin-frontend",
-  "feature": "001-fe-wechat-runtime-transport",
-  "kind": "transport-maintenance",
-  "rationale": "既有已发布本人回访导出原文件GET的窄原字节传输维护：仅明确originalAttachment且持现有bearer的该path保留原UTF-8 JSON字节、原媒体/原范围/错误/生命周期；其他普通请求保持text，旧T110及其它路由不改。不创建或重新签发，不变更合同、治理、任务完成状态或主要页面。",
+  "feature": "015-fe-data-rights",
+  "kind": "implementation",
   "files": {
-    "apps/miniprogram/transport/index.ts": "1d1ff888cfc3853a9fedbd1be4460683bab2d48172134c79381e7c0870857c87"
+    "apps/miniprogram/pages/family-entry/index.ts": "09002d829944e62e6d35082c1525ef97a832189a4d99a17f8fe3b41876b82209",
+    "apps/miniprogram/pages/parent-data-rights/index.ts": "e8d2300619298e314502b4c3fbfef2116c9585be696a1e969def9e648b33dd08",
+    "apps/miniprogram/pages/parent-data-rights/receipt-reader.ts": "8d486e6ea009a0c02179dd5c7f6321be3c1649e1b7f69b289678a469c0aba4f0",
+    "apps/miniprogram/pages/parent-data-rights/receipts.ts": "3c91c8564bbd02a684611264c75e39b9e36d5a4e9f2a35e3265edd33c0c5b73f",
+    "apps/miniprogram/pages/parent-data-rights/receipts.wxml": "505b8a98a29fb1fe3b9d4d11f72604395f0eb0299a7de95bfbb7aadeb545b472",
+    "apps/miniprogram/pages/parent-data-rights/return-history.ts": "093e3abfaa69eb577fc155b1371d683a07503a44d7675a975578f4ce700e2a65",
+    "tests/parent-data-rights/cold-return-history.test.mjs": "7ad08cd05994e79124f4ffbe9172578dbf53714f335f2d5155871ca4d108bd94",
+    "tests/parent-data-rights/return-session-expiry.test.mjs": "c38fdfc58320ae6dce85270d90f965a965210916222da706b6d2bc4e8d86770c"
   }
 }
