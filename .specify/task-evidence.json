@@ -1,14 +1,16 @@
 {
   "repository": "pyxm1618/xiaoshuyin-frontend",
-  "feature": "013-fe-digital-use-independent-review",
-  "base": "d30aad9237bb0f62cdc04177a766c275ff7615ab",
-  "binding": "b143d1e719f9eee13a62b66770ecbaabc700403c9ecd3f6c579cbc3ec5d26e8d",
+  "feature": "017-fe-staff-authority-operations",
+  "base": "dcae0694ba616c1e3f847dc8a04dc8a1f8a19cbb",
+  "binding": "59c55c5d64b5df065bc11c5541b37ed801008e24eee610b3c62a8f79a787448d",
   "tasks": {
-    "T112": {
-      "taskDigest": "9e9736c8f3210c3d064906d019c6fac0bcd7b944f85ca48cd71afc7d9b836333",
+    "T010": {
+      "taskDigest": "dfbd60fc79d2194178b177b1c5d9c5cbd064a6909fbc949f58cc24f276e35897",
       "files": [
-        "apps/miniprogram/pages/family-review/reader.ts",
-        "tests/family-review/history.test.mjs"
+        "apps/operations/service-scope.tsx",
+        "tests/fe-017/service-scope.test.mjs",
+        "apps/operations/staff-session.ts",
+        "apps/operations/operations.tsx"
       ]
     }
   }

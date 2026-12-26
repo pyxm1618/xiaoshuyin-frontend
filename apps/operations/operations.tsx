@@ -5,7 +5,8 @@ import { createRoot } from 'react-dom/client';
 import { createRequestOwner } from '../miniprogram/transport/lifecycle';
 import { dataRightsAssignments, myPendingScope, type ScopeReceipt, type ClaimReceipt, type PendingDataRequests } from './assigned-data-requests';
 import { referralCaseIds, type AssignedReferralsResult } from './assigned-referrals';
-import { readCurrentAssignments, readCurrentReferrals } from './staff-session';
+import { ServiceScope } from './service-scope';
+import { isServiceScopeGrant, readCurrentAssignments, readCurrentReferrals } from './staff-session';
 import type { SessionSnapshot, StaffAssignment, StaffAssignmentsResult, StaffSessionStore } from './staff-session';
 
 const assignmentHeading = '我的当前分派';
@@ -39,7 +40,8 @@ function OperationsNavigation() {
   </nav>;
 }
 
-function AssignmentList({ assignments, openReferrals, openDataRequests }: {
+function AssignmentList({ assignments, openReferrals, openDataRequests, openServiceScope }: {
+  openServiceScope(assignment: StaffAssignment): void;
   assignments: StaffAssignment[];
   openReferrals(caseId: string): void;
   openDataRequests(assignment: StaffAssignment): void;
@@ -69,6 +71,8 @@ function AssignmentList({ assignments, openReferrals, openDataRequests }: {
         {assignment.caseId && assignment.capability === 'EXCEPTION_SUPPORT' && assignment.scope === 'CASE'
           && cases.has(assignment.caseId) && <button type="button"
             onClick={() => openReferrals(assignment.caseId!)}>查看此案待处理转介</button>}
+        {isServiceScopeGrant(assignment) && <button type="button"
+          onClick={() => openServiceScope(assignment)}>查看家庭入口的开放说明</button>}
         {dataRights.has(assignment.id) && <button type="button"
           onClick={() => openDataRequests(assignment)}>查看此案待核对的资料申请</button>}
       </li>)}
@@ -334,18 +338,21 @@ function SessionAssignments({ snapshot, source }: {
 
   const [caseId, setCaseId] = useState<string | null>(null);
   const [dataRightsAssignment, setDataRightsAssignment] = useState<StaffAssignment | null>(null);
-  const [accessLost, setAccessLost] = useState<'referrals' | 'data-requests' | null>(null);
+  const [serviceGrant, setServiceGrant] = useState<StaffAssignment | null>(null);
+  const [accessLost, setAccessLost] = useState<'referrals' | 'data-requests' | 'service-scope' | null>(null);
 
   useEffect(() => readCurrentAssignments(source, snapshot, setResult), [attempt, snapshot, source]);
 
   function refresh() {
+    setServiceGrant(null);
     setCaseId(null);
     setDataRightsAssignment(null);
     setResult(null);
     setAttempt(current => current + 1);
   }
 
-  function loseAccess(kind: 'unauthenticated' | 'forbidden', view: 'referrals' | 'data-requests') {
+  function loseAccess(kind: 'unauthenticated' | 'forbidden', view: 'referrals' | 'data-requests' | 'service-scope') {
+    setServiceGrant(null);
     setCaseId(null);
     setDataRightsAssignment(null);
     if (kind === 'unauthenticated') setResult({ kind });
@@ -355,10 +362,27 @@ function SessionAssignments({ snapshot, source }: {
     }
   }
 
+  // A returned-to-tab assignment list must not keep offering a withdrawn service scope.
+  // Other case pages retain their existing refresh and cancellation behavior.
+  const serviceEntryVisible = result?.kind === 'ready' && result.assignments.some(isServiceScopeGrant);
+  useEffect(() => {
+    if (caseId || dataRightsAssignment || serviceGrant || !serviceEntryVisible) return;
+    const refreshList = () => { setResult(null); setAttempt(n => n + 1); };
+    const onVisibility = () => { if (document.visibilityState !== 'hidden') refreshList(); };
+    window.addEventListener('focus', refreshList);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.removeEventListener('focus', refreshList);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, [caseId, dataRightsAssignment, serviceGrant, serviceEntryVisible]);
+
   return <>
     {accessLost && <p role="alert">{accessLost === 'referrals' ? '此案的转介当前无法查看。'
-      : '此案的资料申请当前无法查看。'}正在更新你的分派。</p>}
-    {dataRightsAssignment ? <CaseDataRequests key={dataRightsAssignment.id} assignment={dataRightsAssignment}
+      : accessLost === 'service-scope' ? '当前分派不能查看家庭入口的开放说明。' : '此案的资料申请当前无法查看。'}正在更新你的分派。</p>}
+    {serviceGrant ? <ServiceScope assignment={serviceGrant} source={source} snapshot={snapshot}
+      returnToAssignments={refresh} loseAccess={kind => loseAccess(kind, 'service-scope')} />
+      : dataRightsAssignment ? <CaseDataRequests key={dataRightsAssignment.id} assignment={dataRightsAssignment}
       snapshot={snapshot} source={source} returnToAssignments={() => {
         refresh();
         document.getElementById('assignments-heading')?.focus();
@@ -371,7 +395,10 @@ function SessionAssignments({ snapshot, source }: {
       {result?.kind === 'error' && <p role="alert">暂时无法读取当前分派。请重试。</p>}
       {result?.kind === 'ready' && (result.assignments.length === 0
         ? <p role="status">你当前没有有效分派。</p>
-        : <AssignmentList assignments={result.assignments} openReferrals={id => {
+        : <AssignmentList assignments={result.assignments} openServiceScope={assignment => {
+          setAccessLost(null);
+          setServiceGrant(assignment);
+        }} openReferrals={id => {
           setAccessLost(null);
           setCaseId(id);
         }} openDataRequests={assignment => {
