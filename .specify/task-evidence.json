@@ -1,15 +1,16 @@
 {
   "repository": "pyxm1618/xiaoshuyin-frontend",
-  "feature": "014-fe-case-continuity-history",
-  "base": "1e6c05bb18b631f40ac8b66aa35217a486733d96",
-  "binding": "fe2d8307a2cc378ef51b8d24069e2d967dea552b7ac2fce58676045651b371c2",
+  "feature": "017-fe-staff-authority-operations",
+  "base": "6955484c7c55af5fcf7f20fc6b15e0155f2585f7",
+  "binding": "75bf94d543665397ab6218d86bf74a30fb9ca48c8ee2ade0b01bd8dca462feb4",
   "tasks": {
-    "T112": {
-      "taskDigest": "f59cbad4d36f2430b9ff3cbcfad8aa463015620495327e0697c9cb3a9fb018af",
+    "T011": {
+      "taskDigest": "457b52db1384db5cb767691889780cc8b00ad554cb4d2e18da60fb43c9f24e04",
       "files": [
-        "apps/miniprogram/pages/case-history/index.ts",
-        "apps/miniprogram/pages/case-history/index.wxml",
-        "tests/case-history/history.test.mjs"
+        "apps/operations/operations.tsx",
+        "apps/operations/professional-candidates.tsx",
+        "apps/operations/staff-session.ts",
+        "tests/fe-017/professional-candidates.test.mjs"
       ]
     }
   }

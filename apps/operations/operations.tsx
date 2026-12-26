@@ -6,6 +6,7 @@ import { createRequestOwner } from '../miniprogram/transport/lifecycle';
 import { dataRightsAssignments, myPendingScope, type ScopeReceipt, type ClaimReceipt, type PendingDataRequests } from './assigned-data-requests';
 import { referralCaseIds, isOriginalReferralGrant, type ContactChoice, type ContactWork, type AssignedReferralsResult } from './assigned-referrals';
 import { ServiceScope } from './service-scope';
+import { mountProfessionalCandidates, professionalGrant } from './professional-candidates';
 import { isServiceScopeGrant, readCurrentAssignments, readCurrentReferrals } from './staff-session';
 import type { SessionSnapshot, StaffAssignment, StaffAssignmentsResult, StaffSessionStore } from './staff-session';
 
@@ -40,12 +41,14 @@ function OperationsNavigation() {
   </nav>;
 }
 
-function AssignmentList({ assignments, openReferrals, openDataRequests, openServiceScope }: {
+function AssignmentList({ assignments, openReferrals, openDataRequests, openServiceScope, openProfessionalCandidates }: {
+  openProfessionalCandidates(grantId: string): void;
   openServiceScope(assignment: StaffAssignment): void;
   assignments: StaffAssignment[];
   openReferrals(assignment: StaffAssignment): void;
   openDataRequests(assignment: StaffAssignment): void;
 }) {
+  const professional = professionalGrant(assignments);
   const cases = referralCaseIds(assignments);
   const dataRights = new Set(dataRightsAssignments(assignments).map(assignment => assignment.id));
   return <ul className="assignments">
@@ -71,6 +74,10 @@ function AssignmentList({ assignments, openReferrals, openDataRequests, openServ
         {assignment.caseId && assignment.capability === 'EXCEPTION_SUPPORT' && assignment.scope === 'CASE'
           && cases.has(assignment.caseId) && <button type="button"
             onClick={() => openReferrals(assignment)}>查看此案待处理转介</button>}
+        {professional.kind === 'ready' && professional.id === assignment.id && <button type="button"
+          onClick={() => openProfessionalCandidates(professional.id)}>查看专业知识候选版本</button>}
+        {professional.kind === 'error' && assignment.capability === 'PROFESSIONAL_REVIEW' && assignment.scope === 'GLOBAL'
+          && <p role="alert">暂时无法核实专业审核分派。</p>}
         {isServiceScopeGrant(assignment) && <button type="button"
           onClick={() => openServiceScope(assignment)}>查看家庭入口的开放说明</button>}
         {dataRights.has(assignment.id) && <button type="button"
@@ -438,6 +445,38 @@ function CaseDataRequests({ assignment, snapshot, source, returnToAssignments, l
   </section>;
 }
 
+// Only the current React operations route owns this DOM subtree. The retained
+// read-only component has no direct credential/transport or account authority.
+function ProfessionalCandidatesView({ grantId, snapshot, source, returnToAssignments, loseAccess }: {
+  grantId: string;
+  snapshot: SessionSnapshot;
+  source: StaffSessionStore;
+  returnToAssignments(): void;
+  loseAccess(kind: 'unauthenticated' | 'forbidden'): void;
+}) {
+  const host = useRef<HTMLDivElement>(null);
+  const actions = useRef({returnToAssignments, loseAccess});
+  useLayoutEffect(() => { actions.current = {returnToAssignments, loseAccess}; }, [returnToAssignments, loseAccess]);
+  useLayoutEffect(() => {
+    const session = snapshot.session;
+    if (!host.current || !session || source.getSnapshot() !== snapshot) return;
+    return mountProfessionalCandidates(host.current, {
+      current: () => source.getSnapshot() === snapshot,
+      check: signal => session.readAssignments(signal),
+      fetchPage: (after, signal) => session.readProfessionalCandidatePage(after, signal),
+    }, grantId, {
+      subscribeSessionChange: listener => source.subscribe(listener),
+      leave: () => actions.current.returnToAssignments(),
+      lost: kind => {
+        if (source.getSnapshot() !== snapshot) return;
+        if (kind === 'unauthenticated') source.replace(null);
+        else actions.current.loseAccess(kind);
+      },
+    });
+  }, [grantId, snapshot, source]);
+  return <div ref={host} />;
+}
+
 function SessionAssignments({ snapshot, source }: {
   snapshot: SessionSnapshot;
   source: StaffSessionStore;
@@ -447,12 +486,14 @@ function SessionAssignments({ snapshot, source }: {
 
   const [referralAssignment, setReferralAssignment] = useState<StaffAssignment | null>(null);
   const [dataRightsAssignment, setDataRightsAssignment] = useState<StaffAssignment | null>(null);
+  const [professionalGrantId, setProfessionalGrantId] = useState<string | null>(null);
   const [serviceGrant, setServiceGrant] = useState<StaffAssignment | null>(null);
-  const [accessLost, setAccessLost] = useState<'referrals' | 'data-requests' | 'service-scope' | null>(null);
+  const [accessLost, setAccessLost] = useState<'referrals' | 'data-requests' | 'service-scope' | 'professional-candidates' | null>(null);
 
   useEffect(() => readCurrentAssignments(source, snapshot, setResult), [attempt, snapshot, source]);
 
   function refresh() {
+    setProfessionalGrantId(null);
     setServiceGrant(null);
     setReferralAssignment(null);
     setDataRightsAssignment(null);
@@ -460,7 +501,8 @@ function SessionAssignments({ snapshot, source }: {
     setAttempt(current => current + 1);
   }
 
-  function loseAccess(kind: 'unauthenticated' | 'forbidden', view: 'referrals' | 'data-requests' | 'service-scope') {
+  function loseAccess(kind: 'unauthenticated' | 'forbidden', view: 'referrals' | 'data-requests' | 'service-scope' | 'professional-candidates') {
+    setProfessionalGrantId(null);
     setServiceGrant(null);
     setReferralAssignment(null);
     setDataRightsAssignment(null);
@@ -474,8 +516,9 @@ function SessionAssignments({ snapshot, source }: {
   // A returned-to-tab assignment list must not keep offering a withdrawn service scope.
   // Other case pages retain their existing refresh and cancellation behavior.
   const serviceEntryVisible = result?.kind === 'ready' && result.assignments.some(isServiceScopeGrant);
+  const professionalEntryVisible = result?.kind === 'ready' && professionalGrant(result.assignments).kind !== 'forbidden';
   useEffect(() => {
-    if (referralAssignment || dataRightsAssignment || serviceGrant || !serviceEntryVisible) return;
+    if (referralAssignment || dataRightsAssignment || serviceGrant || professionalGrantId || (!serviceEntryVisible && !professionalEntryVisible)) return;
     const refreshList = () => { setResult(null); setAttempt(n => n + 1); };
     const onVisibility = () => { if (document.visibilityState !== 'hidden') refreshList(); };
     window.addEventListener('focus', refreshList);
@@ -484,12 +527,15 @@ function SessionAssignments({ snapshot, source }: {
       window.removeEventListener('focus', refreshList);
       document.removeEventListener('visibilitychange', onVisibility);
     };
-  }, [referralAssignment, dataRightsAssignment, serviceGrant, serviceEntryVisible]);
+  }, [referralAssignment, dataRightsAssignment, serviceGrant, serviceEntryVisible, professionalGrantId, professionalEntryVisible]);
 
   return <>
     {accessLost && <p role="alert">{accessLost === 'referrals' ? '此案的转介当前无法查看。'
+      : accessLost === 'professional-candidates' ? '当前分派不能查看专业知识候选版本。'
       : accessLost === 'service-scope' ? '当前分派不能查看家庭入口的开放说明。' : '此案的资料申请当前无法查看。'}正在更新你的分派。</p>}
-    {serviceGrant ? <ServiceScope assignment={serviceGrant} source={source} snapshot={snapshot}
+    {professionalGrantId ? <ProfessionalCandidatesView grantId={professionalGrantId} snapshot={snapshot} source={source}
+      returnToAssignments={refresh} loseAccess={kind => loseAccess(kind, 'professional-candidates')} />
+      : serviceGrant ? <ServiceScope assignment={serviceGrant} source={source} snapshot={snapshot}
       returnToAssignments={refresh} loseAccess={kind => loseAccess(kind, 'service-scope')} />
       : dataRightsAssignment ? <CaseDataRequests key={dataRightsAssignment.id} assignment={dataRightsAssignment}
       snapshot={snapshot} source={source} returnToAssignments={() => {
@@ -504,7 +550,10 @@ function SessionAssignments({ snapshot, source }: {
       {result?.kind === 'error' && <p role="alert">暂时无法读取当前分派。请重试。</p>}
       {result?.kind === 'ready' && (result.assignments.length === 0
         ? <p role="status">你当前没有有效分派。</p>
-        : <AssignmentList assignments={result.assignments} openServiceScope={assignment => {
+        : <AssignmentList assignments={result.assignments} openProfessionalCandidates={grantId => {
+          setAccessLost(null);
+          setProfessionalGrantId(grantId);
+        }} openServiceScope={assignment => {
           setAccessLost(null);
           setServiceGrant(assignment);
         }} openReferrals={assignment => {

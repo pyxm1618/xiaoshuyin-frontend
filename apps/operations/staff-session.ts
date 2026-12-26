@@ -15,6 +15,8 @@ import {
   verifyScopePath, myPendingScope, type ScopeResult, type VerificationTarget, type ClaimResult, type PendingDataRequests,
 } from './assigned-data-requests';
 
+import type { CandidatePort } from './professional-candidates';
+
 const staffMePath = '/api/v1/staff/me';
 type StaffMeResponse = Extract<TransportResult<typeof staffMePath, 'get'>, { kind: 'data' }>['data'];
 export type StaffAssignment = StaffMeResponse['assignments'][number];
@@ -57,6 +59,7 @@ const readContractContactSelection:ContactSelectionReader=async(transport,bearer
 export interface StaffSession {
   openReferralContact?(assignment:StaffAssignment):ContactWork|null;
   retireReferralContact?():void;
+  readProfessionalCandidatePage: CandidatePort['fetchPage'];
   readServiceScope(assignment: StaffAssignment, signal: TransportSignal): Promise<ServiceScopeResult>;
   readAssignments(signal: TransportSignal): Promise<StaffAssignmentsResult>;
   readAssignedReferrals(caseId: string, signal: TransportSignal): Promise<AssignedReferralsResult>;
@@ -223,6 +226,19 @@ export function createBrowserStaffSession({
         return { kind: 'error' };
       }
       return { kind: 'ready', assignments };
+    },
+
+    async readProfessionalCandidatePage(after, signal) {
+      if (signal.cancelled) return { status: 0 };
+      let status: number | undefined;
+      const result = await browserTransport(code => { status = code; }).request(
+        '/api/v1/staff/professional-knowledge/candidates', 'get',
+        { bearerToken, signal, ...(after === null ? {} : { query: { after } }) },
+      );
+      if (signal.cancelled) return { status: 0 };
+      if (result.kind === 'data' && status === 200) return { status, body: result.data };
+      if (status === 401 || status === 403 || status === 422 || status === 500) return { status };
+      return { status: 0 };
     },
 
     async readServiceScope(assignment, signal) {

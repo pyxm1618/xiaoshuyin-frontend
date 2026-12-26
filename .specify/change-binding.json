@@ -1,10 +1,11 @@
 {
   "repository": "pyxm1618/xiaoshuyin-frontend",
-  "feature": "014-fe-case-continuity-history",
+  "feature": "017-fe-staff-authority-operations",
   "kind": "implementation",
   "files": {
-    "apps/miniprogram/pages/case-history/index.ts": "9cd08663dc691c82975c885a4dfa53f6f38ef2968bd325e38d72e6883a940864",
-    "apps/miniprogram/pages/case-history/index.wxml": "be18c34a21d8cc092c8634a2ac03cbb9d2497cf6a303faaca4b8ec741f7cbb16",
-    "tests/case-history/history.test.mjs": "36e1a37ff1aab1e630b2fb0c833fdab49fc660d9dba12a71da0b6188f8d88ec8"
+    "apps/operations/operations.tsx": "47ae39dcce355aa506ab69505096623069262ea19ffcbbd37eea986b94400e0b",
+    "apps/operations/professional-candidates.tsx": "dabe06d2c9bad4476bcaaeaa2510cd874094ba71d61611e3921e3386ca4644f8",
+    "apps/operations/staff-session.ts": "a8f0574632574defebd3ae1d02f0c0a4aacf9e716894f62e4061e048c6f15c74",
+    "tests/fe-017/professional-candidates.test.mjs": "defdd205aab5204824981e0087080aad04ba47df1b5178152a00c265506adaa7"
   }
 }
