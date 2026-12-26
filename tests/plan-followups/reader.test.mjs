@@ -339,3 +339,110 @@ it('retries a failed initial case-only return read via the wired button and sepa
   expect(calls.every(([method]) => method === 'GET')).toBe(true);
   component.clear();
 });
+
+const confirmedPath = followupsPath + '?view=CURRENT_CONFIRMED_RETURN';
+const resumedPath = followupsPath + '?view=CURRENT_RESUMED_RETURN';
+const oldUnavailable = { view: 'CURRENT_CONFIRMED_RETURN', state: 'UNAVAILABLE' };
+const noResumed = { view: 'CURRENT_RESUMED_RETURN', state: 'UNAVAILABLE' };
+const resumed = { view: 'CURRENT_RESUMED_RETURN', state: 'SCHEDULED', dueAt: '2027-01-15T19:30:00.123456Z',
+  timezone: 'Asia/Kathmandu', trackingMode: 'USER_INITIATED_RETURN' };
+const noStore = { 'cache-control': 'no-store' };
+const executionCase = { ...overview, status: 'OPEN', phase: 'EXECUTION' };
+async function resumedPanel(replies = {}, customTransport) {
+  vi.resetModules();
+  let def, hostDefinition;
+  vi.stubGlobal('Component', d => { def = d; });
+  vi.stubGlobal('Page', d => { hostDefinition = d; });
+  try {
+    await import('../../apps/miniprogram/pages/family-entry/index');
+    await import('../../apps/miniprogram/pages/plan-followups/index');
+  } finally { vi.unstubAllGlobals(); }
+  const { transport, calls } = server({
+    '/api/v1/cases': [200, { items: [executionCase] }], [confirmedPath]: [200, oldUnavailable],
+    [resumedPath]: [200, resumed, noStore], ...replies,
+  });
+  const activeTransport = customTransport ? customTransport(transport) : transport;
+  const expire = vi.fn(); const panel = { ...def.methods, triggerEvent: vi.fn(), data: structuredClone(def.data),
+    setData(change) { Object.assign(this.data, change); if ('view' in change) def.observers.view.call(this, change.view); } };
+  panel.configure(activeTransport, testReadContext, locator, undefined, expire);
+  return { panel, calls, expire, transport: activeTransport, hostDefinition };
+}
+
+it('the actual resumed panel uses the original microsecond instant and zone without taking review, export or reminder privileges', async () => {
+  let reply = [200, resumed, noStore];
+  const { panel, calls } = await resumedPanel({ [resumedPath]: () => reply });
+  await panel.openFollowups();
+  expect(panel.data.view).toMatchObject({ kind: 'resumed-return', status: 'SCHEDULED', dueAt: resumed.dueAt,
+    timezone: resumed.timezone, time: expect.stringMatching(/2027.*01.*16.*01:15/), trackingMode: 'USER_INITIATED_RETURN' });
+  expect(panel.data.visitStamp.clock).toBe('01:15');
+  const tmpl = readFileSync(new URL('../../apps/miniprogram/pages/plan-followups/index.wxml', import.meta.url), 'utf8');
+  expect(tmpl).toContain("view.kind === 'current-return' || view.kind === 'resumed-return'");
+  expect(tmpl).toContain('恢复计划时约定的回访');
+  expect(tmpl).toContain('{{view.timezone}}');
+  expect(tmpl).toMatch(/自行返回/);
+  expect(panel.data).toMatchObject({ mayReturnToReview: false, mayExport: false });
+  await panel.chooseExport(); panel.openScheduledReview(); expect(panel.triggerEvent).not.toHaveBeenCalled();
+  expect(calls.filter(([,p])=>p===followupsPath).map(r=>r[2])).toEqual(['?view=CURRENT_CONFIRMED_RETURN','?view=CURRENT_RESUMED_RETURN']);
+  expect(calls.every(([method])=>method==='GET')).toBe(true);
+  reply = [200, noResumed, noStore];
+  await panel.openFollowups();
+  expect(panel.data).toMatchObject({ view: {kind:'current-unavailable'}, visitStamp:null, mayExport:false, mayReturnToReview:false });
+  expect(panel.data.view).toEqual({kind:'current-unavailable'});
+});
+
+it.each([
+  [[200, { ...projected, state:'CANCELLED' }], 'current-return'], [[200, projected], 'current-return'],
+  [[401, {code:'UNAUTHENTICATED',message:'Expired'}], 'denied'], [[404,{code:'NOT_FOUND',message:'Unavailable'}],'denied'],
+  [[500,{code:'INTERNAL_ERROR',message:'Failed'}],'failed'], [[200, noResumed], 'failed'],
+])('never probes the resumed selector after a recognized CONTINUE or an untrusted first read %#', async (reply, kind) => {
+  const { panel, calls } = await resumedPanel({ [confirmedPath]:reply,
+    [followupsPath+'?view=CURRENT_CONFIRMED_RETURN_REVIEW_ENTRY']:[200,{view:'CURRENT_CONFIRMED_RETURN_REVIEW_ENTRY',state:'UNAVAILABLE'},{etag:'"case-v'+locator.version+'"'}] });
+  await panel.openFollowups(); expect(panel.data.view.kind).toBe(kind);
+  expect(calls.some(r=>r[2]==='?view=CURRENT_RESUMED_RETURN')).toBe(false);
+});
+
+it.each([
+  [[200, resumed, {}], 'failed', 0], [[200, projected, noStore], 'failed', 0],
+  [[401,{code:'UNAUTHENTICATED',message:'Expired'}],'denied',1], [[404,{code:'NOT_FOUND',message:'Unavailable'}],'denied',0],
+  [[409,{code:'CONFLICT',message:'Changed'}],'conflict',0], [[403,{code:'FORBIDDEN',message:'Denied'}],'failed',0],
+  [[503,{code:'UNAVAILABLE',message:'Failed'}],'failed',0],
+])('keeps inaccessible or broken resumed reads separate from absence and only expires the true current 401 %#', async (reply, kind, expired) => {
+  const { panel, expire } = await resumedPanel({ [resumedPath]:reply }); await panel.openFollowups();
+  expect(panel.data.view).toEqual({kind}); expect(panel.data.visitStamp).toBeNull();
+  expect(expire).toHaveBeenCalledTimes(expired); expect(panel.data.mayExport).toBe(false);
+});
+
+it.each(['switch','new version','hold','closed'])('does not publish a delayed date when the authorized primary context changes: %s',async event=>{
+  let reads=0;const another=event==='switch'?{...executionCase,id:planId}:event==='new version'?{...executionCase,version:locator.version+1}
+    :{...executionCase,status:event==='hold'?'SAFETY_HOLD':'CLOSED'};
+  const {panel}=await resumedPanel({'/api/v1/cases':()=>[200,{items:[++reads===1?executionCase:another]}]});
+  await panel.openFollowups(); expect(panel.data.view).toEqual({kind:'changed'});expect(panel.data.visitStamp).toBeNull();
+});
+
+it('an old late 401 cannot clear the replacement binding; restricted reading never broadens to RESUME',async()=>{
+  let release,started;const deferred=new Promise(r=>{release=r;});const seen=new Promise(r=>{started=r;});
+  const {panel,calls,expire,transport}=await resumedPanel({},raw=>({ request(path,method,opts){
+    if(opts?.query?.view==='CURRENT_RESUMED_RETURN'){started();return deferred;}return raw.request(path,method,opts);
+  }}));
+  const pending=panel.openFollowups();await seen;
+  panel.configure(transport,{...testReadContext,readOnly:true,bearerToken:'new-isolated-session'},locator,undefined,expire);
+  release({kind:'http',status:401,error:{code:'UNAUTHENTICATED',message:'Expired'}});await pending;
+  expect(panel.data.view).toEqual({kind:'ready'});expect(expire).not.toHaveBeenCalled();
+  await panel.openFollowups();expect(panel.data.view).toEqual({kind:'current-unavailable'});
+  expect(calls.some(r=>r[2]==='?view=CURRENT_RESUMED_RETURN')).toBe(false);
+});
+
+it('the ordinary native host wires a current resumed 401 to retirement of that exact app-owned session',async({onTestFinished})=>{
+  const {panel,transport,hostDefinition}=await resumedPanel({[resumedPath]:[401,{code:'UNAUTHENTICATED',message:'Expired'}]});
+  const {createFamilyEntryHost}=await import('../../apps/miniprogram/family-entry-host');
+  const handoff=createFamilyEntryHost();vi.stubGlobal('getApp',()=>handoff);onTestFinished(()=>vi.unstubAllGlobals());
+  const session={kind:'session',source:'ordinary',context:testReadContext,expiresAt:Date.now()+60000,apiOrigin:'https://fixture.invalid'};handoff.provideFamilyEntry(session);
+  let settled;const open=panel.openFollowups;panel.openFollowups=function(){settled=open.call(this);return settled;};
+  const host={...hostDefinition,runtimeEntry:session,connectedContext:testReadContext,connectedTransport:transport,
+    data:{...structuredClone(hostDefinition.data),entry:{kind:'mine'}},
+    connectedComponent:id=>id==='#my-followups'?panel:undefined,scrollToStart(){},
+    connectJourney(){this.connectedContext=undefined;panel.clear();},setData(change,after){Object.assign(this.data,change);after?.call(this);}};
+  await host.openMyFollowups();expect(settled).toBeDefined();await settled;
+  expect(handoff.readFamilyEntry()).toBeUndefined();expect(host.runtimeEntry).toBeUndefined();expect(host.connectedContext).toBeUndefined();
+  expect(host.data.sessionNotice).toMatch(/失效/);expect(panel.data.view.kind).toBe('hidden');
+});

@@ -8,6 +8,8 @@ type Followup = components['schemas']['CaregiverExecutionFollowupView'];
 type RecordView = Pick<Followup, 'id' | 'status' | 'reviewAt' | 'cancelledAt'> & { due?: true };
 export type FollowupView = { kind: 'records'; items: RecordView[] }
   | { kind: 'current-return'; status: 'SCHEDULED' | 'CANCELLED'; due: boolean; time: string; timezone: string; utcFallback: boolean; reviewCheckFailed?: true }
+  | { kind: 'resumed-return'; status: 'SCHEDULED'; due: boolean; dueAt: string; trackingMode: 'USER_INITIATED_RETURN';
+      time: string; timezone: string; utcFallback: boolean }
   | { kind: 'empty' | 'denied' | 'failed' | 'changed' | 'conflict' | 'current-unavailable' };
 
 export type ConfirmedReturnReviewTarget = { planVersionId: string; caseEtag: string; dueAt: string; timezone: string };
@@ -106,6 +108,12 @@ export async function readCurrentConfirmedReturn(
     if (review.kind === 'available' && review.target.dueAt === dueAt && review.target.timezone === timezone) offerReview(review.target);
     else reviewCheckFailed = review.kind !== 'unavailable';
   }
+  return { kind: 'current-return', status: state, timezone, ...returnClock(dueAt, timezone),
+    ...(reviewCheckFailed ? { reviewCheckFailed: true as const } : {}),
+    due: state === 'SCHEDULED' && Date.parse(dueAt) <= Date.now() };
+}
+
+function returnClock(dueAt: string, timezone: string): { time: string; utcFallback: boolean } {
   const instant = new Date(dueAt);
   let time = dueAt.slice(0, 16).replace('T', ' ');
   let utcFallback = true;
@@ -120,9 +128,38 @@ export async function readCurrentConfirmedReturn(
       if (!(error instanceof RangeError)) throw error;
     }
   }
-  return { kind: 'current-return', status: state, timezone, time, utcFallback,
-    ...(reviewCheckFailed ? { reviewCheckFailed: true as const } : {}),
-    due: state === 'SCHEDULED' && instant.getTime() <= Date.now() };
+  return { time, utcFallback };
+}
+
+// A restored appointment is not a confirmed review or an export entitlement.
+export async function readCurrentReturn(
+  transport: Transport, context: AuthorisedReadContext, locator: CaseLocator, signal: TransportSignal,
+  offerReview: (target: ConfirmedReturnReviewTarget) => void, expireSession: () => void,
+): Promise<FollowupView> {
+  const confirmed = await readCurrentConfirmedReturn(transport, context, locator, signal, offerReview);
+  if (signal.cancelled) return { kind: 'denied' };
+  if (confirmed.kind !== 'current-unavailable' || context.readOnly) return confirmed;
+
+  const resumed = await transport.request('/api/v1/cases/{id}/followups', 'get', {
+    bearerToken: context.bearerToken, signal, pathParams: { id: locator.caseId }, query: { view: 'CURRENT_RESUMED_RETURN' },
+  });
+  if (signal.cancelled) return { kind: 'denied' };
+  if (resumed.kind !== 'data') {
+    if (resumed.kind === 'http' && resumed.status === 401) expireSession();
+    return failedRead(resumed);
+  }
+  const arrangement = resumed.data;
+  if (arrangement.view !== 'CURRENT_RESUMED_RETURN') return { kind: 'failed' };
+  const current = await createJourney(transport).readAuthorisedCurrent(context, signal);
+  if (signal.cancelled || current.kind === 'session-unavailable' || current.kind === 'no-current') return { kind: 'denied' };
+  if (current.kind !== 'current') return { kind: 'failed' };
+  if (current.caseId !== locator.caseId || current.version !== locator.version
+    || current.status === 'SAFETY_HOLD' || current.status === 'CLOSED') return { kind: 'changed' };
+  if (arrangement.state === 'UNAVAILABLE') return { kind: 'current-unavailable' };
+  if (current.status !== 'OPEN' || current.phase !== 'EXECUTION') return { kind: 'changed' };
+  return { kind: 'resumed-return', status: arrangement.state, dueAt: arrangement.dueAt, timezone: arrangement.timezone,
+    trackingMode: arrangement.trackingMode, ...returnClock(arrangement.dueAt, arrangement.timezone),
+    due: Date.parse(arrangement.dueAt) <= Date.now() };
 }
 
 export async function readConfirmedReturnReviewTarget(

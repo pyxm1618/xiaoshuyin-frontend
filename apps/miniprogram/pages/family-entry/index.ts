@@ -150,7 +150,7 @@ interface GuardianConsentComponent extends OwnSectionComponent {
 }
 
 interface FollowupsComponent {
-  configure(transport: Transport, context: PlanningContext, locator: CaseLocator, slot?: ReturnType<typeof bindCaregiverPlanReceipt>): void;
+  configure(transport: Transport, context: PlanningContext, locator: CaseLocator, slot?: ReturnType<typeof bindCaregiverPlanReceipt>, onExpired?: () => void): void;
   openFollowups(): Promise<void>;
   clear(): void;
 }
@@ -957,6 +957,7 @@ Page({
     const context = this.connectedContext;
     const transport = this.connectedTransport;
     if (this.data.entry.kind !== 'mine' || !context?.familyId || !transport || this.followupOwner?.active) return;
+    const runtimeEntry = this.runtimeEntry;
     const owner = createRequestOwner();
     this.followupOwner = owner;
     this.setData({ myFollowups: 'loading', minePanel: 'followups' }, this.scrollToStart);
@@ -975,7 +976,7 @@ Page({
       if (!owner.active || context !== this.connectedContext) return;
       this.followupOwner = undefined;
       const followups = this.connectedComponent<FollowupsComponent>('#my-followups');
-      followups?.configure(transport, context, locator, exact ? slot : undefined);
+      followups?.configure(transport, context, locator, exact ? slot : undefined, () => this.expireClosureSession(context, runtimeEntry));
       void followups?.openFollowups();
     });
   },

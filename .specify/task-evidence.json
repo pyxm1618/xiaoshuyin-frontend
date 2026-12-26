@@ -1,16 +1,17 @@
 {
   "repository": "pyxm1618/xiaoshuyin-frontend",
-  "feature": "017-fe-staff-authority-operations",
-  "base": "6955484c7c55af5fcf7f20fc6b15e0155f2585f7",
-  "binding": "75bf94d543665397ab6218d86bf74a30fb9ca48c8ee2ade0b01bd8dca462feb4",
+  "feature": "014-fe-case-continuity-history",
+  "base": "756c5bb7d4a28a0454ed52fc91354a1275cba56b",
+  "binding": "ecbd6285424e1c2873649deff03f41a54ba688d07c22202e2d1ebbcfd422965d",
   "tasks": {
-    "T011": {
-      "taskDigest": "457b52db1384db5cb767691889780cc8b00ad554cb4d2e18da60fb43c9f24e04",
+    "T113": {
+      "taskDigest": "2c6a572c0bda7150b7a032256e7712f459b51d70e4c6c8c86199989b957691ee",
       "files": [
-        "apps/operations/operations.tsx",
-        "apps/operations/professional-candidates.tsx",
-        "apps/operations/staff-session.ts",
-        "tests/fe-017/professional-candidates.test.mjs"
+        "apps/miniprogram/pages/family-entry/index.ts",
+        "apps/miniprogram/pages/plan-followups/index.ts",
+        "apps/miniprogram/pages/plan-followups/index.wxml",
+        "apps/miniprogram/pages/plan-followups/reader.ts",
+        "tests/plan-followups/reader.test.mjs"
       ]
     }
   }
