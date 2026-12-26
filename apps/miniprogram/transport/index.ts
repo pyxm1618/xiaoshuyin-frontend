@@ -258,7 +258,14 @@ type ProtectionResult<M extends 'get' | 'post', Shape> =
     data: Extract<Extract<TransportResult<typeof reviewsPath, M>, { kind: 'data' }>['data'], Shape>;
   };
 
+const returnFilePath = '/api/v1/data-requests/{id}/download';
+type ReturnFileOptions = RequestOptions<typeof returnFilePath, 'get'> & { originalAttachment: true; bearerToken: string };
+type ReturnFileBase = TransportResult<typeof returnFilePath, 'get'>;
+type ReturnFileResult = Exclude<ReturnFileBase, {kind:'data'}>
+  | (Extract<ReturnFileBase, {kind:'data'}> & { originalBytes: ArrayBuffer });
+
 export interface Transport {
+  request(path: typeof returnFilePath, method: 'get', options: ReturnFileOptions): Promise<ReturnFileResult>;
   request(path: typeof reviewsPath, method: 'get', options: ProtectionReadOptions):
     Promise<ProtectionResult<'get', { view: 'REVIEW_PROTECTION_OBSERVATIONS' }>>;
   request<A extends ProtectionAction>(path: typeof reviewsPath, method: 'post', options: ProtectionWriteOptions<A>):
@@ -310,7 +317,7 @@ export interface PlatformResponse {
 export interface PlatformRequestOptions {
   url: string;
   method: string;
-  responseType: 'text';
+  responseType: 'text' | 'arraybuffer';
   header: Record<string, string>;
   data?: string;
   timeout?: number;
@@ -332,6 +339,7 @@ export interface TransportConfig {
 }
 
 interface RuntimeOptions {
+  originalAttachment?: boolean;
   exportVersion?: boolean;
   query?: Record<string, unknown>;
   header?: Record<string, string>;
@@ -349,7 +357,7 @@ const wechatPlatform: Platform = {
     const init: WechatMiniprogram.RequestOption = {
       url: options.url,
       method: options.method as NonNullable<WechatMiniprogram.RequestOption['method']>,
-      responseType: 'text',
+      responseType: options.responseType,
       dataType: 'text',
       header: options.header,
       success: options.success,
@@ -414,13 +422,39 @@ function buildInit(
   return init;
 }
 
-type DispatchResult = ReturnType<typeof decodeResponse> | { kind: 'timeout' } | { kind: 'cancelled' } | { kind: 'network' };
+type DispatchResult = ReturnType<typeof decodeResponse> | (Extract<ReturnType<typeof decodeResponse>,{kind:'data'}> & {originalBytes:ArrayBuffer}) | { kind: 'timeout' } | { kind: 'cancelled' } | { kind: 'network' };
 
 function classifyFailure(errMsg: string): DispatchResult {
   const reason = errMsg.replace(/^request:fail\s*/i, '').trim().toLowerCase();
   if (/^timeout(?:$|[\s:])/.test(reason)) return { kind: 'timeout' };
   if (/^abort(?:$|[\s:])/.test(reason)) return { kind: 'cancelled' };
   return { kind: 'network' };
+}
+
+// ConfirmedReturn is a flat record with exactly three JSON-string members. Count
+// its original member pairs too: JSON.parse alone would drop duplicate names.
+const jsonStringToken = String.raw`"(?:[^"\\\u0000-\u001f]|\\(?:["\\/bfnrt]|u[\da-fA-F]{4}))*"`;
+const jsonMember = jsonStringToken + String.raw`\s*:\s*` + jsonStringToken;
+const exactThreeMembers = new RegExp(String.raw`^\s*\{\s*` + jsonMember
+  + '(?:' + String.raw`\s*,\s*` + jsonMember + '){2}' + String.raw`\s*\}\s*$`);
+// Miniprogram runtimes do not universally expose TextDecoder. decodeURIComponent
+// strictly rejects illegal, truncated and overlong UTF-8 without replacement.
+function decodeReturnFile(status: number, data: unknown, header: Record<string, unknown> | undefined,
+  url: string): DispatchResult {
+  if (!(data instanceof ArrayBuffer) || data.byteLength > 131072) return {kind:'invalid'};
+  try {
+    const text = decodeURIComponent(Array.from(new Uint8Array(data),
+      x => '%' + x.toString(16).padStart(2, '0')).join(''));
+    if (status === 200) {
+      if (!exactThreeMembers.test(text)) return {kind:'invalid'};
+      const media = Object.entries(header ?? {}).filter(([name]) => name.toLowerCase() === 'content-type');
+      if (media.length !== 1 || typeof media[0]?.[1] !== 'string'
+        || !/^application\/json(?:\s*;\s*charset\s*=\s*(?:utf-8|"utf-8"))?$/i.test(media[0][1].trim())) return {kind:'invalid'};
+    }
+    const result = decodeResponse(returnFilePath,'get',status,text,header,url);
+    return result.kind === 'data' && status === 200
+      ? { ...result, originalBytes: data.slice(0) } : result;
+  } catch { return {kind:'invalid'}; }
 }
 
 function dispatch(
@@ -462,7 +496,7 @@ function dispatch(
       task = platform.request({
         ...init,
         success: ({ statusCode, data, header }) => {
-          settle(() => decodeResponse(path, method, statusCode, data, header, init.url, init.data, exportVersion, init.header['If-Match']));
+          settle(() => init.responseType === 'arraybuffer' ? decodeReturnFile(statusCode,data,header,init.url) : decodeResponse(path, method, statusCode, data, header, init.url, init.data, exportVersion, init.header['If-Match']));
         },
         fail: ({ errMsg }) => {
           settle(() => classifyFailure(errMsg));
@@ -481,6 +515,7 @@ export function createTransport(config: TransportConfig): Transport {
   const baseUrl = config.baseUrl.replace(/\/+$/, '');
   const platform = config.platform ?? wechatPlatform;
 
+  function request(path: typeof returnFilePath, method: 'get', options: ReturnFileOptions): Promise<ReturnFileResult>;
   function request<T extends SubmitType>(path: typeof dataRequestsPath, method: 'post',
     options: SubmitOptions & { body: { type: T } }): Promise<ReceiptResult<T>>;
   function request(path: typeof ownDataRequestPath, method: 'get', options: OwnClaimOptions): Promise<OwnDetailResult<OwnClaimDetail>>;
@@ -534,6 +569,12 @@ export function createTransport(config: TransportConfig): Transport {
       const resolvedPath = resolvePath(path, runtime?.pathParams);
       if (resolvedPath === undefined) return { kind: 'invalid' };
       init = buildInit(baseUrl, resolvedPath, method, timeoutMs, runtime);
+      if (runtime?.originalAttachment !== undefined) {
+        if (runtime.originalAttachment !== true || path !== returnFilePath || method !== 'get'
+          || !runtime.bearerToken?.trim() || runtime.query !== undefined || runtime.body !== undefined
+          || runtime.header !== undefined || !/^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(String(runtime.pathParams?.id))) return {kind:'invalid'};
+        init.responseType = 'arraybuffer';
+      }
       if (method === 'get' && selectedRead(path, init.url) === false) return { kind:'invalid' };
       if (path === reviewsPath && !validProtectionRequest(method, runtime?.query, init.data, init.header)) {
         return { kind: 'invalid' };
