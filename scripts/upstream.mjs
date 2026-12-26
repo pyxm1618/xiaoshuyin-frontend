@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, lstatSync, readdirSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { verifiedFreshnessTarget } from './governance-policy.mjs';
 
 export const SOURCE = 'pyxm1618/xiaoshuyin';
 export const PATHS = {
@@ -574,7 +575,6 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     if (!PATHS[command] || args.some((arg) => arg !== '--remote')) throw new Error('Expected authority, contract, or preview');
     const manifest = verifySnapshot(process.cwd(), command, { base: process.env.GOVERNANCE_BASE || undefined });
     if (args.includes('--remote')) {
-      const {verifiedFreshnessTarget} = await import('./governance.mjs');
       const target = await verifiedFreshnessTarget(process.cwd());
       const snapshot = await resolveVerifiedUpstream(target);
       await verifyRemote(manifest, command);

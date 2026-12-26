@@ -3699,3 +3699,75 @@ test('new receipt fixture migration accepts only both exact pins and both ordere
   assert.throws(()=>receiptFixtureBaseline(old+old,path,a,b,blobs),/Unexpected/);
   assert.throws(()=>receiptFixtureBaseline('replacement',path,a,b,blobs),/Unexpected/);
 });
+
+test('direct remote CLIs share acyclic verified event policy for PR, push and main; reject bad event and parent before source fetch', (t) => {
+  const f = fixture(t);
+  f.write('specs/README.md', 'governance candidate');
+  for (const name of ['repository-ruleset-contract.json','integration-ruleset-contract.json']) {
+    f.write('.specify/'+name,readFileSync('.specify/'+name,'utf8'));
+  }
+  const head = f.commit();
+  const tree = f.git('rev-parse', 'HEAD^{tree}');
+  const merge = 'a'.repeat(40);
+  const repo = {full_name: REPOSITORY};
+  const goodMerge = {sha:merge,tree:{sha:tree},parents:[{sha:f.base},{sha:head}]};
+  const preloader = join(f.root,'fake-github.mjs');
+  const eventPath = join(f.root,'workflow-event.json');
+  const outputPath = join(f.root,'event-output.txt');
+  // Deterministic local subprocess regression only. No remote status is forged: after a
+  // valid event, a deliberate fetch error must be surfaced by each remote verifier.
+  writeFileSync(preloader, [
+    "globalThis.fetch = async url => {",
+    "  const record = JSON.parse(process.env.FIXTURE_MERGE);",
+    "  if (String(url) === 'https://api.github.com/repos/pyxm1618/xiaoshuyin-frontend/git/commits/' + record.sha) {",
+    "    return new Response(JSON.stringify(record), {status:200});",
+    "  }",
+    "  throw new Error('FIXTURE_REACHED_PINNED_SOURCE_FETCH');",
+    "};",
+  ].join('\n'));
+  const repoRoot = process.cwd();
+  const shellEnv = Object.fromEntries(Object.entries(process.env).filter(([k]) =>
+    !k.startsWith('GITHUB_') && k !== 'GOVERNANCE_BASE' && k !== 'NODE_OPTIONS'));
+  const cases = [
+    {target:INTEGRATION_BRANCH, pr:true}, {target:INTEGRATION_BRANCH, pr:false},
+    {target:'main',pr:true}, {target:'main',pr:false},
+  ];
+  const invoke = (script,args,event,env,returnedMerge=goodMerge) => {
+    writeFileSync(eventPath, JSON.stringify(event));
+    return spawnSync(process.execPath,['--import',preloader,join(repoRoot,'scripts',script),...args], {
+      cwd:f.root, encoding:'utf8',timeout:15000,env:{...shellEnv,...env, GITHUB_ACTIONS:'true',
+        GITHUB_EVENT_PATH:eventPath,GITHUB_OUTPUT:outputPath,FIXTURE_MERGE:JSON.stringify(returnedMerge)},
+    });
+  };
+  const output = result => result.stdout+result.stderr;
+  for (const {target,pr} of cases) {
+    const event = pr ? {repository:repo,number:7,pull_request:{number:7,
+      base:{repo,ref:target,sha:f.base},head:{repo,ref:'candidate',sha:head}}}
+      : {repository:repo,ref:'refs/heads/'+target,before:f.base,after:head,created:false,deleted:false,forced:false};
+    const boundBase = target==='main' && !pr ? '' : f.base;
+    const env = {GITHUB_REPOSITORY:REPOSITORY,GITHUB_EVENT_NAME:pr?'pull_request':'push',
+      GITHUB_BASE_REF:pr?target:'',GITHUB_HEAD_REF:pr?'candidate':'',
+      GITHUB_SHA:pr?merge:head,GITHUB_REF:pr?'refs/pull/7/merge':'refs/heads/'+target,
+      GOVERNANCE_BASE:boundBase};
+    for(const [script,args] of [['governance.mjs',['--remote']],['upstream.mjs',['authority','--remote']]]) {
+      const valid=invoke(script,args,event,env);
+      assert.equal(valid.status,1,output(valid));
+      assert.match(output(valid),/FIXTURE_REACHED_PINNED_SOURCE_FETCH/);
+      assert.doesNotMatch(output(valid),/unsettled top-level await/);
+      if(target===INTEGRATION_BRANCH && pr) {
+        const wrong=invoke(script,args,event,env,{...goodMerge,parents:[{sha:head},{sha:f.base}]});
+        assert.equal(wrong.status,1,output(wrong));
+        assert.match(output(wrong),/Event merge SHA, parents or tree/);
+        assert.doesNotMatch(output(wrong),/FIXTURE_REACHED_PINNED_SOURCE_FETCH/);
+      }
+      const denied=invoke(script,args,{...event,repository:{full_name:'other/repository'}},env);
+      assert.equal(denied.status,1,output(denied));
+      assert.match(output(denied),/Wrong workflow repository/);
+      assert.doesNotMatch(output(denied),/FIXTURE_REACHED_PINNED_SOURCE_FETCH/);
+    }
+    writeFileSync(outputPath,'');
+    const bound=invoke('check-ruleset.mjs',['--event-base'],event,env);
+    assert.equal(bound.status,0,output(bound));
+    assert.equal(readFileSync(outputPath,'utf8'),'target='+target+'\nbase='+boundBase+'\n');
+  }
+});
