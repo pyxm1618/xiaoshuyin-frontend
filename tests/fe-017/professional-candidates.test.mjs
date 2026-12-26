@@ -30,3 +30,29 @@ it.each([200,401,403,422,500])('late %i cannot affect the replacement session',a
 it('next only from last adopted page, no guessing, and one request at a time',async()=>{const f=setup({status:200,body:page(20,true)},Array(4).fill({kind:'ready',assignments:[grant]}));await f.read.next();expect(f.fetchPage).not.toHaveBeenCalled();await f.read.first();await Promise.all([f.read.next(),f.read.next()]);expect(f.fetchPage.mock.calls.map(c=>c[0])).toEqual([null,id(20)]);expect(f.events.at(-1).kind).toBe('error');});
 it.each(['hide','close'])('leaving the active view (%s) cancels even a late 403',async action=>{let finish;const f=setup(()=>new Promise(r=>{finish=r}));const wait=f.read.first();await vi.waitFor(()=>expect(f.fetchPage).toHaveBeenCalledOnce());f.read[action]();finish({status:403});await wait;expect(f.events.some(x=>x.kind==='forbidden')).toBe(false);});
 it('does not treat a CASE-scoped professional flag as global authority',()=>expect(professionalGrant([{...grant,scope:'CASE',caseId:id(4),familyId:id(5),parentGrantId:id(6)}])).toEqual({kind:'forbidden'}));
+
+// The formal same-origin host now consumes the accepted generated operation,
+// never a test-only fetch port or independently invented transport.
+import {createBrowserStaffSession} from '../../apps/operations/staff-session';
+import {createRequestOwner} from '../../apps/miniprogram/transport/lifecycle';
+describe('real generated candidate transport in the operations session',()=>{
+ const principal={accountId:id(51),personId:id(52)};
+ const path='/api/v1/staff/professional-knowledge/candidates';
+ function session(status,body) {
+   const request=vi.fn(async()=>Response.json(body,{status}));
+   return {request,client:createBrowserStaffSession({...principal,bearerToken:'isolated-synthetic',request})};
+ }
+ it.each([null,id(30)])('uses only the optional genuine after cursor, session auth and safe GET: %s',async after=>{
+   const response={reviewEligibility:'NOT_ASSESSED',items:[item(31)],nextAfter:null},f=session(200,response);
+   expect(await f.client.readProfessionalCandidatePage(after,createRequestOwner().signal)).toEqual({status:200,body:response});
+   const [url,opts]=f.request.mock.calls[0];
+   expect(url).toBe(path+(after?'?after='+after:''));
+   expect(opts).toMatchObject({method:'GET',cache:'no-store',credentials:'omit',redirect:'error',body:null});expect(new Headers(opts.headers).get('Authorization')).toBe('Bearer isolated-synthetic');
+ });
+ it.each([401,403,422,500])('reports only status, no error body disclosure: %i',async status=>{
+   const f=session(status,{error:'private-test-not-disclosed'});expect(await f.client.readProfessionalCandidatePage(null,createRequestOwner().signal)).toEqual({status});
+ });
+ it('invalid 200 cannot be treated as empty readiness',async()=>{
+   const f=session(200,{items:[],reviewEligibility:'APPROVED',nextAfter:null});expect(await f.client.readProfessionalCandidatePage(null,createRequestOwner().signal)).toEqual({status:0});
+ });
+});
