@@ -13,6 +13,6 @@ T001/T002 按实际技术证据核验。T003 以有实际应用变更的同一�
 
 - [x] T007 工作人员从本人原分派重登找回待核申请，明确核实后重读。核两视图分页隔离、原同页接手、失权清理和原键恢复。 [REQ:V1-C34] [VERIFY:test:tests/fe-017/assigned-data-requests.test.mjs]
 
-- [ ] T009 保全本人原分派无选择参数的转介只读清单。默认空/非空可读，选择或混形、错案或失权均不当作本人默认清单，保持原时间状态、同主体和零写。 [REQ:V1-C34] [VERIFY:test:tests/fe-017/account-session-host.test.mjs]
+- [x] T009 保全本人原分派无选择参数的转介只读清单。默认空/非空可读，选择或混形、错案或失权均不当作本人默认清单，保持原时间状态、同主体和零写。 [REQ:V1-C34] [VERIFY:test:tests/fe-017/account-session-host.test.mjs]
 
 - [x] T010 工作人员从本人当前全局服务管理分派核对家庭入口的实际版本、范围、AI 告知和两项未决状态。重登、换人及真实撤权不遗留旧视图；读取失败不得变为未开放或已批准，原操作不变。 [REQ:V1-C34] [VERIFY:test:tests/fe-017/service-scope.test.mjs]

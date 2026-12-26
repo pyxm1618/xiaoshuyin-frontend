@@ -16,13 +16,20 @@ export function referralCaseIds(assignments: StaffAssignment[]): Set<string> {
 export const assignedReferralsPath = '/api/v1/staff/cases/{id}/referrals';
 type AssignedReferralsResponse = Extract<TransportResult<typeof assignedReferralsPath, 'get'>, { kind: 'data' }>['data'];
 
+type ReferralItem = AssignedReferralsResponse['items'][number];
+type DefaultReferralItem = Extract<ReferralItem, { recordedAt: string }>;
+
 export type AssignedReferralsResult =
-  | { kind: 'ready'; items: AssignedReferralsResponse['items'] }
+  | { kind: 'ready'; items: DefaultReferralItem[] }
   | { kind: 'unauthenticated' | 'forbidden' | 'error' };
 
 export function readExactAssignedReferrals(body: AssignedReferralsResponse, caseId: string): AssignedReferralsResult {
-  if (body.caseId !== caseId || new Set(body.items.map(item => item.referralId)).size !== body.items.length) {
+  const items: ReferralItem[] = body.items;
+  // The transport has validated the response schema. This no-query reader accepts only its default projection.
+  if (body.caseId !== caseId
+    || !items.every((row): row is DefaultReferralItem => 'recordedAt' in row && Object.keys(row).length === 4)
+    || new Set(items.map(item => item.referralId)).size !== items.length) {
     return { kind: 'error' };
   }
-  return { kind: 'ready', items: body.items };
+  return { kind: 'ready', items };
 }

@@ -15,6 +15,12 @@ const assignment = { ...grant, id: assignmentId, scope: 'CASE', familyId, caseId
 const item = { referralId: '77777777-7777-4777-8777-777777777777', status: 'ACCEPTED', version: 2,
   recordedAt: '2026-12-10T14:21:00.000Z' };
 
+// Another legal projection of the same GET must not be shown as the default list.
+const serviceItem = { referralId: item.referralId, status: 'ACCEPTED', version: 2, serviceLabel: 'Service B',
+  contactEvents: [{ occurredAt: item.recordedAt, description: 'Fixture attempt',
+    evidenceRef: { sourceId: 'fixture', recordId: 'contact-2', recordVersion: '1' } }] };
+const contactedItem = { ...item, referralId: '88888888-8888-4888-8888-888888888888', status: 'CONTACTED' };
+
 function setup(assignments: StaffAssignment[], result: Response) {
   const request = vi.fn<typeof fetch>()
     .mockResolvedValueOnce(Response.json({ staffPrincipal: { accountId, personId }, assignments }))
@@ -25,6 +31,10 @@ function setup(assignments: StaffAssignment[], result: Response) {
 
 it.each([
   [200, { caseId, items: [item] }, { kind: 'ready', items: [item] }],
+  [200, { caseId, items: [item, contactedItem] }, { kind: 'ready', items: [item, contactedItem] }],
+  [200, { caseId, items: [serviceItem] }, { kind: 'error' }],
+  [200, { caseId, items: [contactedItem, serviceItem] }, { kind: 'error' }],
+  [200, { caseId, items: [{ ...serviceItem, recordedAt: item.recordedAt }] }, { kind: 'error' }],
   [200, { caseId, items: [] }, { kind: 'ready', items: [] }],
   [200, { caseId: familyId, items: [] }, { kind: 'error' }],
   [200, { caseId, items: [item, item] }, { kind: 'error' }],

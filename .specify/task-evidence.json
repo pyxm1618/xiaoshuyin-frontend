@@ -1,31 +1,16 @@
 {
   "repository": "pyxm1618/xiaoshuyin-frontend",
-  "kind": "multi-slice",
-  "base": "ba78ba565874a1940dc5b9bd6bee6fbe669b7fe7",
-  "slices": {
-    "004-fe-assessment-triage": {
-      "tasks": {
-        "T021": {
-          "taskDigest": "c928410a2dd5bd1f319ea9abff353bc870f0736eecfcc36c76c9fd36162b8385",
-          "files": [
-            "apps/miniprogram/pages/assessment-recovery/reader.ts",
-            "apps/miniprogram/pages/assessment-response/prompt.ts",
-            "tests/family-entry/assessment-answer.test.mjs"
-          ]
-        }
-      }
-    },
-    "009-fe-family-alliance-action": {
-      "tasks": {
-        "T008": {
-          "taskDigest": "a2a0705e9bde16e21ae0bf64a82d09d88fcc94ac4a5db6192f710e32773bf913",
-          "files": [
-            "apps/miniprogram/pages/action-feedback/reader.ts",
-            "tests/action-feedback/reader.test.mjs"
-          ]
-        }
-      }
+  "feature": "017-fe-staff-authority-operations",
+  "base": "0006e23a7343c977a3445c682c511c03b7999fca",
+  "tasks": {
+    "T009": {
+      "taskDigest": "0a3ad98323abcafeff0323083d536299acc02f0db8eccd5edbd0f59ceefad5f4",
+      "files": [
+        "apps/operations/assigned-referrals.ts",
+        "apps/operations/tests/assigned-referrals.test.ts",
+        "tests/fe-017/account-session-host.test.mjs"
+      ]
     }
   },
-  "binding": "af6bf6313cbda774b6a238a7d22acbf93a0950b73b84ff87e3d3fe863dd21603"
+  "binding": "e7147b0fb2ad7565ee66cdc8249471f78f3f12cc280642175a44d273fbdbc8a7"
 }

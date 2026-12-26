@@ -1,21 +1,10 @@
 {
   "repository": "pyxm1618/xiaoshuyin-frontend",
-  "kind": "multi-slice",
-  "slices": {
-    "004-fe-assessment-triage": {
-      "kind": "implementation",
-      "files": {
-        "apps/miniprogram/pages/assessment-recovery/reader.ts": "dc2a609ec5025b93cfd50b09515325851cb5d01c6eec35e74f2cbec4ac1513d7",
-        "apps/miniprogram/pages/assessment-response/prompt.ts": "fc78b5f56f459f294ac345111c1f4b86c7309d730cdebd006f1560f4d2710f50",
-        "tests/family-entry/assessment-answer.test.mjs": "a76f9690dca0238be0fdf90f329e198a99f15a69df5f06cf33b37c39fe3fbfdb"
-      }
-    },
-    "009-fe-family-alliance-action": {
-      "kind": "implementation",
-      "files": {
-        "apps/miniprogram/pages/action-feedback/reader.ts": "09233a1e38b0c2d8f06e81e5f1ce1e27b0e491bf48df2fe1011863b87c8a5111",
-        "tests/action-feedback/reader.test.mjs": "b062ecceab3be183374d46b45b51772d614331b7c5eda8d224e96a850a1b040e"
-      }
-    }
+  "feature": "017-fe-staff-authority-operations",
+  "kind": "implementation",
+  "files": {
+    "apps/operations/assigned-referrals.ts": "148c9005ac866bc65d443c7cfa76080c5c0cddd7435679b032b96c3b218f29d1",
+    "apps/operations/tests/assigned-referrals.test.ts": "de45a1b0e357b510b2a5ae2571c8431e77ae62f55a5f5e78a1bf8bd82d8112df",
+    "tests/fe-017/account-session-host.test.mjs": "30f6b39b07261957da58adbc7e5df3908e3ea30deb796033675b89afa51c9312"
   }
 }
