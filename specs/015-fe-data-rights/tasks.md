@@ -19,4 +19,4 @@
 
 - [x] T111 本人重登后从已选回执读取单条删除申请的办理进度。核接手、准确核实时间和期限、剩余类别、状态分离、错配与失权清屏。 [REQ:U18] [VERIFY:test:tests/parent-data-rights/receipts.test.mjs]
 
-- [ ] T112 使普通成人冷重登后不持旧ID也可从本人资料权利读回原回访导出申请，核四字段及原期限，下载原附件字节；区分不可取、失权、失败，清理失效文件，零重新签发。 [REQ:U18] [VERIFY:test:tests/parent-data-rights/cold-return-history.test.mjs]
+- [x] T112 使普通成人冷重登后不持旧ID也可从本人资料权利读回原回访导出申请，核四字段及原期限，下载原附件字节；区分不可取、失权、失败，清理失效文件，零重新签发。 [REQ:U18] [VERIFY:test:tests/parent-data-rights/cold-return-history.test.mjs]

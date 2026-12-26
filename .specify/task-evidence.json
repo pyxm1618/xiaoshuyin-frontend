@@ -1,16 +1,21 @@
 {
   "repository": "pyxm1618/xiaoshuyin-frontend",
-  "feature": "017-fe-staff-authority-operations",
-  "base": "0006e23a7343c977a3445c682c511c03b7999fca",
+  "feature": "015-fe-data-rights",
+  "base": "0a66b7c2f4ffbbba26ac950a0113944bc3341bf5",
+  "binding": "b00d5207e855e283b35fc1385cb68b27c5dd39cb01d151156fa9cd60b9a06206",
   "tasks": {
-    "T009": {
-      "taskDigest": "0a3ad98323abcafeff0323083d536299acc02f0db8eccd5edbd0f59ceefad5f4",
+    "T112": {
+      "taskDigest": "f63a70f98f5115d28e308a8f029ecc1ec4092a85d75cb03a5ff8d5c92659b48d",
       "files": [
-        "apps/operations/assigned-referrals.ts",
-        "apps/operations/tests/assigned-referrals.test.ts",
-        "tests/fe-017/account-session-host.test.mjs"
+        "apps/miniprogram/pages/family-entry/index.ts",
+        "apps/miniprogram/pages/parent-data-rights/index.ts",
+        "apps/miniprogram/pages/parent-data-rights/receipt-reader.ts",
+        "apps/miniprogram/pages/parent-data-rights/receipts.ts",
+        "apps/miniprogram/pages/parent-data-rights/receipts.wxml",
+        "apps/miniprogram/pages/parent-data-rights/return-history.ts",
+        "tests/parent-data-rights/cold-return-history.test.mjs",
+        "tests/parent-data-rights/return-session-expiry.test.mjs"
       ]
     }
-  },
-  "binding": "e7147b0fb2ad7565ee66cdc8249471f78f3f12cc280642175a44d273fbdbc8a7"
+  }
 }

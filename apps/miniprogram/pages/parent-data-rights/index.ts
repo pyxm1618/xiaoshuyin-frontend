@@ -15,6 +15,7 @@ type Binding = {
   owner?: RequestOwner;
   basis?: NonNullable<Awaited<ReturnType<typeof readOwnDataForReview>>['basis']>;
   submitted: boolean;
+  onReturnSessionExpired?: () => void;
 };
 const bindings = new WeakMap<object, Binding>();
 
@@ -35,6 +36,11 @@ Component({
       if (current?.transport === transport && current.context === context) return;
       this.clear();
       bindings.set(this, { transport, context, submitted: false });
+    },
+
+    bindSessionExpiry(onReturnSessionExpired: () => void): void {
+      const binding = bindings.get(this);
+      if (binding) binding.onReturnSessionExpired = onReturnSessionExpired;
     },
 
     selectSection(section: Section): Binding | undefined {
@@ -78,7 +84,11 @@ Component({
       const binding = bindings.get(this);
       if (!binding || binding.context.readOnly || this.data.section !== 'rights') return;
       const panel = this.selectComponent('#own-request-receipts') as { configure(reads: ReceiptReads): void } | null;
-      panel?.configure(createOwnReceiptReads(binding.transport, binding.context));
+      panel?.configure(createOwnReceiptReads(binding.transport, binding.context, () => {
+        if (bindings.get(this) !== binding) return;
+        this.clear();
+        binding.onReturnSessionExpired?.();
+      }));
     },
     back(): void { this.selectSection('menu'); },
 

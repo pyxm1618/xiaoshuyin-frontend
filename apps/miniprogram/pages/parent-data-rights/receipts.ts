@@ -1,3 +1,5 @@
+import { createReturnHistory } from './return-history';
+import type { HistoryView } from './return-history';
 import { createRequestOwner } from '../../transport/lifecycle';
 import type { RequestOwner } from '../../transport/lifecycle';
 import type { ReceiptItem, ReceiptProgress, ReceiptReads } from './receipt-reader';
@@ -21,6 +23,7 @@ type ReceiptView =
 
 type Binding = {
   reads: ReceiptReads;
+  history?: ReturnType<typeof createReturnHistory>;
   owner?: RequestOwner;
   items: ReceiptItem[];
   nextCursor: string | null;
@@ -38,14 +41,33 @@ function clearIndex(binding: Binding): void {
 }
 
 Component({
-  data: { view: { kind: 'hidden' } as ReceiptView },
+  data: { view: { kind: 'hidden' } as ReceiptView, history: {kind:'hidden'} as HistoryView },
   methods: {
     configure(reads: ReceiptReads): void {
       if (bindings.get(this)?.reads === reads) return;
       this.clear();
-      bindings.set(this, { reads, items: [], nextCursor: null });
+      const history = reads.returnHistory && createReturnHistory(reads.returnHistory,view=>this.setData({history:view}),
+        () => {
+          const binding = bindings.get(this);
+          if (binding?.reads !== reads) return;
+          clearIndex(binding);
+          bindings.delete(this);
+          this.setData({ view: { kind: 'hidden' } });
+          reads.onReturnSessionExpired?.();
+        });
+      bindings.set(this, { reads, items: [], nextCursor: null, ...(history?{history}:{}) });
+      if(history)history.close();
       this.setData({ view: { kind: 'closed' } });
     },
+
+    async openExports(): Promise<void> { await bindings.get(this)?.history?.list(); },
+    async moreExports(): Promise<void> { await bindings.get(this)?.history?.list(true); },
+    async selectExport(event:WechatMiniprogram.BaseEvent): Promise<void> {
+      const {index,generation}=event.currentTarget.dataset;
+      await bindings.get(this)?.history?.select(index,generation);
+    },
+    async openOriginal(): Promise<void> { await bindings.get(this)?.history?.open(); },
+    closeExports(): void { bindings.get(this)?.history?.close(); },
 
     closeReceipts(): void {
       const binding = bindings.get(this);
@@ -136,6 +158,7 @@ Component({
     },
 
     clear(): void {
+      bindings.get(this)?.history?.clear();
       bindings.get(this)?.owner?.cancel();
       bindings.delete(this);
       this.setData({ view: { kind: 'hidden' } });

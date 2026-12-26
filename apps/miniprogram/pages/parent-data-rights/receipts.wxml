@@ -1,4 +1,4 @@
-<view class="x-scope" wx:if="{{view.kind !== 'hidden'}}">
+<view class="x-scope" wx:if="{{view.kind !== 'hidden' && (history.kind === 'hidden' || history.kind === 'closed')}}">
   <view class="entry-row" wx:if="{{view.kind === 'closed'}}">
     <button class="x-option" bindtap="openReceipts">查看本人申请回执</button>
     <image class="x-icon" mode="aspectFit" src="/art/icon-19.png" aria-hidden="true"/>
@@ -47,5 +47,39 @@
       <button class="x-secondary" bindtap="backToReceipts">返回回执列表</button>
     </block>
     <button class="x-link" bindtap="closeReceipts">关闭回执</button>
+  </view>
+</view>
+
+<view class="x-scope" wx:if="{{view.kind === 'closed' && history.kind !== 'hidden'}}">
+  <view class="entry-row" wx:if="{{history.kind === 'closed'}}">
+    <button class="x-option" bindtap="openExports">已申请的回访导出</button>
+    <image class="x-icon" mode="aspectFit" src="/art/icon-19.png" aria-hidden="true"/>
+  </view>
+  <view class="x-stack x-section" wx:else>
+    <text class="x-title">已申请的回访导出</text>
+    <text wx:if="{{history.kind === 'loading' || history.kind === 'reading'}}">正在核对…</text>
+    <block wx:elif="{{history.kind === 'list'}}">
+      <text wx:if="{{!history.rows.length && !history.more}}">没有可显示的回访导出申请。</text>
+      <button class="x-option" wx:for="{{history.rows}}" wx:key="index" data-index="{{item.index}}"
+        data-generation="{{history.generation}}" bindtap="selectExport" disabled="{{history.loadingMore}}">
+        <view class="x-grow"><text class="x-strong">回访安排</text>
+          <text class="x-note">申请于 {{item.submittedAt}}（UTC）</text>
+          <text wx:if="{{item.reference}}" class="x-note">回执尾号 {{item.reference}}</text></view>
+      </button>
+      <text wx:if="{{history.moreFailed}}">暂时无法读取下一页。</text>
+      <button wx:if="{{history.more}}" bindtap="moreExports" disabled="{{history.loadingMore}}" class="x-secondary">查看更多</button>
+    </block>
+    <block wx:elif="{{history.kind === 'ready'}}"><text>申请于 {{history.submittedAt}}（UTC）</text>
+      <text>文件有效至 {{history.expiresAt}}（UTC）</text>
+      <button class="x-primary" bindtap="openOriginal">下载并查看原文件</button></block>
+    <block wx:elif="{{history.kind === 'opened'}}"><text class="x-strong">原文件 · 回访安排</text>
+      <text>{{history.scheduled ? '已安排回访' : '已取消回访'}}</text><text>{{history.dueAt}}（UTC）</text><text>记录时区：{{history.timezone}}</text></block>
+    <text wx:elif="{{history.kind === 'unavailable'}}">这份原文件目前不可领取。</text>
+    <text wx:elif="{{history.kind === 'denied' || history.kind === 'missing'}}">目前没有权限查看，或回执已不可见。</text>
+    <text wx:elif="{{history.kind === 'session'}}">登录已失效，请重新登录。</text>
+    <text wx:elif="{{history.kind === 'local-error'}}">当前设备未能安全打开文件。</text>
+    <text wx:else>暂时无法查询，请稍后重试。</text>
+    <button class="x-secondary" wx:if="{{history.kind !== 'loading' && history.kind !== 'list' && history.kind !== 'reading' && history.kind !== 'session'}}" bindtap="openExports">重新查看申请列表</button>
+    <button class="x-link" bindtap="closeExports">关闭回访导出</button>
   </view>
 </view>
