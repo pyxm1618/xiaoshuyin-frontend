@@ -23,6 +23,7 @@
 - [x] T018 家长明确选择了解建议后，在现有同案同目标同版可达且活动 A1000 读取仅展示本次已获准完整正文，核来源、不可用、撤权切案及原 RETURN_MAIN 明选确认读回，联验 assessment-answer.test.mjs 保留返回 [REQ:U05] [VERIFY:test:tests/family-entry/assessment-recovery.test.mjs]
 - [x] T019 从评估直达当前理解离开、确认或暂缓后及 A2010 总结后回到同案最新进展，按需在重登沿原进展只读查看唯一关联 A2007 时间线的已生成方案总结，核异常清理与既有分支不变 [REQ:U05] [VERIFY:test:tests/family-entry/assessment-answer.test.mjs]
 - [x] T020 家长在 A2002 明确选择了解其他内容并提交，核写回执与重读同案同目标同场景包同已完成修订、USER_WANTS_OTHER_CONTENT 及无活动后续或恢复要求后用既有按钮回首页；换会话仅凭当次授权同案同版 Scene 只读提示选择已记录，核缺证据与直接相邻分支不变 [REQ:U05] [VERIFY:test:tests/family-entry/assessment-answer.test.mjs]
+- [ ] T021 普通评估：按本人选择提交一次、无选择器读回同案，只有同目标与同修订获准的回复才显示下一步，严格沿用原生成默认取值。 [REQ:U05] [VERIFY:test:tests/family-entry/assessment-answer.test.mjs]
 
 G4 保留历史 T007，T009–T011 仅在本次规划合并且 Main 验收通过后按 Owner 授权实施。G6 T012 受 supplemental 缺口阻断，原披露测试只读回归。正式专业发布与真实用户验收另核。
 

@@ -99,3 +99,7 @@ entry-screen.ts 第 74–85、188–215 行表明评估投影保留内部定位�
 前端静态确认 `prompt.ts:26–58` 已沿 A2002 获准 question.options 投影；`command.ts:14–23、93–115` 已核写读身份、场景包和完成修订，`:158–169` 的 homeReason 无 A2002。原生组件 `index.ts:184–187` 随后触发 continueassessment，`reader.ts:103–138` 拒绝已完成 currentNode，故缺少本次选择的返回与重登提示。`assessment-answer.test.mjs:16–81` 已有 A2002 合成题面和进一步评估提交，`:640–695` 的 mountFamilyEntryHost 已接 assessmenthome；原返回按钮与 `family-entry/index.wxml:367–374` 的 stopMessage 可直接复用，无须改题面、组件或宿主。
 
 T020 单条未勾，仅追加到含 T019 的原 [ADMISSION] 组；开发限 assessment-response/command.ts、assessment-recovery/reader.ts、tests/family-entry/assessment-answer.test.mjs 和本规格 T020 完成框。规划要求写读均核同案/目标/场景包/已完成修订、分支与当前返回原因及无活动后续或恢复，再沿原事件返回；换会话只凭本次授权同案同版 Scene 提示，不生成 prompt、不复用旧回执、不追加写。合成测试只补这两条主线与直接相邻负例，保留原断言及另两种 A2002 选择、A1000 RETURN_MAIN、01004 拒绝和 A2010 返回；不接 A2001 OTHER_CONTENT、A1000 重新选择或其他内容、AI、专业规则和初始分流。四组、原 paths/operations/所有权、既有任务状态、T012 条件阻断与全部门槛不动。本次仅五件规划增量和静态核对，未实现、未运行测试、未签 Audit 1，不修改 audit1.json 或虚构摘要；五件准确内容摘要及续期签署仍须实际核准，正式检查、Owner 开发授权、真实服务和真机验收另核。
+
+## T021 · 默认 Scene 契约兼容
+
+上游 fcc8f8e5 将 GET scene 的成功响应扩为联合；旧 db4c6570 单分支不变。若直接把成功联合当成默认 Scene，普通路径会失去原生成字段的静态保证。仅 apps/miniprogram/pages/assessment-recovery/reader.ts、apps/miniprogram/pages/assessment-response/prompt.ts 需直接窄化；受其影响的间接入口不改。验证 tests/family-entry/assessment-answer.test.mjs。持续保留旧授权及所有未获准的停点。
