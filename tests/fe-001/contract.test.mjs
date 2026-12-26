@@ -153,6 +153,7 @@ describe('typed transport contract', () => {
     expect(operation.operationId).toBe('getMe');
     expect(operation.requestBody).toBeUndefined();
     expect(operation.parameters).toEqual([
+      { name: 'scopeKind', in: 'query', required: false, description: 'Only for DATA_REQUEST_RECEIPTS; absent selects the existing deletion receipts.', schema: { type: 'string', const: 'OWN_CONFIRMED_RETURN' } },
       { name: 'view', in: 'query', required: false, schema: { anyOf: [
         { type: 'string', const: 'DATA_REQUEST_RECEIPTS' },
         { type: 'string', const: 'DATA_REQUEST_A2001_SOURCE_CHOICES' },
@@ -165,6 +166,7 @@ describe('typed transport contract', () => {
       { $ref: '#/components/schemas/MeResponse' },
       { $ref: '#/components/schemas/MeWithDataRequestReceiptsResponse' },
       { $ref: '#/components/schemas/MeWithDataRequestSourceChoicesResponse' },
+      { $ref: '#/components/schemas/OwnReturnHistoryResponse' },
     ]);
     expect(operation.responses['401'].content['application/json'].schema.$ref).toBe('#/components/schemas/Error');
   });

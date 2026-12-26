@@ -313,6 +313,57 @@ function matchesConsentWrite(path: string, receipt: Record<string, unknown>, bod
   return [...scopeFields, 'noticeVersion', 'noticeHash', 'policyVersion', 'decision'].every(name => sent[name] === receipt[name]);
 }
 
+const sceneRead = '/api/v1/cases/{id}/scene';
+const primaryRead = '/api/v1/cases/{id}/problem-formulations/current';
+const referralRead = '/api/v1/staff/cases/{id}/referrals';
+const recurrenceRead = '/api/v1/cases/{id}/recurrences';
+const exportScope = 'OWN_CONFIRMED_RETURN';
+type ReadQuery = Record<string,string>;
+
+// Parse the exact outgoing URL. Mini-program JS need not provide URLSearchParams.
+export function selectedRead(path: string, url?: string): ReadQuery | false | undefined {
+  if (![sceneRead,primaryRead,referralRead,mePath,ownDataRequestPath,followupsPath,recurrenceRead].includes(path)) return undefined;
+  const q: ReadQuery = Object.create(null);
+  const sep = url?.indexOf('?') ?? -1;
+  const raw = sep < 0 ? undefined : url?.slice(sep + 1);
+  if (raw !== undefined && (!raw || raw.includes('?') || raw.includes('#'))) return false;
+  if (raw) {
+    try {
+      for (const pair of raw.split('&')) {
+        const eq = pair.indexOf('=');
+        const k = decodeURIComponent(pair.slice(0, eq));
+        const v = decodeURIComponent(pair.slice(eq + 1));
+        if (eq < 1 || !v || hasOwn(q,k)) return false;
+        q[k]=v;
+      }
+    } catch { return false; }
+  }
+  const keys=Object.keys(q);
+  const only = (...names: string[]) => keys.every(k=>names.includes(k));
+  if (path === mePath) {
+    if (!keys.length) return q;
+    if (q.cursor !== undefined && (q.cursor.length === 0 || q.cursor.length > 128)) return false;
+    if (q.view === 'DATA_REQUEST_RECEIPTS' && only('view','scopeKind','cursor')
+        && (q.scopeKind === undefined || q.scopeKind === exportScope)) return q;
+    if (q.view === 'DATA_REQUEST_A2001_SOURCE_CHOICES' && only('view','caseId','cursor') && q.caseId) return q;
+    return false;
+  }
+  if (path === ownDataRequestPath) return !keys.length || (only('view') && q.view === 'SCOPE_REVIEW_CLAIM')
+    || (only('scopeKind') && q.scopeKind === exportScope) ? q : false;
+  if (path === recurrenceRead) return only('view') && q.view === 'SOURCE' ? q : false;
+  if (path === followupsPath) return (only('planVersionId') && q.planVersionId)
+    || (only('view') && ['CURRENT_CONFIRMED_RETURN','CURRENT_CONFIRMED_RETURN_REVIEW_ENTRY','CURRENT_RESUMED_RETURN'].includes(q.view ?? '')) ? q : false;
+  const view = path===sceneRead ? 'A2001_AFTER_ADVICE' : path===primaryRead ? 'HISTORICAL_PRIMARY' : 'CONTACT_SELECTION';
+  return !keys.length || (only('view') && q.view===view) ? q : false;
+}
+
+function cacheProtected(headers: Record<string,unknown> | undefined, needsPrivate: boolean): boolean {
+  const directives=Object.entries(headers ?? {}).filter(([k])=>k.toLowerCase()==='cache-control');
+  if (directives.length!==1 || typeof directives[0]?.[1]!=='string') return false;
+  const values=directives[0][1].toLowerCase().split(',').map(x=>x.trim());
+  return values.includes('no-store') && !values.includes('public') && (!needsPrivate || values.includes('private'));
+}
+
 export function decodeResponse(
   path: string,
   method: string,
@@ -355,6 +406,44 @@ export function decodeResponse(
       }
     } catch {
       return { kind: 'invalid' };
+    }
+  }
+  if (method === 'get') {
+    const q = selectedRead(path, requestUrl);
+    if (q === false) return {kind:'invalid'};
+    if (q) {
+      const scoped=q.scopeKind===exportScope;
+      const secret = scoped || q.view==='A2001_AFTER_ADVICE'
+        || (status === 200 && q.view==='HISTORICAL_PRIMARY');
+      const noStore = secret || q.view==='CONTACT_SELECTION' || (status===200 && q.view==='CURRENT_RESUMED_RETURN');
+      if (noStore && !cacheProtected(headers, secret)) return {kind:'invalid'};
+      // The new read explicitly promises Cache-Control: no-store for every declared response.
+      if (path===recurrenceRead) {
+        const cache = Object.entries(headers ?? {}).filter(([name])=>name.toLowerCase()==='cache-control');
+        if (cache.length!==1 || typeof cache[0]?.[1]!=='string' || cache[0][1].trim().toLowerCase()!=='no-store')
+          return {kind:'invalid'};
+      }
+      if (status === 200) {
+        if (!isObject(payload)) return {kind:'invalid'};
+        const resource = requestUrl?.split('?')[0];
+        if (path===sceneRead || path===primaryRead) {
+          const ordinary=path===sceneRead ? payload.sceneCode==='DIGITAL_USE' && Array.isArray(payload.nodes)
+            : hasOwn(payload,'caseVersion') && hasOwn(payload,'current');
+          if (Boolean(q.view)===ordinary) return {kind:'invalid'};
+          if (q.view==='A2001_AFTER_ADVICE' && payload.status==='AVAILABLE'
+             && !resource?.toLowerCase().endsWith('/cases/'+String(payload.caseId).toLowerCase()+'/scene')) return {kind:'invalid'};
+        } else if (path===referralRead) {
+          const selection=q.view==='CONTACT_SELECTION';
+          if (!Array.isArray(payload.items) || !payload.items.every(row=>isObject(row)
+            && (selection ? hasOwn(row,'serviceLabel') && hasOwn(row,'contactEvents') : hasOwn(row,'recordedAt')))
+            || (resource && !resource.toLowerCase().endsWith('/cases/'+String(payload.caseId).toLowerCase()+'/referrals'))) return {kind:'invalid'};
+        } else if (path===mePath && q.view==='DATA_REQUEST_RECEIPTS') {
+          if ((hasOwn(payload,'account') && hasOwn(payload,'person'))===scoped) return {kind:'invalid'};
+        } else if (path===ownDataRequestPath) {
+          if (hasOwn(payload,'availability')!==scoped || (scoped
+            && !resource?.toLowerCase().endsWith('/data-requests/'+String(payload.id).toLowerCase()))) return {kind:'invalid'};
+        }
+      }
     }
   }
   if (path === '/api/v1/data-requests/{id}/download' && status === 200) {
