@@ -1,7 +1,7 @@
 import type { components } from '../../../../packages/generated/openapi';
 import type { Transport, TransportSignal } from '../../transport/index';
-import { readExactCase, readScopedCases } from './reader';
-import type { CaseRecord } from './reader';
+import { projectRecord, readExactCase, readScopedCases } from './reader';
+import type { CaseRecord, RecordSummary } from './reader';
 import type { CaseHistoryContext } from './primary-switch';
 
 type Receipt = components['schemas']['CreateCaseRecurrenceReceipt'];
@@ -67,4 +67,35 @@ export async function readNewRound(
   if (!created || created.version < receipt.caseVersionAtCreation || signal.cancelled
     || (created.status !== 'CLOSED' && primary?.length !== 1)) return undefined;
   return readExactCase(transport, context, signal, created);
+}
+
+// Looking up the predecessor of B is never a retry of the original creation command for A.
+export type PreviousRound = { kind: 'found'; record: RecordSummary }
+  | { kind: 'loading' | 'unavailable' | 'retry' };
+
+export async function lookupPrevious(
+  transport: Transport, context: CaseHistoryContext, signal: TransportSignal,
+  childId: string, fromCurrent: boolean,
+): Promise<PreviousRound | { kind: 'expired' }> {
+  if (signal.cancelled || context.readOnly) return { kind: 'unavailable' };
+  let expired = false;
+  const visible = await readScopedCases(transport, context, signal, false, () => { expired = true; });
+  if (signal.cancelled) return { kind: 'unavailable' };
+  if (expired) return { kind: 'expired' };
+  if (!visible) return { kind: 'retry' };
+  const child = visible.find(c => c.id === childId);
+  const primary = visible.filter(c => c.primary && c.status !== 'CLOSED');
+  if (!child || (fromCurrent ? primary.length !== 1 || primary[0]?.id !== child.id
+    : child.primary && child.status !== 'CLOSED')) return { kind: 'unavailable' };
+
+  const link = await transport.request('/api/v1/cases/{id}/recurrences', 'get', {
+    bearerToken: context.bearerToken, pathParams: { id: child.id }, query: { view: 'SOURCE' }, signal,
+  });
+  if (signal.cancelled) return { kind: 'unavailable' };
+  if (link.kind === 'http' && link.status === 401) return { kind: 'expired' };
+  if (link.kind === 'http' && link.status === 404) return { kind: 'unavailable' };
+  if (link.kind !== 'data' || link.status !== 200 || link.data.view !== 'SOURCE') return { kind: 'retry' };
+  const source = visible.find(c => c.id === link.data.sourceCaseId && c.id !== child.id
+    && c.status === 'CLOSED' && c.phase === 'CLOSED');
+  return source ? { kind: 'found', record: projectRecord(source) } : { kind: 'unavailable' };
 }

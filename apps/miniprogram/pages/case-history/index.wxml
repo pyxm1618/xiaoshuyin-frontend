@@ -1,3 +1,15 @@
+<template name="previousRound">
+  <block wx:if="{{previousRound.kind === 'found'}}">
+    <text class="x-note">上一轮 · {{previousRound.record.createdDate}} {{previousRound.record.createdTime}} UTC 建立</text>
+    <button size="mini" class="x-link x-tight" bindtap="openPreviousRound">查看上一轮记录</button>
+  </block>
+  <view wx:elif="{{previousRound.kind === 'loading'}}" class="x-note">正在查找上一轮记录…</view>
+  <block wx:else>
+    <view wx:if="{{previousRound.kind === 'unavailable'}}" class="x-note">目前没有可查看的上一轮记录。</view>
+    <view wx:elif="{{previousRound.kind === 'retry'}}" class="x-note">暂时未能核对上一轮记录，请重试。</view>
+    <button wx:if="{{previousRound.kind !== 'unavailable'}}" size="mini" class="x-link x-tight" bindtap="lookupPreviousRound">{{isCurrent ? '查找当前问题的上一轮' : '查找这件事的上一轮'}}</button>
+  </block>
+</template>
 <template name="caseRow">
   <button size="mini" class="history-row x-option" data-id="{{record.id}}" bindtap="openRecord">
     <image class="x-icon" mode="aspectFit" src="{{record.status === 'CLOSED' ? '/art/icon-07.png' : '/art/icon-10.png'}}" aria-hidden="true"/>
@@ -26,6 +38,7 @@
       <view class="x-heading x-grow">一起处理过的事</view>
       <button size="mini" class="x-link" bindtap="loadHistory">重新查看</button>
     </view>
+    <template wx:if="{{view.currentRoundId && recurrenceEnabled}}" is="previousRound" data="{{previousRound, isCurrent: true}}" />
     <view wx:if="{{!view.closed.length && !view.other.length}}" class="history-empty">
       <image class="history-book" mode="aspectFit" src="/art/icon-02.png" aria-hidden="true"/>
       <view class="x-body x-space">当前没有可查看的过往问题。</view>
@@ -156,6 +169,7 @@
       <button wx:if="{{sourceView.action.status !== 'submitting'}}" size="mini" class="x-secondary x-space" bindtap="closeA2001Sources">返回本案详情</button>
     </block>
     <block wx:else>
+      <template wx:if="{{recurrenceEnabled && !followedPreviousLink}}" is="previousRound" data="{{previousRound, isCurrent: false}}" />
       <button wx:if="{{view.canSwitch}}" size="mini" class="x-secondary x-space" bindtap="reviewPrimarySwitch">设为主要问题</button>
       <button wx:if="{{view.record.statusLabel === '已结束' && recurrenceEnabled}}" size="mini" class="x-secondary x-space" bindtap="reviewNewRound">开新一轮</button>
       <button wx:elif="{{view.record.statusLabel === '已结束'}}" size="mini" class="x-secondary x-space" bindtap="explainNewRound">了解关联新一轮服务</button>
