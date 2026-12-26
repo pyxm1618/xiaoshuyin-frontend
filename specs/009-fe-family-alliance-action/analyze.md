@@ -25,3 +25,7 @@
 - 当前前端只将草稿生成 `entries` 单元素。后端按整份 `progress` 保存并发行目标版本行，原前端用旧行 ID 核对保存结果。连续日志需要保存经当前准确读取的已有条目和本人本次一条，再用回执实际行 ID 校对。
 - 后端 `0936da22` 的普通 Scene 读写进入 CASE 行为授权，核家庭创建 Person 与当前本人相等。前端以该作用域下对应当前 A3112 的投影为准，保留后端认可的同一目标进展；缺少当前选择或修订时停步。已有条目无公开逐条作者投影，本任务保持原本人日志用途。 [Scene 授权分派](https://github.com/pyxm1618/xiaoshuyin/blob/0936da22c0b6a08b42bef76d7ac9b20ae168c1b3/packages/authorization/src/authorize.ts#L332-L342) · [整组进展写入](https://github.com/pyxm1618/xiaoshuyin/blob/0936da22c0b6a08b42bef76d7ac9b20ae168c1b3/apps/server/api/src/services/family-alliance-semantics.ts#L390-L429) · [目标版本行](https://github.com/pyxm1618/xiaoshuyin/blob/0936da22c0b6a08b42bef76d7ac9b20ae168c1b3/packages/domain/src/family-alliance-repository.ts#L384-L436)
 - 相关产品与变更路径已有冻结范围和所有权，增加一个任务。既有 T001–T006 的完成证据保留。
+
+## T008 · 默认 Scene 契约兼容
+
+上游 fcc8f8e5 将 GET scene 的成功响应扩为联合；旧 db4c6570 单分支不变。若直接把成功联合当成默认 Scene，普通路径会失去原生成字段的静态保证。仅 apps/miniprogram/pages/action-feedback/reader.ts 需直接窄化；受其影响的间接入口不改。验证 tests/action-feedback/reader.test.mjs。持续保留旧授权及所有未获准的停点。

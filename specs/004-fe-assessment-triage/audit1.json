@@ -2,22 +2,22 @@
   "feature": "004-fe-assessment-triage",
   "role": "Plan AI 2",
   "decision": "PASS",
-  "evidence": "Plan AI 1 冻结 T020 后，Plan AI 2 复核五份冻结工件并完成本次 Audit 1 续签（analyze.md 末段未签记录属 Analyze 当时状态，原时点保持不变）。对照基线 4418792d 与已锁定合同 db4c6570：spec.md 逐字保留 T020 冻结原文；tasks.md 仅新增单条未完成 T020（REQ:U05，tests/family-entry/assessment-answer.test.mjs），既有任务状态与 T012 条件停点不变；T020 仅追加至含 T019 的 [ADMISSION] 组，原四组、路径、操作、所有权及 G6 T012 的 wp2-supplemental-release 阻断不变。实施限 assessment-response/command.ts、assessment-recovery/reader.ts、tests/family-entry/assessment-answer.test.mjs 与 T020 勾选，仅承接 A2002 OTHER_CONTENT 返回首页及换会话只读提示，不接 A2001 OTHER_CONTENT 或 A1000 重新选择。后端 44a45259 写入返回原因来自既有后端测试、重读形状据后端实现核对，不构成前端已联调；本次仅为规划准入复核，不代表实现、正式服务、真机或上线验收。",
+  "checkedAt": "2026-12-26T07:47:25.959Z",
+  "frontendBase": "257e7ac989740597702cb017466d20823ab684c7",
+  "planningHead": "656fab1cbceb4fef20ce8bdef3e13b5e5cef0919",
+  "planningTree": "bb4d660e16ad783f8baa9b105b5b5880bf07af7b",
+  "contractSource": "db4c6570f97744f6470b7c321443456fa28fd14e",
+  "evidence": "Independent Dot Plan AI 2 re-read the exact five frozen files, old task history, implementation ownership and approved API of 004-fe-assessment-triage/T021. The reviewed original planning commit 434c47395daf3abbccd73361b139a36c59baf124 has identical five planning blobs on this integration base. Only one unchecked T021 was appended to its original admission group; all group paths, operations and gaps and all earlier task states are unchanged. Implementation scope is exactly apps/miniprogram/pages/assessment-recovery/reader.ts, apps/miniprogram/pages/assessment-response/prompt.ts, tests/family-entry/assessment-answer.test.mjs and the completion mark for this task. Inherited dual-pin implementation evidence is separate from CI, delivery or approval to merge. No shared sync, FE017 write, new user flow or clinical/production/real-device acceptance. Equivalent rebind by the same independent Dot Plan AI 2: accepted #162 changed only the unrelated FE017 scope and associated implementation binding/evidence. All five planning blobs, canonical artifact hashes, the prior approval, relevant source/test blobs, existing owners, authority and old generated contract exactly match the original reviewed basis. Source approval 23aa8387848f406e9755a3579a36d871fe63f9d2; new exact parent 257e7ac989740597702cb017466d20823ab684c7, planning 656fab1cbceb4fef20ce8bdef3e13b5e5cef0919 tree bb4d660e16ad783f8baa9b105b5b5880bf07af7b. GitHub post-merge run 51915514503 on that exact parent returned six successes; both protected branch rules retain strict six checks and no bypass. This rebind is planning admission only, not candidate CI or implementation delivery.",
   "artifacts": {
-    "spec.md": "b3906ab565748b59cde60d2b6f7c4134e1f758c52e6e75325aedcf83d18885e8",
-    "plan.md": "21e70cc94316e5aebe8972de867276a770a03dfe1be6fc72815a3fc3eed7fe9a",
-    "checklist.md": "58d126ac2a060eebd45cad13e5de2eba298c6c2962dba3f44c3a0acf467f580e",
-    "tasks.md": "36d87ff6a803dfb6b3eef19ac75404803893e7ea0baf96e4e99e56aa8833cc3d",
-    "analyze.md": "c4e4262fba360b4dee784e62bfef875a0b7a184a0a6ba31d44eca502fcea8055"
+    "spec.md": "1624e48e142f7c440b92548f7374004b6e50e1ef9d249f769827db41e6e1299d",
+    "plan.md": "40ecc25290cee63a66716af4fa0fa5f116db67fea5089375237dd904e554f444",
+    "checklist.md": "5ba152c83b4917852561b12380105e0c30e1e67fa98ec5707f5bebe3d96893f2",
+    "tasks.md": "41561ad2bf9bf292d5561beca40fa8485a78e3d2815bb618f68b80b2f707e991",
+    "analyze.md": "2af656d4bb0dfda0f3072fc981672daea5c8ec9ac8fc4772139a096a910dfd6f"
   },
   "semanticAssessment": {
     "businessSemantics": "CHANGED",
-    "rationale": "仅补齐 A2002 本人明确选择 OTHER_CONTENT 后的返回首页及换会话只读提示：沿既有节点应答提交后，须写回执与独立重读均核实同案、同评估对象、同场景包及同一已完成 A2002 修订，branchReasonCodes 与 routeReasonCode 均为 USER_WANTS_OTHER_CONTENT 且无活动后续或恢复要求，才显示已记录选择并经既有 assessmenthome 按钮回首页，不把已完成 currentNode 当作下一题，未核实时不声称返回成功或追加写入；换会话仅凭本次授权同案同版 Scene 仍满足上述完成事实时以既有只读 stopMessage 提示已记录、可回首页，不重开节点、不复用旧回执、不代选。愿意进一步评估（01004）、坚持继续当前问题（A2003）、失权与恢复路径及既有退出分支均不变，不接 A2001 OTHER_CONTENT、A1000 重新选择或改变其他内容、AI、专业规则与初始分流。",
-    "evidence": "冻结 spec T020；Docs/V1产品需求.md:1004–1022（A2002 三种选择）与 Docs/V1技术设计.md §12.3A（1951–1957）；已锁定合同 db4c6570；前端静态核对 prompt.ts:26–58、command.ts:14–23/93–115/158–169、assessment-response/index.ts:184–187、reader.ts:103–138、family-entry/index.wxml:367–374 及 assessment-answer.test.mjs:16–81/640–695。后端 44a45259 写入 routeReasonCode 来自原测试、重读分支来自实现核对，未计前端联调。CHK040–041 区分设计、合成测试与真实服务及真机验收。"
-  },
-  "checkedAt": "2026-12-16T22:10:35Z",
-  "frontendBase": "4418792de6490275898baab056342ba171bfd541",
-  "planningHead": "83f3c8541a6892382eeb88e4ca65ffd809e53ea9",
-  "planningTree": "2462afa734561056bf51f0a489b903509a02cd89",
-  "contractSource": "db4c6570f97744f6470b7c321443456fa28fd14e"
+    "rationale": "既有整份业务规格仍属 CHANGED；本次兼容增量不改变用户行为。普通评估仍由本人选择才提交，随后同案、同目标、同修订且当前授权重读才显示获准下一步；未知投影不当默认题。受限的 T012 仍未获准，不改题面、路由、写入或任何既有选择。",
+    "evidence": "核对 U05、T021 的五份规划原件及准确现有接口 getDigitalUseScene；只允许从服务生成的 200 联合类型中 Extract 原 DIGITAL_USE/nodes 分支。现行发布合同 db4c6570f97744f6470b7c321443456fa28fd14e、Authority d6081325376e1abfb9f5348ca63e5c30a58dbe21 保持。原 R2 及源码独审的实际双版本等价证据来自准确的原/新 blob：ebbfc29522623d5494b09917e11f76cf0a201cd8 → e4c0f1772461e23a556a364894a22d5c2cee27a6；b7ba29ad4024f0f186098046026f03f54d9f4d90 → 6054cf02998a6e6a1f6b8f837ec7eafc9c4725ce。此为更新该规格 Planning Audit 1 的准入，非完成任务、发布新合同或真实现场验收。"
+  }
 }
