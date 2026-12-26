@@ -2,11 +2,13 @@ import {
   createTransport,
   type Platform,
   type TransportResult,
+  type Transport,
   type TransportSignal,
 } from '../miniprogram/transport';
 import { createRequestOwner } from '../miniprogram/transport/lifecycle';
 
-import { assignedReferralsPath, readExactAssignedReferrals, referralCaseIds, type AssignedReferralsResult } from './assigned-referrals';
+import { assignedReferralsPath, readExactAssignedReferrals, referralCaseIds, type AssignedReferralsResult,
+  contactedPath, createContactWork, isOriginalReferralGrant, type ContactPorts, type ContactWork } from './assigned-referrals';
 
 import {
   claimDataRequestPath, dataRequestsPath, isCurrentDataRightsAssignment,
@@ -32,7 +34,29 @@ export function isServiceScopeGrant(row: StaffAssignment): boolean {
     && row.familyId === null && row.caseId === null && row.parentGrantId === null;
 }
 
+// Adapter receives the existing authenticated transport boundary, not raw response JSON.
+// FE001 validates this exact selector and no-store response before any data reaches the page.
+export type ContactSelectionReader = (
+  transport:Transport, bearerToken:string, caseId:string, signal:TransportSignal,
+) => ReturnType<ContactPorts['select']>;
+const readContractContactSelection:ContactSelectionReader=async(transport,bearerToken,caseId,signal)=>{
+  const response=await transport.request(assignedReferralsPath,'get',{bearerToken,signal,pathParams:{id:caseId},query:{view:'CONTACT_SELECTION'}});
+  if (response.kind==='http') {
+    if (response.status===401) return {kind:'unauthenticated'};
+    if (response.status===404) return {kind:'forbidden'};
+    if (response.status===503) return {kind:'unavailable'};
+  }
+  if (response.kind!=='data' || response.data.caseId!==caseId) return {kind:'error'};
+  const {items}=response.data;
+  if (new Set(items.map(row=>row.referralId)).size!==items.length) return {kind:'error'};
+  return {kind:'ready',items:items.flatMap(row=>row.contactEvents.map(event=>({
+    title:row.serviceLabel,detail:event.description,when:event.occurredAt,referral:row.referralId,
+    revision:row.version,evidence:event.evidenceRef,
+  })))};
+};
 export interface StaffSession {
+  openReferralContact?(assignment:StaffAssignment):ContactWork|null;
+  retireReferralContact?():void;
   readServiceScope(assignment: StaffAssignment, signal: TransportSignal): Promise<ServiceScopeResult>;
   readAssignments(signal: TransportSignal): Promise<StaffAssignmentsResult>;
   readAssignedReferrals(caseId: string, signal: TransportSignal): Promise<AssignedReferralsResult>;
@@ -59,6 +83,7 @@ export function createStaffSessionStore() {
       };
     },
     replace(session: StaffSession | null) {
+      snapshot.session?.retireReferralContact?.();
       snapshot = { revision: snapshot.revision + 1, session };
       for (const listener of listeners) listener();
     },
@@ -109,7 +134,7 @@ export function createBrowserStaffSession({
   personId,
   bearerToken,
   request = globalThis.fetch.bind(globalThis),
-}: StaffSessionCredentials): StaffSession {
+}: StaffSessionCredentials, readSelection:ContactSelectionReader=readContractContactSelection): StaffSession {
   const browserTransport = (recordStatus: (status: number) => void) => {
     const platform: Platform = {
       request({ url, method, header, data, success, fail }) {
@@ -146,7 +171,41 @@ export function createBrowserStaffSession({
   const claims = new WeakMap<VerificationTarget, {
     assignment: StaffAssignment; claimKey?: string; verifyKey?: string; current?: () => boolean;
   }>();
+  let contactWork:ContactWork|null=null;
+  let retired=false;
   const session: StaffSession = {
+    retireReferralContact() { retired=true; contactWork?.dispose(); contactWork=null; },
+    openReferralContact(original) {
+      contactWork?.dispose(); contactWork=null;
+      if (retired || !readSelection || !original.caseId || original.scope !== 'CASE'
+        || original.capability !== 'EXCEPTION_SUPPORT') return null;
+      const assign=Object.freeze({...original}), id=original.caseId;
+      contactWork=createContactWork({
+        async authorize(signal) {
+          if (retired || signal.cancelled) return 'forbidden';
+          const r=await session.readAssignments(signal);
+          if (retired || signal.cancelled) return 'forbidden';
+          return r.kind === 'ready' ? (isOriginalReferralGrant(assign,r.assignments) ? 'ready' : 'forbidden') : r.kind;
+        },
+        select(signal) { return readSelection(browserTransport(()=>{}),bearerToken,id,signal); },
+        async post(c,key,signal) {
+          if (retired || signal.cancelled) return {kind:'forbidden'};
+          let code:number|undefined;
+          const r=await browserTransport(n=>{code=n;}).request(contactedPath,'post',{
+            pathParams:{id,referralId:c.referral},bearerToken,signal,
+            header:{'If-Match':'"referral-v'+c.revision+'"','Idempotency-Key':key},body:{evidenceRef:c.evidence},
+          });
+          if (code===401) return {kind:'unauthenticated'};
+          if (code===403 || code===404) return {kind:'forbidden'};
+          if (code===409) return {kind:'conflict'};
+          if (code===422) return {kind:'ineligible'};
+          if (code===503 && r.kind==='http') return {kind:'unavailable'};
+          if (code!==200 || r.kind!=='data') return {kind:'unknown'};
+          return {kind:'receipt',receipt:r.data};
+        },
+      },id);
+      return contactWork;
+    },
     async readAssignments(signal) {
       let httpStatus: number | undefined;
       const transport = browserTransport(status => { httpStatus = status; });
