@@ -13,13 +13,15 @@ import type { RoundAttempt } from './recurrence';
 import { projectWithdrawal } from './withdrawal';
 import type { WithdrawalView } from './withdrawal';
 
+type HistoricalPrimary = { kind: 'direct'; text: string } | { kind: 'hidden' | 'retry' };
+
 type View =
   | { kind: 'hidden' | 'ready' | 'loading' | 'switch-submitting' | 'round-submitting' }
   | { kind: 'return-information' | 'confirm-round' | 'round-unknown' | 'round-stopped'; record: RecordSummary }
   | { kind: 'round-ready'; record: RecordSummary; current: RecordSummary; primary: boolean; closed: boolean }
   | { kind: 'confirm-switch'; previous: RecordSummary; target: RecordSummary }
   | Exclude<CaseHistory, { kind: 'detail' }>
-  | (Extract<CaseHistory, { kind: 'detail' }> & { withdrawal?: WithdrawalView })
+  | (Extract<CaseHistory, { kind: 'detail' }> & { withdrawal?: WithdrawalView; historicalPrimary?: HistoricalPrimary })
   | SwitchOutcome;
 type Binding = {
   transport: Transport;
@@ -127,6 +129,33 @@ Component({
         return;
       }
       this.setData({ view: { ...selected, withdrawal } });
+
+      // The ordinary current-formulation view is deliberately not a fallback for an old case.
+      const primary = await binding.transport.request('/api/v1/cases/{id}/problem-formulations/current', 'get', {
+        query: { view: 'HISTORICAL_PRIMARY' }, bearerToken: binding.context.bearerToken,
+        pathParams: { id: view.record.id }, signal: owner.signal,
+      });
+      const current = this.data.view;
+      if (!owner.active || bindings.get(this) !== binding || binding.owner !== owner
+        || current.kind !== 'detail' || current.record.status !== 'CLOSED'
+        || current.record.id !== view.record.id || current.record.version !== view.record.version) return;
+      if (primary.kind === 'http' && primary.status === 401) {
+        binding.rounds.clear();
+        this.clear();
+        this.setData({ view: { kind: 'unavailable' } });
+        binding.sessionExpired?.();
+        return;
+      }
+      let historicalPrimary: HistoricalPrimary;
+      if (primary.kind === 'data' && primary.status === 200) {
+        historicalPrimary = primary.data.sourceDisclosure === 'DIRECT'
+          ? { kind: 'direct', text: primary.data.primaryProblem } : { kind: 'hidden' };
+      } else if (primary.kind === 'http' && (primary.status === 404 || primary.status === 409)) {
+        historicalPrimary = { kind: 'hidden' };
+      } else {
+        historicalPrimary = { kind: 'retry' };
+      }
+      this.setData({ view: { ...current, historicalPrimary } });
     },
 
     retryWithdrawal(): void {
@@ -315,6 +344,10 @@ Component({
         || (this.data.view.kind === 'round-ready' && this.data.view.primary && !this.data.view.closed)) {
         bindings.get(this)?.owner?.cancel();
         this.closeA2001Sources();
+        if (this.data.view.kind === 'detail' && this.data.view.historicalPrimary) {
+          const { historicalPrimary: _discard, ...withoutPrimary } = this.data.view;
+          this.setData({ view: withoutPrimary });
+        }
         this.triggerEvent('returncurrent');
       }
     },

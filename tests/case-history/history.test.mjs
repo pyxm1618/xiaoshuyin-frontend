@@ -55,7 +55,7 @@ it('browses closed and other active cases, opens the same closed case, and retur
   await page.loadHistory();
   expect(page.data.view.kind).toBe('history');
   expect(await journey.readAuthorisedCurrent(testReadContext)).toMatchObject({ kind: 'current', caseId: overview.id });
-  expect(calls.map(call => call[0]).filter(path => path.startsWith(listPath + '/'))).toEqual([closedPath, withdrawalPath]);
+  expect(calls.map(call => call[0]).filter(path => path.startsWith(listPath + '/'))).toEqual([closedPath, withdrawalPath, closedPath + '/problem-formulations/current']);
   expect(calls.every(([, method, authorization]) => method === 'GET'
     && authorization === 'Bearer ' + testReadContext.bearerToken)).toBe(true);
 });
@@ -585,4 +585,111 @@ it('withholds writes on mismatched original scope and clears personal records af
   expect(owner.active).toBe(false);
   expect(state.purpose).toBeNull();
   expect(requests.every(call => call.method === 'GET')).toBe(true);
+});
+
+// U16 uses the actual transport decoder for the historical projection. Only the
+// mini-program network adapter is replaced here; ordinary history still uses its own reader.
+const historicalPath = '/api/v1/cases/{id}/problem-formulations/current';
+const historicalUrl = closedPath + '/problem-formulations/current?view=HISTORICAL_PRIMARY';
+const hiddenPrimary = { sourceDisclosure: 'HIDDEN' };
+const exactText = '  合成：家里能否商量一个都能遵守的约定？\n第二行。  ';
+async function historicalFixture(reply, context = testReadContext, expire) {
+  const { createTransport } = await import('../../apps/miniprogram/transport/index');
+  const ordinary = scenario({ ...fixtures, [listPath + '/' + other.id]: [200, other],
+    [withdrawalPath]: [200, withdrawalReceipt] });
+  const requests = [];
+  const read = createTransport({ baseUrl: 'https://fixture.invalid', platform: { request(req) {
+    const url = new URL(req.url);
+    requests.push({ url: url.pathname + url.search, method: req.method, auth: req.header.Authorization });
+    void Promise.resolve().then(() => reply()).then(([statusCode, data, cache = 'private,no-store']) => {
+      req.success({ statusCode, data: JSON.stringify(data), header: { 'content-type': 'application/json', 'cache-control': cache } });
+    });
+    return { abort() {} };
+  } } });
+  const transport = { request(path, ...args) {
+    return (path === historicalPath ? read : ordinary.transport).request(path, ...args);
+  } };
+  return { requests, transport, page: await mount(transport, context, expire) };
+}
+
+it('shows only the explicitly selected closed record’s exact words, through the actual page binding', async () => {
+  const { requests, page } = await historicalFixture(() => [200, { sourceDisclosure: 'DIRECT', primaryProblem: exactText }]);
+  await page.loadHistory();
+  await select(page, overview); // the new primary is not a past record
+  expect(requests).toEqual([]);
+  await select(page, closed);
+  expect(page.data.view).toMatchObject({ record: { id: closed.id }, withdrawal: { kind: 'recorded' },
+    historicalPrimary: { kind: 'direct', text: exactText } });
+  expect(requests).toEqual([{ url: historicalUrl, method: 'GET', auth: 'Bearer ' + testReadContext.bearerToken }]);
+  const template = readFileSync(new URL('../../apps/miniprogram/pages/case-history/index.wxml', import.meta.url), 'utf8');
+  const block = template.match(/<block wx:if="{{view.historicalPrimary.kind === 'direct'}}">([\s\S]*?)<\/block>/)?.[1];
+  expect(block).toContain('这份记录中的主要问题');
+  expect(block).toContain('{{view.historicalPrimary.text}}');
+  expect(template.match(/view\.historicalPrimary\.text/g)).toHaveLength(1);
+  page.returnToCurrent();
+  expect(JSON.stringify(page.data)).not.toContain('合成：家里');
+  expect(page.triggerEvent).toHaveBeenCalledWith('returncurrent');
+  await page.loadHistory();
+  await select(page, other);
+  expect(page.data.view.record.id).toBe(other.id);
+  expect(page.data.view).not.toHaveProperty('historicalPrimary');
+  expect(requests).toHaveLength(1);
+});
+
+it.each([
+  ['hidden', 200, hiddenPrimary, 'private,no-store', 'hidden'],
+  ['not found', 404, { code: 'CASE_NOT_FOUND', message: 'Case not found' }, '', 'hidden'],
+  ['wrong case version/phase', 409, { code: 'CASE_PHASE_CONFLICT', message: 'Case phase conflict' }, '', 'hidden'],
+  ['server issue', 500, { code: 'INTERNAL_ERROR', message: 'synthetic' }, '', 'retry'],
+  ['unknown provenance', 200, { sourceDisclosure: 'AI_LABEL_REQUIRED', primaryProblem: 'never disclose' }, 'private,no-store', 'retry'],
+  ['extra hidden text', 200, { ...hiddenPrimary, primaryProblem: 'never disclose' }, 'private,no-store', 'retry'],
+  ['missing private/no-store', 200, { sourceDisclosure: 'DIRECT', primaryProblem: 'never disclose' }, 'public', 'retry'],
+])('discards the former body without inventing an explanation or source: %s', async (_, code, body, cache, state) => {
+  let result = [200, { sourceDisclosure: 'DIRECT', primaryProblem: exactText }];
+  const { page, requests } = await historicalFixture(() => result);
+  await page.loadHistory(); await select(page, closed);
+  expect(page.data.view.historicalPrimary.text).toBe(exactText);
+  result = [code, body, cache]; await page.loadHistory();
+  const next = select(page, closed);
+  expect(page.data.view).toEqual({ kind: 'loading' });
+  await next;
+  expect(page.data.view.historicalPrimary).toEqual({ kind: state });
+  expect(page.data.view.withdrawal.kind).toBe('recorded');
+  expect(JSON.stringify(page.data)).not.toContain('never disclose');
+  expect(requests.map(x => x.url)).toEqual([historicalUrl, historicalUrl]);
+});
+
+it('retires only the same active session on a current historical read 401', async () => {
+  const expire = vi.fn();
+  const { page } = await historicalFixture(() => [401, { code: 'UNAUTHENTICATED', message: 'synthetic' }], testReadContext, expire);
+  await page.loadHistory(); await select(page, closed);
+  expect(page.data.view).toEqual({ kind: 'unavailable' });
+  expect(expire).toHaveBeenCalledOnce();
+});
+
+it.each(['hide', 'switch record', 'new session'])('late historical reads cannot restore words or expire another session after %s', async mode => {
+  let release; const once = new Promise(resolve => { release = resolve; }); const expire = vi.fn();
+  const { page, transport, requests } = await historicalFixture(() => once, testReadContext, expire);
+  await page.loadHistory(); const pending = select(page, closed);
+  await vi.waitFor(() => expect(requests).toHaveLength(1));
+  if (mode === 'hide') page.hide();
+  if (mode === 'switch record') { await page.loadHistory(); await select(page, other); }
+  if (mode === 'new session') {
+    page.configure(transport, { ...testReadContext, bearerToken: 'another-isolated-session' });
+    page.bindSessionExpiry(expire);
+  }
+  release(mode === 'new session' ? [401, { code: 'UNAUTHENTICATED', message: 'synthetic' }]
+    : [200, { sourceDisclosure: 'DIRECT', primaryProblem: exactText }]);
+  await pending;
+  expect(page.data.view.kind).toBe(mode === 'hide' ? 'hidden' : mode === 'new session' ? 'ready' : 'detail');
+  expect(page.data.view).not.toHaveProperty('historicalPrimary');
+  expect(expire).not.toHaveBeenCalled();
+});
+
+it('never reads the historical projection in the restricted read-only context', async () => {
+  const { page, requests } = await historicalFixture(() => [200, hiddenPrimary], { ...testReadContext, readOnly: true });
+  await page.loadHistory(); await select(page, closed);
+  expect(page.data.view.kind).toBe('detail');
+  expect(page.data.view).not.toHaveProperty('historicalPrimary');
+  expect(requests).toEqual([]);
 });

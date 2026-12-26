@@ -1,12 +1,10 @@
 {
   "repository": "pyxm1618/xiaoshuyin-frontend",
-  "feature": "017-fe-staff-authority-operations",
+  "feature": "014-fe-case-continuity-history",
   "kind": "implementation",
   "files": {
-    "apps/operations/assigned-referrals.ts": "09dced668661e4a385855fc9d854a9a2ffcf7b60bbdfb9138f3ea2a4d00afd1f",
-    "apps/operations/operations.tsx": "4d8512a76018e0dea8f644e78797bfa46040b8c3061df4934a9cb7768299e3d6",
-    "apps/operations/staff-session.ts": "161bd8cc1a09d9f52cb10d588dae64a885197847fe013d0ad4c7852434466b27",
-    "apps/operations/tests/assigned-referrals.test.ts": "5bb4339cd30fd64a8606a97c9eb4e397322cba60759d525dc7170fd669376ff0",
-    "tests/fe-017/account-session-host.test.mjs": "6271d7604edc38be25ee61bbae29adc6352e17b78348aadef3fbd2096c48d72b"
+    "apps/miniprogram/pages/case-history/index.ts": "9cd08663dc691c82975c885a4dfa53f6f38ef2968bd325e38d72e6883a940864",
+    "apps/miniprogram/pages/case-history/index.wxml": "be18c34a21d8cc092c8634a2ac03cbb9d2497cf6a303faaca4b8ec741f7cbb16",
+    "tests/case-history/history.test.mjs": "36e1a37ff1aab1e630b2fb0c833fdab49fc660d9dba12a71da0b6188f8d88ec8"
   }
 }

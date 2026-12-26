@@ -111,6 +111,11 @@
       <view class="x-title x-tight">阶段：{{view.record.phaseLabel}}</view>
       <view class="x-note x-tight">建立时间：{{view.record.createdDate}} {{view.record.createdTime}} UTC</view>
       <view class="x-note x-tight">最近更新：{{view.record.updatedDate}}</view>
+      <block wx:if="{{view.historicalPrimary.kind === 'direct'}}">
+        <view class="x-strong x-line-above">这份记录中的主要问题</view>
+        <text class="x-body">{{view.historicalPrimary.text}}</text>
+      </block>
+      <view wx:elif="{{view.historicalPrimary.kind === 'retry'}}" class="x-note x-tight">暂时无法核对主要问题，可返回列表重新打开。</view>
       <block wx:if="{{view.withdrawal.kind === 'recorded'}}">
         <view class="x-strong x-line-above">{{view.withdrawal.decision}}</view>
         <view class="x-note x-tight">结束时间：{{view.withdrawal.closedAt}}</view>
