@@ -1,17 +1,15 @@
 {
   "repository": "pyxm1618/xiaoshuyin-frontend",
-  "feature": "017-fe-staff-authority-operations",
-  "base": "fcfe55c391ce1edda13e40402019e1ad0cae7cfa",
-  "binding": "e3f5b1fb0c9d536f4e5dbf4efbbaf30e458e9bd1db15e66079e2573ba63ea278",
+  "feature": "014-fe-case-continuity-history",
+  "base": "1e6c05bb18b631f40ac8b66aa35217a486733d96",
+  "binding": "fe2d8307a2cc378ef51b8d24069e2d967dea552b7ac2fce58676045651b371c2",
   "tasks": {
-    "T008": {
-      "taskDigest": "f061a7b97fb0f52b77e6d056f7e715b9a41723242c687f009d7dc05138cb2529",
+    "T112": {
+      "taskDigest": "f59cbad4d36f2430b9ff3cbcfad8aa463015620495327e0697c9cb3a9fb018af",
       "files": [
-        "apps/operations/assigned-referrals.ts",
-        "apps/operations/operations.tsx",
-        "apps/operations/staff-session.ts",
-        "apps/operations/tests/assigned-referrals.test.ts",
-        "tests/fe-017/account-session-host.test.mjs"
+        "apps/miniprogram/pages/case-history/index.ts",
+        "apps/miniprogram/pages/case-history/index.wxml",
+        "tests/case-history/history.test.mjs"
       ]
     }
   }
