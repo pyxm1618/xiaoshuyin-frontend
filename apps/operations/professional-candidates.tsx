@@ -96,7 +96,7 @@ export function mountProfessionalCandidates(host:HTMLElement,port:CandidatePort,
   });
   const read=()=>{if(doc.visibilityState!=='hidden'&&port.current())void reader.first();else reader.hide();};
   const hidden=()=>{if(doc.visibilityState==='hidden')reader.hide();else read();};
-  const onSession=()=>{if(!port.current()){reader.close();host.replaceChildren();}};
+  const onSession=()=>{if(!port.current()){reader.close();if(section.parentNode===host)host.replaceChildren();}};
   const off=actions.subscribeSessionChange(onSession);
   win.addEventListener('focus',read);doc.addEventListener('visibilitychange',hidden);read();
   return ()=>{if(closed)return;closed=true;reader.close();off();win.removeEventListener('focus',read);doc.removeEventListener('visibilitychange',hidden);if(section.parentNode===host)host.replaceChildren();};
