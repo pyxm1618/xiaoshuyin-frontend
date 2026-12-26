@@ -1,17 +1,16 @@
 {
   "repository": "pyxm1618/xiaoshuyin-frontend",
-  "feature": "014-fe-case-continuity-history",
-  "base": "01133c2084609d75a4e4a0b4a6163be1afc6a977",
-  "binding": "7befda294127b644020d2b3f3173b7b0d51c42cd7f26ebff50734006ad330895",
+  "feature": "010-fe-child-participation",
+  "base": "90b54de6e04b1b0139a1a4c6f9018f48dd7b22c6",
+  "binding": "18591319e8f1df306d5d0441472062de76e8a9968ac08dd72f7b450a5ffe8bd4",
   "tasks": {
-    "T114": {
-      "taskDigest": "b482aa8d1577b2958d38d141955ae6e99709cdeb5e96ab251ac54ab2fbcf77f5",
+    "T107": {
+      "taskDigest": "8ffdd9ccdb6e578b7d251a581533ce4605babe54623a66d2c4173a02023c46d0",
       "files": [
-        "apps/miniprogram/pages/case-history/index.ts",
-        "apps/miniprogram/pages/case-history/index.wxml",
-        "apps/miniprogram/pages/case-history/reader.ts",
-        "apps/miniprogram/pages/case-history/recurrence.ts",
-        "tests/case-history/recurrence.test.mjs"
+        "apps/miniprogram/pages/family-entry/index.ts",
+        "apps/miniprogram/pages/parent-invite/index.ts",
+        "apps/miniprogram/pages/parent-invite/index.wxml",
+        "tests/parent-invite/component.test.mjs"
       ]
     }
   }
