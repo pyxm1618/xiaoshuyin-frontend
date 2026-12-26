@@ -1,9 +1,11 @@
 {
   "repository": "pyxm1618/xiaoshuyin-frontend",
-  "feature": "013-fe-digital-use-independent-review",
+  "feature": "017-fe-staff-authority-operations",
   "kind": "implementation",
   "files": {
-    "apps/miniprogram/pages/family-review/reader.ts": "e6781a1979a1889cd8fdb50efa2870583123671ec990e561d0c5abd89d00050e",
-    "tests/family-review/history.test.mjs": "f1a03e84c8b8cd7f2209a75be9eeea3719826a2d82c84b458481438135a90d4e"
+    "apps/operations/service-scope.tsx": "6d7c0a813cc5e1508bd67abf3b87289af319fccac0fbc7cd4fff9d85827c379f",
+    "tests/fe-017/service-scope.test.mjs": "f68926f90f66cb09d3cf031390c1012dafe64005005f1e8719422db0bcf375d7",
+    "apps/operations/staff-session.ts": "71b805c1e829c0b1f85c6d202c2c976f4ced0c3b97a7744676486cecedcebda6",
+    "apps/operations/operations.tsx": "6ca3d203f7c473a66d4dab2fc6e6a39a55334ae55c39b7d1ff9aae2a1cadc1bc"
   }
 }

@@ -21,7 +21,19 @@ export type StaffAssignmentsResult =
   | { kind: 'ready'; assignments: StaffAssignment[] }
   | { kind: 'unauthenticated' | 'forbidden' | 'error' };
 
+const serviceEntryPath = '/api/v1/service-entry';
+type ServiceEntry = Extract<TransportResult<typeof serviceEntryPath, 'get'>, { kind: 'data' }>['data'];
+export type ServiceScopeResult =
+  | { kind: 'ready'; entry: ServiceEntry }
+  | { kind: 'unauthenticated' | 'forbidden' | 'error' };
+
+export function isServiceScopeGrant(row: StaffAssignment): boolean {
+  return row.scope === 'GLOBAL' && row.capability === 'SERVICE_CONTROL'
+    && row.familyId === null && row.caseId === null && row.parentGrantId === null;
+}
+
 export interface StaffSession {
+  readServiceScope(assignment: StaffAssignment, signal: TransportSignal): Promise<ServiceScopeResult>;
   readAssignments(signal: TransportSignal): Promise<StaffAssignmentsResult>;
   readAssignedReferrals(caseId: string, signal: TransportSignal): Promise<AssignedReferralsResult>;
   readDataRequests(assignment: StaffAssignment, cursor: string | undefined, signal: TransportSignal, view?: typeof myPendingScope): Promise<PendingDataRequests>;
@@ -152,6 +164,26 @@ export function createBrowserStaffSession({
         return { kind: 'error' };
       }
       return { kind: 'ready', assignments };
+    },
+
+    async readServiceScope(assignment, signal) {
+      if (!isServiceScopeGrant(assignment)) return { kind: 'forbidden' };
+      const grantId = assignment.id;
+      async function checkGrant(): Promise<'ready' | 'error' | 'forbidden' | 'unauthenticated'> {
+        if (signal.cancelled) return 'error';
+        const current = await session.readAssignments(signal);
+        if (signal.cancelled) return 'error';
+        if (current.kind !== 'ready') return current.kind;
+        return current.assignments.some(row => row.id === grantId && isServiceScopeGrant(row))
+          ? 'ready' : 'forbidden';
+      }
+      const before = await checkGrant();
+      if (before !== 'ready') return { kind: before };
+      // This endpoint is public: no bearer, cookies, household selection or staff identifiers.
+      const result = await browserTransport(() => {}).request(serviceEntryPath, 'get', { signal });
+      const after = await checkGrant();
+      if (after !== 'ready') return { kind: after };
+      return result.kind === 'data' ? { kind: 'ready', entry: result.data } : { kind: 'error' };
     },
 
     async readDataRequests(assignment, cursor, signal, view) {
