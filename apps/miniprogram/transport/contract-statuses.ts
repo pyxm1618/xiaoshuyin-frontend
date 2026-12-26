@@ -19,7 +19,7 @@ export const operationResponses: Readonly<Record<string, Record<string, Record<n
   "/api/v1/data-requests/{id}": {"get":{"200":114,"401":25,"403":25,"404":25,"422":25,"500":25,"503":25}},
   "/api/v1/staff/cases/{caseId}/data-requests": {"get":{"200":117,"401":25,"404":25,"422":25,"500":25,"503":25}},
   "/api/v1/staff/cases/{caseId}/data-requests/{requestId}/claim": {"post":{"200":118,"401":25,"404":25,"409":25,"422":25,"500":25,"503":25}},
-  "/api/v1/staff/cases/{caseId}/data-requests/{requestId}/verify-scope": {"post":{"200":119,"401":25,"404":25,"409":25,"422":25,"500":25,"503":25}},
+  "/api/v1/staff/cases/{caseId}/data-requests/{requestId}/verify-scope": {"get":{"200":119,"401":25,"404":25,"422":25,"500":25,"503":25},"post":{"200":119,"401":25,"404":25,"409":25,"422":25,"500":25,"503":25}},
   "/api/v1/staff/professional-knowledge/candidates": {"get":{"200":127,"401":22,"403":25,"422":25,"500":27}},
   "/api/v1/staff/me": {"get":{"200":134,"401":22,"500":27}},
   "/api/v1/staff/capability-grants": {"post":{"200":135,"401":22,"403":25,"409":25,"422":25,"500":27}},
