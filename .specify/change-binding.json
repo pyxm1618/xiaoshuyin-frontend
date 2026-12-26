@@ -1,10 +1,9 @@
 {
   "repository": "pyxm1618/xiaoshuyin-frontend",
-  "feature": "017-fe-staff-authority-operations",
-  "kind": "implementation",
+  "feature": "001-fe-wechat-runtime-transport",
+  "kind": "transport-maintenance",
+  "rationale": "既有已发布本人回访导出原文件GET的窄原字节传输维护：仅明确originalAttachment且持现有bearer的该path保留原UTF-8 JSON字节、原媒体/原范围/错误/生命周期；其他普通请求保持text，旧T110及其它路由不改。不创建或重新签发，不变更合同、治理、任务完成状态或主要页面。",
   "files": {
-    "apps/operations/assigned-referrals.ts": "148c9005ac866bc65d443c7cfa76080c5c0cddd7435679b032b96c3b218f29d1",
-    "apps/operations/tests/assigned-referrals.test.ts": "de45a1b0e357b510b2a5ae2571c8431e77ae62f55a5f5e78a1bf8bd82d8112df",
-    "tests/fe-017/account-session-host.test.mjs": "30f6b39b07261957da58adbc7e5df3908e3ea30deb796033675b89afa51c9312"
+    "apps/miniprogram/transport/index.ts": "1d1ff888cfc3853a9fedbd1be4460683bab2d48172134c79381e7c0870857c87"
   }
 }
