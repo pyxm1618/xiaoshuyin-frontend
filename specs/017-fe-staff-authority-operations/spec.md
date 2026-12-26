@@ -42,6 +42,7 @@ V1 产品 §22.2；V1 技术 §§4、28.10 D8、28A；C3-01–07、C3-09 及其�
 FR-01 的本人分派操作是 `getStaffMe`。前端以工程准入候选 `e8bd03b10d23ce2306ac42a291bf90efc1917466` 为基础，合同父为 `f6500cc9489229e0eb95fbdc21cee6f03e9e9c2c`。合同锁定后端已发布的 `6df6aaa0c7cf4de73a21a51e1f2fb219841d8e48`，OpenAPI JSON blob 为 `06d2a48c39c52d7c5363448a4d5b54d8cc565e7f`，TypeScript blob 为 `b10c697392dc6d4bf236b9feba00c28765b4a9e6`。正式响应为 200、401、500。运营入口保护层的 403 作为拒绝处理。 [正式 JSON](https://github.com/pyxm1618/xiaoshuyin/blob/6df6aaa0c7cf4de73a21a51e1f2fb219841d8e48/packages/generated/openapi.json) · [正式类型](https://github.com/pyxm1618/xiaoshuyin/blob/6df6aaa0c7cf4de73a21a51e1f2fb219841d8e48/packages/generated/openapi.d.ts)
 
 [CONTRACT] GET /api/v1/staff/cases/{id}/referrals
+[CONTRACT] POST /api/v1/staff/cases/{id}/referrals/{referralId}/contacted
 
 后端 #419 已合入 `fedff1331474ec97f30926ec8cdaed0761c5e0c5`，本仓 Main 的正式生成合同已有 `listStaffCaseReferrals`。按当前认证的同案本人分派读取，只返回可披露的 ACCEPTED、CONTACTED 项及服务端记录时间。401 表示会话失效，404 为统一不可见，授权空、错误与失效分别处理。
 
@@ -119,3 +120,11 @@ T001／T002 由当前候选的根测试和构建取证。T003 在同一仍有实
 - 当前会话由原宿主交付。原 getStaffMe 是服务端现势分派；只认可当前本人有效 SERVICE_CONTROL + GLOBAL（familyId、caseId、parentGrantId 均 null）。普通 Account、普通 Staff、只有 CASE 或能力不符均无此工作入口。不可写字段或在 URL 中输入 grant/subject。
 - 点开后真实读取公开入口。不带 bearer、cookie、账号或个案参数；用当次返回的 contentVersion、serviceScope、aiDisclosure，逐项区分“服务是否开放：尚未核实”与“必要授权范围：尚未获批”。它们是成功读取的当前事实，不是网络故障，更不是“已关闭服务/已拒绝授权”。不根据日期/能力/登录/HTTP 200 推断开放。
 - 换会话、退出、收到失权、重载回到未登录、不能核实授权时清掉旧画面；本人返回、重新查看或重新进入且当前有权时可再次读取。请求失败显示“暂时无法读取”，不回填缓存。无按钮可改变状态、无假数据、无家庭记录，原分派/转介/资料办理与家庭端仍保留。
+
+## T008：本人原分派中登记一次已有凭据的联系尝试
+
+追溯：V1-C34（最低运营）、V1-C26（真实转介分层）。工作人员先从当前受信身份的真实分派进入案件，能分辨同一案件中不同的已接受服务，选一条已经发生且有凭据的联系尝试；明确确认后记录该次尝试，并能查看原待办已更新。此动作不拨号、不发消息，不代表已成功联系、完成交接或对方已接受服务。禁止录入内部 ID、填写自述冒充凭据、从序号猜测服务或用单一默认项代选。
+
+仅本人有效 GLOBAL→CASE EXCEPTION_SUPPORT 的当前同案访问。缺可信资源/事件源时业务不开放；普通只读清单不丢。服务、资格、发生及授权由既有后端判定，不在浏览器发明。其他两种运营办理 CONNECTED/UNREACHABLE、资料权利、正式生产源与外部联系本轮不做。
+
+这不是新增现实联系业务。原 T004 的只读约束继续对普通列表生效；只有本 T008 的本人独立选定、确认且后端已授权的真实联系尝试可以登记。同案有多项但凭实际显示仍无法区分的不允许误选；不能借同案新分派继续旧操作。
