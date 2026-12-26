@@ -130,6 +130,7 @@ interface FirstProblemComponent {
 
 interface ParentInviteComponent {
   configure(transport: Transport, context: ParentInviteContext, target: NewChildReceipt): void;
+  bindSessionExpiry?(expireSession: () => void): void;
   shareInvitation(event: WechatMiniprogram.Page.IShareAppMessageOption): ParentInviteShareContent;
   clear(): void;
 }
@@ -1149,7 +1150,10 @@ Page({
       canConfirmNewChildBinding: true,
     } }, () => {
       if (this.newChildReceipt !== target || this.connectedContext !== context) return;
-      this.connectedComponent<ParentInviteComponent>('#parent-invite')?.configure(transport, context, target);
+      const entry = this.runtimeEntry;
+      const invite = this.connectedComponent<ParentInviteComponent>('#parent-invite');
+      invite?.configure(transport, context, target);
+      invite?.bindSessionExpiry?.(() => this.expireClosureSession(context, entry));
       this.connectedComponent<BindingConfirmationComponent>('#binding-confirmation')?.configure(transport, context, {
         familyId: target.familyId, personId: target.personId, label: '刚刚为其建档的这位孩子',
       });

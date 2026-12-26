@@ -1,12 +1,11 @@
 {
   "repository": "pyxm1618/xiaoshuyin-frontend",
-  "feature": "014-fe-case-continuity-history",
+  "feature": "010-fe-child-participation",
   "kind": "implementation",
   "files": {
-    "apps/miniprogram/pages/case-history/index.ts": "9d2aef81f5ded200ec2e032c185c42094582c88a96ec6ec05ba3e7501d608ec1",
-    "apps/miniprogram/pages/case-history/index.wxml": "03e8dda969c5800f2fa1240cd918f7dd6ef8691a3481f60401b495cbe2198370",
-    "apps/miniprogram/pages/case-history/reader.ts": "783fe2770c569a5ecf9a6776cc548b1d91a73d6c5ea9aeb023475e80c5ebc529",
-    "apps/miniprogram/pages/case-history/recurrence.ts": "9ed22662108e7d66b695e4f710e8b3c1354ae55b75a86bba6f2515ecd8dbb8d1",
-    "tests/case-history/recurrence.test.mjs": "e77f13857104562690d27c9a368e50c343674a29060d569d51ebb92e6eacb0fe"
+    "apps/miniprogram/pages/family-entry/index.ts": "e0cb35f00c12c00842b5951175cddcc49e0d5d13304ff0dfb59cb783cf50946a",
+    "apps/miniprogram/pages/parent-invite/index.ts": "b0277f99fb85f7ef090e1587aca0e6344df13543815f7d0d029d463b13548089",
+    "apps/miniprogram/pages/parent-invite/index.wxml": "43a22f3ae19a8df452d72f9049377dcfcbbf7726973de6a512035d2f155c25e6",
+    "tests/parent-invite/component.test.mjs": "221be5fe38040d43a5ac1f796ae5d5762b0008e6dfd18fac6956c4850204d025"
   }
 }

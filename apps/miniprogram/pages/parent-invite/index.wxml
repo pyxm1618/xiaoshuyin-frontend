@@ -12,7 +12,22 @@
   <block wx:elif="{{stage === 'generated'}}">
     <view class="x-body x-space">邀请已生成。请通过微信私聊转给刚登记的孩子。</view>
     <view class="x-error x-space" wx:if="{{shareFeedback}}">{{shareFeedback}}</view>
+    <button wx:if="{{shareFeedback}}" class="x-secondary x-space" bindtap="recheckInvitation">核对原邀请</button>
     <button class="x-primary x-space" open-type="share" data-share-purpose="child-participation-invite">用微信分享这条邀请</button>
+  </block>
+  <block wx:elif="{{stage === 'checkLink'}}">
+    <view class="x-note x-space">暂时不能分享这条邀请。</view>
+    <button class="x-secondary x-space" bindtap="recheckInvitation">核对原邀请</button>
+  </block>
+  <view class="x-note x-space" wx:elif="{{stage === 'checking'}}">正在核对邀请…</view>
+  <block wx:elif="{{stage === 'notShareable'}}">
+    <view class="x-body x-space">原邀请现在不能分享。</view>
+    <view wx:if="{{shareFeedback}}" class="x-note x-space">{{shareFeedback}}</view>
+    <button class="x-secondary x-space" bindtap="checkRenewal">核对能否重新邀请</button>
+  </block>
+  <block wx:elif="{{stage === 'expiredConfirmed'}}">
+    <view class="x-body x-space">原邀请已到期。还想邀请这位孩子吗？</view>
+    <button class="x-primary x-space" bindtap="renewInvitation">重新生成邀请</button>
   </block>
   <view class="x-note x-space" wx:elif="{{stage === 'loading'}}">正在核对当前问题…</view>
   <view class="x-note x-space" wx:elif="{{stage === 'existing'}}">这件事已有该孩子的邀请或参与记录。</view>
