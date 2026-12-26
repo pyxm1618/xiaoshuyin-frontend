@@ -79,6 +79,8 @@ it('posts only the chosen released option against current Case, target and revis
   const outcome = await answerAssessmentChoice(transport, context, prompt, 0, key, createRequestOwner().signal);
   expect(outcome).toEqual({ kind: 'recorded', hasNext: true });
   expect(calls.map(call => call.method)).toEqual(['POST', 'GET']);
+  expect(new URL(calls[1].url).pathname + new URL(calls[1].url).search).toBe(path);
+  expect(new URL(calls[0].url).pathname).toBe(path + '/nodes/A2002/responses');
   expect(JSON.parse(calls[0].data)).toEqual({
     targetPersonId, expectedCaseVersion: locator.version, expectedNodeRevision: node.revision,
     expectedScenePackageVersion: 'v1', response: { choice: 'FURTHER_ASSESSMENT' },

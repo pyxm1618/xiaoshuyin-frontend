@@ -1,11 +1,21 @@
 {
   "repository": "pyxm1618/xiaoshuyin-frontend",
-  "feature": "017-fe-staff-authority-operations",
-  "kind": "implementation",
-  "files": {
-    "apps/operations/service-scope.tsx": "6d7c0a813cc5e1508bd67abf3b87289af319fccac0fbc7cd4fff9d85827c379f",
-    "tests/fe-017/service-scope.test.mjs": "f68926f90f66cb09d3cf031390c1012dafe64005005f1e8719422db0bcf375d7",
-    "apps/operations/staff-session.ts": "71b805c1e829c0b1f85c6d202c2c976f4ced0c3b97a7744676486cecedcebda6",
-    "apps/operations/operations.tsx": "6ca3d203f7c473a66d4dab2fc6e6a39a55334ae55c39b7d1ff9aae2a1cadc1bc"
+  "kind": "multi-slice",
+  "slices": {
+    "004-fe-assessment-triage": {
+      "kind": "implementation",
+      "files": {
+        "apps/miniprogram/pages/assessment-recovery/reader.ts": "dc2a609ec5025b93cfd50b09515325851cb5d01c6eec35e74f2cbec4ac1513d7",
+        "apps/miniprogram/pages/assessment-response/prompt.ts": "fc78b5f56f459f294ac345111c1f4b86c7309d730cdebd006f1560f4d2710f50",
+        "tests/family-entry/assessment-answer.test.mjs": "a76f9690dca0238be0fdf90f329e198a99f15a69df5f06cf33b37c39fe3fbfdb"
+      }
+    },
+    "009-fe-family-alliance-action": {
+      "kind": "implementation",
+      "files": {
+        "apps/miniprogram/pages/action-feedback/reader.ts": "09233a1e38b0c2d8f06e81e5f1ce1e27b0e491bf48df2fe1011863b87c8a5111",
+        "tests/action-feedback/reader.test.mjs": "b062ecceab3be183374d46b45b51772d614331b7c5eda8d224e96a850a1b040e"
+      }
+    }
   }
 }

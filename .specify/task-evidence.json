@@ -1,17 +1,31 @@
 {
   "repository": "pyxm1618/xiaoshuyin-frontend",
-  "feature": "017-fe-staff-authority-operations",
-  "base": "dcae0694ba616c1e3f847dc8a04dc8a1f8a19cbb",
-  "binding": "59c55c5d64b5df065bc11c5541b37ed801008e24eee610b3c62a8f79a787448d",
-  "tasks": {
-    "T010": {
-      "taskDigest": "dfbd60fc79d2194178b177b1c5d9c5cbd064a6909fbc949f58cc24f276e35897",
-      "files": [
-        "apps/operations/service-scope.tsx",
-        "tests/fe-017/service-scope.test.mjs",
-        "apps/operations/staff-session.ts",
-        "apps/operations/operations.tsx"
-      ]
+  "kind": "multi-slice",
+  "base": "ba78ba565874a1940dc5b9bd6bee6fbe669b7fe7",
+  "slices": {
+    "004-fe-assessment-triage": {
+      "tasks": {
+        "T021": {
+          "taskDigest": "c928410a2dd5bd1f319ea9abff353bc870f0736eecfcc36c76c9fd36162b8385",
+          "files": [
+            "apps/miniprogram/pages/assessment-recovery/reader.ts",
+            "apps/miniprogram/pages/assessment-response/prompt.ts",
+            "tests/family-entry/assessment-answer.test.mjs"
+          ]
+        }
+      }
+    },
+    "009-fe-family-alliance-action": {
+      "tasks": {
+        "T008": {
+          "taskDigest": "a2a0705e9bde16e21ae0bf64a82d09d88fcc94ac4a5db6192f710e32773bf913",
+          "files": [
+            "apps/miniprogram/pages/action-feedback/reader.ts",
+            "tests/action-feedback/reader.test.mjs"
+          ]
+        }
+      }
     }
-  }
+  },
+  "binding": "af6bf6313cbda774b6a238a7d22acbf93a0950b73b84ff87e3d3fe863dd21603"
 }
