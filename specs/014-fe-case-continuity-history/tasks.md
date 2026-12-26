@@ -21,3 +21,5 @@
 - [x] T112 普通家长冷登录从过往问题明选旧 CLOSED 案，只在原案详情按 HISTORICAL_PRIMARY 显示获准 DIRECT 原文；核新主案干扰、HIDDEN/失证撤文、401与会话变更、零业务写及真实同案隔离联验。 [REQ:U16] [VERIFY:test:tests/case-history/history.test.mjs]
 
 - [x] T113 普通成人冷登录从本人当前问题找回恢复计划约定的自行回访，按准确时点和原时区显示。核 CONTINUE 与 RESUME 隔离、无可披露/换案/撤权/失效清屏、零业务写、真实同案联验。 [REQ:U17] [VERIFY:test:tests/plan-followups/reader.test.mjs]
+
+- [ ] T114 普通发起家长冷登录后从当前或明选问题查直接上一轮，真实授权关系匹配本人的可见旧记录才能进入详情；核404/失败/迟到/换人清屏、不猜关系、同案真实联验与零新增业务写。 [REQ:U20] [VERIFY:test:tests/case-history/recurrence.test.mjs]
