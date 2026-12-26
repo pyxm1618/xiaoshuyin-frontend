@@ -24,3 +24,5 @@
 - [ ] 对真实 PG 里的获准、未获准、已撤权的合成账号分别以真实浏览器/HTTP 走场景。API 回读/浏览器显示及零业务写交叉验证；系统当前无 OPEN / 切换合同，不能把这次当作完整开放管理或渠道投产。
 
 - [ ] Withdrawal during public fetch: result suppressed by mandatory final same-grant reread; network error is distinct from confirmed revocation. Late results after session change never render. Separately account for setup/revocation writes; normal feature sends zero writes.
+
+- [ ] T009 仅修原默认四字段清单。已校验的旧/新合同下状态及服务端原时间不变，未知投影不显示，空结果仍可用；未新增任何选择或写操作，继承准确绑定和切换保护。
