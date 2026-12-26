@@ -46,7 +46,7 @@ T004 继承原隔离实现与两份验证入口的计划。正式接入复用运
 [FORBID] apps/miniprogram/
 [FORBID] .specify/
 [FORBID] packages/generated/
-[ADMISSION] {"tasks":["T001","T002","T004","T005","T006","T007"],"paths":["apps/operations/README.md","apps/operations/account-session-host.ts","apps/operations/bun.lock","apps/operations/index.html","apps/operations/main.tsx","apps/operations/operations.tsx","apps/operations/package.json","apps/operations/staff-session.ts","apps/operations/tsconfig.json","apps/operations/vite.config.mjs","tests/fe-017/staff-session.test.mjs","tests/fe-017/account-session-host.test.mjs","apps/operations/tests/account-session-host.test.ts","apps/operations/tests/staff-session.test.ts","apps/operations/assigned-referrals.ts","apps/operations/tests/assigned-referrals.test.ts","apps/operations/assigned-data-requests.ts","apps/operations/tests/assigned-data-requests.test.ts","tests/fe-017/assigned-data-requests.test.mjs"],"operations":["GET /api/v1/staff/me","GET /api/v1/staff/cases/{id}/referrals","GET /api/v1/staff/cases/{caseId}/data-requests","POST /api/v1/staff/cases/{caseId}/data-requests/{requestId}/claim","POST /api/v1/staff/cases/{caseId}/data-requests/{requestId}/verify-scope"],"gaps":[]}
+[ADMISSION] {"tasks":["T001","T002","T004","T005","T006","T007","T010"],"paths":["apps/operations/README.md","apps/operations/account-session-host.ts","apps/operations/bun.lock","apps/operations/index.html","apps/operations/main.tsx","apps/operations/operations.tsx","apps/operations/package.json","apps/operations/staff-session.ts","apps/operations/tsconfig.json","apps/operations/vite.config.mjs","tests/fe-017/staff-session.test.mjs","tests/fe-017/account-session-host.test.mjs","apps/operations/tests/account-session-host.test.ts","apps/operations/tests/staff-session.test.ts","apps/operations/assigned-referrals.ts","apps/operations/tests/assigned-referrals.test.ts","apps/operations/assigned-data-requests.ts","apps/operations/tests/assigned-data-requests.test.ts","tests/fe-017/assigned-data-requests.test.mjs","apps/operations/service-scope.tsx","tests/fe-017/service-scope.test.mjs"],"operations":["GET /api/v1/staff/me","GET /api/v1/staff/cases/{id}/referrals","GET /api/v1/staff/cases/{caseId}/data-requests","POST /api/v1/staff/cases/{caseId}/data-requests/{requestId}/claim","POST /api/v1/staff/cases/{caseId}/data-requests/{requestId}/verify-scope","GET /api/v1/service-entry"],"gaps":[]}
 [ADMISSION] {"tasks":["T003"],"paths":["tests/evidence/fe-017/staff-me-browser.json"],"operations":["GET /api/v1/staff/me"],"gaps":[]}
 
 T005 复用同文档 Account 宿主和现有 Staff 列表；精确复核本人分派项与父授予。打开案内列表才读申请，分页使用当次游标。明确选中后再次确认并发空 JSON 和幂等键。200 精确回执才报告接手并重读；未知保留原键并由本人主动重试。409 只提示冲突并重读；撤权和换会话清除回执与入口。现有转介保持。原独审运营应用测试经一条根用例入口复用。
@@ -79,3 +79,18 @@ T006 仅限当次本人接手回执。该轮无已接手重登读取合同。T00
 - 本人视图只接受本次读取返回的 requestId、submittedAt、type=DELETE、scopeKind=OWN_DIALOGUE_MESSAGE。将有效选择绑定到当前会话、原分派及父授权和该次本人读取。不把提交时间当接手时间，不合成 ClaimReceipt、旧幂等键或本地持久记录。保留 T006 的已绑定接手回执校验，拒绝手填、复制、普通列表和失效条目。核实前重验原分派，不以同案重新分派替代。
 - apps/operations/operations.tsx 复用原工作台和明确确认，保留同页接手后继续办理、键盘焦点及转介入口。区分待接手和本人待核的加载、空、失败和重读。切换时撤下旧选择、确认、游标和失效意图，隔离迟到结果。不得将未明结果换键重发。只在本人确认后沿 verify-scope 发送空对象与独立幂等键，防连点。未知结果仅当原意图、主体与授权仍有效时允许本人原键重试。409 重读不报成功，失权清屏。200 核同申请及核实时间、在线期限后重读本人待核列表，区分已核实与列表刷新失败，不因消失推断删除。
 - apps/operations/tests/assigned-data-requests.test.ts 与 tests/fe-017/assigned-data-requests.test.mjs 分别覆盖会话与原宿主回归。保留原未绑定回执拒绝用例。禁止修改其他页面、共享传输层、正式合同或测试入口。
+
+[ALLOW] apps/operations/service-scope.tsx
+[ALLOW] tests/fe-017/service-scope.test.mjs
+
+### T010 · 只读运营视图实施边界
+
+仅四个业务/验证文件：新组件 apps/operations/service-scope.tsx、新根测试 tests/fe-017/service-scope.test.mjs，外加原 staff-session.ts（增加小型读取方法，复用现有带取消的同源 typed transport，只有 staff/me 带当前会话凭据）和 operations.tsx（单一挂载点，当前本人 ready 分派下提供入口；不改两原业务子页）。不加依赖、路由、权限种类、鉴权系统、生成件、后台或公开接口。新增组件不另启动独立全站导航；读原获准 Case/资料仍如常。分派仅由服务端决定；前端比对选中 grant.id、SESSION revision 和现行作用域，其余 ID 不展示。
+
+打开、手动重读及页面重新获得焦点/可见时先清空旧结果，核本人 /staff/me，若仍有该 GLOBAL 授权才调用 getServiceEntry。采用结果前检查请求代、当前会话和同一 grant；必须在公开读取与展示间再核一次当前 grant，防实测的在途撤权异常。权责是“工作人员此时可看此运营入口”；公开 GET 本身对家庭公开，没有工作人员专用后端访问闸。普通用户仍可读取原家庭入口，此处不隐瞒这一事实。出错显示暂时不可读，真实就绪但失权撤入口并刷新分派；同会话换人/签出清理覆盖飞行中或回包未采用。无长轮询，不声称实时推送撤权。重新载入会话状态不得存浏览器；原已批准宿主再次交付真实合法会话后才重新读取。
+
+按原相同业务 admission group 补 T010 的原因是两处早已归属该组的宿主文件不可在不同组重复登记；原组其余项和 T003 独立组一字不删，不将组内原写端点授权为 T010 操作。T010 自身业务请求严格两 GET；正式 freshness 验证按机制计算并集/传递 schema，不假设一定能绕开 FE001。两条新精确路径在当前 ownership **尚未登记**，正式实现 PR 前由唯一治理 writer 在独立准入中只补这两条 FE017 归属，不能由业务 PR 自授；已登记的两个宿主不新增归属，operations.tsx 的原 FE018 联合归属不变。独立候选可先基于此计划通过规划审查后准备，不必等新共用合同，正式合成时由运营长老唯一写入两处接点、避免与 T008 交叉覆盖。保留 T009 旧默认形，不触其逻辑。
+
+真浏览器/真实 TCP/真实普通 PostgreSQL 办理验收用法及负例见 analyze；单测的拦网错误、合成特例与真服务执行分列。正式 CI / 准入 / 独审分别核当前准确候选，本轮不触发。
+
+Unknown on final authorization reread hides result and reports unavailable; definitive lost entitlement removes entry. Match session revision, subject, exact original grant and request generation again before publication. Do not poll.
