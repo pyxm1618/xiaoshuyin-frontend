@@ -1270,6 +1270,12 @@
     ],
     "tests/evidence/fe018/inventory.txt": [
       "018-fe-visual-admission"
+    ],
+    "apps/operations/service-scope.tsx": [
+      "017-fe-staff-authority-operations"
+    ],
+    "tests/fe-017/service-scope.test.mjs": [
+      "017-fe-staff-authority-operations"
     ]
   }
 }

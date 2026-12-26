@@ -16,3 +16,11 @@
 
 - [ ] CHK010 本人无本地回执重登，从原分派打开本人待核视图，默认列表无 view，两个视图分别分页。空、失败、切换、晚到和取消不触发写入。提交时间不标为接手时间。
 - [ ] CHK011 原同页接手和重登本人明选均能独立核实。无绑定、其他人、换案、撤销或替换原分派和父授权不得沿用旧操作。核实成功重读移出，冲突及未知不推断成功，原键恢复不重复接手，核实不表示删除完成。
+
+### T010 独立复核
+
+- [ ] 打开入口、新登录、刷新/重获焦点均复核本人现行 GLOBAL SERVICE_CONTROL；普通 Staff、只有 CASE、撤权或换号不读作有权。原家庭公开 GET 可独立调用；公开投影与工作人员入口资格不是一件事。
+- [ ] 两条业务 GET 无其它 mutating call。真实读取 200 的五个字段正确呈现，两个未决原因互不混淆；500、网络错误、异常契约分开处理，不借已有结果兜底。可键盘操作和回退；换号/重新加载/异步晚回不闪旧内容。
+- [ ] 对真实 PG 里的获准、未获准、已撤权的合成账号分别以真实浏览器/HTTP 走场景。API 回读/浏览器显示及零业务写交叉验证；系统当前无 OPEN / 切换合同，不能把这次当作完整开放管理或渠道投产。
+
+- [ ] Withdrawal during public fetch: result suppressed by mandatory final same-grant reread; network error is distinct from confirmed revocation. Late results after session change never render. Separately account for setup/revocation writes; normal feature sends zero writes.
