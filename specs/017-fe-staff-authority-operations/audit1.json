@@ -2,39 +2,72 @@
   "feature": "017-fe-staff-authority-operations",
   "role": "Plan AI 2",
   "decision": "PASS",
-  "reviewer": "ops_t008_accepted_shared_plan_equivalence_a1",
-  "checkedAt": "2026-12-26T11:28:54.799Z",
-  "frontendBase": "78edc1d8d88fe90cc3039805ea12ba2a4c113fbf",
-  "planningHead": "d7f15ef5c948d1f136a986e682f5b31316ddfcb6",
-  "planningTree": "f343501ab19ba55288466e1b21c78b2aefa71091",
-  "reviewedBackend": "dbf9521d3c77b53421ef1c9cf74f50f5ef2ae553",
-  "contractSource": "dbf9521d3c77b53421ef1c9cf74f50f5ef2ae553",
+  "reviewer": "ops_t011_professional_candidates_plan_a1",
+  "checkedAt": "2026-12-26T14:48:07.178651+00:00",
+  "frontendBase": "2aaaaa6a6a87805d040e498624113fbc3702d412",
+  "planningHead": "bdaf8a108592f471c0ef356d2cd0ddaa6a85f1f6",
+  "planningTree": "a530b9bdb6c8b11246a127b200563ba4e4b37280",
+  "reviewedBackend": "e607b1d259a80bbd137f83a850db492b5645016a",
+  "contractSource": "e607b1d259a80bbd137f83a850db492b5645016a",
   "authoritySource": "d6081325376e1abfb9f5348ca63e5c30a58dbe21",
-  "evidence": "Independent original T008 limited Audit 1 equivalence re-sign, actual accepted parent 78edc1d8d88fe90cc3039805ea12ba2a4c113fbf / tree 7c98a9013dc0b2d0ae11c330e8cfcdb4d616d0df, independently verified remote push 51937222113 exact six SUCCESS. Prior independently signed content evidence libfile_2d8ff115e8608191a9598feaca3e5c06 SHA256 114d48a532359e8dcc7af62445eaac491b98605542d6c36e933feaf4aed69bdd. Actual 16ef-to-78ed changes are seventeen paths confined to family data-rights and its governance evidence, with exactly three added 015 ownership paths; 017 five docs, ownership of all original five implementation files, authority source, generated contract, shared transport, operations and FE017 tests unchanged. Independently regenerated on exact parent: spec/plan/checklist/tasks byte-identical to reviewed content, only analyze parent SHA refreshed. Actual unsigned planning Git object d7f15ef5c948d1f136a986e682f5b31316ddfcb6 / f343501ab19ba55288466e1b21c78b2aefa71091 independently fetched and compared five files byte-for-byte with freshly regenerated originals; actual validateSpecs 18 features, unchanged completed T009/T010, new T008 unchecked. Existing group and ownership preserved, adds solely CONTACTED POST to seven operations. Previously reviewed actual backend generated dbf dual blobs c15b0301d7beb48f85afbc05be43a8b3b8a7778b and 262bbcff1924a59085c73d240b73ab8539c09151 remain identical, existing GET/POST contract closure digest 2979e705f4a78a68a0045fecac764e22e10914c2eb115c9ab8c006086c3602e8. Canonical five file digests independently computed using actual repository planDigest. Main unchanged. This is only exact plan admission, not final implementation Audit 2, new formal CI, deployment, or real contact execution. No business files changed by this planning admission.",
+  "evidence": "Independent original T011 A1 limited equivalent formal admission: exact parent 2aaaaa6a6a87805d040e498624113fbc3702d412/tree c498fbd7d7e5e674424ddcc27a932ba10c168872, actual #176 merged and exact post 51959283718 six SUCCESS; #173 accepted shared source; actual #502 e607b1d259a80bbd137f83a850db492b5645016a/tree321d4e6ae9e892c1adeeb8ff62d9bfab0eab79ea with post CI51947818716/Spec51947818842 SUCCESS. Official current FE/BE references fetched independently. Original T011 private A1 frozen archive libfile_05e912e153e88191a2039cf56d0ad04c SHA256 f8a8e442f1fbfb4850187cc0af9585ca14dc342bc0a318067c4a73166a5edb31. Compared actual Git commit bdaf8a1 full five specs: original T011 A1 suffix frozen byte-equal, new analyze evidence only historical linkage and current actual product host boundary, prior accepted tasks and prior operations remain unchanged; added only T011 unchecked new task/one GET/two exact ALLOW paths in current group; ownership JSON diff adds exactly those two singleton017 paths, old host owners preserved. Actual 396a vs official e607 seven source/contract/test blobs unchanged, generated contract pair FE/BE matches 99853d5d9f58079e86fcf8a6265e79ddb088a443/76c57f58a7afcbaa9fc459034d7f3455398f13cd. validateSpecs 18 canonical, T011 requirement V1-C34, T008/9/10 completed unaffected, official actual-tree freshness authority (10) CURRENT, contract (2) CURRENT via unchanged repository functions in local audited tree, five canonical planDigest computed. T011 metadata semantics original; private product Audit2 or historical host test evidence does not sign new product combination. Signoff solely actual six-path Plan candidate, no code or production. Prior accepted 017 audit receipt preserved verbatim semantically in previousAcceptedAudit; no changed role or restored grant. Main remained 7ecd. No browser/PG re-run, CI/merge approval or actual professional approval.",
   "artifacts": {
-    "spec.md": "c199fc0083822b7b63bff9ca8aefcb66cb8f886937dc026f64cce45361aa1f06",
-    "plan.md": "5d011ad4ed517e3ce888a55db06dccf044d41136eaa131339bb4efdefa19b79b",
-    "checklist.md": "6b4059f67fbdd516050b1c32198d1b168f96caa40bba2aceb8be2978886b88c4",
-    "tasks.md": "3046d3b29f8f20977e46720273b75009fe2a159c02f2467cd6e5018ab3845963",
-    "analyze.md": "b3c671dabba0bd3e3bc6f5004a8fa187ecaef30900d6ca1a29ff1781b7933980"
+    "spec.md": "4abe206afa1680049c160f3717d41957f3bf6c83b20895a4764d164f90b92389",
+    "plan.md": "4c3262bf8d01a5d8c8c2ef34280240e6f71ab0d78fef042fa585321f5699193c",
+    "checklist.md": "496389b30eb782dfafe13e2e8d7a336087f895b087c01613f3631d690abab077",
+    "tasks.md": "6064a6f704d68f9893ce62e4b03c7edd1f483ee0f73cda73abae5bfde0672e38",
+    "analyze.md": "ae57888dd33b18e7f77cb6a3cdd128be8b210e2dc1f5f73de675bbed815a043f"
   },
   "semanticAssessment": {
     "businessSemantics": "CHANGED",
-    "rationale": "V1-C34 / V1-C26 T008 permits actual assigned staff to record one evidenced past contact attempt and refresh its existing case, adding only the already published CONTACTED write, no new grant, broad visibility, outreach, real contact provider, successful-connection assertion or changed T009/T010 behavior.",
-    "evidence": "V1 product §22.2, V1 technical §28.10; exact current staff parent and case grant, same identity and case, selected event from currently authorized source and exact version. Default GET remains distinct. Unknown transient response hides prior detail, disallows writes except an explicit same-intent same-key recovery after grant recheck; terminal revocation or switched identity drops the intent. HTTP200 correct N+1 is only success proof, no automatic new key, no pretend success or actual contact, no tests in production. Prior actual isolated same-case HTTP/PG/browser and independent implementation evidence inherited, not rerun here."
+    "rationale": "V1-C34 / §22.2 and V1 technical §28.10 permit the narrow read-only candidate-version metadata view through the existing explicit, revocable, scoped GLOBAL PROFESSIONAL_REVIEW Staff grant. The new read action is not a grant/assignment, professional qualification, professional review or approval. Preserve existing T008/T009/T010 semantics.",
+    "evidence": "Current same account/person/session, unique active global grant, server independently validates current authority. Exact accepted GET returns only seven scoped metadata fields, NOT_ASSESSED, actual effective source snapshot count, UTC time, two permitted review states, true nextAfter, max20. No source/title/body/free text PII, internal ID input, fake approval, business writes or production action. Current-only generation cancels stale responses including 401/403 side effects, keeps real 0 distinct from failed read. Required real synthetic PG+HTTP+DOM proof and fresh code Audit2 on final current host; prior single reference child does not prove UI pagination."
   },
   "equivalenceRenewal": {
-    "priorReviewedPlanningHead": "63f5ad75004f671bc564636308c5e24e61806902",
-    "priorReviewedPlanningTree": "a06017956a3462dfde4f183b0ba06f4761add172",
-    "priorReviewedArtifactDigests": {
+    "originalFrozenArchiveSHA256": "f8a8e442f1fbfb4850187cc0af9585ca14dc342bc0a318067c4a73166a5edb31",
+    "priorPrivateA1": "ops_t011_professional_candidates_plan_a1",
+    "actualAcceptedBasePostPushCI": 51959283718,
+    "decision": "LIMITED PASS - exact current planning base and six-file planning delta; only admission, not product/CI signoff."
+  },
+  "previousAcceptedAuditSHA256": "86c0eef8ad9503ed1702b228a6bb0ba6bb01aaecd4361fe656b844ab24844209",
+  "previousAcceptedAudit": {
+    "feature": "017-fe-staff-authority-operations",
+    "role": "Plan AI 2",
+    "decision": "PASS",
+    "reviewer": "ops_t008_accepted_shared_plan_equivalence_a1",
+    "checkedAt": "2026-12-26T11:28:54.799Z",
+    "frontendBase": "78edc1d8d88fe90cc3039805ea12ba2a4c113fbf",
+    "planningHead": "d7f15ef5c948d1f136a986e682f5b31316ddfcb6",
+    "planningTree": "f343501ab19ba55288466e1b21c78b2aefa71091",
+    "reviewedBackend": "dbf9521d3c77b53421ef1c9cf74f50f5ef2ae553",
+    "contractSource": "dbf9521d3c77b53421ef1c9cf74f50f5ef2ae553",
+    "authoritySource": "d6081325376e1abfb9f5348ca63e5c30a58dbe21",
+    "evidence": "Independent original T008 limited Audit 1 equivalence re-sign, actual accepted parent 78edc1d8d88fe90cc3039805ea12ba2a4c113fbf / tree 7c98a9013dc0b2d0ae11c330e8cfcdb4d616d0df, independently verified remote push 51937222113 exact six SUCCESS. Prior independently signed content evidence libfile_2d8ff115e8608191a9598feaca3e5c06 SHA256 114d48a532359e8dcc7af62445eaac491b98605542d6c36e933feaf4aed69bdd. Actual 16ef-to-78ed changes are seventeen paths confined to family data-rights and its governance evidence, with exactly three added 015 ownership paths; 017 five docs, ownership of all original five implementation files, authority source, generated contract, shared transport, operations and FE017 tests unchanged. Independently regenerated on exact parent: spec/plan/checklist/tasks byte-identical to reviewed content, only analyze parent SHA refreshed. Actual unsigned planning Git object d7f15ef5c948d1f136a986e682f5b31316ddfcb6 / f343501ab19ba55288466e1b21c78b2aefa71091 independently fetched and compared five files byte-for-byte with freshly regenerated originals; actual validateSpecs 18 features, unchanged completed T009/T010, new T008 unchecked. Existing group and ownership preserved, adds solely CONTACTED POST to seven operations. Previously reviewed actual backend generated dbf dual blobs c15b0301d7beb48f85afbc05be43a8b3b8a7778b and 262bbcff1924a59085c73d240b73ab8539c09151 remain identical, existing GET/POST contract closure digest 2979e705f4a78a68a0045fecac764e22e10914c2eb115c9ab8c006086c3602e8. Canonical five file digests independently computed using actual repository planDigest. Main unchanged. This is only exact plan admission, not final implementation Audit 2, new formal CI, deployment, or real contact execution. No business files changed by this planning admission.",
+    "artifacts": {
       "spec.md": "c199fc0083822b7b63bff9ca8aefcb66cb8f886937dc026f64cce45361aa1f06",
       "plan.md": "5d011ad4ed517e3ce888a55db06dccf044d41136eaa131339bb4efdefa19b79b",
       "checklist.md": "6b4059f67fbdd516050b1c32198d1b168f96caa40bba2aceb8be2978886b88c4",
       "tasks.md": "3046d3b29f8f20977e46720273b75009fe2a159c02f2467cd6e5018ab3845963",
-      "analyze.md": "21b906458c5cc7a43caca4163cba39a74cd0c542c55d8c3cd18ed0e419691687"
+      "analyze.md": "b3c671dabba0bd3e3bc6f5004a8fa187ecaef30900d6ca1a29ff1781b7933980"
     },
-    "equivalentAcceptedA": "16efb7ebf90cbae5fe539f47539063a737eb666c",
-    "actualAcceptedBasePostPushCI": 51937222113,
-    "decision": "LIMITED PASS- precise accepted parent and actual five-file content rebound; no future base or code Audit2 signature."
+    "semanticAssessment": {
+      "businessSemantics": "CHANGED",
+      "rationale": "V1-C34 / V1-C26 T008 permits actual assigned staff to record one evidenced past contact attempt and refresh its existing case, adding only the already published CONTACTED write, no new grant, broad visibility, outreach, real contact provider, successful-connection assertion or changed T009/T010 behavior.",
+      "evidence": "V1 product §22.2, V1 technical §28.10; exact current staff parent and case grant, same identity and case, selected event from currently authorized source and exact version. Default GET remains distinct. Unknown transient response hides prior detail, disallows writes except an explicit same-intent same-key recovery after grant recheck; terminal revocation or switched identity drops the intent. HTTP200 correct N+1 is only success proof, no automatic new key, no pretend success or actual contact, no tests in production. Prior actual isolated same-case HTTP/PG/browser and independent implementation evidence inherited, not rerun here."
+    },
+    "equivalenceRenewal": {
+      "priorReviewedPlanningHead": "63f5ad75004f671bc564636308c5e24e61806902",
+      "priorReviewedPlanningTree": "a06017956a3462dfde4f183b0ba06f4761add172",
+      "priorReviewedArtifactDigests": {
+        "spec.md": "c199fc0083822b7b63bff9ca8aefcb66cb8f886937dc026f64cce45361aa1f06",
+        "plan.md": "5d011ad4ed517e3ce888a55db06dccf044d41136eaa131339bb4efdefa19b79b",
+        "checklist.md": "6b4059f67fbdd516050b1c32198d1b168f96caa40bba2aceb8be2978886b88c4",
+        "tasks.md": "3046d3b29f8f20977e46720273b75009fe2a159c02f2467cd6e5018ab3845963",
+        "analyze.md": "21b906458c5cc7a43caca4163cba39a74cd0c542c55d8c3cd18ed0e419691687"
+      },
+      "equivalentAcceptedA": "16efb7ebf90cbae5fe539f47539063a737eb666c",
+      "actualAcceptedBasePostPushCI": 51937222113,
+      "decision": "LIMITED PASS- precise accepted parent and actual five-file content rebound; no future base or code Audit2 signature."
+    }
   }
 }
