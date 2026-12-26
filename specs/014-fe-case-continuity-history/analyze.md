@@ -61,3 +61,7 @@ Backend Main `f0b21072a33db21baa50d35cdd034a1c9d20dd04` / frontend contract cand
 验收用独立 U16 真 HTTP/PG bridge（已验后端 fcc8f8e5e47a67437080a692db35b3464b492705，前端正式源 dbf 的此 operation/投影要核相同），建真实确定性来源、关闭旧案、另建新案，旧会话失效后由新组件发现原案，现势失证二次冷开不返文。参考 consumer 历史验收不能算本次前端已过。离线与联调、独立审核二及平台最终受理分别核实，不预签。
 
 以上 78ed/dbf 为初次审计和实际同案联验的历史证据。当前前端经 #173 正式同步后，准确集成 fcfe55c391ce1edda13e40402019e1ad0cae7cfa，BE e607b1d259a80bbd137f83a850db492b5645016a，生成 openapi.json blob 99853d5d9f58079e86fcf8a6265e79ddb088a443、openapi.d.ts blob 76c57f58a7afcbaa9fc459034d7f3455398f13cd；实际历史 GET 及其递归引用的 27 个定义与旧正式 dbf 源全部相同，三条预属路径、选择器传输与权限不变。该次共享同步与历史任务无业务耦合，继承原同案隔离真验，不扩大 U16。
+
+## T113 · 已接受的恢复读取合同与实际用户断点
+V1产品需求 §2.9、§22.1 U17 及 V1-C15～17、V1技术设计 §26/§28.11；后端 specs/phase4-caregiver-action-plan/spec-current-resumed-return.md FR1–3 明确真实暂停→恢复后无需旧计划号可只读找回本次预约，联系/提醒必须独立有据。BE integration e607b1d259a80bbd137f83a850db492b5645016a 已接受 #499；前端 integration 2aaaaa6a6a87805d040e498624113fbc3702d412 已接收同源生成契约与严格 selector 校验；归属是 014，而非 015 数据权利。
+实际 family-entry.openMyFollowups 从本人 /me、当前家庭及 /cases 的唯一 primary 建 locator；plan-followups/reader.ts:81–101 仅发 CURRENT_CONFIRMED_RETURN，合法 UNAVAILABLE 直接终止。现 WXML 只认 current-return，index.ts 将此种视图与导出资格关联；若简单把恢复回包冒充此态即扩权。T113 只从现有用户入口弥补此处，不把恢复确认为新的 CONTINUE。允许读合法新投影，不改数据权利、历史读、默认命令、设备登录或任何提醒渠道。使用原 #499 真实隔离后端及其同案桥验证（其冻结 fcc8 后此业务未变），它本身不是小程序端验收；另验实际页面行为。
