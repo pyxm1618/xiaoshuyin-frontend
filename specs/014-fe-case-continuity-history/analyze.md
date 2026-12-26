@@ -65,3 +65,6 @@ Backend Main `f0b21072a33db21baa50d35cdd034a1c9d20dd04` / frontend contract cand
 ## T113 · 已接受的恢复读取合同与实际用户断点
 V1产品需求 §2.9、§22.1 U17 及 V1-C15～17、V1技术设计 §26/§28.11；后端 specs/phase4-caregiver-action-plan/spec-current-resumed-return.md FR1–3 明确真实暂停→恢复后无需旧计划号可只读找回本次预约，联系/提醒必须独立有据。BE integration e607b1d259a80bbd137f83a850db492b5645016a 已接受 #499；前端 integration 2aaaaa6a6a87805d040e498624113fbc3702d412 已接收同源生成契约与严格 selector 校验；归属是 014，而非 015 数据权利。
 实际 family-entry.openMyFollowups 从本人 /me、当前家庭及 /cases 的唯一 primary 建 locator；plan-followups/reader.ts:81–101 仅发 CURRENT_CONFIRMED_RETURN，合法 UNAVAILABLE 直接终止。现 WXML 只认 current-return，index.ts 将此种视图与导出资格关联；若简单把恢复回包冒充此态即扩权。T113 只从现有用户入口弥补此处，不把恢复确认为新的 CONTINUE。允许读合法新投影，不改数据权利、历史读、默认命令、设备登录或任何提醒渠道。使用原 #499 真实隔离后端及其同案桥验证（其冻结 fcc8 后此业务未变），它本身不是小程序端验收；另验实际页面行为。
+
+## T114 · 现势证据与范围
+V1产品需求§22 U20、C13/C14/C29；V1技术设计§6/28.11；V1前端信息架构 L815 U20「我的→历史 Case」及V1页面与屏幕架构 U20；037/source-return/spec、case-recurrence-source-read.openapi.yaml 规定结果 B 的直接前案 A 受双方现势读取权限与原发起人约束，不推导专业结论。BE integration e607b1d259a80bbd137f83a850db492b5645016a，生成已正式同步。FE 831b93ddfb3f5451857d7e7dc98575390f26eab9 的 recurrence.ts 只发从 A 开 B 的 POST，读回用当前 bearer 所绑定的 attempt.receipt；跨会话为空。reader.ts 当前默认过滤 primary，family-entry 挂载原 case-history；实际家庭业务没有调用直接来源 GET，只有 transport 具备该 selector。T113 已纳入本父，与此工作共享规划但不改原行为或勾选。在 T114 之前，真后端夹具通过不等于真实家庭 UI 可用。
