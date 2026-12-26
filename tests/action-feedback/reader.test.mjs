@@ -64,6 +64,20 @@ describe('existing family alliance actions and stored feedback', () => {
     expect(calls.every(([, method]) => method === 'GET')).toBe(true);
   });
 
+  it('reads the authorised ordinary Scene, not a different projected view', async () => {
+    const { transport, calls } = open({ [scenePath]: [200, { status: 'UNAVAILABLE' }] });
+    const sceneRequests = [];
+    const observed = { request(route, method, ...args) {
+      if (route === '/api/v1/cases/{id}/scene') sceneRequests.push({ method, query: args[0]?.query });
+      return transport.request(route, method, ...args);
+    } };
+    expect(await readAllianceActions(observed, testReadContext, locator)).toEqual({ kind: 'unavailable' });
+    expect(sceneRequests).toEqual([{ method: 'get', query: undefined }]);
+    expect(calls.filter(([url]) => url.startsWith(scenePath)).map(([url, method]) => [url, method]))
+      .toEqual([[scenePath, 'GET']]);
+    expect(calls.every(([, method]) => method === 'GET')).toBe(true);
+  });
+
   it.each([
     [200, { ...scene, caseVersion: locator.version + 1 }],
     [404, { code: 'CASE_NOT_FOUND', message: 'isolated' }],

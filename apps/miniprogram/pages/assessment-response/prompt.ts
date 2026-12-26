@@ -2,7 +2,7 @@ import { noticeHash } from '../guardian-consent/notice-hash';
 import type { components, operations } from '../../../../packages/generated/openapi';
 
 type NodeDetail = Extract<operations['getDigitalUseSceneNode']['responses'][200]['content']['application/json'], { caseId: string }>;
-export type Scene = operations['getDigitalUseScene']['responses'][200]['content']['application/json'];
+export type Scene = Extract<operations['getDigitalUseScene']['responses'][200]['content']['application/json'], { sceneCode: 'DIGITAL_USE'; nodes: unknown[] }>;
 
 type PromptBasis = {
   caseId: string; caseVersion: number; targetPersonId: string;

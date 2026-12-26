@@ -4,7 +4,7 @@ import type { operations } from '../../../../packages/generated/openapi';
 import type { Transport, TransportSignal } from '../../transport/index';
 import type { AuthorisedReadContext, CaseLocator } from '../family-entry/journey';
 
-type Scene = operations['getDigitalUseScene']['responses'][200]['content']['application/json'];
+type Scene = Extract<operations['getDigitalUseScene']['responses'][200]['content']['application/json'], { sceneCode: 'DIGITAL_USE'; nodes: unknown[] }>;
 type NodeDetail = Extract<operations['getDigitalUseSceneNode']['responses'][200]['content']['application/json'], { caseId: string }>;
 type SceneNode = Scene['nodes'][number];
 type Recovery = NonNullable<Scene['recovery']>;

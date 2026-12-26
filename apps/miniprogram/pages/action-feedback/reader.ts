@@ -3,7 +3,7 @@ import type { Transport, TransportSignal } from '../../transport/index';
 import { createJourney } from '../family-entry/journey';
 import type { AuthorisedReadContext, CaseLocator } from '../family-entry/journey';
 
-type Scene = operations['getDigitalUseScene']['responses'][200]['content']['application/json'];
+type Scene = Extract<operations['getDigitalUseScene']['responses'][200]['content']['application/json'], { sceneCode: 'DIGITAL_USE'; nodes: unknown[] }>;
 type Target = Scene['targets'][number];
 type Progress = NonNullable<Target['progress']>;
 type GeneralProgress = Extract<Progress, { kind: 'GENERAL_MATRIX' }>;
