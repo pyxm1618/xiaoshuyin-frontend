@@ -57,7 +57,7 @@ test('every declared response preserves the full reachable OpenAPI schema and re
     }
   }
   expect({ operationCount, jsonCount, contentlessCount }).toEqual({
-    operationCount: 92, jsonCount: 546, contentlessCount: 1,
+    operationCount: 93, jsonCount: 555, contentlessCount: 1,
   });
 });
 
@@ -731,4 +731,96 @@ test('A2001 model consent is separate from guardian consent', () => {
   const withdrawal = JSON.stringify({ purpose, caseId, expectedVersion: 1 });
   expect(decodeResponse(revoke, 'post', 200, revoked, headers, url + '/' + decisionId + '/revoke', withdrawal))
     .toMatchObject({ kind: 'data', data: revoked });
+});
+
+describe('published integration projections bind real response shapes to their requested read', () => {
+  test('035 keeps both legal empty lists while distinguishing nonempty rows on the same case',()=>{
+    const id='12345678-1234-4567-8123-123456789abc', stamp='2026-12-26T01:02:03.123456Z',
+      h={'content-type':'application/json','cache-control':'private, no-store'},
+      unsafe={'content-type':'application/json','cache-control':'public, no-store'},
+      source='https://fixture.invalid/api/v1';
+    const other='22345678-1234-4567-8123-123456789abc';
+    const staff='/api/v1/staff/cases/{id}/referrals', ordinaryStaff=source+'/staff/cases/'+id+'/referrals';
+  const service={referralId:id,status:'ACCEPTED',version:1,serviceLabel:'Service B',
+    contactEvents:[{occurredAt:stamp,description:'synthetic',evidenceRef:{sourceId:'S',recordId:'R',recordVersion:'1'}}]};
+  const ordinary={referralId:id,status:'ACCEPTED',version:1,recordedAt:stamp};
+    const select=ordinaryStaff+'?view=CONTACT_SELECTION';
+    for(const [url,items,result] of [[ordinaryStaff,[ordinary],'data'],[select,[service],'data'],[ordinaryStaff,[service],'invalid'],
+      [select,[ordinary],'invalid'],[ordinaryStaff,[],'data'],[select,[],'data'],[select,[service,ordinary],'invalid']]) {
+      expect(decodeResponse(staff,'get',200,{caseId:id,items},h,url).kind).toBe(result);
+    }
+    expect(decodeResponse(staff,'get',200,{caseId:other,items:[]},h,select).kind).toBe('invalid');
+    expect(decodeResponse(staff,'get',200,{caseId:id,items:[]},h,select+'&view=CONTACT_SELECTION').kind).toBe('invalid');
+    expect(decodeResponse(staff,'get',200,{caseId:id,items:[]},unsafe,select).kind).toBe('invalid');
+  });
+  test('owner export history and original receipt exclude legacy identity, foreign ids and false readiness',()=>{
+    const id='12345678-1234-4567-8123-123456789abc', stamp='2026-12-26T01:02:03.123456Z',
+      h={'content-type':'application/json','cache-control':'private, no-store'},
+      unsafe={'content-type':'application/json','cache-control':'public, no-store'},
+      source='https://fixture.invalid/api/v1';
+    const other='22345678-1234-4567-8123-123456789abc';
+    const detail='/api/v1/data-requests/{id}', me='/api/v1/me', history=source+'/data-requests/'+id+'?scopeKind=OWN_CONFIRMED_RETURN',
+      receiptList=source+'/me?view=DATA_REQUEST_RECEIPTS', list=receiptList+'&scopeKind=OWN_CONFIRMED_RETURN';
+    const item={id,type:'EXPORT',scopeKind:'OWN_CONFIRMED_RETURN',submittedAt:stamp};
+    const show={dataRequestReceipts:{items:[item],nextCursor:null}};
+    expect(decodeResponse(me,'get',200,show,h,list).kind).toBe('data');
+    expect(decodeResponse(me,'get',200,show,h,receiptList).kind).toBe('invalid');
+    expect(decodeResponse(me,'get',200,show,h,list+'&cursor=one%26two').kind).toBe('data');
+    expect(decodeResponse(me,'get',200,show,h,list+'&scopeKind=OWN_CONFIRMED_RETURN').kind).toBe('invalid');
+    expect(decodeResponse(me,'get',200,show,unsafe,list).kind).toBe('invalid');
+    const ready={...item,availability:'READY',expiresAt:stamp}, unavailable={...item,availability:'UNAVAILABLE'};
+    expect(decodeResponse(detail,'get',200,ready,h,history).kind).toBe('data');
+    expect(decodeResponse(detail,'get',200,{...item,availability:'READY'},h,history).kind).toBe('invalid');
+    expect(decodeResponse(detail,'get',200,unavailable,h,history).kind).toBe('data');
+    expect(decodeResponse(detail,'get',200,{...unavailable,expiresAt:stamp},h,history).kind).toBe('invalid');
+    expect(decodeResponse(detail,'get',200,{...unavailable,id:other},h,history).kind).toBe('invalid');
+    expect(decodeResponse(detail,'get',200,unavailable,h,source+'/data-requests/'+id).kind).toBe('invalid');
+    expect(decodeResponse(detail,'get',200,unavailable,h,history+'&view=SCOPE_REVIEW_CLAIM').kind).toBe('invalid');
+    expect(decodeResponse(detail,'get',401,{code:'UNAUTHENTICATED',message:'expired'},h,history).kind).toBe('http');
+  });
+  test('historical problem, after-advice and resumed schedules are not ordinary projections',()=>{
+    const id='12345678-1234-4567-8123-123456789abc', stamp='2026-12-26T01:02:03.123456Z',
+      h={'content-type':'application/json','cache-control':'private, no-store'},
+      unsafe={'content-type':'application/json','cache-control':'public, no-store'},
+      source='https://fixture.invalid/api/v1';
+    const formulation='/api/v1/cases/{id}/problem-formulations/current',scene='/api/v1/cases/{id}/scene',
+      follow='/api/v1/cases/{id}/followups', hidden={sourceDisclosure:'HIDDEN'}, stopped={status:'UNAVAILABLE'};
+    for(const [path,suffix,view,body] of [[formulation,'/problem-formulations/current','HISTORICAL_PRIMARY',hidden],[scene,'/scene','A2001_AFTER_ADVICE',stopped],
+      [follow,'/followups','CURRENT_RESUMED_RETURN',{view:'CURRENT_RESUMED_RETURN',state:'SCHEDULED',dueAt:stamp,
+        timezone:'Asia/Kathmandu',trackingMode:'USER_INITIATED_RETURN'}]]) {
+      const url=source+'/cases/'+id+suffix, q='?view='+view;
+      expect(decodeResponse(path,'get',200,body,h,url+q).kind).toBe('data');
+      expect(decodeResponse(path,'get',200,body,h,url).kind).toBe('invalid');
+      expect(decodeResponse(path,'get',200,body,h,url+q+'&view='+view).kind).toBe('invalid');
+      expect(decodeResponse(path,'get',200,body,unsafe,url+q).kind).toBe('invalid');
+    }
+    expect(decodeResponse(formulation,'get',200,{caseVersion:1,current:null},h,source+'/cases/'+id+'/problem-formulations/current?view=HISTORICAL_PRIMARY').kind).toBe('invalid');
+    expect(decodeResponse(follow,'get',200,{view:'CURRENT_CONFIRMED_RETURN',state:'UNAVAILABLE'},h,source+'/cases/'+id+'/followups?view=CURRENT_RESUMED_RETURN').kind).toBe('invalid');
+  });
+});
+
+test('the newly published recurrence source read requires its exact selector, response shape and no-store on every declared status', () => {
+  const path='/api/v1/cases/{id}/recurrences', base='https://api.test.invalid/api/v1/cases/12345678-1234-4567-8123-123456789abc/recurrences',
+    target=base+'?view=SOURCE', body={view:'SOURCE',sourceCaseId:'12345678-1234-4567-8123-123456789abd'},
+    h={'content-type':'application/json','cache-control':'no-store'};
+  expect(decodeResponse(path,'get',200,body,h,target)).toMatchObject({kind:'data',data:body});
+  for(const url of [base,base+'?view=',base+'?view=OTHER',base+'?view=SOURCE&view=SOURCE',
+    base+'?view=SOURCE&caseId=other',base+'?view=SOURCE#unexpected']) {
+    expect(decodeResponse(path,'get',200,body,h,url)).toEqual({kind:'invalid'});
+  }
+  for(const payload of [{view:'OTHER',sourceCaseId:body.sourceCaseId},{view:'SOURCE'},
+    {...body,caseId:body.sourceCaseId},{...body,sourceCaseId:'not-a-uuid'}]) {
+    expect(decodeResponse(path,'get',200,payload,h,target)).toEqual({kind:'invalid'});
+  }
+  for (const headers of [{'content-type':'application/json'}, {...h,'cache-control':'public'},
+    {...h,'Cache-Control':'no-store'}, {...h,'cache-control':'private, no-store'}]) {
+    expect(decodeResponse(path,'get',200,body,headers,target)).toEqual({kind:'invalid'});
+  }
+  for(const status of [401,404,409,422,500,503]) {
+    const error={code:status===404?'CASE_NOT_FOUND':'ERROR',message:'Unavailable'};
+    expect(decodeResponse(path,'get',status,error,h,target)).toMatchObject({kind:'http',status,error});
+    expect(decodeResponse(path,'get',status,error,{'content-type':'application/json'},target)).toEqual({kind:'invalid'});
+  }
+  expect(decodeResponse(path,'get',404,{code:'OTHER',message:'x'},h,target)).toEqual({kind:'invalid'});
+  expect(decodeResponse(path,'get',201,body,h,target)).toEqual({kind:'invalid'});
 });

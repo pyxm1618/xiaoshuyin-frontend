@@ -3,7 +3,7 @@ import { createRequestOwner, runOwnedRequest } from './lifecycle';
 import type { CancellationSignal } from './lifecycle';
 import {
   consentsPath, dataRequestsPath, decodeResponse, followupsPath, mePath, ownDataRequestPath,
-  revokeConsentPath, tasksPath, validConsentRequest, validProtectionRequest,
+  revokeConsentPath, tasksPath, selectedRead, validConsentRequest, validProtectionRequest,
 } from './response-contract';
 import { operationResponses } from './contract-statuses';
 
@@ -91,19 +91,22 @@ type HttpResponseOf<Operation> = Operation extends unknown
 
 export type TransportSignal = CancellationSignal;
 
-type MeSourceQuery = { view: 'DATA_REQUEST_A2001_SOURCE_CHOICES'; caseId: string; cursor?: string };
-type MeReceiptQuery = { view: 'DATA_REQUEST_RECEIPTS'; cursor?: string };
+type MeSourceQuery = { scopeKind?: never; view: 'DATA_REQUEST_A2001_SOURCE_CHOICES'; caseId: string; cursor?: string };
+type MeExportHistoryQuery = { view: 'DATA_REQUEST_RECEIPTS'; scopeKind: 'OWN_CONFIRMED_RETURN'; cursor?: string; caseId?: never };
+type MeReceiptQuery = { scopeKind?: never; caseId?: never; view: 'DATA_REQUEST_RECEIPTS'; cursor?: string };
 
 export type RequestOptions<Path extends keyof paths, Method extends OperationMethods<Path>> = {
   bearerToken?: string;
   signal?: TransportSignal;
   timeoutMs?: number;
 } & (Path extends typeof mePath
-  ? Omit<ContractOptions<OperationFor<Path, Method>>, 'query'> & { query?: MeReceiptQuery | MeSourceQuery | { view?: never; cursor?: never } }
+  ? Omit<ContractOptions<OperationFor<Path, Method>>, 'query'> & { query?: MeExportHistoryQuery | MeReceiptQuery | MeSourceQuery | { view?: never; cursor?: never; caseId?: never; scopeKind?: never } }
   : Path extends typeof consentsPath
     ? Method extends 'get'
       ? Omit<ContractOptions<OperationFor<Path, Method>>, 'query'> & { query?: ModelQuery | ModelHistoryQuery | GuardianQuery }
       : ContractOptions<OperationFor<Path, Method>>
+  : Path extends typeof ownDataRequestPath
+    ? Omit<ContractOptions<OperationFor<Path,Method>>, 'query'> & { query?: {view?: 'SCOPE_REVIEW_CLAIM'; scopeKind?: never} | {scopeKind: 'OWN_CONFIRMED_RETURN'; view?: never} }
   : Path extends typeof reviewsPath
     ? Method extends 'get'
       ? Omit<ContractOptions<OperationFor<Path, Method>>, 'query'> & { query: ReviewQuery }
@@ -124,6 +127,21 @@ export type TransportResult<Path extends keyof paths, Method extends OperationMe
   | { kind: 'cancelled' }
   | { kind: 'invalid' };
 
+type SceneRoute = '/api/v1/cases/{id}/scene';
+type CurrentFormulationRoute = '/api/v1/cases/{id}/problem-formulations/current';
+type SceneReadResult = TransportResult<SceneRoute, 'get'>;
+type FormulationReadResult = TransportResult<CurrentFormulationRoute, 'get'>;
+type DefaultSceneRead = Exclude<SceneReadResult, {kind: 'data'}> | (Extract<SceneReadResult, {kind: 'data'}> & {
+  data: Extract<Extract<SceneReadResult, {kind: 'data'}>['data'], {sceneCode: 'DIGITAL_USE'; nodes: unknown[]}>;
+});
+type DefaultFormulationRead = Exclude<FormulationReadResult, {kind: 'data'}> | (Extract<FormulationReadResult, {kind: 'data'}> & {
+  data: Extract<Extract<FormulationReadResult, {kind: 'data'}>['data'], {caseVersion: number; current: unknown}>;
+});
+type StaffReferralsRoute = '/api/v1/staff/cases/{id}/referrals';
+type ProjectedGet<Path extends keyof paths & (SceneRoute | CurrentFormulationRoute | StaffReferralsRoute | typeof mePath | typeof ownDataRequestPath), Shape> =
+  ConsentBranch<Exclude<TransportResult<Path, Extract<'get', OperationMethods<Path>>>, {kind:'progress'}>, Shape>;
+type HistoryReceiptResult = Exclude<MeResult, {kind:'data'} | {status:404 | 409}>
+  | (MeSuccess & {data: Exclude<Extract<MeSuccess['data'], { dataRequestReceipts: unknown }>, {account:unknown}>});
 type NodeRoute = '/api/v1/cases/{id}/scene/nodes/{nodeCode}';
 type NodeResult = TransportResult<NodeRoute, 'get'>;
 type DefaultNodeResult = Exclude<NodeResult, { kind: 'data' }> | {
@@ -139,7 +157,7 @@ type FollowupHistoryResult = Exclude<FollowupsResult, { kind: 'data' }> | {
   kind: 'data'; status: 200; data: Extract<Extract<FollowupsResult, { kind: 'data' }>['data'], { planVersionId: string; items: unknown[] }>;
   error: undefined;
 };
-type FollowupView = 'CURRENT_CONFIRMED_RETURN' | 'CURRENT_CONFIRMED_RETURN_REVIEW_ENTRY';
+type FollowupView = 'CURRENT_CONFIRMED_RETURN' | 'CURRENT_CONFIRMED_RETURN_REVIEW_ENTRY' | 'CURRENT_RESUMED_RETURN';
 type FollowupQuery = { planVersionId: string; view?: never } | { view: FollowupView; planVersionId?: never };
 type FollowupViewOptions<View extends FollowupView> = RequestOptions<typeof followupsPath, 'get'> & {
   query: { view: View; planVersionId?: never };
@@ -164,7 +182,7 @@ type TaskResult<Query extends TaskQuery> = Exclude<TasksResult, { kind: 'data' }
 type MeResult = TransportResult<typeof mePath, 'get'>;
 type MeSuccess = Extract<MeResult, { kind: 'data' }>;
 type MeReceiptsResult = Exclude<MeResult, { kind: 'data' } | { status: 404 | 409 }> | (MeSuccess & {
-  data: Extract<MeSuccess['data'], { dataRequestReceipts: unknown }>;
+  data: Extract<MeSuccess['data'], { account: unknown; person: unknown; dataRequestReceipts: unknown }>;
 });
 type MeIdentityResult = Exclude<MeResult, { kind: 'data' } | { status: 403 | 404 | 409 | 422 }> | (MeSuccess & {
   data: Exclude<MeSuccess['data'], { dataRequestReceipts: unknown } | { dataRequestSourceChoices: unknown }>;
@@ -174,7 +192,7 @@ type MeSourcesResult = Exclude<MeResult, { kind: 'data' }> | (MeSuccess & {
 });
 type MeSourcesOptions = RequestOptions<typeof mePath, 'get'> & { query: MeSourceQuery };
 type MeReceiptsOptions = RequestOptions<typeof mePath, 'get'> & { query: MeReceiptQuery };
-type MeIdentityOptions = RequestOptions<typeof mePath, 'get'> & { query?: { view?: never; cursor?: never } };
+type MeIdentityOptions = RequestOptions<typeof mePath, 'get'> & { query?: { view?: never; cursor?: never; scopeKind?: never; caseId?: never } };
 
 type SubmitOptions = RequestOptions<typeof dataRequestsPath, 'post'>;
 type SubmitType = SubmitOptions['body']['type'];
@@ -187,7 +205,7 @@ type OwnDataRequestResult = TransportResult<typeof ownDataRequestPath, 'get'>;
 type OwnDataRequestSuccess = Extract<OwnDataRequestResult, { kind: 'data' }>;
 type OwnDataRequestOptions = RequestOptions<typeof ownDataRequestPath, 'get'>;
 type OwnClaimOptions = OwnDataRequestOptions & { query: { view: 'SCOPE_REVIEW_CLAIM' } };
-type OwnReceiptOptions = OwnDataRequestOptions & { query?: { view?: never } };
+type OwnReceiptOptions = OwnDataRequestOptions & { query?: { view?: never; scopeKind?: never } };
 type OwnClaimDetail = Extract<OwnDataRequestSuccess['data'], { scopeReviewClaim: unknown }>;
 type OwnDetailResult<Detail> = Exclude<OwnDataRequestResult, { kind: 'data' | 'progress' }>
   | (OwnDataRequestSuccess & { data: Extract<Detail, { status: 'PENDING' }> })
@@ -260,12 +278,20 @@ export interface Transport {
   request<T extends SubmitType>(path: typeof dataRequestsPath, method: 'post',
     options: SubmitOptions & { body: { type: T } }): Promise<ReceiptResult<T>>;
   request(path: typeof ownDataRequestPath, method: 'get', options: OwnClaimOptions): Promise<OwnDetailResult<OwnClaimDetail>>;
-  request(path: typeof ownDataRequestPath, method: 'get', options: OwnReceiptOptions): Promise<OwnDetailResult<Exclude<OwnDataRequestSuccess['data'], OwnClaimDetail>>>;
+  request(path: typeof ownDataRequestPath, method: 'get', options: OwnReceiptOptions): Promise<OwnDetailResult<Exclude<OwnDataRequestSuccess['data'], OwnClaimDetail | {availability: unknown}>>>;
   request(path: typeof followupsPath, method: 'get', options: ExportOptions): Promise<ExportResult>;
   request(path: typeof followupsPath, method: 'get', options: FollowupHistoryOptions): Promise<FollowupHistoryResult>;
   request<View extends FollowupView>(path: typeof followupsPath, method: 'get', options: FollowupViewOptions<View>): Promise<FollowupViewResult<View>>;
   request(path: typeof tasksPath, method: 'get', options: TaskOptions<TaskHistoryQuery>): Promise<TaskResult<TaskHistoryQuery>>;
   request(path: typeof tasksPath, method: 'get', options: TaskOptions<CurrentTaskQuery>): Promise<TaskResult<CurrentTaskQuery>>;
+  request(path: SceneRoute, method: 'get', options: RequestOptions<SceneRoute,'get'> & {query:{view:'A2001_AFTER_ADVICE'}}): Promise<ProjectedGet<SceneRoute,{status: 'AVAILABLE' | 'UNAVAILABLE'}>>;
+  request(path: CurrentFormulationRoute, method: 'get', options: RequestOptions<CurrentFormulationRoute,'get'> & {query:{view:'HISTORICAL_PRIMARY'}}): Promise<ProjectedGet<CurrentFormulationRoute,{sourceDisclosure:unknown}>>;
+  request(path: StaffReferralsRoute, method: 'get', options: RequestOptions<StaffReferralsRoute,'get'> & {query:{view:'CONTACT_SELECTION'}}): Promise<ProjectedGet<StaffReferralsRoute,{items:{serviceLabel:unknown;contactEvents:unknown}[]}>>;
+  request(path: StaffReferralsRoute, method: 'get', options: RequestOptions<StaffReferralsRoute,'get'> & {query?:never}): Promise<ProjectedGet<StaffReferralsRoute,{items:{recordedAt:unknown}[]}>>;
+  request(path: typeof mePath, method:'get', options: RequestOptions<typeof mePath,'get'> & {query:MeExportHistoryQuery}): Promise<HistoryReceiptResult>;
+  request(path: typeof ownDataRequestPath, method:'get', options: OwnDataRequestOptions & {query:{scopeKind:'OWN_CONFIRMED_RETURN';view?:never}}): Promise<ProjectedGet<typeof ownDataRequestPath,{availability:'READY'|'UNAVAILABLE'}>>;
+  request(path: SceneRoute, method: 'get', options: RequestOptions<SceneRoute, 'get'> & { query?: never }): Promise<DefaultSceneRead>;
+  request(path: CurrentFormulationRoute, method: 'get', options: RequestOptions<CurrentFormulationRoute, 'get'> & { query?: never }): Promise<DefaultFormulationRead>;
   request(path: NodeRoute, method: 'get', options: RequestOptions<NodeRoute, 'get'> & { query?: never }): Promise<DefaultNodeResult>;
   request(path: typeof mePath, method: 'get', options: MeSourcesOptions): Promise<MeSourcesResult>;
   request(path: typeof mePath, method: 'get', options: MeReceiptsOptions): Promise<MeReceiptsResult>;
@@ -458,7 +484,7 @@ export function createTransport(config: TransportConfig): Transport {
   function request<T extends SubmitType>(path: typeof dataRequestsPath, method: 'post',
     options: SubmitOptions & { body: { type: T } }): Promise<ReceiptResult<T>>;
   function request(path: typeof ownDataRequestPath, method: 'get', options: OwnClaimOptions): Promise<OwnDetailResult<OwnClaimDetail>>;
-  function request(path: typeof ownDataRequestPath, method: 'get', options: OwnReceiptOptions): Promise<OwnDetailResult<Exclude<OwnDataRequestSuccess['data'], OwnClaimDetail>>>;
+  function request(path: typeof ownDataRequestPath, method: 'get', options: OwnReceiptOptions): Promise<OwnDetailResult<Exclude<OwnDataRequestSuccess['data'], OwnClaimDetail | {availability: unknown}>>>;
   function request(path: typeof reviewsPath, method: 'get', options: ProtectionReadOptions):
     Promise<ProtectionResult<'get', { view: 'REVIEW_PROTECTION_OBSERVATIONS' }>>;
   function request<A extends ProtectionAction>(path: typeof reviewsPath, method: 'post', options: ProtectionWriteOptions<A>):
@@ -480,6 +506,14 @@ export function createTransport(config: TransportConfig): Transport {
   function request<View extends FollowupView>(path: typeof followupsPath, method: 'get', options: FollowupViewOptions<View>): Promise<FollowupViewResult<View>>;
   function request(path: typeof tasksPath, method: 'get', options: TaskOptions<TaskHistoryQuery>): Promise<TaskResult<TaskHistoryQuery>>;
   function request(path: typeof tasksPath, method: 'get', options: TaskOptions<CurrentTaskQuery>): Promise<TaskResult<CurrentTaskQuery>>;
+  function request(path: SceneRoute, method: 'get', options: RequestOptions<SceneRoute,'get'> & {query:{view:'A2001_AFTER_ADVICE'}}): Promise<ProjectedGet<SceneRoute,{status: 'AVAILABLE' | 'UNAVAILABLE'}>>;
+  function request(path: CurrentFormulationRoute, method: 'get', options: RequestOptions<CurrentFormulationRoute,'get'> & {query:{view:'HISTORICAL_PRIMARY'}}): Promise<ProjectedGet<CurrentFormulationRoute,{sourceDisclosure:unknown}>>;
+  function request(path: StaffReferralsRoute, method: 'get', options: RequestOptions<StaffReferralsRoute,'get'> & {query:{view:'CONTACT_SELECTION'}}): Promise<ProjectedGet<StaffReferralsRoute,{items:{serviceLabel:unknown;contactEvents:unknown}[]}>>;
+  function request(path: StaffReferralsRoute, method: 'get', options: RequestOptions<StaffReferralsRoute,'get'> & {query?:never}): Promise<ProjectedGet<StaffReferralsRoute,{items:{recordedAt:unknown}[]}>>;
+  function request(path: typeof mePath, method:'get', options: RequestOptions<typeof mePath,'get'> & {query:MeExportHistoryQuery}): Promise<HistoryReceiptResult>;
+  function request(path: typeof ownDataRequestPath, method:'get', options: OwnDataRequestOptions & {query:{scopeKind:'OWN_CONFIRMED_RETURN';view?:never}}): Promise<ProjectedGet<typeof ownDataRequestPath,{availability:'READY'|'UNAVAILABLE'}>>;
+  function request(path: SceneRoute, method: 'get', options: RequestOptions<SceneRoute, 'get'> & { query?: never }): Promise<DefaultSceneRead>;
+  function request(path: CurrentFormulationRoute, method: 'get', options: RequestOptions<CurrentFormulationRoute, 'get'> & { query?: never }): Promise<DefaultFormulationRead>;
   function request(path: NodeRoute, method: 'get', options: RequestOptions<NodeRoute, 'get'> & { query?: never }): Promise<DefaultNodeResult>;
   function request(path: typeof mePath, method: 'get', options: MeSourcesOptions): Promise<MeSourcesResult>;
   function request(path: typeof mePath, method: 'get', options: MeReceiptsOptions): Promise<MeReceiptsResult>;
@@ -500,6 +534,7 @@ export function createTransport(config: TransportConfig): Transport {
       const resolvedPath = resolvePath(path, runtime?.pathParams);
       if (resolvedPath === undefined) return { kind: 'invalid' };
       init = buildInit(baseUrl, resolvedPath, method, timeoutMs, runtime);
+      if (method === 'get' && selectedRead(path, init.url) === false) return { kind:'invalid' };
       if (path === reviewsPath && !validProtectionRequest(method, runtime?.query, init.data, init.header)) {
         return { kind: 'invalid' };
       }

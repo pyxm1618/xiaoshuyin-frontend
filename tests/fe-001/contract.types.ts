@@ -26,7 +26,7 @@ type Equal<Left, Right> = (<T>() => T extends Left ? 1 : 2) extends <T>() => T e
 type MeData = paths['/api/v1/me']['get']['responses'][200]['content']['application/json'];
 type MeDataIsSchema = Expect<Equal<MeData,
   components['schemas']['MeResponse'] | components['schemas']['MeWithDataRequestReceiptsResponse']
-    | components['schemas']['MeWithDataRequestSourceChoicesResponse']>>;
+    | components['schemas']['MeWithDataRequestSourceChoicesResponse'] | components['schemas']['OwnReturnHistoryResponse']>>;
 type MeOperationIsGetMe = Expect<Equal<paths['/api/v1/me']['get'], operations['getMe']>>;
 
 declare const createCaseBody: components['schemas']['CreateCaseRequest'];
@@ -378,3 +378,74 @@ async function separateModelConsent(choice: operations['chooseA2001ModelProcessi
   }
 }
 void separateModelConsent;
+
+async function publishedIntegrationReads(id:string) {
+  const pathParams={id};
+  const selected = await transport.request('/api/v1/staff/cases/{id}/referrals','get',{pathParams,query:{view:'CONTACT_SELECTION'}});
+  if(selected.kind==='data') {
+    acceptsString(selected.data.items[0]?.serviceLabel);
+    // @ts-expect-error selection evidence is not the ordinary recordedAt row
+    acceptsString(selected.data.items[0]?.recordedAt);
+  }
+  const old = await transport.request('/api/v1/staff/cases/{id}/referrals','get',{pathParams});
+  if(old.kind==='data') {
+    acceptsString(old.data.items[0]?.recordedAt);
+    // @ts-expect-error no selected contact history in the original list
+    acceptsString(old.data.items[0]?.serviceLabel);
+  }
+  const list=await transport.request('/api/v1/me','get',{query:{view:'DATA_REQUEST_RECEIPTS',scopeKind:'OWN_CONFIRMED_RETURN'}});
+  if(list.kind==='data') {
+    acceptsString(list.data.dataRequestReceipts.items[0]?.submittedAt);
+    // @ts-expect-error this list deliberately omits identity
+    acceptsMe(list.data);
+  }
+  const detail=await transport.request('/api/v1/data-requests/{id}','get',{pathParams,query:{scopeKind:'OWN_CONFIRMED_RETURN'}});
+  if(detail.kind==='data') {
+    if(detail.data.availability==='READY') acceptsString(detail.data.expiresAt);
+    // @ts-expect-error UNAVAILABLE has no expiresAt
+    else acceptsString(detail.data.expiresAt);
+  }
+  // @ts-expect-error export history cannot be a deletion claim
+  await transport.request('/api/v1/data-requests/{id}','get',{pathParams,query:{scopeKind:'OWN_CONFIRMED_RETURN',view:'SCOPE_REVIEW_CLAIM'}});
+  const historic=await transport.request('/api/v1/cases/{id}/problem-formulations/current','get',{pathParams,query:{view:'HISTORICAL_PRIMARY'}});
+  if(historic.kind==='data') acceptsString(historic.data.sourceDisclosure);
+  const advice=await transport.request('/api/v1/cases/{id}/scene','get',{pathParams,query:{view:'A2001_AFTER_ADVICE'}});
+  if(advice.kind==='data') acceptsString(advice.data.status);
+  const resumed=await transport.request('/api/v1/cases/{id}/followups','get',{pathParams,query:{view:'CURRENT_RESUMED_RETURN'}});
+  if(resumed.kind==='data' && resumed.data.state==='SCHEDULED') acceptsString(resumed.data.trackingMode);
+}
+void publishedIntegrationReads;
+
+async function publishedAfterAdviceWrite(targetPersonId:string, caseId:string, key:string) {
+  const receipt = await transport.request('/api/v1/cases/{id}/scene/nodes/{nodeCode}/responses','post',{
+    pathParams:{id:caseId,nodeCode:'A2001'}, header:{'Idempotency-Key':key},
+    body:{targetPersonId,expectedCaseVersion:2,expectedNodeRevision:1,expectedScenePackageVersion:'v1',
+      response:{action:'CONTINUE_AFTER_ADVICE',choice:'CONTINUE_DIGITAL_USE',expectedAdviceRevision:0}},
+  });
+  // The new option changes the request only; there is no new advice projection in the POST result.
+  if (receipt.kind==='data') {
+    acceptsString(receipt.data.caseId);
+    // @ts-expect-error the read-only selectable advice projection is not a write receipt
+    acceptsString(receipt.data.allowedChoices);
+  }
+}
+void publishedAfterAdviceWrite;
+
+
+async function publishedRecurrenceSourceRead(id:string) {
+  const pathParams={id};
+  const read=await transport.request('/api/v1/cases/{id}/recurrences','get',{pathParams,query:{view:'SOURCE'}});
+  if(read.kind==='data') {
+    const view:'SOURCE'=read.data.view; void view;
+    acceptsString(read.data.sourceCaseId);
+    // @ts-expect-error source read does not return the creation receipt
+    acceptsString(read.data.caseId);
+  }
+  // @ts-expect-error source selector is required
+  await transport.request('/api/v1/cases/{id}/recurrences','get',{pathParams});
+  // @ts-expect-error source selector is exact
+  await transport.request('/api/v1/cases/{id}/recurrences','get',{pathParams,query:{view:'OTHER'}});
+  // @ts-expect-error result id belongs in the path only
+  await transport.request('/api/v1/cases/{id}/recurrences','get',{pathParams,query:{view:'SOURCE',caseId:id}});
+}
+void publishedRecurrenceSourceRead;

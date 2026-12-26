@@ -540,7 +540,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        get: operations["getOwnCaseRecurrenceSource"];
         put?: never;
         post: operations["createCaseRecurrence"];
         delete?: never;
@@ -930,7 +930,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description A4011 EXECUTION_FEEDBACK uses the strict A4011FeedbackRequest as response. The receipt contains no private feedback. */
+        /** @description A4011 EXECUTION_FEEDBACK uses the strict A4011FeedbackRequest as response; the receipt contains no private feedback. A2001 CONTINUE_AFTER_ADVICE is accepted only for an A2001 node and uses the strict CompleteDigitalUseNodeAfterAdviceRequest outer envelope with explicit choice CONTINUE_DIGITAL_USE and expectedAdviceRevision. Every new caller choice requires a new Idempotency-Key and must not reuse any key from an earlier A2001 or A1000 request; replay is allowed only for the same subject, same key and same request when the prior result is unknown. Unauthorized or forbidden callers and any invalid new intent (wrong action, choice, revision or package version, missing or extra outer/response fields) are blocked and never fall back to the legacy submission; legacy actions such as EXIT and RETURN_MAIN remain on the first branch. Actual HTTP node routing and wrong-case action rejection are verified by service tests, not by cross-path OpenAPI parameter validation; success and error responses are unchanged. */
         post: operations["completeDigitalUseSceneNode"];
         delete?: never;
         options?: never;
@@ -1337,8 +1337,8 @@ export interface paths {
             query?: {
                 /** @description Exact Plan history. Required when view is absent; forbidden when view is present. */
                 planVersionId?: components["schemas"]["CaregiverFeedbackId"];
-                /** @description Confirmed return or exact current Review entry from the Case alone. Forbidden with planVersionId. */
-                view?: "CURRENT_CONFIRMED_RETURN" | "CURRENT_CONFIRMED_RETURN_REVIEW_ENTRY";
+                /** @description Confirmed return, exact current Review entry, or current resumed return from the Case alone. Forbidden with planVersionId. */
+                view?: "CURRENT_CONFIRMED_RETURN" | "CURRENT_CONFIRMED_RETURN_REVIEW_ENTRY" | "CURRENT_RESUMED_RETURN";
             };
             header?: never;
             path: {
@@ -1821,6 +1821,46 @@ export interface components {
                 hasUnavailableSource: boolean;
                 nextCursor: string | null;
             };
+        };
+        OwnReturnHistoryResponse: {
+            dataRequestReceipts: {
+                items: {
+                    /** Format: uuid */
+                    id: string;
+                    /** @constant */
+                    type: "EXPORT";
+                    /** @constant */
+                    scopeKind: "OWN_CONFIRMED_RETURN";
+                    /** Format: date-time */
+                    submittedAt: string;
+                }[];
+                nextCursor: string | null;
+            };
+        };
+        OwnReturnHistoryDetail: {
+            /** Format: uuid */
+            id: string;
+            /** @constant */
+            type: "EXPORT";
+            /** @constant */
+            scopeKind: "OWN_CONFIRMED_RETURN";
+            /** Format: date-time */
+            submittedAt: string;
+            /** @constant */
+            availability: "READY";
+            /** Format: date-time */
+            expiresAt: string;
+        } | {
+            /** Format: uuid */
+            id: string;
+            /** @constant */
+            type: "EXPORT";
+            /** @constant */
+            scopeKind: "OWN_CONFIRMED_RETURN";
+            /** Format: date-time */
+            submittedAt: string;
+            /** @constant */
+            availability: "UNAVAILABLE";
         };
         CreateOwnReturnExport: {
             /** @constant */
@@ -2782,6 +2822,12 @@ export interface components {
             closureReason: "USER_WITHDREW";
             /** Format: date-time */
             closedAt: string;
+        };
+        CaseRecurrenceSourceReceipt: {
+            /** @constant */
+            view: "SOURCE";
+            /** Format: uuid */
+            sourceCaseId: string;
         };
         CreateCaseRecurrenceRequest: {
             /** @constant */
@@ -10361,6 +10407,14 @@ export interface components {
             /** Format: date-time */
             updatedAt: string;
         };
+        HistoricalProblemPrimary: {
+            /** @constant */
+            sourceDisclosure: "HIDDEN";
+        } | {
+            /** @constant */
+            sourceDisclosure: "DIRECT";
+            primaryProblem: string;
+        };
         ProblemFormulationCurrentResponse: {
             caseVersion: number;
             current: components["schemas"]["ProblemFormulation"] | null;
@@ -10999,7 +11053,9 @@ export interface operations {
     };
     listStaffCaseReferrals: {
         parameters: {
-            query?: never;
+            query?: {
+                view?: "CONTACT_SELECTION";
+            };
             header?: never;
             path: {
                 id: components["parameters"]["CaseId"];
@@ -11025,6 +11081,27 @@ export interface operations {
                             version: number;
                             /** Format: date-time */
                             recordedAt: string;
+                        }[];
+                    } | {
+                        /** Format: uuid */
+                        caseId: string;
+                        items: {
+                            /** Format: uuid */
+                            referralId: string;
+                            /** @constant */
+                            status: "ACCEPTED";
+                            version: number;
+                            serviceLabel: string;
+                            contactEvents: {
+                                /** Format: date-time */
+                                occurredAt: string;
+                                description: string;
+                                evidenceRef: {
+                                    sourceId: string;
+                                    recordId: string;
+                                    recordVersion: string;
+                                };
+                            }[];
                         }[];
                     };
                 };
@@ -11667,6 +11744,8 @@ export interface operations {
     getMe: {
         parameters: {
             query?: {
+                /** @description Only for DATA_REQUEST_RECEIPTS; absent selects the existing deletion receipts. */
+                scopeKind?: "OWN_CONFIRMED_RETURN";
                 view?: "DATA_REQUEST_RECEIPTS" | "DATA_REQUEST_A2001_SOURCE_CHOICES";
                 caseId?: string;
                 cursor?: string;
@@ -11684,7 +11763,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["MeResponse"] | components["schemas"]["MeWithDataRequestReceiptsResponse"] | components["schemas"]["MeWithDataRequestSourceChoicesResponse"];
+                    "application/json": components["schemas"]["MeResponse"] | components["schemas"]["MeWithDataRequestReceiptsResponse"] | components["schemas"]["MeWithDataRequestSourceChoicesResponse"] | components["schemas"]["OwnReturnHistoryResponse"];
                 };
             };
             /** @description `UNAUTHENTICATED` */
@@ -11933,6 +12012,8 @@ export interface operations {
     getDataRequest: {
         parameters: {
             query?: {
+                /** @description Mutually exclusive with view. Omit for existing deletion details. */
+                scopeKind?: "OWN_CONFIRMED_RETURN";
                 view?: "SCOPE_REVIEW_CLAIM";
             };
             header?: never;
@@ -11950,7 +12031,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["DataRequestDetails"] | components["schemas"]["DataRequestDetailsWithClaim"] | components["schemas"]["DataRequestProgress"] | components["schemas"]["DataRequestProgressWithClaim"];
+                    "application/json": components["schemas"]["DataRequestDetails"] | components["schemas"]["DataRequestDetailsWithClaim"] | components["schemas"]["DataRequestProgress"] | components["schemas"]["DataRequestProgressWithClaim"] | components["schemas"]["OwnReturnHistoryDetail"];
                 };
             };
             /** @description Data request error */
@@ -11995,6 +12076,16 @@ export interface operations {
             };
             /** @description Data request error */
             500: {
+                headers: {
+                    "Cache-Control": "private, no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Temporary source contention when checking an original export receipt */
+            503: {
                 headers: {
                     "Cache-Control": "private, no-store";
                     [name: string]: unknown;
@@ -13723,6 +13814,91 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getOwnCaseRecurrenceSource: {
+        parameters: {
+            query: {
+                view: "SOURCE";
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 仅本人有权查看的直接上一轮。 */
+            200: {
+                headers: {
+                    "Cache-Control": "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaseRecurrenceSourceReceipt"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    "Cache-Control": "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaseRecurrenceError"];
+                };
+            };
+            /** @description CASE_NOT_FOUND */
+            404: {
+                headers: {
+                    "Cache-Control": "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaseRecurrenceNotFound"];
+                };
+            };
+            /** @description CURRENT_FAMILY_AMBIGUOUS */
+            409: {
+                headers: {
+                    "Cache-Control": "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaseRecurrenceError"];
+                };
+            };
+            /** @description VALIDATION_ERROR */
+            422: {
+                headers: {
+                    "Cache-Control": "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaseRecurrenceError"];
+                };
+            };
+            /** @description Transaction, storage or authority verification failure. */
+            500: {
+                headers: {
+                    "Cache-Control": "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaseRecurrenceError"];
+                };
+            };
+            /** @description Required dependency unavailable. */
+            503: {
+                headers: {
+                    "Cache-Control": "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaseRecurrenceError"];
                 };
             };
         };
@@ -16113,7 +16289,10 @@ export interface operations {
     };
     getDigitalUseScene: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Explicit, authorized A2001_AFTER_ADVICE view only. Empty view, wrong-case or unknown view values, duplicate view, or any other query field alongside view are rejected; omitting view returns the original response unchanged. */
+                view?: "A2001_AFTER_ADVICE";
+            };
             header?: never;
             path: {
                 id: components["parameters"]["CaseId"];
@@ -16122,9 +16301,11 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Authorized current Digital Use Scene projection */
+            /** @description Authorized current Digital Use Scene projection; only an explicit, authorized A2001_AFTER_ADVICE view returns the AVAILABLE or UNAVAILABLE two-state result, while without view the default body is returned unchanged. */
             200: {
                 headers: {
+                    /** @description Present as private, no-store on the explicit, authorized A2001_AFTER_ADVICE view, including its error responses. */
+                    "Cache-Control"?: "private, no-store";
                     [name: string]: unknown;
                 };
                 content: {
@@ -16968,6 +17149,22 @@ export interface operations {
                             available: boolean;
                             reasonCode: string | null;
                         };
+                    } | {
+                        /** @constant */
+                        status: "AVAILABLE";
+                        /** Format: uuid */
+                        caseId: string;
+                        /** Format: uuid */
+                        targetPersonId: string;
+                        caseVersion: number;
+                        /** @constant */
+                        scenePackageVersion: "v1";
+                        a2001NodeRevision: number;
+                        a1000NodeRevision: number;
+                        allowedChoices: "CONTINUE_DIGITAL_USE"[];
+                    } | {
+                        /** @constant */
+                        status: "UNAVAILABLE";
                     };
                 };
             };
@@ -18280,6 +18477,20 @@ export interface operations {
                         /** @constant */
                         action: "EXECUTION_FEEDBACK";
                         note: string;
+                    };
+                } | {
+                    /** Format: uuid */
+                    targetPersonId: string;
+                    expectedCaseVersion: number;
+                    expectedNodeRevision: number;
+                    /** @constant */
+                    expectedScenePackageVersion: "v1";
+                    response: {
+                        /** @constant */
+                        action: "CONTINUE_AFTER_ADVICE";
+                        /** @constant */
+                        choice: "CONTINUE_DIGITAL_USE";
+                        expectedAdviceRevision: number;
                     };
                 };
             };
@@ -21549,8 +21760,8 @@ export interface operations {
             query?: {
                 /** @description Exact Plan history. Required when view is absent; forbidden when view is present. */
                 planVersionId?: components["schemas"]["CaregiverFeedbackId"];
-                /** @description Confirmed return or exact current Review entry from the Case alone. Forbidden with planVersionId. */
-                view?: "CURRENT_CONFIRMED_RETURN" | "CURRENT_CONFIRMED_RETURN_REVIEW_ENTRY";
+                /** @description Confirmed return, exact current Review entry, or current resumed return from the Case alone. Forbidden with planVersionId. */
+                view?: "CURRENT_CONFIRMED_RETURN" | "CURRENT_CONFIRMED_RETURN_REVIEW_ENTRY" | "CURRENT_RESUMED_RETURN";
             };
             header?: never;
             path: {
@@ -21560,7 +21771,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Exact Plan history, current confirmed return, or current Review entry */
+            /** @description Exact Plan history, current confirmed return, current Review entry, or current resumed return */
             200: {
                 headers: {
                     ETag?: string;
@@ -21600,6 +21811,21 @@ export interface operations {
                         trackingMode: "USER_INITIATED_RETURN";
                         /** Format: uuid */
                         planVersionId: string;
+                    }) | ({
+                        /** @constant */
+                        view: "CURRENT_RESUMED_RETURN";
+                        /** @constant */
+                        state: "UNAVAILABLE";
+                    } | {
+                        /** @constant */
+                        view: "CURRENT_RESUMED_RETURN";
+                        /** @constant */
+                        state: "SCHEDULED";
+                        /** Format: date-time */
+                        dueAt: string;
+                        timezone: string;
+                        /** @constant */
+                        trackingMode: "USER_INITIATED_RETURN";
                     });
                 };
             };
@@ -21802,7 +22028,9 @@ export interface operations {
     };
     getCurrentProblemFormulation: {
         parameters: {
-            query?: never;
+            query?: {
+                view?: "HISTORICAL_PRIMARY";
+            };
             header?: never;
             path: {
                 id: components["parameters"]["CaseId"];
@@ -21811,13 +22039,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Current Problem Formulation, or a true empty state for an authorized Case */
+            /** @description Default: current formulation. HISTORICAL_PRIMARY: only the authorized historical primary or HIDDEN. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ProblemFormulationCurrentResponse"];
+                    "application/json": components["schemas"]["ProblemFormulationCurrentResponse"] | components["schemas"]["HistoricalProblemPrimary"];
                 };
             };
             /** @description `UNAUTHENTICATED` */
@@ -21838,13 +22066,22 @@ export interface operations {
                     "application/json": components["schemas"]["CurrentFamilyNotFoundError"] | components["schemas"]["CaseNotFoundError"];
                 };
             };
-            /** @description `CURRENT_FAMILY_AMBIGUOUS` */
+            /** @description Ambiguous family or historical source expired before release */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["CurrentFamilyAmbiguousError"];
+                    "application/json": components["schemas"]["CurrentFamilyAmbiguousError"] | components["schemas"]["CasePhaseConflictError"];
+                };
+            };
+            /** @description Invalid historical view selector */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationError"];
                 };
             };
             /** @description `INTERNAL_ERROR` */
