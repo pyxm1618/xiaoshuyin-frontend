@@ -1276,6 +1276,15 @@
     ],
     "tests/fe-017/service-scope.test.mjs": [
       "017-fe-staff-authority-operations"
+    ],
+    "apps/miniprogram/pages/parent-data-rights/return-history.ts": [
+      "015-fe-data-rights"
+    ],
+    "tests/parent-data-rights/cold-return-history.test.mjs": [
+      "015-fe-data-rights"
+    ],
+    "tests/parent-data-rights/return-session-expiry.test.mjs": [
+      "015-fe-data-rights"
     ]
   }
 }
