@@ -1,15 +1,12 @@
 {
   "repository": "pyxm1618/xiaoshuyin-frontend",
-  "feature": "015-fe-data-rights",
+  "feature": "017-fe-staff-authority-operations",
   "kind": "implementation",
   "files": {
-    "apps/miniprogram/pages/family-entry/index.ts": "09002d829944e62e6d35082c1525ef97a832189a4d99a17f8fe3b41876b82209",
-    "apps/miniprogram/pages/parent-data-rights/index.ts": "e8d2300619298e314502b4c3fbfef2116c9585be696a1e969def9e648b33dd08",
-    "apps/miniprogram/pages/parent-data-rights/receipt-reader.ts": "8d486e6ea009a0c02179dd5c7f6321be3c1649e1b7f69b289678a469c0aba4f0",
-    "apps/miniprogram/pages/parent-data-rights/receipts.ts": "3c91c8564bbd02a684611264c75e39b9e36d5a4e9f2a35e3265edd33c0c5b73f",
-    "apps/miniprogram/pages/parent-data-rights/receipts.wxml": "505b8a98a29fb1fe3b9d4d11f72604395f0eb0299a7de95bfbb7aadeb545b472",
-    "apps/miniprogram/pages/parent-data-rights/return-history.ts": "093e3abfaa69eb577fc155b1371d683a07503a44d7675a975578f4ce700e2a65",
-    "tests/parent-data-rights/cold-return-history.test.mjs": "7ad08cd05994e79124f4ffbe9172578dbf53714f335f2d5155871ca4d108bd94",
-    "tests/parent-data-rights/return-session-expiry.test.mjs": "c38fdfc58320ae6dce85270d90f965a965210916222da706b6d2bc4e8d86770c"
+    "apps/operations/assigned-referrals.ts": "09dced668661e4a385855fc9d854a9a2ffcf7b60bbdfb9138f3ea2a4d00afd1f",
+    "apps/operations/operations.tsx": "4d8512a76018e0dea8f644e78797bfa46040b8c3061df4934a9cb7768299e3d6",
+    "apps/operations/staff-session.ts": "161bd8cc1a09d9f52cb10d588dae64a885197847fe013d0ad4c7852434466b27",
+    "apps/operations/tests/assigned-referrals.test.ts": "5bb4339cd30fd64a8606a97c9eb4e397322cba60759d525dc7170fd669376ff0",
+    "tests/fe-017/account-session-host.test.mjs": "6271d7604edc38be25ee61bbae29adc6352e17b78348aadef3fbd2096c48d72b"
   }
 }

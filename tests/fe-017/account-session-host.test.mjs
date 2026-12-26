@@ -176,3 +176,21 @@ it.each(['default', 'empty', 'selection', 'mixed'])('adopts only the original de
     stop?.();
   }
 });
+
+it('retires the previous document session’s contact intent on account switch, even if caller keeps the session handle',async()=>{
+  const {createBrowserStaffSession}=await import('../../apps/operations/staff-session');
+  const parent='55555555-5555-4555-8555-555555555555',caseId='66666666-6666-4666-8666-666666666666';
+  const grant={id:parent,capability:'EXCEPTION_SUPPORT',scope:'GLOBAL',familyId:null,caseId:null,parentGrantId:null};
+  const a={...grant,id:current.accountId,scope:'CASE',caseId,familyId:current.personId,parentGrantId:parent};
+  const read=vi.fn().mockResolvedValue({kind:'ready',items:[{title:'授权的服务',detail:'一次尝试',when:'2026-12-10T14:00:00Z',
+    referral:prior.accountId,revision:2,evidence:{sourceId:'source',recordId:'record',recordVersion:'v1'}}]});
+  const request=vi.fn().mockResolvedValue(Response.json({staffPrincipal:{accountId:prior.accountId,personId:prior.personId},assignments:[grant,a]}));
+  const session=createBrowserStaffSession({...prior,request},read);
+  operationsStaffSessions.replace(session);
+  const sig={cancelled:false,subscribe:()=>()=>{}};
+  const work=session.openReferralContact(a),list=await work.read(sig);
+  expect(list.kind).toBe('ready'); expect(work.confirm(list.items[0])).toBe(true);
+  setOperationsAccountSession(current);
+  await expect(work.submit(sig)).resolves.toEqual({kind:'stale'});
+  expect(session.openReferralContact(a)).toBeNull();expect(request).toHaveBeenCalledTimes(1);
+});

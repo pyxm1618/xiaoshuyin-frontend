@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } fr
 import { createRoot } from 'react-dom/client';
 import { createRequestOwner } from '../miniprogram/transport/lifecycle';
 import { dataRightsAssignments, myPendingScope, type ScopeReceipt, type ClaimReceipt, type PendingDataRequests } from './assigned-data-requests';
-import { referralCaseIds, type AssignedReferralsResult } from './assigned-referrals';
+import { referralCaseIds, isOriginalReferralGrant, type ContactChoice, type ContactWork, type AssignedReferralsResult } from './assigned-referrals';
 import { ServiceScope } from './service-scope';
 import { isServiceScopeGrant, readCurrentAssignments, readCurrentReferrals } from './staff-session';
 import type { SessionSnapshot, StaffAssignment, StaffAssignmentsResult, StaffSessionStore } from './staff-session';
@@ -43,7 +43,7 @@ function OperationsNavigation() {
 function AssignmentList({ assignments, openReferrals, openDataRequests, openServiceScope }: {
   openServiceScope(assignment: StaffAssignment): void;
   assignments: StaffAssignment[];
-  openReferrals(caseId: string): void;
+  openReferrals(assignment: StaffAssignment): void;
   openDataRequests(assignment: StaffAssignment): void;
 }) {
   const cases = referralCaseIds(assignments);
@@ -70,7 +70,7 @@ function AssignmentList({ assignments, openReferrals, openDataRequests, openServ
         </dl>
         {assignment.caseId && assignment.capability === 'EXCEPTION_SUPPORT' && assignment.scope === 'CASE'
           && cases.has(assignment.caseId) && <button type="button"
-            onClick={() => openReferrals(assignment.caseId!)}>查看此案待处理转介</button>}
+            onClick={() => openReferrals(assignment)}>查看此案待处理转介</button>}
         {isServiceScopeGrant(assignment) && <button type="button"
           onClick={() => openServiceScope(assignment)}>查看家庭入口的开放说明</button>}
         {dataRights.has(assignment.id) && <button type="button"
@@ -79,13 +79,14 @@ function AssignmentList({ assignments, openReferrals, openDataRequests, openServ
   </ul>;
 }
 
-function CaseReferrals({ caseId, snapshot, source, returnToAssignments, loseAccess }: {
-  caseId: string;
+function CaseReferrals({ assignment, snapshot, source, returnToAssignments, loseAccess }: {
+  assignment: StaffAssignment;
   snapshot: SessionSnapshot;
   source: StaffSessionStore;
   returnToAssignments(): void;
   loseAccess(kind: 'unauthenticated' | 'forbidden'): void;
 }) {
+  const caseId = assignment.caseId!;
   const [result, setResult] = useState<AssignedReferralsResult | null>(null);
   const [attempt, setAttempt] = useState(0);
 
@@ -121,8 +122,116 @@ function CaseReferrals({ caseId, snapshot, source, returnToAssignments, loseAcce
           </dl>
         </li>)}</ul>
       </>)}
+    <ContactPanel assignment={assignment} snapshot={snapshot} source={source} refreshRaw={refresh} loseAccess={loseAccess} />
     <button className="refresh" type="button" onClick={refresh} disabled={result === null}>重新读取此案</button>{' '}
     <button type="button" onClick={returnToAssignments}>返回我的分派</button>
+  </section>;
+}
+
+type Confirmation = { row:ContactChoice; phase:'confirm'|'sending'|'unknown' };
+function ContactPanel({ assignment, snapshot, source, refreshRaw, loseAccess }: {
+  assignment:StaffAssignment; snapshot:SessionSnapshot; source:StaffSessionStore;
+  refreshRaw():void; loseAccess(kind:'unauthenticated'|'forbidden'):void;
+}) {
+  const handle=useRef<ContactWork|null>(null);
+  const lifetime=useRef<ReturnType<typeof createRequestOwner>|null>(null);
+  const [rows,setRows]=useState<ContactChoice[]>([]);
+  const [mode,setMode]=useState<'off'|'loading'|'ready'|'unavailable'|'error'>('off');
+  const [confirmation,setConfirmation]=useState<Confirmation|null>(null);
+  const [notice,setNotice]=useState('');
+  const submitted=useRef(false);
+  const activeRead=useRef(0);
+  const scopeCheck=useRef<(()=>Promise<void>)|null>(null);
+  const scopeLocked=useRef(false);
+  const [scopeState,setScopeState]=useState<'ready'|'checking'|'unverified'>('ready');
+  const confirmationRef=useRef<Confirmation|null>(null);
+  const panel=useRef<HTMLDivElement>(null);
+  const live=()=>!!lifetime.current?.active && source.getSnapshot()===snapshot;
+  function show(value:Confirmation|null) { confirmationRef.current=value; setConfirmation(value); }
+  async function load() {
+    const w=handle.current, owner=lifetime.current;
+    if (!w || !owner || !live() || scopeLocked.current || confirmationRef.current || submitted.current) return;
+    const generation=++activeRead.current;
+    setRows([]); setMode('loading');
+    const r=await w.read(owner.signal);
+    if (!live() || handle.current!==w || generation!==activeRead.current) return;
+    if (r.kind==='unauthenticated' || r.kind==='forbidden') { loseAccess(r.kind); return; }
+    if (r.kind==='ready') { setRows(r.items); setMode('ready'); }
+    else setMode(r.kind==='unavailable'?'unavailable':'error');
+  }
+  useEffect(()=>{
+    const owner=createRequestOwner(); lifetime.current=owner;
+    const w=snapshot.session?.openReferralContact?.(assignment) ?? null; handle.current=w;
+    if (w) void load();
+    let focusSeq=0;
+    const focus=async()=>{
+      if (!w || !live() || !snapshot.session) return;
+      const seq=++focusSeq; ++activeRead.current;
+      scopeLocked.current=true;setScopeState('checking');setRows([]);setNotice('');
+      if (confirmationRef.current?.phase==='confirm') {w.cancel();show(null);}
+      const auth=await snapshot.session.readAssignments(owner.signal).catch(()=>({kind:'error' as const}));
+      if (!live() || seq!==focusSeq) return;
+      if (auth.kind==='error') {setScopeState('unverified');return;}
+      if (auth.kind!=='ready' || !isOriginalReferralGrant(assignment,auth.assignments)) {
+        w.dispose(); handle.current=null; setRows([]); show(null); setNotice(''); setMode('off');
+        loseAccess(auth.kind==='unauthenticated'?'unauthenticated':'forbidden'); return;
+      }
+      scopeLocked.current=false;setScopeState('ready');
+      if (!confirmationRef.current && !submitted.current) void load();
+    };
+    scopeCheck.current=focus;window.addEventListener('focus',focus);
+    return ()=>{scopeCheck.current=null;window.removeEventListener('focus',focus);owner.cancel();w?.dispose();handle.current=null;};
+  },[assignment,snapshot,source]);
+  useLayoutEffect(()=>{if (confirmation && confirmation.phase!=='sending') panel.current?.focus();},[confirmation]);
+  function pick(row:ContactChoice) {
+    if (!live() || scopeLocked.current || confirmationRef.current || !handle.current?.confirm(row)) return;
+    setNotice(''); show({row,phase:'confirm'});
+  }
+  async function submit() {
+    const w=handle.current, owner=lifetime.current, c=confirmationRef.current;
+    if (!w || !owner || !c || scopeLocked.current || submitted.current || !live()) return;
+    submitted.current=true; show({...c,phase:'sending'});
+    const r=await w.submit(owner.signal);
+    submitted.current=false;
+    if (!live() || handle.current!==w) return;
+    if (r.kind==='unauthenticated' || r.kind==='forbidden') {loseAccess(r.kind);return;}
+    if (r.kind==='unknown') {show({...c,phase:'unknown'});return;}
+    if (r.kind==='busy') return;
+    show(null);setRows([]);
+    if (r.kind==='recorded') {
+      setNotice('已登记联系尝试，未表示已接通。登记时间：'+r.at);
+      refreshRaw(); void load(); return;
+    }
+    const reason=r.kind==='conflict'?'转介记录已变化，请重新选择。'
+      :r.kind==='ineligible'?'原联系记录已不能办理，请重新核对。'
+      :'暂时无法办理，请重新读取。';
+    setNotice(reason);refreshRaw();void load();
+  }
+  if (mode==='off') return null;
+  if (scopeState!=='ready') return <section aria-label="核对当前分派"><p role="status">{scopeState==='checking'
+    ?'正在重新核对你的分派…':'暂时无法确认当前分派，不能办理。'}</p>
+    {scopeState==='unverified' && <button type="button" onClick={()=>void scopeCheck.current?.()}>重新核对分派</button>}</section>;
+  return <section aria-label="登记已发生的联系尝试">
+    <h3>登记已发生的联系尝试</h3>
+    {notice && <p role="status">{notice}</p>}
+    {mode==='loading' && <p role="status">正在核对可办理记录…</p>}
+    {mode==='unavailable' && <p role="status">目前没有可核实的联系来源，只能查看转介状态。</p>}
+    {mode==='error' && <p role="alert">未能核对联系记录，暂不能登记。</p>}
+    {mode==='ready' && !confirmation && rows.length===0 && <p>目前没有可登记的联系尝试。</p>}
+    {mode==='ready' && !confirmation && rows.length>0 && <ul>{rows.map((r,index)=><li key={index}>
+      <strong>{r.title}</strong> · <time dateTime={r.when}>{r.when}</time><p>{r.detail}</p>
+      <button type="button" disabled={!r.available || confirmation!==null} onClick={()=>pick(r)}>
+        {r.available?'选择这条联系记录':'无法准确辨认，暂不能登记'}</button>
+    </li>)}</ul>}
+    {confirmation && <div ref={panel} tabIndex={-1} role="group" aria-label="确认登记">
+      {confirmation.phase==='confirm' && <><strong>{confirmation.row.title}</strong><p>{confirmation.row.detail} · {confirmation.row.when}</p></>}
+      <p role="status">{confirmation.phase==='unknown'?'本次登记结果尚未确认。可用原请求再次核对，不会新增一次联系。':
+        confirmation.phase==='sending'?'正在提交登记…':'仅登记这次已发生的尝试，不表示已经接通。'}</p>
+      <button type="button" disabled={confirmation.phase==='sending'} onClick={()=>void submit()}>
+        {confirmation.phase==='unknown'?'核对同一次登记':'确认登记联系尝试'}</button>
+      {confirmation.phase==='confirm' && <button type="button" onClick={()=>{handle.current?.cancel();show(null);}}>取消</button>}
+    </div>}
+    {!confirmation && (mode==='error' || mode==='unavailable') && <button type="button" onClick={()=>void load()}>重新核对联系来源</button>}
   </section>;
 }
 
@@ -336,7 +445,7 @@ function SessionAssignments({ snapshot, source }: {
   const [attempt, setAttempt] = useState(0);
   const [result, setResult] = useState<StaffAssignmentsResult | null>(null);
 
-  const [caseId, setCaseId] = useState<string | null>(null);
+  const [referralAssignment, setReferralAssignment] = useState<StaffAssignment | null>(null);
   const [dataRightsAssignment, setDataRightsAssignment] = useState<StaffAssignment | null>(null);
   const [serviceGrant, setServiceGrant] = useState<StaffAssignment | null>(null);
   const [accessLost, setAccessLost] = useState<'referrals' | 'data-requests' | 'service-scope' | null>(null);
@@ -345,7 +454,7 @@ function SessionAssignments({ snapshot, source }: {
 
   function refresh() {
     setServiceGrant(null);
-    setCaseId(null);
+    setReferralAssignment(null);
     setDataRightsAssignment(null);
     setResult(null);
     setAttempt(current => current + 1);
@@ -353,7 +462,7 @@ function SessionAssignments({ snapshot, source }: {
 
   function loseAccess(kind: 'unauthenticated' | 'forbidden', view: 'referrals' | 'data-requests' | 'service-scope') {
     setServiceGrant(null);
-    setCaseId(null);
+    setReferralAssignment(null);
     setDataRightsAssignment(null);
     if (kind === 'unauthenticated') setResult({ kind });
     else {
@@ -366,7 +475,7 @@ function SessionAssignments({ snapshot, source }: {
   // Other case pages retain their existing refresh and cancellation behavior.
   const serviceEntryVisible = result?.kind === 'ready' && result.assignments.some(isServiceScopeGrant);
   useEffect(() => {
-    if (caseId || dataRightsAssignment || serviceGrant || !serviceEntryVisible) return;
+    if (referralAssignment || dataRightsAssignment || serviceGrant || !serviceEntryVisible) return;
     const refreshList = () => { setResult(null); setAttempt(n => n + 1); };
     const onVisibility = () => { if (document.visibilityState !== 'hidden') refreshList(); };
     window.addEventListener('focus', refreshList);
@@ -375,7 +484,7 @@ function SessionAssignments({ snapshot, source }: {
       window.removeEventListener('focus', refreshList);
       document.removeEventListener('visibilitychange', onVisibility);
     };
-  }, [caseId, dataRightsAssignment, serviceGrant, serviceEntryVisible]);
+  }, [referralAssignment, dataRightsAssignment, serviceGrant, serviceEntryVisible]);
 
   return <>
     {accessLost && <p role="alert">{accessLost === 'referrals' ? '此案的转介当前无法查看。'
@@ -387,7 +496,7 @@ function SessionAssignments({ snapshot, source }: {
         refresh();
         document.getElementById('assignments-heading')?.focus();
       }}
-      loseAccess={kind => loseAccess(kind, 'data-requests')} /> : caseId ? <CaseReferrals key={caseId} caseId={caseId} snapshot={snapshot} source={source}
+      loseAccess={kind => loseAccess(kind, 'data-requests')} /> : referralAssignment ? <CaseReferrals key={referralAssignment.id} assignment={referralAssignment} snapshot={snapshot} source={source}
       returnToAssignments={refresh} loseAccess={kind => loseAccess(kind, 'referrals')} /> : <>
       {result === null && <p role="status">正在读取当前分派…</p>}
       {result?.kind === 'unauthenticated' && <p role="alert">当前会话已失效或未获认证。请从获准的入口重新进入。</p>}
@@ -398,9 +507,9 @@ function SessionAssignments({ snapshot, source }: {
         : <AssignmentList assignments={result.assignments} openServiceScope={assignment => {
           setAccessLost(null);
           setServiceGrant(assignment);
-        }} openReferrals={id => {
+        }} openReferrals={assignment => {
           setAccessLost(null);
-          setCaseId(id);
+          setReferralAssignment(assignment);
         }} openDataRequests={assignment => {
           setAccessLost(null);
           setDataRightsAssignment(assignment);
