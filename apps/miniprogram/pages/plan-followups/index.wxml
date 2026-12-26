@@ -19,11 +19,11 @@
       <image src="/art/icon-08.png" class="visit-calendar" mode="aspectFit" aria-hidden="true"/>
       <view class="x-body">当前没有可查看的已确认回访安排。</view>
     </view>
-    <view wx:elif="{{view.kind === 'current-return'}}" class="x-card">
+    <view wx:elif="{{view.kind === 'current-return' || view.kind === 'resumed-return'}}" class="x-card">
       <view class="x-row">
         <view class="x-grow">
           <view class="x-badge {{view.status === 'CANCELLED' ? 'cancelled' : ''}}">{{view.status === 'CANCELLED' ? '已取消' : (view.due ? '已到回访时间' : '已安排')}}</view>
-          <view class="x-kicker x-space">{{view.status === 'CANCELLED' ? '原回访时间' : '回访时间'}}<text wx:if="{{visitStamp}}"> · {{visitStamp.date}}</text></view>
+          <view class="x-kicker x-space">{{view.status === 'CANCELLED' ? '原回访时间' : (view.kind === 'resumed-return' ? '恢复计划时约定的回访' : '回访时间')}}<text wx:if="{{visitStamp}}"> · {{visitStamp.date}}</text></view>
           <view class="x-heading visit-time {{visitStamp ? 'visit-clock' : ''}}">{{visitStamp ? visitStamp.clock : view.time}}</view>
           <view class="x-note x-tight">（{{view.utcFallback ? 'UTC，原时区 ' : ''}}{{view.timezone}}）</view>
         </view>

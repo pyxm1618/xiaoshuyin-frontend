@@ -4,7 +4,7 @@ import type { Transport } from '../../transport/index';
 import type { bindCaregiverPlanReceipt } from '../action-feedback/draft-receipt';
 import type { DraftReceipt } from '../action-feedback/planning';
 import type { AuthorisedReadContext, CaseLocator } from '../family-entry/journey';
-import { readCurrentConfirmedReturn, readPlanFollowups } from './reader';
+import { readCurrentReturn, readPlanFollowups } from './reader';
 import type { ConfirmedReturnReviewTarget, FollowupView } from './reader';
 
 import { createReturnExport } from './return-export';
@@ -16,6 +16,7 @@ type Binding = {
   context: AuthorisedReadContext;
   locator: CaseLocator;
   exact?: { slot: ReceiptSlot; receipt: DraftReceipt };
+  onExpired?: () => void;
   owner?: RequestOwner;
   exporting?: ReturnType<typeof createReturnExport>;
   reviewTarget?: ConfirmedReturnReviewTarget;
@@ -32,17 +33,17 @@ Component({
   observers: {
     view(view: View) {
       // Split the already localized label for typography. Never reinterpret the time zone.
-      const stamp = view.kind === 'current-return' && /^(.+?)\s+(\d{2}:\d{2})$/.exec(view.time);
+      const stamp = (view.kind === 'current-return' || view.kind === 'resumed-return') && /^(.+?)\s+(\d{2}:\d{2})$/.exec(view.time);
       this.setData({ visitStamp: stamp && stamp[1] && stamp[2] ? { date: stamp[1], clock: stamp[2] } : null });
     },
   },
   methods: {
-    configure(transport: Transport, context: AuthorisedReadContext, locator: CaseLocator, slot?: ReceiptSlot): void {
+    configure(transport: Transport, context: AuthorisedReadContext, locator: CaseLocator, slot?: ReceiptSlot, onExpired?: () => void): void {
       this.clear();
       const receipt = slot?.receipt;
       if (slot && (!slot.current || !receipt)) return;
       const exact = slot && receipt ? { slot, receipt } : undefined;
-      bindings.set(this, { transport, context, locator, ...(exact ? { exact } : {}) });
+      bindings.set(this, { transport, context, locator, ...(exact ? { exact } : {}), ...(onExpired ? { onExpired } : {}) });
       this.setData({ caseOnly: !exact, view: { kind: 'ready' } });
     },
     async openFollowups(): Promise<void> {
@@ -60,9 +61,9 @@ Component({
       this.setData({ view: { kind: 'loading' }, mayReturnToReview: false, mayExport: false });
       const view = exact
         ? await readPlanFollowups(transport, context, locator, exact.receipt, owner.signal, receiptIsCurrent)
-        : await readCurrentConfirmedReturn(transport, context, locator, owner.signal, target => {
+        : await readCurrentReturn(transport, context, locator, owner.signal, target => {
           if (owner.active) binding.reviewTarget = target;
-        });
+        }, () => { if (owner.active && bindings.get(this) === binding) binding.onExpired?.(); });
       if (!owner.active) return;
       delete binding.owner;
       this.setData({ view: receiptIsCurrent() ? view : { kind: 'denied' }, mayReturnToReview: !!binding.reviewTarget,

@@ -1,11 +1,12 @@
 {
   "repository": "pyxm1618/xiaoshuyin-frontend",
-  "feature": "017-fe-staff-authority-operations",
+  "feature": "014-fe-case-continuity-history",
   "kind": "implementation",
   "files": {
-    "apps/operations/operations.tsx": "47ae39dcce355aa506ab69505096623069262ea19ffcbbd37eea986b94400e0b",
-    "apps/operations/professional-candidates.tsx": "dabe06d2c9bad4476bcaaeaa2510cd874094ba71d61611e3921e3386ca4644f8",
-    "apps/operations/staff-session.ts": "a8f0574632574defebd3ae1d02f0c0a4aacf9e716894f62e4061e048c6f15c74",
-    "tests/fe-017/professional-candidates.test.mjs": "defdd205aab5204824981e0087080aad04ba47df1b5178152a00c265506adaa7"
+    "apps/miniprogram/pages/family-entry/index.ts": "02d6858c71e5e9b47cc12155ea528d3549ac4f8e3f6ceab980dd4f6e6260f4d1",
+    "apps/miniprogram/pages/plan-followups/index.ts": "6f55f4f3774a5ae22942bac7cdcc874b77b915feac02b114a51371ee04e6d5eb",
+    "apps/miniprogram/pages/plan-followups/index.wxml": "2d632d34eeacccdb28158ae883807163cb880a261371410db4c884da2529109a",
+    "apps/miniprogram/pages/plan-followups/reader.ts": "b1e489cf87bd5265c6dbe4965aa235e86ff6684525533622ef2f85b0945a9e39",
+    "tests/plan-followups/reader.test.mjs": "45b08755e59565c95bd1c49335e3f99361b01b05c6f444fc28127ca7a4c90672"
   }
 }
