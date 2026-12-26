@@ -1,4 +1,4 @@
-import type { TransportResult } from '../miniprogram/transport';
+import type { TransportResult, TransportSignal } from '../miniprogram/transport';
 import type { StaffAssignment } from './staff-session';
 
 export const dataRequestsPath = '/api/v1/staff/cases/{caseId}/data-requests';
@@ -6,7 +6,16 @@ export const claimDataRequestPath = '/api/v1/staff/cases/{caseId}/data-requests/
 
 export const verifyScopePath = '/api/v1/staff/cases/{caseId}/data-requests/{requestId}/verify-scope';
 export type ScopeReceipt = Extract<TransportResult<typeof verifyScopePath, 'post'>, { kind: 'data' }>['data'];
-export type ScopeResult = { kind: 'verified'; receipt: ScopeReceipt } | Exclude<ClaimResult, { kind: 'claimed' }>;
+export type ScopeReceiptReading = { kind: 'verified'; receipt: ScopeReceipt }
+  | { kind: 'unauthenticated' | 'forbidden' | 'unknown' | 'unavailable' };
+/** Only an actual ambiguous verification submission can create this in-memory, read-only handle. */
+export interface ScopeReceiptRecovery {
+  read(signal: TransportSignal): Promise<ScopeReceiptReading>;
+  dispose(): void;
+}
+export type ScopeResult = { kind: 'verified'; receipt: ScopeReceipt }
+  | { kind: 'unauthenticated' | 'forbidden' | 'conflict' | 'error' }
+  | { kind: 'unknown'; recovery?: ScopeReceiptRecovery };
 
 type PendingPage = Extract<TransportResult<typeof dataRequestsPath, 'get'>, { kind: 'data' }>['data'];
 export type ClaimReceipt = Extract<TransportResult<typeof claimDataRequestPath, 'post'>, { kind: 'data' }>['data'];

@@ -1,11 +1,12 @@
 {
   "repository": "pyxm1618/xiaoshuyin-frontend",
-  "feature": "010-fe-child-participation",
+  "feature": "017-fe-staff-authority-operations",
   "kind": "implementation",
   "files": {
-    "apps/miniprogram/pages/family-entry/index.ts": "e0cb35f00c12c00842b5951175cddcc49e0d5d13304ff0dfb59cb783cf50946a",
-    "apps/miniprogram/pages/parent-invite/index.ts": "b0277f99fb85f7ef090e1587aca0e6344df13543815f7d0d029d463b13548089",
-    "apps/miniprogram/pages/parent-invite/index.wxml": "43a22f3ae19a8df452d72f9049377dcfcbbf7726973de6a512035d2f155c25e6",
-    "tests/parent-invite/component.test.mjs": "221be5fe38040d43a5ac1f796ae5d5762b0008e6dfd18fac6956c4850204d025"
+    "apps/operations/assigned-data-requests.ts": "9528d76102bfcd94fc803ac63e54401c0ca5da2acc1028e1eb6034efacfc7e1e",
+    "apps/operations/operations.tsx": "106b0cc42d0461345514ef948e7f395084ed092d78017bbee6458c814af89e62",
+    "apps/operations/staff-session.ts": "3922cd05acd7c4927660611a3cc05e72f2d2894a50ea89066219dbc9c73b20db",
+    "apps/operations/tests/assigned-data-requests.test.ts": "717fa4702e2415d3396c052d8408cc81bf74dcf23b04f08c59a20432afc3b51a",
+    "tests/fe-017/assigned-data-requests.test.mjs": "ec6d118bbbc7ed8ad3505019e69a4ab6725efd86eac8cf081f24c9fb1c92729c"
   }
 }

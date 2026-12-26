@@ -1,16 +1,17 @@
 {
   "repository": "pyxm1618/xiaoshuyin-frontend",
-  "feature": "010-fe-child-participation",
-  "base": "90b54de6e04b1b0139a1a4c6f9018f48dd7b22c6",
-  "binding": "18591319e8f1df306d5d0441472062de76e8a9968ac08dd72f7b450a5ffe8bd4",
+  "feature": "017-fe-staff-authority-operations",
+  "base": "66a575c90049dd6bd5cfb21efed4c580714c9b08",
+  "binding": "9397b008f28dd2be2db3f2a5deb0658c5b713cb3d9db1f7aabce42e93f707cfb",
   "tasks": {
-    "T107": {
-      "taskDigest": "8ffdd9ccdb6e578b7d251a581533ce4605babe54623a66d2c4173a02023c46d0",
+    "T012": {
+      "taskDigest": "b86b99417dc2d59c61fcc20a9a856f75107a50ff98447bbb4fbd85c454b1480d",
       "files": [
-        "apps/miniprogram/pages/family-entry/index.ts",
-        "apps/miniprogram/pages/parent-invite/index.ts",
-        "apps/miniprogram/pages/parent-invite/index.wxml",
-        "tests/parent-invite/component.test.mjs"
+        "apps/operations/assigned-data-requests.ts",
+        "apps/operations/operations.tsx",
+        "apps/operations/staff-session.ts",
+        "apps/operations/tests/assigned-data-requests.test.ts",
+        "tests/fe-017/assigned-data-requests.test.mjs"
       ]
     }
   }

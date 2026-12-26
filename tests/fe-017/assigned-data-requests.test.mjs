@@ -1,7 +1,7 @@
 import '../../apps/operations/tests/assigned-data-requests.test.ts';
 
 import { expect, it, vi } from 'vitest';
-import { createBrowserStaffSession } from '../../apps/operations/staff-session';
+import { createBrowserStaffSession, createStaffSessionStore } from '../../apps/operations/staff-session';
 import { createRequestOwner } from '../../apps/miniprogram/transport/lifecycle';
 
 it('never offers an unbound receipt to the verification endpoint after a new login', async () => {
@@ -44,4 +44,58 @@ it('re-enters through the current staff session and cannot act on a matching row
   await expect(verify(fresh.page.items[0])).resolves.toMatchObject({ kind: 'verified', receipt: { requestId: item.requestId } });
   await expect(read(current)).resolves.toEqual({ kind: 'ready', page: { items: [], nextCursor: null } });
   expect(request.mock.calls.filter(([, init]) => init.method === 'POST')).toHaveLength(1);
+});
+
+it.each(['recover', 'replace'])('settled receipt GET survives an empty pending list, but never a replaced account (%s)', async mode => {
+  const principal = { accountId: crypto.randomUUID(), personId: crypto.randomUUID() };
+  const grant = { id: crypto.randomUUID(), scope: 'GLOBAL', familyId: null, caseId: null, parentGrantId: null, capability: 'DATA_RIGHTS' };
+  const assignment = { ...grant, id: crypto.randomUUID(), scope: 'CASE', familyId: crypto.randomUUID(),
+    caseId: crypto.randomUUID(), parentGrantId: grant.id };
+  const item = { requestId: crypto.randomUUID(), submittedAt: '2026-12-12T08:10:05.123456Z',
+    type: 'DELETE', scopeKind: 'OWN_DIALOGUE_MESSAGE' };
+  const path = '/api/v1/staff/cases/' + assignment.caseId + '/data-requests';
+  const command = path + '/' + item.requestId + '/verify-scope';
+  const originalKey = crypto.randomUUID();
+  const receipt = { requestId: item.requestId, verifiedAt: '2026-12-13T08:10:05.123456Z',
+    onlineDueAt: '2026-12-20T08:10:05.123456Z' };
+  let pending = true, finish;
+  const request = vi.fn(async (url, init) => {
+    if (url === '/api/v1/staff/me') return Response.json({ staffPrincipal: principal, assignments: [grant, assignment] });
+    if (url === path + '?view=MY_CLAIMED_PENDING_SCOPE') return Response.json({ items: pending ? [item] : [], nextCursor: null });
+    expect(url).toBe(command);
+    expect(new Headers(init.headers).get('Idempotency-Key')).toBe(originalKey);
+    if (init.method === 'POST') {
+      expect(init.body).toBe('{}');
+      pending = false;
+      throw new Error('response lost after synthetic settlement');
+    }
+    expect(init.method).toBe('GET');
+    expect(init.body).toBeNull();
+    return mode === 'replace' ? new Promise(resolve => { finish = resolve; }) : Response.json(receipt);
+  });
+  const current = createBrowserStaffSession({ ...principal, bearerToken: 'synthetic-old', request });
+  const store = createStaffSessionStore();
+  store.replace(current);
+  const { signal } = createRequestOwner();
+  const read = () => current.readDataRequests(assignment, undefined, signal, 'MY_CLAIMED_PENDING_SCOPE');
+  const row = (await read()).page.items[0];
+  const unknown = await current.verifyDataRequestScope(assignment, row, originalKey, signal);
+  expect(unknown).toMatchObject({ kind: 'unknown', recovery: { read: expect.any(Function), dispose: expect.any(Function) } });
+  await expect(read()).resolves.toEqual({ kind: 'ready', page: { items: [], nextCursor: null } });
+  await expect(current.verifyDataRequestScope(assignment, row, originalKey, signal)).resolves.toEqual({ kind: 'forbidden' });
+  const recover = unknown.recovery.read(signal);
+  if (mode === 'replace') {
+    await vi.waitFor(() => expect(finish).toBeTypeOf('function'));
+    const next = createBrowserStaffSession({ accountId: crypto.randomUUID(), personId: crypto.randomUUID(),
+      bearerToken: 'synthetic-next', request: vi.fn() });
+    store.replace(next);
+    finish(Response.json(receipt));
+    await expect(recover).resolves.toEqual({ kind: 'unknown' });
+    await expect(unknown.recovery.read(signal)).resolves.toEqual({ kind: 'forbidden' });
+    expect(store.getSnapshot().session).toBe(next);
+  } else {
+    await expect(recover).resolves.toEqual({ kind: 'verified', receipt });
+    await expect(unknown.recovery.read(signal)).resolves.toEqual({ kind: 'forbidden' });
+  }
+  expect(request.mock.calls.filter(([url]) => url === command).map(([, init]) => init.method)).toEqual(['POST', 'GET']);
 });

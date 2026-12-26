@@ -3,7 +3,7 @@ import { Refine, useMenu } from '@refinedev/core';
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createRequestOwner } from '../miniprogram/transport/lifecycle';
-import { dataRightsAssignments, myPendingScope, type ScopeReceipt, type ClaimReceipt, type PendingDataRequests } from './assigned-data-requests';
+import { dataRightsAssignments, myPendingScope, type ScopeReceipt, type ScopeReceiptRecovery, type ClaimReceipt, type PendingDataRequests } from './assigned-data-requests';
 import { referralCaseIds, isOriginalReferralGrant, type ContactChoice, type ContactWork, type AssignedReferralsResult } from './assigned-referrals';
 import { ServiceScope } from './service-scope';
 import { mountProfessionalCandidates, professionalGrant } from './professional-candidates';
@@ -259,6 +259,8 @@ function CaseDataRequests({ assignment, snapshot, source, returnToAssignments, l
   const [receipt, setReceipt] = useState<ClaimReceipt | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const claimOwner = useRef<ReturnType<typeof createRequestOwner> | null>(null);
+  const recovery = useRef<ScopeReceiptRecovery | null>(null);
+  const [recovering, setRecovering] = useState(false);
 
   const claimPanel = useRef<HTMLDivElement>(null);
   const returnFocus = useRef<HTMLButtonElement | null>(null);
@@ -323,8 +325,38 @@ function CaseDataRequests({ assignment, snapshot, source, returnToAssignments, l
     return () => {
       window.removeEventListener('focus', recheck);
       claimOwner.current?.cancel();
+      recovery.current?.dispose();
+      recovery.current = null;
     };
   }, []);
+
+  async function recoverReceipt() {
+    const handle = recovery.current;
+    if (!handle || !intent || intent.action !== 'verify' || intent.state !== 'unknown'
+      || result?.kind !== 'ready' || claimOwner.current || source.getSnapshot() !== snapshot) return;
+    const owner = createRequestOwner();
+    claimOwner.current = owner;
+    setRecovering(true);
+    setNotice(null);
+    const reading = await handle.read(owner.signal).catch(() => ({ kind: 'unknown' } as const));
+    if (!owner.active || source.getSnapshot() !== snapshot || recovery.current !== handle) return;
+    claimOwner.current = null;
+    setRecovering(false);
+    if (reading.kind === 'unauthenticated' || reading.kind === 'forbidden') {
+      handle.dispose();
+      recovery.current = null;
+      loseAccess(reading.kind);
+    } else if (reading.kind === 'verified') {
+      handle.dispose();
+      recovery.current = null;
+      setIntent(null);
+      setReceipt(null);
+      setVerified(reading.receipt);
+      refresh(read.mine ? read.cursor : undefined);
+    } else {
+      setNotice('暂未取得本次核实回执，不能确认核实成功。查询不会重新办理。');
+    }
+  }
 
   async function submit() {
     if (!intent || intent.state === 'submitting' || claimOwner.current || result?.kind !== 'ready'
@@ -347,15 +379,26 @@ function CaseDataRequests({ assignment, snapshot, source, returnToAssignments, l
       ? snapshot.session.verifyDataRequestScope(assignment, target, intent.key, owner.signal)
       : snapshot.session.claimDataRequest(assignment, intent.requestId, intent.key, owner.signal))
       .catch(() => ({ kind: 'unknown' } as const));
-    if (!owner.active || source.getSnapshot() !== snapshot) return;
+    if (!owner.active || source.getSnapshot() !== snapshot) {
+      if (claim.kind === 'unknown' && 'recovery' in claim) claim.recovery?.dispose();
+      return;
+    }
     claimOwner.current = null;
 
     if (claim.kind === 'unauthenticated' || claim.kind === 'forbidden') {
+      recovery.current?.dispose();
+      recovery.current = null;
       loseAccess(claim.kind);
     } else if (claim.kind === 'unknown') {
+      if (verifying && 'recovery' in claim && claim.recovery) {
+        recovery.current?.dispose();
+        recovery.current = claim.recovery;
+      }
       setIntent({ ...intent, state: 'unknown' });
       refresh(read.mine ? read.cursor : undefined);
     } else {
+      recovery.current?.dispose();
+      recovery.current = null;
       setIntent(null);
       if (verifying) setReceipt(null);
       if (claim.kind === 'verified') setVerified(claim.receipt);
@@ -416,8 +459,8 @@ function CaseDataRequests({ assignment, snapshot, source, returnToAssignments, l
       {result.page.nextCursor !== null && <button type="button" disabled={intent !== null}
         onClick={() => refresh(result.page.nextCursor!)}>下一页</button>}
     </>}
-    {missingRetry && <p role="status">当前页已找不到这条申请，无法确认核实结果。请重新查看分派。</p>}
-    {intent && !missingRetry && <div className="claim" role="group" aria-labelledby="claim-heading"
+    {missingRetry && !recovery.current && <p role="status">当前页已找不到这条申请，无法确认核实结果。请重新查看分派。</p>}
+    {intent && (!missingRetry || recovery.current) && <div className="claim" role="group" aria-labelledby="claim-heading"
       ref={claimPanel} tabIndex={-1} onKeyDown={event => {
         if (event.key === 'Escape' && intent.state === 'confirm') setIntent(null);
       }}>
@@ -432,14 +475,20 @@ function CaseDataRequests({ assignment, snapshot, source, returnToAssignments, l
         <p>{verifying ? '核实后开始计算办理时限，并停止使用已核实范围内的内容。核实不代表已删除回答。' : '此操作只接手核对。'}</p>
       </>}
       {intent.state === 'submitting' && <p role="status">{verifying ? '正在核实范围…' : '正在提交接手…'}</p>}
-      {intent.state === 'unknown' && <p role="status">{verifying ? '核实结果尚不明确，可重试同一次核实。' : '尚未核实是否接手成功。可以重试同一次接手。'}</p>}
-      <button className="primary" type="button" disabled={intent.state === 'submitting' || result?.kind !== 'ready'}
+      {intent.state === 'unknown' && <p role="status">{verifying
+        ? missingRetry ? '当前页已找不到这条申请，核实结果尚不明确。' : '核实结果尚不明确，可重试同一次核实。'
+        : '尚未核实是否接手成功。可以重试同一次接手。'}</p>}
+      {verifying && intent.state === 'unknown' && recovery.current && <button className="primary" type="button"
+        disabled={recovering || result?.kind !== 'ready'} onClick={() => void recoverReceipt()}>
+        {recovering ? '正在查询回执…' : '查询本次核实回执'}
+      </button>}
+      {!missingRetry && <button className="primary" type="button" disabled={recovering || intent.state === 'submitting' || result?.kind !== 'ready'}
         onClick={() => void submit()}>{verifying
           ? (intent.state === 'unknown' ? '重试同一次核实' : '确认核实范围')
-          : intent.state === 'unknown' ? '重试同一次接手' : '确认接手核对'}</button>
+          : intent.state === 'unknown' ? '重试同一次接手' : '确认接手核对'}</button>}
       {intent.state === 'confirm' && <button type="button" onClick={() => setIntent(null)}>取消</button>}
     </div>}
-    <button className="refresh" type="button" disabled={result === null || intent?.state === 'submitting'}
+    <button className="refresh" type="button" disabled={recovering || result === null || intent?.state === 'submitting'}
       onClick={() => refresh(read.mine && intent?.state === 'unknown' ? read.cursor : undefined)}>重新读取此案</button>{' '}
     <button type="button" onClick={returnToAssignments}>返回我的分派</button>
   </section>;

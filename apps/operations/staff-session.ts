@@ -12,7 +12,7 @@ import { assignedReferralsPath, readExactAssignedReferrals, referralCaseIds, typ
 
 import {
   claimDataRequestPath, dataRequestsPath, isCurrentDataRightsAssignment,
-  verifyScopePath, myPendingScope, type ScopeResult, type VerificationTarget, type ClaimResult, type PendingDataRequests,
+  verifyScopePath, myPendingScope, type ScopeResult, type ScopeReceiptRecovery, type VerificationTarget, type ClaimResult, type PendingDataRequests,
 } from './assigned-data-requests';
 
 import type { CandidatePort } from './professional-candidates';
@@ -138,14 +138,16 @@ export function createBrowserStaffSession({
   bearerToken,
   request = globalThis.fetch.bind(globalThis),
 }: StaffSessionCredentials, readSelection:ContactSelectionReader=readContractContactSelection): StaffSession {
-  const browserTransport = (recordStatus: (status: number) => void) => {
+  const browserTransport = (recordStatus: (status: number) => void, onDispatch?: () => void) => {
     const platform: Platform = {
       request({ url, method, header, data, success, fail }) {
         const controller = new AbortController();
-        void request(url, {
+        const responsePromise = request(url, {
           method, headers: header, body: data ?? null, credentials: 'omit', redirect: 'error', cache: 'no-store',
           signal: controller.signal,
-        }).then(async (response) => {
+        });
+        onDispatch?.();
+        void responsePromise.then(async (response) => {
           recordStatus(response.status);
           success({
             statusCode: response.status,
@@ -159,8 +161,10 @@ export function createBrowserStaffSession({
     return createTransport({ baseUrl: '', platform });
   };
   async function checkDataRightsScope(assignment: StaffAssignment, signal: TransportSignal) {
+    if (retired) return { kind: 'forbidden' } as const;
     if (signal.cancelled) return { kind: 'error' } as const;
     const current = await session.readAssignments(signal);
+    if (retired) return { kind: 'forbidden' } as const;
     if (signal.cancelled) return { kind: 'error' } as const;
     if (current.kind !== 'ready') return { kind: current.kind } as const;
     if (!assignment.caseId || !isCurrentDataRightsAssignment(assignment, current.assignments)) {
@@ -176,8 +180,61 @@ export function createBrowserStaffSession({
   }>();
   let contactWork:ContactWork|null=null;
   let retired=false;
+  let activeScopeRecovery: ScopeReceiptRecovery | null = null;
+  function startScopeRecovery(assignment: StaffAssignment, requestId: string, key: string): ScopeReceiptRecovery {
+    activeScopeRecovery?.dispose();
+    const original = Object.freeze({ ...assignment });
+    let disposed = false, reading = false;
+    const alive = (signal: TransportSignal) => !retired && !disposed && !signal.cancelled;
+    const handle: ScopeReceiptRecovery = {
+      dispose() {
+        disposed = true;
+        if (activeScopeRecovery === handle) activeScopeRecovery = null;
+      },
+      async read(signal) {
+        if (disposed || retired) return { kind: 'forbidden' };
+        if (reading || signal.cancelled) return { kind: 'unknown' };
+        reading = true;
+        try {
+          const before = await checkDataRightsScope(original, signal);
+          if (!alive(signal)) return { kind: 'unknown' };
+          if (before.kind === 'unauthenticated' || before.kind === 'forbidden') {
+            handle.dispose();
+            return { kind: before.kind };
+          }
+          if (before.kind !== 'ready') return { kind: 'unknown' };
+          let status: number | undefined;
+          const response = await browserTransport(code => { status = code; }).request(verifyScopePath, 'get', {
+            bearerToken, signal, pathParams: { caseId: before.caseId, requestId }, header: { 'Idempotency-Key': key },
+          });
+          if (!alive(signal)) return { kind: 'unknown' };
+          // 404 intentionally does not distinguish an unsettled intent from an inaccessible receipt.
+          // Recheck the actual original assignment even for unsuccessful reads.
+          const after = await checkDataRightsScope(original, signal);
+          if (!alive(signal)) return { kind: 'unknown' };
+          if (status === 401 || status === 403 || after.kind === 'unauthenticated' || after.kind === 'forbidden') {
+            handle.dispose();
+            return { kind: status === 401 || after.kind === 'unauthenticated' ? 'unauthenticated' : 'forbidden' };
+          }
+          if (after.kind !== 'ready') return { kind: 'unknown' };
+          if (status === 404) return { kind: 'unavailable' };
+          if (status !== 200 || response.kind !== 'data' || response.data.requestId !== requestId
+            || !(Date.parse(response.data.onlineDueAt) > Date.parse(response.data.verifiedAt))) return { kind: 'unknown' };
+          handle.dispose();
+          return { kind: 'verified', receipt: response.data };
+        } catch {
+          return { kind: 'unknown' };
+        } finally { reading = false; }
+      },
+    };
+    activeScopeRecovery = handle;
+    return handle;
+  }
   const session: StaffSession = {
-    retireReferralContact() { retired=true; contactWork?.dispose(); contactWork=null; },
+    retireReferralContact() {
+      retired=true; contactWork?.dispose(); contactWork=null;
+      activeScopeRecovery?.dispose();
+    },
     openReferralContact(original) {
       contactWork?.dispose(); contactWork=null;
       if (retired || !readSelection || !original.caseId || original.scope !== 'CASE'
@@ -316,24 +373,33 @@ export function createBrowserStaffSession({
       const { requestId } = receipt;
       const scope = await checkDataRightsScope(assignment, signal);
       if (claim.current && !claim.current()) return { kind: 'forbidden' };
-      if (scope.kind === 'unauthenticated' || scope.kind === 'forbidden') claims.delete(receipt);
+      if (scope.kind === 'unauthenticated' || scope.kind === 'forbidden') {
+        claims.delete(receipt);
+        activeScopeRecovery?.dispose();
+      }
       if (scope.kind !== 'ready') return { kind: scope.kind === 'error' ? 'unknown' : scope.kind };
-      let status: number | undefined;
-      const result = await browserTransport(code => { status = code; }).request(verifyScopePath, 'post', {
+      let status: number | undefined, dispatched = false;
+      const result = await browserTransport(code => { status = code; }, () => { dispatched = true; }).request(verifyScopePath, 'post', {
         bearerToken, signal, pathParams: { caseId: scope.caseId, requestId }, header: { 'Idempotency-Key': key }, body: {},
       });
-      if (signal.cancelled) return { kind: 'unknown' };
+      if (signal.cancelled || retired) return { kind: 'unknown' };
       if (status === 401 || status === 403 || status === 404) {
         claims.delete(receipt);
+        activeScopeRecovery?.dispose();
         return { kind: status === 401 ? 'unauthenticated' : 'forbidden' };
       }
       if (status === 409 || status === 422) {
         claims.delete(receipt);
+        activeScopeRecovery?.dispose();
         return { kind: status === 409 ? 'conflict' : 'error' };
       }
       if (status !== 200 || result.kind !== 'data' || result.data.requestId !== requestId
-        || !(Date.parse(result.data.onlineDueAt) > Date.parse(result.data.verifiedAt))) return { kind: 'unknown' };
+        || !(Date.parse(result.data.onlineDueAt) > Date.parse(result.data.verifiedAt))) {
+        return dispatched ? { kind: 'unknown', recovery: startScopeRecovery(claim.assignment, requestId, key) }
+          : { kind: 'unknown' };
+      }
       claims.delete(receipt);
+      activeScopeRecovery?.dispose();
       return { kind: 'verified', receipt: result.data };
     },
 

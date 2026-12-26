@@ -21,4 +21,4 @@ T001/T002 按实际技术证据核验。T003 以有实际应用变更的同一�
 
 - [x] T011 获得唯一有效全局专业审核分派的工作人员查看专业知识候选版本的只读元信息及当前有效来源数；实际分页、重新核权、错误/空列表、换人清理，无审核写入或资格认定。 [REQ:V1-C34] [VERIFY:test:tests/fe-017/professional-candidates.test.mjs]
 
-- [ ] T012 从本人当次已实际发送而结果未明的核实动作，在当前同一有权Staff会话手动读取原已结算核实回执（不首次办理），准入、核原键、未结/失权/晚到拒、原当前有效行POST保留、真实原时间与期限，且不称删除完成。 [REQ:V1-C34] [VERIFY:test:tests/fe-017/assigned-data-requests.test.mjs]
+- [x] T012 从本人当次已实际发送而结果未明的核实动作，在当前同一有权Staff会话手动读取原已结算核实回执（不首次办理），准入、核原键、未结/失权/晚到拒、原当前有效行POST保留、真实原时间与期限，且不称删除完成。 [REQ:V1-C34] [VERIFY:test:tests/fe-017/assigned-data-requests.test.mjs]
