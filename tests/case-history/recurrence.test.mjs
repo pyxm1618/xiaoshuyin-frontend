@@ -208,3 +208,114 @@ it('stops an already reviewed recurrence switch when current manager authority i
   expect(flow.panel.data.view.kind).toBe('switch-stopped');
   expect(flow.post().map(item => item.path)).toEqual([command]);
 });
+
+// T114: a new component and transport, without any previous POST attempt or original receipt.
+async function coldRoundScreen(options = {}) {
+  const another = { ...oldPrimary, id: 'f0000000-0000-4000-8000-000000000078' };
+  const b = { ...newCase, ...options.b };
+  let visible = [closed, b, ...(options.withOther ? [another] : [])], reply = [200, { view: 'SOURCE', sourceCaseId: closed.id }];
+  const calls = []; let def; let pending, late;
+  vi.resetModules();
+  vi.stubGlobal('Component', x => { def = x; });
+  await import('../../apps/miniprogram/pages/case-history/index');
+  const ctx = { ...testReadContext, ...options.context };
+  const currentMe = { account: { id: account, status: 'ACTIVE', createdAt: date }, person: {
+    id: person, createdAt: date, profile: { ageBand:'ADULT', minorMode:false, verifiedSource:'SELF_STATEMENT' }
+  }};
+  const transport = createTransport({ baseUrl:'https://fixture.invalid', platform:{ request(opts) {
+    const u = new URL(opts.url); calls.push({url: u.pathname + u.search, method: opts.method});
+    const item = visible.find(x => u.pathname === casePath(x.id));
+    let v;
+    if (options.afterLinkFailure && calls.filter(x=>x.url.includes('/recurrences')).length===2
+      && u.pathname===options.afterLinkFailure.path) {
+      const statusCode=options.afterLinkFailure.status;
+      const deliver=()=>opts.success({statusCode,data:JSON.stringify({code:statusCode===401?'UNAUTHORIZED':'CASE_NOT_FOUND',message:'synthetic'}),header:{'content-type':'application/json'}});
+      if (options.afterLinkFailure.late) late=deliver; else queueMicrotask(deliver);
+      return {abort(){}};
+    }
+    if (u.pathname === '/api/v1/me') v=[200,currentMe];
+    else if (u.pathname === '/api/v1/families/current') v=[200,{id:family,createdAt:date,isManager:true}];
+    else if (u.pathname === listPath) v=[200,{items:visible}];
+    else if (item) v=[200,item];
+    else if (u.pathname.endsWith('/recurrences')) {
+      if (u.pathname !== casePath(b.id)+'/recurrences' || u.search !== '?view=SOURCE' || opts.method !== 'GET') throw Error('wrong round lookup');
+      if (options.delayed && !pending) { pending = () => opts.success({statusCode:401,data:JSON.stringify({code:'UNAUTHORIZED',message:'synthetic'}),header:{'content-type':'application/json','cache-control':'no-store'}}); return {abort(){}}; }
+      v=reply;
+    } else v=[404,{code:'CASE_NOT_FOUND',message:'synthetic'}];
+    queueMicrotask(()=>opts.success({statusCode:v[0],data:JSON.stringify(v[1]),header:{'content-type':'application/json','cache-control':'no-store'}})); return {abort(){}};
+  }}});
+  const panel = {...def.methods,data:structuredClone(def.data),triggerEvent(){},setData(x){Object.assign(this.data,x);}};
+  const expired = vi.fn(); panel.configure(transport,ctx); panel.bindSessionExpiry(expired); await panel.loadHistory();
+  return {panel,b,expired,calls, visible:v=>{visible=v;}, reply:v=>{reply=v;}, pending:()=>pending, late:()=>late,
+    rebind:()=>panel.configure(transport,{...ctx,bearerToken:'isolated-replacement-session'})};
+}
+
+it('looks up the actual primary from Mine; confirms the direct link again before using the separately authorized original detail', async()=>{
+  const {panel,b,calls} = await coldRoundScreen();
+  expect(template).toContain('bindtap="lookupPreviousRound"'); expect(template).toContain('bindtap="openPreviousRound"');
+  expect(panel.data.view.currentRoundId).toBe(b.id); expect(panel.data.view.closed.map(x=>x.id)).not.toContain(b.id);
+  expect(panel.data.previousRound).toBeNull(); expect(calls.filter(x=>x.url.includes('/recurrences'))).toHaveLength(0);
+  await panel.lookupPreviousRound();
+  expect(panel.data.previousRound).toMatchObject({kind:'found',record:{id:closed.id,createdDate:date.slice(0,10)}});
+  await panel.openPreviousRound();
+  expect(panel.data.view).toMatchObject({kind:'detail',record:{id:closed.id,status:'CLOSED'}}); expect(panel.data.previousRound).toBeNull();
+  expect(panel.data.followedPreviousLink).toBe(true); await panel.lookupPreviousRound();
+  expect(calls.filter(x=>x.url.includes('/recurrences'))).toEqual(Array(2).fill({url:casePath(b.id)+'/recurrences?view=SOURCE',method:'GET'}));
+  expect(calls.every(x=>x.method==='GET')).toBe(true);
+});
+
+it.each([{status:'OPEN',phase:'INTAKE'},{status:'CLOSED',phase:'CLOSED'}])('reads for an explicitly selected nonprimary B, not the other current problem (%o)',async state=>{
+  const {panel,b,calls}=await coldRoundScreen({b:{primary:false,...state},withOther:true});
+  await panel.openRecord({currentTarget:{dataset:{id:b.id}}}); await panel.lookupPreviousRound();
+  expect(panel.data.previousRound).toMatchObject({kind:'found',record:{id:closed.id}});
+  expect(calls.filter(x=>x.url.includes('/recurrences'))).toEqual([{url:casePath(b.id)+'/recurrences?view=SOURCE',method:'GET'}]);
+});
+
+it.each([401,403,404,409,503])('never preserves a link after a current %i and never mistakes a temporary failure for a gone link',async status=>{
+  const {panel,reply,expired}=await coldRoundScreen(); await panel.lookupPreviousRound(); expect(panel.data.previousRound.kind).toBe('found');
+  reply([status,{code:status===401?'UNAUTHORIZED':status===404?'CASE_NOT_FOUND':'SYNTHETIC',message:'synthetic'}]); await panel.openPreviousRound();
+  expect(panel.data.previousRound?.kind).not.toBe('found');expect(panel.data.view.kind).not.toBe('detail');expect(expired).toHaveBeenCalledTimes(status===401?1:0);
+  if(status===503)expect(panel.data.previousRound?.kind).toBe('retry');
+  if(status===404)expect(panel.data.previousRound?.kind).toBe('unavailable');
+});
+
+it('never follows a self-link, invisible A, or newly different successful relation',async()=>{
+  const {panel,b,reply,visible}=await coldRoundScreen();
+  reply([200,{view:'SOURCE',sourceCaseId:b.id}]); await panel.lookupPreviousRound(); expect(panel.data.previousRound?.kind).not.toBe('found');
+  reply([200,{view:'SOURCE',sourceCaseId:closed.id}]); await panel.lookupPreviousRound();expect(panel.data.previousRound.kind).toBe('found');
+  const other={...closed,id:'f0000000-0000-4000-8000-000000000042'}; visible([closed,b,other]);reply([200,{view:'SOURCE',sourceCaseId:other.id}]);
+  await panel.openPreviousRound();expect(panel.data.view.kind).toBe('history');expect(panel.data.previousRound?.kind).not.toBe('found');
+  visible([b]); reply([200,{view:'SOURCE',sourceCaseId:closed.id}]); await panel.lookupPreviousRound();expect(panel.data.previousRound?.kind).not.toBe('found');
+});
+
+it('a delayed 401 from an old foreground cannot expire or supply a link to a new session',async()=>{
+  const {panel,expired,rebind,pending}=await coldRoundScreen({delayed:true});const flight=panel.lookupPreviousRound();await vi.waitFor(()=>expect(pending()).toBeTypeOf('function'));
+  rebind();pending()();await flight;expect(expired).not.toHaveBeenCalled();expect(panel.data.previousRound).toBeNull();
+});
+
+it('a replaced primary must be selected again; a read-only context cannot start this lookup',async()=>{
+  const a=await coldRoundScreen();a.visible([closed,{...a.b,primary:false},{...oldPrimary,primary:true,status:'OPEN'}]);await a.panel.lookupPreviousRound();
+  expect(a.panel.data.previousRound?.kind).not.toBe('found');expect(a.calls.some(x=>x.url.includes('/recurrences'))).toBe(false);
+  const ro=await coldRoundScreen({context:{readOnly:true}});await ro.panel.lookupPreviousRound();
+  expect(ro.panel.data.view.currentRoundId).toBeUndefined();expect(ro.calls.some(x=>x.url.includes('/recurrences'))).toBe(false);
+});
+
+
+it.each(['/api/v1/me','/api/v1/families/current',listPath,casePath(closed.id)])('expires the current host once for a real 401 while opening the authorised A: %s', async path=>{
+  const {panel,expired}=await coldRoundScreen({afterLinkFailure:{path,status:401}});
+  await panel.lookupPreviousRound();await panel.openPreviousRound();
+  expect(expired).toHaveBeenCalledTimes(1);expect(panel.data.previousRound).toBeNull();
+  expect(panel.data.view.kind).toBe('unavailable');
+});
+
+it.each([404,503])('does not expire the host or render cached A on an ordinary linked A-detail failure %i',async status=>{
+ const {panel,expired}=await coldRoundScreen({afterLinkFailure:{path:casePath(closed.id),status}});
+ await panel.lookupPreviousRound();await panel.openPreviousRound();
+ expect(expired).not.toHaveBeenCalled();expect(panel.data.view.kind).toBe('unavailable');expect(panel.data.previousRound).toBeNull();
+});
+
+it('does not apply a delayed A-detail 401 from the old host to a replacement session',async()=>{
+ const {panel,expired,rebind,late}=await coldRoundScreen({afterLinkFailure:{path:casePath(closed.id),status:401,late:true}});
+ await panel.lookupPreviousRound();const opening=panel.openPreviousRound();await vi.waitFor(()=>expect(late()).toBeTypeOf('function'));
+ rebind();late()();await opening;expect(expired).not.toHaveBeenCalled();expect(panel.data.view.kind).toBe('ready');expect(panel.data.previousRound).toBeNull();
+});

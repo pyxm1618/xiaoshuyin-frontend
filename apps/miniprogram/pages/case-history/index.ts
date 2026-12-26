@@ -8,8 +8,8 @@ import { eligibleSwitch, readSwitchPair, submitPrimarySwitch } from './primary-s
 import type { CaseHistoryContext, SwitchOutcome } from './primary-switch';
 import { projectRecord, readCaseHistory } from './reader';
 import type { CaseHistory, CaseRecord, RecordSummary } from './reader';
-import { openNewRound, readNewRound, readRoundSource } from './recurrence';
-import type { RoundAttempt } from './recurrence';
+import { lookupPrevious, openNewRound, readNewRound, readRoundSource } from './recurrence';
+import type { PreviousRound, RoundAttempt } from './recurrence';
 import { projectWithdrawal } from './withdrawal';
 import type { WithdrawalView } from './withdrawal';
 
@@ -27,6 +27,7 @@ type Binding = {
   transport: Transport;
   context: CaseHistoryContext;
   owner?: RequestOwner;
+  previousOwner?: RequestOwner;
   sources?: ReturnType<typeof createHistoryA2001Sources>;
   switchAttempted: boolean;
   rounds: Map<string, RoundAttempt>;
@@ -50,6 +51,7 @@ const sessionRounds = new WeakMap<CaseHistoryContext, {
 
 Component({
   data: {
+    previousRound: null as PreviousRound | null, followedPreviousLink: false,
     view: { kind: 'hidden' } as View, switchReason: '', reasonReady: false, recurrenceEnabled: false, sourceView: null as SourceView | null },
 
   observers: {
@@ -80,11 +82,51 @@ Component({
       const { view, sourceView } = this.data;
       if (!binding || view.kind === 'switch-submitting' || view.kind === 'round-submitting'
         || (sourceView?.kind === 'selected' && sourceView.action.status === 'submitting')) return;
+      this.clearPreviousRound();
       this.closeA2001Sources();
       binding.owner?.cancel();
       delete binding.reviewedRound;
       delete binding.reviewedSwitch;
       this.setData({ view: { kind: 'ready' }, switchReason: '', reasonReady: false });
+    },
+
+    clearPreviousRound(): void {
+      const b = bindings.get(this);
+      b?.previousOwner?.cancel();
+      if (b) delete b.previousOwner;
+      this.setData({ previousRound: null });
+    },
+
+    async lookupPreviousRound(): Promise<void> { await this.checkPreviousRound(false); },
+
+    async openPreviousRound(): Promise<void> { await this.checkPreviousRound(true); },
+
+    async checkPreviousRound(open: boolean): Promise<void> {
+      const b = bindings.get(this);
+      const view = this.data.view;
+      const id = view.kind === 'history' ? view.currentRoundId : view.kind === 'detail' ? view.record.id : undefined;
+      const previous = this.data.previousRound;
+      if (!b || b.context.readOnly || !id || this.data.sourceView || this.data.followedPreviousLink || (open && previous?.kind !== 'found')) return;
+      this.clearPreviousRound();
+      const owner = createRequestOwner();
+      b.previousOwner = owner;
+      const hostOwner = b.owner;
+      this.setData({ previousRound: { kind: 'loading' } });
+      const answer = await lookupPrevious(b.transport, b.context, owner.signal, id, view.kind === 'history');
+      const now = this.data.view;
+      if (!owner.active || bindings.get(this) !== b || b.previousOwner !== owner || b.owner !== hostOwner
+        || this.data.sourceView || now.kind !== view.kind
+        || (now.kind === 'detail' ? now.record.id : now.kind === 'history' ? now.currentRoundId : undefined) !== id) return;
+      if (answer.kind === 'expired') {
+        b.rounds.clear(); this.clear();
+        this.setData({ view: { kind: 'unavailable' } });
+        b.sessionExpired?.();
+      } else if (open && answer.kind === 'found' && previous?.kind === 'found') {
+        if (answer.record.id !== previous.record.id) { this.setData({ previousRound: { kind: 'unavailable' } }); return; }
+        await this.readHistory(answer.record.id, true);
+      } else {
+        this.setData({ previousRound: answer });
+      }
     },
 
     async loadHistory(): Promise<void> {
@@ -99,18 +141,25 @@ Component({
       await this.readHistory(id);
     },
 
-    async readHistory(selectedId?: string): Promise<void> {
+    async readHistory(selectedId?: string, followedPreviousLink = false): Promise<void> {
       const binding = bindings.get(this);
       if (!binding || ['switch-submitting', 'round-submitting'].includes(this.data.view.kind)) return;
+      this.clearPreviousRound();
       this.closeA2001Sources();
       delete binding.reviewedRound;
       delete binding.reviewedSwitch;
       binding.owner?.cancel();
       const owner = createRequestOwner();
       binding.owner = owner;
-      this.setData({ view: { kind: 'loading' }, switchReason: '', reasonReady: false });
+      this.setData({ view: { kind: 'loading' }, switchReason: '', reasonReady: false, followedPreviousLink });
       const view = await readCaseHistory(binding.transport, binding.context, owner.signal, selectedId,
-        (records, target) => !binding.switchAttempted && !!eligibleSwitch(binding.context, records, target));
+        (records, target) => !binding.switchAttempted && !!eligibleSwitch(binding.context, records, target),
+        { includeRoundLookup: true, ...(followedPreviousLink ? { onUnauthenticated: () => {
+          if (!owner.active || bindings.get(this) !== binding || binding.owner !== owner) return;
+          binding.rounds.clear(); this.clear();
+          this.setData({ view: { kind: 'unavailable' } });
+          binding.sessionExpired?.();
+        } } : {}) });
       if (!owner.active) return;
       this.setData({ view });
       if (view.kind !== 'detail' || view.record.status !== 'CLOSED' || binding.context.readOnly) return;
@@ -166,6 +215,7 @@ Component({
       const binding = bindings.get(this);
       const { view } = this.data;
       if (!binding || binding.context.readOnly || view.kind !== 'detail' || binding.sources) return;
+      this.clearPreviousRound();
       const sources = createHistoryA2001Sources(binding.transport, binding.context, view.record.id,
         sourceView => this.setData({ sourceView }), () => {
           this.clear();
@@ -211,6 +261,7 @@ Component({
       const owner = createRequestOwner();
       binding.owner = owner;
       this.setData({ view: { kind: 'loading' } });
+      this.clearPreviousRound();
       const pair = await readSwitchPair(binding.transport, binding.context, owner.signal, view.record.id);
       if (!owner.active) return;
       if (pair) binding.reviewedSwitch = pair;
@@ -263,6 +314,7 @@ Component({
     },
 
     async reviewNewRound(): Promise<void> {
+      this.clearPreviousRound();
       const binding = bindings.get(this);
       const { view } = this.data;
       if (!binding || binding.context.readOnly || view.kind !== 'detail' || view.record.statusLabel !== '已结束') return;
@@ -342,6 +394,7 @@ Component({
       if (this.data.view.kind === 'switch-confirmed' || this.data.view.kind === 'switch-unknown'
         || this.data.view.kind === 'detail' || this.data.view.kind === 'history'
         || (this.data.view.kind === 'round-ready' && this.data.view.primary && !this.data.view.closed)) {
+        this.clearPreviousRound();
         bindings.get(this)?.owner?.cancel();
         this.closeA2001Sources();
         if (this.data.view.kind === 'detail' && this.data.view.historicalPrimary) {
@@ -353,6 +406,7 @@ Component({
     },
 
     clear(): void {
+      this.clearPreviousRound();
       this.closeA2001Sources();
       bindings.get(this)?.owner?.cancel();
       bindings.delete(this);
