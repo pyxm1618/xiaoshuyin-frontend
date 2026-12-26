@@ -145,3 +145,34 @@ it.each(['switch', 'exit'])('discards old Case referrals on %s and only applies 
   stopPrior?.();
   stopCurrent?.();
 });
+
+it.each(['default', 'empty', 'selection', 'mixed'])('adopts only the original default referral view through the current host (%s)', async projection => {
+  const caseId = '77777777-7777-4777-8777-777777777777';
+  const grant = { ...priorAssignment, capability: 'EXCEPTION_SUPPORT' };
+  const assignment = { ...grant, id: '88888888-8888-4888-8888-888888888888',
+    familyId: '99999999-9999-4999-8999-999999999999', caseId, scope: 'CASE', parentGrantId: grant.id };
+  const defaultItem = { referralId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', status: 'CONTACTED', version: 3,
+    recordedAt: '2026-12-10T14:21:00.000Z' };
+  const selectionItem = { referralId: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', status: 'ACCEPTED', version: 2,
+    serviceLabel: 'Synthetic service', contactEvents: [{ occurredAt: defaultItem.recordedAt,
+      description: 'Synthetic attempt', evidenceRef: { sourceId: 'fixture', recordId: 'contact-2', recordVersion: '1' } }] };
+  const items = { default: [defaultItem], empty: [], selection: [selectionItem],
+    mixed: [defaultItem, selectionItem] }[projection];
+  const refPath = '/api/v1/staff/cases/' + caseId + '/referrals';
+  const fetch = vi.fn()
+    .mockResolvedValueOnce(Response.json({ staffPrincipal: { accountId: current.accountId, personId: current.personId },
+      assignments: [grant, assignment] }))
+    .mockResolvedValueOnce(Response.json({ caseId, items }));
+  vi.stubGlobal('fetch', fetch);
+  setOperationsAccountSession(current);
+  const publish = vi.fn();
+  const stop = readCurrentReferrals(operationsStaffSessions, operationsStaffSessions.getSnapshot(), caseId, publish);
+  try {
+    const result = projection === 'default' || projection === 'empty' ? { kind: 'ready', items } : { kind: 'error' };
+    await vi.waitFor(() => expect(publish).toHaveBeenCalledExactlyOnceWith(result));
+    expect(fetch.mock.calls.map(([url, options]) => [url, options.method, options.headers.Authorization]))
+      .toEqual([['/api/v1/staff/me', 'GET', 'Bearer synthetic-new'], [refPath, 'GET', 'Bearer synthetic-new']]);
+  } finally {
+    stop?.();
+  }
+});
