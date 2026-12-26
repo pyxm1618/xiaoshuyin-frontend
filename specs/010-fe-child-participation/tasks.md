@@ -11,3 +11,5 @@
 T106 同时核对 V1-C21，并保留相邻私答回归 `tests/participation/private-reply.test.mjs`。
 
 T101–T104 的完成依据留在原交付。T105 的完成状态见任务复选框，目标环境与独立验收各自留证。
+
+- [ ] T107 闭合同会话原邀请确已生成后链接失效的正常恢复：核实不可用可回原问题；仅同案同人原参与经管理合同确认为自然到期才可明确另发；区分旧键、未知结果及真实新分享 [REQ:U11] [VERIFY:test:tests/parent-invite/component.test.mjs]

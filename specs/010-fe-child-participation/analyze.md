@@ -24,3 +24,11 @@
 - #79 登记 FE-012 和 FE-010 对参与公共壳的共同所有权。待 FE-012 T105 签约业务合入，以实际 Main 核对公共壳、测试与当前生成合同，再绑定独立 Audit 1。现有通过记录只适用历史五件，尚无 T106 实现或测试证据。
 
 - 在 FE-012 已过独立 A2 的本地候选 `1f0bc49dd91ba4ba63ccc71ca21dae01e6955307` 上顺序核对五个接线/测试文件。普通壳已投影完整 `ParticipationView` 并导入原参与页模板。唯一参与选择复核会区分已变更、未知和当前可用，适合原样复用选择逻辑；原私答仍有两处重登禁用条件。现成测试夹具能在普通登录下驱动真实组件，已覆盖签约回执和迟到读取；用同一夹具新增私答响应即可。该候选的生成合同与 #79 基线相同，候选尚待实际 Main 后复验并绑定。
+
+## T107 事实、依赖与边界（有限规划，待独立签发）
+
+- [U11 原文](https://github.com/pyxm1618/xiaoshuyin-frontend/blob/40dd4da01f0fee7b0bc62d1bdf03017ac03fe371/Docs/V1%E4%BA%A7%E5%93%81%E9%9C%80%E6%B1%82.md#L5968)、本规格的原「Scope / 自主参与」是需求，不把“自动重新邀请”追加为要求。
+- [确切已生成与本机超时后丢弃](https://github.com/pyxm1618/xiaoshuyin-frontend/blob/40dd4da01f0fee7b0bc62d1bdf03017ac03fe371/apps/miniprogram/pages/parent-invite/index.ts#L97-L143)；[当前页面无恢复动作](https://github.com/pyxm1618/xiaoshuyin-frontend/blob/40dd4da01f0fee7b0bc62d1bdf03017ac03fe371/apps/miniprogram/pages/parent-invite/index.wxml#L12-L20)；[同一新建孩子与原评估守卫](https://github.com/pyxm1618/xiaoshuyin-frontend/blob/40dd4da01f0fee7b0bc62d1bdf03017ac03fe371/apps/miniprogram/pages/family-entry/index.ts#L1114-L1199)。原组件测试未跑这条正常闭环。宿主已有未确认写入不得离开的要求不放松。
+- [公开令牌 GET 的两种结果](https://github.com/pyxm1618/xiaoshuyin/blob/e607b1d259a80bbd137f83a850db492b5645016a/apps/server/api/src/routes/participations.ts#L619-L650)：普通 404 与孩子同意/拒绝/退出等多种情况相容，不是“过期证明”。[原 POST 事务](https://github.com/pyxm1618/xiaoshuyin/blob/e607b1d259a80bbd137f83a850db492b5645016a/apps/server/api/src/routes/participations.ts#L511-L555) 与 [live 谓词](https://github.com/pyxm1618/xiaoshuyin/blob/e607b1d259a80bbd137f83a850db492b5645016a/packages/domain/src/participants.ts#L211-L224) 不会将 DECLINED／WITHDRAWN 判为仍有效，不能拿 POST 试出来的结果代替明确的重邀条件。
+- [有权家长对原记录的核验](https://github.com/pyxm1618/xiaoshuyin/blob/e607b1d259a80bbd137f83a850db492b5645016a/apps/server/api/src/routes/participations.ts#L944-L997) 按真实授权和 Case/Person/参与读取；[权限](https://github.com/pyxm1618/xiaoshuyin/blob/e607b1d259a80bbd137f83a850db492b5645016a/packages/authorization/src/authorize.ts#L770-L799)。此 GET 可以[由服务端按原合同落自然到期及审计](https://github.com/pyxm1618/xiaoshuyin/blob/e607b1d259a80bbd137f83a850db492b5645016a/packages/domain/src/participants.ts#L358-L369)，故不能把“客户端未创建新邀请”说成“该调用保证数据库零写”。
+- 此有限规划尚无自己的 Audit 1；已有签名/历史 CI 不延伸到 T107。后续依次为全新有限 Audit 1、精确规划候选及独占集成窗口，再由开发补本任务、独立 Audit 2、正式 PR exact-head 六检查及合后验证。正式 CI、真实微信和部署各自须另有证据。
