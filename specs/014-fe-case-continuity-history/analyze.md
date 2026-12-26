@@ -52,3 +52,12 @@ Backend Main `f0b21072a33db21baa50d35cdd034a1c9d20dd04` / frontend contract cand
 直接核对的现状：`apps/miniprogram/pages/plan-followups/index.wxml:16` 首读 failed 仅提示重试，没有 caseOnly 按钮；第 34–36 行已有回顾核实失败的独立重读，第 105–106 行已有 `!caseOnly` 的准确版本记录重读。`apps/miniprogram/pages/family-entry/index.ts:882–917` 与对应 WXML 第 307–324 行提供普通「我的 → 回访与提醒」入口，无精确回执时已配置 caseOnly 并首读，故无需新宿主接线。
 
 `apps/miniprogram/pages/plan-followups/index.ts:48–70,112–120` 已提供请求互斥、loading 清目标、导出互斥与撤场取消；`apps/miniprogram/pages/plan-followups/reader.ts:81–148` 复用 `createJourney.readAuthorisedCurrent` 核本人 Account/Person、当前家庭、唯一当前案/版本，再按原回顾资格事实提供目标。失败、失权、变化和无安排不带旧时间；仅原 SCHEDULED 安排仍获准而回顾精读失败时保留时间。新增按钮只复用这些能力，不重写读层或把业务状态归为网络故障。
+
+## T112 · 来源、归属与现有断点
+前端集成基线 78edc1d8d88fe90cc3039805ea12ba2a4c113fbf，#171 合后已受理；本规划不重开 U18。Docs/V1产品需求.md U16、V1-C14，Docs/V1技术设计.md §28.11 U16、Docs/frontend/information-architecture/V1前端信息架构.md §13.1–13.3 明确历史入口、复用 reader、既有事实只读，合法删除/可见性变化依现势来源。reader.ts 对 Account/Person/家庭、可见列表、所选详情 ID/状态/版已有核查；index.ts/index.wxml 原详情显示状态、阶段、时间及本人退出，T108/T109/T110均非主要问题正文，现无 HISTORY 投影调用。FE-005 与普通家庭入口的默认 formulation 读取不适用原历史。
+
+后端已受理 dbf9521d3c77b53421ef1c9cf74f50f5ef2ae553 的 specs/008-problem-formulation-core/historical-primary.md（blob d2a88ea49d217411715c29f4c4d880a58a710a8f）限定选定关闭案、唯一实际退出及服务端能证明的精确归属、原版本和字段来源，现仅确定性 012→008 producer。无绑定旧数据、无法证实的 AI 或非本版来源返回 HIDDEN；不造新标签，不增加权限。FE 已从同一 BE 源正式同步 openapi.json blob c15b0301d7beb48f85afbc05be43a8b3b8a7778b 和 openapi.d.ts blob 262bbcff1924a59085c73d240b73ab8539c09151，已有精确 transport selector overload 及 response-contract，对应 HistoricalProblemPrimary 只有 DIRECT / HIDDEN，无 AI_LABEL_REQUIRED 分支。原 014 合同组缺此 operation；仅补该 GET 和新 T112。现有共管权限保持，三路径不参与其他业务语义。
+
+验收用独立 U16 真 HTTP/PG bridge（已验后端 fcc8f8e5e47a67437080a692db35b3464b492705，前端正式源 dbf 的此 operation/投影要核相同），建真实确定性来源、关闭旧案、另建新案，旧会话失效后由新组件发现原案，现势失证二次冷开不返文。参考 consumer 历史验收不能算本次前端已过。离线与联调、独立审核二及平台最终受理分别核实，不预签。
+
+以上 78ed/dbf 为初次审计和实际同案联验的历史证据。当前前端经 #173 正式同步后，准确集成 fcfe55c391ce1edda13e40402019e1ad0cae7cfa，BE e607b1d259a80bbd137f83a850db492b5645016a，生成 openapi.json blob 99853d5d9f58079e86fcf8a6265e79ddb088a443、openapi.d.ts blob 76c57f58a7afcbaa9fc459034d7f3455398f13cd；实际历史 GET 及其递归引用的 27 个定义与旧正式 dbf 源全部相同，三条预属路径、选择器传输与权限不变。该次共享同步与历史任务无业务耦合，继承原同案隔离真验，不扩大 U16。
