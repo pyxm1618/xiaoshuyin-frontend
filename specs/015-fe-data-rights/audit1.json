@@ -2,23 +2,26 @@
   "feature": "015-fe-data-rights",
   "role": "Plan AI 2",
   "decision": "PASS",
-  "checkedAt": "2026-12-14T14:30:50.941Z",
-  "frontendBase": "fbb351c7bacf9b5c5253430a99aced4e59d1c90a",
-  "planningHead": "c56115bc594878befd8366056d78e1e260e880f9",
-  "planningTree": "fa8215f3e047d97cf7d45aa594e87675fb3ceca7",
-  "backendMain": "3ae6eecf3d0ff5bcdfaed483ae61a4920ecffa93",
-  "contractSource": "1c0c1573551ccb2b2bf59d42adb0a09df375d417",
-  "evidence": "独立 Plan AI 2 /root/plan459 对 T111 五件差额正式 Audit 1。核对前端 #115、后端 #459 及当时后端 Main，JSON f3a1769a1a929c608ce81abf7578bb94e900e50a、TS b0e184f192cee36c0f1e79b6135d8fae46cfbab6 同源。Spec Kit prerequisites、checklist/analyze 文件和治理检查通过。原任务保留，原组 14 项操作均有合同，4 条路径均有原许可与归属。沿用 A 版。仅批准本差额规划，合并后验收方可实施。自动测试、同单隔离实库联验、实际渠道及实施 Audit 2 各自留证。",
+  "reviewer": "fe015_u18_thin_plan_update_audit1",
+  "checkedAt": "2026-12-26T10:39:40.081Z",
+  "frontendBase": "16efb7ebf90cbae5fe539f47539063a737eb666c",
+  "planningHead": "027f01b6abd9204400d5c32cbff4a5d89244b90a",
+  "planningTree": "b677f822e976f6c5d701cfdd736d335e972d6063",
+  "backendMain": "f3a01fd45771c0a72da63b43fdcf9cae303670be",
+  "reviewedBackend": "dbf9521d3c77b53421ef1c9cf74f50f5ef2ae553",
+  "contractSource": "dbf9521d3c77b53421ef1c9cf74f50f5ef2ae553",
+  "authoritySource": "d6081325376e1abfb9f5348ca63e5c30a58dbe21",
+  "evidence": "Independent original Plan AI 2 limited T112 formal planning admission. Re-materialized private prior content verdict libfile_dedca04929d48191b4294878116ad20d and exact unsigned bundle libfile_f148e4d116388191af06add57345fb66 (both SHA-256 verified); independently fetched into isolated Git repository. Original content-reviewed P 263ddf0f54da2d470fd92b07d857b5b6d31a64b0: four planning artifacts and ownership record byte-identical; only analyze.md temporal clarification, no authority, permissions, requirements, genuine acceptance criteria or task changes. Real GitHub integration parent #169 16efb7e/tree abedc7bf and own push 51935265055 six required checks SUCCESS, verified #166-168 preceding actual merges and each six post checks SUCCESS, current integration exact. BE integration dbf9521d accepted, generated JSON c15b0301d7beb48f85afbc05be43a8b3b8a7778b and TS 262bbcff1924a59085c73d240b73ab8539c09151 match actual FE checkout and reviewed source. The original 10 Docs / 92 operations / 222 components carry unchanged evidence; new recurrence SOURCE GET is excluded. Actual parent to planning candidate changes only five planning files plus ownership adding exactly three FE015 paths apps/miniprogram/pages/parent-data-rights/return-history.ts, tests/parent-data-rights/cold-return-history.test.mjs, tests/parent-data-rights/return-session-expiry.test.mjs; all 382 existing mappings unchanged, 385 total. Retain previous T111 and other completed tasks, T112 remains unchecked. Only previously reviewed private c7e1 U18 same-case synthetic real HTTP/PG 4/4 and 401 13/13 evidence inherited, not new execution or final implementation audit. Main and canonical docs unchanged. Exact five artifacts bound with actual canonical task normalization. Approves planning and ownership only; actual planning merge and post-CI precede formal implementation. Not a product implementation Audit 2, official new CI, deployment or device claim.",
   "artifacts": {
-    "spec.md": "d0969a286317057dfdbf50702ab7aa5f5fed843d7c74933a3184a94c6f119933",
-    "plan.md": "d5d412c4971292cff2eeb67d4886585d406b939ee9b477c883fbd1a4cafa9a98",
-    "checklist.md": "1437c828ec00a7be8ac899c1176f9ae1e7a2c307a991f620f3ac166eeb0f8816",
-    "tasks.md": "dc49dd6d4e95c0ea0ba89c2395d826ae6a1052494e2851b64121c62b117d77ec",
-    "analyze.md": "73ac60a0dd92af7347efe7d1425e1e5a0f51cace04949ce38b9f479b403cf9b5"
+    "spec.md": "8efa080ff4462fc4cd0aadba843c7ab086271f6ae3cd5f5ddd0271579e7ccef7",
+    "plan.md": "3ff6c23fe71c3140f42ab03898e63f87e56726e9c5e111aa262c53029fb3fef3",
+    "checklist.md": "c7d31d341e44f28ee17a9ce1b59d1121bc5679ac7cb3b81a04bf0456e8d9ff48",
+    "tasks.md": "cf19e971d013006fef7641e59dd4693be9f6954858b821243eabe9625b953538",
+    "analyze.md": "c3986b99ae606213049a7b87ccfc978c5f073c405feb69bce28318536ff5de73"
   },
   "semanticAssessment": {
     "businessSemantics": "CHANGED",
-    "rationale": "U18、V1-C33 新增本人单条删除申请已核实后的真实办理进度。",
-    "evidence": "续用本人索引与明确选择的接手详情，核准确主体、单条范围及原时间，分开 PENDING 与三种进度。核实时间、期限和待处置类别来自服务。无写入，失权或迟到不披露，不推断删除完成。"
+    "rationale": "U18/V1-C31原本人资料导出操作从同会话扩展为冷重登读取原回访导出申请、按现授权领取原文件；T112不改变既有当前申请、删除、同意、家庭归属与咨询流程。已审401范围限普通人失效会话清理，非新权限。",
+    "evidence": "实际已发布038的本人范围索引、按原ID详情、原下载再次鉴权；校原四字段和期限定界、原始附件字节，不创建/重签/延TTL；不可取、失权与暂态失败不混淆，401仅原宿主仍持该失效入口时退出，迟到401不清新会话。合成真实HTTP/PG及已审定向宿主证据沿原版本继承，等正式产品实际净差与真实交付门验收。"
   }
 }
