@@ -2,25 +2,14 @@
   "repository": "pyxm1618/xiaoshuyin-frontend",
   "snapshots": {
     "contract": {
-      "previous": "db4c6570f97744f6470b7c321443456fa28fd14e",
-      "next": "dbf9521d3c77b53421ef1c9cf74f50f5ef2ae553",
+      "previous": "dbf9521d3c77b53421ef1c9cf74f50f5ef2ae553",
+      "next": "e607b1d259a80bbd137f83a850db492b5645016a",
       "files": [
         "packages/generated/openapi.json",
         "packages/generated/openapi.d.ts"
       ],
-      "rationale": "单次导入后端集成 #494、#496–499、#501 原生双生成物；10份 Authority 完全未变，不换 Authority pin。原7方法变化：scene 新显式建议后分支，节点 POST 仅请求/说明变化；#496 GET me 与原导出详情按 scope；#497 默认当前与历史来源隔离；#498 保留默认分派、显式服务选择及两种合法空表；#499 原方案/当前回访与恢复后安排隔离。另唯一新增 GET /api/v1/cases/{id}/recurrences，必须显式SOURCE、返回原案ID及no-store，原全部92方法闭包不变；相较旧db4c共有85个方法未变化；所有响应继续由原生成器完整派生。现有页面不因本次同步开放新入口、授予权限、创建文件、声称已联系或生成通知。",
-      "changedSpecArtifacts": [],
-      "maintenance": {
-        "feature": "001-fe-wechat-runtime-transport",
-        "rationale": "以真实请求选择器核已发布响应、同案与隐私头，保留旧调用形状与既有验证；新投影必须显式选择，缺证即拒。",
-        "files": {
-          "apps/miniprogram/transport/index.ts": "4a898eba06445d207fa2d414aa865713ab46214d0f4c19199fe1224a079e8479",
-          "apps/miniprogram/transport/response-contract.ts": "1531206be1c4e20a26341b5d57237e65f0ad53a5c77c52e3fdda158d45b958f6",
-          "tests/fe-001/contract.test.mjs": "1768749747fec6c76cbae772b0c114e01a0d0330f1532565b538c1ff2bf27c16",
-          "tests/fe-001/contract.types.ts": "3b3c428e9d171e06ed8318a41208e78e12dc1a8e95c1fbb31404528525bde83a",
-          "tests/fe-001/transport-contract.test.mjs": "8a3af70dafb5f35a4b84d6c24052b5fac5e019bfdb8d47f4684615ec72d4b466"
-        }
-      }
+      "rationale": "单次准确导入后端集成 #502 正式生成物，唯一增加只读 GET /api/v1/staff/professional-knowledge/candidates（可选 UUID after，请求需既有 bearer，响应 200/401/403/422/500 JSON）；原88个路径、93个方法及207个组件 schema 逐对象相同，10份 Authority 源 blob 不变，既有 T008 与 U16 接口及权限不变。按原未改生成器完整更新 transport index，只改原计数断言的 94/560/1，不新增页面、接线、用户权限、临床认定或生产入口；运营独立消费须按已准入任务另行审查。",
+      "changedSpecArtifacts": []
     }
   }
 }
