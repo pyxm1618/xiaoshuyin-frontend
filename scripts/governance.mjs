@@ -4,7 +4,7 @@ import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSyn
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { PATHS, isAdditionalAuthority, manifestPath, verifyRemote, verifySnapshot, verifyFreshness } from './upstream.mjs';
+import { PATHS, isAdditionalAuthority, manifestPath, verifyRemote, verifySnapshot, verifyFreshness, resolveVerifiedUpstream } from './upstream.mjs';
 
 import {
   contractPathOperations,
@@ -688,9 +688,10 @@ async function validateContractIndexSync(root, base, changed, { kinds, contractM
   let fixtureBaseline;
   if (contractMaintenance?.feature === '001-fe-wechat-runtime-transport') {
     const sourcePath = manifestPath('contract');
-    const previousSource = JSON.parse(committedFile(root, base, sourcePath)).sourceCommit;
-    const nextSource = JSON.parse(committedFile(root, 'HEAD', sourcePath)).sourceCommit;
-    fixtureBaseline = (text, path) => receiptFixtureBaseline(text, path, previousSource, nextSource);
+    const previous = JSON.parse(committedFile(root, base, sourcePath));
+    const next = JSON.parse(committedFile(root, 'HEAD', sourcePath));
+    fixtureBaseline = (text, path) => receiptFixtureBaseline(text, path, previous.sourceCommit, next.sourceCommit,
+      [previous, next].map(pin => PATHS.contract.map(path => pin.files.find(entry => entry.sourcePath === path)?.sourceBlob)));
   }
 
   if (contractMaintenance && Object.hasOwn(contractMaintenance.files, contractCountTestPath)) {
@@ -1152,7 +1153,7 @@ function validateSliceDelivery(root, {base, features, ownership, binding, eviden
   return activeOperations;
 }
 
-export async function validateGovernance(root, { base, repository, remote = false, verifyPinnedRemote = false } = {}) {
+export async function validateGovernance(root, { base, repository, remote = false, verifyPinnedRemote = false, verifiedTarget } = {}) {
   if (repository !== undefined) check(repository === REPOSITORY, `Wrong repository: ${repository}`);
   if (!repository) check(git(root, 'remote', 'get-url', 'origin').trim() === `https://github.com/${REPOSITORY}.git`, 'Wrong repository origin');
   const authority = verifySnapshot(root, 'authority', { base });
@@ -1183,10 +1184,11 @@ export async function validateGovernance(root, { base, repository, remote = fals
     operations: new Set([...features.values()].flatMap((feature) => [...feature.operations])),
   };
   const verifyPairFreshness = async (contractOperations) => {
+    const snapshot = verifiedTarget === undefined ? undefined : await resolveVerifiedUpstream(verifiedTarget);
     const results = await Promise.all([
-      verifyFreshness(authority, 'authority', { root, dependencies }),
+      verifyFreshness(authority, 'authority', { root, dependencies, snapshot }),
       verifyFreshness(contract, 'contract', {
-        root, dependencies: contractOperations
+        root, snapshot, dependencies: contractOperations
           ? {...dependencies, operations: contractOperations, taskScoped: true}
           : dependencies,
       }),
@@ -1380,12 +1382,23 @@ export function resolveGovernanceBase(root, env = process.env) {
   return event.before;
 }
 
+export async function verifiedFreshnessTarget(root, env = process.env) {
+  if (env.GITHUB_ACTIONS !== 'true' && !env.GITHUB_EVENT_NAME && !env.GITHUB_EVENT_PATH && !env.GITHUB_REF) return 'main';
+  check(env.GITHUB_ACTIONS === 'true' && env.GITHUB_EVENT_PATH, 'Missing trusted workflow context for freshness');
+  const {githubGet} = await import('./check-ruleset.mjs');
+  const event = JSON.parse(readFileSync(env.GITHUB_EVENT_PATH, 'utf8'));
+  const {target, base} = await bindWorkflowEvent(root, env, event, sha => githubGet('/git/commits/' + sha));
+  check((env.GOVERNANCE_BASE ?? '') === base, 'Verified workflow base and freshness base disagree');
+  return target;
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const count = await validateGovernance(process.cwd(), {
     repository: process.env.GITHUB_REPOSITORY,
     base: resolveGovernanceBase(process.cwd(), process.env),
     remote: process.argv.includes('--remote'),
     verifyPinnedRemote: true,
+    verifiedTarget: process.argv.includes('--remote') ? await verifiedFreshnessTarget(process.cwd()) : undefined,
   });
   console.log(`Spec Governance PASS (${count} registered slices)`);
 }

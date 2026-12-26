@@ -1200,7 +1200,25 @@ export function verifyTransportCountTestAst(afterText, expectedCounts, { hasBase
 
 // The released receipt view changes a few assertions about the generated /me contract.
 // Model only those new expectations before applying the normal AST preservation checks.
-export function receiptFixtureBaseline(text, path, previousSource, nextSource) {
+export function receiptFixtureBaseline(text, path, previousSource, nextSource, blobs) {
+  if (previousSource === 'db4c6570f97744f6470b7c321443456fa28fd14e' &&
+      nextSource === 'dbf9521d3c77b53421ef1c9cf74f50f5ef2ae553' &&
+      JSON.stringify(blobs) === JSON.stringify([
+        ['d44bc95ca3901f076becc5e023d8d2f577fbbe03', '3fac59d521fd86148bbba83702c0a304f1aa4821'],
+        ['c15b0301d7beb48f85afbc05be43a8b3b8a7778b', '262bbcff1924a59085c73d240b73ab8539c09151'],
+      ])) {
+    const pairs = path === 'tests/fe-001/contract.test.mjs' ? [
+      ["expect(operation.parameters).toEqual([\n      { name: 'view',", "expect(operation.parameters).toEqual([\n      { name: 'scopeKind', in: 'query', required: false, description: 'Only for DATA_REQUEST_RECEIPTS; absent selects the existing deletion receipts.', schema: { type: 'string', const: 'OWN_CONFIRMED_RETURN' } },\n      { name: 'view',"],
+      ["{ $ref: '#/components/schemas/MeWithDataRequestSourceChoicesResponse' },", "{ $ref: '#/components/schemas/MeWithDataRequestSourceChoicesResponse' },\n      { $ref: '#/components/schemas/OwnReturnHistoryResponse' },"],
+    ] : path === 'tests/fe-001/contract.types.ts' ? [
+      ["| components['schemas']['MeWithDataRequestSourceChoicesResponse']>>;", "| components['schemas']['MeWithDataRequestSourceChoicesResponse'] | components['schemas']['OwnReturnHistoryResponse']>>;"],
+    ] : [];
+    for (const [from, to] of pairs) {
+      if (text.split(from).length !== 2) throw new Error('Unexpected fixed export receipt fixture: ' + path);
+      text = text.replace(from, to);
+    }
+    return text;
+  }
   if (previousSource === '9cd65106f125e95b081b9b862bfda322554d9b25' &&
       nextSource === '7a0967f6960cd01b6522358e5c9c19f9fdabf41a') {
     return sourceChoiceFixtureBaseline(text, path);

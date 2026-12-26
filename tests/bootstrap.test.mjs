@@ -3664,3 +3664,38 @@ test('target-specific ruleset checks bind the repository, ID, ref, actual/effect
     (_, _d, e) => { e[0].ruleset_source = 'other/repo'; }, (_, _d, e) => { e[0].ruleset_id = main.id; },
   ]) await assert.rejects(verifyRuleset(INTEGRATION_BRANCH, make(integration, INTEGRATION_BRANCH, mutate)));
 });
+
+test('verified freshness resolves one commit and its actual tree on precisely the two approved targets', async () => {
+  const {resolveVerifiedUpstream} = await import('../scripts/upstream.mjs');
+  for (const target of ['main', 'integration/dot-v1']) {
+    const revision='1'.repeat(40), tree='2'.repeat(40), calls=[];
+    const get = async url => { calls.push(url); return Response.json(url.endsWith('ref/heads/'+target)
+      ? {ref:'refs/heads/'+target,object:{type:'commit',sha:revision}}
+      : url.endsWith('/commits/'+revision) ? {sha:revision,tree:{sha:tree}}
+      : {sha:tree,truncated:false,tree:[]}); };
+    assert.deepEqual(await resolveVerifiedUpstream(target,get), {target,revision,tree:{sha:tree,truncated:false,tree:[]}});
+    assert.deepEqual(calls.map(url=>url.split('/git/')[1]), ['ref/heads/'+target,'commits/'+revision,'trees/'+tree+'?recursive=1']);
+    for (const [point,replacement] of [[0,{ref:'refs/heads/not-the-target'}],[1,{sha:tree,tree:{sha:tree}}],[2,{sha:revision,truncated:false,tree:[]}],[2,{sha:tree,truncated:true,tree:[]}]]) {
+      let n=0; await assert.rejects(resolveVerifiedUpstream(target,url=>n++===point?Response.json(replacement):get(url)));
+    }
+  }
+  await assert.rejects(resolveVerifiedUpstream('heads/other',()=>{throw Error('unexpected network operation')}),/Unsupported/);
+});
+
+test('new receipt fixture migration accepts only both exact pins and both ordered generated blob pairs', () => {
+  const a='db4c6570f97744f6470b7c321443456fa28fd14e', b='dbf9521d3c77b53421ef1c9cf74f50f5ef2ae553',
+    blobs=[['d44bc95ca3901f076becc5e023d8d2f577fbbe03','3fac59d521fd86148bbba83702c0a304f1aa4821'],
+      ['c15b0301d7beb48f85afbc05be43a8b3b8a7778b','262bbcff1924a59085c73d240b73ab8539c09151']];
+  const path='tests/fe-001/contract.types.ts', old="| components['schemas']['MeWithDataRequestSourceChoicesResponse']>>;";
+  assert.equal(receiptFixtureBaseline(old,path,a,b,blobs),old.replace('>>;', " | components['schemas']['OwnReturnHistoryResponse']>>;"));
+  assert.equal(receiptFixtureBaseline(old,path,b,a,blobs),old);
+  // Replace, do not retain the obsolete exact destination pair after #501.
+  const previousCandidate='fcc8f8e5e47a67437080a692db35b3464b492705';
+  const previousBlobs=[blobs[0],['511a0882cd506f39d69ade4cdbaa7691d07d1bae','fd99fc1fa124aa7e826677ec342434862fab119c']];
+  assert.equal(receiptFixtureBaseline(old,path,a,previousCandidate,previousBlobs),old);
+  assert.equal(receiptFixtureBaseline(old,path,a,b,previousBlobs),old);
+  assert.equal(receiptFixtureBaseline(old,path,a,previousCandidate,blobs),old);
+  assert.equal(receiptFixtureBaseline(old,path,a,b,[blobs[1],blobs[0]]),old);
+  assert.throws(()=>receiptFixtureBaseline(old+old,path,a,b,blobs),/Unexpected/);
+  assert.throws(()=>receiptFixtureBaseline('replacement',path,a,b,blobs),/Unexpected/);
+});
