@@ -961,3 +961,80 @@ describe('C3 current staff authority targets exact read contract', () => {
     expect(decodeResponse(route,'get',200,{items:[]},headers,url,'{}')).toEqual({kind:'invalid'});
   });
 });
+
+describe('038 staff work list response is selected by explicit request context',()=>{
+  function verifiedListFixture(){return {
+    route:'/api/v1/staff/cases/{caseId}/data-requests',
+    url:'https://api.test.invalid/api/v1/staff/cases/29c54563-8ec1-4a8d-8577-fa3b43007412/data-requests',
+    headers:{'Content-Type':'application/json','Cache-Control':'private, no-store'},
+    oldRow:{requestId:'021e3cab-54d5-45d0-a147-0dc45a06cd23',type:'DELETE',scopeKind:'OWN_DIALOGUE_MESSAGE',submittedAt:'2026-12-01T00:00:00.000001Z'},
+    newRow:{requestId:'021e3cab-54d5-45d0-a147-0dc45a06cd23',status:'IN_PROGRESS',verifiedAt:'2026-12-01T00:00:00.000001Z',onlineDueAt:'2026-12-08T00:00:00.000001Z',pendingCategories:['SOURCE','EVIDENCE']},
+  };}
+  test('old default and claimed read keep the original exact legacy item, same cursor contract and cache behavior',()=>{
+    const {route,url,oldRow}=verifiedListFixture();const body={items:[oldRow],nextCursor:'opaque-legacy'};
+    for(const query of ['','?view=MY_CLAIMED_PENDING_SCOPE&cursor=opaque%2Flegacy','?cursor=old']){
+      expect(decodeResponse(route,'get',200,body,{'Content-Type':'application/json'},url+query)).toEqual({kind:'data',status:200,data:body,error:undefined});
+    }
+  });
+  test('new verified read retains true five fields, exact status and real six-decimal timestamps',()=>{
+    const {route,url,headers,newRow}=verifiedListFixture();
+    for(const status of ['IN_PROGRESS','PARTIAL','FAILED']){
+      const body={items:[{...newRow,status}],nextCursor:'vp1.a1_2-B'};
+      expect(decodeResponse(route,'get',200,body,headers,url+'?view=MY_VERIFIED_PENDING_PROCESSING&cursor=vp1.boundary')).toEqual({kind:'data',status:200,data:body,error:undefined});
+    }
+  });
+  test('all three empty views work, but new empty page cannot borrow legacy cursor schema',()=>{
+    const {route,url,headers}=verifiedListFixture();const body={items:[],nextCursor:null};
+    for(const suffix of ['','?view=MY_CLAIMED_PENDING_SCOPE','?view=MY_VERIFIED_PENDING_PROCESSING'])
+      expect(decodeResponse(route,'get',200,body,headers,url+suffix)).toEqual({kind:'data',status:200,data:body,error:undefined});
+    const legacyEmpty={items:[],nextCursor:'legacy-cursor'};
+    expect(decodeResponse(route,'get',200,legacyEmpty,headers,url)).toEqual({kind:'data',status:200,data:legacyEmpty,error:undefined});
+    expect(decodeResponse(route,'get',200,legacyEmpty,headers,url+'?view=MY_VERIFIED_PENDING_PROCESSING')).toEqual({kind:'invalid'});
+  });
+  test('legacy and verified nonempty and mixed pages cannot substitute for one another',()=>{
+    const {route,url,headers,oldRow,newRow}=verifiedListFixture();
+    for(const suffix of ['','?view=MY_CLAIMED_PENDING_SCOPE'])
+      expect(decodeResponse(route,'get',200,{items:[newRow],nextCursor:null},headers,url+suffix)).toEqual({kind:'invalid'});
+    expect(decodeResponse(route,'get',200,{items:[oldRow],nextCursor:null},headers,url+'?view=MY_VERIFIED_PENDING_PROCESSING')).toEqual({kind:'invalid'});
+    for(const suffix of ['','?view=MY_CLAIMED_PENDING_SCOPE','?view=MY_VERIFIED_PENDING_PROCESSING'])
+      expect(decodeResponse(route,'get',200,{items:[oldRow,newRow],nextCursor:null},headers,url+suffix)).toEqual({kind:'invalid'});
+  });
+  test('new exact response rejects inappropriate fields, wrong status/time/case, category order, duplicate row and bad cursor',()=>{
+    const {route,url,headers,newRow}=verifiedListFixture();
+    const invalid=[
+      {items:[{...newRow,caseId:'wrong'}],nextCursor:null},
+      {items:[{...newRow,body:'no'}],nextCursor:null},
+      {items:[{...newRow,status:'COMPLETE'}],nextCursor:null},
+      {items:[{...newRow,requestId:'not-a-uuid'}],nextCursor:null},
+      {items:[{...newRow,verifiedAt:'2026-12-01T00:00:00.001Z'}],nextCursor:null},
+      {items:[{...newRow,onlineDueAt:'2026-02-30T00:00:00.000001Z'}],nextCursor:null},
+      {items:[{...newRow,pendingCategories:[]}],nextCursor:null},
+      {items:[{...newRow,pendingCategories:['SOURCE','SOURCE']}],nextCursor:null},
+      {items:[{...newRow,pendingCategories:['EVIDENCE','SOURCE']}],nextCursor:null},
+      {items:[{...newRow,pendingCategories:['INVALID']}],nextCursor:null},
+      {items:[newRow,newRow],nextCursor:null},
+      {items:[newRow],nextCursor:'old-not-vp1'},
+      {items:[newRow],nextCursor:'vp1.a='},
+      {items:[newRow],nextCursor:'vp1.a\n'},
+      {items:[newRow],nextCursor:null,type:'DELETE'},
+    ];
+    for(const body of invalid) expect(decodeResponse(route,'get',200,body,headers,url+'?view=MY_VERIFIED_PENDING_PROCESSING')).toEqual({kind:'invalid'});
+  });
+  test('exact private/no-store is scoped to the new view for every declared status',()=>{
+    const {route,url,newRow}=verifiedListFixture();
+    for(const status of [200,401,404,422,500,503]){
+      const body=status===200?{items:[newRow],nextCursor:null}:{code:'SYNTHETIC',message:'Synthetic error'};
+      const expected=status===200?{kind:'data',status,data:body,error:undefined}:{kind:'http',status,data:undefined,error:body};
+      for(const cache of ['private, no-store',' No-Store,\tPRIVATE '])
+        expect(decodeResponse(route,'get',status,body,{'Content-Type':'application/json','Cache-Control':cache},url+'?view=MY_VERIFIED_PENDING_PROCESSING')).toEqual(expected);
+      for(const invalid of [{'Content-Type':'application/json'},{'Content-Type':'application/json','Cache-Control':'private,no-store,public'},{'Content-Type':'application/json','Cache-Control':'private,no-store,no-store'},{'Content-Type':'application/json','Cache-Control':'private,no-store=1'},{'Content-Type':'application/json','Cache-Control':'private,no-store','cache-control':'private,no-store'}])
+        expect(decodeResponse(route,'get',status,body,invalid,url+'?view=MY_VERIFIED_PENDING_PROCESSING')).toEqual({kind:'invalid'});
+    }
+  });
+  test('new decoder rejects wrong Case route UUID, repeated or unknown selector/query, fragment, or data body',()=>{
+    const {route,url,headers,newRow}=verifiedListFixture();const body={items:[newRow],nextCursor:null};
+    for(const invalid of [url+'?view=MY_VERIFIED_PENDING_PROCESSING&view=MY_VERIFIED_PENDING_PROCESSING',url+'?view=MY_VERIFIED_PENDING_PROCESSING&status=FAILED',url+'?view=MY_VERIFIED_PENDING_PROCESSING#x',url+'?view=MY_VERIFIED_PENDING_PROCESSING&cursor=old', url+'/wrong?view=MY_VERIFIED_PENDING_PROCESSING','https://api.test.invalid/api/v1/staff/cases/29c54563-8ec1-0a8d-8577-fa3b43007412/data-requests?view=MY_VERIFIED_PENDING_PROCESSING','https://api.test.invalid/api/v1/staff/cases/FFFFFFFF-FFFF-FFFF-FFFF-FFFFFFFFFFFF/data-requests?view=MY_VERIFIED_PENDING_PROCESSING','https://api.test.invalid/api/v1/staff/cases/fFFFFFFF-FFFF-FFFF-FFFF-FFFFFFFFFFFF/data-requests?view=MY_VERIFIED_PENDING_PROCESSING'])
+      expect(decodeResponse(route,'get',200,body,headers,invalid)).toEqual({kind:'invalid'});
+    expect(decodeResponse(route,'get',200,body,headers,url+'?view=MY_VERIFIED_PENDING_PROCESSING','{}')).toEqual({kind:'invalid'});
+  });
+});

@@ -2,22 +2,22 @@
   "repository": "pyxm1618/xiaoshuyin-frontend",
   "snapshots": {
     "contract": {
-      "previous": "6aee1a938cde794a29f2da99aae928113524e94b",
-      "next": "b5a21d669208e7367303701595fbdfc0ad91a6cd",
+      "previous": "b5a21d669208e7367303701595fbdfc0ad91a6cd",
+      "next": "f8e830b0a089cede767b232676ff7243ba67948f",
       "files": [
         "packages/generated/openapi.json",
         "packages/generated/openapi.d.ts"
       ],
-      "rationale": "同源四合同同步：后端真实#510合并b5a21d669208e7367303701595fbdfc0ad91a6cd/实际treee026e3c0651b26235877ca92e68b6425726540df，ordered[639e3aad9074c90eac5f831913bdb815ba9f2cc5,180d4761d135f29854443ca758c012d68937d66b]。正式提交须该真实合并自身必需CI、两G1与Spec全部成功并独立审核。本地预备源对应原经过独立A2私有9209d399双生成及七源码逐字相同；沿既有U03/035/T116/PENDING_CONFIRMATION四窄读写合同，保持真实scope、selector互斥及mode guard、原DRAFT/default/ACTIVE语义、无新权限/自动确认。旧91→93路径/97→99操作/579→591 JSON/1→2空体/208→209组件，其他原操作及10 Authority逐值不变。此次仅合法同源同步与原四维护文件，无产品页面或治理变更。",
+      "rationale": "真实官方源码身份预备：BE #513 已正常合并 f8e830b0a089cede767b232676ff7243ba67948f/tree712be902989f34cfebbe3f42e38a9dac67caaf05，ordered[345ffd3a5a1c4540f9922c9ae49a6362afc762b9,13b542e4009665e527bd2a07b5167f702dde5c00]。编制时 own52147928874 仍在运行，Spec52147928807 成功，未接受、未正式推送或刊发；必须实际独立核对全部合后门禁、sole正式窗口后方可正式更新当前pin。等树与私有4d1f678a逐字同源。实际FE base 484a8e0f #200 accepted、previous actual contract b5a21d66；原九路径母体与私有已A2 0caf11cf/3fe7fc83，原37d33690/f9810103 新父准备的七shared/generated源码逐字不变。真实JSON/d.ts及10 Authority均对官方f8e830原Git核验完全一致。既有第三运营视图/原两视图及原全部其它合法调用与权威不变，仅已审FE001维护范围；正式合并仍必须独立复核、六保护CI及原审批，无新权限/页面或发布。实际生成93路径/99操作/591 JSON/2空体/209组件。",
       "changedSpecArtifacts": [],
       "maintenance": {
         "feature": "001-fe-wechat-runtime-transport",
-        "rationale": "同源四精准合同的已审FE001传输维护：旧三mode保持、本人条件称呼与运营选择、归档引用和待确认方案真实精确读取。保持原冻结断言、原generator、实际同源校验及正式门禁，不增加权限或发布行为。",
+        "rationale": "Independent limited A1 private approved 34c1d694; preserve old public legacy result and all prior selector modes, use real generated third list view and strict new-only request/response boundary. Existing generator/old fixtures/Authority/Rules stay fixed.",
         "files": {
-          "apps/miniprogram/transport/index.ts": "8edd09867a8de7f1e4970daf47e2585181b6fab150b4c67495faa17ab08de824",
-          "apps/miniprogram/transport/response-contract.ts": "1a6f131c929825e2e9382f5947b5e00c00a4906db59a49eeb495bbd0127b62c1",
-          "tests/fe-001/contract.types.ts": "2fa1a2da9474c491cf104fcd5d5364fc8e10df74ca07a3da86830bdc627aed93",
-          "tests/fe-001/transport-contract.test.mjs": "afdb7d6fdbfb164217d651cc077dc4a292cd2a3a984f99e5ce50b8bb34c34603"
+          "apps/miniprogram/transport/index.ts": "1b132e5933ead85123694442428881c5335fba87296f2bcec12066db78557fd1",
+          "apps/miniprogram/transport/response-contract.ts": "0108d36ff4f15bbd66a1b076e258f6df1339f7e405c60d35c2a19def74b3141f",
+          "tests/fe-001/contract.types.ts": "a164340a135422c284342703b35ec0d943adae397410fa69f8a75402426405d0",
+          "tests/fe-001/transport-contract.test.mjs": "80cf391e7f8fd7beb289fe72706b48f92dde38efc9cb9b15d7a76df1b0b89e0d"
         }
       }
     }
