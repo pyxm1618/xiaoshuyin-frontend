@@ -57,7 +57,7 @@ test('every declared response preserves the full reachable OpenAPI schema and re
     }
   }
   expect({ operationCount, jsonCount, contentlessCount }).toEqual({
-    operationCount: 95, jsonCount: 566, contentlessCount: 1,
+    operationCount: 97, jsonCount: 579, contentlessCount: 1,
   });
 });
 
@@ -823,4 +823,141 @@ test('the newly published recurrence source read requires its exact selector, re
   }
   expect(decodeResponse(path,'get',404,{code:'OTHER',message:'x'},h,target)).toEqual({kind:'invalid'});
   expect(decodeResponse(path,'get',201,body,h,target)).toEqual({kind:'invalid'});
+});
+
+
+describe('current own draft strict response and request contract', () => {
+  function draftContractFixture() {
+    const caseId = 'f0000000-0000-4000-8000-000000000004';
+    const id = 'f0000000-0000-4000-8000-000000000009';
+    const person = 'f0000000-0000-4000-8000-000000000002';
+    const goal = { id: 'f0000000-0000-4000-8000-000000000005', version: 2 };
+    const date = '2026-12-10T00:00:00Z';
+    const formId = 'f0000000-0000-4000-8000-000000000006';
+    const hash = 'b'.repeat(64);
+    const draft = { caseId, caseVersion: 2, id, version: 1, contentHash: hash, predecessorPlanVersionId: null,
+      planFormat: 'ACTION_PLAN', status: 'DRAFT', reviewState: 'NEEDS_REVIEW', ownerPersonId: person,
+      intervention: { caseId, caseVersion: 2, goal, release: { definitionId: 'f0000000-0000-4000-8000-000000000007', definitionVersion: 1, contentHash: 'a'.repeat(64) },
+        interventionInstanceId: 'f0000000-0000-4000-8000-000000000008', rationale: 'isolated rationale', reviewState: 'NEEDS_REVIEW' },
+      goal: { goal, formulation: { id: formId, version: 1 }, baselineRefs: [], targetDescription: 'isolated goal', observationMethod: 'observe', observationWindow: 'window',
+        protectiveConditions: ['isolated protection'], reviewPoint: 'review', reviewState: 'NEEDS_REVIEW' },
+      rationale: 'isolated rationale', reviewAt: date, tasks: [{ ownerPersonId: person, action: 'isolated action', triggerOrCadence: 'at a time', observationMethod: 'observe', supportOrBarrierPlan: 'support', requiredCollaboratorPersonIds: [] }],
+      followup: null, reviewConditions: [], adjustConditions: [], pauseConditions: [], safetyConditions: [], confirmation: null };
+    const available = {state: 'AVAILABLE', caseId, id, version: 1, contentHash: hash};
+    const unavailable = {state: 'UNAVAILABLE'};
+    const locatorRoute = '/api/v1/cases/{id}/plans/current-draft';
+    const detailRoute = '/api/v1/plans/{id}';
+    const locatorUrl = 'https://api.test.invalid/api/v1/cases/' + caseId + '/plans/current-draft';
+    const detailUrl = 'https://api.test.invalid/api/v1/plans/' + id;
+    const strictUrl = detailUrl + '?view=CURRENT_DRAFT';
+    const goodTag = '"case-v2"';
+    const successHeaders = { 'Content-Type':'application/json', 'Cache-Control':'no-store' };
+    return { caseId, id, person, hash, date, draft, available, unavailable, locatorRoute, detailRoute, locatorUrl, detailUrl, strictUrl, goodTag, successHeaders };
+  }
+  test('both exact locator states expose the original strong Case ETag', () => {
+    const { caseId, id, person, hash, date, draft, available, unavailable, locatorRoute, detailRoute, locatorUrl, detailUrl, strictUrl, goodTag, successHeaders } = draftContractFixture();
+    for (const body of [available,unavailable]) {
+      expect(decodeResponse(locatorRoute,'get',200,body,{'Content-Type':'application/json','cAcHe-CoNtRoL':'no-store',eTaG:goodTag},locatorUrl))
+        .toEqual({kind:'data',status:200,data:body,error:undefined,caseEtag:goodTag});
+      for (const headers of [successHeaders,{...successHeaders,ETag:'W/'+goodTag},{...successHeaders,ETag:'"case-v0"'},
+        {...successHeaders,ETag:goodTag+', '+goodTag},{...successHeaders,ETag:goodTag,etag:goodTag}]) {
+        expect(decodeResponse(locatorRoute,'get',200,body,headers,locatorUrl)).toEqual({kind:'invalid'});
+      }
+    }
+  });
+  test('locator strict two-state union, Case resource correlation and no query', () => {
+    const { caseId, id, person, hash, date, draft, available, unavailable, locatorRoute, detailRoute, locatorUrl, detailUrl, strictUrl, goodTag, successHeaders } = draftContractFixture();
+    for (const body of [{...available,caseId:person},{...unavailable,id},{...available,mayCreate:true},{state:'NO_HISTORY'},{...available,contentHash:'bad'}]) {
+      expect(decodeResponse(locatorRoute,'get',200,body,{...successHeaders,ETag:goodTag},locatorUrl)).toEqual({kind:'invalid'});
+    }
+    expect(decodeResponse(locatorRoute,'get',200,{...available,caseId:caseId.toUpperCase()},{...successHeaders,ETag:goodTag},locatorUrl)).toMatchObject({kind:'data',caseEtag:goodTag});
+    expect(decodeResponse(locatorRoute,'get',200,unavailable,{...successHeaders,ETag:goodTag},locatorUrl+'?view=CURRENT_DRAFT')).toEqual({kind:'invalid'});
+  });
+  test('strict detail preserves original DRAFT/NEEDS_REVIEW DTO and optional feasibility without ETag', () => {
+    const { caseId, id, person, hash, date, draft, available, unavailable, locatorRoute, detailRoute, locatorUrl, detailUrl, strictUrl, goodTag, successHeaders } = draftContractFixture();
+    const feasibility={version:1,contentHash:hash,answer:'CAN_EXECUTE',outcome:'READY_TO_CONFIRM',reasonCodes:[],checkedAt:date};
+    for (const body of [draft,{...draft,feasibility}]) {
+      expect(decodeResponse(detailRoute,'get',200,body,successHeaders,strictUrl)).toEqual({kind:'data',status:200,data:body,error:undefined});
+    }
+    for (const body of [{...draft,id:person},{...draft,status:'ACTIVE'},{...draft,status:'PENDING_CONFIRMATION'},{...draft,confirmation:{actorPersonId:person,confirmedAt:date}}]) {
+      expect(decodeResponse(detailRoute,'get',200,body,successHeaders,strictUrl)).toEqual({kind:'invalid'});
+    }
+  });
+  test('only the explicit new reads enforce a single exact no-store header, preserving default history', () => {
+    const { caseId, id, person, hash, date, draft, available, unavailable, locatorRoute, detailRoute, locatorUrl, detailUrl, strictUrl, goodTag, successHeaders } = draftContractFixture();
+    for (const headers of [{}, {'Cache-Control':'public,no-store'},{'Cache-Control':'no-cache'}, {'Cache-Control':'private, no-store'}, {'Cache-Control':'no-store','CACHE-CONTROL':'no-store'}]) {
+      for (const [route,url,body] of [[locatorRoute,locatorUrl,available],[locatorRoute,locatorUrl,unavailable],[detailRoute,strictUrl,draft]]) {
+        expect(decodeResponse(route,'get',200,body,{'Content-Type':'application/json',ETag:goodTag,...headers},url)).toEqual({kind:'invalid'});
+      }
+    }
+    const historical={...draft,status:'SUPERSEDED'};
+    expect(decodeResponse(detailRoute,'get',200,historical,{'Content-Type':'application/json'},detailUrl+'?legacy=unchanged')).toEqual({kind:'data',status:200,data:historical,error:undefined});
+  });
+  test('strict URL decoding rejects malformed, duplicate and mixed view instead of default fallback', () => {
+    const { caseId, id, person, hash, date, draft, available, unavailable, locatorRoute, detailRoute, locatorUrl, detailUrl, strictUrl, goodTag, successHeaders } = draftContractFixture();
+    for (const suffix of ['?view=OTHER','?view=','?view','?view=%xx','?view=CURRENT_DRAFT&view=CURRENT_DRAFT','?view=CURRENT_DRAFT&other=one','?view=CURRENT_DRAFT#fragment']) {
+      expect(decodeResponse(detailRoute,'get',200,draft,successHeaders,detailUrl+suffix)).toEqual({kind:'invalid'});
+    }
+    expect(decodeResponse(detailRoute,'get',200,draft,successHeaders,detailUrl+'?%76iew=CURRENT_DRAFT')).toMatchObject({kind:'data'});
+    expect(decodeResponse(detailRoute,'get',200,draft,successHeaders,strictUrl,'{}')).toEqual({kind:'invalid'});
+  });
+  test('real HTTP errors are not UNAVAILABLE and never expose an error ETag', () => {
+    const { caseId, id, person, hash, date, draft, available, unavailable, locatorRoute, detailRoute, locatorUrl, detailUrl, strictUrl, goodTag, successHeaders } = draftContractFixture();
+    for (const [status,code] of [[401,'UNAUTHENTICATED'],[404,'CASE_NOT_FOUND'],[409,'STALE_CASE_VERSION'],[422,'VALIDATION_ERROR'],[500,'INTERNAL_ERROR']]) {
+      for (const [route,url] of [[locatorRoute,locatorUrl],[detailRoute,strictUrl]]) {
+        const body={code,message:'synthetic failure'};
+        expect(decodeResponse(route,'get',status,body,{'Content-Type':'application/json',ETag:goodTag},url)).toEqual({kind:'http',status,data:undefined,error:body});
+      }
+    }
+  });
+});
+
+describe('C3 current staff authority targets exact read contract', () => {
+  function targetReadFixture() {
+    const route = '/api/v1/staff/capability-grants/targets';
+    const url = 'https://api.test.invalid' + route;
+    const headers = {'Content-Type':'application/json', 'Cache-Control':'private, no-store'};
+    const grant = {action:'GRANT',displayLabel:'合成岗位',grant:{accountId:'a0000000-0000-4000-8000-000000000001',personId:'a0000000-0000-4000-8000-000000000002',capability:'QUALITY_REVIEW',scope:'GLOBAL',validFrom:'2026-12-27T00:00:00Z',validUntil:null}};
+    const revoke = {action:'REVOKE',displayLabel:'合成撤回项',grantId:'a0000000-0000-4000-8000-000000000003',capability:'PROFESSIONAL_REVIEW',scope:'CASE'};
+    return {route,url,headers,grant,revoke};
+  }
+  test('strict authorized empty, grant and revoke choices accept only the exact semantic cache policy', () => {
+    const {route,url,headers,grant,revoke} = targetReadFixture();
+    for (const body of [{items:[]},{items:[grant,revoke]}]) {
+      for (const field of ['private, no-store','no-store, private','PRIVATE,NO-STORE','\tNo-StOrE \t,\t PrIvAtE\t']) {
+        expect(decodeResponse(route,'get',200,body,{'Content-Type':'application/json','cAcHe-CoNtRoL':field},url)).toEqual({kind:'data',status:200,data:body,error:undefined});
+      }
+    }
+    const badHeaders = [{ 'Content-Type':'application/json' }, {...headers,'cache-control':'private, no-store'},
+      {...headers,'Cache-Control':'private'}, {...headers,'Cache-Control':'no-store'}, {...headers,'Cache-Control':'private, no-store, public'},
+      {...headers,'Cache-Control':'private, no-store, no-store'}, {...headers,'Cache-Control':'private="Set-Cookie", no-store'},
+      {...headers,'Cache-Control':'private, no-store='}, {...headers,'Cache-Control':'private,,no-store'}, {...headers,'Cache-Control':'private,\u00a0no-store'},
+      {...headers,'Cache-Control':'private,\nno-store'}, {...headers,'Cache-Control':'private, no-store, private, no-store'}];
+    for (const invalid of badHeaders) {
+      for (const body of [{items:[]},{items:[grant,revoke]}]) {
+        expect(decodeResponse(route,'get',200,body,invalid,url)).toEqual({kind:'invalid'});
+      }
+    }
+  });
+  test('all six declared C3 failures remain actual HTTP errors with valid cache policy; bad cache is invalid', () => {
+    const {route,url,headers} = targetReadFixture();
+    for (const [status,code] of [[400,'VALIDATION_ERROR'],[401,'UNAUTHENTICATED'],[403,'FORBIDDEN'],[422,'VALIDATION_ERROR'],[500,'INTERNAL_ERROR'],[503,'DEPENDENCY_UNAVAILABLE']]) {
+      const error={code,message:'synthetic failure'};
+      expect(decodeResponse(route,'get',status,error,headers,url)).toEqual({kind:'http',status,data:undefined,error});
+      expect(decodeResponse(route,'get',status,error,{'Content-Type':'application/json'},url)).toEqual({kind:'invalid'});
+      expect(decodeResponse(route,'get',status,error,{...headers,'Cache-Control':'public,no-store'},url)).toEqual({kind:'invalid'});
+    }
+    expect(decodeResponse(route,'get',404,{code:'FORBIDDEN',message:'synthetic'},headers,url)).toEqual({kind:'invalid'});
+  });
+  test('C3 route receives exactly the authorized response schema and no query, fragment or body', () => {
+    const {route,url,headers,grant,revoke} = targetReadFixture();
+    for (const body of [{items:[],total:0},{items:[{...grant,displayLabel:'invalid\u202e'}]},{items:[{...revoke,unknown:true}]},{items:[revoke,revoke,revoke,revoke,revoke,revoke,revoke,revoke,revoke,revoke,revoke,revoke,revoke,revoke,revoke,revoke,revoke,revoke,revoke,revoke,revoke]}]) {
+      expect(decodeResponse(route,'get',200,body,headers,url)).toEqual({kind:'invalid'});
+    }
+    expect(decodeResponse(route,'get',200,{items:[]},{'Content-Type':'text/plain','Cache-Control':'private, no-store'},url)).toEqual({kind:'invalid'});
+    for (const malformed of [url+'?',url+'?after=x',url+'#x',url+'/', 'https://api.test.invalid/prefix'+route]) {
+      expect(decodeResponse(route,'get',200,{items:[]},headers,malformed)).toEqual({kind:'invalid'});
+    }
+    expect(decodeResponse(route,'get',200,{items:[]},headers,url,'{}')).toEqual({kind:'invalid'});
+  });
 });

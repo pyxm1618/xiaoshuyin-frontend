@@ -2,14 +2,24 @@
   "repository": "pyxm1618/xiaoshuyin-frontend",
   "snapshots": {
     "contract": {
-      "previous": "e607b1d259a80bbd137f83a850db492b5645016a",
-      "next": "efa8b919bace1b7b29ad84076d561218b0b19ed8",
+      "previous": "efa8b919bace1b7b29ad84076d561218b0b19ed8",
+      "next": "6aee1a938cde794a29f2da99aae928113524e94b",
       "files": [
         "packages/generated/openapi.json",
         "packages/generated/openapi.d.ts"
       ],
-      "rationale": "单次准确导入后端集成 #504 生成物，唯一在现有 /api/v1/staff/cases/{caseId}/data-requests/{requestId}/verify-scope 增加只读 GET 原已核实回执（既有 bearer、两个 UUID、必填 Idempotency-Key 8–128；200 原 requestId/verifiedAt/onlineDueAt 精确 UTC6，401/404/422/500/503；六种 JSON 响应均 private, no-store）。原89个路径、94个方法包括原POST及207组件schema逐对象不变，10份 Authority 源 blob 不变。原未改生成器完整派生 transport index，原计数断言仅更新至95/566/1，不新增消费页面、权限、核实处理、重新签发或重试行为；运营③实际接线另行受控审查。",
-      "changedSpecArtifacts": []
+      "rationale": "同源合同同步：绑定后端真实合并源码6aee1a938cde794a29f2da99aae928113524e94b（#506，实际tree404f5e05，双父6b809a76/51989e7f；正式提交须该合并自有CI全绿并独立受理）。两真实生成与此前已独审私有24964b26/d570逐字相同，保留U09严格请求/响应、locator两态真实强ETag、原历史与真实错误；对原efa8仅新增U09 locator GET、原detail opt-in与C3 STAFF只读targets GET，原94操作及207组件原样，新增一组件。真实生成91路径/97方法/579 JSON/1 contentless。C3严格只读GET无query/body/framing、七态真实schema及HTTP语义exact private与no-store，不增权限、写入口或页面；原10 Authority无变化，原gate及源校验不变。",
+      "changedSpecArtifacts": [],
+      "maintenance": {
+        "feature": "001-fe-wechat-runtime-transport",
+        "rationale": "同源更新必要薄严格读取与Case ETag原值投影；保持原冻结所有关键断言和生成器、不新增权限、业务状态或页面。",
+        "files": {
+          "apps/miniprogram/transport/index.ts": "c4e9696d2072b72a5dfb0323a20db7d9a443128925e860532c8a8cd5db8ced71",
+          "apps/miniprogram/transport/response-contract.ts": "8746969a78dff002a5917f74c0c39266234cc8c407dc3324f6c5f295e99058bd",
+          "tests/fe-001/contract.types.ts": "a466aee77c498c146380ec1458d4da8020eb0d1b8b51ac72da9407a7f46c2c34",
+          "tests/fe-001/transport-contract.test.mjs": "13b570e57cf9ec80e83d8afa53fc2c9b1f7a523332139eee8c120198f1052150"
+        }
+      }
     }
   }
 }

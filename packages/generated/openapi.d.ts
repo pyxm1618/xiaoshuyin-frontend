@@ -308,6 +308,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/staff/capability-grants/targets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listStaffCapabilityGrantTargets"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/staff/capability-grants": {
         parameters: {
             query?: never;
@@ -1258,6 +1274,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/cases/{id}/plans/current-draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getCurrentOwnCaregiverDraft"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/plans/{id}": {
         parameters: {
             query?: never;
@@ -1458,6 +1490,19 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        CaregiverCurrentOwnDraft: {
+            /** @constant */
+            state: "AVAILABLE";
+            /** Format: uuid */
+            caseId: string;
+            /** Format: uuid */
+            id: string;
+            version: number;
+            contentHash: string;
+        } | {
+            /** @constant */
+            state: "UNAVAILABLE";
+        };
         CaregiverPlanVersion: {
             /** Format: uuid */
             caseId: string;
@@ -12611,6 +12656,134 @@ export interface operations {
             };
         };
     };
+    listStaffCapabilityGrantTargets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current eligible deployment-confirmed authority targets */
+            200: {
+                headers: {
+                    "Cache-Control": "private, no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: ({
+                            /** @constant */
+                            action: "GRANT";
+                            displayLabel: string;
+                            grant: {
+                                /** Format: uuid */
+                                accountId: string;
+                                /** Format: uuid */
+                                personId: string;
+                                /** @enum {string} */
+                                capability: "PROFESSIONAL_REVIEW" | "SAFETY_REVIEW" | "SAFETY_RESOLVE" | "DATA_RIGHTS" | "QUALITY_REVIEW" | "EXCEPTION_SUPPORT" | "SERVICE_CONTROL";
+                                /** Format: date-time */
+                                validFrom: string;
+                                validUntil: string | null;
+                                /** @constant */
+                                scope: "GLOBAL";
+                            } | {
+                                /** Format: uuid */
+                                accountId: string;
+                                /** Format: uuid */
+                                personId: string;
+                                /** @enum {string} */
+                                capability: "PROFESSIONAL_REVIEW" | "SAFETY_REVIEW" | "SAFETY_RESOLVE" | "DATA_RIGHTS" | "QUALITY_REVIEW" | "EXCEPTION_SUPPORT" | "SERVICE_CONTROL";
+                                /** Format: date-time */
+                                validFrom: string;
+                                validUntil: string | null;
+                                /** @constant */
+                                scope: "CASE";
+                                /** Format: uuid */
+                                familyId: string;
+                                /** Format: uuid */
+                                caseId: string;
+                                /** Format: uuid */
+                                parentGrantId: string;
+                            };
+                        } | {
+                            /** @constant */
+                            action: "REVOKE";
+                            displayLabel: string;
+                            /** Format: uuid */
+                            grantId: string;
+                            /** @enum {string} */
+                            capability: "PROFESSIONAL_REVIEW" | "SAFETY_REVIEW" | "SAFETY_RESOLVE" | "DATA_RIGHTS" | "QUALITY_REVIEW" | "EXCEPTION_SUPPORT" | "SERVICE_CONTROL";
+                            /** @enum {string} */
+                            scope: "GLOBAL" | "CASE";
+                        })[];
+                    };
+                };
+            };
+            /** @description Invalid request */
+            400: {
+                headers: {
+                    "Cache-Control": "private, no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    "Cache-Control": "private, no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthenticatedError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    "Cache-Control": "private, no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid query or body */
+            422: {
+                headers: {
+                    "Cache-Control": "private, no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Internal error */
+            500: {
+                headers: {
+                    "Cache-Control": "private, no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalError"];
+                };
+            };
+            /** @description Deployment authority unavailable */
+            503: {
+                headers: {
+                    "Cache-Control": "private, no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     grantStaffCapability: {
         parameters: {
             query?: never;
@@ -21499,9 +21672,81 @@ export interface operations {
             };
         };
     };
-    getCaregiverActionPlanVersion: {
+    getCurrentOwnCaregiverDraft: {
         parameters: {
             query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Exact current draft reference or unavailable */
+            200: {
+                headers: {
+                    ETag?: string;
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaregiverCurrentOwnDraft"];
+                };
+            };
+            /** @description `UNAUTHENTICATED` */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthenticatedError"];
+                };
+            };
+            /** @description Current Family, Case or Plan version unavailable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Current Family is ambiguous */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Strict request validation failure */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description `INTERNAL_ERROR` */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalError"];
+                };
+            };
+        };
+    };
+    getCaregiverActionPlanVersion: {
+        parameters: {
+            query?: {
+                /** @description Strict current own draft only, no historical fallback. When present no other query or body is accepted. */
+                view?: "CURRENT_DRAFT";
+            };
             header?: never;
             path: {
                 id: string;
