@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { createRequestOwner } from '../miniprogram/transport/lifecycle';
-import type { SessionSnapshot, StaffAssignment, StaffSessionStore, ServiceScopeResult } from './staff-session';
+import { isServiceScopeGrant, type SessionSnapshot, type StaffAssignment, type StaffSessionStore, type ServiceScopeResult } from './staff-session';
+import { StaffCapabilityTargetPickerForSession } from './staff-capability-target-picker';
 
 type Props = {
   assignment: StaffAssignment;
@@ -25,6 +26,9 @@ function ServiceScopeFacts({ entry }: { entry: Entry }) {
 }
 
 export function ServiceScope({assignment, source, snapshot, loseAccess, returnToAssignments}: Props) {
+  const [opened,setOpened]=useState<{snapshot:SessionSnapshot;id:string}|null>(null);
+  const isCurrent=source.getSnapshot()===snapshot&&!!snapshot.session?.openCapabilityTargetPicker&&isServiceScopeGrant(assignment);
+  const pickerOpen=isCurrent&&opened?.snapshot===snapshot&&opened.id===assignment.id;
   const [result, setResult] = useState<ServiceScopeResult | null>(null);
   const reload = useRef<() => void>(() => {});
   const heading = useRef<HTMLHeadingElement>(null);
@@ -67,6 +71,8 @@ export function ServiceScope({assignment, source, snapshot, loseAccess, returnTo
     {result?.kind === 'error' && <p role="alert">暂时无法读取家庭入口的开放说明，请重新读取。</p>}
     {result?.kind === 'ready' && <ServiceScopeFacts entry={result.entry} />}
     <button type="button" className="refresh" onClick={() => reload.current()} disabled={result === null}>重新读取开放说明</button>{' '}
+    {isCurrent&&!pickerOpen&&<button type="button" onClick={()=>setOpened({snapshot,id:assignment.id})}>管理工作人员授权</button>}
+    {pickerOpen&&<StaffCapabilityTargetPickerForSession source={source} snapshot={snapshot} assignment={assignment}/>}
     <button type="button" onClick={returnToAssignments}>返回我的分派</button>
   </section>;
 }

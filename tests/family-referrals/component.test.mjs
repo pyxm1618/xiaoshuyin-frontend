@@ -24,15 +24,15 @@ async function mount(respond) {
     request(options) {
       const path = new URL(options.url).pathname;
       calls.push({ path, method: options.method, headers: options.header, body: options.data });
-      const [statusCode, data] = respond(path, calls) ?? [200, returnSummary(overview)];
-      queueMicrotask(() => options.success({ statusCode, data: JSON.stringify(data), header: { 'content-type': 'application/json' } }));
+      const reply = respond(path, calls) ?? [200, returnSummary(overview)];
+      Promise.resolve(reply).then(([statusCode, data]) => options.success({ statusCode, data: JSON.stringify(data), header: { 'content-type': 'application/json' } }));
       return { abort() {} };
     },
   } });
   const panel = { ...registration.methods, data: structuredClone(registration.data),
     setData(update) { Object.assign(this.data, update); } };
   panel.configure(transport, { accountId: account, personId: person, familyId: family, bearerToken: 'synthetic' }, entry);
-  return { panel, calls, hide: () => registration.pageLifetimes.hide.call(panel) };
+  return { panel, calls, rebind: () => panel.configure(transport, { accountId: account, personId: person, familyId: family, bearerToken: 'new-synthetic' }, entry), hide: () => registration.pageLifetimes.hide.call(panel) };
 }
 
 afterEach(() => vi.unstubAllGlobals());
@@ -200,4 +200,131 @@ it.each(['UNKNOWN', 'INDISTINGUISHABLE'])('keeps an unavailable or unidentifiabl
   panel.chooseDecision(tap({ decision: 'decline' }));
   await panel.confirmDecision();
   expect(calls.every(call => call.method === 'GET')).toBe(true);
+});
+
+const unauthenticated = [401, { code: 'UNAUTHENTICATED', message: 'Synthetic expired session' }];
+
+it.each(['summary', 'list', 'before', 'decision', 'after'])('clears and reports only the current session on a real declared 401 (%s)', async stage => {
+  let expire = false;
+  let committed = false;
+  const { panel, calls } = await mount(path => {
+    if (expire && ((stage === 'summary' && path === summaryPath)
+      || (stage === 'list' && path === listPath) || (stage === 'before' && path === listPath)
+      || (stage === 'decision' && path.endsWith('/accept'))
+      || (stage === 'after' && committed && path === listPath))) return unauthenticated;
+    if (path === listPath) return [200, complete([committed ? { ...row, status: 'ACCEPTED', version: 4 } : row])];
+    if (path.endsWith('/accept')) {
+      committed = true;
+      return [200, { id: referralId, caseId, status: 'ACCEPTED', version: 4, recordedAt: date }];
+    }
+  });
+  const expired = vi.fn(() => expect(panel.data).toEqual(expect.objectContaining({
+    view: { kind: 'hidden' }, confirmation: '', notice: '', submitting: false,
+  })));
+  panel.bindSessionExpiry?.(expired);
+  await panel.refresh();
+  panel.selectReferral(tap({ index: 0 }));
+  expect(panel.data.view.detail.contact).toBe(row.resource.contactPath);
+  expire = true;
+  if (['summary', 'list'].includes(stage)) await panel.refresh();
+  else {
+    panel.chooseDecision(tap({ decision: 'accept' }));
+    await panel.confirmDecision();
+  }
+  expect(expired).toHaveBeenCalledTimes(1);
+  expect(panel.data.view).toEqual({ kind: 'hidden' });
+  const count = calls.length;
+  await panel.refresh();
+  panel.chooseDecision(tap({ decision: 'accept' }));
+  await panel.confirmDecision();
+  expect(calls.length).toBe(count);
+  expect(calls.filter(x => x.method === 'POST')).toHaveLength(['decision', 'after'].includes(stage) ? 1 : 0);
+});
+
+it.each([403, 404, 503])('does not expire the current login for referral HTTP %s', async status => {
+  let denied = false;
+  const { panel } = await mount(path => path === listPath
+    ? (denied ? [status, { code: 'SYNTHETIC_DENIAL', message: 'synthetic' }] : [200, complete([row])]) : undefined);
+  const expired = vi.fn();
+  panel.bindSessionExpiry?.(expired);
+  await panel.refresh(); panel.selectReferral(tap({ index: 0 }));
+  denied = true; await panel.refresh();
+  expect(expired).not.toHaveBeenCalled();
+  expect(panel.data.view).toEqual({ kind: status === 503 ? 'failed' : 'unavailable' });
+  expect(panel.data.notice).toBe('');
+});
+
+it.each(['replace', 'hide'])('ignores a delayed previous-owner 401 after %s', async action => {
+  let hold = false, release;
+  const { panel, calls, rebind, hide } = await mount(path => {
+    if (path === listPath && hold) return new Promise(resolve => { release = resolve; });
+    if (path === listPath) return [200, complete([row])];
+  });
+  const previous = vi.fn(), next = vi.fn();
+  panel.bindSessionExpiry?.(previous);
+  hold = true;
+  const pending = panel.refresh();
+  await vi.waitFor(() => expect(release).toBeTypeOf('function'));
+  hold = false;
+  if (action === 'replace') {
+    rebind(); panel.bindSessionExpiry?.(next);
+    await panel.refresh(); panel.selectReferral(tap({ index: 0 }));
+    expect(calls.at(-1).headers.Authorization).toBe('Bearer new-synthetic');
+  } else hide();
+  release(unauthenticated); await pending;
+  expect(previous).not.toHaveBeenCalled(); expect(next).not.toHaveBeenCalled();
+  expect(panel.data.view.kind).toBe(action === 'replace' ? 'records' : 'hidden');
+});
+
+it('clears and disables the expired incident even if no parent expiry listener is installed', async () => {
+  const { panel, calls } = await mount(() => unauthenticated);
+  await panel.refresh(); await panel.refresh();
+  expect(panel.data.view).toEqual({ kind: 'hidden' });
+  expect(calls).toHaveLength(1);
+});
+
+it('a late decision 401 cannot clear the new login or resurrect its pending selection', async () => {
+  let release;
+  const { panel, calls, rebind } = await mount(path => {
+    if (path === listPath) return [200, complete([row])];
+    if (path.endsWith('/accept')) return new Promise(resolve => { release = resolve; });
+  });
+  const oldExpiry = vi.fn(), newExpiry = vi.fn();
+  panel.bindSessionExpiry(oldExpiry);
+  await panel.refresh(); panel.selectReferral(tap({ index: 0 })); panel.chooseDecision(tap({ decision: 'accept' }));
+  const pending = panel.confirmDecision();
+  await vi.waitFor(() => expect(release).toBeTypeOf('function'));
+  rebind(); panel.bindSessionExpiry(newExpiry);
+  await panel.refresh();
+  release(unauthenticated); await pending;
+  expect(oldExpiry).not.toHaveBeenCalled(); expect(newExpiry).not.toHaveBeenCalled();
+  expect(panel.data.view.kind).toBe('records');
+  expect(panel.data.confirmation).toBe('');
+  expect(panel.data.submitting).toBe(false);
+  expect(panel.data.view.detail).toBeNull();
+  const count = calls.length;
+  await panel.confirmDecision();
+  expect(calls.length).toBe(count);
+});
+
+it('a new explicitly chosen action never replays an expired session retry key', async () => {
+  let state = 'unknown';
+  const { panel, calls, rebind } = await mount(path => {
+    if (path === listPath) return state === 'expired' ? unauthenticated : [200, complete([row])];
+    if (path.endsWith('/accept')) return [503, { code: 'DEPENDENCY_UNAVAILABLE', message: 'synthetic' }];
+  });
+  const expired = vi.fn();
+  panel.bindSessionExpiry(expired);
+  let issued = 0;
+  globalThis.wx.getRandomValues = ({ success }) => success({ randomValues: new Uint8Array(16).fill(++issued).buffer });
+  await panel.refresh(); panel.selectReferral(tap({ index: 0 })); panel.chooseDecision(tap({ decision: 'accept' }));
+  await panel.confirmDecision(); expect(issued).toBe(1);
+  state = 'expired'; await panel.refresh();
+  expect(expired).toHaveBeenCalledOnce(); expect(panel.data.view.kind).toBe('hidden');
+  state = 'unknown'; rebind(); await panel.refresh();
+  await panel.confirmDecision();
+  expect(calls.filter(call => call.method === 'POST')).toHaveLength(1);
+  panel.selectReferral(tap({ index: 0 })); panel.chooseDecision(tap({ decision: 'accept' })); await panel.confirmDecision();
+  expect(calls.filter(call => call.method === 'POST').map(call => [call.headers.Authorization, call.headers['Idempotency-Key']]))
+    .toEqual([['Bearer synthetic', '01'.repeat(16)], ['Bearer new-synthetic', '02'.repeat(16)]]);
 });

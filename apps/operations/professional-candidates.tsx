@@ -83,10 +83,19 @@ export function mountProfessionalCandidates(host:HTMLElement,port:CandidatePort,
       else{
         const table=doc.createElement('table'),caption=table.createCaption();
         caption.textContent='本页候选版本';const header=table.createTHead().insertRow();
-        for(const t of ['版本','修订','状态','更新时间（北京时间）','当前有效来源快照条数']){const th=doc.createElement('th');th.scope='col';th.textContent=t;header.append(th);}
+        for(const t of ['版本','修订','状态','更新时间（北京时间）','当前有效来源快照条数','版本标识']){const th=doc.createElement('th');th.scope='col';th.textContent=t;header.append(th);}
         const tbody=table.createTBody();
         for(const r of s.page.rows){const row=tbody.insertRow();for(const t of [r.version,String(r.revision),r.status])row.insertCell().textContent=t;
-          const el=doc.createElement('time');el.dateTime=r.time;el.textContent=new Intl.DateTimeFormat('zh-CN',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}).format(new Date(r.time));row.insertCell().append(el);row.insertCell().textContent=String(r.sources);}
+          const el=doc.createElement('time');el.dateTime=r.time;el.textContent=new Intl.DateTimeFormat('zh-CN',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}).format(new Date(r.time));row.insertCell().append(el);row.insertCell().textContent=String(r.sources);
+          const details=doc.createElement('details'),summary=doc.createElement('summary');
+          summary.textContent='查看完整标识';
+          const identity=doc.createElement('p'),versionId=doc.createElement('code');
+          identity.style.overflowWrap='anywhere';identity.append('完整版本标识：',versionId);
+          versionId.textContent=r.versionId;
+          const preciseTime=doc.createElement('p'),utcTime=doc.createElement('time');
+          preciseTime.style.overflowWrap='anywhere';preciseTime.append('精确更新时间（UTC）：',utcTime);
+          utcTime.dateTime=r.time;utcTime.textContent=r.time;
+          details.append(summary,identity,preciseTime);row.insertCell().append(details);}
         body.append(table);
       }
       if(s.page.nextAfter)body.append(button('下一页',()=>{void reader.next();}));

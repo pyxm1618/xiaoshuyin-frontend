@@ -56,3 +56,20 @@ describe('real generated candidate transport in the operations session',()=>{
    const f=session(200,{items:[],reviewEligibility:'APPROVED',nextAfter:null});expect(await f.client.readProfessionalCandidatePage(null,createRequestOwner().signal)).toEqual({status:0});
  });
 });
+
+// T014: the proof used for the real expandable row must retain each exact
+// server value even when every previously visible field is indistinguishable.
+// Rendering, actual access loss and no-write evidence use the real browser/PG fixture.
+describe('candidate row identity and exact UTC milliseconds for T014',()=>{
+ it.each(['2026-11-01T12:35:42.002Z','2026-11-01T12:35:42.987Z'])('preserves each real version ID and its precise UTC text: %s',updatedAt=>{
+   const a=item(1),b={...item(2),updatedAt};
+   const raw={reviewEligibility:'NOT_ASSESSED',items:[a,b],nextAfter:null};
+   const found=decodeCandidatePage(raw,null);
+   expect(found?.nextAfter).toBeNull();
+   expect(found?.rows).toEqual([
+     {versionId:a.versionId,version:a.semanticVersion,revision:a.revision,status:'需复审',time:a.updatedAt,sources:a.sourceCount},
+     {versionId:b.versionId,version:b.semanticVersion,revision:b.revision,status:'需复审',time:b.updatedAt,sources:b.sourceCount},
+   ]);
+   for(const row of found.rows){expect(row).not.toHaveProperty('knowledgeId');expect(JSON.stringify(row)).not.toContain(a.knowledgeId);expect(JSON.stringify(row)).not.toContain(b.knowledgeId);}
+ });
+});

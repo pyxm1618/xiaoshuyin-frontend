@@ -1,51 +1,49 @@
 {
   "repository": "pyxm1618/xiaoshuyin-frontend",
   "kind": "multi-slice",
-  "base": "48192ed38ec90db3107c156e535d21525bc90afc",
-  "binding": "a4d2716d0c5330a7473db1da71fb0aff87c014d16756a890e7bd1d3cddc18e0e",
+  "base": "c7df264005427256d20fdce72ab8f26c504d7ccd",
+  "binding": "9396212dd0c3bc26be632bbd2622c770a7410aeaff91c9ff07cb8e0bc6e3fd5b",
   "slices": {
-    "006-fe-goal-solution-direction": {
+    "002-fe-first-entry-identity-family": {
       "tasks": {
-        "T109": {
-          "taskDigest": "1cc60b050738ef27b0e42eaf5cd3fd49486429450cf977f98bac8f27177533fb",
+        "T107": {
+          "taskDigest": "b883d0dc1d75f85481020c8013a42cf65c84621d62b00c661dd5eef2b39c4604",
           "files": [
-            "tests/fe-006/first-goal.test.mjs"
+            "apps/miniprogram/pages/family-entry/index.ts",
+            "tests/family-entry/lifecycle.test.mjs"
           ]
         }
       }
     },
-    "007-fe-caregiver-intervention-plan": {
+    "016-fe-family-safety-referral": {
       "tasks": {
-        "T006": {
-          "taskDigest": "bdb2445cb67d92d9cd7cb602fda13d626c215f53c85bb37426cd4ae61515d7db",
+        "T103": {
+          "taskDigest": "289fa6bdd3f7ce31124190f26baa8a286b209c939fa28668d04458e4607ac47e",
           "files": [
-            "apps/miniprogram/pages/action-feedback/current-plan-return.ts",
-            "apps/miniprogram/pages/action-feedback/current-scope.ts",
-            "apps/miniprogram/pages/action-feedback/plan.ts",
-            "apps/miniprogram/pages/action-feedback/plan.wxml",
-            "apps/miniprogram/pages/action-feedback/planning.ts",
-            "tests/action-feedback/plan.test.mjs",
-            "tests/fe-007/caregiver-plan.test.mjs"
+            "apps/miniprogram/pages/family-referrals/index.ts",
+            "apps/miniprogram/pages/family-referrals/referrals.ts",
+            "tests/family-referrals/component.test.mjs"
           ]
         }
       }
     },
-    "009-fe-family-alliance-action": {
+    "017-fe-staff-authority-operations": {
       "tasks": {
-        "T009": {
-          "taskDigest": "3fe603e4b75bce74335d671b267ce40c680c3827059643c638a9d727b9b7e844",
+        "T013": {
+          "taskDigest": "453c4019ea3250e9fc4867d1425a14c521357c791216e05fc9a6ac840e88400e",
           "files": [
-            "tests/fe-009/progress-entry.test.mjs"
+            "apps/operations/service-scope.tsx",
+            "apps/operations/staff-capability-command.tsx",
+            "apps/operations/staff-capability-target-picker.tsx",
+            "apps/operations/staff-session.ts",
+            "tests/fe-017/staff-capability-command.test.mjs"
           ]
-        }
-      }
-    },
-    "013-fe-digital-use-independent-review": {
-      "tasks": {
-        "T113": {
-          "taskDigest": "f0279713db71f2c4c00f2a294127458fb5b75b8f8e50115ffe4dec70858cfb4f",
+        },
+        "T014": {
+          "taskDigest": "b6fe3752b6fd1b6fa8157d380a85871b17a5bbced5d36eda12e8637d836ecfe0",
           "files": [
-            "tests/action-feedback/plan-review.test.mjs"
+            "apps/operations/professional-candidates.tsx",
+            "tests/fe-017/professional-candidates.test.mjs"
           ]
         }
       }
