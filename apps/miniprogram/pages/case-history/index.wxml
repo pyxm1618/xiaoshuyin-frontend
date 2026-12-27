@@ -169,6 +169,26 @@
       <button wx:if="{{sourceView.action.status !== 'submitting'}}" size="mini" class="x-secondary x-space" bindtap="closeA2001Sources">返回本案详情</button>
     </block>
     <block wx:else>
+      <block wx:if="{{recurrenceEnabled && view.record.status === 'CLOSED'}}">
+        <button wx:if="{{!view.executionFeedback}}" size="mini" class="x-secondary x-space" bindtap="openOwnExecutionFeedback">查看本人曾记录的执行反馈</button>
+        <block wx:else>
+          <view class="x-strong x-line-above">本人曾记录的执行反馈</view>
+          <view wx:if="{{view.executionFeedback.kind === 'loading'}}" class="x-body x-space">正在核对原记录</view>
+          <block wx:elif="{{view.executionFeedback.kind === 'available'}}">
+            <view class="x-note x-tight">以下是当时的本人记录，不代表现在的情况。</view>
+            <view class="x-tile x-space" wx:for="{{view.executionFeedback.records}}" wx:for-item="report" wx:key="index">
+              <view class="x-strong">当时记录：{{report.stateLabel}}</view>
+              <view class="x-note x-tight">记录时间（UTC）：{{report.submittedAt}}</view>
+              <view class="x-body x-tight" wx:for="{{report.barriers}}" wx:for-item="note" wx:key="index">遇到的困难：{{note}}</view>
+              <view class="x-body x-tight" wx:for="{{report.observedChanges}}" wx:for-item="note" wx:key="index">观察到的变化：{{note}}</view>
+              <view class="x-body x-tight" wx:for="{{report.newConcerns}}" wx:for-item="note" wx:key="index">新的顾虑：{{note}}</view>
+            </view>
+          </block>
+          <view wx:else class="x-inset x-body">暂时无法核对此案的本人执行反馈。</view>
+          <button wx:if="{{view.executionFeedback.kind !== 'loading'}}" size="mini" class="x-link x-tight" bindtap="openOwnExecutionFeedback">重新核对执行反馈</button>
+          <button size="mini" class="x-link x-tight" bindtap="closeOwnExecutionFeedback">收起执行反馈</button>
+        </block>
+      </block>
       <template wx:if="{{recurrenceEnabled && !followedPreviousLink}}" is="previousRound" data="{{previousRound, isCurrent: false}}" />
       <button wx:if="{{view.canSwitch}}" size="mini" class="x-secondary x-space" bindtap="reviewPrimarySwitch">设为主要问题</button>
       <button wx:if="{{view.record.statusLabel === '已结束' && recurrenceEnabled}}" size="mini" class="x-secondary x-space" bindtap="reviewNewRound">开新一轮</button>

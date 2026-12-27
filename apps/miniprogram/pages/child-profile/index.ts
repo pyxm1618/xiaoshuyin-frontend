@@ -3,15 +3,18 @@ import type { Transport } from '../../transport/index';
 import { createRequestOwner } from '../../transport/lifecycle';
 import type { RequestOwner } from '../../transport/lifecycle';
 import { createKey } from '../action-feedback/command-key';
-import { observedChildName, observedNameLimit, recordObservedChildName } from './observe-name';
-import type { NameCommand } from './observe-name';
+import { observedChildName, observedNameLimit, recordObservedChildName, readOwnObservedNames, changeOwnObservedName } from './observe-name';
+import type { NameCommand, OwnObservedName, OwnNameCommand } from './observe-name';
 import { grantConsent, readChildNotice, requestConsent, submitChildProfile, verifyBoundConsent, verifyManager } from './commands';
 import type { ChildAge, ChildProfileContext, Command, ConsentDraft, ProfileReceipt } from './commands';
 
 type Notice = components['schemas']['Notice'];
 type Stage = 'hidden' | 'closed' | 'loading' | 'unavailable' | 'choose' | 'teen' | 'notice' | 'consented'
-  | 'resume-consent' | 'submitting' | 'pending' | 'created' | 'forbidden';
+  | 'resume-consent' | 'submitting' | 'pending' | 'created' | 'forbidden' | 'own-names';
 type NameStage = 'closed' | 'editing' | 'saving' | 'recorded' | 'unknown' | 'unavailable';
+type OwnNames = { rows: OwnObservedName[]; after: string | null; selected?: OwnObservedName; pending?: OwnNameCommand };
+type OwnNamesStage = 'closed' | 'loading' | 'ready' | 'unavailable' | 'checking';
+type OwnNameView = { displayName: string; recordedAt: string; canEdit: boolean; displayIndex: number };
 type NewChildName = { personId: string; pending?: NameCommand };
 type ProfileAttempt = { draft?: ConsentDraft; command?: Command; receipt?: ProfileReceipt; forbidden?: true };
 type Binding = {
@@ -22,8 +25,11 @@ type Binding = {
   notice?: Notice;
   exposedReceipt?: true;
   newChildName?: NewChildName;
+  ownNames?: OwnNames;
+  expire?: () => void;
 };
 const bindings = new WeakMap<object, Binding>();
+let ownNamesGeneration = 0;
 // Retains the exact command through a page hide/detach in this running app.
 // No credentials or child information are written to device storage.
 const attempts = new Map<string, ProfileAttempt>();
@@ -40,7 +46,24 @@ const initial = {
   observedName: '',
   draftName: '',
   observedNameLimit,
+  ownNamesStage: 'closed' as OwnNamesStage,
+  ownNames: [] as OwnNameView[],
+  ownNameCanEdit: false,
+  ownNamesMore: false,
+  ownNamesGeneration: 0,
+  ownNameSelection: null as Pick<OwnNameView, 'displayName' | 'recordedAt'> | null,
+  ownNameEditStage: 'closed' as NameStage,
+  ownNameDraft: '',
+  ownNameFeedback: '',
 };
+
+function ownNameViews(state: OwnNames): OwnNameView[] {
+  const counts = new Map<string, number>();
+  const label = (row: OwnObservedName) => JSON.stringify([row.displayName.normalize('NFC').replace(/\s+/g, ' ').trim(), row.recordedAt]);
+  for (const row of state.rows) counts.set(label(row), (counts.get(label(row)) ?? 0) + 1);
+  return state.rows.map((row, displayIndex) => ({ displayName: row.displayName, recordedAt: row.recordedAt,
+    displayIndex, canEdit: state.after === null && counts.get(label(row)) === 1 }));
+}
 
 function scopeFor({ accountId, personId, familyId }: ChildProfileContext): string {
   return JSON.stringify([accountId, personId, familyId]);
@@ -72,10 +95,166 @@ Component({
       this.setData({ stage: 'closed' });
     },
 
+
+    bindSessionExpiry(expire: () => void): void {
+      const binding = bindings.get(this);
+      if (binding) binding.expire = expire;
+    },
+
+    async openOwnObservedNames(): Promise<void> {
+      const binding = bindings.get(this);
+      if (!binding || this.data.stage !== 'closed') return;
+      this.clearExposedReceipt();
+      this.setData({ ...initial, stage: 'own-names', ownNamesStage: 'loading' });
+      await this.reloadOwnObservedNames();
+    },
+
+    async reloadOwnObservedNames(): Promise<void> {
+      const binding = bindings.get(this);
+      if (!binding || this.data.stage !== 'own-names' || binding.ownNames?.pending
+        || this.data.ownNameEditStage === 'saving') return;
+      const state: OwnNames = { rows: [], after: null };
+      binding.ownNames = state;
+      this.setData({ ownNameFeedback: '' });
+      await this.readOwnNamesPage(binding, state);
+    },
+
+    async loadMoreOwnObservedNames(): Promise<void> {
+      const binding = bindings.get(this);
+      const state = binding?.ownNames;
+      if (!binding || !state || this.data.stage !== 'own-names' || this.data.ownNamesStage !== 'ready'
+        || this.data.ownNameEditStage !== 'closed' || state.pending || state.after === null) return;
+      await this.readOwnNamesPage(binding, state, state.after);
+    },
+
+    async readOwnNamesPage(binding: Binding, state: OwnNames, after?: string): Promise<void> {
+      const { owner, session } = ownRequest(binding);
+      this.setData({ ownNames: [], ownNameCanEdit: false, ownNamesMore: false,
+        ownNameDraft: '', ownNameSelection: null, ownNameEditStage: 'closed', ownNamesStage: 'loading' });
+      const result = await readOwnObservedNames(session, after);
+      if (!this.ownNameActive(binding, state, owner)) return;
+      if (result.kind === 'expired') { this.expireOwnNames(binding); return; }
+      if (result.kind !== 'ready') { this.unavailableOwnNames(binding, state); return; }
+      const newRows = result.page.items;
+      const previousValues = new Set(state.rows.map(row => row.valueId));
+      if (newRows.some(row => previousValues.has(row.valueId))) {
+        this.unavailableOwnNames(binding, state); return;
+      }
+      state.rows.push(...newRows);
+      state.after = result.page.nextAfter;
+      delete state.selected;
+      const visible = ownNameViews(state);
+      this.setData({ ownNames: visible, ownNamesStage: 'ready', ownNamesMore: state.after !== null,
+        ownNameCanEdit: visible.some(row => row.canEdit), ownNamesGeneration: ++ownNamesGeneration });
+    },
+
+    ownNameActive(binding: Binding, state: OwnNames, owner: RequestOwner): boolean {
+      return bindings.get(this) === binding && binding.ownNames === state && binding.owner === owner
+        && owner.active && this.data.stage === 'own-names';
+    },
+
+    expireOwnNames(binding: Binding): void {
+      if (bindings.get(this) !== binding) return;
+      const expire = binding.expire;
+      this.clear();
+      expire?.();
+    },
+
+    unavailableOwnNames(binding: Binding, state: OwnNames): void {
+      if (bindings.get(this) !== binding || binding.ownNames !== state) return;
+      state.rows = [];
+      state.after = null;
+      delete state.selected;
+      delete state.pending;
+      this.setData({ ...initial, stage: 'own-names', ownNamesStage: 'unavailable' });
+    },
+
+    chooseOwnObservedName(event: WechatMiniprogram.BaseEvent): void {
+      const state = bindings.get(this)?.ownNames;
+      const { index, generation } = event.currentTarget.dataset;
+      if (!state || this.data.stage !== 'own-names' || this.data.ownNamesStage !== 'ready'
+        || this.data.ownNameEditStage !== 'closed' || state.pending || state.after !== null
+        || generation !== this.data.ownNamesGeneration || typeof index !== 'number' || !Number.isInteger(index)
+        || !ownNameViews(state)[index]?.canEdit) return;
+      const row = state.rows[index];
+      if (!row) return;
+      state.selected = row;
+      this.setData({ ownNameEditStage: 'editing', ownNameDraft: row.displayName, ownNameFeedback: '',
+        ownNameSelection: { displayName: row.displayName, recordedAt: row.recordedAt } });
+    },
+
+    editOwnObservedName(event: WechatMiniprogram.Input): void {
+      if (this.data.stage === 'own-names' && this.data.ownNameEditStage === 'editing')
+        this.setData({ ownNameDraft: event.detail.value });
+    },
+
+    cancelOwnObservedName(): void {
+      const state = bindings.get(this)?.ownNames;
+      if (!state || this.data.ownNameEditStage !== 'editing') return;
+      delete state.selected;
+      this.setData({ ownNameEditStage: 'closed', ownNameDraft: '', ownNameSelection: null });
+    },
+
+    async saveOwnObservedName(): Promise<void> {
+      const binding = bindings.get(this);
+      const state = binding?.ownNames;
+      const selected = state?.selected;
+      const name = observedChildName(this.data.ownNameDraft);
+      if (!binding || !state || !selected || !name || state.pending
+        || this.data.stage !== 'own-names' || this.data.ownNamesStage !== 'ready'
+        || this.data.ownNameEditStage !== 'editing') return;
+      const { owner } = ownRequest(binding);
+      this.setData({ ownNameEditStage: 'saving' });
+      const key = await createKey();
+      if (!this.ownNameActive(binding, state, owner)) return;
+      if (!key) { this.setData({ ownNameEditStage: 'editing' }); return; }
+      state.pending = { personId: selected.personId, valueId: selected.valueId, name, key };
+      await this.submitOwnObservedName(binding, state);
+    },
+
+    async retryOwnObservedName(): Promise<void> {
+      const binding = bindings.get(this);
+      const state = binding?.ownNames;
+      if (!binding || !state?.pending || this.data.stage !== 'own-names'
+        || this.data.ownNameEditStage !== 'unknown') return;
+      await this.submitOwnObservedName(binding, state);
+    },
+
+    async submitOwnObservedName(binding: Binding, state: OwnNames): Promise<void> {
+      const command = state.pending;
+      if (!command) return;
+      const { owner, session } = ownRequest(binding);
+      // Unknown must preserve precisely this command, not retain an old display.
+      state.rows = [];
+      delete state.selected;
+      this.setData({ ownNames: [], ownNameCanEdit: false, ownNamesMore: false,
+        ownNameEditStage: 'saving', ownNameDraft: '', ownNameSelection: null, ownNamesStage: 'checking' });
+      const result = await changeOwnObservedName(session, command);
+      if (!this.ownNameActive(binding, state, owner)) return;
+      if (result.kind === 'expired') { this.expireOwnNames(binding); return; }
+      if (result.kind === 'unknown') { this.setData({ ownNameEditStage: 'unknown' }); return; }
+      delete state.pending;
+      if (result.kind === 'unavailable') { this.unavailableOwnNames(binding, state); return; }
+      // Both accepted and a stale condition invalidate the old local selection.
+      // Never automatically submit a new key or optimistically replace its value.
+      const refreshed: OwnNames = { rows: [], after: null };
+      binding.ownNames = refreshed;
+      const accepted = result.kind === 'accepted';
+      this.setData({ ownNameEditStage: 'closed', ownNamesStage: 'loading',
+        ownNameFeedback: accepted ? '保存已受理，正在重新核实称呼。' : '原称呼可能已变化，正在重新核实。' });
+      await this.readOwnNamesPage(binding, refreshed);
+      if (bindings.get(this) !== binding || binding.ownNames !== refreshed || this.data.stage !== 'own-names') return;
+      if (this.data.ownNamesStage === 'unavailable' && accepted) {
+        this.setData({ ownNameFeedback: '保存已受理，但当前称呼暂时无法核实。' });
+      } else if (binding.ownNames === refreshed && this.data.ownNamesStage === 'ready') {
+        this.setData({ ownNameFeedback: accepted ? '保存已受理，以下为当前已核实的称呼。' : '原条件已变化，请重新选择并确认。' });
+      }
+    },
+
     async openProfile(): Promise<void> {
       const binding = bindings.get(this);
       if (!binding || this.data.stage === 'loading' || this.data.stage === 'submitting'
-        || this.data.nameStage === 'saving') return;
+        || this.data.stage === 'own-names' || this.data.nameStage === 'saving') return;
       this.clearExposedReceipt();
       const { owner, session } = ownRequest(binding);
       this.setData({ ...initial, stage: 'loading' });
@@ -408,6 +587,7 @@ Component({
       binding.owner?.cancel();
       this.clearExposedReceipt();
       delete binding.notice;
+      delete binding.ownNames;
       this.setData({ ...initial, stage: 'closed' });
     },
 

@@ -9,21 +9,22 @@ import { readPlanReview } from './plan-review';
 import type { Transport } from '../../transport/index';
 import { createCurrentScope } from './current-scope';
 import type { CaseLocator } from './current-scope';
-import { prepareDraftRevision, readDraft, readKnownPredecessor, readPlanning, writeDraft, submitPlanDecision } from './planning';
+import { prepareDraftRevision, readDraft, readExactPlan, readKnownPredecessor, readPlanning, writeDraft, submitPlanDecision } from './planning';
 import { bindCaregiverPlanReceipt } from './draft-receipt';
 import { readVoluntaryReview } from './voluntary-review';
-import { readActiveReturnPlan, readCurrentCaregiverPlan, readCurrentOwnDraft } from './current-plan-return';
+import { readActiveReturnPlan, readCurrentCaregiverPlan, readCurrentOwnDraft, readCurrentOwnPendingConfirmation } from './current-plan-return';
 import { readConfirmedReturnReviewTarget, sameConfirmedReturn } from '../plan-followups/reader';
 import type { ConfirmedReturnReviewTarget } from '../plan-followups/reader';
-import type { DraftIntent, DraftRead, DraftReceipt, DraftResult, PlanDecision, Planning, PlanningContext, Execution, PlanAdjustment } from './planning';
+import type { DraftIntent, DraftRead, DraftReceipt, DraftResult, PlanDecision, PlanDecisionResult, Planning, PlanningContext, Execution, PlanAdjustment } from './planning';
 
 type SavedAttempt = {
-  scope: string; intent?: DraftIntent; decision?: PlanDecision; busy?: boolean; conflict?: boolean;
+  scope: string; intent?: DraftIntent; decision?: PlanDecision; busy?: boolean; conflict?: boolean; pendingConfirmAttempted?: true;
   selection?: NonNullable<DraftIntent['selection']> & { optionCode: string };
 };
 type PanelView = Planning | Omit<Extract<DraftRead, { status: string }>, 'predecessorId' | 'historicalReceipt'> | DraftResult | {
   kind: 'hidden' | 'ready' | 'loading' | 'draft-unavailable' | 'retry' | 'decision-retry' | 'decision-conflict' | 'decision-blocked'
-    | 'current-plan-unknown' | 'current-plan-unavailable' | 'draft-session-expired' | 'current-draft-unavailable' | 'current-draft-unknown';
+    | 'current-plan-unknown' | 'current-plan-unavailable' | 'draft-session-expired' | 'current-draft-unavailable' | 'current-draft-unknown'
+    | 'current-pending-unavailable' | 'current-pending-unknown';
 };
 type OrdinaryHandoff = { host: FamilyEntryHost; entry: Extract<FamilyEntryHandoff, { source: 'ordinary' }> };
 type Binding = {
@@ -58,6 +59,9 @@ interface FollowupsComponent {
 
 const bindings = new WeakMap<object, Binding>();
 const attempts = new WeakMap<object, SavedAttempt>();
+// The receipt object belongs to the existing in-memory, current-session slot.
+// Mark its strictly restored origin, not another persisted source or identity.
+const strictPendingReceipts = new WeakSet<DraftReceipt>();
 
 function captureOrdinaryHandoff(context: PlanningContext): OrdinaryHandoff | undefined {
   const host = currentFamilyEntryHost();
@@ -131,6 +135,10 @@ Component({
       const binding = bindings.get(this);
       if (!binding || !binding.receiptSlot.current || binding.attempt.busy || binding.attempt.intent
         || binding.attempt.decision || binding.receiptSlot.receipt || binding.reviewTarget || binding.adjustmentBasis) return;
+      if (this.data.view.kind === 'current-pending-unavailable' || this.data.view.kind === 'current-pending-unknown') {
+        this.configure(binding.transport, binding.context, binding.locator);
+        return;
+      }
       binding.owner?.cancel();
       this.setData({ view: { kind: 'ready' }, ...initial, adjustment: null, editingAdjustment: false });
       void this.offerPlanningEntry();
@@ -158,6 +166,45 @@ Component({
         this.setData({ view, mayCreate: view.kind === 'goal' && view.catalog.kind === 'available' });
       }
     },
+    async openPendingConfirmation(): Promise<void> {
+      const binding = bindings.get(this);
+      if (!binding || binding.context.readOnly || !binding.receiptSlot.current || binding.receiptSlot.receipt
+        || binding.attempt.busy || binding.attempt.intent || binding.attempt.decision || binding.adjustmentBasis || binding.reviewTarget
+        || this.data.view.kind !== 'ready' || !this.data.mayOpenPlanning) return;
+      binding.planningEntryOwner?.cancel();
+      binding.owner?.cancel();
+      const owner = createRequestOwner();
+      binding.owner = owner;
+      this.planChild('#plan-followups')?.clear();
+      this.planChild('#plan-execution')?.clear();
+      this.planChild('#plan-review')?.clear();
+      this.caseVoluntaryReview()?.clear();
+      this.caseWaitReview()?.clear();
+      this.setData({ view: { kind: 'loading' }, ...initial, mayReadCasePause: false, adjustment: null, editingAdjustment: false });
+      await this.loadPendingConfirmation(binding, owner);
+    },
+    async loadPendingConfirmation(binding: Binding, owner: RequestOwner, expected?: DraftReceipt): Promise<void> {
+      const { transport, context, locator, receiptSlot } = binding;
+      const located = await readCurrentOwnPendingConfirmation(transport, context, locator, owner.signal,
+        () => this.expireDraftSession(binding, owner), expected);
+      if (!owner.active || bindings.get(this) !== binding || !receiptSlot.current || receiptSlot.receipt !== expected) return;
+      if (located.kind !== 'available') {
+        if (expected) {
+          strictPendingReceipts.delete(expected);
+          receiptSlot.forget(expected);
+        }
+        this.setData({ view: { kind: located.kind === 'unavailable' ? 'current-pending-unavailable' : 'current-pending-unknown' } });
+        return;
+      }
+      const receipt = expected ?? located.receipt;
+      strictPendingReceipts.add(receipt);
+      if (!expected) receiptSlot.save(receipt);
+      const { predecessorId: _predecessor, ...view } = located.draft;
+      delete binding.predecessorId;
+      this.caseVoluntaryReview()?.clear();
+      this.caseWaitReview()?.clear();
+      this.setData({ view, mayReadCasePause: false, canReadPredecessor: false, mayDecide: true });
+    },
     async loadPlan(): Promise<void> {
       const binding = bindings.get(this);
       if (!binding || !binding.receiptSlot.current || binding.attempt.busy) return;
@@ -184,6 +231,10 @@ Component({
       const { transport, context, locator, receiptSlot } = binding;
       const on401 = () => this.expireDraftSession(binding, owner);
       let receipt = receiptSlot.receipt;
+      if (receipt && strictPendingReceipts.has(receipt) && !binding.reviewTarget && !binding.adjustmentBasis) {
+        await this.loadPendingConfirmation(binding, owner, receipt);
+        return;
+      }
       let discoveredActivePlan = false;
       let currentDraft: Extract<DraftRead, { status: string }> | undefined;
       if (binding.reviewTarget) {
@@ -585,7 +636,9 @@ Component({
       const { view, constraintNote } = this.data;
       if (!binding || !binding.receiptSlot.receipt || binding.attempt.busy
         || binding.context.readOnly || (view.kind !== 'draft' && view.kind !== 'known-plan')
-        || !view.canReportFeasibility || (answer === 'confirm' && !view.canConfirm)) return;
+        || (view.recoveredPending
+          ? !strictPendingReceipts.has(binding.receiptSlot.receipt) || answer !== 'confirm' || !view.canConfirm
+          : !view.canReportFeasibility || (answer === 'confirm' && !view.canConfirm))) return;
       binding.attempt.busy = true;
       const key = await createKey();
       binding.attempt.busy = false;
@@ -615,6 +668,10 @@ Component({
       this.planChild('#plan-execution')?.clear();
       this.planChild('#plan-review')?.clear();
       this.setData({ view: { kind: 'loading' }, ...initial, adjustment: null, editingAdjustment: false });
+      if (strictPendingReceipts.has(receipt)) {
+        await this.runRestoredPendingDecision(binding, owner, receipt, decision);
+        return;
+      }
       let result = await submitPlanDecision(transport, context, locator, receipt, decision, owner.signal);
       if (owner.active && receiptSlot.current && decision.kind === 'confirm' && result.kind !== 'recorded') {
         const current = await createCurrentScope(transport).readAuthorisedCurrent(context, owner.signal);
@@ -635,6 +692,62 @@ Component({
       if (!owner.active || !receiptSlot.current) return;
       if (result.kind !== 'uncertain') delete attempt.decision;
       if (result.kind === 'recorded' || result.kind === 'activated') {
+        await this.loadPlan();
+        return;
+      }
+      this.setData({ view: { kind: result.kind === 'uncertain' ? 'decision-retry'
+        : result.kind === 'conflict' ? 'decision-conflict' : 'decision-blocked' } });
+    },
+    async runRestoredPendingDecision(binding: Binding, owner: RequestOwner, receipt: DraftReceipt, decision: PlanDecision): Promise<void> {
+      const { transport, context, attempt, receiptSlot, locator } = binding;
+      const current = () => owner.active && bindings.get(this) === binding && receiptSlot.current && receiptSlot.receipt === receipt;
+      const expire = () => this.expireDraftSession(binding, owner);
+      let result: PlanDecisionResult = { kind: 'blocked' };
+      if (decision.kind === 'confirm') {
+        const found = await readCurrentOwnPendingConfirmation(transport, context, locator, owner.signal, expire, receipt);
+        if (!current()) { attempt.busy = false; return; }
+        if (found.kind === 'available' && found.draft.canConfirm) {
+          // The user chose a confirmation; the strict read is not itself a write
+          // grant. Preserve the original exact command/recheck and original key.
+          attempt.pendingConfirmAttempted = true;
+          result = await submitPlanDecision(transport, context, locator, receipt, decision, owner.signal, expire);
+        } else if (attempt.pendingConfirmAttempted) {
+          // A previous explicit confirmation may have succeeded after a lost
+          // response. Do not retry a POST on a failed/not-current strict read.
+          result = { kind: 'uncertain' };
+        } else {
+          attempt.busy = false;
+          delete attempt.decision;
+          strictPendingReceipts.delete(receipt);
+          receiptSlot.forget(receipt);
+          this.setData({ view: { kind: found.kind === 'unavailable' ? 'current-pending-unavailable' : 'current-pending-unknown' } });
+          return;
+        }
+        if (current() && attempt.pendingConfirmAttempted) {
+          // Only after the explicitly selected original command was attempted,
+          // the existing exact authorized ACTIVE read may settle its outcome.
+          // It is not a fallback to display or act on pending content.
+          const now = await createCurrentScope(transport, expire).readAuthorisedCurrent(context, owner.signal);
+          if (current() && now.kind === 'current' && now.caseId === locator.caseId && now.version > locator.version
+            && now.status === 'OPEN' && now.phase === 'EXECUTION') {
+            const latestLocator = { caseId: now.caseId, version: now.version };
+            const latest = await readExactPlan(transport, context, latestLocator, receipt, owner.signal, false, expire);
+            if (current() && latest.kind === 'exact' && latest.plan.status === 'ACTIVE' && latest.plan.reviewState === 'CURRENT'
+              && latest.plan.confirmation?.actorPersonId === context.personId && latest.caseStatus === 'OPEN' && latest.phase === 'EXECUTION') {
+              binding.locator = latestLocator;
+              result = { kind: 'activated' };
+            } else if (result.kind === 'activated') result = { kind: 'uncertain' };
+          } else if (result.kind === 'activated') result = { kind: 'uncertain' };
+        }
+      }
+      attempt.busy = false;
+      if (!current()) return;
+      if (result.kind !== 'uncertain') {
+        delete attempt.decision;
+        delete attempt.pendingConfirmAttempted;
+      }
+      if (result.kind === 'activated') {
+        strictPendingReceipts.delete(receipt);
         await this.loadPlan();
         return;
       }

@@ -8,6 +8,8 @@ import { referralCaseIds, isOriginalReferralGrant, type ContactChoice, type Cont
 import { ServiceScope } from './service-scope';
 import { mountProfessionalCandidates, professionalGrant } from './professional-candidates';
 import { isServiceScopeGrant, readCurrentAssignments, readCurrentReferrals } from './staff-session';
+import { ReferralOutcomePanel } from './referral-outcome-panel';
+import type { ReferralOutcomeWork } from './referral-outcome';
 import type { SessionSnapshot, StaffAssignment, StaffAssignmentsResult, StaffSessionStore } from './staff-session';
 
 const assignmentHeading = '我的当前分派';
@@ -96,6 +98,7 @@ function CaseReferrals({ assignment, snapshot, source, returnToAssignments, lose
   const caseId = assignment.caseId!;
   const [result, setResult] = useState<AssignedReferralsResult | null>(null);
   const [attempt, setAttempt] = useState(0);
+  const [outcomes,setOutcomes]=useState<ReferralOutcomeWork|null>(null);
 
   useEffect(() => readCurrentReferrals(source, snapshot, caseId, result => {
     if (result.kind === 'unauthenticated' || result.kind === 'forbidden') loseAccess(result.kind);
@@ -111,6 +114,14 @@ function CaseReferrals({ assignment, snapshot, source, returnToAssignments, lose
     window.addEventListener('focus', refresh);
     return () => window.removeEventListener('focus', refresh);
   }, []);
+
+  function openOutcomes() {
+    if (source.getSnapshot()!==snapshot) return;
+    const work=snapshot.session?.openReferralOutcome?.(assignment);
+    if (work) setOutcomes(work);
+  }
+  if (outcomes) return <ReferralOutcomePanel work={outcomes} loseAccess={loseAccess}
+    close={()=>{setOutcomes(null);refresh();}}/>;
 
   return <section aria-labelledby="referral-heading">
     <h2 id="referral-heading">此案待处理转介</h2>
@@ -130,6 +141,8 @@ function CaseReferrals({ assignment, snapshot, source, returnToAssignments, lose
         </li>)}</ul>
       </>)}
     <ContactPanel assignment={assignment} snapshot={snapshot} source={source} refreshRaw={refresh} loseAccess={loseAccess} />
+    {snapshot.session?.openReferralOutcome && <button type="button" onClick={openOutcomes}
+      disabled={result?.kind!=='ready'}>核对已发生的转介结果</button>}{' '}
     <button className="refresh" type="button" onClick={refresh} disabled={result === null}>重新读取此案</button>{' '}
     <button type="button" onClick={returnToAssignments}>返回我的分派</button>
   </section>;

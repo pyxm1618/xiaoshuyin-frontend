@@ -1,4 +1,5 @@
 import { expect, it, vi } from 'vitest';
+import { readFileSync } from 'node:fs';
 import { account, caseId, date, family, overview, person, testReadContext } from '../family-entry/fixtures.mjs';
 import { createTransport } from '../../apps/miniprogram/transport/index';
 import { bindCaregiverPlanReceipt, clearCaregiverPlanReceipt } from '../../apps/miniprogram/pages/action-feedback/draft-receipt';
@@ -790,4 +791,223 @@ it.each([401,404,409,500])('does not turn strict detail HTTP %s into an unanswer
   expect(result.kind).not.toBe('available');expect(result).not.toHaveProperty('draft');
   expect(expired).toHaveBeenCalledTimes(status===401?1:0);
   expect(calls.filter(c=>c.path===planPath).map(c=>c.query)).toEqual(['?view=CURRENT_DRAFT']);
+});
+
+const pendingPath = base + '/plans/current-pending-confirmation';
+const pendingTag = '"case-v' + locator.version + '"';
+const pendingNote = 'synthetic saved feasibility note';
+const pendingFeedback = {...ready,constraintNote:pendingNote};
+const pendingPlan = {...plan,status:'PENDING_CONFIRMATION',reviewState:'CURRENT',feasibility:pendingFeedback};
+const pendingReference = {state:'AVAILABLE',caseId,id:planId,version:plan.version,contentHash:plan.contentHash};
+const strictHeaders = {'Cache-Control':'no-store'};
+const pendingHeaders = {...strictHeaders,ETag:pendingTag};
+
+it.each(['normal','lost before write','lost reply then read fails'])('explicit pending recovery rechecks on return and confirmation (%s)',async mode=>{
+  vi.resetModules();
+  let def;vi.stubGlobal('Component',x=>def=x);
+  vi.stubGlobal('wx',{getRandomValues({success}){success({randomValues:new Uint8Array(16).buffer})}});
+  try {
+    const {bindCaregiverPlanReceipt}=await import('../../apps/miniprogram/pages/action-feedback/draft-receipt');
+    await import('../../apps/miniprogram/pages/action-feedback/plan');
+    const ctx={...context};let phase=planningCase, exact=pendingPlan, count=0, failRead=false;
+    const {transport,calls}=server({
+      'GET /api/v1/cases':()=>{if(failRead){failRead=false;return [503,{code:'SERVICE_UNAVAILABLE',message:'synthetic read failure'}]}return [200,{items:[phase]}]},
+      ['GET '+base]:()=>[200,phase],
+      ['GET '+base+'/plans/current-draft']:[200,{state:'UNAVAILABLE'},pendingHeaders],
+      ['GET '+pendingPath]:()=>[200,phase.phase==='PLANNING'?pendingReference:{state:'UNAVAILABLE'},pendingHeaders],
+      ['GET '+planPath]:()=>[200,exact,strictHeaders],
+      ['POST '+confirmPath]:()=>{
+        count++;
+        if(mode==='lost before write'&&count===1)return null;
+        phase={...planningCase,phase:'EXECUTION',version:locator.version+1};
+        exact={...pendingPlan,status:'ACTIVE',caseVersion:phase.version,confirmation:{actorPersonId:person,confirmedAt:date}};
+        if(mode==='lost reply then read fails'){failRead=true;return null;}
+        return [200,exact];
+      },
+    });
+    const panel={...def.methods,data:structuredClone(def.data),selectComponent:()=>undefined,setData(x,done){Object.assign(this.data,x);done?.()}};
+    panel.configure(transport,ctx,locator);
+    await vi.waitFor(()=>expect(panel.data.mayOpenPlanning).toBe(true));
+    expect(calls.some(c=>c.path===pendingPath)).toBe(false);
+    await panel.loadPlan();
+    expect(panel.data.view.kind).toBe('current-draft-unavailable');
+    expect(calls.some(c=>c.path===pendingPath)).toBe(false);
+    panel.returnToPlanEntry();await vi.waitFor(()=>expect(panel.data.mayOpenPlanning).toBe(true));
+    await panel.openPendingConfirmation();
+    expect(panel.data.view).toMatchObject({kind:'known-plan',status:'PENDING_CONFIRMATION',version:1,recoveredPending:true,
+      feasibility:'READY_TO_CONFIRM',recordedConstraintNote:pendingNote,recordedCheckedAt:date,recordedReasons:[],canConfirm:true,canReportFeasibility:false});
+    expect(panel.data.mayDecide).toBe(true);expect(panel.data.mayCreate).toBe(false);
+    expect(calls.every(c=>c.method==='GET')).toBe(true);
+    expect(calls.filter(c=>c.path===planPath).map(c=>c.query)).toEqual(['?view=CURRENT_PENDING_CONFIRMATION']);
+    const original=bindCaregiverPlanReceipt(ctx,locator).receipt;
+    await panel.startDecision('CAN_EXECUTE');expect(calls.every(c=>c.method==='GET')).toBe(true);
+    panel.clear();panel.configure(transport,ctx,locator);
+    await vi.waitFor(()=>expect(panel.data.view.recoveredPending).toBe(true));
+    expect(bindCaregiverPlanReceipt(ctx,locator).receipt).toBe(original);
+    expect(calls.filter(c=>c.path===planPath).map(c=>c.query)).toEqual(['?view=CURRENT_PENDING_CONFIRMATION','?view=CURRENT_PENDING_CONFIRMATION']);
+    await panel.startDecision('confirm');
+    if(mode!=='normal'){
+      expect(panel.data.view.kind).toBe('decision-retry');
+      await panel.runPlanDecision();
+    }
+    expect(panel.data.view).toMatchObject({kind:'known-plan',status:'ACTIVE',version:1,canConfirm:false});
+    expect(panel.data.view).not.toHaveProperty('recoveredPending');
+    const posts=calls.filter(c=>c.method==='POST');
+    expect(posts).toHaveLength(mode==='lost before write'?2:1);expect(posts.every(c=>c.path===confirmPath)).toBe(true);
+    expect(posts[0]).toMatchObject({header:{'If-Match':pendingTag},body:{version:1,contentHash:plan.contentHash,decision:'CONFIRM'}});
+    if(posts.length===2)expect(posts[0]).toEqual(posts[1]);
+    expect(calls.filter(c=>c.path===base+'/goals/current'||c.path===base+'/interventions')).toHaveLength(0);
+    panel.clear();
+  }finally{vi.unstubAllGlobals();}
+});
+
+it('renders the pending confirmation secure-submit error and waits for a second explicit tap',async()=>{
+  vi.resetModules();
+  let def;vi.stubGlobal('Component',x=>def=x);
+  let entropyAvailable=false, entropyCalls=0;
+  vi.stubGlobal('wx',{getRandomValues({success,fail}){
+    entropyCalls++;
+    if(!entropyAvailable){fail({errMsg:'synthetic secure-key unavailable'});return;}
+    success({randomValues:new Uint8Array(16).buffer});
+  }});
+  try{
+    await import('../../apps/miniprogram/pages/action-feedback/plan');
+    const ctx={...context};let phase=planningCase, exact=pendingPlan;
+    const {transport,calls}=server({
+      'GET /api/v1/cases':()=>[200,{items:[phase]}],
+      ['GET '+base]:()=>[200,phase],
+      ['GET '+pendingPath]:[200,pendingReference,pendingHeaders],
+      ['GET '+planPath]:()=>[200,exact,strictHeaders],
+      ['POST '+confirmPath]:()=>{
+        phase={...planningCase,phase:'EXECUTION',version:locator.version+1};
+        exact={...pendingPlan,status:'ACTIVE',caseVersion:phase.version,confirmation:{actorPersonId:person,confirmedAt:date}};
+        return [200,exact];
+      }
+    });
+    const panel={...def.methods,data:structuredClone(def.data),selectComponent:()=>undefined,setData(x,done){Object.assign(this.data,x);done?.()}};
+    panel.configure(transport,ctx,locator);
+    await vi.waitFor(()=>expect(panel.data.mayOpenPlanning).toBe(true));
+    await panel.openPendingConfirmation();
+    expect(panel.data.view).toMatchObject({kind:'known-plan',status:'PENDING_CONFIRMATION',recoveredPending:true,canConfirm:true,canReportFeasibility:false});
+    panel.confirmPlan();
+    await vi.waitFor(()=>expect(panel.data.formMessage).toBe('当前设备无法安全提交，请稍后重试。'));
+    expect(panel.data).toMatchObject({mayDecide:true,historical:false,view:{status:'PENDING_CONFIRMATION',recoveredPending:true,canConfirm:true,canReportFeasibility:false}});
+    expect(entropyCalls).toBe(1);
+    expect(calls.filter(c=>c.method==='POST')).toEqual([]);
+    const template=readFileSync(new URL('../../apps/miniprogram/pages/action-feedback/plan.wxml',import.meta.url),'utf8');
+    // Exact conditional branch of the original WXML, not merely a global
+    // substring: the older report-feasibility branch is false on this view.
+    const pending=template.match(/<block wx:if="\{\{mayDecide && view\.recoveredPending && view\.canConfirm && !historical\}\}">([\s\S]*?)<\/block>/);
+    expect(pending?.[1]).toMatch(/<button [^>]*bindtap="confirmPlan">[^<]+<\/button>[\s\S]*?<view [^>]*wx:if="\{\{formMessage\}\}"[^>]*>\{\{formMessage\}\}<\/view>/);
+    expect(panel.data.formMessage.length).toBeGreaterThan(0);
+    entropyAvailable=true;
+    await new Promise(resolve=>setTimeout(resolve,10));
+    expect(entropyCalls).toBe(1);expect(calls.filter(c=>c.method==='POST')).toEqual([]);
+    panel.confirmPlan();
+    await vi.waitFor(()=>expect(panel.data.view.status).toBe('ACTIVE'));
+    expect(entropyCalls).toBe(2);
+    const posts=calls.filter(c=>c.method==='POST');
+    expect(posts).toHaveLength(1);
+    expect(posts[0]).toMatchObject({path:confirmPath,header:{'If-Match':pendingTag},body:{version:plan.version,contentHash:plan.contentHash,decision:'CONFIRM'}});
+    expect(panel.data.formMessage).toBe('');expect(panel.data.view.recoveredPending).toBeUndefined();
+    panel.clear();
+  }finally{vi.unstubAllGlobals();}
+});
+
+it.each([
+  ['UNAVAILABLE',{reference:{state:'UNAVAILABLE',caseId:undefined,id:undefined,version:undefined,contentHash:undefined}}],
+  ['wrong Case ETag',{headers:{...strictHeaders,ETag:'"case-v999"'}}],
+  ['missing Case ETag',{headers:strictHeaders}],
+  ['wrong locator case',{reference:{caseId:goal.id}}],
+  ['other owner',{body:{ownerPersonId:goal.id}}],
+  ['wrong case version',{body:{caseVersion:locator.version+1}}],
+  ['alternate draft',{body:{status:'DRAFT'}}],
+  ['not current',{body:{reviewState:'NEEDS_REVIEW'}}],
+  ['other version',{body:{version:2}}],
+  ['other hash',{body:{contentHash:'c'.repeat(64)}}],
+  ['missing feedback',{body:{feasibility:undefined}}],
+  ['incorrect feedback hash',{feedback:{contentHash:'e'.repeat(64)}}],
+  ['incorrect feedback version',{feedback:{version:2}}],
+  ['incorrect feedback answer',{feedback:{answer:'UNSURE',outcome:'UNVERIFIED'}}],
+  ['non-null confirmation',{body:{confirmation:{actorPersonId:person,confirmedAt:date}}}],
+])('strict pending lookup fails closed: %s',async(_label,change)=>{
+  const{readCurrentOwnPendingConfirmation}=await import('../../apps/miniprogram/pages/action-feedback/current-plan-return');
+  const{createRequestOwner}=await import('../../apps/miniprogram/transport/lifecycle');
+  const ref={...pendingReference,...change.reference}, body={...pendingPlan,...change.body,
+    ...(change.feedback?{feasibility:{...pendingFeedback,...change.feedback}}:{})};
+  const{transport,calls}=server({['GET '+pendingPath]:[200,ref,change.headers??pendingHeaders],
+    ['GET '+planPath]:[200,body,strictHeaders]});
+  const owner=createRequestOwner(),expired=vi.fn();
+  const result=await readCurrentOwnPendingConfirmation(transport,context,locator,owner.signal,expired);
+  expect(result.kind).not.toBe('available');expect(result).not.toHaveProperty('draft');expect(expired).not.toHaveBeenCalled();
+  expect(calls.filter(c=>c.path===planPath).every(c=>c.query==='?view=CURRENT_PENDING_CONFIRMATION')).toBe(true);
+  expect(calls.every(c=>c.method==='GET')).toBe(true);
+});
+
+it('current pending loss before the separate confirmation hides the prior content and makes no POST',async()=>{
+  vi.resetModules();let def;vi.stubGlobal('Component',x=>def=x);
+  vi.stubGlobal('wx',{getRandomValues({success}){success({randomValues:new Uint8Array(16).buffer})}});
+  try{
+    const {bindCaregiverPlanReceipt}=await import('../../apps/miniprogram/pages/action-feedback/draft-receipt');
+    await import('../../apps/miniprogram/pages/action-feedback/plan');
+    const ctx={...context};
+    let ref=pendingReference;
+    const {transport,calls}=server({['GET '+pendingPath]:()=>[200,ref,pendingHeaders],['GET '+planPath]:[200,pendingPlan,strictHeaders]});
+    const panel={...def.methods,data:structuredClone(def.data),selectComponent:()=>undefined,setData(x,done){Object.assign(this.data,x);done?.()}};
+    panel.configure(transport,ctx,locator);
+    await vi.waitFor(()=>expect(panel.data.mayOpenPlanning).toBe(true));
+    await panel.openPendingConfirmation();expect(panel.data.view.recordedConstraintNote).toBe(pendingNote);
+    ref={state:'UNAVAILABLE'};
+    await panel.startDecision('confirm');
+    expect(panel.data.view.kind).toBe('current-pending-unavailable');
+    expect(panel.data.view).not.toHaveProperty('recordedConstraintNote');
+    expect(panel.data.view).not.toHaveProperty('canConfirm');
+    expect(bindCaregiverPlanReceipt(ctx,locator).receipt).toBeUndefined();
+    expect(calls.filter(c=>c.path===planPath).map(c=>c.query)).toEqual(['?view=CURRENT_PENDING_CONFIRMATION']);
+    expect(calls.every(c=>c.method==='GET')).toBe(true);
+    panel.returnToPlanEntry();await vi.waitFor(()=>expect(panel.data.mayOpenPlanning).toBe(true));
+    expect(calls.filter(c=>c.path===pendingPath)).toHaveLength(2);
+    panel.clear();
+  }finally{vi.unstubAllGlobals();}
+});
+
+it.each([401,404,409,500])('pending strict HTTP %s only expires current session for actual 401',async status=>{
+  const{readCurrentOwnPendingConfirmation}=await import('../../apps/miniprogram/pages/action-feedback/current-plan-return');
+  const{createRequestOwner}=await import('../../apps/miniprogram/transport/lifecycle');
+  const {transport,calls}=server({['GET '+pendingPath]:[200,pendingReference,pendingHeaders],
+    ['GET '+planPath]:[status,{code:status===401?'UNAUTHENTICATED':status===404?'CASE_NOT_FOUND':status===409?'STALE_CASE_VERSION':'INTERNAL_ERROR',message:'synthetic refusal'}]});
+  const owner=createRequestOwner(),expired=vi.fn(()=>owner.cancel());
+  const result=await readCurrentOwnPendingConfirmation(transport,context,locator,owner.signal,expired);
+  expect(result.kind).not.toBe('available');expect(result).not.toHaveProperty('draft');
+  expect(expired).toHaveBeenCalledTimes(status===401?1:0);
+  expect(calls.filter(c=>c.path===planPath).map(c=>c.query)).toEqual(['?view=CURRENT_PENDING_CONFIRMATION']);
+  expect(calls.every(c=>c.method==='GET')).toBe(true);
+});
+
+it('pending recovery expires only the actual root handoff and preserves replaced sessions',async()=>{
+  vi.resetModules();
+  const {createFamilyEntryHost}=await import('../../apps/miniprogram/family-entry-host');
+  const host=createFamilyEntryHost();let def;
+  vi.stubGlobal('Component',x=>def=x);vi.stubGlobal('getApp',()=>host);
+  try{
+    await import('../../apps/miniprogram/pages/action-feedback/plan');
+    const old={...context},next={...context,bearerToken:'new-synthetic-session'};
+    const approval={ordinaryWechatLogin:'APPROVED_ACCOUNT_CREATION_OR_REUSE'};
+    const entry=ctx=>({kind:'session',source:'ordinary',context:ctx,apiOrigin:'https://fixture.invalid',expiresAt:Date.now()+30000,reentryApproval:approval});
+    const oldEntry=entry(old),nextEntry=entry(next);host.provideFamilyEntry(oldEntry);
+    const base=server().transport;let resolveDelayed;
+    const delayed={request(path,method,opts){if(path==='/api/v1/cases/{id}/plans/current-pending-confirmation')return new Promise(r=>{resolveDelayed=r});return base.request(path,method,opts)}};
+    const panel={...def.methods,data:structuredClone(def.data),selectComponent:()=>undefined,setData(x,done){Object.assign(this.data,x);done?.()}};
+    panel.configure(delayed,old,locator);await vi.waitFor(()=>expect(panel.data.mayOpenPlanning).toBe(true));
+    const ongoing=panel.openPendingConfirmation();await vi.waitFor(()=>expect(resolveDelayed).toBeTypeOf('function'));
+    const {transport}=server({['GET '+pendingPath]:[401,{code:'UNAUTHENTICATED',message:'expired'}]});
+    host.provideFamilyEntry(nextEntry);panel.configure(transport,next,locator);
+    resolveDelayed({kind:'http',status:401,error:{code:'UNAUTHENTICATED',message:'late expiry'}});
+    await ongoing;expect(host.readFamilyEntry()).toBe(nextEntry);
+    await vi.waitFor(()=>expect(panel.data.mayOpenPlanning).toBe(true));
+    await panel.openPendingConfirmation();
+    expect(host.readFamilyEntry()).toEqual({kind:'sign-in',apiOrigin:nextEntry.apiOrigin,approval});
+    expect(panel.data.view.kind).toBe('draft-session-expired');
+    panel.clear();
+  }finally{vi.unstubAllGlobals();}
 });

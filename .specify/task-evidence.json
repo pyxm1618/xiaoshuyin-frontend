@@ -1,49 +1,69 @@
 {
   "repository": "pyxm1618/xiaoshuyin-frontend",
   "kind": "multi-slice",
-  "base": "c7df264005427256d20fdce72ab8f26c504d7ccd",
-  "binding": "9396212dd0c3bc26be632bbd2622c770a7410aeaff91c9ff07cb8e0bc6e3fd5b",
+  "base": "52d84ada70dd15ff21f22e7bb8c43bfbd7f8bcc5",
+  "binding": "d38e2a2e6a4cf3266de1b5eb8592aaa3c5e3a5a29f397cd5fb59593deeb565a4",
   "slices": {
-    "002-fe-first-entry-identity-family": {
+    "014-fe-case-continuity-history": {
       "tasks": {
-        "T107": {
-          "taskDigest": "b883d0dc1d75f85481020c8013a42cf65c84621d62b00c661dd5eef2b39c4604",
+        "T115": {
+          "taskDigest": "5b93d9c8cc0262c8f3774f80d53cd922de8f98a2e0931a418d42967cc1f7db97",
           "files": [
-            "apps/miniprogram/pages/family-entry/index.ts",
-            "tests/family-entry/lifecycle.test.mjs"
+            "apps/miniprogram/pages/case-history/index.ts",
+            "apps/miniprogram/pages/case-history/index.wxml",
+            "apps/miniprogram/pages/case-history/reader.ts",
+            "tests/case-history/history.test.mjs"
+          ]
+        },
+        "T116": {
+          "taskDigest": "246b75b7121a9d34b8d42298ba9ab45b2c68790778cfe17ca7dd3cfb565cc084",
+          "files": [
+            "apps/miniprogram/pages/case-history/reader.ts",
+            "tests/case-history/history.test.mjs"
           ]
         }
       }
     },
-    "016-fe-family-safety-referral": {
+    "002-fe-first-entry-identity-family": {
       "tasks": {
-        "T103": {
-          "taskDigest": "289fa6bdd3f7ce31124190f26baa8a286b209c939fa28668d04458e4607ac47e",
+        "T006": {
+          "taskDigest": "c9f551a8d39c82701f967e186fd0622f95479416aba3e77e7fd2fc9d93a66d03",
           "files": [
-            "apps/miniprogram/pages/family-referrals/index.ts",
-            "apps/miniprogram/pages/family-referrals/referrals.ts",
-            "tests/family-referrals/component.test.mjs"
+            "apps/miniprogram/pages/child-profile/index.ts",
+            "apps/miniprogram/pages/child-profile/index.wxml",
+            "apps/miniprogram/pages/child-profile/observe-name.ts",
+            "apps/miniprogram/pages/family-entry/index.ts",
+            "tests/child-profile/component.test.mjs",
+            "tests/family-entry/lifecycle.test.mjs"
           ]
         }
       }
     },
     "017-fe-staff-authority-operations": {
       "tasks": {
-        "T013": {
-          "taskDigest": "453c4019ea3250e9fc4867d1425a14c521357c791216e05fc9a6ac840e88400e",
+        "T015": {
+          "taskDigest": "6361e08010b1a782c395992093e4009e2fd1fbdb883c08215b250e0b454fc0e9",
           "files": [
-            "apps/operations/service-scope.tsx",
-            "apps/operations/staff-capability-command.tsx",
-            "apps/operations/staff-capability-target-picker.tsx",
+            "apps/operations/operations.tsx",
+            "apps/operations/referral-outcome-panel.tsx",
+            "apps/operations/referral-outcome.ts",
             "apps/operations/staff-session.ts",
-            "tests/fe-017/staff-capability-command.test.mjs"
+            "apps/operations/tests/referral-outcome.test.ts",
+            "tests/fe-017/referral-outcome.test.mjs"
           ]
-        },
-        "T014": {
-          "taskDigest": "b6fe3752b6fd1b6fa8157d380a85871b17a5bbced5d36eda12e8637d836ecfe0",
+        }
+      }
+    },
+    "007-fe-caregiver-intervention-plan": {
+      "tasks": {
+        "T007": {
+          "taskDigest": "9b660df488ab7ce0e6b27fd55d3279fe877d5005702281eed4ead2de888c03cc",
           "files": [
-            "apps/operations/professional-candidates.tsx",
-            "tests/fe-017/professional-candidates.test.mjs"
+            "apps/miniprogram/pages/action-feedback/current-plan-return.ts",
+            "apps/miniprogram/pages/action-feedback/plan.ts",
+            "apps/miniprogram/pages/action-feedback/plan.wxml",
+            "apps/miniprogram/pages/action-feedback/planning.ts",
+            "tests/action-feedback/plan.test.mjs"
           ]
         }
       }
