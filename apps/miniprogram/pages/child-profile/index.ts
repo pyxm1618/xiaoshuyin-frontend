@@ -59,7 +59,12 @@ const initial = {
 
 function ownNameViews(state: OwnNames): OwnNameView[] {
   const counts = new Map<string, number>();
-  const label = (row: OwnObservedName) => JSON.stringify([row.displayName.normalize('NFC').replace(/\s+/g, ' ').trim(), row.recordedAt]);
+  // Compare the rendered name/time only. Invisible separators can leave the labels
+  // indistinguishable, but the original displayed and submitted name must stay intact.
+  const label = (row: OwnObservedName) => JSON.stringify([
+    row.displayName.replace(/[\u200B\u2060\uFEFF]/g, '').normalize('NFC').replace(/\s+/g, ' ').trim(),
+    row.recordedAt,
+  ]);
   for (const row of state.rows) counts.set(label(row), (counts.get(label(row)) ?? 0) + 1);
   return state.rows.map((row, displayIndex) => ({ displayName: row.displayName, recordedAt: row.recordedAt,
     displayIndex, canEdit: state.after === null && counts.get(label(row)) === 1 }));

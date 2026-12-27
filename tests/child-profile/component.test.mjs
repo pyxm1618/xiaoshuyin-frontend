@@ -635,3 +635,42 @@ it('a stale visible-row event cannot select a different newly recovered record b
  expect(calls).toHaveLength(2);panel.chooseOwnObservedName(clickIndex(0,panel));expect(panel.data.ownNameEditStage).toBe('editing');
  expect(panel.data.ownNameSelection.displayName).toBe('合成·另一个称呼');
 });
+
+it.each(['\u200B','\u2060','\uFEFF'])('blocks raster-equivalent own names with invisible separators (%s) while preserving distinct choices and raw input', async separator => {
+  // These three zero-width separators render identically in the audited label pair.
+  const at = '2026-12-27T01:02:03.456Z';
+  const id = n => '23000000-0000-4000-8000-' + String(n).padStart(12,'0');
+  const rows = [
+    nameRow(id(1),id(11),'朵朵',at),
+    nameRow(id(2),id(12),'朵'+separator+'朵',at),
+    nameRow(id(3),id(13),'果'+separator+'果',at),
+    nameRow(id(4),id(14),'朵朵','2026-12-27T01:02:04.456Z'),
+  ];
+  const {panel,calls} = await ownScenario(c => c.method === 'GET'
+    ? [200,ownPage(rows)] : [403,{code:'FORBIDDEN',message:'synthetic'}]);
+  await panel.openOwnObservedNames();
+  expect(panel.data.ownNamesStage).toBe('ready');
+  expect(panel.data.ownNames.map(r=>[r.displayName,r.recordedAt,r.canEdit])).toEqual(rows.map((r,i)=>
+    [r.displayName,r.recordedAt,i>=2]));
+  for (const index of [0,1]) {
+    panel.chooseOwnObservedName(clickIndex(index,panel));
+    expect(panel.data.ownNameEditStage).toBe('closed');
+    expect(panel.data.ownNameSelection).toBeNull();
+    panel.editOwnObservedName(choice('不应修改'));
+    await panel.saveOwnObservedName();
+  }
+  expect(calls.map(c=>c.method)).toEqual(['GET']);
+  panel.chooseOwnObservedName(clickIndex(3,panel));
+  expect(panel.data.ownNameSelection.recordedAt).toBe(rows[3].recordedAt);
+  panel.cancelOwnObservedName();
+  panel.chooseOwnObservedName(clickIndex(2,panel));
+  expect(panel.data.ownNameDraft).toBe(rows[2].displayName);
+  const raw = '果'+separator+'果呀';
+  panel.editOwnObservedName(choice(raw));await panel.saveOwnObservedName();
+  const patch=calls.filter(c=>c.method==='PATCH');
+  expect(patch).toHaveLength(1);
+  expect(patch[0].path).toBe('/api/v1/families/'+family+'/members/'+id(3));
+  expect(patch[0].header['If-Match']).toBe('"ppv-'+id(13)+'"');
+  expect(patch[0].header['Idempotency-Key']).toMatch(/^[a-f0-9]{32}$/);
+  expect(JSON.parse(patch[0].data)).toEqual({values:[{attribute:'DISPLAY_NAME',value:raw,source:'GUARDIAN_OBSERVATION'}]});
+});
