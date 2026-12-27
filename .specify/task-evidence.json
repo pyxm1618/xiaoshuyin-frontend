@@ -1,15 +1,13 @@
 {
   "repository": "pyxm1618/xiaoshuyin-frontend",
   "feature": "014-fe-case-continuity-history",
-  "base": "6eccca4c4be5add18a2764fe804d5ed80acfa9ef",
-  "binding": "6d0e37b2c6982765d88a3b23833fbf53d79db39a963c026762daff2fb06de1d6",
+  "base": "f0ff60b17f73107ed14789faa7521c0e9fd6c144",
+  "binding": "0a04f26692204ee3a92c213a4f945b152a97740660811345490debf6666cee5e",
   "tasks": {
-    "T117": {
-      "taskDigest": "85a933603bc1bdcd88807306c8af7e34e3116bbd0b6568ce98513991aa78c73d",
+    "T118": {
+      "taskDigest": "932195f847cf588fc1589fbcd41267def78b30182a1f7d9584880e6377868f77",
       "files": [
-        "apps/miniprogram/pages/case-history/index.ts",
         "apps/miniprogram/pages/case-history/index.wxml",
-        "apps/miniprogram/pages/case-history/reader.ts",
         "tests/case-history/history.test.mjs"
       ]
     }

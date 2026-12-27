@@ -173,10 +173,15 @@ it('confirms a switch from the displayed original to the selected Case and rerea
   expect(fixture.posts).toHaveLength(0);
   const template = readFileSync(new URL('../../apps/miniprogram/pages/case-history/index.wxml', import.meta.url), 'utf8');
   const beforeSubmit = template.match(/view.kind === 'confirm-switch'([\s\S]*?)bindtap="confirmPrimarySwitch"/)?.[1];
-  expect(beforeSubmit).toContain('原主要问题以后尚未发出的普通提醒会取消');
-  expect(beforeSubmit).toContain('已经记录的执行会保留');
+  expect(beforeSubmit).toContain('原问题的待办及其状态、已经记录的执行会保留');
+  expect(beforeSubmit).toContain('原问题不再作为当前主线推进普通执行');
+  expect(beforeSubmit).toContain('不会因切换逐项暂停、完成或删除待办');
+  expect(beforeSubmit).toContain('尚未结束的普通回访安排，系统会取消这些安排及对应仍可取消的提醒任务');
+  expect(beforeSubmit).toContain('切回不会自动恢复原安排');
+  expect(beforeSubmit).toContain('之后能否继续需按届时资格核对');
+  expect(beforeSubmit).toContain('此页不确认外部消息的发送或撤回');
   expect(beforeSubmit).toContain('所选问题保持原来的状态和阶段');
-  expect(beforeSubmit).toContain('逐项待办会怎样处理，目前还无法确认');
+  expect(beforeSubmit).not.toContain('逐项待办会怎样处理，目前还无法确认');
   await confirmSwitch(page);
   expect(fixture.posts).toMatchObject([{ path: '/api/v1/cases/{id}/switch-primary', options: {
     pathParams: { id: other.id }, header: { 'Idempotency-Key': '0'.repeat(32) }, body: {

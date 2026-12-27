@@ -67,8 +67,8 @@
       </view>
     </view>
     <view class="x-body x-space">确认后会请求将所选问题设为当前主要问题。</view>
-    <view class="x-body x-tight">切换成功后，原主要问题以后尚未发出的普通提醒会取消，已经记录的执行会保留。所选问题保持原来的状态和阶段。</view>
-    <view class="x-note x-tight">逐项待办会怎样处理，目前还无法确认。</view>
+    <view class="x-body x-tight">切换成功后，原问题的待办及其状态、已经记录的执行会保留。原问题不再作为当前主线推进普通执行；不会因切换逐项暂停、完成或删除待办。</view>
+    <view class="x-note x-tight">如有原问题尚未结束的普通回访安排，系统会取消这些安排及对应仍可取消的提醒任务；切回不会自动恢复原安排。之后能否继续需按届时资格核对。此页不确认外部消息的发送或撤回。所选问题保持原来的状态和阶段。</view>
     <textarea aria-label="切换原因" placeholder="填写切换原因" maxlength="500" value="{{switchReason}}" bindinput="editSwitchReason" class="x-area x-space" />
     <button size="mini" bindtap="confirmPrimarySwitch" disabled="{{!reasonReady}}" class="x-primary x-space {{!reasonReady ? 'x-disabled' : ''}}">确认切换</button>
     <button size="mini" class="x-link x-tight switch-return" bindtap="returnToSelected">取消并返回这件事</button>

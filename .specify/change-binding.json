@@ -3,9 +3,7 @@
   "feature": "014-fe-case-continuity-history",
   "kind": "implementation",
   "files": {
-    "apps/miniprogram/pages/case-history/index.ts": "f69b40394ae2cb07405f735cb8f8647eac6dd41c6d077e523cdc1c80e6770e12",
-    "apps/miniprogram/pages/case-history/index.wxml": "59e97de8c36f53d89b0fc8d66d0d879a9bf527fd50710fd439cc728469933626",
-    "apps/miniprogram/pages/case-history/reader.ts": "5f92d5f7cb519690be6c7035f1c89e12bff1d874720e69611ec67a76a5fca071",
-    "tests/case-history/history.test.mjs": "fb59e50a3724343fa4eaa9a08d966bb157455b833598742524725bdebc2e59cb"
+    "apps/miniprogram/pages/case-history/index.wxml": "510bd2895b75464f2a6fcda7ceeb59e3b47c07915ea1355fb315ca0bb01b25dc",
+    "tests/case-history/history.test.mjs": "95bfc38b36f88b5d0ddfa98527416abebb5ced3475e579f8e97749a69883198f"
   }
 }
