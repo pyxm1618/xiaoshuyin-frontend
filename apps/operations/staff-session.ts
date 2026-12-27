@@ -17,6 +17,8 @@ import {
 
 import type { CandidatePort } from './professional-candidates';
 import type { operations } from '../../packages/generated/openapi';
+import { connectedPath, unreachablePath, readContractOutcomeSelection, createReferralOutcomeWork,
+  type ReferralOutcomeWork } from './referral-outcome';
 
 const staffMePath = '/api/v1/staff/me';
 type StaffMeResponse = Extract<TransportResult<typeof staffMePath, 'get'>, { kind: 'data' }>['data'];
@@ -60,6 +62,7 @@ const readContractContactSelection:ContactSelectionReader=async(transport,bearer
 export interface StaffSession {
   openReferralContact?(assignment:StaffAssignment):ContactWork|null;
   openCapabilityTargetPicker?(assignment:StaffAssignment, source:StaffSessionStore, snapshot:SessionSnapshot, publish:(state:TargetPickerState)=>void):TargetPickerWork|null;
+  openReferralOutcome?(assignment:StaffAssignment):ReferralOutcomeWork|null;
   retireReferralContact?():void;
   readProfessionalCandidatePage: CandidatePort['fetchPage'];
   readServiceScope(assignment: StaffAssignment, signal: TransportSignal): Promise<ServiceScopeResult>;
@@ -182,6 +185,7 @@ export function createBrowserStaffSession({
   }>();
   let contactWork:ContactWork|null=null;
   let capabilityWork:TargetPickerWork|null=null;
+  let outcomeWork:ReferralOutcomeWork|null=null;
   let retired=false;
   let activeScopeRecovery: ScopeReceiptRecovery | null = null;
   function startScopeRecovery(assignment: StaffAssignment, requestId: string, key: string): ScopeReceiptRecovery {
@@ -236,6 +240,7 @@ export function createBrowserStaffSession({
   const session: StaffSession = {
     retireReferralContact() {
       retired=true; contactWork?.dispose(); contactWork=null;
+      outcomeWork?.dispose(); outcomeWork=null;
       activeScopeRecovery?.dispose();
       capabilityWork?.retire(); capabilityWork=null;
     },
@@ -247,6 +252,7 @@ export function createBrowserStaffSession({
       return capabilityWork;
     },
     openReferralContact(original) {
+      outcomeWork?.dispose(); outcomeWork=null;
       contactWork?.dispose(); contactWork=null;
       if (retired || !readSelection || !original.caseId || original.scope !== 'CASE'
         || original.capability !== 'EXCEPTION_SUPPORT') return null;
@@ -276,6 +282,46 @@ export function createBrowserStaffSession({
         },
       },id);
       return contactWork;
+    },
+    openReferralOutcome(original) {
+      outcomeWork?.dispose(); outcomeWork=null;
+      contactWork?.dispose(); contactWork=null;
+      if (retired || !original.caseId || original.scope!=='CASE' || original.capability!=='EXCEPTION_SUPPORT'
+        || !original.familyId || !original.parentGrantId) return null;
+      const assignment=Object.freeze({...original}), id=original.caseId;
+      outcomeWork=createReferralOutcomeWork({accountId,personId,assignment},{
+        async authorize(signal) {
+          if (retired || signal.cancelled) return 'forbidden';
+          const current=await session.readAssignments(signal);
+          if (retired || signal.cancelled) return 'forbidden';
+          return current.kind==='ready' ? (isOriginalReferralGrant(assignment,current.assignments) ? 'ready' : 'forbidden') : current.kind;
+        },
+        read(signal) { return session.readAssignedReferrals(id,signal); },
+        source(scope,signal) {
+          let code:number|undefined;
+          return readContractOutcomeSelection(browserTransport(n=>{code=n;}),bearerToken,scope,signal,()=>code);
+        },
+        async post(candidate,key,signal,dispatched) {
+          if (retired || signal.cancelled || candidate.caseId!==id) return {kind:'forbidden'};
+          let code:number|undefined;
+          const transport=browserTransport(n=>{code=n;},dispatched);
+          const common={pathParams:{id,referralId:candidate.referralId},bearerToken,signal,
+            header:{'If-Match':'"referral-v'+candidate.version+'"','Idempotency-Key':key}};
+          const result=candidate.status==='CONNECTED'
+            ? await transport.request(connectedPath,'post',{...common,body:{handoffEvidenceRef:candidate.handoffEvidenceRef}})
+            : await transport.request(unreachablePath,'post',{...common,body:{
+              evidenceRefs:candidate.attempts.map(a=>({...a.evidenceRef})),
+            }});
+          if (code===401) return {kind:'unauthenticated'};
+          if (code===403 || code===404) return {kind:'forbidden'};
+          if (code===409) return {kind:'conflict'};
+          if (code===422) return {kind:'ineligible'};
+          if (code===503 && result.kind==='http') return {kind:'unavailable'};
+          if (code!==200 || result.kind!=='data') return {kind:'unknown'};
+          return {kind:'receipt',receipt:result.data};
+        },
+      },()=>!retired);
+      return outcomeWork;
     },
     async readAssignments(signal) {
       let httpStatus: number | undefined;

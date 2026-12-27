@@ -449,3 +449,228 @@ it('clears the same-screen target on leaving and revalidates manager authority b
   expect(panel.data.canEditChildName).toBe(false);
   expect(writes).toHaveLength(2);
 });
+
+const ownNamesPath = '/api/v1/families/' + family + '/own-observed-member-names';
+const nameTarget = '/api/v1/families/' + family + '/members/' + child;
+const nameRow = (personId = child, valueId = requestId, displayName = '合成·纸鸢', recordedAt = '2026-12-27T01:02:03.456789Z') =>
+  ({ personId, valueId, displayName, recordedAt, source: 'GUARDIAN_OBSERVATION' });
+const ownPage = (items = [nameRow()], nextAfter = null) => ({ state: 'AVAILABLE', items, nextAfter });
+const unavailableOwn = { state: 'UNAVAILABLE' };
+const ownHeaders = { 'cache-control': 'private, no-store', 'content-type': 'application/json' };
+const expectedTag = '"ppv-' + requestId + '"';
+const clickIndex = (index,panel) => ({ currentTarget: { dataset: { index, generation: panel.data.ownNamesGeneration } } });
+async function ownScenario(respond) {
+  let definition, keyCount = 0;
+  const calls = [], expiry = vi.fn();
+  vi.stubGlobal('Component', v => { definition = v; });
+  vi.stubGlobal('wx', { getRandomValues: ({ success }) => success({ randomValues: new Uint8Array(16).fill(++keyCount).buffer }) });
+  const transport = createTransport({ baseUrl: 'https://fixture.invalid', platform: { request(options) {
+    const u = new URL(options.url);
+    const request = { method: options.method, path: u.pathname, query: u.search, header: options.header, data: options.data };
+    calls.push(request);
+    Promise.resolve(respond(request, calls)).then(reply => {
+      if (reply === null) options.fail({ errMsg: 'request:fail simulated loss' });
+      else {
+        const [statusCode, body, header = ownHeaders] = reply;
+        options.success({ statusCode, data: body === undefined ? '' : JSON.stringify(body), header });
+      }
+    });
+    return { abort() {} };
+  } } });
+  await import('../../apps/miniprogram/pages/child-profile/index');
+  const panel = { ...definition.methods, data: structuredClone(definition.data), setData(update) { Object.assign(this.data, update); }, triggerEvent: vi.fn() };
+  panel.configure(transport, admission);
+  panel.bindSessionExpiry(expiry);
+  return { panel, calls, expiry, transport };
+}
+
+it('opens independent recovery; same exact CAS after lost 204; presents only verified refreshed name/time and never IDs', async () => {
+  const newer = nameRow(child, otherRequestId, '合成·新称呼', '2026-12-27T02:02:03.456789Z');
+  let reads = 0, writes = 0;
+  const { panel, calls } = await ownScenario(c => c.method === 'GET'
+    ? [200, ownPage([++reads === 1 ? nameRow() : newer])]
+    : ++writes === 1 ? null : [204, undefined]);
+  const template = readFileSync(new URL('../../apps/miniprogram/pages/child-profile/index.wxml', import.meta.url), 'utf8');
+  expect(template).toContain('bindtap="openOwnObservedNames"');
+  expect(template).toContain('bindtap="openProfile"');
+  await panel.openOwnObservedNames();
+  expect(panel.data.ownNamesStage).toBe('ready');
+  expect(panel.data.ownNames).toEqual([{ displayName: nameRow().displayName, recordedAt: nameRow().recordedAt, canEdit: true, displayIndex: 0 }]);
+  expect(JSON.stringify(panel.data)).not.toContain(child);
+  expect(JSON.stringify(panel.data)).not.toContain(requestId);
+  expect(calls).toHaveLength(1);
+  expect(template).toContain('bindtap="chooseOwnObservedName"');
+  panel.chooseOwnObservedName(clickIndex(0,panel));
+  panel.editOwnObservedName(choice(' 合成·新称呼 '));
+  await panel.saveOwnObservedName();
+  expect(panel.data.ownNameEditStage).toBe('unknown');
+  expect(panel.data.ownNames).toEqual([]);
+  await panel.saveOwnObservedName(); // cannot turn an unknown into another submission
+  expect(calls).toHaveLength(2);
+  expect(template).toContain('bindtap="retryOwnObservedName"');
+  await panel.retryOwnObservedName();
+  expect(panel.data.ownNamesStage).toBe('ready');
+  expect(panel.data.ownNames).toEqual([{displayName: newer.displayName, recordedAt: newer.recordedAt, canEdit: true, displayIndex: 0}]);
+  const patches = calls.filter(c => c.method === 'PATCH');
+  expect(patches).toHaveLength(2);
+  expect(patches[1]).toEqual(patches[0]);
+  expect(patches[0].path).toBe(nameTarget);
+  expect(patches[0].header['If-Match']).toBe(expectedTag);
+  expect(patches[0].header['Idempotency-Key']).toMatch(/^[a-f0-9]{32}$/);
+  expect(JSON.parse(patches[0].data)).toEqual({values:[{attribute:'DISPLAY_NAME',value:'合成·新称呼',source:'GUARDIAN_OBSERVATION'}]});
+  expect(JSON.stringify(panel.data)).not.toContain(otherRequestId);
+  expect(panel.triggerEvent.mock.calls.some(c=>c[0]==='childprofilecreated')).toBe(false);
+});
+
+it('requires true explicit continuation and refuses to distinguish same visible name/time across pages', async () => {
+  const a = nameRow('00000000-0000-4000-8000-000000000001',requestId);
+  const middle = Array.from({length:19},(_,i)=>nameRow('10000000-0000-4000-8000-'+String(i+1).padStart(12,'0'),
+    '20000001-0000-4000-8000-'+String(i+1).padStart(12,'0'),'合成-'+i));
+  const b = nameRow('30000000-0000-4000-8000-000000000001',otherConsentId);
+  const last = middle.at(-1).personId;
+  const {panel,calls} = await ownScenario(c => [200, c.query ? ownPage([b]) : ownPage([a,...middle],last)]);
+  await panel.openOwnObservedNames();
+  expect(panel.data.ownNamesStage).toBe('ready');
+  expect(panel.data.ownNameCanEdit).toBe(false);
+  panel.chooseOwnObservedName(clickIndex(0,panel));
+  expect(panel.data.ownNameEditStage).not.toBe('editing');
+  expect(calls).toHaveLength(1);
+  await panel.loadMoreOwnObservedNames();
+  expect(calls[1].query).toBe('?after='+last);
+  expect(panel.data.ownNames).toHaveLength(21);
+  expect(panel.data.ownNames[0].canEdit).toBe(false);
+  expect(panel.data.ownNames[20].canEdit).toBe(false);
+  panel.chooseOwnObservedName(clickIndex(20,panel));
+  await panel.saveOwnObservedName();
+  expect(calls.every(c=>c.method==='GET')).toBe(true);
+});
+
+it.each([ [200, unavailableOwn], [403,{code:'FORBIDDEN',message:'synthetic'}], [503,{code:'SERVICE_UNAVAILABLE',message:'synthetic'}],
+  [200,ownPage(),{'content-type':'application/json'}], [200,ownPage([nameRow(),nameRow()])] ])(
+  'conceals all unverified data and never makes a business write (%s)', async (...reply)=>{
+    const {panel,calls,expiry}=await ownScenario(()=>reply);
+    await panel.openOwnObservedNames();
+    expect(panel.data.ownNames).toEqual([]);
+    expect(panel.data.ownNamesStage).toBe('unavailable');
+    expect(panel.data.ownNameCanEdit).toBe(false);
+    panel.chooseOwnObservedName(clickIndex(0,panel));await panel.saveOwnObservedName();
+    expect(calls).toHaveLength(1);expect(expiry).not.toHaveBeenCalled();
+  });
+
+it('409 invalidates the old expected record and rereads without a second business write', async()=>{
+ const replacement = nameRow(child,otherRequestId,'合成·另一有效值');
+ let reads=0;
+ const {panel,calls}=await ownScenario(c=>c.method==='GET'?[200,ownPage([++reads===1?nameRow():replacement])]:[409,{code:'CONFLICT',message:'synthetic'}]);
+ await panel.openOwnObservedNames();panel.chooseOwnObservedName(clickIndex(0,panel));panel.editOwnObservedName(choice('不应强行覆盖'));
+ await panel.saveOwnObservedName();expect(panel.data.ownNames[0].displayName).toBe(replacement.displayName);
+ await panel.retryOwnObservedName();expect(calls.filter(c=>c.method==='PATCH')).toHaveLength(1);
+ expect(panel.data.ownNameEditStage).toBe('closed');
+});
+
+it('current GET 401 clears and calls session expiry only for the exact current binding',async()=>{
+ const {panel,calls,expiry}=await ownScenario(()=>[401,{code:'UNAUTHENTICATED',message:'synthetic'}]);
+ await panel.openOwnObservedNames();expect(expiry).toHaveBeenCalledOnce();
+ expect(panel.data.ownNames).toEqual([]);expect(panel.data.stage).toBe('hidden');
+ await panel.openOwnObservedNames();expect(calls).toHaveLength(1);
+});
+
+it('late read 401 cannot clear a newly configured session; previous display is not inherited',async()=>{
+ let release;const pending=new Promise(ok=>release=ok);
+ const {panel,expiry,transport}=await ownScenario(()=>pending);
+ const waiting=panel.openOwnObservedNames();
+ panel.configure(transport,{...admission,bearerToken:'fresh-synthetic'});
+ const fresh=vi.fn();panel.bindSessionExpiry(fresh);
+ release([401,{code:'UNAUTHENTICATED',message:'synthetic'}]);await waiting;
+ expect(expiry).not.toHaveBeenCalled();expect(fresh).not.toHaveBeenCalled();expect(panel.data.stage).toBe('closed');
+ expect(panel.data.ownNames).toEqual([]);
+});
+
+it('a current conditional write 401 abandons the old command and clears the actual session', async()=>{
+  const {panel,calls,expiry}=await ownScenario(c=>c.method==='GET'?[200,ownPage()]:[401,{code:'UNAUTHENTICATED',message:'synthetic'}]);
+  await panel.openOwnObservedNames();panel.chooseOwnObservedName(clickIndex(0,panel));panel.editOwnObservedName(choice('合成测试'));
+  await panel.saveOwnObservedName();expect(expiry).toHaveBeenCalledOnce();expect(panel.data.ownNames).toEqual([]);
+  expect(panel.data.stage).toBe('hidden');await panel.retryOwnObservedName();expect(calls.filter(c=>c.method==='PATCH')).toHaveLength(1);
+});
+
+it('a 204 followed by current readback 401 clears rather than showing a locally invented name',async()=>{
+  let read=0;
+  const {panel,expiry}=await ownScenario(c=>c.method==='PATCH'?[204,undefined]:++read===1?[200,ownPage()]:[401,{code:'UNAUTHENTICATED',message:'synthetic'}]);
+  await panel.openOwnObservedNames();panel.chooseOwnObservedName(clickIndex(0,panel));panel.editOwnObservedName(choice('合成测试'));
+  await panel.saveOwnObservedName();expect(expiry).toHaveBeenCalledOnce();expect(panel.data.stage).toBe('hidden');
+  expect(panel.data.ownNames).toEqual([]);
+});
+
+it('late conditional write 401 cannot expire a replacement binding or carry its pending command over',async()=>{
+  let release;const pending=new Promise(ok=>release=ok);
+  const {panel,transport,calls,expiry}=await ownScenario(c=>c.method==='GET'?[200,ownPage()]:pending);
+  await panel.openOwnObservedNames();panel.chooseOwnObservedName(clickIndex(0,panel));panel.editOwnObservedName(choice('合成测试'));
+  const saving=panel.saveOwnObservedName();await vi.waitFor(()=>expect(calls.filter(c=>c.method==='PATCH')).toHaveLength(1));
+  panel.configure(transport,{...admission,bearerToken:'fresh-synthetic'});const fresh=vi.fn();panel.bindSessionExpiry(fresh);
+  release([401,{code:'UNAUTHENTICATED',message:'synthetic'}]);await saving;
+  expect(expiry).not.toHaveBeenCalled();expect(fresh).not.toHaveBeenCalled();expect(panel.data.ownNames).toEqual([]);
+  await panel.retryOwnObservedName();expect(calls.filter(c=>c.method==='PATCH')).toHaveLength(1);
+});
+
+it('an explicit conditional 403 closes the restored editing path without logging out or replaying',async()=>{
+ const {panel,calls,expiry}=await ownScenario(c=>c.method==='GET'?[200,ownPage()]:[403,{code:'FORBIDDEN',message:'synthetic'}]);
+ await panel.openOwnObservedNames();panel.chooseOwnObservedName(clickIndex(0,panel));panel.editOwnObservedName(choice('合成测试'));
+ await panel.saveOwnObservedName();expect(panel.data.ownNamesStage).toBe('unavailable');
+ expect(panel.data.ownNames).toEqual([]);expect(expiry).not.toHaveBeenCalled();await panel.retryOwnObservedName();
+ expect(calls.filter(c=>c.method==='PATCH')).toHaveLength(1);
+});
+
+it('an unverified or changed tail page clears the preceding projection, without making it a roster or enabling a write',async()=>{
+ const rows=Array.from({length:20},(_,i)=>nameRow('10000000-0000-4000-8000-'+String(i).padStart(12,'0'),
+    '20000001-0000-4000-8000-'+String(i).padStart(12,'0'),'合成-'+i));
+ const {panel,calls}=await ownScenario(c=>[200,c.query?unavailableOwn:ownPage(rows,rows.at(-1).personId)]);
+ await panel.openOwnObservedNames();expect(panel.data.ownNames).toHaveLength(20);expect(panel.data.ownNameCanEdit).toBe(false);
+ await panel.loadMoreOwnObservedNames();expect(panel.data.ownNamesStage).toBe('unavailable');expect(panel.data.ownNames).toEqual([]);
+ expect(calls).toHaveLength(2);expect(calls.every(c=>c.method==='GET')).toBe(true);
+});
+
+it('a stale visible-row event cannot select a different newly recovered record by its old list index', async()=>{
+ let reads=0;const {panel,calls}=await ownScenario(()=>[200,ownPage([++reads===1?nameRow():nameRow(otherRequestId,otherConsentId,'合成·另一个称呼')])]);
+ await panel.openOwnObservedNames();const stale=clickIndex(0,panel);await panel.reloadOwnObservedNames();
+ panel.chooseOwnObservedName(stale);await panel.saveOwnObservedName();expect(panel.data.ownNameEditStage).toBe('closed');
+ expect(calls).toHaveLength(2);panel.chooseOwnObservedName(clickIndex(0,panel));expect(panel.data.ownNameEditStage).toBe('editing');
+ expect(panel.data.ownNameSelection.displayName).toBe('合成·另一个称呼');
+});
+
+it.each(['\u200B','\u2060','\uFEFF'])('blocks raster-equivalent own names with invisible separators (%s) while preserving distinct choices and raw input', async separator => {
+  // These three zero-width separators render identically in the audited label pair.
+  const at = '2026-12-27T01:02:03.456Z';
+  const id = n => '23000000-0000-4000-8000-' + String(n).padStart(12,'0');
+  const rows = [
+    nameRow(id(1),id(11),'朵朵',at),
+    nameRow(id(2),id(12),'朵'+separator+'朵',at),
+    nameRow(id(3),id(13),'果'+separator+'果',at),
+    nameRow(id(4),id(14),'朵朵','2026-12-27T01:02:04.456Z'),
+  ];
+  const {panel,calls} = await ownScenario(c => c.method === 'GET'
+    ? [200,ownPage(rows)] : [403,{code:'FORBIDDEN',message:'synthetic'}]);
+  await panel.openOwnObservedNames();
+  expect(panel.data.ownNamesStage).toBe('ready');
+  expect(panel.data.ownNames.map(r=>[r.displayName,r.recordedAt,r.canEdit])).toEqual(rows.map((r,i)=>
+    [r.displayName,r.recordedAt,i>=2]));
+  for (const index of [0,1]) {
+    panel.chooseOwnObservedName(clickIndex(index,panel));
+    expect(panel.data.ownNameEditStage).toBe('closed');
+    expect(panel.data.ownNameSelection).toBeNull();
+    panel.editOwnObservedName(choice('不应修改'));
+    await panel.saveOwnObservedName();
+  }
+  expect(calls.map(c=>c.method)).toEqual(['GET']);
+  panel.chooseOwnObservedName(clickIndex(3,panel));
+  expect(panel.data.ownNameSelection.recordedAt).toBe(rows[3].recordedAt);
+  panel.cancelOwnObservedName();
+  panel.chooseOwnObservedName(clickIndex(2,panel));
+  expect(panel.data.ownNameDraft).toBe(rows[2].displayName);
+  const raw = '果'+separator+'果呀';
+  panel.editOwnObservedName(choice(raw));await panel.saveOwnObservedName();
+  const patch=calls.filter(c=>c.method==='PATCH');
+  expect(patch).toHaveLength(1);
+  expect(patch[0].path).toBe('/api/v1/families/'+family+'/members/'+id(3));
+  expect(patch[0].header['If-Match']).toBe('"ppv-'+id(13)+'"');
+  expect(patch[0].header['Idempotency-Key']).toMatch(/^[a-f0-9]{32}$/);
+  expect(JSON.parse(patch[0].data)).toEqual({values:[{attribute:'DISPLAY_NAME',value:raw,source:'GUARDIAN_OBSERVATION'}]});
+});

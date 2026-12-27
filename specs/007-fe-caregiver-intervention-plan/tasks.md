@@ -9,4 +9,4 @@
 
 - [x] T006 本人当前主案重新登录时以正式只读定位接回原未确认草稿，按原版可行性反馈显示当时的说明及有据原因；无授权、竞争或故障不猜，原确认和首次合法创建保持。 [REQ:U09] [VERIFY:test:tests/action-feedback/plan.test.mjs]
 
-- [ ] T007 本人真实重登后独立找回仍待确认且已有可执行反馈的同版原方案与反馈，另行明确确认；拒绝未知、失权、错案、错版、撤回、迟到及重登错误，不自动启用、补报或新建，保留原DRAFT/ACTIVE及确认门槛。 [REQ:U09] [VERIFY:test:tests/action-feedback/plan.test.mjs]
+- [x] T007 本人真实重登后独立找回仍待确认且已有可执行反馈的同版原方案与反馈，另行明确确认；拒绝未知、失权、错案、错版、撤回、迟到及重登错误，不自动启用、补报或新建，保留原DRAFT/ACTIVE及确认门槛。 [REQ:U09] [VERIFY:test:tests/action-feedback/plan.test.mjs]

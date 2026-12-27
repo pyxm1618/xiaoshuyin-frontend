@@ -33,7 +33,7 @@ export type DraftIntent = {
 export type DraftResult = { kind: 'created'; receipt: DraftReceipt }
   | { kind: 'unavailable' | 'uncertain' | 'PLAN_VERSION_CONFLICT' | 'PLAN_REVIEW_WINDOW_INVALID' };
 export type DraftRead = { kind: 'draft' | 'known-plan'; status: Plan['status']; version: number; reviewAt: string; feasibility: Feasibility['outcome'] | null; canConfirm: boolean; canReportFeasibility: boolean;
-  recordedConstraintNote?: string; recordedReasons?: string[]; unansweredConfirmed?: true;
+  recordedConstraintNote?: string; recordedReasons?: string[]; unansweredConfirmed?: true; recoveredPending?: true; recordedCheckedAt?: string;
   rationale: string; goalProtections: string[]; reviewConditions: string[]; adjustConditions: string[];
   pauseConditions: string[]; safetyConditions: string[]; predecessorId: string | null; historicalReceipt?: DraftReceipt;
   tasks: (Pick<Plan['tasks'][number], 'action' | 'triggerOrCadence' | 'observationMethod' | 'supportOrBarrierPlan'> & { key: number })[] }
@@ -251,6 +251,32 @@ export async function readStrictCurrentDraft(
   return projectDraft(plan, true, true);
 }
 
+// Explicit, current-only pending-confirmation read. The historical/default
+// projection and CURRENT_DRAFT cannot supply this evidence.
+export async function readStrictCurrentPendingConfirmation(
+  transport: Transport, context: PlanningContext, locator: CaseLocator, receipt: DraftReceipt,
+  signal: TransportSignal, onUnauthenticated: () => void,
+): Promise<DraftRead> {
+  if (context.readOnly || signal.cancelled) return { kind: 'unavailable' };
+  const result = await transport.request('/api/v1/plans/{id}', 'get', {
+    ...authorizedOptions(context, signal), pathParams: { id: receipt.id }, query: { view: 'CURRENT_PENDING_CONFIRMATION' },
+  });
+  if (!signal.cancelled && result.kind === 'http' && result.status === 401) onUnauthenticated();
+  if (signal.cancelled || result.kind !== 'data' || result.status !== 200) return { kind: 'unavailable' };
+  const plan = result.data;
+  if (plan.id !== receipt.id || plan.caseId !== locator.caseId || plan.caseVersion !== locator.version
+      || plan.ownerPersonId !== context.personId || plan.version !== receipt.version || plan.contentHash !== receipt.contentHash
+      || plan.status !== 'PENDING_CONFIRMATION' || plan.reviewState !== 'CURRENT'
+      || plan.confirmation !== null || plan.followup !== null || !plan.feasibility || !readyToConfirm(plan)) return { kind: 'unavailable' };
+  const current = await createCurrentScope(transport, onUnauthenticated).openAuthorisedCurrent(context, locator, signal);
+  if (signal.cancelled || current.kind !== 'current' || current.status !== 'OPEN' || current.phase !== 'PLANNING') return { kind: 'unavailable' };
+  const projected = projectDraft(plan, true, false, false);
+  if (projected.kind !== 'known-plan') return { kind: 'unavailable' };
+  return { ...projected, recoveredPending: true, recordedCheckedAt: plan.feasibility.checkedAt, canReportFeasibility: false, canConfirm: true,
+    ...(plan.feasibility.constraintNote ? { recordedConstraintNote: plan.feasibility.constraintNote } : {}),
+    recordedReasons: plan.feasibility.reasonCodes.map(reason => reasonLabels[reason]) };
+}
+
 export async function prepareDraftRevision(
   transport: Transport, context: PlanningContext, locator: CaseLocator, predecessor: DraftReceipt,
   execution: Execution, reviewAt: string, key: string, signal: TransportSignal,
@@ -329,10 +355,10 @@ function projectDraft(plan: Plan, planningOpen: boolean, strictCurrent = false, 
 
 export async function submitPlanDecision(
   transport: Transport, context: PlanningContext, locator: CaseLocator, receipt: DraftReceipt,
-  decision: PlanDecision, signal?: TransportSignal,
+  decision: PlanDecision, signal?: TransportSignal, onUnauthenticated?: () => void,
 ): Promise<PlanDecisionResult> {
   if (context.readOnly || decision.caseVersion !== locator.version) return { kind: 'blocked' };
-  const exact = await readExactPlan(transport, context, locator, receipt, signal);
+  const exact = await readExactPlan(transport, context, locator, receipt, signal, false, onUnauthenticated);
   if (exact.kind === 'retry-read') return { kind: 'uncertain' };
   if (exact.kind !== 'exact') return { kind: 'blocked' };
   const { plan, phase, caseStatus } = exact;
@@ -358,6 +384,7 @@ export async function submitPlanDecision(
   const result = await transport.request('/api/v1/plans/{id}/confirm', 'post', {
     ...options, body: { ...basis, decision: 'CONFIRM' },
   });
+  if (!signal?.cancelled && result.kind === 'http' && result.status === 401) onUnauthenticated?.();
   if (result.kind !== 'data') return decisionFailure(result);
   const activated = result.data;
   return activated.id === receipt.id && activated.version === receipt.version && activated.contentHash === receipt.contentHash

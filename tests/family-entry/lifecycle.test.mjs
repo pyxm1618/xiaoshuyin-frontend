@@ -766,3 +766,57 @@ it.each([{source:'restricted',approved:false},{source:'ordinary',approved:false}
   expect(h.calls.every(([,method])=>method==='GET')).toBe(true);
   h.page.onHide();
 });
+
+// Test the real family-entry handoff and child-profile component together; the
+// old callback is saved only to verify a stale response cannot withdraw the new entry.
+it('child-name recovery expiry withdraws only its actual ordinary host session and restores approved sign-in', async () => {
+  const {createFamilyEntryHost}=await import('../../apps/miniprogram/family-entry-host');
+  const {createTransport}=await import('../../apps/miniprogram/transport/index');
+  const {account,family,token}=await import('./fixtures.mjs');
+  const host=createFamilyEntryHost();vi.stubGlobal('getApp',()=>host);
+  let panelDef,hostDef;
+  vi.stubGlobal('Component',v=>panelDef=v);
+  await import('../../apps/miniprogram/pages/child-profile/index');
+  vi.stubGlobal('Page',v=>hostDef=v);
+  await import('../../apps/miniprogram/pages/family-entry/index');
+  let page;
+  const callbacks=[], calls=[];
+  const panel={...panelDef.methods,data:structuredClone(panelDef.data),setData(delta){const previous=this.data.stage;Object.assign(this.data,delta);
+    if(previous!==this.data.stage)panelDef.observers.stage.call(this,this.data.stage);},
+    triggerEvent(name,detail){if(name==='panelstate')page.minePanelChanged({currentTarget:{dataset:{panel:'child'}},detail});},
+    bindSessionExpiry(callback){callbacks.push(callback);panelDef.methods.bindSessionExpiry.call(this,callback);}
+  };
+  page={...hostDef,data:structuredClone(hostDef.data),selectComponent(id){return id==='#child-profile'?panel:undefined;},
+    setData(delta,done){Object.assign(this.data,delta);done?.();}};
+  const transport=createTransport({baseUrl:'https://fixture.invalid',platform:{request(options){
+    const p=new URL(options.url).pathname;
+    calls.push({path:p,bearer:options.header.Authorization});
+    const [statusCode,data]=p==='/api/v1/service-entry'?[200,service]
+      :p==='/api/v1/me'?[200,{account:{id:account,createdAt:date,status:'ACTIVE'},person:{id:person,createdAt:date,profile:{ageBand:'ADULT',minorMode:false,verifiedSource:'SELF_STATEMENT'}}}]
+      :p==='/api/v1/families/current'?[200,{id:family,createdAt:date,isManager:true}]
+      :p==='/api/v1/cases'?[200,{items:[]}]
+      :p==='/api/v1/compliance/profile'?[200,{personId:person,ageBand:'ADULT',minorMode:false,verifiedSource:'SELF_STATEMENT',effectiveAt:date}]
+      :p.endsWith('/own-observed-member-names')?[401,{code:'UNAUTHENTICATED',message:'synthetic'}]
+      :[404,{code:'NOT_FOUND',message:'synthetic'}];
+    queueMicrotask(()=>options.success({statusCode,data:JSON.stringify(data),header:{'content-type':'application/json','cache-control':'private, no-store'}}));
+    return{abort(){}};
+  }}});
+  const approval={ordinaryWechatLogin:'APPROVED_ACCOUNT_CREATION_OR_REUSE'};
+  const old={kind:'session',source:'ordinary',apiOrigin:'https://fixture.invalid',
+    context:{...testReadContext},expiresAt:Date.now()+60000,reentryApproval:approval};
+  host.provideFamilyEntry(old);page.runtimeEntry=old;
+  page.connectJourney(transport,old.context);await vi.waitFor(()=>expect(page.data.entry.kind).toBe('no-current'));
+  page.selectSection({currentTarget:{dataset:{section:'mine'}}});await vi.waitFor(()=>expect(panel.data.stage).toBe('closed'));
+  expect(callbacks.length).toBeGreaterThan(0);
+  const oldExpiry=callbacks.at(-1);
+  await panel.openOwnObservedNames();
+  expect(host.readFamilyEntry()).toEqual({kind:'sign-in',apiOrigin:old.apiOrigin,approval});
+  expect(page.connectedContext).toBeUndefined();expect(panel.data.ownNames).toEqual([]);
+  const next={...old,context:{...old.context,bearerToken:'fresh-synthetic'}};
+  host.provideFamilyEntry(next);page.runtimeEntry=next;
+  page.connectJourney(transport,next.context);await vi.waitFor(()=>expect(page.data.entry.kind).toBe('no-current'));
+  oldExpiry();expect(host.readFamilyEntry()).toBe(next);
+  expect(page.connectedContext).toBe(next.context);
+  expect(calls.filter(x=>x.path.endsWith('/own-observed-member-names'))).toEqual([{path:'/api/v1/families/'+family+'/own-observed-member-names',bearer:'Bearer '+token}]);
+  page.onHide();
+});

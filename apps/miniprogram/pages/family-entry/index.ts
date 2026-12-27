@@ -721,7 +721,9 @@ Page({
           rights?.configure(transport, context);
           rights?.bindSessionExpiry?.(() => this.expireClosureSession(context, runtimeEntry));
           if (!context.readOnly) {
-            this.connectedComponent<OwnSectionComponent>('#child-profile')?.configure(transport, context);
+            const childProfile = this.connectedComponent<OwnSectionComponent>('#child-profile');
+            childProfile?.configure(transport, context);
+            childProfile?.bindSessionExpiry?.(() => this.expireClosureSession(context, runtimeEntry));
           }
           return;
         }

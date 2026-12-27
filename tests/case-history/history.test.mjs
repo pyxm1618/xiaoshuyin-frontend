@@ -1,6 +1,7 @@
 import { readCaseHistory } from '../../apps/miniprogram/pages/case-history/reader';
 import { createModelPurpose, discoverDecisions } from '../../apps/miniprogram/pages/a2001-first-answer/model-purpose';
 import { createRequestOwner } from '../../apps/miniprogram/transport/lifecycle';
+import { createTransport } from '../../apps/miniprogram/transport/index';
 import { createKey } from '../../apps/miniprogram/pages/action-feedback/command-key';
 import { readFileSync } from 'node:fs';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -692,4 +693,192 @@ it('never reads the historical projection in the restricted read-only context', 
   expect(page.data.view.kind).toBe('detail');
   expect(page.data.view).not.toHaveProperty('historicalPrimary');
   expect(requests).toEqual([]);
+});
+
+const feedbackPlanId='f0000000-0000-4000-8000-000000000031';
+const feedbackReviewId='f0000000-0000-4000-8000-000000000032';
+const feedbackId='f0000000-0000-4000-8000-000000000033';
+const feedbackPlan={id:feedbackPlanId,version:1,contentHash:'a'.repeat(64)};
+const feedbackLocator={view:'VOLUNTARY_PAUSE',state:'AVAILABLE',review_scope:'CASE_OVERALL',plan:feedbackPlan,planStatus:'PAUSED',target:null,history:[{pause:{
+  operation:'PAUSE_PLAN',caseId:closed.id,caseVersion:closed.version-1,plan:feedbackPlan,review:{id:feedbackReviewId,version:2},review_scope:'CASE_OVERALL',actorPersonId:testReadContext.personId,decidedAt:date,nextAction:'PAUSE',basis:'CAREGIVER_CHOICE',planStatus:'PAUSED'},resume:null}]};
+const feedbackReport={id:feedbackId,clientSubmissionId:feedbackId,caseId:closed.id,planVersionId:feedbackPlanId,
+  taskId:null,submittedByPersonId:testReadContext.personId,submittedAt:date,executionState:'PARTIAL',
+  barriers:['本人曾记的困难'],observedChanges:['本人曾记的变化'],newConcerns:['本人曾记的问题'],sourceRefs:[]};
+const feedbackTasks={planVersionId:feedbackPlanId,items:[],checkins:[feedbackReport]};
+const feedbackView={kind:'available',records:[{stateLabel:'完成一部分',submittedAt:date,
+  barriers:feedbackReport.barriers,observedChanges:feedbackReport.observedChanges,newConcerns:feedbackReport.newConcerns}]};
+
+async function ownFeedbackScenario({locator=feedbackLocator,tasks=feedbackTasks,context=testReadContext,expire,afterLocator,heldTasks,reference=[200,{view:'OWN_CLOSED_EXECUTION_REFERENCE',state:'UNAVAILABLE'}],afterReference,heldReference}={}){
+  const replies={...fixtures,[closedPath+'/problem-formulations/current']:[200,{sourceDisclosure:'HIDDEN'}],
+    [closedPath+'/reviews']:[200,locator],[closedPath+'/tasks']:[200,tasks]};
+  const {transport,calls}=scenario(replies);const queries=[];let locators=0;
+  const referenceCalls=[];const refTransport=createTransport({baseUrl:'https://fixture.invalid',platform:{request(options){
+    const url=new URL(options.url);referenceCalls.push([url.pathname+url.search,options.method]);
+    const [statusCode,body]=referenceCalls.length>1&&afterReference?afterReference:reference;
+    queueMicrotask(()=>options.success({statusCode,data:JSON.stringify(body),header:{'content-type':'application/json','cache-control':'no-store'}}));
+    return {abort(){}};
+  }}});
+  const wrapped={request(path,method,options){
+    if(path==='/api/v1/cases/{id}/reviews'){
+      queries.push({path,method,query:options.query,id:options.pathParams.id});
+      if(++locators===2&&afterLocator!==undefined)replies[closedPath+'/reviews']=afterLocator;
+    }
+    if(path==='/api/v1/cases/{id}/tasks'){
+      queries.push({path,method,query:options.query,id:options.pathParams.id});
+      if(options.query.view==='OWN_CLOSED_EXECUTION_REFERENCE'){
+        const read=()=>refTransport.request(path,method,options);
+        return heldReference?heldReference.then(read):read();
+      }
+      if(heldTasks)return heldTasks.then(()=>transport.request(path,method,options));
+    }
+    return transport.request(path,method,options);
+  }};
+  const page=await mount(wrapped,context,expire);await page.loadHistory();await select(page,closed);
+  return {page,queries,calls,replies,referenceCalls};
+}
+
+it('reads only the actual closed record on request, uses the confirmed locator twice, and projects only own original feedback',async()=>{
+  const {page,queries,calls}=await ownFeedbackScenario();
+  expect(queries).toEqual([]);
+  expect(readFileSync(new URL('../../apps/miniprogram/pages/case-history/index.wxml',import.meta.url),'utf8')).toContain('bindtap="openOwnExecutionFeedback"');
+  await page.openOwnExecutionFeedback();
+  expect(page.data.view.executionFeedback).toEqual(feedbackView);
+  expect(queries).toEqual([
+    {path:'/api/v1/cases/{id}/reviews',method:'get',id:closed.id,query:{view:'VOLUNTARY_PAUSE'}},
+    {path:'/api/v1/cases/{id}/tasks',method:'get',id:closed.id,query:{planVersionId:feedbackPlanId}},
+    {path:'/api/v1/cases/{id}/reviews',method:'get',id:closed.id,query:{view:'VOLUNTARY_PAUSE'}},
+  ]);
+  expect(calls.every(call=>call[1]==='GET')).toBe(true);
+  page.closeOwnExecutionFeedback();expect(page.data.view.executionFeedback).toBeUndefined();
+});
+
+it.each([
+  {view:'VOLUNTARY_PAUSE',state:'UNAVAILABLE'},
+  {...feedbackLocator,history:[]},
+  {...feedbackLocator,target:{operation:'RESUME_PLAN',review:{id:feedbackReviewId,version:2}}},
+  {...feedbackLocator,history:[{pause:{...feedbackLocator.history[0].pause,actorPersonId:other.id},resume:null}]},
+  {...feedbackLocator,history:[{pause:{...feedbackLocator.history[0].pause,caseId:other.id},resume:null}]},
+])('does not invent a locator or read exact tasks from a non-proven old case (%j)',async locator=>{
+  const {page,queries}=await ownFeedbackScenario({locator});await page.openOwnExecutionFeedback();
+  expect(page.data.view.executionFeedback).toEqual({kind:'unavailable'});
+  expect(queries.map(q=>q.query)).toEqual(locator.state==='UNAVAILABLE' ? [{view:'VOLUNTARY_PAUSE'},{view:'OWN_CLOSED_EXECUTION_REFERENCE'}] : [{view:'VOLUNTARY_PAUSE'}]);
+});
+
+it.each([
+  {...feedbackTasks,planVersionId:other.id},
+  {...feedbackTasks,checkins:[{...feedbackReport,submittedByPersonId:other.id}]},
+  {...feedbackTasks,checkins:[{...feedbackReport,caseId:other.id}]},
+  {...feedbackTasks,checkins:[{...feedbackReport,taskId:other.id}]},
+  {...feedbackTasks,checkins:[feedbackReport,feedbackReport]},
+])('rejects mismatched or duplicate rows rather than disclosing any content (%j)',async tasks=>{
+  const {page}=await ownFeedbackScenario({tasks});await page.openOwnExecutionFeedback();
+  expect(page.data.view.executionFeedback).toEqual({kind:'unavailable'});
+});
+
+it('does not publish already fetched text if a fresh confirmation now denies the exact locator',async()=>{
+  const {page,queries}=await ownFeedbackScenario({afterLocator:[200,{view:'VOLUNTARY_PAUSE',state:'UNAVAILABLE'}]});
+  await page.openOwnExecutionFeedback();expect(queries).toHaveLength(3);
+  expect(page.data.view.executionFeedback).toEqual({kind:'unavailable'});
+});
+
+it.each([401,403,404,409,500,503])('clears text and distinguishes current auth expiry from ordinary failure (%s)',async status=>{
+  const expire=vi.fn();const {page,replies}=await ownFeedbackScenario({expire});
+  replies[closedPath+'/tasks']=[status,{code:status===401?'UNAUTHENTICATED':status===500?'INTERNAL_ERROR':'CASE_NOT_FOUND',message:'unavailable'}];
+  await page.openOwnExecutionFeedback();
+  if(status===401){expect(expire).toHaveBeenCalledTimes(1);expect(page.data.view).toEqual({kind:'unavailable'});}
+  else {expect(expire).not.toHaveBeenCalled();expect(page.data.view.executionFeedback).toEqual({kind:status===500?'retry':'unavailable'});}
+});
+
+it('cancelled read cannot show an old reply or expire a new configured account',async()=>{
+  let release;const pending=new Promise(r=>{release=r});const expire=vi.fn();
+  const {page,queries,replies}=await ownFeedbackScenario({heldTasks:pending,expire});
+  const old=page.openOwnExecutionFeedback();await vi.waitFor(()=>expect(queries).toHaveLength(2));
+  replies[closedPath+'/tasks']=[401,{code:'UNAUTHENTICATED',message:'old session'}];
+  const newSession=scenario(fixtures);page.configure(newSession.transport,{...testReadContext,bearerToken:'new-session'});
+  release();await old;expect(expire).not.toHaveBeenCalled();expect(page.data.view).toEqual({kind:'ready'});
+});
+
+it('read-only view cannot invoke the new history disclosure path',async()=>{
+ const {page,queries}=await ownFeedbackScenario({context:{...testReadContext,readOnly:true}});
+ await page.openOwnExecutionFeedback();expect(queries).toEqual([]);
+});
+
+it('removes displayed feedback when reopening or returning from the original detail',async()=>{
+  const {page}=await ownFeedbackScenario();
+  await page.openOwnExecutionFeedback();expect(page.data.view.executionFeedback).toEqual(feedbackView);
+  await page.loadHistory();expect(page.data.view.kind).toBe('history');expect(page.data.view.executionFeedback).toBeUndefined();
+  await select(page,closed);expect(page.data.view.executionFeedback).toBeUndefined();
+  await page.openOwnExecutionFeedback();expect(page.data.view.executionFeedback).toEqual(feedbackView);
+  page.returnToCurrent();expect(page.data.view.executionFeedback).toBeUndefined();
+});
+
+it('the same still-open detail cannot receive stale feedback after explicitly closing its request',async()=>{
+  let release;const heldTasks=new Promise(r=>{release=r});const {page,queries}=await ownFeedbackScenario({heldTasks});
+  const pending=page.openOwnExecutionFeedback();await vi.waitFor(()=>expect(queries).toHaveLength(2));
+  page.closeOwnExecutionFeedback();release();await pending;
+  expect(page.data.view.executionFeedback).toBeUndefined();expect(queries).toHaveLength(2);
+});
+
+const ownClosedReferenceView='OWN_CLOSED_EXECUTION_REFERENCE';
+const ownClosedRef={view:ownClosedReferenceView,state:'AVAILABLE',planVersionId:feedbackPlanId};
+const noClosedRef={view:ownClosedReferenceView,state:'UNAVAILABLE'};
+const noPause={view:'VOLUNTARY_PAUSE',state:'UNAVAILABLE'};
+
+it('finds the ordinary closed own plan through the new explicit locator only, reads exact and rechecks its authority before showing original notes',async()=>{
+ const {page,queries,referenceCalls}=await ownFeedbackScenario({locator:noPause,reference:[200,ownClosedRef]});
+ await page.openOwnExecutionFeedback();expect(page.data.view.executionFeedback).toEqual(feedbackView);
+ expect(queries).toEqual([
+  {path:'/api/v1/cases/{id}/reviews',method:'get',id:closed.id,query:{view:'VOLUNTARY_PAUSE'}},
+  {path:'/api/v1/cases/{id}/tasks',method:'get',id:closed.id,query:{view:ownClosedReferenceView}},
+  {path:'/api/v1/cases/{id}/tasks',method:'get',id:closed.id,query:{planVersionId:feedbackPlanId}},
+  {path:'/api/v1/cases/{id}/tasks',method:'get',id:closed.id,query:{view:ownClosedReferenceView}},
+ ]);
+ expect(referenceCalls).toEqual([
+  [closedPath+'/tasks?view='+ownClosedReferenceView,'GET'],
+  [closedPath+'/tasks?view='+ownClosedReferenceView,'GET'],
+ ]);
+});
+
+it.each([noClosedRef,{...ownClosedRef,view:'CURRENT_CAREGIVER_PLAN'},{...ownClosedRef,items:[]}])(
+ 'does not invent a plan ID from absent or wrong-shaped ordinary reference (%j)',async ref=>{
+ const {page,queries}=await ownFeedbackScenario({locator:noPause,reference:[200,ref]});
+ await page.openOwnExecutionFeedback();expect(page.data.view.executionFeedback).toEqual({kind:'unavailable'});
+ expect(queries.map(q=>q.query)).toEqual([{view:'VOLUNTARY_PAUSE'},{view:ownClosedReferenceView}]);
+});
+
+it.each([noClosedRef,{...ownClosedRef,planVersionId:other.id}])('does not display acquired feedback if final ordinary locator is denied or changes (%j)',async ref=>{
+ const {page,queries}=await ownFeedbackScenario({locator:noPause,reference:[200,ownClosedRef],afterReference:[200,ref]});
+ await page.openOwnExecutionFeedback();expect(page.data.view.executionFeedback).toEqual({kind:'unavailable'});expect(queries).toHaveLength(4);
+});
+
+it.each([
+ {...feedbackTasks,planVersionId:other.id},
+ {...feedbackTasks,checkins:[{...feedbackReport,submittedByPersonId:other.id}]},
+ {...feedbackTasks,checkins:[{...feedbackReport,taskId:other.id}]},
+])('ordinary locator alone does not authorize mismatched exact originals (%j)',async tasks=>{
+ const {page,queries}=await ownFeedbackScenario({locator:noPause,reference:[200,ownClosedRef],tasks});
+ await page.openOwnExecutionFeedback();expect(page.data.view.executionFeedback).toEqual({kind:'unavailable'});expect(queries).toHaveLength(3);
+});
+
+it.each([401,404,500])('not a normal successful UNAVAILABLE: first pause failure does not call ordinary selector (%s)',async status=>{
+ const expire=vi.fn();const {page,queries,replies}=await ownFeedbackScenario({expire,reference:[200,ownClosedRef]});
+ replies[closedPath+'/reviews']=[status,{code:status===401?'UNAUTHENTICATED':status===500?'INTERNAL_ERROR':'CASE_NOT_FOUND',message:'unavailable'}];
+ await page.openOwnExecutionFeedback();expect(queries.map(q=>q.query)).toEqual([{view:'VOLUNTARY_PAUSE'}]);
+ expect(expire).toHaveBeenCalledTimes(status===401?1:0);
+ if(status===401)expect(page.data.view).toEqual({kind:'unavailable'});else expect(page.data.view.executionFeedback.kind).not.toBe('available');
+});
+
+it.each([401,404,500])('ordinary locator response failure is not an empty history or unauthorized retry (%s)',async status=>{
+ const expire=vi.fn();const {page,queries}=await ownFeedbackScenario({locator:noPause,expire,
+  reference:[status,{code:status===401?'UNAUTHENTICATED':status===500?'INTERNAL_ERROR':'CASE_NOT_FOUND',message:'unavailable'}]});
+ await page.openOwnExecutionFeedback();expect(queries).toHaveLength(2);expect(expire).toHaveBeenCalledTimes(status===401?1:0);
+ if(status===401)expect(page.data.view).toEqual({kind:'unavailable'});else expect(page.data.view.executionFeedback.kind).not.toBe('available');
+});
+
+it('an old ordinary reference read cannot expire new account after configuration or publish data when late',async()=>{
+ let release;const waiting=new Promise(r=>{release=r});const expire=vi.fn();
+ const {page,queries}=await ownFeedbackScenario({locator:noPause,reference:[401,{code:'UNAUTHENTICATED',message:'old session'}],heldReference:waiting,expire});
+ const old=page.openOwnExecutionFeedback();await vi.waitFor(()=>expect(queries).toHaveLength(2));
+ const next=scenario(fixtures);page.configure(next.transport,{...testReadContext,bearerToken:'next-account-context'});
+ release();await old;expect(expire).not.toHaveBeenCalled();expect(page.data.view).toEqual({kind:'ready'});
 });
