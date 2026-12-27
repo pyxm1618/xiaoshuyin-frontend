@@ -825,3 +825,79 @@ async function staffVerifiedProcessingContract(caseId:string,cursor:string,claim
  await transport.request(route,'get',source,mode,mode);
 }
 void staffVerifiedProcessingContract;
+
+
+async function firstGoalBaselineOriginalContract(caseId:string,formulationId:string) {
+  const route='/api/v1/cases/{id}/messages';
+  const read='/api/v1/cases/{id}/messages/first-goal-baseline-receipt';
+  const source={pathParams:{id:caseId},header:{'Idempotency-Key':'sample-key'},
+    body:{mode:'FIRST_GOAL_BASELINE' as const,expectedCaseVersion:5,formulationId,formulationVersion:3,content:'原话'}};
+  const mode={firstGoalBaseline:true as const};
+  const result=await transport.request(route,'post',source,mode);
+  if(result.kind==='data') {
+    const id:string=result.data.id;void id;void result.data.caseId;void result.data.recordedAt;
+    // @ts-expect-error explicit baseline does not return a dialogue receipt
+    void result.data.run_id;
+  }
+  const recovered=await transport.request(read,'get',{pathParams:{id:caseId}});
+  if(recovered.kind==='data'){
+    if(recovered.data.state==='AVAILABLE'){
+      const sourceId:string=recovered.data.formulationId;const original:string=recovered.data.content;
+      void sourceId;void original;
+    } else {
+      // @ts-expect-error unavailable never exposes an original
+      void recovered.data.messageId;
+    }
+  }
+  const {pathParams,header}=source;
+  const ordinary=await transport.request(route,'post',{pathParams,header,body:{content:'普通原话'}});
+  if(ordinary.kind==='data' && 'message_id' in ordinary.data) void ordinary.data.run_id;
+  await transport.request(route,'post',{pathParams,header,body:{mode:'DIALOGUE',content:'普通原话'}});
+  await transport.request(route,'post',{pathParams,header,body:{mode:'INITIAL_PROBLEM_STATEMENT',content:'普通原话',expectedCaseVersion:1,source:'SELF_STATEMENT',submission:{kind:'CASE_SCOPED'}}});
+  // @ts-expect-error explicit marker requires independent fourth mode
+  await transport.request(route,'post',source);
+  // @ts-expect-error original ordinary body cannot occupy explicit marker slot
+  await transport.request(route,'post',{pathParams,header,body:{content:'普通原话'}},mode);
+  // @ts-expect-error local mode not part of body/options
+  await transport.request(route,'post',{...source,firstGoalBaseline:true},mode);
+  // @ts-expect-error fourth mode only belongs to explicit POST
+  await transport.request(read,'get',{pathParams},mode);
+  // @ts-expect-error other local mode cannot select this receipt
+  await transport.request(route,'post',source,{outcomeSelection:true});
+  // @ts-expect-error receipt has no query
+  await transport.request(read,'get',{pathParams,query:{messageId:'other'}});
+  // @ts-expect-error receipt has no body
+  await transport.request(read,'get',{pathParams,body:{}});
+  // @ts-expect-error receipt requires a Case path
+  await transport.request(read,'get',{});
+  // @ts-expect-error no HEAD for this receipt
+  await transport.request(read,'head',{pathParams});
+  // @ts-expect-error typed marked body cannot join legacy exported options
+  const legacy:import('../../apps/miniprogram/transport/index').RequestOptions<typeof route,'post'>=source;void legacy;
+  // Structural erasure is still possible in ordinary TS. Runtime selects the
+  // actual new purpose only with its separate explicit position.
+  const ordinaryType:{content:string}=source.body;
+  await transport.request(route,'post',{pathParams,header,body:ordinaryType});
+}
+void firstGoalBaselineOriginalContract;
+
+async function independentVerifiedProcessingAndFirstBaselineContract(caseId:string,formulationId:string) {
+ const list='/api/v1/staff/cases/{caseId}/data-requests';
+ const message='/api/v1/cases/{id}/messages';
+ const source={pathParams:{caseId},query:{view:'MY_VERIFIED_PENDING_PROCESSING' as const}};
+ const record={pathParams:{id:caseId},header:{'Idempotency-Key':'example-key'},body:{mode:'FIRST_GOAL_BASELINE' as const,
+    expectedCaseVersion:1,formulationId,formulationVersion:1,content:'合成原话'}};
+ const listResult:StaffVerifiedProcessingResult=await transport.request(list,'get',source,{verifiedPendingProcessing:true});
+ if(listResult.kind==='data')void listResult.data.items[0]?.onlineDueAt;
+ const messageResult=await transport.request(message,'post',record,{firstGoalBaseline:true});
+ if(messageResult.kind==='data')void messageResult.data.recordedAt;
+ // @ts-expect-error list mode belongs only to the new exact staff GET
+ await transport.request(message,'post',record,{verifiedPendingProcessing:true});
+ // @ts-expect-error baseline write mode never applies to a staff list read
+ await transport.request(list,'get',source,{firstGoalBaseline:true});
+ // @ts-expect-error one independent local mode only
+ await transport.request(message,'post',record,{firstGoalBaseline:true,verifiedPendingProcessing:true});
+ // @ts-expect-error one independent local mode only
+ await transport.request(list,'get',source,{firstGoalBaseline:true,verifiedPendingProcessing:true});
+}
+void independentVerifiedProcessingAndFirstBaselineContract;

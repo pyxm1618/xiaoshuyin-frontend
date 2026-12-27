@@ -836,6 +836,90 @@ function cacheProtected(headers: Record<string,unknown> | undefined, needsPrivat
   return values.includes('no-store') && !values.includes('public') && (!needsPrivate || values.includes('private'));
 }
 
+// The dedicated receipt and explicitly marked new message share only the
+// existing case message contract. Ordinary message modes retain their decoder.
+export const caseMessagesPath = '/api/v1/cases/{id}/messages';
+export const firstGoalBaselineReceiptPath = '/api/v1/cases/{id}/messages/first-goal-baseline-receipt';
+const firstGoalBaselineMode = 'FIRST_GOAL_BASELINE';
+const baselineFields = ['mode','expectedCaseVersion','formulationId','formulationVersion','content'];
+const baselineUuid = /^(?:[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)(?![\s\S])/;
+function baselineVersion(value:unknown):boolean {
+  return typeof value==='number' && Number.isInteger(value) && value>=1 && value<=2147483647;
+}
+function baselineContent(value:unknown):boolean {
+  if (typeof value!=='string' || value.length<1 || value.length>8000 || !value.trim()) return false;
+  for (let i=0;i<value.length;i++) {
+    const unit=value.charCodeAt(i);
+    if (unit>=0xd800 && unit<=0xdbff) {
+      const next=value.charCodeAt(++i);
+      if (!(next>=0xdc00 && next<=0xdfff)) return false;
+    } else if (unit>=0xdc00 && unit<=0xdfff) return false;
+  }
+  return true;
+}
+function baselineBody(value:unknown):value is Record<string,unknown> {
+  if (!exactOutcomeKeys(value,baselineFields) || !baselineFields.every(key => {
+    const descriptor=Object.getOwnPropertyDescriptor(value,key);
+    return descriptor && hasOwn(descriptor,'value') && descriptor.enumerable===true;
+  })) return false;
+  return value.mode===firstGoalBaselineMode && baselineVersion(value.expectedCaseVersion)
+    && typeof value.formulationId==='string' && baselineUuid.test(value.formulationId)
+    && baselineVersion(value.formulationVersion) && baselineContent(value.content);
+}
+function baselineResource(path:string,url?:string):string|undefined {
+  if (typeof url!=='string') return undefined;
+  const origin=/^https?:\/\/[^/?#\s\\]+/i.exec(url)?.[0];
+  const relative=origin ? url.slice(origin.length) : url;
+  const encoded=(path===firstGoalBaselineReceiptPath
+    ? /^\/api\/v1\/cases\/([^/?#]+)\/messages\/first-goal-baseline-receipt(?![\s\S])/
+    : /^\/api\/v1\/cases\/([^/?#]+)\/messages(?![\s\S])/).exec(relative)?.[1];
+  if (!encoded) return undefined;
+  try {
+    const id=decodeURIComponent(encoded);
+    return encodeURIComponent(id)===encoded ? id : undefined;
+  } catch { return undefined; }
+}
+function baselineSentBody(data?:string):unknown {
+  return data===undefined ? undefined : JSON.parse(data);
+}
+function baselineNoStore(headers?:Record<string,unknown>):boolean {
+  return outcomeNoStore(headers);
+}
+function baselineHeader(headers:Record<string,unknown>|undefined, name:string):boolean {
+  return Object.keys(headers ?? {}).some(key=>key.toLowerCase()===name);
+}
+
+export function validFirstGoalBaselineRequest(path:string,method:string,params:unknown,
+  query:unknown,body:unknown,init:{url:string;data?:string;header:Record<string,string>},
+  explicitlySelected:boolean):boolean {
+  const read=path===firstGoalBaselineReceiptPath && method==='get';
+  const write=path===caseMessagesPath && method==='post';
+  if (!read && !write) return !explicitlySelected;
+  const sent=baselineSentBody(init.data);
+  if (write && !explicitlySelected) {
+    const rawHasMode=body!==null && typeof body==='object' && 'mode' in body;
+    const sentHasMode=isObject(sent) && hasOwn(sent,'mode');
+    if (rawHasMode!==sentHasMode) return false;
+    if (!rawHasMode) return true;
+    const descriptor=Object.getOwnPropertyDescriptor(body,'mode');
+    return !!descriptor && hasOwn(descriptor,'value') && descriptor.enumerable===true
+      && typeof descriptor.value==='string' && isObject(sent) && descriptor.value===sent.mode
+      && sent.mode!==firstGoalBaselineMode;
+  }
+  const id=baselineResource(path,init.url);
+  if (!id || !onlyOwnKey(params,'id') || typeof params.id!=='string' || params.id!==id
+    || (query!==undefined && (!isObject(query) || Reflect.ownKeys(query).length!==0))) return false;
+  if (read) {
+    const lengths=Object.entries(init.header).filter(([key])=>key.toLowerCase()==='content-length');
+    return body===undefined && init.data===undefined && !baselineHeader(init.header,'transfer-encoding')
+      && (lengths.length===0 || (lengths.length===1 && lengths[0]?.[1]==='0'));
+  }
+  const keys=Object.entries(init.header).filter(([key])=>key.toLowerCase()==='idempotency-key');
+  return keys.length===1 && typeof keys[0]?.[1]==='string'
+    && keys[0][1].length>=8 && keys[0][1].length<=128
+    && baselineBody(body) && baselineBody(sent) && baselineFields.every(key=>body[key]===sent[key]);
+}
+
 export function decodeResponse(
   path: string,
   method: string,
@@ -859,6 +943,28 @@ export function decodeResponse(
       if (!isJsonMediaType(headers)) return { kind: 'invalid' };
       payload = typeof body === 'string' ? JSON.parse(body) : body;
       if (!matchesSchema(payload, schema)) return { kind: 'invalid' };
+      if (path===firstGoalBaselineReceiptPath && method==='get') {
+        const id=baselineResource(path,requestUrl);
+        if (!id || requestBody!==undefined || !baselineNoStore(headers)) return {kind:'invalid'};
+        if (status===200) {
+          if (!UUID.test(id) || id.length!==36 || !isObject(payload) || baselineHeader(headers,'etag')) return {kind:'invalid'};
+          if (payload.state==='AVAILABLE') {
+            if (!exactOutcomeKeys(payload,['state','caseId','caseVersion','formulationId','formulationVersion','messageId','recordedAt','content'])
+              || typeof payload.caseId!=='string' || payload.caseId.toLowerCase()!==id.toLowerCase()
+              || !baselineContent(payload.content)) return {kind:'invalid'};
+          } else if (payload.state!=='UNAVAILABLE' || !exactOutcomeKeys(payload,['state'])) return {kind:'invalid'};
+        }
+      }
+      if (path===caseMessagesPath && method==='post' && status===201 && requestBody!==undefined) {
+        const sent=baselineSentBody(requestBody);
+        if (isObject(sent) && sent.mode===firstGoalBaselineMode) {
+          const id=baselineResource(path,requestUrl);
+          if (!id || id.length!==36 || !UUID.test(id) || !baselineBody(sent)
+            || !exactOutcomeKeys(payload,['id','caseId','recordedAt']) || typeof payload.caseId!=='string'
+            || payload.caseId.toLowerCase()!==id.toLowerCase() || !baselineNoStore(headers)
+            || baselineHeader(headers,'location')) return {kind:'invalid'};
+        }
+      }
       if (path === '/api/v1/cases/{id}/reviews' && method === 'post' && status === 200 && isObject(payload)) {
         const sent: unknown = requestBody && JSON.parse(requestBody);
         if (payload.operation === recordObservation || hasOwn(payload, 'enteredAt')

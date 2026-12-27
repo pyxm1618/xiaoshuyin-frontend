@@ -57,7 +57,7 @@ test('every declared response preserves the full reachable OpenAPI schema and re
     }
   }
   expect({ operationCount, jsonCount, contentlessCount }).toEqual({
-    operationCount: 99, jsonCount: 591, contentlessCount: 2,
+    operationCount: 100, jsonCount: 597, contentlessCount: 2,
   });
 });
 
@@ -1036,5 +1036,77 @@ describe('038 staff work list response is selected by explicit request context',
     for(const invalid of [url+'?view=MY_VERIFIED_PENDING_PROCESSING&view=MY_VERIFIED_PENDING_PROCESSING',url+'?view=MY_VERIFIED_PENDING_PROCESSING&status=FAILED',url+'?view=MY_VERIFIED_PENDING_PROCESSING#x',url+'?view=MY_VERIFIED_PENDING_PROCESSING&cursor=old', url+'/wrong?view=MY_VERIFIED_PENDING_PROCESSING','https://api.test.invalid/api/v1/staff/cases/29c54563-8ec1-0a8d-8577-fa3b43007412/data-requests?view=MY_VERIFIED_PENDING_PROCESSING','https://api.test.invalid/api/v1/staff/cases/FFFFFFFF-FFFF-FFFF-FFFF-FFFFFFFFFFFF/data-requests?view=MY_VERIFIED_PENDING_PROCESSING','https://api.test.invalid/api/v1/staff/cases/fFFFFFFF-FFFF-FFFF-FFFF-FFFFFFFFFFFF/data-requests?view=MY_VERIFIED_PENDING_PROCESSING'])
       expect(decodeResponse(route,'get',200,body,headers,invalid)).toEqual({kind:'invalid'});
     expect(decodeResponse(route,'get',200,body,headers,url+'?view=MY_VERIFIED_PENDING_PROCESSING','{}')).toEqual({kind:'invalid'});
+  });
+});
+
+
+describe('U07 explicit first-goal baseline original receipt', () => {
+  function baselineFixture() {
+    const caseId='29c54563-8ec1-4a8d-8577-fa3b43007412', formId='021e3cab-54d5-45d0-a147-0dc45a06cd23',
+      messageId='6677d2be-6e5e-43c5-9ded-6ae860fceec2', date='2026-12-01T00:00:00.000001Z', content='  合成原话  ';
+    const read='/api/v1/cases/{id}/messages/first-goal-baseline-receipt',write='/api/v1/cases/{id}/messages';
+    const writeUrl='https://api.test.invalid/api/v1/cases/'+caseId+'/messages';
+    const readUrl=writeUrl+'/first-goal-baseline-receipt';
+    const available={state:'AVAILABLE',caseId,caseVersion:5,formulationId:formId,formulationVersion:3,messageId,recordedAt:date,content};
+    const unavailable={state:'UNAVAILABLE'}, record={id:messageId,caseId,recordedAt:date};
+    const marked={mode:'FIRST_GOAL_BASELINE',expectedCaseVersion:5,formulationId:formId,formulationVersion:3,content};
+    const dialogue={message_id:messageId,run_id:formId,persisted:true,state:'FAILED',error_code:'DIALOGUE_RUNTIME_UNAVAILABLE'};
+    const headers={'Content-Type':'application/json','Cache-Control':'no-store'};
+    return {caseId,formId,read,write,readUrl,writeUrl,available,unavailable,record,marked,dialogue,headers};
+  }
+  test('new receipt retains two exact responses and the unedited original content', () => {
+    const {read,readUrl,available,unavailable,headers}=baselineFixture();
+    for (const data of [available,unavailable,{...available,caseId:available.caseId.toUpperCase()}]) {
+      expect(decodeResponse(read,'get',200,data,headers,readUrl)).toEqual({kind:'data',status:200,data,error:undefined});
+    }
+  });
+  test('receipt must correspond to requested Case and exact available or unavailable state', () => {
+    const {read,readUrl,available,unavailable,formId,headers}=baselineFixture();
+    for (const data of [{...available,caseId:formId},{...unavailable,content:'合成'},{...available,caseVersion:0},
+      {...available,formulationVersion:2147483648},{...available,content:'  '},{...available,content:'文'.repeat(8001)}]) {
+      expect(decodeResponse(read,'get',200,data,headers,readUrl)).toEqual({kind:'invalid'});
+    }
+    expect(decodeResponse(read,'get',200,unavailable,headers,readUrl+'?view=other')).toEqual({kind:'invalid'});
+  });
+  test('both receipt states require no-store without a Case ETag', () => {
+    const {read,readUrl,available,unavailable,headers}=baselineFixture();
+    for (const data of [available,unavailable]) {
+      for (const invalid of [{'Content-Type':'application/json'},{...headers,'Cache-Control':'private, no-store'},
+        {...headers,'Cache-Control':'no-cache'},{...headers,ETag:'"case-v5"'}]) {
+        expect(decodeResponse(read,'get',200,data,invalid,readUrl)).toEqual({kind:'invalid'});
+      }
+      expect(decodeResponse(read,'get',200,data,{'Content-Type':'application/json','CaChE-CoNtRoL':' 	NO-STORE	'},readUrl)).toMatchObject({kind:'data'});
+    }
+  });
+  test('actual declared receipt errors are not unavailable, and malformed case retains a real 404', () => {
+    const {read,readUrl,caseId,headers}=baselineFixture();
+    for (const [status,code] of [[401,'UNAUTHENTICATED'],[404,'CASE_NOT_FOUND'],[409,'CASE_PHASE_CONFLICT'],[422,'VALIDATION_ERROR'],[500,'INTERNAL_ERROR']]) {
+      const error={code,message:'synthetic failure'};
+      expect(decodeResponse(read,'get',status,error,headers,readUrl)).toEqual({kind:'http',status,data:undefined,error});
+    }
+    const error={code:'CASE_NOT_FOUND',message:'synthetic failure'};
+    expect(decodeResponse(read,'get',404,error,headers,readUrl.replace(caseId,'unknown-case'))).toEqual({kind:'http',status:404,data:undefined,error});
+  });
+  test('marked POST success is the exact original record, not a dialogue receipt or another Case', () => {
+    const {write,writeUrl,record,marked,formId,dialogue,headers}=baselineFixture();
+    const sent=JSON.stringify(marked);
+    expect(decodeResponse(write,'post',201,record,headers,writeUrl,sent)).toEqual({kind:'data',status:201,data:record,error:undefined});
+    for (const data of [dialogue,{...record,caseId:formId},{...record,content:marked.content}]) {
+      expect(decodeResponse(write,'post',201,data,headers,writeUrl,sent)).toEqual({kind:'invalid'});
+    }
+    for (const wrong of [{'Content-Type':'application/json'},{...headers,Location:'/api/v1/ai-runs/'+formId}]) {
+      expect(decodeResponse(write,'post',201,record,wrong,writeUrl,sent)).toEqual({kind:'invalid'});
+    }
+  });
+  test('ordinary messages preserve both original receipt shapes and existing declared error semantics', () => {
+    const {write,writeUrl,record,dialogue,marked,formId}=baselineFixture();
+    const plain={'Content-Type':'application/json'};
+    for (const mode of [{content:'合成'},{mode:'INITIAL_PROBLEM_STATEMENT',content:'合成',expectedCaseVersion:1,source:'SELF_STATEMENT',submission:{kind:'CASE_SCOPED'}},
+      {mode:'DIALOGUE',content:'合成'}]) {
+      const data=mode.mode==='DIALOGUE'?dialogue:record;
+      expect(decodeResponse(write,'post',201,data,plain,writeUrl,JSON.stringify(mode))).toEqual({kind:'data',status:201,data,error:undefined});
+    }
+    const error={code:'CASE_PHASE_CONFLICT',message:'synthetic failure'};
+    expect(decodeResponse(write,'post',409,error,plain,writeUrl,JSON.stringify(marked))).toEqual({kind:'http',status:409,data:undefined,error});
   });
 });
