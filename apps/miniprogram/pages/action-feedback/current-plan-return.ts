@@ -1,7 +1,8 @@
 import type { Transport, TransportSignal } from '../../transport/index';
 import { createCurrentScope } from './current-scope';
 import type { CaseLocator } from './current-scope';
-import type { DraftReceipt, PlanningContext } from './planning';
+import type { DraftReceipt, DraftRead, PlanningContext } from './planning';
+import { readStrictCurrentDraft } from './planning';
 
 export async function readActiveReturnPlan(
   transport: Transport, context: PlanningContext, locator: CaseLocator, planId: string, signal: TransportSignal,
@@ -37,4 +38,29 @@ export async function readCurrentCaregiverPlan(
       || record.planVersionId !== projected.planVersionId)) return { kind: 'failed' };
   const receipt = await readActiveReturnPlan(transport, context, locator, projected.planVersionId, signal);
   return receipt ? { kind: 'available', receipt } : { kind: 'failed' };
+}
+
+
+type LocatedOwnDraft = { kind: 'available'; receipt: DraftReceipt; draft: Extract<DraftRead, { status: string }> }
+  | { kind: 'unavailable' | 'failed' };
+
+export async function readCurrentOwnDraft(
+  transport: Transport, context: PlanningContext, locator: CaseLocator, signal: TransportSignal,
+  onUnauthenticated: () => void, expectedReceipt?: DraftReceipt,
+): Promise<LocatedOwnDraft> {
+  if (context.readOnly || signal.cancelled) return { kind: 'failed' };
+  const found = await transport.request('/api/v1/cases/{id}/plans/current-draft', 'get', {
+    bearerToken: context.bearerToken, signal, pathParams: { id: locator.caseId },
+  });
+  if (!signal.cancelled && found.kind === 'http' && found.status === 401) onUnauthenticated();
+  if (signal.cancelled || found.kind !== 'data' || found.status !== 200
+      || found.caseEtag !== `"case-v${locator.version}"`) return { kind: 'failed' };
+  if (found.data.state === 'UNAVAILABLE') return { kind: 'unavailable' };
+  if (found.data.caseId !== locator.caseId) return { kind: 'failed' };
+  const receipt = { id: found.data.id, version: found.data.version, contentHash: found.data.contentHash };
+  if (expectedReceipt && (expectedReceipt.id !== receipt.id || expectedReceipt.version !== receipt.version
+    || expectedReceipt.contentHash !== receipt.contentHash)) return { kind: 'failed' };
+  const draft = await readStrictCurrentDraft(transport, context, locator, receipt, signal, onUnauthenticated);
+  if (signal.cancelled || draft.kind !== 'draft' || draft.status !== 'DRAFT') return { kind: 'failed' };
+  return { kind: 'available', receipt, draft };
 }

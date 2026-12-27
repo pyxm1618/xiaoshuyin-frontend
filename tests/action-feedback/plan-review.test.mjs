@@ -103,7 +103,8 @@ function replay(options = {}) {
       const url = new URL(request.url);
       calls.push({ url: request.url, path: url.pathname, planVersionId: url.searchParams.get('planVersionId'), view: url.searchParams.get('view'), method: request.method,
         header: request.header, body: request.data && JSON.parse(request.data) });
-      const reply = options.routes?.[request.method + ' ' + url.pathname]
+      const reply = options.routes?.[request.method + ' ' + url.pathname + url.search]
+        ?? options.routes?.[request.method + ' ' + url.pathname]
         ?? (url.pathname.endsWith('/reviews') ? options.reviewWait?.(calls.at(-1), version, status => {
           caseStatus = status;
           version++;
@@ -120,7 +121,7 @@ function replay(options = {}) {
   } });
   return { calls, transport: {
     request(path, method, request) {
-      if (path === '/api/v1/plans/{id}' || path.endsWith('/reviews') || ['/tasks', '/goals/current', '/interventions', '/plans/propose', '/select', '/followups'].some(suffix => path.endsWith(suffix))) return network.request(path, method, request);
+      if (path === '/api/v1/plans/{id}' || path.endsWith('/reviews') || ['/tasks', '/goals/current', '/interventions', '/plans/propose', '/select', '/followups', '/plans/current-draft'].some(suffix => path.endsWith(suffix))) return network.request(path, method, request);
       return scenario({
         '/api/v1/cases': [200, { items: [record()] }],
         ['/api/v1/cases/' + caseId]: [200, record()],
@@ -508,10 +509,26 @@ it('opens the paused predecessor’s full review history without replacing the c
   const slot = slotModule.bindCaregiverPlanReceipt(context, successorLocator);
   const successorReceipt = { id: nextDraft.id, version: nextDraft.version, contentHash: nextDraft.contentHash };
   slot.save(successorReceipt);
-  const { transport, calls } = adjustReplay({ routes: { ['GET /api/v1/plans/' + nextDraft.id]: [200, nextDraft] } });
+  const draftPath = '/api/v1/plans/' + nextDraft.id;
+  const draftLocatorPath = casePath + '/plans/current-draft';
+  const noStore = { 'Cache-Control': 'no-store' };
+  const { transport, calls } = adjustReplay({ routes: {
+    ['GET ' + draftPath]: [200, nextDraft],
+    ['GET ' + draftLocatorPath]: [200, { state: 'AVAILABLE', caseId, ...successorReceipt },
+      { ...noStore, ETag: '"case-v' + successorLocator.version + '"' }],
+    ['GET ' + draftPath + '?view=CURRENT_DRAFT']: [200, nextDraft, noStore],
+  } });
+  const expectCurrentDraftReads = start => {
+    const reads = calls.slice(start).filter(call => call.path === draftPath || call.path === draftLocatorPath);
+    expect(reads).toMatchObject([draftPath, draftLocatorPath, draftPath + '?view=CURRENT_DRAFT'].map(path => ({
+      url: 'https://fixture.invalid' + path, method: 'GET', body: undefined,
+      header: { Authorization: 'Bearer ' + context.bearerToken },
+    })));
+  };
 
   panel.configure(transport, context, successorLocator);
   await vi.waitFor(() => expect(panel.data.canReadPredecessor).toBe(true));
+  expectCurrentDraftReads(0);
   await panel.readPredecessor();
   expect(panel.data.view).toMatchObject({ kind: 'known-plan', status: 'PAUSED', version: receipt.version });
   expect(review.data).toMatchObject({ historical: true, view: { kind: 'ready' } });
@@ -529,10 +546,13 @@ it('opens the paused predecessor’s full review history without replacing the c
 
   review.returnToPlan();
   expect(review.triggerEvent).not.toHaveBeenCalled();
+  const returnStart = calls.length;
   await panel.loadPlan();
   expect(panel.data).toMatchObject({ historical: false, view: { kind: 'draft', version: nextDraft.version } });
   expect(slot.receipt).toEqual(successorReceipt);
   expect(review.data.view.kind).toBe('hidden');
+  expectCurrentDraftReads(returnStart);
+  expect(calls.every(call => call.method === 'GET')).toBe(true);
   panel.clear();
 });
 

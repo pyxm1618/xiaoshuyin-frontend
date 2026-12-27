@@ -56,16 +56,18 @@ function server(overrides = {}) {
       options: [option], availability: 'AVAILABLE', reasonCode: null }],
     ['POST ' + base + '/interventions/ISOLATED/select']: [201, selection],
     ['POST ' + base + '/plans/propose']: [201, plan],
+    ['GET ' + base + '/plans/current-draft']: [200, { state:'AVAILABLE',caseId,id:planId,version:plan.version,contentHash:plan.contentHash },
+      { ETag:'"case-v'+locator.version+'"', 'Cache-Control':'no-store' }],
     ['GET ' + planPath]: [200, plan],
     ...overrides,
   };
   return { calls, transport: createTransport({ baseUrl: 'https://fixture.invalid', platform: { request(request) {
-    const path = new URL(request.url).pathname;
-    calls.push({ path, method: request.method, header: request.header, body: request.data && JSON.parse(request.data) });
+    const {pathname:path,search:query}=new URL(request.url);
+    calls.push({ path, query, method: request.method, header: request.header, body: request.data && JSON.parse(request.data) });
     const route = replies[request.method + ' ' + path];
     const result = typeof route === 'function' ? route() : route;
     queueMicrotask(() => result
-      ? request.success({ statusCode: result[0], header: { 'content-type': 'application/json' }, data: JSON.stringify(result[1]) })
+      ? request.success({ statusCode: result[0], header: { 'content-type': 'application/json', ...(path===planPath&&query==='?view=CURRENT_DRAFT'?{'Cache-Control':'no-store'}:{}), ...result[2] }, data: JSON.stringify(result[1]) })
       : request.fail({ errMsg: 'isolated network interruption' }));
     return { abort() {} };
   } } }) };
@@ -116,7 +118,10 @@ it('the native form reopens the verified draft after unmount and clears its rece
   try {
     await import('../../apps/miniprogram/pages/action-feedback/plan');
     let readReply = [200, plan];
-    const { transport, calls } = server({ ['GET ' + planPath]: () => readReply });
+    const { transport, calls } = server({ ['GET ' + planPath]: () => readReply,
+      ['GET ' + base + '/plans/current-draft']: () => [200, readReply[0]===200
+        ? {state:'AVAILABLE',caseId,id:planId,version:plan.version,contentHash:plan.contentHash} : {state:'UNAVAILABLE'},
+      {ETag:'"case-v'+locator.version+'"','Cache-Control':'no-store'}] });
     const mountPanel = () => ({
       ...registration.methods,
       data: registration.data,
@@ -131,7 +136,8 @@ it('the native form reopens the verified draft after unmount and clears its rece
     await panel.loadPlan();
     expect(panel.data.mayCreate).toBe(false);
     panel.configure(transport, context, locator);
-    await panel.loadPlan();
+    await vi.waitFor(()=>expect(panel.data.mayOpenPlanning).toBe(true));
+    await panel.beginPlanning();
     expect(panel.data.mayCreate).toBe(true);
     panel.choose({ currentTarget: { dataset: { index: 0 } } });
     panel.setDate({ detail: { value: '2099-12-10' } });
@@ -153,7 +159,7 @@ it('the native form reopens the verified draft after unmount and clears its rece
     const remounted = mountPanel();
     remounted.configure(transport, context, locator);
     await vi.waitFor(() => expect(remounted.data.view.kind).toBe('draft'));
-    expect(calls.at(-1).path).toBe(planPath);
+    expect(calls).toContainEqual(expect.objectContaining({path:planPath,query:'?view=CURRENT_DRAFT'}));
     expect(calls.filter(call => call.method === 'POST')).toHaveLength(2);
 
     readReply = [404, { code: 'CASE_NOT_FOUND', message: 'isolated revoked access' }];
@@ -378,7 +384,8 @@ it('discards a late catalog and the old plan slot when a same-family session is 
       setData(update, done) { this.data = { ...this.data, ...update }; done?.(); } };
     const first = bindCaregiverPlanReceipt(context, locator);
     panel.configure(delayed, context, locator);
-    const previous = panel.loadPlan();
+    await vi.waitFor(()=>expect(panel.data.mayOpenPlanning).toBe(true));
+    const previous = panel.beginPlanning();
     await vi.waitFor(() => expect(finishCatalog).toBeTypeOf('function'));
     panel.configure(transport, { ...context, bearerToken: 'replacement-session' }, locator);
     finishCatalog();

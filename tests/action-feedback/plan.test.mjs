@@ -50,6 +50,8 @@ function server(overrides = {}) {
       options: [option], availability: 'AVAILABLE', reasonCode: null }],
     ['POST ' + base + '/interventions/ISOLATED/select']: [201, selection],
     ['POST ' + base + '/plans/propose']: [201, plan],
+    ['GET ' + base + '/plans/current-draft']: [200, { state:'AVAILABLE',caseId,id:planId,version:plan.version,contentHash:plan.contentHash },
+      { ETag:'"case-v'+locator.version+'"', 'Cache-Control':'no-store' }],
     ['GET ' + planPath]: [200, plan],
     ...overrides,
   };
@@ -59,7 +61,7 @@ function server(overrides = {}) {
     const route = replies[request.method + ' ' + path];
     const result = typeof route === 'function' ? route() : route;
     queueMicrotask(() => result
-      ? request.success({ statusCode: result[0], header: { 'content-type': 'application/json', ...result[2] }, data: JSON.stringify(result[1]) })
+      ? request.success({ statusCode: result[0], header: { 'content-type': 'application/json', ...(path===planPath&&query==='?view=CURRENT_DRAFT'?{'Cache-Control':'no-store'}:{}), ...result[2] }, data: JSON.stringify(result[1]) })
       : request.fail({ errMsg: 'isolated network interruption' }));
     return { abort() {} };
   } } }) };
@@ -110,7 +112,10 @@ it('the native form reopens the verified draft after unmount and clears its rece
   try {
     await import('../../apps/miniprogram/pages/action-feedback/plan');
     let readReply = [200, plan];
-    const { transport, calls } = server({ ['GET ' + planPath]: () => readReply });
+    const { transport, calls } = server({ ['GET ' + planPath]: () => readReply,
+      ['GET ' + base + '/plans/current-draft']: () => [200, readReply[0]===200
+        ? {state:'AVAILABLE',caseId,id:planId,version:plan.version,contentHash:plan.contentHash} : {state:'UNAVAILABLE'},
+      {ETag:'"case-v'+locator.version+'"','Cache-Control':'no-store'}] });
     const followups = { configure: vi.fn(), clear: vi.fn() };
     const mountPanel = () => ({
       ...registration.methods,
@@ -126,7 +131,8 @@ it('the native form reopens the verified draft after unmount and clears its rece
     await panel.loadPlan();
     expect(panel.data.mayCreate).toBe(false);
     panel.configure(transport, context, locator);
-    await panel.loadPlan();
+    await vi.waitFor(()=>expect(panel.data.mayOpenPlanning).toBe(true));
+    await panel.beginPlanning();
     expect(panel.data.mayCreate).toBe(true);
     panel.choose({ currentTarget: { dataset: { index: 0 } } });
     panel.setDate({ detail: { value: '2099-12-10' } });
@@ -149,7 +155,7 @@ it('the native form reopens the verified draft after unmount and clears its rece
     const remounted = mountPanel();
     remounted.configure(transport, context, locator);
     await vi.waitFor(() => expect(remounted.data.view.kind).toBe('draft'));
-    expect(calls.at(-1).path).toBe(planPath);
+    expect(calls).toContainEqual(expect.objectContaining({path:planPath,query:'?view=CURRENT_DRAFT'}));
     expect(calls.filter(call => call.method === 'POST')).toHaveLength(2);
 
     readReply = [404, { code: 'CASE_NOT_FOUND', message: 'isolated revoked access' }];
@@ -592,7 +598,9 @@ it('waits for a successful current Case reread after cold-start Case lookup fail
     await import('../../apps/miniprogram/pages/action-feedback/plan');
     let caseReads = 0;
     const { transport, calls } = server({
-      'GET /api/v1/cases': () => ++caseReads === 2 ? [500, { code: 'INTERNAL_ERROR', message: 'Synthetic failure' }]
+      // The initial phase classification is an additional read; fail the mandatory
+      // fresh Case reread after the independent voluntary-review probe.
+      'GET /api/v1/cases': () => ++caseReads === 3 ? [500, { code: 'INTERNAL_ERROR', message: 'Synthetic failure' }]
         : [200, { items: [executingCase] }],
       ['GET ' + base]: [200, executingCase],
       ['GET ' + base + '/reviews']: [200, { view: 'VOLUNTARY_PAUSE', state: 'UNAVAILABLE' }],
@@ -616,4 +624,170 @@ it('waits for a successful current Case reread after cold-start Case lookup fail
     vi.unstubAllGlobals();
     clearCaregiverPlanReceipt();
   }
+});
+
+it('projects only the recorded feasibility text and reasons of the exact current draft, never an unanswered claim from legacy absence', async () => {
+  const feedback = { ...ready, answer:'NEEDS_ADJUSTMENT', outcome:'NEEDS_ADJUSTMENT',
+    constraintNote:'合成记录：工作日晚间时间不固定。', reasonCodes:['CAREGIVER_ADJUSTMENT_REQUIRED'] };
+  const {transport}=server({['GET '+planPath]:[200,{...plan,feasibility:feedback}]});
+  const current=await readDraft(transport,context,locator,receipt);
+  expect(current).toMatchObject({feasibility:'NEEDS_ADJUSTMENT',recordedConstraintNote:feedback.constraintNote,recordedReasons:['你此前报告需要调整']});
+  const restricted=await readDraft(transport,{...context,readOnly:true},locator,receipt);
+  expect(restricted).not.toHaveProperty('recordedConstraintNote');
+  expect(restricted).not.toHaveProperty('recordedReasons');
+  const {transport:legacy}=server();
+  expect(await readDraft(legacy,context,locator,receipt)).not.toHaveProperty('unansweredConfirmed');
+  const {transport:mismatch}=server({['GET '+planPath]:[200,{...plan,feasibility:{...feedback,version:2}}]});
+  const unmatched=await readDraft(mismatch,context,locator,receipt);
+  expect(unmatched).not.toHaveProperty('recordedConstraintNote');
+  expect(unmatched).not.toHaveProperty('recordedReasons');
+});
+
+it('only a real current 401 withdraws the exact root handoff and restores its existing sign-in offer', async () => {
+  vi.resetModules();
+  const { createFamilyEntryHost } = await import('../../apps/miniprogram/family-entry-host');
+  const { bindCaregiverPlanReceipt } = await import('../../apps/miniprogram/pages/action-feedback/draft-receipt');
+  const host=createFamilyEntryHost();
+  let def, pageDef;
+  vi.stubGlobal('Component',x=>def=x);vi.stubGlobal('Page',x=>pageDef=x);
+  vi.stubGlobal('getApp',()=>host);
+  vi.stubGlobal('wx',{getExtConfigSync:()=>({xiaoshuyinApiOrigin:'https://fixture.invalid'}),
+    request(o){queueMicrotask(()=>o.fail({errMsg:'request:fail'}));return{abort(){}}}});
+  try {
+    await import('../../apps/miniprogram/pages/action-feedback/plan');
+    await import('../../apps/miniprogram/pages/family-entry/index');
+    const ctx={...context};
+    const approval={ordinaryWechatLogin:'APPROVED_ACCOUNT_CREATION_OR_REUSE'};
+    const incoming={kind:'session',source:'ordinary',context:ctx,apiOrigin:'https://fixture.invalid',expiresAt:Date.now()+30_000,reentryApproval:approval};
+    host.provideFamilyEntry(incoming);
+    let reply=[200,plan];
+    const {transport}=server({['GET '+planPath]:()=>reply});
+    const panel={...def.methods,data:{...def.data},selectComponent:()=>undefined,setData(x,done){Object.assign(this.data,x);done?.()}};
+    const page={...pageDef,data:{...pageDef.data},runtimeEntry:incoming,connectedContext:ctx,connectedTransport:transport,viewSequence:0,
+      connectedComponent(id){return id==='#caregiver-plan'?panel:undefined},setData(x,done){Object.assign(this.data,x);done?.()},scrollToStart(){},scrollToSection(){}};
+    const unwatch=host.watchFamilyEntry(e=>page.applyRuntimeEntry(e));
+    bindCaregiverPlanReceipt(ctx,locator).save(receipt);panel.configure(transport,ctx,locator);
+    await vi.waitFor(()=>expect(panel.data.view.kind).toBe('draft'));
+    for(const status of [404,500]){
+      reply=[status,{code:status===404?'CASE_NOT_FOUND':'INTERNAL_ERROR',message:'synthetic stop'}];await panel.loadPlan();
+      expect(host.readFamilyEntry()).toBe(incoming);expect(page.connectedContext).toBe(ctx);
+      bindCaregiverPlanReceipt(ctx,locator).save(receipt);
+    }
+    reply=[401,{code:'UNAUTHENTICATED',message:'synthetic expiry'}];await panel.loadPlan();
+    expect(host.readFamilyEntry()).toEqual({kind:'sign-in',apiOrigin:incoming.apiOrigin,approval});
+    expect(page.connectedContext).toBeUndefined();expect(page.data.mayLogOut).toBe(false);
+    expect(page.loginOffer?.approval).toEqual(approval);
+    expect(panel.data.view.kind).not.toBe('draft');
+    expect(bindCaregiverPlanReceipt(ctx,locator).receipt).toBeUndefined();
+    unwatch();page.cancelSessionTimer();
+  } finally {vi.unstubAllGlobals();}
+});
+
+it('does not expire the replacement session when a prior draft response returns a delayed 401',async()=>{
+  vi.resetModules();
+  const {createFamilyEntryHost}=await import('../../apps/miniprogram/family-entry-host');
+  const {bindCaregiverPlanReceipt}=await import('../../apps/miniprogram/pages/action-feedback/draft-receipt');
+  const host=createFamilyEntryHost();
+  let def;vi.stubGlobal('Component',x=>def=x);vi.stubGlobal('getApp',()=>host);
+  try{
+    await import('../../apps/miniprogram/pages/action-feedback/plan');
+    const old={...context}, replacement={...context,bearerToken:'replacement-token'};
+    const entry=ctx=>({kind:'session',source:'ordinary',context:ctx,apiOrigin:'https://fixture.invalid',expiresAt:Date.now()+30_000,reentryApproval:{ordinaryWechatLogin:'APPROVED_ACCOUNT_CREATION_OR_REUSE'}});
+    const first=entry(old), second=entry(replacement);
+    host.provideFamilyEntry(first);
+    const {transport}=server();let delayed;
+    const slow={request(path,method,options){
+      if(path==='/api/v1/plans/{id}')return new Promise(r=>{delayed=r;});
+      return transport.request(path,method,options);
+    }};
+    const panel={...def.methods,data:{...def.data},selectComponent:()=>undefined,setData(x,done){Object.assign(this.data,x);done?.();}};
+    bindCaregiverPlanReceipt(old,locator).save(receipt);
+    panel.configure(slow,old,locator);
+    await vi.waitFor(()=>expect(delayed).toBeTypeOf('function'));
+    host.provideFamilyEntry(second);
+    panel.configure(transport,replacement,locator);
+    delayed({kind:'http',status:401,error:{code:'UNAUTHENTICATED',message:'delayed synthetic'}});
+    await new Promise(r=>setTimeout(r,10));
+    expect(host.readFamilyEntry()).toBe(second);
+    expect(panel.data.view.kind).toBe('ready');
+    panel.clear();
+  }finally{vi.unstubAllGlobals();}
+});
+
+
+it('only current strict read can recover a draft or prove its unanswered state; lookup failures never initiate a new plan',async()=>{
+  vi.resetModules();let d;vi.stubGlobal('Component',x=>d=x);
+  try{
+    await import('../../apps/miniprogram/pages/action-feedback/plan');
+    const newContext={...context};
+    const tag='"case-v'+locator.version+'"';
+    let located=[200,{state:'UNAVAILABLE'},{ETag:tag,'Cache-Control':'no-store'}], detail=[200,plan];
+    const {transport,calls}=server({['GET '+base+'/plans/current-draft']:()=>located,['GET '+planPath]:()=>detail});
+    const panel={...d.methods,data:{...d.data},selectComponent:()=>undefined,setData(x,done){Object.assign(this.data,x);done?.();}};
+    panel.configure(transport,newContext,locator);
+    await vi.waitFor(()=>expect(panel.data.mayOpenPlanning).toBe(true));
+    await panel.loadPlan();
+    expect(panel.data.view.kind).toBe('current-draft-unavailable');expect(panel.data.mayCreate).toBe(false);
+    expect(calls.filter(c=>c.path.endsWith('/goals/current')||c.path.endsWith('/interventions')||c.method==='POST')).toHaveLength(0);
+    await panel.beginPlanning();expect(panel.data.mayCreate).toBe(false);
+    panel.returnToPlanEntry();await vi.waitFor(()=>expect(panel.data.mayOpenPlanning).toBe(true));
+    await panel.beginPlanning();expect(panel.data.mayCreate).toBe(true);expect(calls.every(x=>x.method==='GET')).toBe(true);
+    panel.clear();
+    // New ordinary session does not carry prior id or receipt.
+    located=[200,{state:'AVAILABLE',caseId,id:planId,version:1,contentHash:plan.contentHash},{ETag:tag,'Cache-Control':'no-store'}];
+    const feedback={...ready,answer:'NEEDS_ADJUSTMENT',outcome:'NEEDS_ADJUSTMENT',constraintNote:'合成备注',reasonCodes:['CAREGIVER_ADJUSTMENT_REQUIRED']};
+    detail=[200,{...plan,feasibility:feedback}];
+    panel.configure(transport,{...newContext},locator);
+    await panel.loadPlan();
+    expect(panel.data.view).toMatchObject({kind:'draft',status:'DRAFT',recordedConstraintNote:'合成备注',recordedReasons:['你此前报告需要调整']});
+    expect(calls).toContainEqual(expect.objectContaining({path:planPath,query:'?view=CURRENT_DRAFT'}));
+    expect(panel.data.mayCreate).toBe(false);
+    detail=[200,plan];await panel.loadPlan();
+    expect(panel.data.view).toMatchObject({kind:'draft',unansweredConfirmed:true});
+    expect(panel.data.view).not.toHaveProperty('recordedConstraintNote');
+    detail=[404,{code:'CASE_NOT_FOUND',message:'synthetic unavailable'}];await panel.loadPlan();
+    expect(panel.data.view.kind).not.toBe('draft');
+    expect(panel.data.view).not.toHaveProperty('unansweredConfirmed');
+    expect(calls.every(x=>x.method==='GET')).toBe(true);
+    panel.clear();
+  }finally{vi.unstubAllGlobals();}
+});
+
+it.each([
+  ['missing ETag',null,undefined],
+  ['wrong ETag','"case-v999"',undefined],
+  ['wrong locator case','match',{reference:{caseId:goal.id}}],
+  ['wrong body version','match',{body:{caseVersion:locator.version+1}}],
+  ['wrong owner','match',{body:{ownerPersonId:goal.id}}],
+  ['wrong draft version','match',{body:{version:2}}],
+  ['wrong draft hash','match',{body:{contentHash:'c'.repeat(64)}}],
+  ['wrong plan status','match',{body:{status:'PENDING_CONFIRMATION'}}],
+  ['wrong feedback hash','match',{feedback:{contentHash:'d'.repeat(64)}}],
+])('rejects %s without exposing current draft content or fallback',async(_label,tag,variant)=>{
+  const {readCurrentOwnDraft}=await import('../../apps/miniprogram/pages/action-feedback/current-plan-return');
+  const reference={state:'AVAILABLE',caseId,id:planId,version:plan.version,contentHash:plan.contentHash,...variant?.reference};
+  const headers={'Cache-Control':'no-store',...(tag?{ETag:tag==='match'?'"case-v'+locator.version+'"':tag}:{})};
+  const {transport,calls}=server({
+    ['GET '+base+'/plans/current-draft']:[200,reference,headers],
+    ['GET '+planPath]:[200,{...plan,...variant?.body,...(variant?.feedback?{feasibility:{...ready,...variant.feedback}}:{})}],
+  });
+  const {createRequestOwner}=await import('../../apps/miniprogram/transport/lifecycle');
+  const owner=createRequestOwner(), on401=vi.fn();
+  const result=await readCurrentOwnDraft(transport,context,locator,owner.signal,on401);
+  expect(result.kind).not.toBe('available');
+  expect(result).not.toHaveProperty('draft');
+  expect(on401).not.toHaveBeenCalled();
+  expect(calls.filter(c=>c.path===planPath).every(c=>c.query==='?view=CURRENT_DRAFT')).toBe(true);
+  expect(calls.every(c=>c.method==='GET')).toBe(true);
+});
+
+it.each([401,404,409,500])('does not turn strict detail HTTP %s into an unanswered projection',async status=>{
+  const {readCurrentOwnDraft}=await import('../../apps/miniprogram/pages/action-feedback/current-plan-return');
+  const {createRequestOwner}=await import('../../apps/miniprogram/transport/lifecycle');
+  const {transport,calls}=server({['GET '+planPath]:[status,{code:status===401?'UNAUTHENTICATED':status===404?'CASE_NOT_FOUND':status===409?'STALE_CASE_VERSION':'INTERNAL_ERROR',message:'synthetic failure'}]});
+  const owner=createRequestOwner(),expired=vi.fn(()=>owner.cancel());
+  const result=await readCurrentOwnDraft(transport,context,locator,owner.signal,expired);
+  expect(result.kind).not.toBe('available');expect(result).not.toHaveProperty('draft');
+  expect(expired).toHaveBeenCalledTimes(status===401?1:0);
+  expect(calls.filter(c=>c.path===planPath).map(c=>c.query)).toEqual(['?view=CURRENT_DRAFT']);
 });
