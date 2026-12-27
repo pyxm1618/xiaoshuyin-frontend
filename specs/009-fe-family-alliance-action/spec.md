@@ -57,6 +57,7 @@ A3112 日志的时间与四项观察继续沿 V1 产品需求《任务进度（�
 [CONTRACT] GET /api/v1/cases/{id}/return-summary
 [CONTRACT] GET /api/v1/cases/{id}/goals/current
 [CONTRACT] GET /api/v1/cases/{id}/interventions
+[CONTRACT] GET /api/v1/cases/{id}/plans/current-draft
 [CONTRACT] POST /api/v1/cases/{id}/interventions/{code}/select
 [CONTRACT] POST /api/v1/cases/{id}/plans/propose
 [CONTRACT] GET /api/v1/plans/{id}
@@ -94,3 +95,7 @@ T007 采用当前前端 Main `57446008089462d37746b95e794f12e628e22501` 锁定�
 ## T008 · 默认 Scene 契约兼容
 
 用户原有路径不变。家庭行动：读回同案已选目标与已获准的本人反馈；不能因服务出现新投影，把非行动数据渲染为目标或反馈。本次只保留无 view 的既有语义；不请求额外身份、不启动新的评估或后台动作。
+
+## T009 · 区分查看已存计划与主动拟定（相邻宿主夹具）
+
+家长从当前案进展查看计划、进入家庭联盟章节，最后遇 Safety 或退出。查看当前草稿只读原案。有效的 UNAVAILABLE 只表示本次不能核实，不是不存在，也不授予拟定或新建。退回计划入口，经原资格核实后由本人另行选择「主动拟定」才读取目标、目录；不触发写入。保留旧准备、目标选择及普通进展的同案接线，全场请求均须 GET；安全暂停后各面板隐藏，退出后维持原不可用态。此为已批准 FE007/T006 行为在本组既有测试中的衔接，不更动产品功能。
