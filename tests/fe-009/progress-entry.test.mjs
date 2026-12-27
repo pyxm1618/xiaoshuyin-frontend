@@ -36,6 +36,8 @@ function fixture() {
     '/api/v1/families/current': [200, { id: context.familyId, isManager: true, displayName: '合成家庭', createdAt: date }],
     '/api/v1/cases': [200, { items: [record] }],
     [detailPath]: [200, record],
+    [detailPath + '/plans/current-draft']: [200, { state: 'UNAVAILABLE' },
+      { ETag: '"case-v' + record.version + '"', 'Cache-Control': 'no-store' }],
     [summaryPath]: [200, { case: record, understanding: { state: 'UNAVAILABLE' },
       scene: { state: 'UNAVAILABLE' }, comparison: { state: 'UNKNOWN' }, actions: { state: 'UNKNOWN' },
       safety: { state: 'UNAVAILABLE' }, support: { state: 'UNAVAILABLE' } }],
@@ -50,7 +52,7 @@ function fixture() {
     const response = replies[path];
     const complete = () => response
       ? options.success({ statusCode: response[0], data: response.length > 1 ? JSON.stringify(response[1]) : '',
-        header: response.length > 1 ? { 'content-type': 'application/json' } : {} })
+        header: response.length > 1 ? { 'content-type': 'application/json', ...response[2] } : {} })
       : options.fail({ errMsg: 'request:fail isolated' });
     if (delayed.has(path)) delayed.set(path, complete);
     else queueMicrotask(complete);
@@ -120,7 +122,15 @@ it('opens the registered plan and alliance leaves on ordinary current progress a
     expect(preparation.data.view).toMatchObject({ kind: 'step', node: 'A3001', revision: 1,
       body: communication.content.body, maySubmit: true });
     expect(calls.some(call => call.path === preparationPath)).toBe(true);
+    const beforeView = calls.length;
     await plan.loadPlan();
+    expect(plan.data.view.kind).toBe('current-draft-unavailable');
+    expect(plan.data.mayCreate).toBe(false);
+    expect(calls.slice(beforeView).some(call => call.path === detailPath + '/plans/current-draft')).toBe(true);
+    expect(calls.slice(beforeView).some(call => call.path.endsWith('/goals/current') || call.path.endsWith('/interventions') || call.method !== 'GET')).toBe(false);
+    plan.returnToPlanEntry();
+    await vi.waitFor(() => expect(plan.data.mayOpenPlanning).toBe(true));
+    await plan.beginPlanning();
     expect(calls.some(call => call.path === detailPath + '/goals/current')).toBe(true);
     expect(calls.every(call => call.method === 'GET')).toBe(true);
     const firstScope = configurePlan.mock.calls[0][1];

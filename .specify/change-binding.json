@@ -2,6 +2,12 @@
   "repository": "pyxm1618/xiaoshuyin-frontend",
   "kind": "multi-slice",
   "slices": {
+    "006-fe-goal-solution-direction": {
+      "kind": "implementation",
+      "files": {
+        "tests/fe-006/first-goal.test.mjs": "33e535d3595cd79698c4fae5f0e17396ae3381d6d92191d58f48f444d19904cc"
+      }
+    },
     "007-fe-caregiver-intervention-plan": {
       "kind": "implementation",
       "files": {
@@ -12,6 +18,12 @@
         "apps/miniprogram/pages/action-feedback/planning.ts": "2854affd6f82162a50dbe9ee9524f6db76c776072a036bc6dd3e3edbafb4552c",
         "tests/action-feedback/plan.test.mjs": "c377cf3078e3608842a6e70a02f2f490889383f3c87ddbe9e2e4f4ad83444657",
         "tests/fe-007/caregiver-plan.test.mjs": "dabb7b4360a4b55c99881cec208b15bad1219ba1919b828fbb228c83d3d44f6a"
+      }
+    },
+    "009-fe-family-alliance-action": {
+      "kind": "implementation",
+      "files": {
+        "tests/fe-009/progress-entry.test.mjs": "85de0377be46d0995cd7c4b24a0a422f95f788c55e5979dd5cc2a3bc439efdbc"
       }
     },
     "013-fe-digital-use-independent-review": {

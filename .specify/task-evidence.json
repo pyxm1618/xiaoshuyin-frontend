@@ -1,9 +1,19 @@
 {
   "repository": "pyxm1618/xiaoshuyin-frontend",
   "kind": "multi-slice",
-  "base": "4a355834a2335637bca51510948da641ed29914f",
-  "binding": "1b12cf12eee6f21215df10d6771f50231583f0d46c53187470632ee1cfb46844",
+  "base": "48192ed38ec90db3107c156e535d21525bc90afc",
+  "binding": "a4d2716d0c5330a7473db1da71fb0aff87c014d16756a890e7bd1d3cddc18e0e",
   "slices": {
+    "006-fe-goal-solution-direction": {
+      "tasks": {
+        "T109": {
+          "taskDigest": "1cc60b050738ef27b0e42eaf5cd3fd49486429450cf977f98bac8f27177533fb",
+          "files": [
+            "tests/fe-006/first-goal.test.mjs"
+          ]
+        }
+      }
+    },
     "007-fe-caregiver-intervention-plan": {
       "tasks": {
         "T006": {
@@ -16,6 +26,16 @@
             "apps/miniprogram/pages/action-feedback/planning.ts",
             "tests/action-feedback/plan.test.mjs",
             "tests/fe-007/caregiver-plan.test.mjs"
+          ]
+        }
+      }
+    },
+    "009-fe-family-alliance-action": {
+      "tasks": {
+        "T009": {
+          "taskDigest": "3fe603e4b75bce74335d671b267ce40c680c3827059643c638a9d727b9b7e844",
+          "files": [
+            "tests/fe-009/progress-entry.test.mjs"
           ]
         }
       }

@@ -57,6 +57,8 @@ function server(options = {}) {
     else if (path === casePath) reply = [200, { ...overview, status: 'OPEN', version, phase }];
     else if (path.endsWith('/return-summary')) reply = [200, returnSummary({ ...overview, status: 'OPEN', version, phase })];
     else if (path.endsWith('/reviews')) reply = [200, { view: 'VOLUNTARY_PAUSE', state: 'UNAVAILABLE' }];
+    else if (path.endsWith('/plans/current-draft')) reply = [200, { state: 'UNAVAILABLE' },
+      { ETag: '"case-v' + version + '"', 'Cache-Control': 'no-store' }];
     else if (path.endsWith('/interventions')) {
       const option = { definitionId: 'f0000000-0000-4000-8000-000000000008', definitionVersion: 1,
         contentHash: 'a'.repeat(64), interventionCode: 'ISOLATED', rationale: '隔离验证用目录条目' };
@@ -123,7 +125,7 @@ function server(options = {}) {
     }
     const deliver = path.endsWith('/return-summary') && options.holdSummary ? options.holdSummary : queueMicrotask;
     deliver(() => reply
-      ? request.success({ statusCode: reply[0], data: JSON.stringify(reply[1]), header: { 'content-type': 'application/json' } })
+      ? request.success({ statusCode: reply[0], data: JSON.stringify(reply[1]), header: { 'content-type': 'application/json', ...reply[2] } })
       : request.fail({ errMsg: 'request:fail timeout' }));
     return { abort() {} };
   } } });
@@ -528,7 +530,15 @@ it.each([true, false])('returns from the confirmed first goal to the same plan w
   expect(page.data.chapter).toBe('');
   expect(calls.some(call => call.path.endsWith('/interventions'))).toBe(false);
   chapter('plan');
+  const beforeView = calls.length;
   await plan.loadPlan();
+  expect(plan.data.view.kind).toBe('current-draft-unavailable');
+  expect(plan.data.mayCreate).toBe(false);
+  expect(calls.slice(beforeView).some(call => call.path === casePath + '/plans/current-draft')).toBe(true);
+  expect(calls.slice(beforeView).some(call => call.path.endsWith('/goals/current') || call.path.endsWith('/interventions') || call.method !== 'GET')).toBe(false);
+  plan.returnToPlanEntry();
+  await vi.waitFor(() => expect(plan.data.mayOpenPlanning).toBe(true));
+  await plan.beginPlanning();
   expect(plan.data.view).toMatchObject({ kind: 'goal', status: 'confirmed', goal: { id: goalId, version: 1 },
     catalog: { kind: released ? 'available' : 'NO_RELEASED_INTERVENTION' } });
   expect(plan.data.mayCreate).toBe(released);
@@ -542,7 +552,8 @@ it.each([true, false])('returns from the confirmed first goal to the same plan w
   page.openCurrent();
   await vi.waitFor(() => expect(page.data.entry.kind).toBe('detail'));
   chapter('plan');
-  await plan.loadPlan();
+  await vi.waitFor(() => expect(plan.data.mayOpenPlanning).toBe(true));
+  await plan.beginPlanning();
   expect(plan.data.view.catalog.kind).toBe(released ? 'available' : 'NO_RELEASED_INTERVENTION');
   expect(writes()).toHaveLength(3);
 });
