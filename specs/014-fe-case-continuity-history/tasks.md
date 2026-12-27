@@ -27,3 +27,5 @@
 - [x] T115 普通家长冷登录从已结束的原案主动找回当前可获准、真实暂停史 locator 精确绑定的本人执行反馈；验证同案同版原记录、无 locator 不猜、现势权限/退出/清屏、真页面同案联验以及零新增业务写。 [REQ:U16] [VERIFY:test:tests/case-history/history.test.mjs]
 
 - [x] T116 普通成人未暂停已结束原案中找回本人唯一已确认原执行反馈，复用T115原主动只读入口；采用独立真授权 locator+exact，复核同案与来源，真普通同案冷登录、撤权/非本人、未知、旧成功隔离及无新增业务写；严格依赖真实共享selector。 [REQ:U16] [VERIFY:test:tests/case-history/history.test.mjs]
+
+- [ ] T117 普通成年家长冷登录后明确选择本人原已结束问题，沿已准唯一原确认版 locator 与现 exact FULL_HISTORY 查看本人获准 CONTINUE 完成的原回顾时点、动作及允许的原理由；核原版、同案本人、现权与null、退出/迟到/失权，实际同案冷登录、撤权、零业务写并保原反馈。 [REQ:U16] [VERIFY:test:tests/case-history/history.test.mjs]

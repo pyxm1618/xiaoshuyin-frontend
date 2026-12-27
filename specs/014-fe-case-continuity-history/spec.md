@@ -147,3 +147,14 @@ V1 产品 §17/§17.1、U16、V1-X07 明确多年历史的本人按权找回；�
 [CONTRACT] GET /api/v1/cases/{id}/tasks
 
 只有原 T115 明确成功返回 200、view=VOLUNTARY_PAUSE、state=UNAVAILABLE（不是错误、拒绝、错形或失效），才能调用新的明示只读 selector OWN_CLOSED_EXECUTION_REFERENCE。其 AVAILABLE 仅给合法原 PlanID；UNAVAILABLE 无识别字段，不能等同没有反馈。随后实际独立 existing exact GET tasks?planVersionId=该ID，校验本人、原案、版与任务/反馈身份。采用文本前再独立核 scope/CLOSED/version/新 locator 同 ID；换人/案/过期/撤权/冲突/失败/迟到不留原文。新 selector 独立服务端查本人原退出、唯一客观真实确认和现势权限，不借旧 receipt。原状态/UTC原记录/反馈正文沿已验证 T115 UI，不引入方案明细、内部ID、他人信息、写入或恢复/临床判断。与后端已狭义补齐 CLOSED exact 撤权防漏共同验收。当前401用既有宿主出口一次，旧401不能清新会话。全程只读，未批准真实设备/生产。
+
+## T117 · 已结束原案的本人已完成回顾记录
+
+依据 V1 产品 §17、§17.1、U16 与 V1-X07（原 Review 而非摘要），普通成年家长重新登录后，从「我的 → 过往问题 → 明选已结束原案」主动查看本人已完成的原回顾。只覆盖已发布原权限明确定位、本人原主动退出的唯一原确认计划、正常 CONTINUE 回顾完成的历史子集（不宣称全部历版、其他回顾动作或维护已可找回）。同一原案中多次可靠的已完成 CONTINUE 可各自只读显示；未完成 OPEN 不称已经完成。已有 T115/T116 执行反馈及所有 current review 保留。
+
+[CONTRACT] GET /api/v1/cases/{id}/reviews
+[CONTRACT] GET /api/v1/cases/{id}/tasks
+
+只在原 VOLUNTARY_PAUSE 得到合法 200 UNAVAILABLE 时，使用已发布 OWN_CLOSED_EXECUTION_REFERENCE 的明确 AVAILABLE 获取唯一原 Plan ID，现有 exact FULL_HISTORY 显式同一 Plan；不猜版、不得使用未定位的 FULL_HISTORY、不沿他人或当前新案。服务端原方案/来源授权独立有效。仅在同案、原本人、确切版、合法 OPEN 与 COMPLETED version-2 对应且当时动作 CONTINUE 时显示原完成时点（UTC）、当时记录的“继续这版计划”、当前仍获披露的原 completionBasis.rationale 原文；若合法投影 reason 为 null 则不显示原理由、不复原。标明是当时完成的回顾，不是当前状态、今天效果或临床判断。不得显示内部标识、完整快照、其他家庭、其他人的正文、可执行操作、恢复入口、自动化建议或发送提醒。
+
+无合格 locator、无法核实、合法拒绝、来源变化或歧义时不披露，不声称没有历史。当前401沿原宿主失效出口，旧请求401不清除新会话。主动开/重读需先清旧值且核当前成年本人/家庭/授权选中 CLOSED 版本，换页/切案/换人/取消/隐藏时立即清除并拒迟到。整个普通查看是只读，不改任何历史/专业内容。
