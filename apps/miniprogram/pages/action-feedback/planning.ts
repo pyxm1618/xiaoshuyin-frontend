@@ -33,6 +33,7 @@ export type DraftIntent = {
 export type DraftResult = { kind: 'created'; receipt: DraftReceipt }
   | { kind: 'unavailable' | 'uncertain' | 'PLAN_VERSION_CONFLICT' | 'PLAN_REVIEW_WINDOW_INVALID' };
 export type DraftRead = { kind: 'draft' | 'known-plan'; status: Plan['status']; version: number; reviewAt: string; feasibility: Feasibility['outcome'] | null; canConfirm: boolean; canReportFeasibility: boolean;
+  recordedConstraintNote?: string; recordedReasons?: string[]; unansweredConfirmed?: true;
   rationale: string; goalProtections: string[]; reviewConditions: string[]; adjustConditions: string[];
   pauseConditions: string[]; safetyConditions: string[]; predecessorId: string | null; historicalReceipt?: DraftReceipt;
   tasks: (Pick<Plan['tasks'][number], 'action' | 'triggerOrCadence' | 'observationMethod' | 'supportOrBarrierPlan'> & { key: number })[] }
@@ -52,7 +53,7 @@ function sameRelease(first: SelectionBody['release'], second: SelectionBody['rel
 }
 
 export async function readPlanning(
-  transport: Transport, context: PlanningContext, locator: CaseLocator, signal?: TransportSignal, adjustment?: PlanAdjustment,
+  transport: Transport, context: PlanningContext, locator: CaseLocator, signal?: TransportSignal, adjustment?: PlanAdjustment, onUnauthenticated?: () => void,
 ): Promise<Planning> {
   const adjustmentSnapshot = adjustment && signal
     ? await readPlanReview(transport, context, locator, adjustment.predecessor, signal, true) : undefined;
@@ -63,10 +64,11 @@ export async function readPlanning(
     || !sameGoal(intervention.goal, adjusted.goal.goal))) {
     return { kind: 'unavailable' };
   }
-  const current = await createCurrentScope(transport).openAuthorisedCurrent(context, locator, signal);
+  const current = await createCurrentScope(transport, onUnauthenticated).openAuthorisedCurrent(context, locator, signal);
   if (signal?.cancelled || current.kind !== 'current' || current.status === 'SAFETY_HOLD') return { kind: 'unavailable' };
   const options = { ...authorizedOptions(context, signal), pathParams: { id: locator.caseId } };
   const result = await transport.request('/api/v1/cases/{id}/goals/current', 'get', options);
+  if (!signal?.cancelled && result.kind === 'http' && result.status === 401) onUnauthenticated?.();
   if (signal?.cancelled || result.kind !== 'data' || result.data.caseId !== locator.caseId || result.data.caseVersion !== locator.version) {
     return { kind: 'unavailable' };
   }
@@ -89,6 +91,7 @@ export async function readPlanning(
   const goalView: GoalRead = { kind: 'goal', goal, status, catalog: { kind: 'unavailable' }, goalProtections: record.content.value.protectiveConditions };
   if (status !== 'confirmed' || current.status !== 'OPEN' || current.phase !== 'PLANNING') return goalView;
   const catalog = await transport.request('/api/v1/cases/{id}/interventions', 'get', options);
+  if (!signal?.cancelled && catalog.kind === 'http' && catalog.status === 401) onUnauthenticated?.();
   if (signal?.cancelled || catalog.kind !== 'data' || catalog.data.caseId !== locator.caseId || catalog.data.caseVersion !== locator.version
     || !catalog.data.goal || !sameGoal(goal, catalog.data.goal)) return goalView;
   if (catalog.data.availability === 'AVAILABLE') {
@@ -195,13 +198,15 @@ function readyToConfirm(plan: Plan): boolean {
 }
 
 export async function readExactPlan(
-  transport: Transport, context: PlanningContext, locator: CaseLocator, receipt: DraftReceipt, signal?: TransportSignal, allowSuperseded = false,
+  transport: Transport, context: PlanningContext, locator: CaseLocator, receipt: DraftReceipt, signal?: TransportSignal, allowSuperseded = false, onUnauthenticated?: () => void,
 ): Promise<ExactPlan> {
-  const current = await createCurrentScope(transport).openAuthorisedCurrent(context, locator, signal);
+  const current = await createCurrentScope(transport, onUnauthenticated).openAuthorisedCurrent(context, locator, signal);
   if (signal?.cancelled || current.kind !== 'current' || current.status === 'SAFETY_HOLD') return { kind: 'unavailable' };
   const result = await transport.request('/api/v1/plans/{id}', 'get', {
     ...authorizedOptions(context, signal), pathParams: { id: receipt.id },
   });
+  if (!signal?.cancelled && result.kind === 'http' && result.status === 401) onUnauthenticated?.();
+  if (signal?.cancelled) return { kind: 'unavailable' };
   if (result.kind === 'network' || result.kind === 'timeout' || (result.kind === 'http' && result.status >= 500)) {
     return { kind: 'retry-read' };
   }
@@ -215,11 +220,35 @@ export async function readExactPlan(
 }
 
 export async function readDraft(
-  transport: Transport, context: PlanningContext, locator: CaseLocator, receipt: DraftReceipt, signal?: TransportSignal,
+  transport: Transport, context: PlanningContext, locator: CaseLocator, receipt: DraftReceipt, signal?: TransportSignal, onUnauthenticated?: () => void,
 ): Promise<DraftRead> {
-  const exact = await readExactPlan(transport, context, locator, receipt, signal, true);
+  const exact = await readExactPlan(transport, context, locator, receipt, signal, true, onUnauthenticated);
   if (exact.kind !== 'exact') return { kind: exact.kind };
-  return projectDraft(exact.plan, exact.caseStatus === 'OPEN' && exact.phase === 'PLANNING');
+  return projectDraft(exact.plan, exact.caseStatus === 'OPEN' && exact.phase === 'PLANNING', false, !context.readOnly);
+}
+
+// New strict opt-in only: no default/historical fallback may be treated as a current draft.
+export async function readStrictCurrentDraft(
+  transport: Transport, context: PlanningContext, locator: CaseLocator, receipt: DraftReceipt,
+  signal: TransportSignal, onUnauthenticated: () => void,
+): Promise<DraftRead> {
+  if (signal.cancelled || context.readOnly) return { kind: 'unavailable' };
+  const result = await transport.request('/api/v1/plans/{id}', 'get', {
+    ...authorizedOptions(context, signal), pathParams: { id: receipt.id }, query: { view: 'CURRENT_DRAFT' },
+  });
+  if (!signal.cancelled && result.kind === 'http' && result.status === 401) onUnauthenticated();
+  if (signal.cancelled) return { kind: 'unavailable' };
+  if (result.kind !== 'data' || result.status !== 200) return { kind: 'unavailable' };
+  const plan = result.data;
+  if (plan.id !== receipt.id || plan.caseId !== locator.caseId || plan.caseVersion !== locator.version
+      || plan.version !== receipt.version || plan.contentHash !== receipt.contentHash || plan.ownerPersonId !== context.personId
+      || plan.status !== 'DRAFT' || plan.confirmation !== null
+      || (plan.feasibility && (plan.feasibility.version !== receipt.version || plan.feasibility.contentHash !== receipt.contentHash))) {
+    return { kind: 'unavailable' };
+  }
+  const current = await createCurrentScope(transport, onUnauthenticated).openAuthorisedCurrent(context, locator, signal);
+  if (signal.cancelled || current.kind !== 'current' || current.status !== 'OPEN' || current.phase !== 'PLANNING') return { kind: 'unavailable' };
+  return projectDraft(plan, true, true);
 }
 
 export async function prepareDraftRevision(
@@ -267,13 +296,28 @@ export async function readKnownPredecessor(
     : view;
 }
 
-function projectDraft(plan: Plan, planningOpen: boolean): DraftRead {
+const reasonLabels: Record<Feasibility['reasonCodes'][number], string> = {
+  CAREGIVER_ADJUSTMENT_REQUIRED: '你此前报告需要调整',
+  CAREGIVER_UNSURE: '你此前报告还不确定',
+  PROTECTIVE_CONDITION_FAILED: '当时保护条件未满足',
+  PROTECTIVE_CONDITION_UNVERIFIED: '当时保护条件尚无法核实',
+};
+
+function projectDraft(plan: Plan, planningOpen: boolean, strictCurrent = false, allowRecordedFeedback = true): DraftRead {
   const review = new Date(plan.reviewAt);
   const twoDigits = (value: number) => String(value).padStart(2, '0');
   const reviewAt = `${review.getFullYear()}-${twoDigits(review.getMonth() + 1)}-${twoDigits(review.getDate())} ${twoDigits(review.getHours())}:${twoDigits(review.getMinutes())}`;
   const canReportFeasibility = planningOpen
     && (plan.status === 'DRAFT' || (plan.status === 'PENDING_CONFIRMATION' && plan.reviewState === 'CURRENT'));
+  const recorded = plan.feasibility?.version === plan.version && plan.feasibility.contentHash === plan.contentHash
+    ? plan.feasibility : undefined;
+  const ownDraft = plan.status === 'DRAFT' && planningOpen && allowRecordedFeedback;
   return { kind: plan.status === 'DRAFT' ? 'draft' : 'known-plan', status: plan.status, version: plan.version, reviewAt,
+    ...(ownDraft && recorded ? {
+      ...(recorded.constraintNote ? { recordedConstraintNote: recorded.constraintNote } : {}),
+      recordedReasons: recorded.reasonCodes.map(reason => reasonLabels[reason]),
+    } : {}),
+    ...(ownDraft && strictCurrent && !plan.feasibility ? { unansweredConfirmed: true as const } : {}),
     feasibility: plan.feasibility?.version === plan.version && plan.feasibility.contentHash === plan.contentHash
       ? plan.feasibility.outcome : null,
     canReportFeasibility, canConfirm: canReportFeasibility && readyToConfirm(plan), rationale: plan.rationale,

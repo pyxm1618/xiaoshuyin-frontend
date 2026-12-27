@@ -1,18 +1,34 @@
 {
   "repository": "pyxm1618/xiaoshuyin-frontend",
-  "feature": "017-fe-staff-authority-operations",
-  "base": "66a575c90049dd6bd5cfb21efed4c580714c9b08",
-  "binding": "9397b008f28dd2be2db3f2a5deb0658c5b713cb3d9db1f7aabce42e93f707cfb",
-  "tasks": {
-    "T012": {
-      "taskDigest": "b86b99417dc2d59c61fcc20a9a856f75107a50ff98447bbb4fbd85c454b1480d",
-      "files": [
-        "apps/operations/assigned-data-requests.ts",
-        "apps/operations/operations.tsx",
-        "apps/operations/staff-session.ts",
-        "apps/operations/tests/assigned-data-requests.test.ts",
-        "tests/fe-017/assigned-data-requests.test.mjs"
-      ]
+  "kind": "multi-slice",
+  "base": "4a355834a2335637bca51510948da641ed29914f",
+  "binding": "1b12cf12eee6f21215df10d6771f50231583f0d46c53187470632ee1cfb46844",
+  "slices": {
+    "007-fe-caregiver-intervention-plan": {
+      "tasks": {
+        "T006": {
+          "taskDigest": "bdb2445cb67d92d9cd7cb602fda13d626c215f53c85bb37426cd4ae61515d7db",
+          "files": [
+            "apps/miniprogram/pages/action-feedback/current-plan-return.ts",
+            "apps/miniprogram/pages/action-feedback/current-scope.ts",
+            "apps/miniprogram/pages/action-feedback/plan.ts",
+            "apps/miniprogram/pages/action-feedback/plan.wxml",
+            "apps/miniprogram/pages/action-feedback/planning.ts",
+            "tests/action-feedback/plan.test.mjs",
+            "tests/fe-007/caregiver-plan.test.mjs"
+          ]
+        }
+      }
+    },
+    "013-fe-digital-use-independent-review": {
+      "tasks": {
+        "T113": {
+          "taskDigest": "f0279713db71f2c4c00f2a294127458fb5b75b8f8e50115ffe4dec70858cfb4f",
+          "files": [
+            "tests/action-feedback/plan-review.test.mjs"
+          ]
+        }
+      }
     }
   }
 }

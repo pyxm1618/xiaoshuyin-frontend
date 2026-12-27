@@ -17,11 +17,12 @@ function projectCase(record: CaseOverview): CurrentProblem {
   return { kind: 'current', caseId: record.id, version: record.version, status: record.status, phase: record.phase };
 }
 
-export function createCurrentScope(transport: Transport) {
+export function createCurrentScope(transport: Transport, onUnauthenticated?: () => void) {
   async function readAdultSession(context: AuthorisedReadContext, signal?: TransportSignal) {
     const options = { bearerToken: context.bearerToken, ...(signal ? { signal } : {}) };
     const me = await transport.request('/api/v1/me', 'get', options);
     if (signal?.cancelled) return unknown;
+    if (me.kind === 'http' && me.status === 401) onUnauthenticated?.();
     if (me.kind !== 'data') return me.kind === 'http' && me.status === 401 ? sessionUnavailable : unknown;
     if (me.data.account.status !== 'ACTIVE' || me.data.account.id !== context.accountId
       || me.data.person.id !== context.personId || me.data.person.profile?.ageBand !== 'ADULT'
@@ -32,6 +33,7 @@ export function createCurrentScope(transport: Transport) {
   async function checkCurrentFamily(context: AuthorisedReadContext, options: { bearerToken: string; signal?: TransportSignal }) {
     const family = await transport.request('/api/v1/families/current', 'get', options);
     if (options.signal?.cancelled) return unknown;
+    if (family.kind === 'http' && family.status === 401) onUnauthenticated?.();
     if (family.kind === 'http' && family.status === 404 && family.error.code === 'CURRENT_FAMILY_NOT_FOUND') {
       return { kind: 'session-unavailable', reason: 'no-family' } satisfies SessionUnavailable;
     }
@@ -49,6 +51,7 @@ export function createCurrentScope(transport: Transport) {
     if (requireManager && !family.isManager) return sessionUnavailable;
     const list = await transport.request('/api/v1/cases', 'get', options);
     if (signal?.cancelled) return unknown;
+    if (list.kind === 'http' && list.status === 401) onUnauthenticated?.();
     if (list.kind === 'http' && (list.status === 401 || list.status === 403)) return sessionUnavailable;
     if (list.kind !== 'data' || list.status !== 200) return unknown;
     const current = list.data.items.filter(record => record.primary);
@@ -71,6 +74,7 @@ export function createCurrentScope(transport: Transport) {
       ...(signal ? { signal } : {}),
     });
     if (signal?.cancelled) return unknown;
+    if (detail.kind === 'http' && detail.status === 401) onUnauthenticated?.();
     if (detail.kind === 'http' && detail.status === 401) return sessionUnavailable;
     if (detail.kind !== 'data' || detail.status !== 200 || detail.data.id !== current.caseId
       || detail.data.version !== current.version || !detail.data.primary

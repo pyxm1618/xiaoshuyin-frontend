@@ -1,12 +1,24 @@
 {
   "repository": "pyxm1618/xiaoshuyin-frontend",
-  "feature": "017-fe-staff-authority-operations",
-  "kind": "implementation",
-  "files": {
-    "apps/operations/assigned-data-requests.ts": "9528d76102bfcd94fc803ac63e54401c0ca5da2acc1028e1eb6034efacfc7e1e",
-    "apps/operations/operations.tsx": "106b0cc42d0461345514ef948e7f395084ed092d78017bbee6458c814af89e62",
-    "apps/operations/staff-session.ts": "3922cd05acd7c4927660611a3cc05e72f2d2894a50ea89066219dbc9c73b20db",
-    "apps/operations/tests/assigned-data-requests.test.ts": "717fa4702e2415d3396c052d8408cc81bf74dcf23b04f08c59a20432afc3b51a",
-    "tests/fe-017/assigned-data-requests.test.mjs": "ec6d118bbbc7ed8ad3505019e69a4ab6725efd86eac8cf081f24c9fb1c92729c"
+  "kind": "multi-slice",
+  "slices": {
+    "007-fe-caregiver-intervention-plan": {
+      "kind": "implementation",
+      "files": {
+        "apps/miniprogram/pages/action-feedback/current-plan-return.ts": "6e3ab0f6b9db2351d00cd96aeebc0129d6027fd8ed39188e95260792e873fe27",
+        "apps/miniprogram/pages/action-feedback/current-scope.ts": "b0794f537666018e366972d179548beb929ac0cc9aa43bc984a96afc96cda4b7",
+        "apps/miniprogram/pages/action-feedback/plan.ts": "1718e2b070349005c4469d8afb4f14bd65faf820bc334cdeeb41a6395d15e416",
+        "apps/miniprogram/pages/action-feedback/plan.wxml": "29c502bd9d028eb5e42ecef8692b6bf8966dd064c9b105ab45f114e6d09e28fa",
+        "apps/miniprogram/pages/action-feedback/planning.ts": "2854affd6f82162a50dbe9ee9524f6db76c776072a036bc6dd3e3edbafb4552c",
+        "tests/action-feedback/plan.test.mjs": "c377cf3078e3608842a6e70a02f2f490889383f3c87ddbe9e2e4f4ad83444657",
+        "tests/fe-007/caregiver-plan.test.mjs": "dabb7b4360a4b55c99881cec208b15bad1219ba1919b828fbb228c83d3d44f6a"
+      }
+    },
+    "013-fe-digital-use-independent-review": {
+      "kind": "implementation",
+      "files": {
+        "tests/action-feedback/plan-review.test.mjs": "0448613ba22f9c98b18da09398d22d1ef1f4d650874345124ba52187f32b2c9b"
+      }
+    }
   }
 }

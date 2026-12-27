@@ -7,7 +7,10 @@
     <view class="x-title">作为家长，我能做什么？</view>
     <view class="x-body x-tight">看看家长可以在什么时候行动，又能怎样观察变化。</view>
   </view>
-  <button hover-class="pressed" class="x-primary entry x-tight" wx:if="{{view.kind === 'ready'}}" bindtap="loadPlan">查看照护计划<view class="next" aria-hidden="true"/></button>
+  <view wx:if="{{view.kind === 'ready'}}">
+    <button hover-class="pressed" class="x-primary entry x-tight" bindtap="loadPlan">查看照护计划<view class="next" aria-hidden="true"/></button>
+    <button hover-class="pressed" class="x-secondary x-space" wx:if="{{mayOpenPlanning}}" bindtap="beginPlanning">拟定照护计划</button>
+  </view>
   <view class="x-note x-inset" wx:elif="{{view.kind === 'loading'}}">正在核对本案资料…</view>
   <block wx:elif="{{view.kind === 'goal'}}">
     <view class="x-title x-section plan-heading">{{planningSuccessor ? '为调整拟定新计划' : '照护计划所需的目标状态'}}</view>
@@ -69,6 +72,12 @@
     <view class="x-note x-inset" wx:if="{{view.canConfirm && view.feasibility === 'READY_TO_CONFIRM'}}">已记录可行性，当前可以确认此版本。</view>
     <view class="x-note x-inset" wx:elif="{{view.feasibility === 'NEEDS_ADJUSTMENT'}}">已记录可行性，这版计划需要调整。</view>
     <view class="x-note x-inset" wx:elif="{{view.feasibility === 'UNVERIFIED'}}">已记录可行性，确认条件还需核实。</view>
+    <view class="x-note x-inset" wx:if="{{view.unansweredConfirmed}}">这版草稿尚未记录可行性。</view>
+    <view class="x-inset x-space" wx:if="{{view.recordedConstraintNote}}">
+      <view class="x-strong">你此前留下的说明</view>
+      <view class="x-body x-tight">{{view.recordedConstraintNote}}</view>
+    </view>
+    <view class="x-note x-tight" wx:for="{{view.recordedReasons}}" wx:key="index">{{item}}</view>
     <block wx:if="{{mayDecide && view.canReportFeasibility && view.feasibility === 'NEEDS_ADJUSTMENT' && !historical}}">
       <button hover-class="pressed" class="x-secondary x-space" wx:if="{{!editingAdjustment}}" bindtap="beginAdjustment">{{adjustment ? '继续填写调整安排' : '填写调整安排'}}</button>
       <block wx:else>
@@ -118,11 +127,15 @@
     <view class="x-note x-inset" wx:elif="{{view.kind === 'absent'}}">本案还没有可查看的当前目标。</view>
     <view class="x-note x-inset" wx:elif="{{view.kind === 'PLAN_VERSION_CONFLICT'}}">本案已有计划版本，服务端没有创建这份草稿。</view>
     <view class="x-note x-inset" wx:elif="{{view.kind === 'PLAN_REVIEW_WINDOW_INVALID'}}">回顾时间不在该建议允许的范围内。</view>
+    <view class="x-note x-inset" wx:elif="{{view.kind === 'draft-session-expired'}}">当前会话已失效，请重新登录。</view>
     <view class="x-note x-inset" wx:elif="{{view.kind === 'draft-unavailable'}}">暂时无法查看这版计划。</view>
+    <view class="x-note x-inset" wx:elif="{{view.kind === 'current-draft-unavailable'}}">暂时无法核实已保存的照护计划。</view>
+    <view class="x-note x-inset" wx:elif="{{view.kind === 'current-draft-unknown'}}">暂时无法核对照护草稿，请重新查看。</view>
     <view class="x-note x-inset" wx:elif="{{view.kind === 'current-plan-unknown'}}">暂时无法核实当前生效计划。请重新查看。</view>
     <view class="x-note x-inset" wx:elif="{{view.kind === 'current-plan-unavailable'}}">当前没有可查看的生效计划。</view>
     <view class="x-note x-inset" wx:else>暂时无法获取本案目标或照护计划。</view>
     <button hover-class="pressed" class="x-secondary x-space" wx:if="{{view.kind !== 'PLAN_VERSION_CONFLICT'}}" bindtap="loadPlan">重新查看</button>
+    <button class="x-link x-space" wx:if="{{view.kind === 'current-draft-unavailable' || view.kind === 'current-draft-unknown'}}" bindtap="returnToPlanEntry">返回计划入口</button>
   </block>
   <button hover-class="pressed" class="x-link x-tight" wx:if="{{planningSuccessor && view.kind !== 'loading' && view.kind !== 'retry' && view.kind !== 'uncertain'}}"
     bindtap="returnToPausedPlan">返回暂停的原计划</button>
