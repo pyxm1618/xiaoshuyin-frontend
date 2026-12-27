@@ -1291,6 +1291,15 @@
     ],
     "tests/fe-017/professional-candidates.test.mjs": [
       "017-fe-staff-authority-operations"
+    ],
+    "apps/operations/staff-capability-command.tsx": [
+      "017-fe-staff-authority-operations"
+    ],
+    "apps/operations/staff-capability-target-picker.tsx": [
+      "017-fe-staff-authority-operations"
+    ],
+    "tests/fe-017/staff-capability-command.test.mjs": [
+      "017-fe-staff-authority-operations"
     ]
   }
 }

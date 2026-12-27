@@ -2,17 +2,23 @@
   "feature": "002-fe-first-entry-identity-family",
   "role": "Plan AI 2",
   "decision": "PASS",
-  "evidence": "2026-12-11T02:39:03.313Z。独立 Plan AI 2（Codex /root/sync_plan_review）核 Plan AI 1（/root/remaining_front）精确本地冻结 b0caf06c300a21b3331df51ded6b0de7c2d7e3e8，tree 297e3ae546076c63beba6d00aa3fddf3a498b17f，共同技术父 362a42de4eda2fc16d920c867b27ad75c0332f04。后端正式 #414 生成 JSON 和类型与技术父、稳定产品来源 2d8214af37a7d768242e38b64eacf4657863e73e 字节一致。对 51 条新增路径逐项追到源树，与其它七包登记增量没有交集。12 条原根应用文件在稳定源码中实跑 144 项，全通过。新增任务须由实际实施候选逐一完成。 2026-12-11，独立 Plan AI 2（Codex /root/plan_audit）对准入候选 565714e 与实施输入 e198fce 的已有开发路径补录作定向续审。核对具体实现、两份工件准确摘要及其他冻结工件，既有合同操作、任务及验收义务保持。",
+  "evidence": "2026-12-11T02:39:03.313Z。独立 Plan AI 2（Codex /root/sync_plan_review）核 Plan AI 1（/root/remaining_front）精确本地冻结 b0caf06c300a21b3331df51ded6b0de7c2d7e3e8，tree 297e3ae546076c63beba6d00aa3fddf3a498b17f，共同技术父 362a42de4eda2fc16d920c867b27ad75c0332f04。后端正式 #414 生成 JSON 和类型与技术父、稳定产品来源 2d8214af37a7d768242e38b64eacf4657863e73e 字节一致。对 51 条新增路径逐项追到源树，与其它七包登记增量没有交集。12 条原根应用文件在稳定源码中实跑 144 项，全通过。新增任务须由实际实施候选逐一完成。 2026-12-11，独立 Plan AI 2（Codex /root/plan_audit）对准入候选 565714e 与实施输入 e198fce 的已有开发路径补录作定向续审。核对具体实现、两份工件准确摘要及其他冻结工件，既有合同操作、任务及验收义务保持。 Independent FE002 T107 actual-parent A1 renewal, 2026-12-27: unsigned joint planning exact 707b2a36f676233d8569f0445b0780a1fcca4b81 tree32cc66f3977066340447a18f47edb3298903761e sole actual accepted b393912447e56b7cf1af58a4c8cc0dc34b332d0b, official #192 merge and subsequent 52093771406 6/6 SUCCESS read directly. Restored from zip SHA233242f6eab08e8f9f5682421588810c95ef2e18f597dbebab08c84d6bc11bdd, verified 25 members. Diff is fifteen planning documents and one ownership register (three exact separate FE017 additions); no product, bindings, evidence completion, Authority, lockfiles, CI, or other scope. All four new task markers still unchecked. Every FE002 planning byte identical to prior actually independently reviewed 2b30a462, originally independently signed by me at 586a966a tree859ad467 (historical only). Both FE002 owned implementation paths and ownership arrays unchanged from original 4a355 and current b393. Native task-group analysis shows only insertion T107 in exact preexisting group, task cap two files as specified; current normalized tasks 4857a760b9f9f8e405ad02e23fe93aeef32e74f477a84ea73548bf10a3e3ada5. Current formal FE parent and BE pin checked; local native Node26.13 base-aware governance 18/contract 2 and admission validate against actual FE002 audit record. The FE016 and FE017 reviewers must independently sign their own exact five artifacts; I sign FE002 alone. Combine this file unchanged only with separate signatures of respective owners, verify final joint candidate against actual parent b393. Prior private independent product A2 b7dfe210 confirmed through source evidence 3/3 true PG cases and 46 targeted tests; not repeated, not called formal integration. Original same-render, same-context and same-host guards, no auto-login, new privilege, new clinical decision or widened shared ownership, no other feature changed. The new exclusive product admission still needs exact-parent, actual-scope independently revalidated candidate, official CI and merge window. Historical prior records retained in Git; not repurposing old signature as current.",
   "artifacts": {
-    "spec.md": "322c334505c88befdd1158a358af3e21453a461e3174ce844359e07deeeb251c",
-    "plan.md": "c2976bfb5b2532256afde1847682815dadc8d35d36eb762fc1e021f4fa58b58c",
-    "checklist.md": "ae8641fc86dda52ffd0c3595476b7acd2547beb89da11dc55574904b3c8fc6f2",
-    "tasks.md": "4dc1e76e845aa5b2f51c1892dc70594aa2d6d4bcca9f5e65f1331fb812b53d9c",
-    "analyze.md": "bbe8bb0201d51877d8710ddb1311f8b407d60fcc4491a0f70d01d9fd8d55ab35"
+    "spec.md": "8616e1757fdd8ce0c8e195023d70dd98dd77f51ac08e8026dcbb0e2093eb184a",
+    "plan.md": "9a35e3d4f2b4d7181bac971631b41470d74dc9942d76cbb34e17db78feba38a7",
+    "checklist.md": "964ac7a04f4133599888966d7e91db5044c72b4c7c028fd781c36497d99de268",
+    "tasks.md": "4857a760b9f9f8e405ad02e23fe93aeef32e74f477a84ea73548bf10a3e3ada5",
+    "analyze.md": "1daa65aee728cd714f30ebef4bc25ec3b5cdbc53c97736a37e02b7dfa683a1f8"
   },
   "semanticAssessment": {
     "businessSemantics": "CHANGED",
-    "rationale": "普通无家入口由受信同源会话、当前本人、服务端 CURRENT_FAMILY_NOT_FOUND 和本人明确动作决定。有资料按成人及非 minor 检查。首次资料缺省时使用成年自报，服务端逐次核准。创建后仅同次 verified account/person/current-family 回读接入首页及我的。低龄首次 Mode A 用无既有孩子的正式请求、告知与本人接受，再以精确未绑定 v1 同意明确建档。已有孩子重新同意归 FE-015。普通主页的同版任务、回访、评估和约定回程按各自已发布读取及适用授权。",
-    "evidence": "实核 #414 当前生成合同、families.ts 的 ADULT/SELF_STATEMENT 写入和 compliance.ts 的 Mode A 申请与授权来源。2d8214a 原生 fixture 复跑含建家 16 项、建档 17 项和宿主生命周期 11 项。T005 七个额外 GET 对应实际已有准确版回程，不新增子件命令或宿主授权。14 条新路径包括 10 个生产、3 个根测试和唯一共用 fixtures。"
-  }
+    "rationale": "普通无家入口由受信同源会话、当前本人、服务端 CURRENT_FAMILY_NOT_FOUND 和本人明确动作决定。有资料按成人及非 minor 检查。首次资料缺省时使用成年自报，服务端逐次核准。创建后仅同次 verified account/person/current-family 回读接入首页及我的。低龄首次 Mode A 用无既有孩子的正式请求、告知与本人接受，再以精确未绑定 v1 同意明确建档。已有孩子重新同意归 FE-015。普通主页的同版任务、回访、评估和约定回程按各自已发布读取及适用授权。 T107 under unchanged U19 and V1-C20 allows current server-proven expiry to restore only originally approved explicit ordinary re-login. No new professional determination, data entitlement, automatic re-login or mutation.",
+    "evidence": "实核 #414 当前生成合同、families.ts 的 ADULT/SELF_STATEMENT 写入和 compliance.ts 的 Mode A 申请与授权来源。2d8214a 原生 fixture 复跑含建家 16 项、建档 17 项和宿主生命周期 11 项。T005 七个额外 GET 对应实际已有准确版回程，不新增子件命令或宿主授权。14 条新路径包括 10 个生产、3 个根测试和唯一共用 fixtures。 Actual FE002 host and lifecycle blobs unchanged from previous actual T107 review, five planning files byte equal; fresh joint planning scope excludes implementation. Independent private true host/product case coverage observed (same current owner, withdrawn source and different owner). All existing approved role/scene/contract restrictions retained; actual product and professional/device acceptance remain separate."
+  },
+  "checkedAt": "2026-12-27T10:31:42.025Z",
+  "reviewer": "fe002_u19_host_audit1_fresh",
+  "planningHead": "707b2a36f676233d8569f0445b0780a1fcca4b81",
+  "planningTree": "32cc66f3977066340447a18f47edb3298903761e",
+  "frontendBase": "b393912447e56b7cf1af58a4c8cc0dc34b332d0b",
+  "contractSource": "6aee1a938cde794a29f2da99aae928113524e94b"
 }

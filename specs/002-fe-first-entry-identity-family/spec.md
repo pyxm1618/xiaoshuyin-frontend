@@ -28,6 +28,7 @@
 [AUTH:V1-PRODUCT] U02
 [AUTH:V1-PRODUCT] U03
 [AUTH:V1-PRODUCT] V1-C39
+[AUTH:V1-PRODUCT] U19
 [AUTH:V1-TECHNICAL] Phase 1：Common Core 地基
 
 V1 技术 §28.11 U01、冻结前端信息架构 Pre-Case Entry 及旧 FE-002 `8c6fbc8afbecca7c3802a584ebd8a581bbdf39c3` 的普通登录、回访与失效范围。
@@ -81,3 +82,11 @@ V1 技术 §28.11 U01、冻结前端信息架构 Pre-Case Entry 及旧 FE-002 `8
 ## Acceptance Evidence
 
 技术验证绑定本轮候选和五项操作。原 T007 真机获准范围限原测试者、既有小程序和原隔离部署，后续目标宿主、HTTPS 及微信实际会话按当前范围交接。 [原有限真机记录](https://github.com/pyxm1618/xiaoshuyin-frontend/pull/30#issuecomment-7268599331)
+
+## T107 · U19 转介当前会话失效的 FE002 原宿主接线
+
+仅承接本轮 Owner 已授权的正常 U19 家长支持/转介恢复旅程与已发布合同。父层原真实缺口：正常家长在同一主案合法查看转介，服务端真实注销且本地尚未达到到期时间，组件当前请求实际401后已隐藏旧转介，但普通宿主没有回到原获准重新登录手势。FE016/T103负责原转介实际请求、会话401识别/组件清理与停止意图；FE002/T107只负责已存在的宿主回调接线，不修改 FE016 业务和接口、权限或专业决定。
+
+保留原 family-referrals.configure(transport, context, locator) 三参，现有被授权组件可通过显式独立 bindSessionExpiry 通知原宿主。有效报告必须对应仍在当前视图/Case 代、仍是同一 context 与 runtime handoff 的原组件活动请求；旧 Case、离开当前面板、切换账号/家庭、迟到的旧请求回调不清新会话。宿主复用现有 expireClosureSession 的真实当前 context/entry/host持有项一致性校验与原退出内存行为。仅原已批准普通 session 且有旧 reentryApproval 才恢复原明确登录入口；restricted 或无此批准不可自行创造登录许可；不直接登录，不新增真实请求、权限、缓存或微信接入。403、404、503、网络、取消、UNKNOWN、无资源和 Safety 等非401不得被宿主误当已过期。本地原到期定时器/主动退出完全保持。
+
+重新登录是家长以后明确点击既有登录按钮，经原已获准机制重新定位实际当前本人家庭/主案、手动查看原实际合法转介；不自动恢复旧 Case/referral/联系人/决定/令牌或写操作，不扩普通/受限访问或真实支持资格。不承诺所有转介状态可见或真实联系已发生；以当前授权为准。实际完整用户路径须 FE016 原T103 与本T107 在真实组合后实证；仅宿主配套测试通过不宣称整条U19完成。

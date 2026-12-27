@@ -2,20 +2,26 @@
   "feature": "016-fe-family-safety-referral",
   "role": "Plan AI 2",
   "decision": "PASS",
-  "checkedAt": "2026-12-11T02:03:56.575Z",
-  "frontendBase": "01989610893a953884bb112c9c6f8300b4a92119",
-  "backendMain": "af60173aefcf3540dc4f3cf3181c141ac80b74c9",
-  "evidence": "2026-12-11，独立 Plan AI 2（Codex /root/sync_plan_review）审查 Plan AI 1 /root/remaining_front 的最终冻结 bc0bd961a007bf8896c2678320906e7a143bdb8b，tree be9fae47e6cf2d5d874af8a1ddbf3e2623c127a0；直接父 a34f21ec3855cb6f602be125e065e002cdfdbcd2，实际共同技术父 01989610893a953884bb112c9c6f8300b4a92119。核 GitHub 正式 #414 后端 af60173aefcf3540dc4f3cf3181c141ac80b74c9，JSON blob 799f8bf9a63a3556fc2cc3bcf08d76845afb344b、类型 blob f35813e7a50fc61d78254dec87754a625f2f36c1。独立按共同技术父运行三份 Spec Kit prerequisites 和认证远端治理，10 Slice 通过。逐项复算五件仓库摘要、6 条独占路径、8 项已发布依赖及 T101、T102 的未实施状态。原冻结 a34f21e 把拒绝误与现行资源资格绑定，复核 Plan AI 1 的重冻 bc0bd961a007bf8896c2678320906e7a143bdb8b，只改本包 Spec、Plan、Tasks。按 #393 FR-003/AS-05 与正式 service 确认只有 ACCEPT 重验现行资源，能辨明的同案获准历史条目可明确拒绝。已查看稳定修复 ebaa2e348ae1cd226068494c5bbf0cc89bfe1e45 的两个组件逻辑和原根测试修改；稳定线已有普通原生入口接受、失效资源拒绝及变版停止复演。技术实现候选另行绑定其实际测试与独立 Audit 2。 本记录为规划独立通过，Owner 正式开发和目标环境权限各以真实交接为准。",
+  "reviewer": "fe016_u19_t103_private_plan_fresh_audit1",
+  "checkedAt": "2026-12-27T10:32:59.529Z",
+  "frontendBase": "b393912447e56b7cf1af58a4c8cc0dc34b332d0b",
+  "planningHead": "707b2a36f676233d8569f0445b0780a1fcca4b81",
+  "planningTree": "32cc66f3977066340447a18f47edb3298903761e",
+  "backendMain": "f3a01fd45771c0a72da63b43fdcf9cae303670be",
+  "reviewedBackend": "17b42d7f3154ea27ecfe342e12855ba77f40b389",
+  "contractSource": "6aee1a938cde794a29f2da99aae928113524e94b",
+  "authoritySource": "d6081325376e1abfb9f5348ca63e5c30a58dbe21",
+  "evidence": "Independent renewed FE016 planning admission only, not approval of adjacent FE002/FE017, product or merge. Materialized exact archive SHA256 233242f6eab08e8f9f5682421588810c95ef2e18f597dbebab08c84d6bc11bdd from same authorized original readback, checked 24 manifest entries and actual Git bundle, exact base/head/tree. The five actual FE016 planning files are byte-identical to independently accepted R2 plan 217097ed (private A1 a65931cb, verified independently previously). Read official FE base b3939124 (PR192), actual push 52093771406 six required jobs passed; FE Main7ecd8c7 unchanged, current BE integration17b42d7f, BE Mainf3a01fd4. Official backend dual generated blobs remain 78b5f5be5ef312dec93df3204b69a33edc53fe9c/d87a93adb4c29132c57689ae9cf4a6ce17dee788 against existing pin6aee; Authority/spec/referral source unchanged. Root diff4a355834→b3939124 excludes all family-referral source/tests, parent family-entry, FE016 planning and underlying authority/contract; other product paths concern original goal and caregiver plan. Shared P is strictly 16 planning/ownership paths: five FE016, five FE002, five FE017, and only three additional FE017 operation owner declarations; no product change. The FE016 original three single-owner paths remain exact, original existing six-path/eight-operation group has only T103 appended and strict task-specific prose restricts product binding to three files/four ops. T103 remains unchecked. Original old real PG early-session-invalidating evidence and subsequent private product A2 are predecessor evidence, not retested here; exact later product audit and official CI remain separate. Actual Node26.13 base-aware governance18, contract integrity2 and SpecKit prerequisites PASS. All five hashes freshly computed with repository planDigest, including normalized tasks. Only FE016 audit1.json signed.",
   "artifacts": {
-    "spec.md": "9de69a6fa50903cc08dd5332ef1d303b59e2920908afd86467e64bdaca6e5a95",
-    "plan.md": "6fbdfc604b970da36bbc10b6bcfca09b23120aa307ee90de9f63a4a9bf1cbc70",
-    "checklist.md": "58a5e717c362c96bc443cd3f0c1fbbefcee45d7c95ea90252ebadd6791b902e7",
-    "tasks.md": "8740ec687a43b1450588866cf9e233a0d55c4d5c1418db6b34ce4ee827f147a1",
-    "analyze.md": "3efe07d6b33adb21a1981cea51a7d326badf3925c2ee2ce560d2ee458195be0a"
+    "spec.md": "51b4080529d6a181aa679f00ca6034a84d20daa093ab188e059a451687544e91",
+    "plan.md": "52101d5d40a5431ca59366c4af674591acefa6e3bd3ac6c1454c9dbac77d79cc",
+    "checklist.md": "198e1739c01b71941d55d8d9692542774f2ee86d89dd39f8e801f576a35ba346",
+    "tasks.md": "d06bb68f1bd2918399dfa8051e17b10708e5982430975e6697dfe3645c29a84a",
+    "analyze.md": "4f2ebe031f77b8fa886ab1a19097b18192862373c49b162026eeabe5567650a4"
   },
   "semanticAssessment": {
     "businessSemantics": "CHANGED",
-    "rationale": "U19/V1-C25 和现行技术及体验约束支持同案家庭读层和家长本人明确选择。接受须为可识别的 PROPOSED 和当前资源。已失效但仍可识别的获准同案记录可以拒绝，隐藏旧联系信息。授权人、目标、最新版、明确手势和真实读回均独立核对。联系、连接、失联、转介提议与 Safety 解除留各自源与权限。",
-    "evidence": "#393 正式 services/referrals.ts:414–447 表明 DECLINE 可在资源失效时记录本人决定。T102 要核失效接受零写、可辨拒绝一次和重读，模糊或失权零写。#414 只改变另一个显式评估分支；本业务使用默认 return-summary。运营三项写和实际资源不在本组。https://github.com/pyxm1618/xiaoshuyin/blob/af60173aefcf3540dc4f3cf3181c141ac80b74c9/apps/server/api/src/services/referrals.ts#L414-L447 。"
+    "rationale": "U19/V1-C25 authorized same-case referral read and explicit choices. Retain T101/T102 resource conditions, current identity/Role/Case, Safety/readonly and privacy. T103 restores existing authorized ordinary user-operated sign-in affordance after verified current 401; it is not automatic login, replay, new access or any professional judgment.",
+    "evidence": "Existing U19/FE016 task semantics and four exact operations unchanged. Real default summary/list and pre/post-read/decision POST only verified current 401 stops, clears projection and intent. Cancelled/replaced request, expired owner/handoff, account/Case/view changes must not terminate a new session; 403/404/503/UNKNOWN and old readonly/Safety semantics retain original behavior. FE002 alone owns host binding, existing expireClosureSession context and entry guard and approved reentry, no extension to restricted or unapproved sessions. Independent original FE016 R2 review already established need from early server logout204 before local expiry; old PG proof is not live WeChat or clinical confirmation. No expanded scope, host ownership, resource source/contact authority or backend write."
   }
 }

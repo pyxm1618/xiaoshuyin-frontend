@@ -10,3 +10,8 @@
 ### 2026-12-11 集中交付路径补录
 
 保留既有工程探针，仅允许原交付候选的家长入口事件和按钮接线；不改探针行为。
+
+### 2026-12-27 U19 原 FE002 家庭宿主最薄接缝（独立 A1 前）
+真实 integration/dot-v1 当前 4a355834a2335637bca51510948da641ed29914f/tree81e41e9090b9565644e0ff9f3c37f18ed18ecc96，正式旧pin6aee1a938cde794a29f2da99aae928113524e94b。原用户批准由root和掌门传达本窄普通家庭U19恢复功能，FE016 T103实际原五件及旧真断点从 libfile_3324e55b22348191beb928a03c1075fe SHA2793292cf50d2fd1d5bd27f3169d8894f66dd2de3138e79105db76896caf60fd 实际另取，六清单SHA同，原真实Git 6f3b1aabe137488d90d322958c67ad98690d2304/tree4b4b4875ca8d3f4eb53cfc5d4a063d10c70c2383/sole4a355。其测试旧现象 ordinary PG18.6/vector0.8.7 app nonsuper/NOBYPASSRLS/TCP；真实同一普通家长的获准转介原记录可见，服务端logout后本地时间尚未到期，当前刷新2次真实401、原条已隐藏，但是宿主仍无原重登录手势，普通登录次数1、转介写0。此1/1是真缺口，不重复旧联调。不扩真实支持/临床授权。
+
+原代码权源 V1产品 U19与V1-C20、Phase 1 Common Core、原U19发布合同 GET return-summary/GET referrals及已有明确决定的原路径由 FE016 保持。前端 :98既有FamilyReviewComponent interface, :783原只三参configure；:620+真实render每代 ++viewSequence，:1269页面隐藏也++，:532–541既有 expireClosureSession 只有精确current context/runtime entry与真实host持有项一致才撤旧并恢复已批准普通登录，原restricted/无准入不产生许可。原普通家庭 host 及 lifecycle 测试实际注册为 FE002（分别兼其他旧owner及视觉），FE016明确禁止跨写 host、共享/生成。故无需新owner、无新临床或外部权利，FE002只这两路径、T107新任务绑原admission group；不重构/加入其他回调。原 U03 c2d7c4私有独立成品已保全，在 /family-entry/index.ts 仅 mine child-profile 回调 hunk，与此详情转介hunk互不重合；共同 owner lifecycle 只是各自独立追加块，不删、不改 U03 审过的内容。正式实际新父若两计划都需，则以真实前一已接受父等价核签、保护原唯一写窗口，不把未来父/私有源当正式。此阶段只有5规划，不自己签 audit1，不写产品。
