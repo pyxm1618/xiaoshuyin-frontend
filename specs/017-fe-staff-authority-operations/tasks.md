@@ -26,3 +26,5 @@ T001/T002 按实际技术证据核验。T003 以有实际应用变更的同一�
 - [x] T013 工作人员从本人现势GLOBAL SERVICE_CONTROL服务状态区域明确打开实际已确认的可管理授权目标，真实选择、核对与确认原授予/撤销；同会话目标/权限前后复核、原键未知恢复、离场/换人/失权拒，合法空与缺源分离；确认不是查询、未送达可能首次写；正常宿主保持原服务说明且无真实部署授权。 [REQ:V1-C34] [VERIFY:test:tests/fe-017/staff-capability-command.test.mjs]
 
 - [x] T014 专业候选真实行同号同秒可辨：按既冻结授权元信息展开各自完整versionId及原GET的精确UTC ISO毫秒时间，准确当前页及撤权清理，保持原读取/分页与零业务写。 [REQ:V1-C34] [VERIFY:test:tests/fe-017/professional-candidates.test.mjs]
+
+- [ ] T015 本人同一当前受信Staff/原CASE及GLOBAL父分派打开真实已发生转介后续结果，当前权威可辨衔接或完整有序失败组明确确认，原两个命令精确版本与实际回执、未知原键且当前源仍允许方人工再送、源移出/失权无自动写、真实空与缺源区分、原列表刷新和换号迟回清除，无现实联系。 [REQ:V1-C34] [VERIFY:test:tests/fe-017/referral-outcome.test.mjs]

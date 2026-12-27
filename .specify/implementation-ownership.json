@@ -1300,6 +1300,18 @@
     ],
     "tests/fe-017/staff-capability-command.test.mjs": [
       "017-fe-staff-authority-operations"
+    ],
+    "apps/operations/referral-outcome.ts": [
+      "017-fe-staff-authority-operations"
+    ],
+    "apps/operations/referral-outcome-panel.tsx": [
+      "017-fe-staff-authority-operations"
+    ],
+    "apps/operations/tests/referral-outcome.test.ts": [
+      "017-fe-staff-authority-operations"
+    ],
+    "tests/fe-017/referral-outcome.test.mjs": [
+      "017-fe-staff-authority-operations"
     ]
   }
 }
