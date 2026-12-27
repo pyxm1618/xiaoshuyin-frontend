@@ -351,6 +351,89 @@ function exactPrivateNoStore(headers: Record<string,unknown> | undefined): boole
   return (a === 'private' && b === 'no-store') || (a === 'no-store' && b === 'private');
 }
 
+export const memberPatchPath = '/api/v1/families/{id}/members/{personId}';
+export const ownObservedMemberNamesPath = '/api/v1/families/{id}/own-observed-member-names';
+const strongProfileValueTag = /^"ppv-[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}"(?![\s\S])/;
+type MemberRequestContext = {url: string; header: Record<string,string>; data?: string};
+
+function exactKeys(value: unknown, keys: readonly string[]): value is Record<string,unknown> {
+  return isObject(value) && Reflect.ownKeys(value).length === keys.length && keys.every(key => hasOwn(value,key));
+}
+function actualHeaderValues(headers: unknown, name: string): unknown[] {
+  if (headers === undefined || headers === null) return [];
+  return Object.getOwnPropertyNames(headers).filter(key => key.toLowerCase() === name)
+    .map(key => Reflect.get(Object(headers), key));
+}
+export function hasMemberIfMatch(headers: unknown): boolean {
+  return headers != null && Object.getOwnPropertyNames(headers).some(key => key.toLowerCase() === 'if-match');
+}
+function validColdMemberHeaders(headers: unknown): boolean {
+  if (!isObject(headers)) return false;
+  const tags = actualHeaderValues(headers,'if-match'), keys = actualHeaderValues(headers,'idempotency-key');
+  return tags.length === 1 && typeof tags[0] === 'string' && strongProfileValueTag.test(tags[0])
+    && keys.length === 1 && typeof keys[0] === 'string' && keys[0].length >= 8 && keys[0].length <= 128;
+}
+function ownObservedResource(url: string, patch: boolean): {id:string; personId?:string; after?:string} | false {
+  const origin = /^https?:\/\/[^/?#\s]+/i.exec(url)?.[0];
+  const relative = origin ? url.slice(origin.length) : url;
+  const match = (patch
+    ? /^\/api\/v1\/families\/([^/?#]+)\/members\/([^/?#]+)$/
+    : /^\/api\/v1\/families\/([^/?#]+)\/own-observed-member-names(?:\?after=([^/?#&]+))?$/
+  ).exec(relative);
+  if (!match || !UUID.test(match[1] ?? '') || (match[2] !== undefined && !UUID.test(match[2]))) return false;
+  return {id: match[1]!, ...(match[2] === undefined ? {} : patch ? {personId:match[2]} : {after:match[2]})};
+}
+function validMemberSingleton(body: unknown): boolean {
+  if (!exactKeys(body,['values']) || !Array.isArray(body.values) || body.values.length !== 1
+    || Reflect.ownKeys(body.values).length !== 2) return false;
+  const value: unknown = body.values[0];
+  return exactKeys(value,['attribute','value','source']) && value.attribute === 'DISPLAY_NAME'
+    && value.source === 'GUARDIAN_OBSERVATION' && typeof value.value === 'string'
+    && value.value.length >= 1 && value.value.length <= 120;
+}
+function validSerializedMemberRequest(init: MemberRequestContext, cold: boolean, patch: boolean): boolean {
+  if (patch && !cold) return !hasMemberIfMatch(init.header);
+  if (!ownObservedResource(init.url,patch)) return false;
+  if (!patch) {
+    const lengths = actualHeaderValues(init.header,'content-length');
+    return init.data === undefined && actualHeaderValues(init.header,'transfer-encoding').length === 0
+      && (lengths.length === 0 || (lengths.length === 1 && lengths[0] === '0'));
+  }
+  if (!validColdMemberHeaders(init.header) || typeof init.data !== 'string') return false;
+  try { return validMemberSingleton(JSON.parse(init.data)); } catch { return false; }
+}
+
+// Validate raw inputs as well as the actual serialized request. This prevents
+// buildUrl/JSON serialization from silently discarding illegal selector fields.
+export function validOwnObservedMemberRequest(path: string, method: string, params: unknown, query: unknown,
+  body: unknown, rawHeaders: unknown, init: MemberRequestContext, cold: boolean): boolean {
+  const read = path === ownObservedMemberNamesPath && method === 'get';
+  const patch = path === memberPatchPath && method === 'patch';
+  if (!read && !patch) return !cold;
+  if (!validSerializedMemberRequest(init,cold,patch)) return false;
+  if (patch && !cold) return !hasMemberIfMatch(rawHeaders);
+  const resource = ownObservedResource(init.url,patch);
+  if (!resource || !exactKeys(params,patch ? ['id','personId'] : ['id']) || params.id !== resource.id) return false;
+  if (patch) return params.personId === resource.personId && query === undefined && validColdMemberHeaders(rawHeaders)
+    && validMemberSingleton(body);
+  if (body !== undefined) return false;
+  if (query === undefined || exactKeys(query,[])) return resource.after === undefined;
+  return exactKeys(query,['after']) && typeof query.after === 'string' && UUID.test(query.after)
+    && query.after === resource.after;
+}
+
+// Raw schema traversal deliberately has no call-mode context. Actual dispatch
+// uses this context-required wrapper instead for the two U03 operations.
+export function decodeOwnObservedMemberResponse(path: string, method: string, status: number, body: unknown,
+  headers: Record<string,unknown> | undefined, request: MemberRequestContext, cold: boolean): ParsedResponse {
+  const patch = path === memberPatchPath && method === 'patch';
+  const read = path === ownObservedMemberNamesPath && method === 'get';
+  if ((!patch && !read) || (read && cold) || !validSerializedMemberRequest(request,cold,patch)) return {kind:'invalid'};
+  if ((patch && (cold ? status === 200 : status === 204 || status === 503))
+    || ((read || (cold && (status === 204 || status === 503))) && !exactPrivateNoStore(headers))) return {kind:'invalid'};
+  return decodeResponse(path,method,status,body,headers,request.url,request.data);
+}
+
 export const currentDraftLocatorPath = '/api/v1/cases/{id}/plans/current-draft';
 const currentDraftDetailPath = '/api/v1/plans/{id}';
 const currentDraftView = 'CURRENT_DRAFT';
@@ -404,6 +487,161 @@ export function validCurrentDraftRequest(path: string, query: Record<string, unk
     && (lengths.length === 0 || (lengths.length === 1 && lengths[0]?.[1] === '0'));
 }
 
+export const currentPendingLocatorPath = '/api/v1/cases/{id}/plans/current-pending-confirmation';
+const currentPendingView = 'CURRENT_PENDING_CONFIRMATION';
+
+// Recognize the actual decoded pending opt-in even in invalid mixed or repeated
+// queries. Unknown and existing DRAFT selectors continue to the original guard.
+function requestsCurrentPending(url?: string): boolean {
+  const separator = url?.indexOf('?') ?? -1;
+  if (!url || separator < 0) return false;
+  return url.slice(separator + 1).split('&').some(pair => {
+    const equal = pair.indexOf('=');
+    if (equal < 1) return false;
+    try {
+      return decodeURIComponent(pair.slice(0, equal)) === 'view'
+        && decodeURIComponent(pair.slice(equal + 1)) === currentPendingView;
+    } catch { return false; }
+  });
+}
+
+type CurrentPendingResource = { id: string; locator: boolean };
+function currentPendingResource(path: string, url?: string): CurrentPendingResource | false | undefined {
+  const locator = path === currentPendingLocatorPath;
+  if (!locator && (path !== currentDraftDetailPath || !requestsCurrentPending(url))) return undefined;
+  if (typeof url !== 'string') return false;
+  const origin = /^https?:\/\/[^/?#\s\\]+/i.exec(url)?.[0];
+  const relative = origin ? url.slice(origin.length) : url;
+  const sep = relative.indexOf('?');
+  const resource = sep < 0 ? relative : relative.slice(0, sep);
+  if (locator) {
+    if (sep >= 0) return false;
+  } else {
+    const raw = relative.slice(sep + 1);
+    if (sep < 0 || raw.includes('?') || raw.includes('#') || raw.includes('&')) return false;
+    try {
+      const eq = raw.indexOf('=');
+      if (eq < 1 || decodeURIComponent(raw.slice(0, eq)) !== 'view'
+        || decodeURIComponent(raw.slice(eq + 1)) !== currentPendingView) return false;
+    } catch { return false; }
+  }
+  const id = (locator
+    ? /^\/api\/v1\/cases\/([^/?#]+)\/plans\/current-pending-confirmation(?![\s\S])/
+    : /^\/api\/v1\/plans\/([^/?#]+)(?![\s\S])/).exec(resource)?.[1];
+  return id && id.length === 36 && consentId.test(id) ? { id, locator } : false;
+}
+
+// Undefined means the request has no pending intent at all. False cannot fall
+// back to the historical read, including when serialization drops a raw field.
+export function validCurrentPendingRequest(path: string, query: Record<string, unknown> | undefined,
+  pathParams: Record<string, unknown> | undefined, body: unknown, headers: Record<string, string>, url: string): boolean | undefined {
+  const locator = path === currentPendingLocatorPath;
+  if (!locator && path !== currentDraftDetailPath) return undefined;
+  const raw = query?.view;
+  if (!locator && raw !== currentPendingView && !(Array.isArray(raw) && raw.includes(currentPendingView))
+    && !requestsCurrentPending(url)) return undefined;
+  const pending = currentPendingResource(path, url);
+  if (!pending || !onlyOwnKey(pathParams, 'id') || pathParams.id !== pending.id || body !== undefined) return false;
+  if (locator) {
+    if (query !== undefined && (!isObject(query) || Reflect.ownKeys(query).length !== 0)) return false;
+  } else if (!onlyOwnKey(query, 'view') || query.view !== currentPendingView) return false;
+  const lengths = Object.entries(headers).filter(([key]) => key.toLowerCase() === 'content-length');
+  return !Object.keys(headers).some(key => key.toLowerCase() === 'transfer-encoding')
+    && (lengths.length === 0 || (lengths.length === 1 && lengths[0]?.[1] === '0'));
+}
+
+function pendingSuccess(pending: CurrentPendingResource, payload: unknown,
+  headers?: Record<string, unknown>): ParsedResponse {
+  const fields = Object.entries(headers ?? {});
+  const cache = fields.filter(([key]) => key.toLowerCase() === 'cache-control');
+  const tags = fields.filter(([key]) => key.toLowerCase() === 'etag');
+  if (cache.length !== 1 || typeof cache[0]?.[1] !== 'string'
+    || !/^[ \t]*no-store[ \t]*(?![\s\S])/i.test(cache[0][1]) || !isObject(payload)) return {kind:'invalid'};
+  if (pending.locator) {
+    const tag = tags[0]?.[1];
+    if (tags.length !== 1 || typeof tag !== 'string' || !/^"case-v[1-9][0-9]{0,9}"(?![\s\S])/.test(tag)) return {kind:'invalid'};
+    if (payload.state === 'AVAILABLE'
+      && (typeof payload.caseId !== 'string' || payload.caseId.toLowerCase() !== pending.id.toLowerCase()
+        || typeof payload.id !== 'string' || payload.id.length !== 36
+        || typeof payload.contentHash !== 'string' || payload.contentHash.length !== 64)) return {kind:'invalid'};
+    // The generated strict union already checked both exact locator shapes.
+    // Apply the exact own-key cardinality to object adapters as well as JSON.
+    if (Reflect.ownKeys(payload).length !== (payload.state === 'AVAILABLE' ? 5 : 1)) return {kind:'invalid'};
+    return {kind:'data',status:200,data:payload,error:undefined,caseEtag:tag};
+  }
+  // The detail endpoint has no new ETag. Its original DTO is accepted only
+  // when its actual pending state and original same-version feedback agree.
+  if (tags.length !== 0 || typeof payload.id !== 'string' || payload.id.toLowerCase() !== pending.id.toLowerCase()
+    || payload.status !== 'PENDING_CONFIRMATION' || payload.reviewState !== 'CURRENT'
+    || payload.confirmation !== null || payload.followup !== null
+    || typeof payload.caseId !== 'string' || !isObject(payload.intervention)
+    || payload.intervention.caseId !== payload.caseId || payload.intervention.caseVersion !== payload.caseVersion
+    || typeof payload.contentHash !== 'string' || payload.contentHash.length !== 64
+    || !isObject(payload.feasibility) || payload.feasibility.version !== payload.version
+    || payload.feasibility.contentHash !== payload.contentHash
+    || payload.feasibility.answer !== 'CAN_EXECUTE' || payload.feasibility.outcome !== 'READY_TO_CONFIRM'
+    || !Array.isArray(payload.feasibility.reasonCodes) || payload.feasibility.reasonCodes.length !== 0) return {kind:'invalid'};
+  return {kind:'data',status:200,data:payload,error:undefined};
+}
+
+const closedExecutionReferenceView = 'OWN_CLOSED_EXECUTION_REFERENCE';
+
+// Detect the new choice even in an invalid mixed or repeated serialized query.
+// Do not turn an invalid new reference request into an old Tasks read.
+function requestsClosedExecutionReference(url?: string): boolean {
+  const separator = url?.indexOf('?') ?? -1;
+  if (!url || separator < 0) return false;
+  return url.slice(separator + 1).split('&').some(pair => {
+    const equal = pair.indexOf('=');
+    if (equal < 1) return false;
+    try {
+      return decodeURIComponent(pair.slice(0, equal)) === 'view'
+        && decodeURIComponent(pair.slice(equal + 1)) === closedExecutionReferenceView;
+    } catch { return false; }
+  });
+}
+
+function closedExecutionReferenceCase(url?: string): string | undefined {
+  // buildUrl serializes this fixed literal without escaping. Require the one
+  // canonical path/query; no unrelated prefix, fragments or trailing bytes.
+  const m = /^(?:https?:\/\/[^/?#\s\\]+)?\/api\/v1\/cases\/([0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12})\/tasks\?view=OWN_CLOSED_EXECUTION_REFERENCE(?![\s\S])/i.exec(url ?? '');
+  const id = m?.[1];
+  return id && consentId.test(id)
+    && url?.endsWith('/api/v1/cases/' + id + '/tasks?view=' + closedExecutionReferenceView) ? id : undefined;
+}
+
+function onlyOwnKey(value: unknown, key: string): value is Record<string, unknown> {
+  return isObject(value) && Reflect.ownKeys(value).length === 1 && hasOwn(value, key);
+}
+
+export function validClosedExecutionReferenceRequest(path: string, query: Record<string, unknown> | undefined,
+  pathParams: Record<string, unknown> | undefined, body: unknown, headers: Record<string, string>, url: string): boolean {
+  if (path !== tasksPath) return true;
+  const raw = query?.view;
+  if (raw !== closedExecutionReferenceView && !(Array.isArray(raw) && raw.includes(closedExecutionReferenceView))
+    && !requestsClosedExecutionReference(url)) return true;
+  const id = closedExecutionReferenceCase(url);
+  if (!id || !onlyOwnKey(query, 'view') || query.view !== closedExecutionReferenceView
+    || !onlyOwnKey(pathParams, 'id') || pathParams.id !== id || body !== undefined) return false;
+  const lengths = Object.entries(headers).filter(([key]) => key.toLowerCase() === 'content-length');
+  return !Object.keys(headers).some(key => key.toLowerCase() === 'transfer-encoding')
+    && (lengths.length === 0 || (lengths.length === 1 && lengths[0]?.[1] === '0'));
+}
+
+function validClosedReferenceResponse(payload: unknown, headers?: Record<string, unknown>): boolean {
+  if (!isObject(payload) || payload.view !== closedExecutionReferenceView) return false;
+  // The generated oneOf already checked the allowed fields and exact types.
+  // Enforce observable header cardinality without inferring physical lines.
+  const fields = Object.entries(headers ?? {});
+  const cache = fields.filter(([key]) => key.toLowerCase() === 'cache-control');
+  return cache.length === 1 && typeof cache[0]?.[1] === 'string'
+    && /^[ \t]*no-store[ \t]*(?![\s\S])/i.test(cache[0][1])
+    && !fields.some(([key]) => key.toLowerCase() === 'etag')
+    && (payload.state === 'UNAVAILABLE' ? Reflect.ownKeys(payload).length === 2
+      : Reflect.ownKeys(payload).length === 3 && typeof payload.planVersionId === 'string'
+        && payload.planVersionId.length === 36);
+}
+
 // Parse the exact outgoing URL. Mini-program JS need not provide URLSearchParams.
 export function selectedRead(path: string, url?: string): ReadQuery | false | undefined {
   if (![sceneRead,primaryRead,referralRead,mePath,ownDataRequestPath,followupsPath,recurrenceRead].includes(path)) return undefined;
@@ -437,8 +675,82 @@ export function selectedRead(path: string, url?: string): ReadQuery | false | un
   if (path === recurrenceRead) return only('view') && q.view === 'SOURCE' ? q : false;
   if (path === followupsPath) return (only('planVersionId') && q.planVersionId)
     || (only('view') && ['CURRENT_CONFIRMED_RETURN','CURRENT_CONFIRMED_RETURN_REVIEW_ENTRY','CURRENT_RESUMED_RETURN'].includes(q.view ?? '')) ? q : false;
+  if (path===referralRead) return !keys.length
+    || (only('view') && (q.view==='CONTACT_SELECTION' || q.view==='OUTCOME_SELECTION')) ? q : false;
   const view = path===sceneRead ? 'A2001_AFTER_ADVICE' : path===primaryRead ? 'HISTORICAL_PRIMARY' : 'CONTACT_SELECTION';
   return !keys.length || (only('view') && q.view===view) ? q : false;
+}
+
+// Only the new explicit referral view gets these extra checks. In particular,
+// the two existing views retain their previous request/response semantics.
+function outcomeSelectionCase(url: string | undefined): string | undefined {
+  if (typeof url !== 'string') return undefined;
+  const origin = /^https?:\/\/[^/?#\s]+/i.exec(url)?.[0];
+  const relative = origin ? url.slice(origin.length) : url;
+  const id = /^\/api\/v1\/staff\/cases\/([^/?#]+)\/referrals\?view=OUTCOME_SELECTION(?![\s\S])/.exec(relative)?.[1];
+  return id && UUID.test(id) ? id : undefined;
+}
+
+function exactOutcomeKeys(value: unknown, keys: readonly string[]): value is Record<string,unknown> {
+  return isObject(value) && Reflect.ownKeys(value).length===keys.length && keys.every(key=>hasOwn(value,key));
+}
+
+export function validStaffOutcomeSelectionRequest(path: string, method: string, params: unknown,
+  query: unknown, body: unknown, headers: Record<string,string>, url: string, explicitlySelected: boolean): boolean {
+  if (path!==referralRead || method!=='get') return !explicitlySelected;
+  const selected=selectedRead(path,url);
+  if (selected===false) return false;
+  const actualNew=selected?.view==='OUTCOME_SELECTION';
+  const rawNew=query!==null && typeof query==='object' && 'view' in query && query.view==='OUTCOME_SELECTION';
+  if (!explicitlySelected) return !actualNew && !rawNew;
+  const id=outcomeSelectionCase(url);
+  if (!actualNew || !rawNew || !id || !exactOutcomeKeys(params,['id']) || params.id!==id
+    || !exactOutcomeKeys(query,['view']) || body!==undefined) return false;
+  const lengths=Object.entries(headers).filter(([key])=>key.toLowerCase()==='content-length');
+  return !Object.keys(headers).some(key=>key.toLowerCase()==='transfer-encoding')
+    && (lengths.length===0 || (lengths.length===1 && lengths[0]?.[1]==='0'));
+}
+
+function outcomeNoStore(headers: Record<string,unknown> | undefined): boolean {
+  const fields=Object.entries(headers ?? {}).filter(([key])=>key.toLowerCase()==='cache-control');
+  return fields.length===1 && typeof fields[0]?.[1]==='string'
+    && /^[ \t]*no-store[ \t]*(?![\s\S])/i.test(fields[0][1]);
+}
+
+// The generated closed schema has already checked the exact shape. Mirror the
+// frozen source invariants which are not expressible in the generated union,
+// preserving the supplied complete attempts order and never choosing a subset.
+function matchesOutcomeSelection(payload: Record<string,unknown>, id: string): boolean {
+  if (typeof payload.caseId!=='string' || payload.caseId.toLowerCase()!==id.toLowerCase()
+    || !Array.isArray(payload.items)) return false;
+  const rows=new Set<string>(), references=new Set<string>();
+  const uniqueRef=(ref: unknown): boolean => {
+    if (!isObject(ref)) return false;
+    const key=JSON.stringify([ref.sourceId,ref.recordId,ref.recordVersion]);
+    if (references.has(key)) return false;
+    references.add(key);
+    return true;
+  };
+  for (const row of payload.items) {
+    if (!isObject(row) || row.status!=='CONTACTED' || typeof row.referralId!=='string'
+      || !Array.isArray(row.outcomes) || row.outcomes.length===0) return false;
+    const rowKey=row.referralId.toLowerCase();
+    if (rows.has(rowKey)) return false;
+    rows.add(rowKey);
+    let kind: string | undefined;
+    for (const item of row.outcomes) {
+      if (!isObject(item) || (item.kind!=='CONNECTED' && item.kind!=='UNREACHABLE')
+        || (kind!==undefined && kind!==item.kind)) return false;
+      kind=item.kind;
+      if (kind==='CONNECTED') {
+        if (!uniqueRef(item.handoffEvidenceRef)) return false;
+      } else {
+        if (!Array.isArray(item.attempts) || item.attempts.length===0
+          || !item.attempts.every(attempt=>isObject(attempt) && uniqueRef(attempt.evidenceRef))) return false;
+      }
+    }
+  }
+  return true;
 }
 
 function cacheProtected(headers: Record<string,unknown> | undefined, needsPrivate: boolean): boolean {
@@ -492,12 +804,28 @@ export function decodeResponse(
       return { kind: 'invalid' };
     }
   }
+  if (path === tasksPath && method === 'get') {
+    const selected = requestsClosedExecutionReference(requestUrl);
+    const received = status === 200 && isObject(payload) && payload.view === closedExecutionReferenceView;
+    if (selected && (!closedExecutionReferenceCase(requestUrl) || requestBody !== undefined)) return { kind: 'invalid' };
+    if (status === 200 && (selected || received)) {
+      // The third view can never be consumed as the existing task collection.
+      // Real declared errors still take the original HTTP-error path below.
+      if (!selected || !validClosedReferenceResponse(payload, headers)) return { kind: 'invalid' };
+      return { kind: 'data', status, data: payload, error: undefined };
+    }
+  }
   if (path === staffCapabilityTargetsPath && method === 'get'
     && (!staffCapabilityTargetsUrl(requestUrl) || requestBody !== undefined || !exactPrivateNoStore(headers))) {
     return {kind:'invalid'};
   }
   if (method === 'get') {
-    const draft = currentDraftResource(path, requestUrl);
+    const pending = currentPendingResource(path, requestUrl);
+    if (pending === false || (pending && requestBody !== undefined)) return {kind:'invalid'};
+    if (pending && status === 200) return pendingSuccess(pending, payload, headers);
+    // Valid pending HTTP errors keep the prior declared error semantics; only
+    // non-pending requests enter the original DRAFT/default resource guard.
+    const draft = pending === undefined ? currentDraftResource(path, requestUrl) : undefined;
     if (draft === false || (draft && requestBody !== undefined)) return {kind:'invalid'};
     if (draft && status === 200) {
       const cache = Object.entries(headers ?? {}).filter(([name])=>name.toLowerCase()==='cache-control');
@@ -519,6 +847,9 @@ export function decodeResponse(
         || (status === 200 && q.view==='HISTORICAL_PRIMARY');
       const noStore = secret || q.view==='CONTACT_SELECTION' || (status===200 && q.view==='CURRENT_RESUMED_RETURN');
       if (noStore && !cacheProtected(headers, secret)) return {kind:'invalid'};
+      const outcomeCase = path===referralRead && q.view==='OUTCOME_SELECTION' ? outcomeSelectionCase(requestUrl) : undefined;
+      if (path===referralRead && q.view==='OUTCOME_SELECTION'
+        && (!outcomeCase || requestBody!==undefined || !outcomeNoStore(headers))) return {kind:'invalid'};
       // The new read explicitly promises Cache-Control: no-store for every declared response.
       if (path===recurrenceRead) {
         const cache = Object.entries(headers ?? {}).filter(([name])=>name.toLowerCase()==='cache-control');
@@ -535,10 +866,14 @@ export function decodeResponse(
           if (q.view==='A2001_AFTER_ADVICE' && payload.status==='AVAILABLE'
              && !resource?.toLowerCase().endsWith('/cases/'+String(payload.caseId).toLowerCase()+'/scene')) return {kind:'invalid'};
         } else if (path===referralRead) {
-          const selection=q.view==='CONTACT_SELECTION';
-          if (!Array.isArray(payload.items) || !payload.items.every(row=>isObject(row)
-            && (selection ? hasOwn(row,'serviceLabel') && hasOwn(row,'contactEvents') : hasOwn(row,'recordedAt')))
-            || (resource && !resource.toLowerCase().endsWith('/cases/'+String(payload.caseId).toLowerCase()+'/referrals'))) return {kind:'invalid'};
+          if (q.view==='OUTCOME_SELECTION') {
+            if (!outcomeCase || !matchesOutcomeSelection(payload,outcomeCase)) return {kind:'invalid'};
+          } else {
+            const selection=q.view==='CONTACT_SELECTION';
+            if (!Array.isArray(payload.items) || !payload.items.every(row=>isObject(row)
+              && (selection ? hasOwn(row,'serviceLabel') && hasOwn(row,'contactEvents') : hasOwn(row,'recordedAt')))
+              || (resource && !resource.toLowerCase().endsWith('/cases/'+String(payload.caseId).toLowerCase()+'/referrals'))) return {kind:'invalid'};
+          }
         } else if (path===mePath && q.view==='DATA_REQUEST_RECEIPTS') {
           if ((hasOwn(payload,'account') && hasOwn(payload,'person'))===scoped) return {kind:'invalid'};
         } else if (path===ownDataRequestPath) {

@@ -486,3 +486,282 @@ async function currentOwnDraftContract(caseId:string, id:string) {
   await transport.request('/api/v1/plans/{id}','get',{pathParams:{id},query:{view:'CURRENT_DRAFT'},body:{}});
 }
 void currentOwnDraftContract;
+
+import type {RequestOptions} from '../../apps/miniprogram/transport/index';
+declare const t:Transport;
+const path='/api/v1/cases/{id}/tasks';
+const pathParams={id:'a0000000-0000-4000-8000-000000000001'};
+const planVersionId='a0000000-0000-4000-8000-000000000002';
+const source={pathParams,query:{view:'OWN_CLOSED_EXECUTION_REFERENCE' as const}};
+const legacy={pathParams,query:{planVersionId}};
+const current={pathParams,query:{view:'CURRENT_CAREGIVER_PLAN' as const}};
+const erasedEntire:{pathParams:{id:string}}=source;
+const erasedQuery:{pathParams:{id:string};query:{}}=source;
+// @ts-expect-error valid new-only view lacks required legacy exact selector
+const wrongExact:{pathParams:{id:string};query:{planVersionId:string}}=source;
+// @ts-expect-error valid new literal cannot be assigned to old current literal
+const wrongCurrent:{pathParams:{id:string};query:{view:'CURRENT_CAREGIVER_PLAN'}}=source;
+// The one ordinary structural erasure that IS possible hides extra fields
+// in an already-invalid mixed raw query. It must fail before dispatch.
+const mixed={pathParams,query:{planVersionId,view:'OWN_CLOSED_EXECUTION_REFERENCE' as const}};
+const hiddenMixed:{pathParams:{id:string};query:{planVersionId:string}}=mixed;
+const dynamic:RequestOptions<typeof path,'get'>=Math.random()?source:legacy;
+async function t116ClosedExecutionReferenceTypes() {
+ const r=await t.request(path,'get',source);
+ if(r.kind==='data'){
+  const view:'OWN_CLOSED_EXECUTION_REFERENCE'=r.data.view;void view;
+  if(r.data.state==='AVAILABLE'){const id:string=r.data.planVersionId;void id;}
+  else {
+   // @ts-expect-error neutral unavailable has no historical id
+   void r.data.planVersionId;
+  }
+  // @ts-expect-error new reference is not a task collection
+  void r.data.items;
+  // @ts-expect-error new locator never exposes an action version
+  void r.caseEtag;
+ }
+ const old=await t.request(path,'get',legacy);
+ if(old.kind==='data'){void old.data.items;void old.data.checkins;void old.data.planVersionId;}
+ const cur=await t.request(path,'get',current);
+ if(cur.kind==='data'){const v:'CURRENT_CAREGIVER_PLAN'=cur.data.view;void v;void cur.caseEtag;}
+ const x=await t.request(path,'get',hiddenMixed);
+ if(x.kind==='data'){void x.data.items;} // actual raw mixed intent must never dispatch
+ const dyn=await t.request(path,'get',dynamic);
+ if(dyn.kind==='data'){
+  // @ts-expect-error dynamic potentially-new view cannot be a narrow exact collection
+  void dyn.data.items;
+ }
+ // @ts-expect-error no default task selector exists
+ await t.request(path,'get',erasedEntire);
+ // @ts-expect-error erasing required selector leaves an invalid query
+ await t.request(path,'get',erasedQuery);
+ // @ts-expect-error new locator and exact selection are mutually exclusive
+ await t.request(path,'get',{pathParams,query:{view:'OWN_CLOSED_EXECUTION_REFERENCE',planVersionId}});
+ // @ts-expect-error no unknown locator fields
+ await t.request(path,'get',{pathParams,query:{view:'OWN_CLOSED_EXECUTION_REFERENCE',other:planVersionId}});
+ // @ts-expect-error no GET request body
+ await t.request(path,'get',{pathParams,query:{view:'OWN_CLOSED_EXECUTION_REFERENCE'},body:{}});
+ // @ts-expect-error new case id belongs only in path
+ await t.request(path,'get',{pathParams,query:{view:'OWN_CLOSED_EXECUTION_REFERENCE',caseId:pathParams.id}});
+}
+void [t116ClosedExecutionReferenceTypes,wrongExact,wrongCurrent];
+
+async function ownObservedMemberModeContract(id: string, personId: string) {
+  const pathParams={id,personId}, route='/api/v1/families/{id}/members/{personId}';
+  const warm={'Idempotency-Key':'test-key'};
+  const lower={...warm,'if-match':'"ppv-test"'}, mixed={...warm,'iF-mAtCh':'"ppv-test"'}, canonical={...warm,'If-Match':'"ppv-test"'};
+  const duplicate={...canonical,'if-match':'"ppv-test"'}, bad={...warm,'if-match':undefined};
+  type Key={'Idempotency-Key':string};
+  const wide:Record<string,string>&Key={...lower};
+  const distinct: (Key&{'If-Match':string}) | (Key&{otherKey:string})=Math.random()?canonical:{...warm,otherKey:'yes'};
+  const optional:Key&{'If-Match'?:string}=Math.random()?warm:canonical;
+  const impossible:Key&{'If-Match'?:never}=warm;
+  const goodValue={attribute:'DISPLAY_NAME',value:'test',source:'GUARDIAN_OBSERVATION'} as const;
+  const selfValue={attribute:'DISPLAY_NAME',value:'test',source:'SELF_STATEMENT'} as const;
+  const providerValue={...goodValue,providedByPersonId:personId};
+  const coldMode={ownObservedMemberName:true as const};
+  const old=await transport.request(route,'patch',{pathParams,header:warm,body:{values:[selfValue]}});
+  if(old.kind==='data'){const status:200=old.status;void status;acceptsString(old.data.personId);}
+  const old2=await transport.request(route,'patch',{pathParams,header:impossible,body:{values:[goodValue]}});
+  if(old2.kind==='data'){const status:200=old2.status;void status;acceptsString(old2.data.personId);}
+  for(const header of [canonical,lower,mixed]){
+    const result=await transport.request(route,'patch',{pathParams,header,body:{values:[goodValue]}},coldMode);
+    if(result.kind==='data'){const status:204=result.status;const empty:undefined=result.data;void status;void empty;}
+  }
+  const successful=await transport.request(route,'patch',{pathParams,header:lower,body:{values:[goodValue]}},coldMode);
+  if(successful.kind==='data'){
+    // @ts-expect-error explicit cold cannot report warm 200
+    const no200:200=successful.status;void no200;
+    // @ts-expect-error cold receipt contains no member profile
+    acceptsString(successful.data.personId);
+  }
+  // @ts-expect-error known lowercase alias cannot be used without explicit mode
+  await transport.request(route,'patch',{pathParams,header:lower,body:{values:[goodValue]}});
+  // @ts-expect-error known mixed-case alias cannot be used without explicit mode
+  await transport.request(route,'patch',{pathParams,header:mixed,body:{values:[goodValue]}});
+  // @ts-expect-error multiple aliases are not a singleton match
+  await transport.request(route,'patch',{pathParams,header:duplicate,body:{values:[goodValue]}},coldMode);
+  // @ts-expect-error explicitly undefined match is not a warm header
+  await transport.request(route,'patch',{pathParams,header:bad,body:{values:[goodValue]}});
+  // @ts-expect-error cold mode requires the independent match header
+  await transport.request(route,'patch',{pathParams,header:warm,body:{values:[goodValue]}},coldMode);
+  // @ts-expect-error self statement does not belong to the cold guardian command
+  await transport.request(route,'patch',{pathParams,header:lower,body:{values:[selfValue]}},coldMode);
+  // @ts-expect-error no provider field in the cold singleton
+  await transport.request(route,'patch',{pathParams,header:canonical,body:{values:[providerValue]}},coldMode);
+  // @ts-expect-error no multiple values in the cold command
+  await transport.request(route,'patch',{pathParams,header:mixed,body:{values:[goodValue,goodValue]}},coldMode);
+  // @ts-expect-error dynamic headers cannot promise warm-only success
+  await transport.request(route,'patch',{pathParams,header:wide,body:{values:[goodValue]}});
+  // @ts-expect-error distinguishable union requires narrowing before mode choice
+  await transport.request(route,'patch',{pathParams,header:distinct,body:{values:[goodValue]}});
+  // @ts-expect-error optional match cannot promise warm-only success
+  await transport.request(route,'patch',{pathParams,header:optional,body:{values:[goodValue]}});
+  // @ts-expect-error mode is not a field of the options
+  await transport.request(route,'patch',{pathParams,header:lower,body:{values:[goodValue]},ownObservedMemberName:true},coldMode);
+  // @ts-expect-error mode in options is never sufficient
+  await transport.request(route,'patch',{pathParams,header:lower,body:{values:[goodValue]},ownObservedMemberName:true});
+  // @ts-expect-error false is not an explicit cold mode
+  await transport.request(route,'patch',{pathParams,header:lower,body:{values:[goodValue]}},{ownObservedMemberName:false});
+  // @ts-expect-error mode has no additional fields
+  await transport.request(route,'patch',{pathParams,header:lower,body:{values:[goodValue]}},{ownObservedMemberName:true,extra:true});
+  // @ts-expect-error generic fallback cannot bypass member mode
+  await transport.request<typeof route,'patch'>(route,'patch',{pathParams,header:lower,body:{values:[goodValue]}});
+  // @ts-expect-error other routes do not accept local member mode
+  await transport.request('/api/v1/me','get',{},coldMode);
+  type StructuralBase={pathParams:{id:string;personId:string};header:Key;body:components['schemas']['UpdateMemberRequest']};
+  const actualMisplaced={pathParams,header:lower,ownObservedMemberName:true as const,body:{values:[goodValue]}};
+  const erased:StructuralBase=actualMisplaced;
+  const erasedResult=await transport.request(route,'patch',erased);
+  // Real entry refuses erased flags/match, so the declared success remains sound.
+  if(erasedResult.kind==='data'){const status:200=erasedResult.status;void status;}
+  const result=await transport.request('/api/v1/families/{id}/own-observed-member-names','get',{pathParams:{id},query:{after:personId}});
+  if(result.kind==='data') {
+    if(result.data.state==='AVAILABLE') {
+      acceptsString(result.data.items[0]?.valueId);
+      acceptsString(result.data.items[0]?.personId);
+    } else {
+      // @ts-expect-error unavailable cannot expose identifiers or items
+      acceptsString(result.data.items[0]?.personId);
+    }
+  }
+  // @ts-expect-error only the original cursor is allowed
+  await transport.request('/api/v1/families/{id}/own-observed-member-names','get',{pathParams:{id},query:{personId}});
+}
+void ownObservedMemberModeContract;
+
+
+async function staffOutcomeLocalModeContract() {
+  const t=transport;
+  const route='/api/v1/staff/cases/{id}/referrals';
+  const pathParams={id:'a0000000-0000-4000-8000-000000000001'};
+  const source={pathParams,query:{view:'OUTCOME_SELECTION' as const}};
+  const contact={pathParams,query:{view:'CONTACT_SELECTION' as const}};
+  const explicitMode={outcomeSelection:true as const};
+  const erased:{pathParams:{id:string}}=source;
+  const misplaced={...source,outcomeSelection:true as const};
+  const erasedMisplaced:{pathParams:{id:string}}=misplaced;
+  const dynamic:{pathParams:{id:string};query:{view:'CONTACT_SELECTION'|'OUTCOME_SELECTION'}}=
+   {pathParams,query:{view:Math.random()?'CONTACT_SELECTION':'OUTCOME_SELECTION'}};
+  async function check(){
+    const r=await t.request(route,'get',source,explicitMode);
+    if(r.kind==='data')for(const row of r.data.items){
+      const status:'CONTACTED'=row.status;void status;
+      // @ts-expect-error raw field cannot be consumed from new exact query
+      void row.recordedAt;
+      // @ts-expect-error contact event projection is not this response
+      void row.contactEvents;
+      for(const choice of row.outcomes){
+        if(choice.kind==='CONNECTED'){
+          void choice.handoffEvidenceRef.recordId;
+          // @ts-expect-error CONNECTED has no attempts group
+          void choice.attempts;
+        }else{
+          void choice.attempts[0]?.evidenceRef.recordId;
+          // @ts-expect-error UNREACHABLE has no single handoff reference
+          void choice.handoffEvidenceRef;
+        }
+      }
+    } else if(r.kind==='http') { const statuses:401|404|422|500|503=r.status;void statuses; }
+    const raw=await t.request(route,'get',{pathParams});
+    if(raw.kind==='data')for(const row of raw.data.items){const value:string=row.recordedAt;void value;}
+    const old=await t.request(route,'get',contact);
+    if(old.kind==='data')for(const row of old.data.items){const status:'ACCEPTED'=row.status;void status;void row.contactEvents;}
+    // Plain structural erasure remains legal in TS; actual mode guard below must reject both hidden options before dispatch.
+    const hidden=await t.request(route,'get',erased);
+    if(hidden.kind==='data')for(const row of hidden.data.items){const value:string=row.recordedAt;void value;}
+    const hiddenFlag=await t.request(route,'get',erasedMisplaced);
+    if(hiddenFlag.kind==='data')for(const row of hiddenFlag.data.items){const value:string=row.recordedAt;void value;}
+    // @ts-expect-error explicit new view requires fourth mode
+    await t.request(route,'get',source);
+    // @ts-expect-error dynamic possibly-new query cannot be a three-argument legacy result
+    await t.request(route,'get',dynamic);
+    // @ts-expect-error dynamic union not exact new selector even with mode
+    await t.request(route,'get',dynamic,explicitMode);
+    // @ts-expect-error old CONTACT view cannot use new mode
+    await t.request(route,'get',contact,explicitMode);
+    // @ts-expect-error mode alone cannot manufacture selector
+    await t.request(route,'get',{pathParams},explicitMode);
+    // @ts-expect-error explicit undefined mode not allowed
+    await t.request(route,'get',source,undefined);
+    // @ts-expect-error false mode is not explicit consent to new selection
+    await t.request(route,'get',source,{outcomeSelection:false});
+    // @ts-expect-error fresh extra mode key is forbidden
+    await t.request(route,'get',source,{outcomeSelection:true,extra:true});
+    // @ts-expect-error known mode placed in options is not sufficient
+    await t.request(route,'get',misplaced);
+    // @ts-expect-error even with fourth mode, known misplaced field is forbidden
+    await t.request(route,'get',misplaced,explicitMode);
+    // @ts-expect-error no fourth mode on unrelated endpoint
+    await t.request('/api/v1/me','get',{},explicitMode);
+    // @ts-expect-error generic explicit old call cannot bypass new mode
+    await t.request<typeof route,'get'>(route,'get',source);
+    // @ts-expect-error fifth argument is never permitted
+    await t.request(route,'get',source,explicitMode,true);
+    // @ts-expect-error old exported RequestOptions cannot label new view as legacy
+    const invalidOptions:import('../../apps/miniprogram/transport/index').RequestOptions<typeof route,'get'>=source;void invalidOptions;
+  }
+  void check;
+}
+void staffOutcomeLocalModeContract;
+
+async function combinedLocalModeTypeProof(id:string,personId:string) {
+ const member='/api/v1/families/{id}/members/{personId}';
+ const staff='/api/v1/staff/cases/{id}/referrals';
+ const tasks='/api/v1/cases/{id}/tasks';
+ const values:[{attribute:'DISPLAY_NAME';value:string;source:'GUARDIAN_OBSERVATION'}]=[
+   {attribute:'DISPLAY_NAME',value:'synthetic',source:'GUARDIAN_OBSERVATION'}];
+ const cold={pathParams:{id,personId},header:{'Idempotency-Key':'sample-key','if-match':'"ppv-synthetic"'},body:{values}};
+ const outcome={pathParams:{id},query:{view:'OUTCOME_SELECTION' as const}};
+ const reference={pathParams:{id},query:{view:'OWN_CLOSED_EXECUTION_REFERENCE' as const}};
+ const mc={ownObservedMemberName:true as const},oc={outcomeSelection:true as const};
+ const c=await transport.request(member,'patch',cold,mc);if(c.kind==='data'){const s:204=c.status;void s;}
+ const o=await transport.request(staff,'get',outcome,oc);if(o.kind==='data')void o.data.items[0]?.outcomes;
+ const l=await transport.request(tasks,'get',reference);if(l.kind==='data'){const v:'OWN_CLOSED_EXECUTION_REFERENCE'=l.data.view;void v;}
+ // @ts-expect-error other independent mode is never accepted for member PATCH
+ await transport.request(member,'patch',cold,oc);
+ // @ts-expect-error other independent mode is never accepted for outcome GET
+ await transport.request(staff,'get',outcome,mc);
+ // @ts-expect-error T116 deliberately has no fourth local mode
+ await transport.request(tasks,'get',reference,mc);
+ // @ts-expect-error T116 deliberately has no other fourth local mode
+ await transport.request(tasks,'get',reference,oc);
+ // @ts-expect-error no fifth argument
+ await transport.request(staff,'get',outcome,oc,mc);
+ // @ts-expect-error excess literal mode keys
+ await transport.request(staff,'get',outcome,{outcomeSelection:true,ownObservedMemberName:true});
+}
+void combinedLocalModeTypeProof;
+
+async function currentOwnPendingLocatorContract(caseId:string,id:string){
+ const loc='/api/v1/cases/{id}/plans/current-pending-confirmation';
+ const found=await transport.request(loc,'get',{pathParams:{id:caseId}});
+ if(found.kind==='data'){
+  const tag:string=found.caseEtag;void tag;
+  if(found.data.state==='AVAILABLE'){const plan:string=found.data.id;void plan;void found.data.caseId;void found.data.version;void found.data.contentHash;}
+  else {
+   // @ts-expect-error unavailable has no plan id
+   void found.data.id;
+  }
+ } else {
+  // @ts-expect-error actual error never exposes Case tag
+  void found.caseEtag;
+ }
+ const result=await transport.request('/api/v1/plans/{id}','get',{pathParams:{id},query:{view:'CURRENT_PENDING_CONFIRMATION'}});
+ if(result.kind==='data'){
+  const dto:components['schemas']['CaregiverPlanVersion']=result.data;void dto;
+  // @ts-expect-error details have no separate case tag
+  void result.caseEtag;
+ }
+ // @ts-expect-error locator has no query
+ await transport.request(loc,'get',{pathParams:{id:caseId},query:{view:'CURRENT_PENDING_CONFIRMATION'}});
+ // @ts-expect-error locator no body
+ await transport.request(loc,'get',{pathParams:{id:caseId},body:{}});
+ // @ts-expect-error locator requires exact id
+ await transport.request(loc,'get',{});
+ // @ts-expect-error pending detail selector is strict
+ await transport.request('/api/v1/plans/{id}','get',{pathParams:{id},query:{view:'CURRENT_PENDING_CONFIRMATION',extra:true}});
+ // @ts-expect-error no HEAD endpoint
+ await transport.request(loc,'head',{pathParams:{id:caseId}});
+}
+void currentOwnPendingLocatorContract;

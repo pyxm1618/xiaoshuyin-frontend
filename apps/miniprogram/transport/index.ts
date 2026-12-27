@@ -5,7 +5,10 @@ import {
   consentsPath, dataRequestsPath, decodeResponse, followupsPath, mePath, ownDataRequestPath,
   revokeConsentPath, tasksPath, selectedRead, validConsentRequest, validProtectionRequest,
   currentDraftLocatorPath, validCurrentDraftRequest,
-  validStaffCapabilityTargetsRequest,
+  currentPendingLocatorPath, validCurrentPendingRequest,
+  validStaffCapabilityTargetsRequest, validClosedExecutionReferenceRequest, validStaffOutcomeSelectionRequest,
+  memberPatchPath, ownObservedMemberNamesPath, validOwnObservedMemberRequest,
+  decodeOwnObservedMemberResponse, hasMemberIfMatch,
 } from './response-contract';
 import { operationResponses } from './contract-statuses';
 
@@ -72,6 +75,10 @@ type SharedRequestArguments<Alternatives> = 'unsupported' extends Alternatives
     : never;
 
 type RequestCall<Path extends keyof paths, Method extends OperationMethods<Path>> =
+  [typeof memberPatchPath] extends [Path] ? ['patch'] extends [Method] ? never : OrdinaryRequestCall<Path, Method>
+    : OrdinaryRequestCall<Path, Method>;
+
+type OrdinaryRequestCall<Path extends keyof paths, Method extends OperationMethods<Path>> =
   true extends HasAlternatives<Path> | HasAlternatives<Method>
     ? [path: Path, method: Method, ...args: SharedRequestArguments<AlternativeOptions<NoInfer<Path>, NoInfer<Method>>>]
     : [path: Path, method: Method, ...args: RequestArguments<NoInfer<Path>, NoInfer<Method>>];
@@ -103,6 +110,10 @@ export type RequestOptions<Path extends keyof paths, Method extends OperationMet
   timeoutMs?: number;
 } & (Path extends typeof mePath
   ? Omit<ContractOptions<OperationFor<Path, Method>>, 'query'> & { query?: MeExportHistoryQuery | MeReceiptQuery | MeSourceQuery | { view?: never; cursor?: never; caseId?: never; scopeKind?: never } }
+  : Path extends StaffReferralsRoute
+    ? Method extends 'get'
+      ? Omit<ContractOptions<OperationFor<Path,Method>>,'query'> & {query?:{view?:'CONTACT_SELECTION'};outcomeSelection?:never}
+      : ContractOptions<OperationFor<Path,Method>>
   : Path extends typeof consentsPath
     ? Method extends 'get'
       ? Omit<ContractOptions<OperationFor<Path, Method>>, 'query'> & { query?: ModelQuery | ModelHistoryQuery | GuardianQuery }
@@ -140,6 +151,9 @@ type DefaultFormulationRead = Exclude<FormulationReadResult, {kind: 'data'}> | (
   data: Extract<Extract<FormulationReadResult, {kind: 'data'}>['data'], {caseVersion: number; current: unknown}>;
 });
 type StaffReferralsRoute = '/api/v1/staff/cases/{id}/referrals';
+type StaffOutcomeRequestOptions = Omit<RequestOptions<StaffReferralsRoute,'get'>,'query'> &
+  {query:{view:'OUTCOME_SELECTION'};outcomeSelection?:never};
+type LocalOutcomeSelection = {outcomeSelection:true};
 type ProjectedGet<Path extends keyof paths & (SceneRoute | CurrentFormulationRoute | StaffReferralsRoute | typeof mePath | typeof ownDataRequestPath), Shape> =
   ConsentBranch<Exclude<TransportResult<Path, Extract<'get', OperationMethods<Path>>>, {kind:'progress'}>, Shape>;
 type HistoryReceiptResult = Exclude<MeResult, {kind:'data'} | {status:404 | 409}>
@@ -173,12 +187,15 @@ type ExportResult = FollowupViewResult<'CURRENT_CONFIRMED_RETURN'> & { caseEtag?
 type TasksResult = TransportResult<typeof tasksPath, 'get'>;
 type TaskHistoryQuery = { planVersionId: string; view?: never };
 type CurrentTaskQuery = { view: 'CURRENT_CAREGIVER_PLAN'; planVersionId?: never };
-type TaskQuery = TaskHistoryQuery | CurrentTaskQuery;
+type ClosedExecutionReferenceQuery = { view: 'OWN_CLOSED_EXECUTION_REFERENCE'; planVersionId?: never };
+type TaskQuery = TaskHistoryQuery | CurrentTaskQuery | ClosedExecutionReferenceQuery;
 type TaskOptions<Query extends TaskQuery> = RequestOptions<typeof tasksPath, 'get'> & { query: Query };
 type TaskResult<Query extends TaskQuery> = Exclude<TasksResult, { kind: 'data' }> | {
   kind: 'data'; status: 200; data: Query extends { view: 'CURRENT_CAREGIVER_PLAN' }
     ? Extract<Extract<TasksResult, { kind: 'data' }>['data'], { view: 'CURRENT_CAREGIVER_PLAN' }>
-    : Exclude<Extract<TasksResult, { kind: 'data' }>['data'], { view: 'CURRENT_CAREGIVER_PLAN' }>;
+    : Query extends { view: 'OWN_CLOSED_EXECUTION_REFERENCE' }
+      ? Extract<Extract<TasksResult, { kind: 'data' }>['data'], { view: 'OWN_CLOSED_EXECUTION_REFERENCE' }>
+      : Exclude<Extract<TasksResult, { kind: 'data' }>['data'], { view: 'CURRENT_CAREGIVER_PLAN' | 'OWN_CLOSED_EXECUTION_REFERENCE' }>;
   error: undefined;
 } & (Query extends { view: 'CURRENT_CAREGIVER_PLAN' } ? { caseEtag?: string } : unknown);
 type MeResult = TransportResult<typeof mePath, 'get'>;
@@ -266,12 +283,50 @@ type ReturnFileBase = TransportResult<typeof returnFilePath, 'get'>;
 type ReturnFileResult = Exclude<ReturnFileBase, {kind:'data'}>
   | (Extract<ReturnFileBase, {kind:'data'}> & { originalBytes: ArrayBuffer });
 
+type CurrentPendingLocatorOptions = RequestOptions<typeof currentPendingLocatorPath, 'get'>;
+type CurrentPendingLocatorBase = TransportResult<typeof currentPendingLocatorPath, 'get'>;
+type CurrentPendingLocatorResult = Exclude<CurrentPendingLocatorBase, {kind:'data'}>
+  | (Extract<CurrentPendingLocatorBase, {kind:'data'}> & {caseEtag: string});
+
 type CurrentDraftLocatorOptions = RequestOptions<typeof currentDraftLocatorPath, 'get'>;
 type CurrentDraftLocatorBase = TransportResult<typeof currentDraftLocatorPath, 'get'>;
 type CurrentDraftLocatorResult = Exclude<CurrentDraftLocatorBase, {kind:'data'}>
   | (Extract<CurrentDraftLocatorBase, {kind:'data'}> & {caseEtag: string});
 
+// A local mode occupies a distinct fourth argument. TypeScript can erase
+// surplus keys on ordinary option objects, so the actual entry also refuses
+// a hidden If-Match or misplaced mode before dispatching a warm command.
+type MemberBase = Omit<RequestOptions<typeof memberPatchPath, 'patch'>, 'header'> & {
+  header: { 'Idempotency-Key': string };
+  ownObservedMemberName?: never;
+};
+type MemberColdValue = {
+  attribute: 'DISPLAY_NAME'; value: string; source: 'GUARDIAN_OBSERVATION';
+  providedByPersonId?: never; observedAt?: never;
+};
+type MemberColdBase = MemberBase & { body: { values: [MemberColdValue] } };
+type LocalMemberColdMode = { ownObservedMemberName: true };
+type MatchKeys<H> = { [K in keyof H & string]: Lowercase<K> extends 'if-match' ? K : never }[keyof H & string];
+type RelevantMatchKeys<H> = { [K in MatchKeys<H>]: {} extends Pick<H,K>
+  ? [Exclude<H[K],undefined>] extends [never] ? never : K : K }[MatchKeys<H>];
+type RequiredMatchKeys<H> = { [K in RelevantMatchKeys<H>]: {} extends Pick<H,K> ? never : K }[RelevantMatchKeys<H>];
+type MemberHeaderMode<H> = H extends unknown ? string extends keyof H ? 'unknown'
+  : [RelevantMatchKeys<H>] extends [never] ? 'warm'
+  : true extends HasAlternatives<RelevantMatchKeys<H>> ? 'invalid'
+  : [RequiredMatchKeys<H>] extends [never] ? 'unknown'
+  : H[RequiredMatchKeys<H>] extends string ? 'cold' : 'invalid' : never;
+type WarmMemberCheck<O extends MemberBase> = [MemberHeaderMode<O['header']>] extends ['warm'] ? unknown : never;
+type ColdMemberCheck<O extends MemberColdBase> = [MemberHeaderMode<O['header']>] extends ['cold'] ? unknown : never;
+type MemberPatchResult = TransportResult<typeof memberPatchPath, 'patch'>;
+type WarmMemberResult = Exclude<MemberPatchResult, {status: 204 | 503}>;
+type ColdMemberResult = Exclude<MemberPatchResult, {status: 200}>;
+
 export interface Transport {
+  request<const O extends MemberColdBase>(path: typeof memberPatchPath, method: 'patch',
+    options: O & ColdMemberCheck<NoInfer<O>>, localMode: LocalMemberColdMode): Promise<ColdMemberResult>;
+  request<const O extends MemberBase>(path: typeof memberPatchPath, method: 'patch',
+    options: O & WarmMemberCheck<NoInfer<O>>): Promise<WarmMemberResult>;
+  request(path: typeof currentPendingLocatorPath, method: 'get', options: CurrentPendingLocatorOptions): Promise<CurrentPendingLocatorResult>;
   request(path: typeof currentDraftLocatorPath, method: 'get', options: CurrentDraftLocatorOptions): Promise<CurrentDraftLocatorResult>;
   request(path: typeof returnFilePath, method: 'get', options: ReturnFileOptions): Promise<ReturnFileResult>;
   request(path: typeof reviewsPath, method: 'get', options: ProtectionReadOptions):
@@ -297,10 +352,12 @@ export interface Transport {
   request(path: typeof followupsPath, method: 'get', options: ExportOptions): Promise<ExportResult>;
   request(path: typeof followupsPath, method: 'get', options: FollowupHistoryOptions): Promise<FollowupHistoryResult>;
   request<View extends FollowupView>(path: typeof followupsPath, method: 'get', options: FollowupViewOptions<View>): Promise<FollowupViewResult<View>>;
+  request(path: typeof tasksPath, method: 'get', options: TaskOptions<ClosedExecutionReferenceQuery>): Promise<TaskResult<ClosedExecutionReferenceQuery>>;
   request(path: typeof tasksPath, method: 'get', options: TaskOptions<TaskHistoryQuery>): Promise<TaskResult<TaskHistoryQuery>>;
   request(path: typeof tasksPath, method: 'get', options: TaskOptions<CurrentTaskQuery>): Promise<TaskResult<CurrentTaskQuery>>;
   request(path: SceneRoute, method: 'get', options: RequestOptions<SceneRoute,'get'> & {query:{view:'A2001_AFTER_ADVICE'}}): Promise<ProjectedGet<SceneRoute,{status: 'AVAILABLE' | 'UNAVAILABLE'}>>;
   request(path: CurrentFormulationRoute, method: 'get', options: RequestOptions<CurrentFormulationRoute,'get'> & {query:{view:'HISTORICAL_PRIMARY'}}): Promise<ProjectedGet<CurrentFormulationRoute,{sourceDisclosure:unknown}>>;
+  request(path: StaffReferralsRoute, method:'get', options:StaffOutcomeRequestOptions, localMode:LocalOutcomeSelection): Promise<ProjectedGet<StaffReferralsRoute,{items:{outcomes:unknown}[]}>>;
   request(path: StaffReferralsRoute, method: 'get', options: RequestOptions<StaffReferralsRoute,'get'> & {query:{view:'CONTACT_SELECTION'}}): Promise<ProjectedGet<StaffReferralsRoute,{items:{serviceLabel:unknown;contactEvents:unknown}[]}>>;
   request(path: StaffReferralsRoute, method: 'get', options: RequestOptions<StaffReferralsRoute,'get'> & {query?:never}): Promise<ProjectedGet<StaffReferralsRoute,{items:{recordedAt:unknown}[]}>>;
   request(path: typeof mePath, method:'get', options: RequestOptions<typeof mePath,'get'> & {query:MeExportHistoryQuery}): Promise<HistoryReceiptResult>;
@@ -472,6 +529,7 @@ function dispatch(
   path: string,
   method: string,
   exportVersion: boolean,
+  ownObservedMemberName: boolean,
 ): Promise<DispatchResult> {
   return new Promise((resolve) => {
     let settled = false;
@@ -504,7 +562,10 @@ function dispatch(
       task = platform.request({
         ...init,
         success: ({ statusCode, data, header }) => {
-          settle(() => init.responseType === 'arraybuffer' ? decodeReturnFile(statusCode,data,header,init.url) : decodeResponse(path, method, statusCode, data, header, init.url, init.data, exportVersion, init.header['If-Match']));
+          settle(() => init.responseType === 'arraybuffer' ? decodeReturnFile(statusCode,data,header,init.url)
+            : ((path === memberPatchPath && method === 'patch') || (path === ownObservedMemberNamesPath && method === 'get'))
+              ? decodeOwnObservedMemberResponse(path, method, statusCode, data, header, init, ownObservedMemberName)
+              : decodeResponse(path, method, statusCode, data, header, init.url, init.data, exportVersion, init.header['If-Match']));
         },
         fail: ({ errMsg }) => {
           settle(() => classifyFailure(errMsg));
@@ -523,6 +584,11 @@ export function createTransport(config: TransportConfig): Transport {
   const baseUrl = config.baseUrl.replace(/\/+$/, '');
   const platform = config.platform ?? wechatPlatform;
 
+  function request<const O extends MemberColdBase>(path: typeof memberPatchPath, method: 'patch',
+    options: O & ColdMemberCheck<NoInfer<O>>, localMode: LocalMemberColdMode): Promise<ColdMemberResult>;
+  function request<const O extends MemberBase>(path: typeof memberPatchPath, method: 'patch',
+    options: O & WarmMemberCheck<NoInfer<O>>): Promise<WarmMemberResult>;
+  function request(path: typeof currentPendingLocatorPath, method: 'get', options: CurrentPendingLocatorOptions): Promise<CurrentPendingLocatorResult>;
   function request(path: typeof currentDraftLocatorPath, method: 'get', options: CurrentDraftLocatorOptions): Promise<CurrentDraftLocatorResult>;
   function request(path: typeof returnFilePath, method: 'get', options: ReturnFileOptions): Promise<ReturnFileResult>;
   function request<T extends SubmitType>(path: typeof dataRequestsPath, method: 'post',
@@ -548,10 +614,12 @@ export function createTransport(config: TransportConfig): Transport {
   function request(path: typeof followupsPath, method: 'get', options: ExportOptions): Promise<ExportResult>;
   function request(path: typeof followupsPath, method: 'get', options: FollowupHistoryOptions): Promise<FollowupHistoryResult>;
   function request<View extends FollowupView>(path: typeof followupsPath, method: 'get', options: FollowupViewOptions<View>): Promise<FollowupViewResult<View>>;
+  function request(path: typeof tasksPath, method: 'get', options: TaskOptions<ClosedExecutionReferenceQuery>): Promise<TaskResult<ClosedExecutionReferenceQuery>>;
   function request(path: typeof tasksPath, method: 'get', options: TaskOptions<TaskHistoryQuery>): Promise<TaskResult<TaskHistoryQuery>>;
   function request(path: typeof tasksPath, method: 'get', options: TaskOptions<CurrentTaskQuery>): Promise<TaskResult<CurrentTaskQuery>>;
   function request(path: SceneRoute, method: 'get', options: RequestOptions<SceneRoute,'get'> & {query:{view:'A2001_AFTER_ADVICE'}}): Promise<ProjectedGet<SceneRoute,{status: 'AVAILABLE' | 'UNAVAILABLE'}>>;
   function request(path: CurrentFormulationRoute, method: 'get', options: RequestOptions<CurrentFormulationRoute,'get'> & {query:{view:'HISTORICAL_PRIMARY'}}): Promise<ProjectedGet<CurrentFormulationRoute,{sourceDisclosure:unknown}>>;
+  function request(path: StaffReferralsRoute, method:'get', options:StaffOutcomeRequestOptions, localMode:LocalOutcomeSelection): Promise<ProjectedGet<StaffReferralsRoute,{items:{outcomes:unknown}[]}>>;
   function request(path: StaffReferralsRoute, method: 'get', options: RequestOptions<StaffReferralsRoute,'get'> & {query:{view:'CONTACT_SELECTION'}}): Promise<ProjectedGet<StaffReferralsRoute,{items:{serviceLabel:unknown;contactEvents:unknown}[]}>>;
   function request(path: StaffReferralsRoute, method: 'get', options: RequestOptions<StaffReferralsRoute,'get'> & {query?:never}): Promise<ProjectedGet<StaffReferralsRoute,{items:{recordedAt:unknown}[]}>>;
   function request(path: typeof mePath, method:'get', options: RequestOptions<typeof mePath,'get'> & {query:MeExportHistoryQuery}): Promise<HistoryReceiptResult>;
@@ -565,7 +633,32 @@ export function createTransport(config: TransportConfig): Transport {
   function request<Path extends keyof paths, Method extends OperationMethods<Path>>(
     ...call: RequestCall<Path, Method>
   ): Promise<TransportResult<Path, Method>>;
-  async function request(path: string, method: string, runtime?: RuntimeOptions): Promise<DispatchResult> {
+  async function request(path: string, method: string, runtime?: RuntimeOptions, localMode?: unknown): Promise<DispatchResult> {
+    // A single fourth argument selects exactly one route-specific local contract.
+    // Inspect the own data descriptor without invoking accessors.
+    const memberPatch = path === memberPatchPath && method === 'patch';
+    const outcomeRead = path === '/api/v1/staff/cases/{id}/referrals' && method === 'get';
+    let ownObservedMemberName = false;
+    let outcomeSelection = false;
+    try {
+      if (arguments.length > 4 || (runtime != null
+        && ('ownObservedMemberName' in Object(runtime) || 'outcomeSelection' in Object(runtime)))) return {kind:'invalid'};
+      if (arguments.length === 4) {
+        if (typeof localMode !== 'object' || localMode === null
+          || (Object.getPrototypeOf(localMode) !== Object.prototype && Object.getPrototypeOf(localMode) !== null)) return {kind:'invalid'};
+        const keys = Reflect.ownKeys(localMode);
+        if (keys.length !== 1 || typeof keys[0] !== 'string') return {kind:'invalid'};
+        const name = keys[0];
+        const descriptor = Object.getOwnPropertyDescriptor(localMode, name);
+        if (!descriptor || !Object.prototype.hasOwnProperty.call(descriptor, 'value')
+          || descriptor.value !== true) return {kind:'invalid'};
+        if (memberPatch && name === 'ownObservedMemberName') ownObservedMemberName = true;
+        else if (outcomeRead && name === 'outcomeSelection') outcomeSelection = true;
+        else return {kind:'invalid'};
+      }
+      if (memberPatch && hasMemberIfMatch(runtime?.header) !== ownObservedMemberName) return {kind:'invalid'};
+    } catch { return {kind:'invalid'}; }
+
     const external = runtime?.signal;
     if (external?.cancelled) return { kind: 'cancelled' };
     if (operationResponses[path]?.[method] === undefined) return { kind: 'invalid' };
@@ -578,17 +671,26 @@ export function createTransport(config: TransportConfig): Transport {
       const resolvedPath = resolvePath(path, runtime?.pathParams);
       if (resolvedPath === undefined) return { kind: 'invalid' };
       init = buildInit(baseUrl, resolvedPath, method, timeoutMs, runtime);
+      if (!validOwnObservedMemberRequest(path, method, runtime?.pathParams, runtime?.query, runtime?.body,
+        runtime?.header, init, ownObservedMemberName)) return {kind:'invalid'};
+      if (!validStaffOutcomeSelectionRequest(path,method,runtime?.pathParams,runtime?.query,runtime?.body,
+        init.header,init.url,outcomeSelection)) return {kind:'invalid'};
       if (runtime?.originalAttachment !== undefined) {
         if (runtime.originalAttachment !== true || path !== returnFilePath || method !== 'get'
           || !runtime.bearerToken?.trim() || runtime.query !== undefined || runtime.body !== undefined
           || runtime.header !== undefined || !/^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(String(runtime.pathParams?.id))) return {kind:'invalid'};
         init.responseType = 'arraybuffer';
       }
+      if (method === 'get' && !validClosedExecutionReferenceRequest(path, runtime?.query,
+        runtime?.pathParams, runtime?.body, init.header, init.url)) return { kind: 'invalid' };
       if (method === 'get' && !validStaffCapabilityTargetsRequest(path, runtime?.query, runtime?.body, init.header, init.url)) {
         return { kind:'invalid' };
       }
-      if (method === 'get' && (!validCurrentDraftRequest(path, runtime?.query, runtime?.body, init.header, init.url)
-        || selectedRead(path, init.url) === false)) return { kind:'invalid' };
+      if (method === 'get') {
+        const pending = validCurrentPendingRequest(path, runtime?.query, runtime?.pathParams, runtime?.body, init.header, init.url);
+        if (pending === false || (pending === undefined && !validCurrentDraftRequest(path, runtime?.query, runtime?.body, init.header, init.url))
+          || selectedRead(path, init.url) === false) return { kind:'invalid' };
+      }
       if (path === reviewsPath && !validProtectionRequest(method, runtime?.query, init.data, init.header)) {
         return { kind: 'invalid' };
       }
@@ -610,7 +712,7 @@ export function createTransport(config: TransportConfig): Transport {
       const result = await runOwnedRequest({
         owner,
         timeoutMs,
-        execute: (signal) => dispatch(platform, init, signal, path, method, runtime?.exportVersion === true),
+        execute: (signal) => dispatch(platform, init, signal, path, method, runtime?.exportVersion === true, ownObservedMemberName),
       });
       return result;
     } finally {
