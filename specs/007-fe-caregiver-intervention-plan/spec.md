@@ -83,3 +83,15 @@
 ## #425
 
 家长重登后从原问题主动查看照护计划。已有准确版次和 #74 的获准复盘定位优先。本人当前主案为 OPEN／EXECUTION，且没有旧回执或可用复盘定位时，按正式读取核实本人准确生效计划。可读取真实空任务或反馈；需复核记录沿原规则只读。无法核实与没有可查看计划分别显示。查看零业务写入，原任务、反馈和复盘的资格沿各自合同。 [正式规格](https://github.com/pyxm1618/xiaoshuyin/blob/f0b21072a33db21baa50d35cdd034a1c9d20dd04/specs/phase4-caregiver-action-plan/spec-initial-active-plan-return.md)
+
+## T006 · 当前本人未确认的草稿与原可行性反馈
+
+普通家长重新登录后，从当前问题点「查看照护计划」，恢复原本人 DRAFT 与合法同版原反馈，保持当前家庭唯一 PRIMARY/OPEN/PLANNING。仅本人当下可读的 DRAFT，NEEDS_REVIEW 不排除；不纳 PENDING_CONFIRMATION、ACTIVE、PAUSED、SUPERSEDED、旧案、他人或其他家庭。没有任何自动提出、重复报告、确认或专业决定，不新造业务权限。
+
+真实 R2 合同两读：GET /api/v1/cases/{id}/plans/current-draft 仅 Bearer 和UUID path，无 query/body/HEAD。严格200 二态 AVAILABLE + caseId/id/version/contentHash，或仅 UNAVAILABLE；实际同案 Case-v ETag，no-store。不是 ABSENT。第二读 GET /api/v1/plans/{id}?view=CURRENT_DRAFT，仅单一明确 query，严格现势原 DTO；no-store，body.caseVersion 与 locator ETag 匹配，不能 fallback 默认历史。仅严格200且确实没有 feasibility 才能称未回答；合法同版、当前实际原反馈中的 constraintNote 与 reasonCodes 原样/通俗表达。旧无view详情、已知历史等其它用途保持；旧详情缺字段不能说本版未答。错位、失权、未知、错版本、失败不展示旧信息。保留原真实调整/确认资格和流程。
+
+「查看照护计划」优先恢复，UNAVAILABLE 清楚显示“暂时无法核实已保存的照护计划”，绝不自动落重新选建议。另保留原合法普通 OPEN/PLANNING 的**主动拟定**明确手势，独立走原目标/目录/资格/现有命令，不由 UNAVAILABLE 或其它读取失败自动进入，不声称无草稿，不探POST，不放宽旧资历。确无原稿的首建仍能主动进行。
+
+[CONTRACT] GET /api/v1/cases/{id}/plans/current-draft
+
+原严格详情的 CURRENT_DRAFT 查询受同一已登记 GET /api/v1/plans/{id} 约束。此处从旧私有 GAP 收口到既已正式受理的后端 integration 6aee1a938cde794a29f2da99aae928113524e94b 和前端共享 #189 integration 961cab5bacd909b842686b942fe671918a35b68d 的真实同源 OpenAPI；本规划未获新独立 A1 前不是正式开发准入。
