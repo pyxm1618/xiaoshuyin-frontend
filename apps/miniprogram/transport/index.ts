@@ -10,6 +10,7 @@ import {
   staffDataRequestListPath, validStaffVerifiedProcessingRequest,
   memberPatchPath, ownObservedMemberNamesPath, validOwnObservedMemberRequest,
   decodeOwnObservedMemberResponse, hasMemberIfMatch,
+  caseMessagesPath, validFirstGoalBaselineRequest,
 } from './response-contract';
 import { operationResponses } from './contract-statuses';
 
@@ -105,6 +106,11 @@ type MeSourceQuery = { scopeKind?: never; view: 'DATA_REQUEST_A2001_SOURCE_CHOIC
 type MeExportHistoryQuery = { view: 'DATA_REQUEST_RECEIPTS'; scopeKind: 'OWN_CONFIRMED_RETURN'; cursor?: string; caseId?: never };
 type MeReceiptQuery = { scopeKind?: never; caseId?: never; view: 'DATA_REQUEST_RECEIPTS'; cursor?: string };
 
+type MessageBody = NonNullable<BodyOption<operations['createCaseMessage']>['body']>;
+type MarkedBaselineBody = Extract<MessageBody,{mode:'FIRST_GOAL_BASELINE'}>;
+type LegacyMessageBody = Exclude<MessageBody,{mode:'FIRST_GOAL_BASELINE'} | {mode:unknown}>
+  & {mode?:never} | Exclude<Extract<MessageBody,{mode:unknown}>,MarkedBaselineBody>;
+
 export type RequestOptions<Path extends keyof paths, Method extends OperationMethods<Path>> = {
   bearerToken?: string;
   signal?: TransportSignal;
@@ -114,6 +120,10 @@ export type RequestOptions<Path extends keyof paths, Method extends OperationMet
   : Path extends typeof staffDataRequestListPath
     ? Method extends 'get'
       ? Omit<ContractOptions<OperationFor<Path,Method>>,'query'> & {query?:{view?:'MY_CLAIMED_PENDING_SCOPE';cursor?:string};verifiedPendingProcessing?:never}
+      : ContractOptions<OperationFor<Path,Method>>
+    : Path extends typeof caseMessagesPath
+    ? Method extends 'post'
+      ? Omit<ContractOptions<OperationFor<Path,Method>>,'body'> & {body:LegacyMessageBody;firstGoalBaseline?:never}
       : ContractOptions<OperationFor<Path,Method>>
   : Path extends StaffReferralsRoute
     ? Method extends 'get'
@@ -156,6 +166,14 @@ export type TransportResult<Path extends keyof paths, Method extends OperationMe
 type StaffVerifiedProcessingOptions = Omit<RequestOptions<StaffDataRequestListRoute,'get'>,'query'> &
   {query:{view:'MY_VERIFIED_PENDING_PROCESSING';cursor?:string};verifiedPendingProcessing?:never};
 type LocalVerifiedPendingProcessing = {verifiedPendingProcessing:true};
+
+type FirstGoalBaselineOptions = Omit<RequestOptions<typeof caseMessagesPath,'post'>,'body'>
+  & {body:MarkedBaselineBody};
+type LocalFirstGoalBaselineMode = {firstGoalBaseline:true};
+type FirstGoalBaselineResultBase = TransportResult<typeof caseMessagesPath,'post'>;
+export type FirstGoalBaselineRecordResult = Exclude<FirstGoalBaselineResultBase,{kind:'data'}>
+  | (Extract<FirstGoalBaselineResultBase,{kind:'data'}> &
+    {data:Extract<Extract<FirstGoalBaselineResultBase,{kind:'data'}>['data'],{id:string;caseId:string;recordedAt:string}>});
 
 type SceneRoute = '/api/v1/cases/{id}/scene';
 type CurrentFormulationRoute = '/api/v1/cases/{id}/problem-formulations/current';
@@ -339,6 +357,8 @@ type WarmMemberResult = Exclude<MemberPatchResult, {status: 204 | 503}>;
 type ColdMemberResult = Exclude<MemberPatchResult, {status: 200}>;
 
 export interface Transport {
+  request(path:typeof caseMessagesPath, method:'post', options:FirstGoalBaselineOptions,
+    localMode:LocalFirstGoalBaselineMode): Promise<FirstGoalBaselineRecordResult>;
   request<const O extends MemberColdBase>(path: typeof memberPatchPath, method: 'patch',
     options: O & ColdMemberCheck<NoInfer<O>>, localMode: LocalMemberColdMode): Promise<ColdMemberResult>;
   request<const O extends MemberBase>(path: typeof memberPatchPath, method: 'patch',
@@ -602,6 +622,8 @@ export function createTransport(config: TransportConfig): Transport {
   const baseUrl = config.baseUrl.replace(/\/+$/, '');
   const platform = config.platform ?? wechatPlatform;
 
+  function request(path:typeof caseMessagesPath, method:'post', options:FirstGoalBaselineOptions,
+    localMode:LocalFirstGoalBaselineMode): Promise<FirstGoalBaselineRecordResult>;
   function request<const O extends MemberColdBase>(path: typeof memberPatchPath, method: 'patch',
     options: O & ColdMemberCheck<NoInfer<O>>, localMode: LocalMemberColdMode): Promise<ColdMemberResult>;
   function request<const O extends MemberBase>(path: typeof memberPatchPath, method: 'patch',
@@ -661,10 +683,11 @@ export function createTransport(config: TransportConfig): Transport {
     let ownObservedMemberName = false;
     let outcomeSelection = false;
     let verifiedPendingProcessing = false;
+    let firstGoalBaseline = false;
     try {
       if (arguments.length > 4 || (runtime != null
         && ('ownObservedMemberName' in Object(runtime) || 'outcomeSelection' in Object(runtime)
-          || 'verifiedPendingProcessing' in Object(runtime)))) return {kind:'invalid'};
+          || 'verifiedPendingProcessing' in Object(runtime) || 'firstGoalBaseline' in Object(runtime)))) return {kind:'invalid'};
       if (arguments.length === 4) {
         if (typeof localMode !== 'object' || localMode === null
           || (Object.getPrototypeOf(localMode) !== Object.prototype && Object.getPrototypeOf(localMode) !== null)) return {kind:'invalid'};
@@ -677,6 +700,7 @@ export function createTransport(config: TransportConfig): Transport {
         if (memberPatch && name === 'ownObservedMemberName') ownObservedMemberName = true;
         else if (outcomeRead && name === 'outcomeSelection') outcomeSelection = true;
         else if (verifiedProcessingRead && name === 'verifiedPendingProcessing') verifiedPendingProcessing = true;
+        else if (path === caseMessagesPath && method === 'post' && name === 'firstGoalBaseline') firstGoalBaseline = true;
         else return {kind:'invalid'};
       }
       if (memberPatch && hasMemberIfMatch(runtime?.header) !== ownObservedMemberName) return {kind:'invalid'};
@@ -696,6 +720,8 @@ export function createTransport(config: TransportConfig): Transport {
       init = buildInit(baseUrl, resolvedPath, method, timeoutMs, runtime);
       if (!validOwnObservedMemberRequest(path, method, runtime?.pathParams, runtime?.query, runtime?.body,
         runtime?.header, init, ownObservedMemberName)) return {kind:'invalid'};
+      if (!validFirstGoalBaselineRequest(path,method,runtime?.pathParams,runtime?.query,runtime?.body,
+        init,firstGoalBaseline)) return {kind:'invalid'};
       if (!validStaffOutcomeSelectionRequest(path,method,runtime?.pathParams,runtime?.query,runtime?.body,
         init.header,init.url,outcomeSelection)) return {kind:'invalid'};
       if (!validStaffVerifiedProcessingRequest(path,method,runtime?.pathParams,runtime?.query,runtime?.body,
