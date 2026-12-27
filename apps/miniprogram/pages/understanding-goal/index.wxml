@@ -44,6 +44,23 @@
       <view wx:elif="{{draft.stage === 'considering'}}" class="x-kicker x-tight">考虑中 · 尚未正式保存</view>
       <view wx:else class="x-kicker x-tight">已暂缓 · 草案仅保留在本页面</view>
       <view wx:if="{{draft.revision}}" class="x-note x-tight">沿用本版已有的基线，保留目标、观察办法与时段。</view>
+      <block wx:if="{{!draft.revision && view.firstSaveOffered && draft.stage !== 'deferred' && !firstSavePending}}">
+        <button wx:if="{{baseline.status === 'editing' && baseline.recovery.kind !== 'available' && baseline.recovery.kind !== 'checking'}}"
+          disabled="{{working}}" bindtap="lookupRecordedBaseline" class="x-secondary x-space">查找以前为这版目标记下的情况</button>
+        <view wx:if="{{baseline.recovery.kind === 'checking'}}" role="status" class="x-inset">正在核对本人原记录。</view>
+        <view wx:if="{{baseline.recovery.kind === 'unavailable' || baseline.recovery.kind === 'failed'}}" role="status" class="x-note x-space">本次无法核实可用的原记录。</view>
+        <block wx:if="{{baseline.recovery.kind === 'available'}}">
+          <view class="x-kicker x-space">第 {{baseline.recovery.formulationVersion}} 版问题理解 · 原记录时间（UTC）{{baseline.recovery.recordedAt}}</view>
+          <text class="goal-value" user-select="true">{{baseline.recovery.content}}</text>
+          <button disabled="{{working}}" bindtap="adoptRecordedBaseline" class="x-primary x-space">继续用原记录</button>
+          <button disabled="{{working}}" bindtap="dismissRecoveredBaseline" class="x-link">暂不使用</button>
+        </block>
+        <block wx:if="{{baseline.recovered}}">
+          <view wx:if="{{draft.stage === 'editing'}}" class="x-kicker x-space">已选择原记录 · {{baseline.recordedAt}}</view>
+          <text wx:if="{{draft.stage === 'editing'}}" class="goal-value" user-select="true">{{baseline.content}}</text>
+          <button disabled="{{working}}" bindtap="dismissRecoveredBaseline" class="x-link">取消使用原记录</button>
+        </block>
+      </block>
       <block wx:if="{{draft.stage !== 'deferred'}}">
         <view wx:for="{{draft.fields}}" wx:key="key"
           class="draft-line {{item.key === 'targetDescription' ? 'goal-focus' : ''}}">
@@ -54,19 +71,23 @@
         </view>
       </block>
       <view wx:if="{{!draft.revision && !view.firstSaveOffered}}" class="x-note x-space">正式保存还需要本案获准使用的基线和依赖材料。</view>
-      <block wx:if="{{!draft.revision && view.firstSaveOffered && draft.stage === 'considering'}}">
+      <block wx:if="{{!draft.revision && view.firstSaveOffered && draft.stage === 'considering' && baseline.recovery.kind !== 'available' && baseline.recovery.kind !== 'checking'}}">
         <view class="x-row x-section">
           <image class="x-icon" mode="aspectFit" src="/art/icon-02.png" aria-hidden="true"/>
           <view class="x-title x-grow">记录你现在观察到的情况</view>
         </view>
-        <view class="x-note x-space">这段文字会记录在当前问题下，作为第 {{view.formulation.version}} 版问题理解所对应目标的起点。请写你自己观察到的情况和时间。</view>
+        <view class="x-note x-space">这段话将作为当前问题此版（第 {{view.formulation.version}} 版）理解的目标起点。只有你本人在仍获授权时可回看原话，并自行决定是否用于目标。请写你自己观察到的情况和时间。</view>
         <textarea wx:if="{{baseline.status === 'editing'}}" value="{{baseline.content}}" bindinput="updateBaseline" maxlength="8000" class="x-area x-space baseline-area" aria-label="记录你现在观察到的情况"/>
         <text wx:else class="goal-value" user-select="true">{{baseline.content}}</text>
         <button wx:if="{{baseline.status === 'editing'}}" disabled="{{working || !baseline.content}}" bindtap="submitBaseline" class="x-primary x-space {{working || !baseline.content ? 'x-disabled' : ''}}">记录我现在看到的情况</button>
         <view wx:if="{{baseline.status === 'recording'}}" role="status" class="x-inset">正在记录</view>
         <button wx:if="{{baseline.status === 'unknown'}}" disabled="{{working}}" bindtap="submitBaseline" class="x-primary x-space {{working ? 'x-disabled' : ''}}">重试核对这条记录</button>
+        <block wx:if="{{baseline.status === 'unverified' && firstSavePending}}">
+          <view class="x-note x-space">本次无法核实原记录。重试只核对原目标提交。</view>
+          <button disabled="{{working}}" bindtap="submitFirstGoal" class="x-primary x-space">重试核对第 1 版目标</button>
+        </block>
         <block wx:if="{{baseline.status === 'recorded'}}">
-          <view class="x-kicker x-space">已记录 · {{baseline.recordedAt}}</view>
+          <view class="x-kicker x-space">{{baseline.recovered ? '已选择原记录' : '已记录'}} · {{baseline.recordedAt}}</view>
           <button disabled="{{working}}" bindtap="submitFirstGoal" class="x-primary x-space {{working ? 'x-disabled' : ''}}">{{firstSavePending ? '重试核对第 1 版目标' : '正式保存第 1 版目标'}}</button>
           <button wx:if="{{baseline.deletion.status === 'available'}}" disabled="{{working}}" bindtap="chooseBaselineDeletion" class="x-link request-delete {{working ? 'x-disabled' : ''}}">申请删除刚记录的这条情况</button>
           <block wx:if="{{baseline.deletion.status === 'confirm'}}">
@@ -86,11 +107,11 @@
           <view wx:if="{{baseline.deletion.status === 'unavailable'}}" role="status" class="x-inset">当前无法提交这条记录的删除申请。</view>
         </block>
       </block>
-      <button wx:if="{{draft.stage === 'editing'}}" bindtap="considerDraft" class="x-primary x-space">核对填写内容</button>
+      <button wx:if="{{draft.stage === 'editing'}}" disabled="{{working}}" bindtap="considerDraft" class="x-primary x-space">核对填写内容</button>
       <button wx:if="{{draft.stage !== 'editing' && !firstSavePending}}" disabled="{{working}}" bindtap="openDraft" class="x-secondary x-space {{working ? 'x-disabled' : ''}}">继续填写</button>
       <button wx:if="{{draft.stage === 'considering' && draft.revision}}" bindtap="saveDraftRevision" class="x-primary x-space">正式保存新版目标</button>
       <view class="x-wrap draft-exit">
-        <button wx:if="{{draft.stage !== 'deferred'}}" bindtap="deferDraft" class="x-link">稍后再看</button>
+        <button wx:if="{{draft.stage !== 'deferred'}}" disabled="{{working}}" bindtap="deferDraft" class="x-link">稍后再看</button>
         <button wx:if="{{baseline.status !== 'unknown' && !firstSavePending}}" disabled="{{working}}" bindtap="discardDraft" class="x-link discard {{working ? 'x-disabled' : ''}}">放弃本次修改</button>
       </view>
     </view>

@@ -13,6 +13,11 @@ const deletionPath = '/api/v1/data-requests';
 const deletionReceipt = { id: 'f0000000-0000-4000-8000-000000000009', type: 'DELETE', scopeKind: 'OWN_DIALOGUE_MESSAGE',
   submittedAt: date, statusAtSubmission: 'PENDING' };
 const observation = '这周一到周三，睡前关屏以后我们有两次争执。';
+const receiptPath = casePath + '/messages/first-goal-baseline-receipt';
+const markedBody = content => ({ mode: 'FIRST_GOAL_BASELINE', expectedCaseVersion: locator.version, formulationId, formulationVersion: 3, content });
+const priorReceipt = (content = observation) => ({ state: 'AVAILABLE', caseId, caseVersion: locator.version,
+  formulationId, formulationVersion: 3, messageId, recordedAt: date, content });
+const noStore = { 'Cache-Control': 'no-store' };
 const binding = { state: 'AVAILABLE', formulationId, formulationVersion: 3 };
 const evidence = { type: 'DIALOGUE_MESSAGE', id: messageId };
 const values = ['共同商量睡前关屏', '记有无争执', '一周', '我先听完孩子的意见', '留出必要的学习联系', '下周一回顾'];
@@ -82,13 +87,19 @@ function server(options = {}) {
       confirm: options.noConfirm || phase !== 'GOALS' || goal.state === 'ABSENT' ? { decision: 'BLOCKED' }
         : { decision: 'ALLOWED', basis: { caseVersion: version, goalId, goalVersion: 1 } },
     }];
+    else if (path === receiptPath) {
+      const returned = goal.state === 'ABSENT' && message && message.body.mode === 'FIRST_GOAL_BASELINE'
+        ? priorReceipt(message.body.content) : { state: 'UNAVAILABLE' };
+      reply = options.receiptReply ? options.receiptReply() : [200, options.priorBaseline ?? returned, noStore];
+    }
     else if (path.endsWith('/messages')) {
-      if (!message) {
+      if (options.messagePhaseConflict) reply = [409, { code: 'CASE_PHASE_CONFLICT', message: 'fixture basis changed' }, noStore];
+      else if (!message) {
         message = { key, body };
-        if (!options.messageLost) reply = [201, { id: messageId, caseId, recordedAt: date }];
+        if (!options.messageLost) reply = [201, { id: messageId, caseId, recordedAt: date }, noStore];
       } else {
         expect({ key, body }).toEqual(message);
-        reply = [201, { id: messageId, caseId, recordedAt: date }];
+        reply = [201, { id: messageId, caseId, recordedAt: date }, noStore];
       }
     } else if (path === deletionPath) {
       if (deletionWrite) {
@@ -123,7 +134,9 @@ function server(options = {}) {
       if (!options.confirmLost) reply = [200, { operation: 'CONFIRM', goalId, goalVersion: 1, caseVersion: version, phase,
         confirmationState: 'CONFIRMED', confirmedBy: personId, confirmedAt: date }];
     }
-    const deliver = path.endsWith('/return-summary') && options.holdSummary ? options.holdSummary : queueMicrotask;
+    const deliver = path === receiptPath && options.holdReceipt ? options.holdReceipt
+      : path === casePath + '/goals' && request.method === 'POST' && options.holdSave ? options.holdSave
+      : path.endsWith('/return-summary') && options.holdSummary ? options.holdSummary : queueMicrotask;
     deliver(() => reply
       ? request.success({ statusCode: reply[0], data: JSON.stringify(reply[1]), header: { 'content-type': 'application/json', ...reply[2] } })
       : request.fail({ errMsg: 'request:fail timeout' }));
@@ -169,7 +182,7 @@ it('records the caregiver’s current observation, saves a distinct first versio
   await panel.submitBaseline();
   expect(panel.data.baseline).toEqual({ content: observation, status: 'recorded', recordedAt: date,
     deletion: { status: 'available' } });
-  expect(writes().map(call => call.body)).toEqual([{ content: observation }]);
+  expect(writes().map(call => call.body)).toEqual([markedBody(observation)]);
   await panel.submitBaseline();
   await panel.submitFirstGoal();
   expect(panel.data.notice).toBe('已保存第 1 版目标，仍待你另行确认。');
@@ -597,4 +610,273 @@ it('discards the new summary when the page hides during the return', async () =>
   expect(plan.data.view.kind).toBe('hidden');
   expect(calls.some(call => call.path.endsWith('/interventions'))).toBe(false);
   expect(writes()).toHaveLength(3);
+});
+
+
+it('finds the one permitted prior original without automatically recording, adopting or saving', async () => {
+  const exact = '  原来的观察，未改写。\n由我当时记录。  ';
+  const { panel, writes, calls } = await mountGoal({ priorBaseline: priorReceipt(exact) });
+  panel.openDraft();
+  expect(calls.filter(call => call.path === receiptPath)).toHaveLength(0);
+  await panel.lookupRecordedBaseline();
+  expect(panel.data.baseline.recovery).toEqual({ kind: 'available', content: exact, recordedAt: date, formulationVersion: 3 });
+  expect(panel.data.baseline).toMatchObject({ content: '', status: 'editing' });
+  await panel.submitFirstGoal();
+  expect(writes()).toEqual([]);
+  panel.adoptRecordedBaseline();
+  expect(panel.data.baseline).toEqual({ content: exact, status: 'recorded', recordedAt: date, recovered: true });
+  panel.chooseBaselineDeletion();
+  await panel.submitBaselineDeletion();
+  expect(writes()).toEqual([]);
+  values.forEach((value, index) => panel.updateDraft({ detail: { value }, currentTarget: { dataset: { index } } }));
+  panel.considerDraft();
+  expect(writes()).toEqual([]);
+  await panel.submitFirstGoal();
+  expect(writes()).toHaveLength(1);
+  expect(writes()[0]).toMatchObject({ path: casePath + '/goals', method: 'POST', ifMatch: '"case-v2"',
+    body: { operation: 'SAVE', baselineRefs: [evidence] } });
+  expect(calls.filter(call => call.path === receiptPath)).toHaveLength(2);
+  expect(panel.data.view.goal.status).toBe('待确认');
+  expect(panel.data.baseline.recovery).toBeUndefined();
+  expect(panel.data.baseline.content).toBe('');
+  await panel.submitConfirmation();
+  expect(writes()).toHaveLength(1);
+});
+
+it.each([
+  [200, { state: 'UNAVAILABLE' }, noStore],
+  [200, { ...priorReceipt(), formulationVersion: 2 }, noStore],
+  [200, { ...priorReceipt(), caseVersion: 3 }, noStore],
+  [500, { code: 'INTERNAL_ERROR', message: 'fixture unavailable' }, noStore],
+])('does not select or write when the dedicated original is not verified (%j)', async (...reply) => {
+  const { panel, writes } = await mountGoal({ receiptReply: () => reply });
+  fillGoal(panel);
+  await panel.lookupRecordedBaseline();
+  expect(['failed', 'unavailable']).toContain(panel.data.baseline.recovery.kind);
+  expect(JSON.stringify(panel.data.baseline.recovery)).not.toContain(observation);
+  panel.adoptRecordedBaseline();
+  await panel.submitFirstGoal();
+  expect(writes()).toEqual([]);
+});
+
+it('clears a previously selected recovered original when the server can no longer verify it before SAVE', async () => {
+  const options = { priorBaseline: priorReceipt() };
+  const { panel, writes } = await mountGoal(options);
+  fillGoal(panel);
+  await panel.lookupRecordedBaseline();
+  panel.adoptRecordedBaseline();
+  options.priorBaseline = { state: 'UNAVAILABLE' };
+  await panel.submitFirstGoal();
+  expect(writes()).toEqual([]);
+  expect(panel.data.baseline.content).toBe('');
+  expect(panel.data.baseline.recovery).toBeUndefined();
+  expect(panel.data.notice).toContain('暂未提交目标');
+});
+
+it('holds an uncertain first SAVE on the original key while hiding the previously read original on an unavailable verification request', async () => {
+  const options = { priorBaseline: priorReceipt(), saveLostBeforeWrite: true };
+  const { panel, writes } = await mountGoal(options);
+  fillGoal(panel);
+  await panel.lookupRecordedBaseline();
+  panel.adoptRecordedBaseline();
+  await panel.submitFirstGoal();
+  expect(panel.data.firstSavePending).toBe(true);
+  options.receiptReply = () => [500, { code: 'INTERNAL_ERROR', message: 'fixture unavailable' }, noStore];
+  await panel.submitFirstGoal();
+  expect(writes()).toHaveLength(1);
+  expect(panel.data.baseline).toEqual({ status: 'unverified', content: '' });
+  expect(panel.data.baseline.recovery).toBeUndefined();
+  expect(panel.data.firstSavePending).toBe(true);
+  delete options.receiptReply;
+  await panel.submitFirstGoal();
+  expect(writes()).toHaveLength(2);
+  expect(writes()[1]).toEqual(writes()[0]);
+  expect(panel.data.view.goal.status).toBe('待确认');
+});
+
+it('ignores a late prior receipt after clearing or replacing its component binding', async () => {
+  let release;
+  const options = { priorBaseline: priorReceipt(), holdReceipt: deliver => { release = deliver; } };
+  const { panel, calls, writes } = await mountGoal(options);
+  panel.openDraft();
+  const old = panel.lookupRecordedBaseline();
+  await vi.waitFor(() => expect(release).toBeTypeOf('function'));
+  expect(calls.filter(call => call.path === receiptPath)).toHaveLength(1);
+  panel.clear();
+  release();
+  await old;
+  panel.adoptRecordedBaseline();
+  expect(panel.data.baseline.recovery).toBeUndefined();
+  expect(panel.data.baseline.content).toBe('');
+  expect(panel.data.view.kind).toBe('hidden');
+  expect(writes()).toEqual([]);
+});
+
+it('clears the current component when its dedicated receipt read returns a session expiry', async () => {
+  const { panel, writes } = await mountGoal({ receiptReply: () => [401, { code: 'UNAUTHENTICATED', message: 'fixture expiry' }, noStore] });
+  panel.openDraft();
+  await panel.lookupRecordedBaseline();
+  expect(panel.data.view.kind).toBe('session-unavailable');
+  expect(panel.data.baseline.recovery).toBeUndefined();
+  expect(panel.data.baseline.content).toBe('');
+  expect(panel.data.draft).toBeNull();
+  expect(writes()).toEqual([]);
+});
+
+it('retains the original warm record and separate SAVE while sending the disclosed new purpose without rewriting the text', async () => {
+  const { panel, writes } = await nativePanel();
+  const exact = '  本人原话。\n保留原样。  ';
+  panel.updateBaseline({ detail: { value: exact } });
+  await panel.submitBaseline();
+  expect(writes()[0].body).toEqual(markedBody(exact));
+  expect(panel.data.baseline.content).toBe(exact);
+  expect(panel.data.baseline.status).toBe('recorded');
+  await panel.submitFirstGoal();
+  expect(writes()).toHaveLength(2);
+});
+
+
+it('keeps the first marked record unsubmitted when the server definitively reports a changed basis', async () => {
+  const { panel, writes } = await nativePanel({ messagePhaseConflict: true });
+  await panel.submitBaseline();
+  expect(panel.data.baseline).toEqual({ content: observation, status: 'editing' });
+  expect(panel.data.notice).toContain('当前问题或依据已变化');
+  await panel.submitFirstGoal();
+  expect(writes()).toHaveLength(1);
+  expect(writes()[0].body).toEqual(markedBody(observation));
+});
+
+
+it.each([false, true])('leaving a goal chapter drops a recovered candidate or adoption without losing the six fields (%s)', async selected => {
+  const { panel, calls, writes } = await mountGoal({ priorBaseline: priorReceipt() });
+  fillGoal(panel);
+  const local = '这次新输入但尚未记录的文字';
+  panel.updateBaseline({ detail: { value: local } });
+  await panel.lookupRecordedBaseline();
+  if (selected) panel.adoptRecordedBaseline();
+  const fields = structuredClone(panel.data.draft);
+  const before = calls.length;
+  panel.leaveGoalChapter();
+  expect(panel.data.baseline).toEqual({ content: selected ? '' : local, status: 'editing' });
+  expect(panel.data.baseline.recovery).toBeUndefined();
+  expect(panel.data.draft).toEqual(fields);
+  panel.adoptRecordedBaseline();
+  await panel.submitFirstGoal();
+  expect(calls).toHaveLength(before);
+  expect(writes()).toEqual([]);
+  await panel.lookupRecordedBaseline();
+  expect(panel.data.baseline.recovery.kind).toBe('available');
+  expect(writes()).toEqual([]);
+});
+
+it('cancels only the currently pending original lookup on chapter exit, ignoring a late previous result', async () => {
+  let release;
+  const options = { priorBaseline: priorReceipt(), holdReceipt: deliver => { release = deliver; } };
+  const { panel, writes } = await mountGoal(options);
+  fillGoal(panel);
+  const draft = structuredClone(panel.data.draft);
+  const old = panel.lookupRecordedBaseline();
+  await vi.waitFor(() => expect(release).toBeTypeOf('function'));
+  panel.leaveGoalChapter();
+  expect(panel.data.baseline.recovery).toBeUndefined();
+  expect(panel.data.working).toBe(false);
+  expect(panel.data.draft).toEqual(draft);
+  const deliverOld = release;
+  delete options.holdReceipt;
+  options.priorBaseline = { state: 'UNAVAILABLE' };
+  await panel.lookupRecordedBaseline();
+  expect(panel.data.baseline.recovery).toEqual({ kind: 'unavailable' });
+  deliverOld();
+  await old;
+  expect(panel.data.baseline.recovery).toEqual({ kind: 'unavailable' });
+  expect(writes()).toEqual([]);
+});
+
+it('leaves the warm marked 201 and its complete draft, including unknown original key retry, completely unchanged', async () => {
+  const { panel, writes, calls } = await mountGoal({ messageLost: true, saveLostBeforeWrite: true });
+  fillGoal(panel);
+  await panel.submitBaseline();
+  const unknown = structuredClone(panel.data);
+  const n = calls.length;
+  panel.leaveGoalChapter();
+  expect(panel.data).toEqual(unknown);
+  expect(calls).toHaveLength(n);
+  await panel.submitBaseline();
+  expect(writes()[1]).toEqual(writes()[0]);
+  const recorded = structuredClone(panel.data);
+  panel.leaveGoalChapter();
+  expect(panel.data).toEqual(recorded);
+  await panel.submitFirstGoal();
+  const before = structuredClone(panel.data);
+  panel.leaveGoalChapter();
+  expect(panel.data).toEqual(before);
+  await panel.submitFirstGoal();
+  expect(writes()[3]).toEqual(writes()[2]);
+  expect(panel.data.view.goal.status).toBe('待确认');
+});
+
+it('hides an actually uncertain recovered SAVE on leaving, while a deliberate retry still uses the exact original command', async () => {
+  const { panel, writes, calls } = await mountGoal({ priorBaseline: priorReceipt(), saveLostBeforeWrite: true });
+  fillGoal(panel);
+  await panel.lookupRecordedBaseline();
+  panel.adoptRecordedBaseline();
+  await panel.submitFirstGoal();
+  expect(panel.data.firstSavePending).toBe(true);
+  const exact = structuredClone(panel.data.draft);
+  const n = calls.length;
+  panel.leaveGoalChapter();
+  expect(panel.data.baseline).toEqual({ content: '', status: 'unverified' });
+  expect(panel.data.firstSavePending).toBe(true);
+  expect(panel.data.draft).toEqual(exact);
+  await panel.lookupRecordedBaseline();
+  expect(calls).toHaveLength(n);
+  await panel.submitFirstGoal();
+  expect(writes()).toHaveLength(2);
+  expect(writes()[1]).toEqual(writes()[0]);
+  expect(panel.data.view.goal.status).toBe('待确认');
+});
+
+it('does not turn an explicitly started but undispatched recovered SAVE preflight into an unknown sent command on exit', async () => {
+  const options = { priorBaseline: priorReceipt() };
+  const { panel, writes } = await mountGoal(options);
+  fillGoal(panel);
+  await panel.lookupRecordedBaseline();
+  panel.adoptRecordedBaseline();
+  let release;
+  options.holdReceipt = deliver => { release = deliver; };
+  const pending = panel.submitFirstGoal();
+  await vi.waitFor(() => expect(release).toBeTypeOf('function'));
+  expect(writes()).toEqual([]);
+  panel.leaveGoalChapter();
+  expect(panel.data.baseline).toEqual({ content: '', status: 'editing' });
+  expect(panel.data.working).toBe(false);
+  expect(panel.data.firstSavePending).toBe(false);
+  release();
+  await pending;
+  await panel.submitFirstGoal();
+  expect(writes()).toEqual([]);
+});
+
+it('preserves the actual in-flight recovered SAVE and late unknown receipt without showing the departed cold text', async () => {
+  let release;
+  const options = { priorBaseline: priorReceipt(), saveLostBeforeWrite: true, holdSave: deliver => { release = deliver; } };
+  const { panel, writes } = await mountGoal(options);
+  fillGoal(panel);
+  await panel.lookupRecordedBaseline();
+  panel.adoptRecordedBaseline();
+  const pending = panel.submitFirstGoal();
+  await vi.waitFor(() => expect(release).toBeTypeOf('function'));
+  expect(writes()).toHaveLength(1);
+  panel.leaveGoalChapter();
+  expect(panel.data.baseline).toEqual({ content: '', status: 'unverified' });
+  expect(panel.data.working).toBe(true);
+  release();
+  await pending;
+  expect(panel.data.firstSavePending).toBe(true);
+  expect(panel.data.baseline).toEqual({ content: '', status: 'unverified' });
+  delete options.holdSave;
+  await panel.submitFirstGoal();
+  expect(writes()).toHaveLength(2);
+  expect(writes()[1]).toEqual(writes()[0]);
+  expect(panel.data.view.goal.status).toBe('待确认');
 });

@@ -7,12 +7,17 @@ type FirstDraft = Extract<GoalDraft, { kind: 'new' }>;
 type Dependency = SaveRequest['dependencyRefs'][number];
 type Snapshot = Awaited<ReturnType<typeof readUnderstandingGoal>>;
 export type BaselineSubmission = { basis: FirstDraft; content: string; key: string };
-export type BaselineReceipt = BaselineSubmission & { id: string; caseId: string; recordedAt: string };
+type BaselineSource = { basis: FirstDraft; content: string; id: string; caseId: string; recordedAt: string };
+export type RecordedBaseline = BaselineSource & { origin: 'recorded'; key: string };
+export type RecoveredBaseline = BaselineSource & { origin: 'recovered' };
+export type BaselineReceipt = RecordedBaseline | RecoveredBaseline;
 export type FirstSaveSubmission = { baseline: BaselineReceipt; fields: DraftFields; key: string; request?: SaveRequest };
 
-type BaselineOutcome = { kind: 'recorded'; receipt: BaselineReceipt }
-  | { kind: 'unavailable' | 'changed' | 'unknown' | 'denied' };
-type FirstSaveOutcome = { snapshot: Snapshot; notice: string; retry?: FirstSaveSubmission };
+type BaselineOutcome = { kind: 'recorded'; receipt: RecordedBaseline }
+  | { kind: 'unavailable' | 'changed' | 'unknown' | 'denied' | 'session' };
+type ReceiptOutcome = { kind: 'available'; source: RecoveredBaseline }
+  | { kind: 'unavailable' | 'failed' | 'denied' | 'session' };
+type FirstSaveOutcome = { snapshot: Snapshot; notice: string; retry?: FirstSaveSubmission; hideBaseline?: true; sessionExpired?: true };
 const unknownSave = '暂时无法核实本次目标提交，重试会使用同一次提交。';
 
 export function firstDraftFieldsValid(fields: DraftFields): boolean {
@@ -32,13 +37,14 @@ function sameDraft(latest: GoalDraft | undefined, displayed: FirstDraft): latest
 async function readFirstGoalBasis(
   transport: Transport, context: UnderstandingGoalContext, locator: CaseLocator,
   displayed: FirstDraft, signal: TransportSignal,
-): Promise<{ snapshot: Snapshot; dependencies?: Dependency[]; readFailed?: true }> {
+): Promise<{ snapshot: Snapshot; dependencies?: Dependency[]; readFailed?: true; sessionExpired?: true }> {
   const snapshot = await readUnderstandingGoal(transport, context, locator, signal, true);
   if (signal.cancelled || !sameDraft(snapshot.draft, displayed)) return { snapshot };
   const result = await transport.request('/api/v1/cases/{id}/problem-formulations/current', 'get', {
     bearerToken: context.bearerToken, pathParams: { id: locator.caseId }, signal,
   });
-  if (result.kind === 'http' && [401, 403, 404].includes(result.status)) return { snapshot: { view: { kind: 'unavailable' } } };
+  if (result.kind === 'http' && [401, 403, 404].includes(result.status)) return { snapshot: { view: { kind: 'unavailable' } },
+    ...(result.status === 401 ? { sessionExpired: true as const } : {}) };
   if (result.kind !== 'data') return { snapshot, readFailed: true };
   if (signal.cancelled || result.status !== 200
     || result.data.caseVersion !== displayed.caseVersion) return { snapshot };
@@ -56,62 +62,133 @@ async function readFirstGoalBasis(
   return { snapshot, dependencies };
 }
 
+// The dedicated source never accepts an id/key from the caller. Its original
+// content and recordedAt are displayed without deriving them from other messages.
+async function readBaselineReceipt(
+  transport: Transport, context: UnderstandingGoalContext, locator: CaseLocator,
+  basis: FirstDraft, signal: TransportSignal,
+): Promise<ReceiptOutcome> {
+  const result = await transport.request('/api/v1/cases/{id}/messages/first-goal-baseline-receipt', 'get', {
+    bearerToken: context.bearerToken, pathParams: { id: locator.caseId }, signal,
+  });
+  if (signal.cancelled) return { kind: 'unavailable' };
+  if (result.kind === 'http' && result.status === 401) return { kind: 'session' };
+  if (result.kind === 'http' && [403, 404].includes(result.status)) return { kind: 'denied' };
+  if (result.kind !== 'data' || result.status !== 200) return { kind: 'failed' };
+  const row = result.data;
+  if (row.state !== 'AVAILABLE' || row.caseId !== locator.caseId || row.caseVersion !== basis.caseVersion
+    || row.formulationId !== basis.formulationId || row.formulationVersion !== basis.formulationVersion) return { kind: 'unavailable' };
+  return { kind: 'available', source: { origin: 'recovered', basis, caseId: row.caseId, id: row.messageId,
+    content: row.content, recordedAt: row.recordedAt } };
+}
+
+export async function findGoalBaseline(
+  transport: Transport, context: UnderstandingGoalContext, locator: CaseLocator,
+  basis: FirstDraft, signal: TransportSignal,
+): Promise<ReceiptOutcome> {
+  if (context.readOnly || !basis.saveOffered) return { kind: 'unavailable' };
+  const check = async () => {
+    const result = await readFirstGoalBasis(transport, context, locator, basis, signal);
+    if (signal.cancelled) return 'unavailable' as const;
+    if (result.sessionExpired) return 'session' as const;
+    if (result.snapshot.view.kind === 'unavailable') return 'denied' as const;
+    if (result.readFailed || result.snapshot.view.kind === 'failed') return 'failed' as const;
+    return result.dependencies ? 'available' as const : 'unavailable' as const;
+  };
+  const first = await check();
+  if (first !== 'available') return { kind: first };
+  const receipt = await readBaselineReceipt(transport, context, locator, basis, signal);
+  if (receipt.kind !== 'available') return receipt;
+  const current = await check();
+  return current === 'available' ? receipt : { kind: current };
+}
+
+function sameBaseline(source: RecoveredBaseline, baseline: BaselineReceipt): boolean {
+  return source.id === baseline.id && source.caseId === baseline.caseId && source.content === baseline.content
+    && source.recordedAt === baseline.recordedAt && sameDraft(source.basis, baseline.basis);
+}
+
 export async function recordGoalBaseline(
   transport: Transport, context: UnderstandingGoalContext, locator: CaseLocator,
   submission: BaselineSubmission, signal: TransportSignal,
 ): Promise<BaselineOutcome> {
   if (context.readOnly === true || !/^[a-f0-9]{32}$/.test(submission.key)
     || !submission.content.trim() || submission.content.length > 8000) return { kind: 'unavailable' };
-  const { snapshot, dependencies } = await readFirstGoalBasis(transport, context, locator, submission.basis, signal);
+  const { snapshot, dependencies, sessionExpired } = await readFirstGoalBasis(transport, context, locator, submission.basis, signal);
   if (signal.cancelled) return { kind: 'unavailable' };
+  if (sessionExpired) return { kind: 'session' };
   if (snapshot.view.kind === 'unavailable') return { kind: 'denied' };
   if (!dependencies) return { kind: 'changed' };
   const result = await transport.request('/api/v1/cases/{id}/messages', 'post', {
     bearerToken: context.bearerToken, signal, pathParams: { id: locator.caseId },
-    header: { 'Idempotency-Key': submission.key }, body: { content: submission.content },
-  });
+    header: { 'Idempotency-Key': submission.key }, body: {
+      mode: 'FIRST_GOAL_BASELINE', expectedCaseVersion: submission.basis.caseVersion,
+      formulationId: submission.basis.formulationId, formulationVersion: submission.basis.formulationVersion,
+      content: submission.content,
+    },
+  }, { firstGoalBaseline: true });
   if (signal.cancelled) return { kind: 'unknown' };
   if (result.kind === 'data' && result.status === 201 && 'id' in result.data && result.data.caseId === locator.caseId) {
-    return { kind: 'recorded', receipt: { ...submission, id: result.data.id, caseId: result.data.caseId, recordedAt: result.data.recordedAt } };
+    return { kind: 'recorded', receipt: { ...submission, origin: 'recorded', id: result.data.id, caseId: result.data.caseId, recordedAt: result.data.recordedAt } };
   }
-  if (result.kind === 'http' && [401, 403, 404].includes(result.status)) return { kind: 'denied' };
+  if (result.kind === 'http' && result.status === 401) return { kind: 'session' };
+  if (result.kind === 'http' && [403, 404].includes(result.status)) return { kind: 'denied' };
+  if (result.kind === 'http' && result.status === 409 && result.error.code === 'CASE_PHASE_CONFLICT') return { kind: 'changed' };
   return { kind: 'unknown' };
 }
 
 export async function saveFirstGoal(
   transport: Transport, context: UnderstandingGoalContext, locator: CaseLocator,
-  submission: FirstSaveSubmission, signal: TransportSignal,
+  submission: FirstSaveSubmission, signal: TransportSignal, onDispatch?: () => void,
 ): Promise<FirstSaveOutcome> {
   const { baseline, fields, key } = submission;
   const { basis } = baseline;
-  const { snapshot, dependencies, readFailed } = await readFirstGoalBasis(transport, context, locator, basis, signal);
-  if (signal.cancelled || !/^[a-f0-9]{32}$/.test(key) || key === baseline.key || baseline.caseId !== locator.caseId
+  const { snapshot, dependencies, readFailed, sessionExpired } = await readFirstGoalBasis(transport, context, locator, basis, signal);
+  if (signal.cancelled || !/^[a-f0-9]{32}$/.test(key) || (baseline.origin === 'recorded' && key === baseline.key) || baseline.caseId !== locator.caseId
     || !firstDraftFieldsValid(fields)) return { snapshot, notice: '目标内容或当前问题无法核对。' };
+  if (sessionExpired) return { snapshot, notice: '当前会话已失效，请重新登录。', sessionExpired: true };
   if (!dependencies) {
     if (submission.request && sameFirstGoal(snapshot, basis, submission.request)) {
       return { snapshot, notice: '当前已读到相同的第 1 版待确认目标，本次提交的回执暂无法核实。' };
     }
     if (readFailed || snapshot.view.kind === 'failed') {
+      if (baseline.origin === 'recovered' && !submission.request) return { snapshot,
+        notice: '暂时无法核对原记录和保存条件，目标尚未提交。请重新查看。' };
       const notice = submission.request ? unknownSave
         : '你描述的情况已记录。暂时无法核对保存条件，目标尚未提交。请重试。';
-      return { snapshot, notice, retry: submission };
+      return { snapshot, notice, retry: submission, ...(baseline.origin === 'recovered' ? { hideBaseline: true as const } : {}) };
     }
     return { snapshot, notice: withRecordedBaseline(snapshot, submission.request
       ? '问题或理解版本已变化，仍无法核实原目标提交。' : '问题或理解版本已变化，暂未提交目标。') };
   }
 
+  // A previously seen receipt is not current authority to SAVE. Re-read the
+  // exact sole source before either kind of first-goal SAVE.
+  const receipt = await readBaselineReceipt(transport, context, locator, basis, signal);
+  if (receipt.kind === 'session') return { snapshot: { view: { kind: 'unavailable' } },
+    notice: '当前会话已失效，请重新登录。', sessionExpired: true };
+  if (receipt.kind === 'failed') return submission.request ? { snapshot, notice: unknownSave, retry: submission, hideBaseline: true }
+    : { snapshot, notice: '暂时无法核对这条原记录，目标尚未提交。请重新查看。' };
+  if (receipt.kind !== 'available' || !sameBaseline(receipt.source, baseline)) return {
+    snapshot: receipt.kind === 'denied' ? { view: { kind: 'unavailable' } } : snapshot,
+    notice: submission.request ? '当前无法核对原记录及原目标提交，请重新查看。'
+      : '当前无法核对原记录，暂未提交目标。请重新查看。',
+  };
   const evidence = { type: 'DIALOGUE_MESSAGE', id: baseline.id } as const;
   const body: SaveRequest = submission.request ?? {
     operation: 'SAVE', problemFormulationId: basis.formulationId, problemFormulationVersion: basis.formulationVersion,
     ...fields, baselineRefs: [evidence], dependencyRefs: [...dependencies, { type: 'EVIDENCE', evidence }],
     participantResponsibilities: [],
   };
+  if (signal.cancelled) return { snapshot, notice: '' };
+  onDispatch?.();
   const result = await transport.request('/api/v1/cases/{id}/goals', 'post', {
     bearerToken: context.bearerToken, signal, pathParams: { id: locator.caseId },
     header: { 'If-Match': `"case-v${basis.caseVersion}"`, 'Idempotency-Key': key }, body,
   });
   if (signal.cancelled || result.kind === 'http' && [401, 403, 404].includes(result.status)) {
-    return { snapshot: { view: { kind: 'unavailable' } }, notice: '暂时无法查看或保存目标。' };
+    return { snapshot: { view: { kind: 'unavailable' } }, notice: '暂时无法查看或保存目标。',
+      ...(result.kind === 'http' && result.status === 401 ? { sessionExpired: true as const } : {}) };
   }
 
   const reread = await readUnderstandingGoal(transport, context, locator, signal, true);
@@ -125,7 +202,8 @@ export async function saveFirstGoal(
   }
   if ((sameDraft(reread.draft, basis) || reread.view.kind === 'failed')
     && (result.kind !== 'http' || result.status >= 500)) {
-    return { snapshot: reread, notice: unknownSave, retry: { ...submission, request: body } };
+    return { snapshot: reread, notice: unknownSave, retry: { ...submission, request: body },
+      ...(baseline.origin === 'recovered' && reread.view.kind === 'failed' ? { hideBaseline: true as const } : {}) };
   }
   const notice = result.kind === 'http' && result.status === 409 ? '本次目标未保存，请重新核对当前进展。'
     : '本次未能核实第 1 版目标保存，请重新核对当前进展。';

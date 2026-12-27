@@ -1,9 +1,12 @@
 {
   "repository": "pyxm1618/xiaoshuyin-frontend",
-  "feature": "014-fe-case-continuity-history",
+  "feature": "006-fe-goal-solution-direction",
   "kind": "implementation",
   "files": {
-    "apps/miniprogram/pages/case-history/index.wxml": "510bd2895b75464f2a6fcda7ceeb59e3b47c07915ea1355fb315ca0bb01b25dc",
-    "tests/case-history/history.test.mjs": "95bfc38b36f88b5d0ddfa98527416abebb5ced3475e579f8e97749a69883198f"
+    "apps/miniprogram/pages/family-entry/index.ts": "bbd1898acba9e7a440e5ecf18c1a56d0ac5a9713f8f3525a13fe2253f069d96a",
+    "apps/miniprogram/pages/understanding-goal/first-goal.ts": "59b8d23ad121c6b1a3e2525ced9a52e4d2c24b746042b874bb21cd0562786564",
+    "apps/miniprogram/pages/understanding-goal/index.ts": "99575098f4369851aadf162a37f7bcb0ab5dd94a1fb9845e37f28a1c46918156",
+    "apps/miniprogram/pages/understanding-goal/index.wxml": "acf3a5b8cbcedc2f57508b50af411fb893f698e6e2b0f340b58deab5ea665398",
+    "tests/fe-006/first-goal.test.mjs": "cab5cd4e7d1abfeb2f39be1099406687fe8d853fb1b2c0a13ed5167247d5b2f0"
   }
 }
