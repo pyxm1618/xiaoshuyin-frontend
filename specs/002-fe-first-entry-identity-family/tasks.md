@@ -5,3 +5,5 @@
 - [x] T003 在普通已获准无家时以当前成人资料或首次明确成年自报、可选名称建家，验证撤权/未知零写及 201 后重读唯一当前家 [REQ:U03] [VERIFY:test:tests/family-establishment/component.test.mjs]
 - [x] T004 在现有普通家长控件完成两种年龄段最小建档与适用的首次 Mode A 明确同意，验证准确告知、未绑定同意、同家作用域、过期/歧义、重复及后续本人补称呼 [REQ:V1-C39] [VERIFY:test:tests/child-profile/component.test.mjs]
 - [x] T005 用现有注册 App 普通入口及原根用例回放登录、恢复、同会话建家进入我的/首页、家庭与进展交接、Safety、迟到、切换、已核支持和退出，登记生命周期原用例及共同测试夹具 [REQ:V1-C20] [VERIFY:test:tests/family-entry/lifecycle.test.mjs]
+
+- [ ] T107 U19 转介组件当前真实会话失效，通过原普通家庭宿主的同Case/视图/会话 callback 清除原活动会话并只交还既有明确登录资格；核真实三参原接线、晚到旧callback、Case/人切换、受限/无许可、非401及原Scope，原FE016真实组件与组合普通PG同案再登录合法读取零业务写 [REQ:U19] [VERIFY:test:tests/family-entry/lifecycle.test.mjs]

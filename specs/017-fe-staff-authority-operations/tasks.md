@@ -22,3 +22,7 @@ T001/T002 按实际技术证据核验。T003 以有实际应用变更的同一�
 - [x] T011 获得唯一有效全局专业审核分派的工作人员查看专业知识候选版本的只读元信息及当前有效来源数；实际分页、重新核权、错误/空列表、换人清理，无审核写入或资格认定。 [REQ:V1-C34] [VERIFY:test:tests/fe-017/professional-candidates.test.mjs]
 
 - [x] T012 从本人当次已实际发送而结果未明的核实动作，在当前同一有权Staff会话手动读取原已结算核实回执（不首次办理），准入、核原键、未结/失权/晚到拒、原当前有效行POST保留、真实原时间与期限，且不称删除完成。 [REQ:V1-C34] [VERIFY:test:tests/fe-017/assigned-data-requests.test.mjs]
+
+- [ ] T013 工作人员从本人现势GLOBAL SERVICE_CONTROL服务状态区域明确打开实际已确认的可管理授权目标，真实选择、核对与确认原授予/撤销；同会话目标/权限前后复核、原键未知恢复、离场/换人/失权拒，合法空与缺源分离；确认不是查询、未送达可能首次写；正常宿主保持原服务说明且无真实部署授权。 [REQ:V1-C34] [VERIFY:test:tests/fe-017/staff-capability-command.test.mjs]
+
+- [ ] T014 专业候选真实行同号同秒可辨：按既冻结授权元信息展开各自完整versionId及原GET的精确UTC ISO毫秒时间，准确当前页及撤权清理，保持原读取/分页与零业务写。 [REQ:V1-C34] [VERIFY:test:tests/fe-017/professional-candidates.test.mjs]
