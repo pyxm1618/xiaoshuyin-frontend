@@ -254,3 +254,119 @@ export async function readOwnHistoricalFeedback(transport: Transport, context: A
     barriers: report.barriers, observedChanges: report.observedChanges, newConcerns: report.newConcerns,
   })) };
 }
+
+type HistoricalReviewRow = components['schemas']['CaregiverReviewFullHistoryCollection']['items'][number];
+type FullHistoricalReview = Exclude<HistoricalReviewRow, { state: 'COMPLETED_BASIS_EXPIRED' }>;
+
+export type OwnHistoricalReview =
+  | { kind: 'available'; records: { completedAt: string; action: 'CONTINUE'; rationale?: string }[] }
+  | { kind: 'unavailable' | 'retry' | 'expired' };
+
+function utc(value: string): boolean {
+  return value.endsWith('Z') && Number.isFinite(Date.parse(value));
+}
+
+// Only adopt legally disclosed completed CONTINUE pairs from this exact
+// original plan. Never carry source identifiers or full snapshots into UI.
+function projectOwnCompletedReview(rows: HistoricalReviewRow[], plan: string, record: RecordSummary, personId: string) {
+  const full = rows.filter((row): row is FullHistoricalReview => !('state' in row));
+  const source = (row: FullHistoricalReview) => JSON.stringify([
+    row.planSnapshot.version, row.planSnapshot.contentHash, row.planSnapshot.confirmation.confirmedAt,
+    row.goal.goal.id, row.goal.goal.version, row.goal.formulation.id, row.goal.formulation.version,
+  ]);
+  const [anchor] = full;
+  if (!anchor || full.some(row => source(row) !== source(anchor))) return undefined;
+  if (new Set(rows.map(row => row.id + ':' + row.version)).size !== rows.length
+    || full.some(row => row.review_scope !== 'CASE_OVERALL' || row.caseId !== record.id
+      || row.caseVersion > record.version || row.planVersionId !== plan
+      || row.reviewerSource !== personId || row.executionSnapshot.planVersionId !== plan
+      || row.planSnapshot.id !== plan || row.planSnapshot.caseId !== record.id
+      || row.planSnapshot.ownerPersonId !== personId || row.planSnapshot.confirmation.actorPersonId !== personId
+      || row.formulationSnapshot.caseId !== record.id || row.formulationSnapshot.id !== row.goal.formulation.id
+      || row.formulationSnapshot.version !== row.goal.formulation.version || !utc(row.openedAt))) return undefined;
+  const completed = full.filter(row => row.version === 2 && row.nextAction === 'CONTINUE');
+  const projected: { key: string; source: string; completedAt: string; action: 'CONTINUE'; rationale?: string }[] = [];
+  for (const row of completed) {
+    if (row.version !== 2 || row.nextAction !== 'CONTINUE') return undefined;
+    const opened = full.filter(item => item.id === row.id && item.version === 1);
+    const [original] = opened;
+    if (opened.length !== 1 || !original || original.caseVersion >= row.caseVersion
+      || original.openedAt !== row.openedAt || !utc(row.completedAt)
+      || Date.parse(row.completedAt) < Date.parse(row.openedAt)
+      || original.planSnapshot.version !== row.planSnapshot.version
+      || original.planSnapshot.contentHash !== row.planSnapshot.contentHash
+      || original.planSnapshot.confirmation.confirmedAt !== row.planSnapshot.confirmation.confirmedAt
+      || original.goal.goal.id !== row.goal.goal.id || original.goal.goal.version !== row.goal.goal.version
+      || original.goal.formulation.id !== row.goal.formulation.id
+      || original.goal.formulation.version !== row.goal.formulation.version) return undefined;
+    projected.push({ key: row.id, source: JSON.stringify([source(row), original.caseVersion, row.caseVersion, original.openedAt]),
+      completedAt: row.completedAt, action: 'CONTINUE',
+      ...(row.completionBasis !== null ? { rationale: row.completionBasis.rationale } : {}) });
+  }
+  return projected.length ? projected : undefined;
+}
+
+export async function readOwnHistoricalReview(transport: Transport, context: AuthorisedReadContext,
+  signal: TransportSignal, record: RecordSummary): Promise<OwnHistoricalReview> {
+  const isCurrent = captureAudience(context, signal);
+  if (context.readOnly || record.status !== 'CLOSED' || record.phase !== 'CLOSED' || !isCurrent()) return unavailable;
+  const options = { bearerToken: context.bearerToken, pathParams: { id: record.id }, signal };
+  let expired = false;
+  const onUnauthenticated = () => { if (isCurrent()) expired = true; };
+  const blocked = (): OwnHistoricalReview => expired && isCurrent() ? { kind: 'expired' } : unavailable;
+  const failure = (result: { kind: string; status?: number }): OwnHistoricalReview => {
+    if (!isCurrent()) return unavailable;
+    if (result.kind === 'http' && result.status === 401) return { kind: 'expired' };
+    return result.kind === 'network' || result.kind === 'timeout' || (result.kind === 'http' && (result.status ?? 0) >= 500)
+      ? { kind: 'retry' } : unavailable;
+  };
+  const authorisedRecord = async () => {
+    const rows = await readScopedCases(transport, context, signal, true, onUnauthenticated);
+    if (!isCurrent() || !rows) return false;
+    const row = rows.find(item => item.id === record.id);
+    if (!row || row.status !== 'CLOSED' || row.phase !== 'CLOSED' || row.version !== record.version
+      || row.primary !== record.primary || row.createdAt.slice(0,10) !== record.createdDate
+      || row.createdAt.slice(11,19) !== record.createdTime) return false;
+    return !!await readExactCase(transport, context, signal, row, onUnauthenticated) && isCurrent();
+  };
+  const locate = async (): Promise<OwnHistoricalReview | { kind: 'located'; plan: string }> => {
+    const pause = await transport.request('/api/v1/cases/{id}/reviews', 'get', {
+      ...options, query: { view: 'VOLUNTARY_PAUSE' },
+    });
+    if (!isCurrent()) return unavailable;
+    if (pause.kind !== 'data' || pause.status !== 200) return failure(pause);
+    if (!('view' in pause.data) || pause.data.view !== 'VOLUNTARY_PAUSE' || pause.data.state !== 'UNAVAILABLE') return unavailable;
+    const ref = await transport.request('/api/v1/cases/{id}/tasks', 'get', {
+      ...options, query: { view: 'OWN_CLOSED_EXECUTION_REFERENCE' },
+    });
+    if (!isCurrent()) return unavailable;
+    if (ref.kind !== 'data' || ref.status !== 200) return failure(ref);
+    return ref.data.view === 'OWN_CLOSED_EXECUTION_REFERENCE' && ref.data.state === 'AVAILABLE'
+      ? { kind: 'located', plan: ref.data.planVersionId } : unavailable;
+  };
+  if (!await authorisedRecord()) return blocked();
+  const first = await locate();
+  if (first.kind !== 'located') return first;
+  const exact = () => transport.request('/api/v1/cases/{id}/reviews', 'get', {
+    ...options, query: { planVersionId: first.plan, view: 'FULL_HISTORY' },
+  });
+  const response = await exact();
+  if (!isCurrent()) return unavailable;
+  if (response.kind !== 'data' || response.status !== 200) return failure(response);
+  if (!('items' in response.data) || response.data.planVersionId !== first.plan) return unavailable;
+  const initial = projectOwnCompletedReview(response.data.items, first.plan, record, context.personId);
+  if (!initial || !await authorisedRecord()) return blocked();
+  const latest = await locate();
+  if (latest.kind !== 'located') return latest;
+  if (latest.plan !== first.plan) return unavailable;
+  // Reason disclosure is independent of the locator. Adopt only the most
+  // recent exact authorized collection, never the previously acquired reason.
+  const final = await exact();
+  if (!isCurrent()) return unavailable;
+  if (final.kind !== 'data' || final.status !== 200) return failure(final);
+  if (!('items' in final.data) || final.data.planVersionId !== first.plan) return unavailable;
+  const current = projectOwnCompletedReview(final.data.items, first.plan, record, context.personId);
+  if (!current || current.length !== initial.length
+    || current.some((row, index) => row.key !== initial[index]?.key || row.source !== initial[index]?.source || row.completedAt !== initial[index]?.completedAt)) return unavailable;
+  return { kind: 'available', records: current.map(({ key: _key, source: _source, ...row }) => row) };
+}

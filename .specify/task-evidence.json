@@ -1,17 +1,16 @@
 {
   "repository": "pyxm1618/xiaoshuyin-frontend",
-  "feature": "017-fe-staff-authority-operations",
-  "base": "7d9d20549cc14775549afa927e4c1c894e5fc270",
-  "binding": "cf9f2a428edcf747d0240d4a1fa5a526c97e704af475d1beb36575a738eb07bf",
+  "feature": "014-fe-case-continuity-history",
+  "base": "6eccca4c4be5add18a2764fe804d5ed80acfa9ef",
+  "binding": "6d0e37b2c6982765d88a3b23833fbf53d79db39a963c026762daff2fb06de1d6",
   "tasks": {
-    "T016": {
-      "taskDigest": "1625f4de085610e82fb97a75b0d1941172a09d058f39e53c9b3cdb04aa9a2c76",
+    "T117": {
+      "taskDigest": "85a933603bc1bdcd88807306c8af7e34e3116bbd0b6568ce98513991aa78c73d",
       "files": [
-        "apps/operations/assigned-data-requests.ts",
-        "apps/operations/operations.tsx",
-        "apps/operations/staff-session.ts",
-        "apps/operations/tests/assigned-data-requests.test.ts",
-        "tests/fe-017/assigned-data-requests.test.mjs"
+        "apps/miniprogram/pages/case-history/index.ts",
+        "apps/miniprogram/pages/case-history/index.wxml",
+        "apps/miniprogram/pages/case-history/reader.ts",
+        "tests/case-history/history.test.mjs"
       ]
     }
   }

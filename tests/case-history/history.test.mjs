@@ -882,3 +882,134 @@ it('an old ordinary reference read cannot expire new account after configuration
  const next=scenario(fixtures);page.configure(next.transport,{...testReadContext,bearerToken:'next-account-context'});
  release();await old;expect(expire).not.toHaveBeenCalled();expect(page.data.view).toEqual({kind:'ready'});
 });
+
+const historicReviewPlan={id:feedbackPlanId,version:1,contentHash:'a'.repeat(64)};
+const historicReviewId=feedbackReviewId;
+const historicGoalId='f0000000-0000-4000-8000-000000000041';
+const historicFormulationId='f0000000-0000-4000-8000-000000000042';
+const historicReleaseId='f0000000-0000-4000-8000-000000000043';
+const historicInstanceId='f0000000-0000-4000-8000-000000000044';
+const historicMessageId='f0000000-0000-4000-8000-000000000045';
+const reviewClosed={...closed,version:8};
+const historicRef=[{type:'DIALOGUE_MESSAGE',id:historicMessageId}];
+const historicGoal={goal:{id:historicGoalId,version:1},formulation:{id:historicFormulationId,version:1},
+ baselineRefs:historicRef,targetDescription:'synthetic target',observationMethod:'synthetic method',
+ observationWindow:'synthetic time',protectiveConditions:['synthetic condition'],reviewPoint:'synthetic review',reviewState:'CURRENT'};
+const historyReviewOpened={id:historicReviewId,version:1,caseId:closed.id,caseVersion:4,planVersionId:historicReviewPlan.id,
+ review_scope:'CASE_OVERALL',goal:historicGoal,goalParentActions:['synthetic original action'],
+ formulationSnapshot:{id:historicFormulationId,caseId:closed.id,version:1,status:'CONFIRMED',reviewState:'CURRENT',
+  primaryProblem:{text:'synthetic original problem',evidenceRefs:historicRef},keyFactors:[],evidenceRefs:historicRef,
+  unknowns:[],conflicts:[],sceneFit:'synthetic scene',alternativeExplanations:[],reassessmentConditions:[],
+  exitConditions:[],userResponse:null,confirmedBy:testReadContext.personId,confirmedAt:date,
+  dependencyRefs:[],supersedesVersion:null,createdAt:date,updatedAt:date},
+ planSnapshot:{...historicReviewPlan,caseId:closed.id,ownerPersonId:testReadContext.personId,planFormat:'ACTION_PLAN',
+  rationale:'synthetic old plan',tasks:[{ownerPersonId:testReadContext.personId,action:'synthetic action',triggerOrCadence:'synthetic cadence',
+  observationMethod:'synthetic method',supportOrBarrierPlan:'synthetic support',requiredCollaboratorPersonIds:[]}],
+  reviewAt:date,reviewConditions:[],adjustConditions:[],pauseConditions:[],safetyConditions:[],
+  confirmation:{actorPersonId:testReadContext.personId,confirmedAt:date},
+  release:{definitionId:historicReleaseId,definitionVersion:1,contentHash:'b'.repeat(64)},
+  interventionInstanceId:historicInstanceId,interventionRationale:'synthetic intervention'},
+ executionSnapshot:{planVersionId:historicReviewPlan.id,items:[],checkins:[]},sourceIndex:[],checkinRefs:[],
+ executionState:'UNKNOWN',benefits:[],adverseObservations:[],protectiveConditionObservations:[],
+ uncertainty:['NOT_ASSESSED'],nextAction:null,completionBasis:null,reviewerSource:testReadContext.personId,
+ openedAt:date,trigger:'MANUAL',assessmentStatus:'NOT_ASSESSED'};
+const {assessmentStatus:_oldAssessment,...historyReviewSnapshot}=historyReviewOpened;
+const completedHistoricReview={...historyReviewSnapshot,version:2,caseVersion:5,
+ completedAt:'2026-12-10T02:00:00.123456Z',nextAction:'CONTINUE',completionBasis:{rationale:'original recorded reason',sourceRefs:historicRef},
+ uncertainty:['synthetic unknown']};
+const historicalFull=[historyReviewOpened,completedHistoricReview];
+const historicalResult={kind:'available',records:[{action:'CONTINUE',completedAt:completedHistoricReview.completedAt,rationale:'original recorded reason'}]};
+
+async function historicReviewScenario({pause=[200,noPause],ref=[200,ownClosedRef],reviews=[200,{planVersionId:historicReviewPlan.id,items:historicalFull}],
+ finalReviews,finalRef,finalPause,hold,context=testReadContext,expire}={}){
+ const normal=scenario({...fixtures,[listPath]:[200,{items:[overview,reviewClosed,other]}],
+  [closedPath]:[200,reviewClosed],[closedPath+'/problem-formulations/current']:[200,{sourceDisclosure:'HIDDEN'}]});
+ const queries=[];let pauses=0,refs=0,exacts=0;
+ const specific=createTransport({baseUrl:'https://history-fixture.invalid',platform:{request(o){
+  const u=new URL(o.url),view=u.searchParams.get('view');const read=view==='VOLUNTARY_PAUSE'? (++pauses===2&&finalPause?finalPause:pause)
+   :view===ownClosedReferenceView?(++refs===2&&finalRef?finalRef:ref)
+   :(++exacts===2&&finalReviews?finalReviews:reviews);
+  const reply=()=>o.success({statusCode:read[0],data:JSON.stringify(read[1]),header:{'content-type':'application/json','cache-control':'no-store'}});
+  if(hold&&view==='FULL_HISTORY')void hold.then(reply);else queueMicrotask(reply);
+  return{abort(){}};
+ }}});
+ const wrapped={request(path,method,options){
+  if(path==='/api/v1/cases/{id}/tasks'||path==='/api/v1/cases/{id}/reviews'){
+   queries.push({path,method,query:options.query,id:options.pathParams.id});
+   return specific.request(path,method,options);
+  }
+  return normal.transport.request(path,method,options);
+ }};
+ const page=await mount(wrapped,context,expire);await page.loadHistory();await select(page,reviewClosed);
+ return {page,queries};
+}
+
+it('T117 reads original completed review on a deliberate click, tracks exact locator, and adopts only current permitted reason',async()=>{
+ const {page,queries}=await historicReviewScenario();
+ expect(queries).toEqual([]);
+ const template=readFileSync(new URL('../../apps/miniprogram/pages/case-history/index.wxml',import.meta.url),'utf8');
+ expect(template).toContain('bindtap="openOwnHistoricalReview"');
+ expect(template).toContain('historicalReview.records');
+ expect(template).toContain('review.completedAt');
+ expect(template).toContain('review.rationale');
+ await page.openOwnHistoricalReview();
+ expect(page.data.historicalReview).toEqual(historicalResult);
+ expect(queries.map(q=>q.query)).toEqual([{view:'VOLUNTARY_PAUSE'},{view:ownClosedReferenceView},
+  {view:'FULL_HISTORY',planVersionId:historicReviewPlan.id},{view:'VOLUNTARY_PAUSE'},{view:ownClosedReferenceView},
+  {view:'FULL_HISTORY',planVersionId:historicReviewPlan.id}]);
+ expect(queries.every(q=>q.method==='get'&&q.id===reviewClosed.id)).toBe(true);
+ expect(JSON.stringify(page.data.historicalReview)).not.toContain(historicReviewId);
+ page.closeOwnHistoricalReview();expect(page.data.historicalReview).toBeNull();
+});
+it('T117 uses the final current disclosure, not an earlier reason',async()=>{
+ const final={...completedHistoricReview,completionBasis:null};
+ const {page}=await historicReviewScenario({finalReviews:[200,{planVersionId:historicReviewPlan.id,items:[historyReviewOpened,final]}]});
+ await page.openOwnHistoricalReview();
+ expect(page.data.historicalReview).toEqual({kind:'available',records:[{action:'CONTINUE',completedAt:completedHistoricReview.completedAt}]});
+});
+it.each([
+ [historyReviewOpened],
+ [completedHistoricReview],
+ [historyReviewOpened,{...completedHistoricReview,reviewerSource:other.id}],
+ [historyReviewOpened,{...completedHistoricReview,caseId:other.id}],
+ [historyReviewOpened,{...completedHistoricReview,planVersionId:other.id}],
+ [historyReviewOpened,{...completedHistoricReview,planSnapshot:{...completedHistoricReview.planSnapshot,contentHash:'c'.repeat(64)}}],
+ [historyReviewOpened,{...completedHistoricReview,goal:{...historicGoal,goal:{id:other.id,version:1}}}],
+ [historyReviewOpened,{...completedHistoricReview,nextAction:'REASSESS'}],
+ [historyReviewOpened,completedHistoricReview,completedHistoricReview],
+])('T117 refuses incomplete, different-identity or unsupported original completion',async (...args)=>{
+ // it.each expands each row's array; reconstruct the intended collection.
+ const {page}=await historicReviewScenario({reviews:[200,{planVersionId:historicReviewPlan.id,items:args}]});
+ await page.openOwnHistoricalReview();expect(page.data.historicalReview).toEqual({kind:'unavailable'});
+});
+it.each([noClosedRef,{...ownClosedRef,planVersionId:other.id}])('T117 clears acquired review when final locator changes',async value=>{
+ const {page}=await historicReviewScenario({finalRef:[200,value]});
+ await page.openOwnHistoricalReview();expect(page.data.historicalReview).toEqual({kind:'unavailable'});
+});
+it.each([{pause:[200,feedbackLocator]},{ref:[200,noClosedRef]}])('T117 does not search arbitrary review history after a pause locator or missing ordinary reference',async args=>{
+ const {page,queries}=await historicReviewScenario(args);
+ await page.openOwnHistoricalReview();expect(page.data.historicalReview).toEqual({kind:'unavailable'});
+ expect(queries).toHaveLength(args.pause?1:2);
+});
+it.each([401,404,500,503])('T117 exact review failure clears old text, with expiry only for the current 401 (%s)',async status=>{
+ const expire=vi.fn(),error={code:status===401?'UNAUTHENTICATED':status===500?'INTERNAL_ERROR':'CASE_NOT_FOUND',message:'synthetic failure'};
+ const {page}=await historicReviewScenario({finalReviews:[status,error],expire});
+ await page.openOwnHistoricalReview();
+ expect(expire).toHaveBeenCalledTimes(status===401?1:0);
+ expect(page.data.historicalReview).toEqual(status===401?null:{kind:status===500?'retry':'unavailable'});
+});
+it.each(['hide','new session','close'])('T117 discards late old review after %s, including old 401',async mode=>{
+ let release;const hold=new Promise(resolve=>{release=resolve});const expire=vi.fn();
+ const {page,queries}=await historicReviewScenario({hold,reviews:[401,{code:'UNAUTHENTICATED',message:'synthetic'}],expire});
+ const stale=page.openOwnHistoricalReview();await vi.waitFor(()=>expect(queries).toHaveLength(3));
+ if(mode==='hide')page.hide();
+ else if(mode==='close')page.closeOwnHistoricalReview();
+ else {page.configure(scenario(fixtures).transport,{...testReadContext,bearerToken:'new-synthetic-session'});page.bindSessionExpiry(expire);}
+ release();await stale;expect(page.data.historicalReview).toBeNull();expect(expire).not.toHaveBeenCalled();
+});
+
+it('T117 rejects an otherwise valid pair with a changed original plan snapshot during recheck',async()=>{
+ const newer=historicalFull.map(row=>({...row,planSnapshot:{...row.planSnapshot,contentHash:'e'.repeat(64)}}));
+ const {page}=await historicReviewScenario({finalReviews:[200,{planVersionId:historicReviewPlan.id,items:newer}]});
+ await page.openOwnHistoricalReview();expect(page.data.historicalReview).toEqual({kind:'unavailable'});
+});
