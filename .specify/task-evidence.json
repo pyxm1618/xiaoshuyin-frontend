@@ -2,7 +2,7 @@
   "repository": "pyxm1618/xiaoshuyin-frontend",
   "kind": "multi-slice",
   "base": "52d84ada70dd15ff21f22e7bb8c43bfbd7f8bcc5",
-  "binding": "d38e2a2e6a4cf3266de1b5eb8592aaa3c5e3a5a29f397cd5fb59593deeb565a4",
+  "binding": "96b4f18c1164208dacfe37890d0f6834bf682fdce50f4c2d817fab83811ca092",
   "slices": {
     "014-fe-case-continuity-history": {
       "tasks": {
