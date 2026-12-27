@@ -68,6 +68,8 @@ V1 技术 §28.11 U01、冻结前端信息架构 Pre-Case Entry 及旧 FE-002 `8
 
 公共技术父为 `362a42de4eda2fc16d920c867b27ad75c0332f04`，生成合同锁定已发布 #414。JSON blob `799f8bf9a63a3556fc2cc3bcf08d76845afb344b`，类型 blob `f35813e7a50fc61d78254dec87754a625f2f36c1`。 [正式生成合同](https://github.com/pyxm1618/xiaoshuyin/blob/af60173aefcf3540dc4f3cf3181c141ac80b74c9/packages/generated/openapi.json)
 
+[CONTRACT] GET /api/v1/families/{id}/own-observed-member-names
+
 ## Acceptance Scenarios
 
 | 范围 | 实际可观察结果 |
@@ -90,3 +92,15 @@ V1 技术 §28.11 U01、冻结前端信息架构 Pre-Case Entry 及旧 FE-002 `8
 保留原 family-referrals.configure(transport, context, locator) 三参，现有被授权组件可通过显式独立 bindSessionExpiry 通知原宿主。有效报告必须对应仍在当前视图/Case 代、仍是同一 context 与 runtime handoff 的原组件活动请求；旧 Case、离开当前面板、切换账号/家庭、迟到的旧请求回调不清新会话。宿主复用现有 expireClosureSession 的真实当前 context/entry/host持有项一致性校验与原退出内存行为。仅原已批准普通 session 且有旧 reentryApproval 才恢复原明确登录入口；restricted 或无此批准不可自行创造登录许可；不直接登录，不新增真实请求、权限、缓存或微信接入。403、404、503、网络、取消、UNKNOWN、无资源和 Safety 等非401不得被宿主误当已过期。本地原到期定时器/主动退出完全保持。
 
 重新登录是家长以后明确点击既有登录按钮，经原已获准机制重新定位实际当前本人家庭/主案、手动查看原实际合法转介；不自动恢复旧 Case/referral/联系人/决定/令牌或写操作，不扩普通/受限访问或真实支持资格。不承诺所有转介状态可见或真实联系已发生；以当前授权为准。实际完整用户路径须 FE016 原T103 与本T107 在真实组合后实证；仅宿主配套测试通过不宣称整条U19完成。
+
+## T006 · U03 冷登录本人原观察称呼找回与修改
+
+Owner 2026-12-27 09:50 批准找回并修改自己录入的称呼（Sentinel_a99920c387848191a1a615535d3362b1，原问 Sentinel_54a7daa0d8c4819184975435684129f2）。只在普通成年家庭创建者现仍合法管理原当前家庭时，使用后端证实的同家庭、双本人来源、现仍有效的原 14–17 岁未绑定账号成员 DISPLAY_NAME/GUARDIAN_OBSERVATION。只表示「你记下的称呼」，不是孩子自述或法定姓名；GUARDIAN_OBSERVATION 和家庭管理资格都不证明监护。年龄/来源生效、未绑账号及适用处理权由后端现时核实；UNDER_14 与其他年龄不同门禁不属本批。旧刚建档后原同屏补名独立，不扩或废原路径。
+
+从「我的→家庭资料」独立显式打开「查看我记下的称呼」；原「建立孩子档案」保留为另一个明确动作，从不可核实、当前无可披露结果或错误不自动切换建档/写入/遍历。按服务端真实条目显示称呼与原录入时间，内部 personId/valueId 和游标只作归属/条件引用，不作人名、不暴露家庭名单/总数/绑号/监护/其他资料。多个可披露称呼及时刻相同无法区分，不能自动选择或邀用户按UUID猜；分页尚未核实完整时不提供会误选的编辑。只有返回的合法后继游标才可由本人主动请求下一页；同一轮同账号、人、家、页面请求世代，重复/错游标或异常页面整体失证停，不把 UNAVAILABLE 或没有可见结果当成没有成员。失权、未知、过期、换人或离开时既有显示/选择必须清除。
+
+R2 已审核私有合同（尚未发布）：GET /api/v1/families/{id}/own-observed-member-names，仅 Bearer、当前 familyId、可选 after 为前页 nextAfter（previously returned personId）；不得使用成员ID搜索、扫描、旧键、/consents 或其他读入口。严格 200/no-store AVAILABLE = {state,items:[{personId,valueId,displayName,source:"GUARDIAN_OBSERVATION",recordedAt}],nextAfter:UUID|null}（最多20，原时间），或仅 {state:"UNAVAILABLE"}。不携计数或未授权身份；401 按本次真实会话消失处理，403/422/503 等及结构、有效性、来源、网络异常停止并清旧；不借失败探询他人。
+
+显式编辑仅选本人可辨、当前页面真实 GET 的原条目。使用已有 120 字符原称呼输入规则、现有 CSPRNG 原幂等键，一个强 If-Match: "ppv-<valueId>"（canonical UUID），原 PATCH /api/v1/families/{id}/members/{personId} + 原单元素 values=[{attribute:"DISPLAY_NAME",value:用户明确输入,source:"GUARDIAN_OBSERVATION"}]；不得提交 provider、observedAt、其他字段、通配/弱/多validator，不降回无条件暖态PATCH。服务端原事务再验原权、当前唯一原值/原作者及精确条件；仅严格本分支真实 204/no-store 空body（同键证实的成功也为204）才可认成功，以真实新 GET 刷新，而不是本地替换值或沿用旧valueId。409 清选择/旧投影，真实重新读；不自动再提交或更换键。不确定响应保留本次已明确提交的完整请求（包括原key、expected、原输入、family/target）仅内存，显式同动作原样重试；禁止利用新读自动转换成另一次写。不确定期间禁止发另一提交；若本人离开/换会话则取消本地上下文，不跨会话自动恢复未验写，本人新会话仅真实读当前事实。请求发出后不能谎称已撤回/未发生。冷写不接受历史暖态广200回包，暖态不接受冷204；不从任何广回包读取其他来源。
+
+实际当前 401（GET/条件写与新读回）必须在组件所有者仍活跃、当前绑定仍精确相同及请求世代匹配时通知真实宿主原失效路径，撤回当前 bearer，保留原 ordinary reentry 明确登录；旧401/异家异人/迟到不会注销新会话。403、404、409、422、503、网络暂态、未核实结果不推断身份过期。安全/专业、普通建家的资格、已有孩子监护、身份绑定、邀请、旧数据权利和其它资料保持原样。

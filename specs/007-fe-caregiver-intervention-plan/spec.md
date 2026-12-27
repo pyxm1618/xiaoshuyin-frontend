@@ -95,3 +95,13 @@
 [CONTRACT] GET /api/v1/cases/{id}/plans/current-draft
 
 原严格详情的 CURRENT_DRAFT 查询受同一已登记 GET /api/v1/plans/{id} 约束。此处从旧私有 GAP 收口到既已正式受理的后端 integration 6aee1a938cde794a29f2da99aae928113524e94b 和前端共享 #189 integration 961cab5bacd909b842686b942fe671918a35b68d 的真实同源 OpenAPI；本规划未获新独立 A1 前不是正式开发准入。
+
+## T007 · 本人找回原待确认方案
+
+U09：本人已报告可执行、同版真实反馈 READY_TO_CONFIRM 且尚未确认的 PENDING_CONFIRMATION/CURRENT，冷登录找回原待确认方案与获准原反馈，明确「待本人确认（尚未启用）」，不从反馈推断已启用。依据 V1 产品 §17/17.1、U09、技术 §28.11 及原 T003；原 T006 DRAFT（含 NEEDS_REVIEW）、ACTIVE、PAUSED、原历史、原专业和写权限不变。
+
+「找回待确认的计划」为普通本人当前唯一 PRIMARY/OPEN/PLANNING 主案独立主动入口。既有查看DRAFT/ACTIVE及主动拟定不变；不能因旧DRAFT UNAVAILABLE、错误、超时自动查询另一类或初建/补报。真实新 GET /api/v1/cases/{id}/plans/current-pending-confirmation 仅 Case UUID/bearer、无 query/body/HEAD，200 严格AVAILABLE(state/caseId/id/version/contentHash)或只state UNAVAILABLE，强同Case ETag/no-store；再原 GET /api/v1/plans/{id}?view=CURRENT_PENDING_CONFIRMATION 唯一该值、no-store、原DTO body.caseVersion。真200必含同case/id/CaseVersion/version/contentHash/owner、PENDING_CONFIRMATION/CURRENT，confirmation:null/followup:null，同版真实CAN_EXECUTE/READY_TO_CONFIRM 原feedback。不得fallback旧默认详情/CURRENT_DRAFT或猜ABSENT；UNAVAILABLE只表暂不可核，错误、失权、错源时清原文和确认按钮。原同版可行性说明、checkedAt、reasonCodes有据才显示。仅用户另行明确点击原「确认并启用这版计划」、原写侧完整受权重验及真实回执才能启用；不添加新恢复后补报、写入或扩展专业权限，原已知回执流程不变。
+
+[CONTRACT] GET /api/v1/cases/{id}/plans/current-pending-confirmation
+
+上述新合同现已依真实正式 BE #510 integration b5a21d669208e7367303701595fbdfc0ad91a6cd 与 FE001 #196 integration 569f106cad942dff56df1bfc3092f86af42579dc 的同源 OpenAPI 受理（两者合后正式六项成功，生成原件与原独审私有9209d399完全一致）。本规划仍待实际父独立 A1 重签与正式规划受理，不得以新合同已同步冒产品批准。

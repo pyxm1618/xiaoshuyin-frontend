@@ -107,3 +107,19 @@ A1 对新 f288391a 基线已重新对照：017五件、4份Authority、2个宿�
 
 ## 实际正式父重绑（未签）
 #192 已正式合入 b393912447e56b7cf1af58a4c8cc0dc34b332d0b/tree6679a38f2b2cbc4768d3ee6da829f7f775067fb5，own post52093771406 六项 SUCCESS；实读当前GitHub integration 与该父一致，tree与原796d62f候选逐对象相同。保留原T013/T014范围、旧任务、三个精确拟归属及原独立审核材料，未执行产品或签发。
+
+## T015（未签私有薄准备，不占正式窗）
+
+实际官方 FE c7df264005427256d20fdce72ab8f26c504d7ccd/tree5ec3f4838cf93278d4aa114fc2505df6e8694b39、#194 own52096798840 六项成功。保持T013/T014当前未勾及原共同A1，此次不签旧或未来父。真实共同产品eaa029827dce49190f5744c993e9d3d9d178c024/c337c5a42b6990fb9e2964abcd7f0db6d2e18450仍private（两个权限controller归StaffSession、旧缺React根红已在其原包120/120验证）；原⑤ edbaf90/a85dc2d2、组合039134a/56fcf938、真实BE9f2a，真3Chrome/PG、99定向、原A2 libfile_77c79f5aa6548191bc40c59acf74a290。原六源机械私有新父3f7965d9f61924954ce514e2e37d362caabb7d85/d0a3dd5bdff6ed54cde4cdeb5305dbea363bcb42 solec7df。最新私有组合a506210fb2717e0bdfa90386e874b976b0f489ea/tree4539ee99bb02dc2468a53ef9daf8a9d5381ed558 soleeaa，其他五个⑤文件逐blob等原，staff-session只添加原46行于三个实际冲突同点（import/interface/work变量），两个权限controller及四退休清理保持；共同实际根only新交叉probe1/1，两个work换号取消、迟到清除、零POST，此为独立合成验证，不是正式联调。原真实3/99不重复。
+后端合成 e3d63a 系列仍private，当前正式生成仍没有 OUTCOME_SELECTION；两原POST operation已存在但不能冒称第三视图正式。等待真实BE及FE001唯一writer正式受理、共同T013/T014/U19产品真实最新父，不继承旧产品metadata；届时用同组实际最新T号、仅四新ownership和原真实六源、当前精确共享/版本进行独立签与后续A2。当前结构验证即使能识别已有GET/POST路径，不代表新增view已受理或准入。原独立A1/A2按原组合有效，不伪造新的正式签。
+
+
+## 四 Slice／五任务共同私有采用预检（未签）
+
+实际已受理 FE b7530c7b0c7db5fed356eafdba7b724c16b3af67/tree c337c5a42b6990fb9e2964abcd7f0db6d2e18450（#195 own52099574814 六项真绿）；本机共同私有父为独审真实 FE001 9209d39976b13abdb5ede4e02d4cffa03f197c84/tree caf76150381bba9c77dc91f54a1d9c44be5fcda9，与 BE 私有3ff5bd00095e0f09e43c02851b364991a1dc24c9两生成 9d7b7252/18e8d8f9 原字节一致；均非正式当前pin。原5私有计划4fee36fe和四路径登记原字节保留，实际 #195 已核 T013、T014 [x] 两条，合体仅追加 T015 [ ]。原d867e6f2 六源真实组合 libfile_351a000566308191ac691196f3a14d93，旧真Chrome/PG和独立A2繼承；待正式独立新签，未写共享、未新增授权。
+正式准备仍须实际BE新源合后六绿、唯一FE001 S正式受理、真实当前父的原各owner独立A1/五规范签发、纯P正式受理。仅机械预检，不标任务完成、不更新正式pin、旧audit1原样保留，不提前伪签或写正式绑定。
+
+
+## 实际 #196 同源正式父重绑（新增本次事实，待独立签）
+
+实际 GitHub FE integration/dot-v1 569f106cad942dff56df1bfc3092f86af42579dc/tree ff78862976012678ae8cdc5a4806ab01ea631024，#196 普通合并 ordered[b7530c7b0c7db5fed356eafdba7b724c16b3af67,60e60f2e1a8d4e29c330dc771b65832db348bfe3]，自身实际 push 52122928056 attempt1，App15368 六检查均 SUCCESS，Main 7ecd8c725b4b8d50ab09e8225343107567d91828 未改。真实 BE 现势 b5a21d669208e7367303701595fbdfc0ad91a6cd/tree e026e3c0651b26235877ca92e68b6425726540df，正式#510同审完整树，own CI 52117122292 + Spec 52117122318 均 SUCCESS、双G1/Full Integration 真绿。FE #196实际两生成 JSON9d7b7252e87989b034d2935d8d091021babde36c/d.ts18e8d8f9c64c630397cca37b49874576bd34f1ff 与原受审私有9209d精确相等，整树相较9209d仅正式 .specify/contract-source.json 与 .specify/sync-impact.json 两记录不同，原既属源码、治理、测试、原Docs、任务、归属、共享实现无变化。本次复用原四feature五task 21 原审产品字节及原共同规划，原全部已完成项与旧审记录保留；未发布/未替签，实际 P 应独立 A1 绑定当前真实父及五份规范，后正式六门禁与合后六绿，方采用原产品与此真实产品父的新绑定/A2。上方此前历史时间的私有或未受理状态由此真实受理事实更新，不冒签、不重做已验PG、无生产/真机。

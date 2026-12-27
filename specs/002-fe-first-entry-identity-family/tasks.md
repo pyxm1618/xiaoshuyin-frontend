@@ -7,3 +7,5 @@
 - [x] T005 用现有注册 App 普通入口及原根用例回放登录、恢复、同会话建家进入我的/首页、家庭与进展交接、Safety、迟到、切换、已核支持和退出，登记生命周期原用例及共同测试夹具 [REQ:V1-C20] [VERIFY:test:tests/family-entry/lifecycle.test.mjs]
 
 - [x] T107 U19 转介组件当前真实会话失效，通过原普通家庭宿主的同Case/视图/会话 callback 清除原活动会话并只交还既有明确登录资格；核真实三参原接线、晚到旧callback、Case/人切换、受限/无许可、非401及原Scope，原FE016真实组件与组合普通PG同案再登录合法读取零业务写 [REQ:U19] [VERIFY:test:tests/family-entry/lifecycle.test.mjs]
+
+- [ ] T006 普通当前成年家庭创建者冷登录在原家庭资料中找回本人仍有效的已获准观察称呼，真实有界分页和本人明确单项条件修改；守双本人原证、同家年龄适用权、同源/同值版、不可辨/未知/失权清旧、同键未知与精确204再读、当前会话401/旧回包隔离；真实原宿主+同案隔离普通PG/TCP 验同一原记录修改及新版冷登与零读写副作用，旧暖态建档/低龄流程独立不动 [REQ:U03] [VERIFY:test:tests/child-profile/component.test.mjs]
