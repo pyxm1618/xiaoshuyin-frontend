@@ -2,24 +2,28 @@
   "feature": "014-fe-case-continuity-history",
   "role": "Plan AI 2",
   "decision": "PASS",
-  "frontendBase": "831b93ddfb3f5451857d7e7dc98575390f26eab9",
-  "planningHead": "756e2cf27e38398f31c6907233c898b7bbab9d57",
-  "planningTree": "3fbce18dbe6f78de9208933e7f49cea2d611a610",
+  "frontendBase": "569f106cad942dff56df1bfc3092f86af42579dc",
+  "planningHead": "5eaa0a72be51bfc31cf8b71790ad23184eb754bc",
+  "planningTree": "bde3fce998e589cc798cbf26e0ef5d12f7cd7a9d",
   "backendMain": "f3a01fd45771c0a72da63b43fdcf9cae303670be",
-  "reviewedBackend": "e607b1d259a80bbd137f83a850db492b5645016a",
-  "contractSource": "e607b1d259a80bbd137f83a850db492b5645016a",
+  "reviewedBackend": "b5a21d669208e7367303701595fbdfc0ad91a6cd",
+  "contractSource": "b5a21d669208e7367303701595fbdfc0ad91a6cd",
   "authoritySource": "d6081325376e1abfb9f5348ca63e5c30a58dbe21",
-  "evidence": "Independent T114 planning review on the official post-181 integration parent (push 51970108211, six successes at 831b93dd). Verified both current integration and main references and the five planning artifacts via the R2 Git bundle (archive SHA256 c01651abd69da2f53e4ba57c9e60bb5e8280b6d95419cb93900998cd7c43d9ce). Original 4548211b omitted machine admission and failed the actual governance rule; R2 adds exactly T114 and the existing GET to the first FE014 group, not new permissions or file ownership. Real base-aware governance, authority snapshot (10 files), accepted contract snapshot (2 files) and SpecKit prerequisites succeeded. All five digests computed with the repository's planDigest; toggling T114 for eventual completion preserves the normalized tasks digest. Verified product U20 and C13/C14/C29, information architecture U20 and the accepted 037/source-return spec plus operation aba35f42. Current FE source only submits the POST with a session-bound receipt, and the normal list excludes primary cases. Reviewed the strictly bound e607 same-case bridge and all seven file hashes: an actual cold ordinary adult session discovers B from an authorized case list, not from an injected ID. A separate adult with both case-read permissions is not thereby entitled to this relationship. A2 must cover the actual component, its displayed association and deliberate navigation (not an API reference driver's output); the existing bridge does not prove FE behavior. No device, production, implementation, CI for T114, or end-to-end product acceptance is asserted here.",
+  "evidence": "Independent unified planning A1 on the actual official 569f parent after #196 post 52122928056, six App15368 success; BE b5a21d official 52117122292 and 52117122318 completed success. Read back and restored the 5eaa unsigned plan bundle (SHA256 6fd31bbb9dfe94927a6288248978c21bef259fe625aad922e0a8b4ea05e77a0f) and all manifest entries; independently materialized T115 original independent A1 51e6b70b and prior combined independent A2; T116 original independent A1 c24a2883 and fresh independent A2 for 76147d; separately verified plan/spec/checklist/tasks, current 014 ownership and applicable original admission. Existing T001–T114 and owner lists intact; GET tasks added to existing admission, no new write route. All four pre-adopted source paths are byte-identical to audited 76147d. Current 569f differs from independently checked preview 9209d only in two source/impact records. Compare 9 applicable routes and transitive schema closures from BE d36a to current official source: exact equality. Actual BE service/route/schema deltas concern the separate strict pending-confirmation handlers, not the closed historical read. Current generated pair and Authority are accepted; no source changes or public PR authorized by this signature. Tasks remain open, normalized digest preserved for future completion. The two old independent approvals are separate preserved evidence, not copied signatures; this is one new canonical signature for the exact combined five artifacts. A2 on actual formal product base and real CI still required.",
   "artifacts": {
-    "spec.md": "4d4b9a4c212224b6961ba91c4f1bcf302fb076d384dfbba8a7fb6bf6f3d24cca",
-    "plan.md": "e868fdaa5bd7fac2d1ce2b8e1970783a908049be6e4d38aaf27a3649d52df02a",
-    "checklist.md": "b5f9278f77cbcb9db19a5f0b4e24d78d60cc343c1eaf99f4ebf902984e56ba91",
-    "tasks.md": "e0bb0be3b55875bb27c03fcae475742775afbfa3b40b91deca3719c7d77ddb90",
-    "analyze.md": "d3e2b97a9336db6daa009b101386ae1c4de3ace7ad911c6be69f631d1e91b6f8"
+    "spec.md": "cdf50b4e972a044d5226f6e94024a5f4982463e84ade039c2083999b72df19e4",
+    "plan.md": "e94f5a223e0c91bcf47f782a813c7b36593b9af05f4eb5c77cd9c7873f2ccddd",
+    "checklist.md": "e2002178290e1fa5a51b1f1f3efb1ff8c6c0d4a0d811436c88ee3b5412bbf1aa",
+    "tasks.md": "bc1d1e6a697eda9f6b6fa340d302bc41deb3db9d9fc55c09ad14f2d1d924ec58",
+    "analyze.md": "90f15f2693edf02f62a3da3647a74f2116f5e8f4b857d70827c213d888b52b0b"
   },
   "semanticAssessment": {
     "businessSemantics": "CHANGED",
-    "rationale": "The existing family history entrance gains an explicit read-only way for the original adult initiator to recover the directly previous, currently permitted round after signing in again without an old receipt. It neither creates a recurrence nor grants access to case content.",
-    "evidence": "Select the unique current B separately from history or a deliberately selected eligible other/closed B, never enumerate relationships. Only the real B-to-A SOURCE result plus a current visible closed A may offer previous-round navigation. Recheck association and authority before entering A's ordinary detail. Treat uniform 404 as nondisclosure, separate current-session 401 from stale 401 and infrastructure failures; clear stale results on account, family, case and view changes. No automatic writes, arbitrary case IDs, clinical inferences, multi-hop graph, or changes to existing U16/U17/U18 rights, and no use of generated-contract or backend modifications."
-  }
+    "rationale": "The two individually reviewed changes now enter the real integration planning gate together. A signed-in authorized adult caregiver selects the original CLOSED case and explicitly reads their own recorded execution feedback. T115 uses real pause history; T116 uses the narrow ordinary withdrawal reference only after explicit successful PAUSE UNAVAILABLE. No new access/clinical inference, cross-case or general history listing, action, confirmation, write or raw fetch.",
+    "evidence": "Preserve original T115 same-person/case/plan pause history checks, exact read, later scope and locator confirmation; do not substitute a new or current Plan. Ordinary T116 strictly uses the newly accepted typed selector to locate the only proven original plan; current lawful exact read and rechecked same selected case/actor/version reference needed before original feedback/UTC. Original T115 prior independent 2/2; T116 independent old red/new native 2/2 with three scenarios and 123/123 adjacent test evidence already exist, and later narrow shared-source actual three-contract preview is preserved. New parent has same related schemas and unchanged four product bytes, with previous coownership maintained and correct task partitions T115 four paths/T116 two paths. Do not re-run unaffected prior PG proofs or claim real handset/production. Exact final independent A2 must establish real current source evidence binding and no scope drift, and genuine formal CI and post-merge checks remain separate."
+  },
+  "reviewedTasks": [
+    "T115",
+    "T116"
+  ]
 }
