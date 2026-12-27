@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { expect, it, vi } from 'vitest';
 import { createTransport } from '../../apps/miniprogram/transport/index';
 
@@ -34,7 +35,8 @@ const responsePath = nodePath + '/responses';
 const codes = ['SLEEP', 'EXERCISE', 'HOBBIES', 'CHORES', 'FAMILY_GATHERING', 'OUTDOOR_ACTIVITY',
   'EMOTION_REGULATION_1', 'TIME_MANAGEMENT', 'FAMILY_RELATIONSHIP', 'EMOTION_REGULATION_2'];
 
-function server(status = 'RESOLVED', overrides = {}, loseReceipt = false) {
+function server(status = 'RESOLVED', overrides = {}, loseReceipt = false, transform = value => value,
+  deliver = (_path, complete) => queueMicrotask(complete)) {
   let nodeRevision = 1;
   let selectionRevision = 0;
   let options = [];
@@ -70,7 +72,7 @@ function server(status = 'RESOLVED', overrides = {}, loseReceipt = false) {
     '/api/v1/families/current': () => [200, { id: family, createdAt: date, isManager: true }],
     '/api/v1/cases': () => [200, { items: [current] }],
     [base]: () => [200, current],
-    [nodePath]: () => [200, draft()],
+    [nodePath]: () => [200, transform(draft())],
     [responsePath]: ({ body }) => {
       options = body.response.selectedTargets;
       selectionRevision = ++nodeRevision;
@@ -85,7 +87,7 @@ function server(status = 'RESOLVED', overrides = {}, loseReceipt = false) {
     const call = { path, method: req.method, body: req.data && JSON.parse(req.data), header: req.header };
     calls.push(call);
     const [statusCode, payload] = routes[path](call);
-    queueMicrotask(() => req.success({ statusCode, header: { 'content-type': 'application/json' }, data: JSON.stringify(payload) }));
+    deliver(path, () => req.success({ statusCode, header: { 'content-type': 'application/json' }, data: JSON.stringify(payload) }));
     return { abort() {} };
   } } }) };
 }
@@ -411,4 +413,111 @@ it('keeps A3112 journal entries through successive saves, receipt replay and a s
   target = { ...target, id: fixtureId(9), selectionRevision: 3, revision: 7, progress: null };
   expect(await submit(refreshed, secondKey, observation, true)).toEqual({ kind: 'changed' });
   expect(calls.filter(call => call.method === 'POST')).toHaveLength(4);
+});
+
+// Exact original release fixture, not fallback production copy.
+const originalPurpose = "目标清单的作用：\n\n分析孩子“过度使用手机”这一行为背后的心理需求、动机和获益，在满足心理需求的前提下进行“行为”的替代，简单来说就是如果孩子不用手机，那么家长希望他在多余出来的这些时间做些什么";
+const originalMethod = "目标清单以选项的方式列举出来供用户选择，其中有一些是可选项，有一些是必选项，必选项的依据是用户前面的测评结果（用户标签）";
+const a3002Version = 'digital-use-a3002-content-v2';
+const frozenSource = {
+  authorityDocument: 'Docs/V1产品需求.md', authorityDocumentVersion: 'v3.9',
+  sourceBlob: '379cb8cfb377924cd21ccfe55baa5aecdf207f5e', sectionHeading: '## 目标清单',
+  contentVersion: a3002Version,
+};
+const exactA3002 = draft => ({ ...draft, content: { ...draft.content, contentVersion: a3002Version,
+  provenance: frozenSource, body: originalPurpose,
+  question: { ...draft.content.question, text: originalMethod } } });
+
+it('shows the verified original A3002 purpose ahead of the unmodified method and saves the same ten-target catalog only on explicit confirmation', async () => {
+  const { transport, calls } = server('RESOLVED', {}, false, exactA3002);
+  let definition;
+  vi.resetModules();
+  vi.stubGlobal('Component', options => { definition = options; });
+  vi.stubGlobal('wx', { getRandomValues({ success }) { success({ randomValues: new Uint8Array(16).buffer }); } });
+  try {
+    await import('../../apps/miniprogram/pages/action-feedback/selection');
+    const panel = { ...definition.methods, data: structuredClone(definition.data), setData(update) { Object.assign(this.data, update); } };
+    const template = readFileSync(new URL('../../apps/miniprogram/pages/action-feedback/selection.wxml', import.meta.url), 'utf8');
+    panel.configure(transport, testReadContext, locator);
+    await panel.openSelection();
+    expect(panel.data.view).toMatchObject({ kind: 'catalog', purpose: originalPurpose, question: originalMethod, mandatoryCount: 1, editable: true });
+    expect(panel.data.view.targets.map(target => target.code)).toEqual(codes);
+    expect(template.match(/\{\{view\.purpose\}\}/g)).toHaveLength(2); // one visibility guard and one text binding
+    expect(template.indexOf('{{view.purpose}}')).toBeLessThan(template.indexOf('{{view.question}}'));
+    expect(template).not.toContain(originalPurpose);
+    expect(calls.every(call => call.method === 'GET')).toBe(true);
+    panel.selectTargets({ detail: { value: ['EXERCISE'] } });
+    await panel.saveSelection();
+    expect(calls.every(call => call.method === 'GET')).toBe(true);
+    panel.selectTargets({ detail: { value: ['SLEEP', 'EXERCISE'] } });
+    await panel.saveSelection();
+    expect(panel.data.view).toMatchObject({ kind: 'catalog', purpose: originalPurpose, question: originalMethod });
+    expect(panel.data.view.targets.filter(t => t.selected).map(t => t.code)).toEqual(['SLEEP', 'EXERCISE']);
+    expect(calls.filter(c => c.method === 'POST')).toHaveLength(1);
+    expect(calls.find(c => c.method === 'POST').body.response).toEqual({
+      kind: 'TARGET_SELECTION', confirmed: true, selectedTargets: ['SLEEP', 'EXERCISE'],
+    });
+  } finally { vi.unstubAllGlobals(); vi.resetModules(); }
+});
+
+it.each([
+  ['registered old v1', v => { v.content.contentVersion = 'digital-use-node-content-v1'; v.content.provenance = { ...frozenSource, contentVersion: 'family-alliance-product-v1' }; v.content.body = null; }],
+  ['top version mismatch', v => { v.content.contentVersion = 'digital-use-node-content-v1'; }],
+  ['provenance version mismatch', v => { v.content.provenance = { ...frozenSource, contentVersion: 'family-alliance-product-v1' }; }],
+  ['wrong authority source', v => { v.content.provenance = { ...frozenSource, sourceBlob: 'a'.repeat(40) }; }],
+  ['wrong authority document', v => { v.content.provenance = { ...frozenSource, authorityDocument: 'isolated' }; }],
+  ['wrong authority revision', v => { v.content.provenance = { ...frozenSource, authorityDocumentVersion: 'isolated' }; }],
+  ['wrong section', v => { v.content.provenance = { ...frozenSource, sectionHeading: '目标清单' }; }],
+  ['wrong origin node', v => { v.node.sourceNodeCode = 'A3001'; }],
+  ['wrong body bytes', v => { v.content.body += '\n'; }],
+  ['missing body', v => { v.content.body = null; }],
+  ['changed original method', v => { v.content.question.text += '\n'; }],
+  ['content gap', v => { v.content.missing = [{ contentKind: 'INTEGRATED_TRIAGE_EVIDENCE', authorityRef: 'isolated', reason: 'isolated' }]; }],
+])('does not disclose unverified purpose or change old catalog behavior: %s', async (_name, mutate) => {
+  const { readTargetSelection } = await import('../../apps/miniprogram/pages/action-feedback/target-selection');
+  const transform = draft => { const v = exactA3002(draft); mutate(v); return v; };
+  const { transport, calls } = server('RESOLVED', {}, false, transform);
+  const without = server('RESOLVED', {}, false, draft => { const v = transform(draft); v.content.body = null; return v; });
+  const actual = await readTargetSelection(transport, testReadContext, locator);
+  expect(actual).not.toHaveProperty('purpose');
+  expect(actual).toEqual(await readTargetSelection(without.transport, testReadContext, locator));
+  expect(calls.every(call => call.method === 'GET')).toBe(true);
+});
+
+it('clears a previous purpose on denied or wrong-case refresh and rejects a late response after the native owner is cleared', async () => {
+  let definition;
+  vi.stubGlobal('Component', value => { definition = value; });
+  vi.resetModules();
+  try {
+    await import('../../apps/miniprogram/pages/action-feedback/selection');
+    let denyCase = false;
+    const first = server('RESOLVED', {}, false, draft => {
+      const v = exactA3002(draft);
+      if (denyCase) v.caseId = fixtureId(8);
+      return v;
+    });
+    const panel = { ...definition.methods, data: structuredClone(definition.data), setData(update) { Object.assign(this.data, update); } };
+    panel.configure(first.transport, testReadContext, locator);
+    await panel.openSelection();
+    expect(panel.data.view.purpose).toBe(originalPurpose);
+    denyCase = true;
+    await panel.openSelection();
+    expect(panel.data.view).toEqual({ kind: 'unavailable' });
+    panel.configure(server('RESOLVED', { [nodePath]: () => [404, { code: 'CASE_NOT_FOUND', message: 'isolated' }] }).transport, testReadContext, locator);
+    await panel.openSelection();
+    expect(panel.data.view).toEqual({ kind: 'unavailable' });
+    let release;
+    const delayed = server('RESOLVED', {}, false, exactA3002, (path, complete) => {
+      if (path === nodePath) release = complete;
+      else queueMicrotask(complete);
+    });
+    panel.configure(delayed.transport, testReadContext, locator);
+    const pending = panel.openSelection();
+    await vi.waitFor(() => expect(release).toBeTypeOf('function'));
+    panel.clear();
+    release();
+    await pending;
+    expect(panel.data.view).toEqual({ kind: 'hidden' });
+    expect(delayed.calls.every(call => call.method === 'GET')).toBe(true);
+  } finally { vi.unstubAllGlobals(); vi.resetModules(); }
 });
