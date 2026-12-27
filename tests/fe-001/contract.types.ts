@@ -449,3 +449,40 @@ async function publishedRecurrenceSourceRead(id:string) {
   await transport.request('/api/v1/cases/{id}/recurrences','get',{pathParams,query:{view:'SOURCE',caseId:id}});
 }
 void publishedRecurrenceSourceRead;
+
+async function currentOwnDraftContract(caseId:string, id:string) {
+  const found = await transport.request('/api/v1/cases/{id}/plans/current-draft','get',{pathParams:{id:caseId}});
+  if (found.kind === 'data') {
+    const tag: string = found.caseEtag; void tag;
+    if (found.data.state === 'AVAILABLE') {
+      acceptsString(found.data.caseId);
+      acceptsString(found.data.id);
+      acceptsString(found.data.contentHash);
+    } else {
+      // @ts-expect-error UNAVAILABLE has no Plan identity or creation decision
+      acceptsString(found.data.id);
+    }
+  } else {
+    // @ts-expect-error an error never reports a Case ETag
+    acceptsString(found.caseEtag);
+  }
+  const strict = await transport.request('/api/v1/plans/{id}','get',{pathParams:{id},query:{view:'CURRENT_DRAFT'}});
+  if (strict.kind === 'data') {
+    const exact: components['schemas']['CaregiverPlanVersion'] = strict.data; void exact;
+    // @ts-expect-error strict detail has no separate ETag contract
+    acceptsString(strict.caseEtag);
+  }
+  const ordinary = await transport.request('/api/v1/plans/{id}','get',{pathParams:{id}});
+  if (ordinary.kind === 'data') {
+    const exact: components['schemas']['CaregiverPlanVersion'] = ordinary.data; void exact;
+  }
+  // @ts-expect-error locator has no query
+  await transport.request('/api/v1/cases/{id}/plans/current-draft','get',{pathParams:{id:caseId},query:{view:'CURRENT_DRAFT'}});
+  // @ts-expect-error nonexistent detail selector
+  await transport.request('/api/v1/plans/{id}','get',{pathParams:{id},query:{view:'OTHER'}});
+  // @ts-expect-error strict selector has no other query members
+  await transport.request('/api/v1/plans/{id}','get',{pathParams:{id},query:{view:'CURRENT_DRAFT',other:caseId}});
+  // @ts-expect-error strict read has no request body
+  await transport.request('/api/v1/plans/{id}','get',{pathParams:{id},query:{view:'CURRENT_DRAFT'},body:{}});
+}
+void currentOwnDraftContract;

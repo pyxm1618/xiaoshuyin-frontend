@@ -320,6 +320,90 @@ const recurrenceRead = '/api/v1/cases/{id}/recurrences';
 const exportScope = 'OWN_CONFIRMED_RETURN';
 type ReadQuery = Record<string,string>;
 
+const staffCapabilityTargetsPath = '/api/v1/staff/capability-grants/targets';
+function staffCapabilityTargetsUrl(url: string | undefined): boolean {
+  if (url === staffCapabilityTargetsPath) return true;
+  if (typeof url !== 'string') return false;
+  const origin = /^https?:\/\/[^/?#\s]+/i.exec(url)?.[0];
+  return origin !== undefined && url.slice(origin.length) === staffCapabilityTargetsPath;
+}
+
+// Only the C3 target read has this request contract. Reject before buildUrl can
+// turn an illegal raw query into an empty serialized query.
+export function validStaffCapabilityTargetsRequest(path: string, query: Record<string, unknown> | undefined,
+  body: unknown, headers: Record<string, string>, url: string): boolean {
+  if (path !== staffCapabilityTargetsPath) return true;
+  if (!staffCapabilityTargetsUrl(url) || body !== undefined
+    || (query !== undefined && (!isObject(query) || Object.keys(query).length !== 0))) return false;
+  const lengths = Object.entries(headers).filter(([key]) => key.toLowerCase() === 'content-length');
+  return !Object.keys(headers).some(key => key.toLowerCase() === 'transfer-encoding')
+    && (lengths.length === 0 || (lengths.length === 1 && lengths[0]?.[1] === '0'));
+}
+
+// The observable field must express exactly private and no-store. Native Fetch
+// may coalesce physical header lines; do not infer wire-line count from it.
+function exactPrivateNoStore(headers: Record<string,unknown> | undefined): boolean {
+  const fields = Object.entries(headers ?? {}).filter(([key]) => key.toLowerCase() === 'cache-control');
+  if (fields.length !== 1 || typeof fields[0]?.[1] !== 'string') return false;
+  const tokens = fields[0][1].split(',').map(token => token.replace(/^[ \t]+|[ \t]+$/g, ''));
+  if (tokens.length !== 2 || !tokens.every(token => /^[A-Za-z-]+$/.test(token))) return false;
+  const [a,b] = tokens.map(token => token.toLowerCase());
+  return (a === 'private' && b === 'no-store') || (a === 'no-store' && b === 'private');
+}
+
+export const currentDraftLocatorPath = '/api/v1/cases/{id}/plans/current-draft';
+const currentDraftDetailPath = '/api/v1/plans/{id}';
+const currentDraftView = 'CURRENT_DRAFT';
+
+// Distinguish a strict opt-in from the unchanged historical read. Inspect the
+// actual serialized URL, without relying on URLSearchParams in mini-programs.
+function currentDraftResource(path: string, url?: string): {id: string; locator: boolean} | false | undefined {
+  const locator = path === currentDraftLocatorPath;
+  if (!locator && path !== currentDraftDetailPath) return undefined;
+  const separator = url?.indexOf('?') ?? -1;
+  const raw = separator < 0 ? undefined : url?.slice(separator + 1);
+  if (locator) {
+    if (raw !== undefined) return false;
+  } else {
+    if (raw === undefined) return undefined;
+    const fields = raw.split('&');
+    const isView = (field: string): boolean => {
+      const key = field.split('=', 1)[0] ?? '';
+      try { return decodeURIComponent(key.replace(/\+/g, ' ')) === 'view'; }
+      catch { return false; }
+    };
+    if (!fields.some(isView)) return undefined;
+    if (fields.length !== 1 || raw.includes('?') || raw.includes('#')) return false;
+    try {
+      const field = fields[0] ?? '';
+      const equal = field.indexOf('=');
+      if (equal < 1 || decodeURIComponent(field.slice(equal + 1)) !== currentDraftView) return false;
+    } catch { return false; }
+  }
+  const resource = separator < 0 ? url : url?.slice(0, separator);
+  const id = (locator ? /\/api\/v1\/cases\/([^/?#]+)\/plans\/current-draft$/
+    : /\/api\/v1\/plans\/([^/?#]+)$/).exec(resource ?? '')?.[1];
+  return id && consentId.test(id) ? { id: id.toLowerCase(), locator } : false;
+}
+
+export function validCurrentDraftRequest(path: string, query: Record<string, unknown> | undefined,
+  body: unknown, headers: Record<string, string>, url: string): boolean {
+  const locator = path === currentDraftLocatorPath;
+  if (!locator && path !== currentDraftDetailPath) return true;
+  // Reject a malformed opt-in before buildUrl can discard an empty value and
+  // accidentally turn it into an ordinary authorized historical GET.
+  if (locator) {
+    if (query !== undefined && (!isObject(query) || Object.keys(query).length !== 0)) return false;
+  } else {
+    if (!query || !hasOwn(query, 'view')) return true;
+    if (!isObject(query) || query.view !== currentDraftView || Object.keys(query).length !== 1) return false;
+  }
+  if (!currentDraftResource(path, url) || body !== undefined) return false;
+  const lengths = Object.entries(headers).filter(([key]) => key.toLowerCase() === 'content-length');
+  return !Object.keys(headers).some(key => key.toLowerCase() === 'transfer-encoding')
+    && (lengths.length === 0 || (lengths.length === 1 && lengths[0]?.[1] === '0'));
+}
+
 // Parse the exact outgoing URL. Mini-program JS need not provide URLSearchParams.
 export function selectedRead(path: string, url?: string): ReadQuery | false | undefined {
   if (![sceneRead,primaryRead,referralRead,mePath,ownDataRequestPath,followupsPath,recurrenceRead].includes(path)) return undefined;
@@ -408,7 +492,25 @@ export function decodeResponse(
       return { kind: 'invalid' };
     }
   }
+  if (path === staffCapabilityTargetsPath && method === 'get'
+    && (!staffCapabilityTargetsUrl(requestUrl) || requestBody !== undefined || !exactPrivateNoStore(headers))) {
+    return {kind:'invalid'};
+  }
   if (method === 'get') {
+    const draft = currentDraftResource(path, requestUrl);
+    if (draft === false || (draft && requestBody !== undefined)) return {kind:'invalid'};
+    if (draft && status === 200) {
+      const cache = Object.entries(headers ?? {}).filter(([name])=>name.toLowerCase()==='cache-control');
+      if (cache.length !== 1 || typeof cache[0]?.[1] !== 'string'
+        || cache[0][1].trim().toLowerCase() !== 'no-store' || !isObject(payload)) return {kind:'invalid'};
+      if (draft.locator) {
+        // The authoritative Case version accompanies BOTH exact locator states.
+        if (payload.state === 'AVAILABLE' && String(payload.caseId).toLowerCase() !== draft.id) return {kind:'invalid'};
+        requiresCaseTag = true;
+      } else if (String(payload.id).toLowerCase() !== draft.id || payload.status !== 'DRAFT' || payload.confirmation !== null) {
+        return {kind:'invalid'};
+      }
+    }
     const q = selectedRead(path, requestUrl);
     if (q === false) return {kind:'invalid'};
     if (q) {

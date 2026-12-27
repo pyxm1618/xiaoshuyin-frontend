@@ -4,6 +4,8 @@ import type { CancellationSignal } from './lifecycle';
 import {
   consentsPath, dataRequestsPath, decodeResponse, followupsPath, mePath, ownDataRequestPath,
   revokeConsentPath, tasksPath, selectedRead, validConsentRequest, validProtectionRequest,
+  currentDraftLocatorPath, validCurrentDraftRequest,
+  validStaffCapabilityTargetsRequest,
 } from './response-contract';
 import { operationResponses } from './contract-statuses';
 
@@ -264,7 +266,13 @@ type ReturnFileBase = TransportResult<typeof returnFilePath, 'get'>;
 type ReturnFileResult = Exclude<ReturnFileBase, {kind:'data'}>
   | (Extract<ReturnFileBase, {kind:'data'}> & { originalBytes: ArrayBuffer });
 
+type CurrentDraftLocatorOptions = RequestOptions<typeof currentDraftLocatorPath, 'get'>;
+type CurrentDraftLocatorBase = TransportResult<typeof currentDraftLocatorPath, 'get'>;
+type CurrentDraftLocatorResult = Exclude<CurrentDraftLocatorBase, {kind:'data'}>
+  | (Extract<CurrentDraftLocatorBase, {kind:'data'}> & {caseEtag: string});
+
 export interface Transport {
+  request(path: typeof currentDraftLocatorPath, method: 'get', options: CurrentDraftLocatorOptions): Promise<CurrentDraftLocatorResult>;
   request(path: typeof returnFilePath, method: 'get', options: ReturnFileOptions): Promise<ReturnFileResult>;
   request(path: typeof reviewsPath, method: 'get', options: ProtectionReadOptions):
     Promise<ProtectionResult<'get', { view: 'REVIEW_PROTECTION_OBSERVATIONS' }>>;
@@ -515,6 +523,7 @@ export function createTransport(config: TransportConfig): Transport {
   const baseUrl = config.baseUrl.replace(/\/+$/, '');
   const platform = config.platform ?? wechatPlatform;
 
+  function request(path: typeof currentDraftLocatorPath, method: 'get', options: CurrentDraftLocatorOptions): Promise<CurrentDraftLocatorResult>;
   function request(path: typeof returnFilePath, method: 'get', options: ReturnFileOptions): Promise<ReturnFileResult>;
   function request<T extends SubmitType>(path: typeof dataRequestsPath, method: 'post',
     options: SubmitOptions & { body: { type: T } }): Promise<ReceiptResult<T>>;
@@ -575,7 +584,11 @@ export function createTransport(config: TransportConfig): Transport {
           || runtime.header !== undefined || !/^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(String(runtime.pathParams?.id))) return {kind:'invalid'};
         init.responseType = 'arraybuffer';
       }
-      if (method === 'get' && selectedRead(path, init.url) === false) return { kind:'invalid' };
+      if (method === 'get' && !validStaffCapabilityTargetsRequest(path, runtime?.query, runtime?.body, init.header, init.url)) {
+        return { kind:'invalid' };
+      }
+      if (method === 'get' && (!validCurrentDraftRequest(path, runtime?.query, runtime?.body, init.header, init.url)
+        || selectedRead(path, init.url) === false)) return { kind:'invalid' };
       if (path === reviewsPath && !validProtectionRequest(method, runtime?.query, init.data, init.header)) {
         return { kind: 'invalid' };
       }
