@@ -698,3 +698,71 @@ it('returns one level from the alliance selection without leaving the alliance c
   page.backToAlliance();
   expect(panel.returnToAlliance).toHaveBeenCalledOnce();
 });
+
+// FE002 owns the real Page callback seam; FE016 owns which live request
+// reports HTTP401. Keep case/render and trusted host identity independent.
+async function mountReferralExpiry({source='ordinary',approved=true}={}) {
+  const {createFamilyEntryHost}=await import('../../apps/miniprogram/family-entry-host');
+  const host=createFamilyEntryHost();
+  vi.stubGlobal('getApp',()=>host);
+  let definition;vi.stubGlobal('Page',v=>definition=v);
+  await import('../../apps/miniprogram/pages/family-entry/index');
+  const callbacks=[];
+  const referrals={configure:vi.fn(),clear:vi.fn(),bindSessionExpiry:vi.fn(cb=>callbacks.push(cb))};
+  const page={...definition,data:structuredClone(definition.data),selectComponent(id){return id==='#family-referrals'?referrals:undefined;},
+    setData(delta,done){Object.assign(this.data,delta);done?.();}};
+  const ctx=source==='restricted'?{...testReadContext,readOnly:true}:{...testReadContext};
+  const approval={ordinaryWechatLogin:'APPROVED_ACCOUNT_CREATION_OR_REUSE'};
+  const entry={kind:'session',source,context:ctx,apiOrigin:'https://fixture.invalid',expiresAt:Date.now()+60000,
+    ...(source==='ordinary'&&approved?{reentryApproval:approval}:{})};
+  host.provideFamilyEntry(entry);page.runtimeEntry=entry;
+  const second={...overview,id:'f0000000-0000-4000-8000-000000000020'};
+  const answers={
+    ['/api/v1/cases/'+second.id]:[200,second],
+    ['/api/v1/cases/'+second.id+'/return-summary']:[200,returnSummary(second)],
+  };
+  const {transport,calls}=scenario(answers);
+  const open=async(context=ctx)=>{
+    page.connectJourney(transport,context);
+    await vi.waitFor(()=>expect(page.data.entry.kind).toBe('current'));
+    page.returnCurrentProblem();
+    await vi.waitFor(()=>expect(page.data.entry.kind).toBe('detail'));
+  };
+  await open();
+  return{page,host,entry,ctx,approval,answers,calls,referrals,callbacks,second,transport,open};
+}
+
+it('FE002 U19 preserves three configure args; a stale referral case/render or old session callback cannot invalidate the new session',async()=>{
+  const h=await mountReferralExpiry();
+  const {page,host,ctx,entry,referrals,callbacks,transport,second,answers,approval}=h;
+  expect(referrals.configure.mock.lastCall).toEqual([transport,ctx,{caseId,version:overview.version}]);
+  expect(referrals.bindSessionExpiry).toHaveBeenCalled();const oldCase=callbacks.at(-1);
+  answers['/api/v1/cases']=[200,{items:[second]}];
+  page.returnCurrentProblem();
+  await vi.waitFor(()=>expect(referrals.configure.mock.lastCall).toEqual([transport,ctx,{caseId:second.id,version:second.version}]));
+  const secondCase=callbacks.at(-1);expect(secondCase).not.toBe(oldCase);
+  oldCase();expect(host.readFamilyEntry()).toBe(entry);expect(page.connectedContext).toBe(ctx);
+  // Changing a view or account must never carry the previous callback forward.
+  const freshContext={...ctx,bearerToken:'fresh-synthetic'};
+  const freshEntry={...entry,context:freshContext};
+  host.provideFamilyEntry(freshEntry);page.runtimeEntry=freshEntry;
+  await h.open(freshContext);const current=callbacks.at(-1);
+  secondCase();expect(host.readFamilyEntry()).toBe(freshEntry);expect(page.connectedContext).toBe(freshContext);
+  current();
+  expect(host.readFamilyEntry()).toEqual({kind:'sign-in',apiOrigin:entry.apiOrigin,approval});
+  expect(page.connectedContext).toBeUndefined();
+  expect(page.data.sessionNotice).toBe('当前会话已失效，请重新登录。');
+  expect(h.calls.every(([,method])=>method==='GET')).toBe(true);
+  page.onHide();
+});
+
+it.each([{source:'restricted',approved:false},{source:'ordinary',approved:false}])('FE002 U19 expiry does not create unapproved login rights %j',async options=>{
+  const h=await mountReferralExpiry(options);
+  expect(h.callbacks.length).toBeGreaterThan(0);
+  h.callbacks.at(-1)();
+  expect(h.host.readFamilyEntry()).toBeUndefined();
+  expect(h.page.connectedContext).toBeUndefined();
+  expect(h.page.data.wechatEntry).not.toBe('available');
+  expect(h.calls.every(([,method])=>method==='GET')).toBe(true);
+  h.page.onHide();
+});

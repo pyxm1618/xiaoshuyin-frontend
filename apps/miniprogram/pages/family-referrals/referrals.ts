@@ -7,7 +7,8 @@ export type Referral = Extract<Collection, { resultKind: 'COMPLETE' }>['items'][
 export type Decision = 'accept' | 'decline';
 export type ReferralSnapshot =
   | { kind: 'records'; items: Referral[] }
-  | { kind: 'empty' | 'unknown' | 'unavailable' | 'failed' };
+  | { kind: 'empty' | 'unknown' | 'unavailable' | 'failed' }
+  | { kind: 'session-expired' };
 
 export const referralLabels: Record<Referral['status'], string> = {
   PROPOSED: '待选择',
@@ -54,7 +55,8 @@ function sameSelection(before: Referral, after: Referral): boolean {
 }
 
 function readError(result: { kind: string; status?: number }): ReferralSnapshot {
-  if (result.kind === 'http' && [401, 403, 404].includes(result.status ?? 0)) {
+  if (result.kind === 'http' && result.status === 401) return { kind: 'session-expired' };
+  if (result.kind === 'http' && [403, 404].includes(result.status ?? 0)) {
     return { kind: 'unavailable' };
   }
   return { kind: 'failed' };
@@ -102,11 +104,15 @@ export async function submitReferralDecision(
     ? await transport.request('/api/v1/cases/{id}/referrals/{referralId}/accept', 'post', options)
     : await transport.request('/api/v1/cases/{id}/referrals/{referralId}/decline', 'post', options);
   if (signal.cancelled) return { snapshot: { kind: 'unavailable' }, notice: '' };
-  if (response.kind === 'http' && [401, 403, 404].includes(response.status)) {
+  if (response.kind === 'http' && response.status === 401) {
+    return { snapshot: { kind: 'session-expired' }, notice: '' };
+  }
+  if (response.kind === 'http' && [403, 404].includes(response.status)) {
     return { snapshot: { kind: 'unavailable' }, notice: '当前无法提交这项选择。' };
   }
 
   const snapshot = await readReferrals(transport, context, locator, signal);
+  if (snapshot.kind === 'session-expired') return { snapshot, notice: '' };
   if (response.kind === 'data' && response.status === 200 && snapshot.kind === 'records') {
     const receipt = response.data;
     const expected = decision === 'accept' ? 'ACCEPTED' : 'DECLINED';

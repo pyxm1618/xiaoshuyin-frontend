@@ -16,6 +16,7 @@ import {
 } from './assigned-data-requests';
 
 import type { CandidatePort } from './professional-candidates';
+import type { operations } from '../../packages/generated/openapi';
 
 const staffMePath = '/api/v1/staff/me';
 type StaffMeResponse = Extract<TransportResult<typeof staffMePath, 'get'>, { kind: 'data' }>['data'];
@@ -58,6 +59,7 @@ const readContractContactSelection:ContactSelectionReader=async(transport,bearer
 };
 export interface StaffSession {
   openReferralContact?(assignment:StaffAssignment):ContactWork|null;
+  openCapabilityTargetPicker?(assignment:StaffAssignment, source:StaffSessionStore, snapshot:SessionSnapshot, publish:(state:TargetPickerState)=>void):TargetPickerWork|null;
   retireReferralContact?():void;
   readProfessionalCandidatePage: CandidatePort['fetchPage'];
   readServiceScope(assignment: StaffAssignment, signal: TransportSignal): Promise<ServiceScopeResult>;
@@ -179,6 +181,7 @@ export function createBrowserStaffSession({
     assignment: StaffAssignment; claimKey?: string; verifyKey?: string; current?: () => boolean;
   }>();
   let contactWork:ContactWork|null=null;
+  let capabilityWork:TargetPickerWork|null=null;
   let retired=false;
   let activeScopeRecovery: ScopeReceiptRecovery | null = null;
   function startScopeRecovery(assignment: StaffAssignment, requestId: string, key: string): ScopeReceiptRecovery {
@@ -234,6 +237,14 @@ export function createBrowserStaffSession({
     retireReferralContact() {
       retired=true; contactWork?.dispose(); contactWork=null;
       activeScopeRecovery?.dispose();
+      capabilityWork?.retire(); capabilityWork=null;
+    },
+    openCapabilityTargetPicker(assignment,source,snapshot,publish) {
+      if(retired || source.getSnapshot()!==snapshot || snapshot.session!==session || !isServiceScopeGrant(assignment)) return null;
+      capabilityWork?.retire();
+      // Credentials and transport remain inside the current authenticated Account host.
+      capabilityWork=createTargetPicker({store:source,snapshot,transport:browserTransport(()=>{}),bearerToken,accountId,personId,operatorGrant:assignment.id},publish);
+      return capabilityWork;
     },
     openReferralContact(original) {
       contactWork?.dispose(); contactWork=null;
@@ -424,3 +435,145 @@ export function createBrowserStaffSession({
   };
   return session;
 }
+
+// Transport-only capability controllers stay on the Staff session boundary; root tests
+// and non-React session consumers must not load the optional Operations UI runtime.
+export namespace CapabilityIntentCore {
+const grant='/api/v1/staff/capability-grants', revoke='/api/v1/staff/capability-grants/{grantId}/revoke', me='/api/v1/staff/me';
+type Request=Extract<operations['grantStaffCapability']['requestBody']['content']['application/json'],{scope:'CASE'}>;
+type Receipt=Extract<TransportResult<typeof grant,'post'>,{kind:'data'}>['data'];
+export type Target={readonly title:string;readonly caseTitle:string;readonly body:Readonly<Request>};
+export type Host={store:StaffSessionStore;snapshot:SessionSnapshot;transport:Transport;bearerToken:string;accountId:string;personId:string;operatorGrant:string};
+export type State='checking'|'absent'|'ready'|'busy'|'unknown'|'verify'|'granted'|'revoked'|'denied'|'conflict'|'overlap'|'invalid'|'unavailable';
+const sameTime=(a:string|null,b:string|null)=>a===null||b===null?a===b:Date.parse(a)===Date.parse(b);
+const safeLabel=(label:string)=>typeof label==='string'&&!!label.trim()&&!/[\p{Cc}\p{Cf}]/u.test(label);
+export const canDisplayTarget=(t:Target|null)=>!!t&&safeLabel(t.title)&&safeLabel(t.caseTitle);
+export function createCapabilityIntent(h:Host, target:Target|null, notify:(s:State)=>void, canDisplay=()=>canDisplayTarget(target)) {
+ const t=target&&{title:target.title,caseTitle:target.caseTitle,body:{...target.body}};
+ let ended=false,inFlight=false,state:State='checking',key='',last:Receipt|undefined,pending:Receipt|undefined;
+ const current=()=>!ended&&h.snapshot.session!==null&&h.store.getSnapshot()===h.snapshot;
+ const show=(s:State)=>{state=s;notify(s);};
+ const retire=()=>{ended=true;key='';last=pending=undefined;show('denied');};
+ const valid=()=>!!t&&t.body.scope==='CASE'&&t.body.capability==='EXCEPTION_SUPPORT'&&t.body.accountId!==h.accountId&&t.body.personId!==h.personId
+   &&!!t.body.parentGrantId&&t.body.parentGrantId!==h.operatorGrant&&!!t.body.caseId&&!!t.body.familyId&&Date.parse(t.body.validFrom)<=Date.now()&&(t.body.validUntil===null||Date.parse(t.body.validUntil)>Date.now());
+ const check=async()=>{
+   if(!current()||!valid()){retire();return false;}
+   const r=await h.transport.request(me,'get',{bearerToken:h.bearerToken});
+   if(!current()){retire();return false;}
+   if(r.kind!=='data'){if(r.kind==='http'&&(r.status===401||Number(r.status)===403))retire();else show('unavailable');return false;}
+   if(r.data.staffPrincipal?.accountId!==h.accountId||r.data.staffPrincipal.personId!==h.personId||!r.data.assignments.some(a=>a.id===h.operatorGrant&&isServiceScopeGrant(a))||!valid()){retire();return false;}return true;
+ };
+ const disclose=()=>{if(!pending)return;const revoked=!!last; last=pending;pending=undefined;key='';show(revoked?'revoked':'granted');};
+ const verify=async()=>{if(ended||inFlight)return;if(!t){show('absent');return;}
+   inFlight=true;try{if(await check()){if(pending)disclose();else show(key?'unknown':last?(last.revoked_at?'revoked':'granted'):'ready');}}catch{if(current())show('unavailable');}finally{inFlight=false;}};
+ const confirm=async()=>{if(!current()||!t||!canDisplay()||inFlight||!['ready','unknown','granted'].includes(state)||pending)return;
+   const previous=state;inFlight=true;show('busy');try{if(!await check())return;if(!canDisplay()){show(previous);return;}key ||= crypto.randomUUID();
+   const opts={bearerToken:h.bearerToken,header:{'Idempotency-Key':key}};
+   const r=last?await h.transport.request(revoke,'post',{...opts,pathParams:{grantId:last.id}}):await h.transport.request(grant,'post',{...opts,body:{...t.body}});
+   if(!current()){retire();return;}
+   if(r.kind!=='data'){
+     if(r.kind==='http'&&[401,403,404,409,422].includes(r.status)){const status=r.status;retire();show(status===409?(r.error?.code==='STAFF_AUTHORITY_GRANT_OVERLAP'?'overlap':'conflict'):status===422?'invalid':'denied');}
+     else show('unknown');return;
+   }
+   const a=r.data,b=t.body;
+   if(a.account_id!==b.accountId||a.person_id!==b.personId||a.scope_type!==b.scope||a.capability!==b.capability||a.case_id!==b.caseId||a.family_id!==b.familyId||a.capability_grant_id!==b.parentGrantId||a.granted_by_account_id!==h.accountId||!sameTime(a.valid_from,b.validFrom)||!sameTime(a.valid_until,b.validUntil)||(last?(a.id!==last.id||a.revoked_by_account_id!==h.accountId||!a.revoked_at):a.revoked_at!==null||a.revoked_by_account_id!==null)){retire();return;}
+   pending=a;if(await check())disclose();
+   }catch{if(current())show(pending?'unavailable':key?'unknown':'unavailable');}finally{inFlight=false;}};
+ return {verify,confirm,retire};
+}
+}
+
+export namespace CapabilityTargetPickerCore {
+const path='/api/v1/staff/capability-grants/targets',me='/api/v1/staff/me',grant='/api/v1/staff/capability-grants',revoke='/api/v1/staff/capability-grants/{grantId}/revoke';
+type Choice=Extract<TransportResult<typeof path,'get'>,{kind:'data'}>['data']['items'][number];
+type Receipt=Extract<TransportResult<typeof grant,'post'>,{kind:'data'}>['data'];
+export type Host={store:StaffSessionStore;snapshot:SessionSnapshot;transport:Transport;bearerToken:string;accountId:string;personId:string;operatorGrant:string};
+export const choiceIdentity=(c:Choice)=>c.action==='REVOKE'?JSON.stringify([c.action,c.grantId,c.capability,c.scope]):JSON.stringify([c.action,c.grant.accountId,c.grant.personId,c.grant.capability,c.grant.scope,c.grant.validFrom,c.grant.validUntil,...(c.grant.scope==='CASE'?[c.grant.familyId,c.grant.caseId,c.grant.parentGrantId]:[])]);
+const operationIdentity=(c:Choice)=>c.action==='REVOKE'?JSON.stringify([c.action,c.grantId]):choiceIdentity(c);
+const labelKey=(s:string)=>s.normalize('NFKC').trim().replace(/\s+/gu,' ');
+const safe=(s:string)=>typeof s==='string'&&Array.from(s).length<=64&&!!labelKey(s)&&!/[\p{Cc}\p{Cf}]/u.test(s);
+export const describe=(c:Choice)=>c.action==='GRANT'?c.grant:c;
+const labels=(c:Choice)=>[labelKey(c.displayLabel),c.action,describe(c).capability,describe(c).scope].join('|');
+const time=(s:string|null)=>{
+ if(s===null)return null;
+ const m=/^(\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2})(?:\.(\d{1,6}))?(Z|[+-]\d{2}(?::\d{2})?)$/.exec(s);
+ if(!m)return undefined;
+ // Parse whole seconds for offset conversion only; preserve every fractional digit.
+ const zone=m[3]!.length===3?m[3]+':00':m[3];
+ const seconds=Date.parse(m[1]!.replace(' ','T')+zone);
+ return Number.isFinite(seconds)?new Date(seconds).toISOString().slice(0,19)+'.'+(m[2]??'').padEnd(6,'0')+'Z':undefined;
+};
+const sameTime=(x:string|null,y:string|null)=>{const a=time(x),b=time(y);return a!==undefined&&b!==undefined&&a===b;};
+function receiptMatches(c:Choice,r:Receipt,actor:string){
+ if(c.action==='REVOKE')return r.id===c.grantId&&r.capability===c.capability&&r.scope_type===c.scope&&r.revoked_by_account_id===actor&&!!r.revoked_at;
+ const g=c.grant;
+ return r.account_id===g.accountId&&r.person_id===g.personId&&r.capability===g.capability&&r.scope_type===g.scope&&r.granted_by_account_id===actor&&r.revoked_at===null&&r.revoked_by_account_id===null&&sameTime(r.valid_from,g.validFrom)&&sameTime(r.valid_until,g.validUntil)&&(g.scope==='CASE'?r.case_id===g.caseId&&r.family_id===g.familyId&&r.capability_grant_id===g.parentGrantId:r.case_id===null&&r.family_id===null&&r.capability_grant_id===null);
+}
+export type TargetPickerState={status:'loading'|'ready'|'unavailable'|'denied';items:Choice[];chosen:string|null;busy:boolean;outcome:'none'|'unknown'|'known'|'done'|'rejected';};
+export function createTargetPicker(h:Host,emit:(v:TargetPickerState)=>void){
+ let state:TargetPickerState={status:'loading',items:[],chosen:null,busy:false,outcome:'none'};
+ let ended=false,running=false,selected:Choice|null=null,key='',pending:Receipt|null=null;
+ const owner=createRequestOwner();
+ const current=()=>!ended&&h.snapshot.session!==null&&h.store.getSnapshot()===h.snapshot;
+ const show=(patch:Partial<TargetPickerState>)=>{state={...state,...patch};emit(state)};
+ const retire=()=>{ended=true;owner.cancel();selected=null;key='';pending=null;show({status:'denied',items:[],chosen:null,busy:false,outcome:'none'})};
+ const unavailable=()=>show({status:'unavailable',items:[],chosen:null});
+ const authorized=async()=>{
+   if(!current()){retire();return false}
+   const r=await h.transport.request(me,'get',{bearerToken:h.bearerToken,signal:owner.signal});
+   if(!current()){retire();return false}
+   if(r.kind!=='data'){if(r.kind==='http'&&[401,403].includes(r.status))retire();else unavailable();return false}
+   if(r.data.staffPrincipal?.accountId!==h.accountId||r.data.staffPrincipal.personId!==h.personId||!r.data.assignments.some(x=>x.id===h.operatorGrant&&isServiceScopeGrant(x))){retire();return false}
+   return true;
+ };
+ const load=async()=>{
+   if(!await authorized())return false;
+   const r=await h.transport.request(path,'get',{bearerToken:h.bearerToken,signal:owner.signal});
+   if(!current()){retire();return false}
+   if(r.kind==='http'&&[401,403].includes(r.status)){retire();return false;}
+   if(r.kind!=='data'||!Array.isArray(r.data.items)||r.data.items.length>20){unavailable();return false}
+   const items=r.data.items;
+   if(items.some(c=>!safe(c.displayLabel)||(c.action==='GRANT'&&(c.grant.accountId===h.accountId||c.grant.personId===h.personId)))||new Set(items.map(operationIdentity)).size!==items.length||new Set(items.map(labels)).size!==items.length){unavailable();return false}
+   if(!await authorized())return false;
+   const match=selected&&items.find(c=>choiceIdentity(c)===choiceIdentity(selected!));
+   if(!match&&!key&&!pending&&state.outcome==='none')selected=null;
+   show({status:'ready',items,chosen:match?choiceIdentity(match):null});
+   return true;
+ };
+ const refresh=async()=>{if(!current()||running)return;running=true;show({busy:true,items:[],chosen:null,status:'loading'});
+   try{if(pending&&await authorized()){pending=null;key='';show({outcome:'done'});}
+     if(!ended)await load();
+   }catch{if(current())unavailable()}finally{running=false;if(current())show({busy:false})}
+ };
+ const select=(id:string)=>{if(!current()||running||state.status!=='ready'||key||pending||state.outcome==='unknown'||state.outcome==='known')return;
+   const row=state.items.find(c=>choiceIdentity(c)===id);
+   if(row){selected=structuredClone(row);show({chosen:id,outcome:'none'})}
+ };
+ const cancel=()=>{if(running||key||pending||state.outcome==='unknown'||state.outcome==='known')return;selected=null;show({chosen:null,outcome:'none'})};
+ const confirm=async()=>{if(!current()||running||state.status!=='ready'||!selected||!state.chosen||!['none','unknown'].includes(state.outcome))return;
+   const intent=selected,identity=choiceIdentity(intent),wasUnknown=state.outcome==='unknown';
+   running=true;show({busy:true});
+   try{
+     if(!await load()||!current()||!state.items.some(c=>choiceIdentity(c)===identity))return;
+     key ||= crypto.randomUUID();
+     const opts={bearerToken:h.bearerToken,header:{'Idempotency-Key':key},signal:owner.signal};
+     const r=intent.action==='GRANT'?await h.transport.request(grant,'post',{...opts,body:intent.grant}):await h.transport.request(revoke,'post',{...opts,pathParams:{grantId:intent.grantId}});
+     if(!current()){retire();return}
+     if(r.kind==='http'&&[401,403].includes(r.status)){retire();return}
+     if(r.kind==='http'&&[404,409,422].includes(r.status)){if(!wasUnknown){key='';selected=null;}show({outcome:wasUnknown?'unknown':'rejected',chosen:null,items:[],status:'loading'});await load();return}
+     if(r.kind!=='data'||!receiptMatches(intent,r.data,h.accountId)){show({outcome:'unknown',items:[],chosen:null,status:'loading'});await load();return}
+     pending=r.data;show({outcome:'known',items:[],chosen:null,status:'loading'});
+     if(await authorized()){pending=null;key='';show({outcome:'done'});await load();}
+   }catch{if(current()){if(key&&!pending)show({outcome:'unknown',items:[],chosen:null,status:'unavailable'});else unavailable()}}
+   finally{running=false;if(current())show({busy:false})}
+ };
+ return {refresh,select,cancel,confirm,retire};
+}
+export type TargetPickerWork=ReturnType<typeof createTargetPicker>;
+}
+
+export const createCapabilityIntent=CapabilityIntentCore.createCapabilityIntent;
+export const createTargetPicker=CapabilityTargetPickerCore.createTargetPicker;
+export const choiceIdentity=CapabilityTargetPickerCore.choiceIdentity;
+export type TargetPickerState=CapabilityTargetPickerCore.TargetPickerState;
+export type TargetPickerWork=CapabilityTargetPickerCore.TargetPickerWork;

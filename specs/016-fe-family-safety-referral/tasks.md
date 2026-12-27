@@ -5,4 +5,4 @@
 
 本冻结范围的任务按各自实现候选及当前有效证据登记。
 
-- [ ] T103 当前场景转介真实401清除本次会话资料与重试动作，把已核当前回调交原获准普通宿主；新会话重新从授权主案依法读回，没有新权、自动写或跨身份回放 [REQ:U19] [VERIFY:test:tests/family-referrals/component.test.mjs]
+- [x] T103 当前场景转介真实401清除本次会话资料与重试动作，把已核当前回调交原获准普通宿主；新会话重新从授权主案依法读回，没有新权、自动写或跨身份回放 [REQ:U19] [VERIFY:test:tests/family-referrals/component.test.mjs]

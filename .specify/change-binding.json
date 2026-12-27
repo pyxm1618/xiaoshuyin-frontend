@@ -2,34 +2,31 @@
   "repository": "pyxm1618/xiaoshuyin-frontend",
   "kind": "multi-slice",
   "slices": {
-    "006-fe-goal-solution-direction": {
+    "002-fe-first-entry-identity-family": {
       "kind": "implementation",
       "files": {
-        "tests/fe-006/first-goal.test.mjs": "33e535d3595cd79698c4fae5f0e17396ae3381d6d92191d58f48f444d19904cc"
+        "apps/miniprogram/pages/family-entry/index.ts": "9becd74b1c028b54ed3fd3d617b74bccbbbc946e25133de6501f1be0330fa8c4",
+        "tests/family-entry/lifecycle.test.mjs": "918c8e314814593d8367dd2fc1ac8c83897b35f3bf3df7a1ab2ff7bc810c6413"
       }
     },
-    "007-fe-caregiver-intervention-plan": {
+    "016-fe-family-safety-referral": {
       "kind": "implementation",
       "files": {
-        "apps/miniprogram/pages/action-feedback/current-plan-return.ts": "6e3ab0f6b9db2351d00cd96aeebc0129d6027fd8ed39188e95260792e873fe27",
-        "apps/miniprogram/pages/action-feedback/current-scope.ts": "b0794f537666018e366972d179548beb929ac0cc9aa43bc984a96afc96cda4b7",
-        "apps/miniprogram/pages/action-feedback/plan.ts": "1718e2b070349005c4469d8afb4f14bd65faf820bc334cdeeb41a6395d15e416",
-        "apps/miniprogram/pages/action-feedback/plan.wxml": "29c502bd9d028eb5e42ecef8692b6bf8966dd064c9b105ab45f114e6d09e28fa",
-        "apps/miniprogram/pages/action-feedback/planning.ts": "2854affd6f82162a50dbe9ee9524f6db76c776072a036bc6dd3e3edbafb4552c",
-        "tests/action-feedback/plan.test.mjs": "c377cf3078e3608842a6e70a02f2f490889383f3c87ddbe9e2e4f4ad83444657",
-        "tests/fe-007/caregiver-plan.test.mjs": "dabb7b4360a4b55c99881cec208b15bad1219ba1919b828fbb228c83d3d44f6a"
+        "apps/miniprogram/pages/family-referrals/index.ts": "9e373f74401f1a688f54f740dbb41eff6216b731cb8ee2aa66bde65ab37772f8",
+        "apps/miniprogram/pages/family-referrals/referrals.ts": "1155b2e4e6f315aedb242f56c3b76affdf1f908993603a3d7000c0fb41dd9eb0",
+        "tests/family-referrals/component.test.mjs": "94fb2aa8e5a713f0953baa7da93b245a8e9613934d27d5d08b44f51a26adcc51"
       }
     },
-    "009-fe-family-alliance-action": {
+    "017-fe-staff-authority-operations": {
       "kind": "implementation",
       "files": {
-        "tests/fe-009/progress-entry.test.mjs": "85de0377be46d0995cd7c4b24a0a422f95f788c55e5979dd5cc2a3bc439efdbc"
-      }
-    },
-    "013-fe-digital-use-independent-review": {
-      "kind": "implementation",
-      "files": {
-        "tests/action-feedback/plan-review.test.mjs": "0448613ba22f9c98b18da09398d22d1ef1f4d650874345124ba52187f32b2c9b"
+        "apps/operations/service-scope.tsx": "ea6e6cf8361438429cdbee78f2ea7d0c9735dc9520e311e3720251bd0653b078",
+        "apps/operations/staff-capability-command.tsx": "4d5f7a6fd3f0bc366b7283083a1ac2dac25a5853d1878ba1b5a6477521c4b24d",
+        "apps/operations/staff-capability-target-picker.tsx": "9894bdeda679da12fdf7b8073798adbde1c5b62632e66a499be15ce096c8566d",
+        "apps/operations/staff-session.ts": "6fa0bdab2eec2910b101c2e71ca6ec8bbf1007edd583a91362df9c4c77b6a123",
+        "tests/fe-017/staff-capability-command.test.mjs": "5f6fbd46a7a92dff9229c6de21693fb79a386a4b64d093464ff247aa0f424a11",
+        "apps/operations/professional-candidates.tsx": "92fa70ebfcfa8d3bcca1b3c84dda3d4782bd7d5bc8defdaedfcecefb8826573b",
+        "tests/fe-017/professional-candidates.test.mjs": "ac20e95123959ecc7bc488d95f877622c162921d0bd6c8eb63c043ba32464e32"
       }
     }
   }

@@ -97,6 +97,7 @@ interface AssessmentResponseComponent {
 
 interface FamilyReviewComponent {
   configure(transport: Transport, context: FamilyReviewContext, locator: CaseLocator): void;
+  bindSessionExpiry?(sessionExpired: () => void): void;
   clear(): void;
 }
 
@@ -780,7 +781,14 @@ Page({
         }
         const pending = this.pendingPlan;
         this.pendingPlan = undefined;
-        this.connectedComponent<FamilyReviewComponent>('#family-referrals')?.configure(transport, context, locator);
+        const referrals = this.connectedComponent<FamilyReviewComponent>('#family-referrals');
+        const referralEntry = this.runtimeEntry;
+        referrals?.configure(transport, context, locator);
+        referrals?.bindSessionExpiry?.(() => {
+          // An obsolete Case/render must not revoke a later trusted session.
+          if (sequence !== this.viewSequence) return;
+          this.expireClosureSession(context, referralEntry);
+        });
         if (entry.kind === 'safety') return;
         if (canCloseCase) {
           this.closureLocator = locator;

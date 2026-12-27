@@ -16,7 +16,8 @@ type Binding = {
   context: AuthorisedReadContext;
   locator: CaseLocator;
   owner?: RequestOwner;
-  snapshot?: ReferralSnapshot;
+  snapshot?: Exclude<ReferralSnapshot, { kind: 'session-expired' }>;
+  expireSession?: () => void;
   selectedId?: string | undefined;
   pending?: { decision: Decision; target: Referral };
   retry?: { decision: Decision; id: string; version: number; key: string };
@@ -57,6 +58,10 @@ Component({
       bindings.set(this, { transport, context, locator, busy: false });
       this.setData({ view: { kind: 'ready' } });
     },
+    bindSessionExpiry(expireSession: () => void): void {
+      const binding = bindings.get(this);
+      if (binding) binding.expireSession = expireSession;
+    },
     async refresh(): Promise<void> {
       const binding = bindings.get(this);
       if (!binding || binding.busy) return;
@@ -67,7 +72,13 @@ Component({
       delete binding.snapshot;
       this.setData({ view: { kind: 'loading' }, confirmation: '', notice: '' });
       const snapshot = await readReferrals(binding.transport, binding.context, binding.locator, owner.signal);
-      if (!owner.active) return;
+      if (!owner.active || bindings.get(this) !== binding || binding.owner !== owner) return;
+      if (snapshot.kind === 'session-expired') {
+        const expireSession = binding.expireSession;
+        this.clear();
+        expireSession?.();
+        return;
+      }
       binding.snapshot = snapshot;
       this.setData({ view: project(binding) });
     },
@@ -115,7 +126,7 @@ Component({
       const retry = binding.retry;
       const key = retry?.id === target.id && retry.version === target.version && retry.decision === decision
         ? retry.key : await createKey();
-      if (!owner.active) return;
+      if (!owner.active || bindings.get(this) !== binding || binding.owner !== owner) return;
       if (!key || !/^[a-f0-9]{32}$/.test(key)) {
         binding.busy = false;
         this.setData({ submitting: false, notice: '暂时无法安全提交，请稍后重试。' });
@@ -123,7 +134,13 @@ Component({
       }
       const result = await submitReferralDecision(
         binding.transport, binding.context, binding.locator, target, decision, key, owner.signal);
-      if (!owner.active) return;
+      if (!owner.active || bindings.get(this) !== binding || binding.owner !== owner) return;
+      if (result.snapshot.kind === 'session-expired') {
+        const expireSession = binding.expireSession;
+        this.clear();
+        expireSession?.();
+        return;
+      }
       binding.busy = false;
       binding.snapshot = result.snapshot;
       delete binding.retry;
