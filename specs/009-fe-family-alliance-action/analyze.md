@@ -29,3 +29,9 @@
 ## T008 · 默认 Scene 契约兼容
 
 上游 fcc8f8e5 将 GET scene 的成功响应扩为联合；旧 db4c6570 单分支不变。若直接把成功联合当成默认 Scene，普通路径会失去原生成字段的静态保证。仅 apps/miniprogram/pages/action-feedback/reader.ts 需直接窄化；受其影响的间接入口不改。验证 tests/action-feedback/reader.test.mjs。持续保留旧授权及所有未获准的停点。
+
+## T009 · 区分查看已存计划与主动拟定（相邻宿主夹具）
+
+规划基线 FE `4a355834a2335637bca51510948da641ed29914f`，已受理 FE007 的 `spec.md:91–93` / `plan.md:56–60` 区分两种手势。FE 固定合同源 6aee1a93；后端 `apps/server/api/src/routes/caregiver-action-plan.ts:172–180` 和同名 service 的现行草稿读取控制定位响应。原测试未提供新 GET，且仍把查看当作主动拟定。#192 的 74f4dbc6 正式 run 52089381842：Bootstrap 失败，其余五项通过，不能重试当作通过。
+
+原联合作者在准确产品 `74f4dbc60f60b62f889c700a096ca6e2ac25322d` 的两套真实旧测试复现 36/39，诊断 `01150695aa16104c11f4dbbd1eaf29817c07972b` 仅改两夹具而无产品差，39/39，并经原受治理应用入口 70 文件 1528/1528。补丁 SHA-256 `cd853e60d2351a470ca6f54c7841d897d023f5a4e15fa476ea935cdd1b5a60ff`。这里只继承诊断证据；本次实际增量只复用其中 `tests/fe-009/progress-entry.test.mjs`；不属于此处测试范围的成果不作新增业务、真机或正式 CI 验收。009 已独占该 fixture；不修改联盟处理、目标选择、执行反馈或安全及会话逻辑。待独立 Audit 1 后才可实施，最终产品需真实基线、独立 Audit 2 和正式 CI。
