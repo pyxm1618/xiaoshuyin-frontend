@@ -189,6 +189,24 @@
           <button size="mini" class="x-link x-tight" bindtap="closeOwnExecutionFeedback">收起执行反馈</button>
         </block>
       </block>
+      <block wx:if="{{recurrenceEnabled && view.record.status === 'CLOSED'}}">
+        <button wx:if="{{!historicalReview}}" size="mini" class="x-secondary x-space" bindtap="openOwnHistoricalReview">查看可核对的本人回顾记录</button>
+        <block wx:else>
+          <view class="x-strong x-line-above">本人当时完成的回顾</view>
+          <view wx:if="{{historicalReview.kind === 'loading'}}" class="x-body x-space">正在核对原回顾</view>
+          <block wx:elif="{{historicalReview.kind === 'available'}}">
+            <view class="x-note x-tight">这是当时的回顾记录，不代表现在的情况。</view>
+            <view class="x-tile x-space" wx:for="{{historicalReview.records}}" wx:for-item="review" wx:key="index">
+              <view class="x-note x-tight">完成时间（UTC）：{{review.completedAt}}</view>
+              <view wx:if="{{review.action === 'CONTINUE'}}" class="x-strong">当时记录：继续这版计划</view>
+              <view wx:if="{{review.rationale}}" class="x-body x-tight">当时的理由：{{review.rationale}}</view>
+            </view>
+          </block>
+          <view wx:else class="x-inset x-body">暂时无法核对此案的本人回顾记录。</view>
+          <button wx:if="{{historicalReview.kind !== 'loading'}}" size="mini" class="x-link x-tight" bindtap="openOwnHistoricalReview">重新核对回顾</button>
+          <button size="mini" class="x-link x-tight" bindtap="closeOwnHistoricalReview">收起回顾</button>
+        </block>
+      </block>
       <template wx:if="{{recurrenceEnabled && !followedPreviousLink}}" is="previousRound" data="{{previousRound, isCurrent: false}}" />
       <button wx:if="{{view.canSwitch}}" size="mini" class="x-secondary x-space" bindtap="reviewPrimarySwitch">设为主要问题</button>
       <button wx:if="{{view.record.statusLabel === '已结束' && recurrenceEnabled}}" size="mini" class="x-secondary x-space" bindtap="reviewNewRound">开新一轮</button>
