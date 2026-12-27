@@ -3,7 +3,7 @@ import { Refine, useMenu } from '@refinedev/core';
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createRequestOwner } from '../miniprogram/transport/lifecycle';
-import { dataRightsAssignments, myPendingScope, type ScopeReceipt, type ScopeReceiptRecovery, type ClaimReceipt, type PendingDataRequests } from './assigned-data-requests';
+import { dataRightsAssignments, myPendingScope, processingStatusName, processingCategoryName, type VerifiedProcessingResult, type ScopeReceipt, type ScopeReceiptRecovery, type ClaimReceipt, type PendingDataRequests } from './assigned-data-requests';
 import { referralCaseIds, isOriginalReferralGrant, type ContactChoice, type ContactWork, type AssignedReferralsResult } from './assigned-referrals';
 import { ServiceScope } from './service-scope';
 import { mountProfessionalCandidates, professionalGrant } from './professional-candidates';
@@ -257,6 +257,76 @@ function ContactPanel({ assignment, snapshot, source, refreshRaw, loseAccess }: 
 
 type ClaimIntent = { action: 'claim' | 'verify'; requestId: string; submittedAt: string; key: string; state: 'confirm' | 'submitting' | 'unknown' };
 
+// This is a read-only view of the current original handler's still-pending work.
+// Its rows never enter the existing claim/verification UI or its original intent.
+function VerifiedProcessingView({ assignment, snapshot, source, goBack, returnToAssignments, loseAccess }: {
+  assignment: StaffAssignment;
+  snapshot: SessionSnapshot;
+  source: StaffSessionStore;
+  goBack(): void;
+  returnToAssignments(): void;
+  loseAccess(kind: 'unauthenticated' | 'forbidden'): void;
+}) {
+  const [reading, setReading] = useState<VerifiedProcessingResult | null>(null);
+  const [page, setPage] = useState<{ cursor?: string }>({});
+  const active = useRef<ReturnType<typeof createRequestOwner> | null>(null);
+  function reload(cursor?: string) {
+    active.current?.cancel();
+    setReading(null);
+    setPage(cursor === undefined ? {} : { cursor });
+  }
+  useLayoutEffect(() => {
+    const owner = createRequestOwner();
+    active.current = owner;
+    const accept = (result: VerifiedProcessingResult) => {
+      if (!owner.active || source.getSnapshot() !== snapshot) return;
+      if (result.kind === 'unauthenticated') {
+        setReading(null);
+        source.replace(null);
+      } else if (result.kind === 'forbidden') {
+        setReading(null);
+        loseAccess('forbidden');
+      } else setReading(result);
+    };
+    void snapshot.session?.readVerifiedProcessing(assignment, page.cursor, owner.signal)
+      .then(accept, () => accept({ kind: 'error' }));
+    return owner.cancel;
+  }, [assignment, page, snapshot, source]);
+  useEffect(() => {
+    const recheck = () => reload();
+    window.addEventListener('focus', recheck);
+    return () => window.removeEventListener('focus', recheck);
+  }, []);
+  function leave(action: () => void) {
+    active.current?.cancel();
+    action();
+  }
+  return <section aria-labelledby="verified-processing-heading">
+    <h2 id="verified-processing-heading">我已核实的办理进度</h2>
+    <p className="case-source">个案编号：<span className="identifier">{assignment.caseId}</span></p>
+    <p>只显示你已核实、仍需处理的申请。核实范围不代表删除已经完成。</p>
+    {reading === null && <p role="status">正在核对当前分派并读取办理进度…</p>}
+    {reading?.kind === 'error' && <p role="alert">暂时无法核实办理进度，请重新读取。</p>}
+    {reading?.kind === 'invalidCursor' && <p role="alert">本页无法读取，请返回首页重新核对。</p>}
+    {reading?.kind === 'ready' && <>
+      {reading.page.items.length === 0
+        ? <p role="status">{page.cursor ? '这一页没有你已核实、仍需处理的申请。' : '此案当前没有你已核实、仍需处理的申请。'}</p>
+        : <ul className="requests">{reading.page.items.map(row => <li key={row.requestId}>
+          <strong>{processingStatusName(row.status)}</strong>
+          <p>申请编号：<span className="identifier">{row.requestId}</span></p>
+          <p>核实时间（UTC）：<time dateTime={row.verifiedAt}>{row.verifiedAt}</time></p>
+          <p>在线办理期限（UTC）：<time dateTime={row.onlineDueAt}>{row.onlineDueAt}</time></p>
+          <p>仍需处理：{row.pendingCategories.map(processingCategoryName).join('、')}</p>
+        </li>)}</ul>}
+      {reading.page.nextCursor !== null && <button type="button" onClick={() => reload(reading.page.nextCursor!)}>下一页</button>}
+    </>}
+    {(page.cursor !== undefined || reading?.kind === 'invalidCursor') && <button type="button" onClick={() => reload()}>返回首页</button>}
+    <button className="refresh" type="button" onClick={() => reload()} disabled={reading === null}>重新读取办理进度</button>{' '}
+    <button type="button" onClick={() => leave(goBack)}>返回申请核对</button>{' '}
+    <button type="button" onClick={() => leave(returnToAssignments)}>返回我的分派</button>
+  </section>;
+}
+
 function CaseDataRequests({ assignment, snapshot, source, returnToAssignments, loseAccess }: {
   assignment: StaffAssignment;
   snapshot: SessionSnapshot;
@@ -265,6 +335,8 @@ function CaseDataRequests({ assignment, snapshot, source, returnToAssignments, l
   loseAccess(kind: 'unauthenticated' | 'forbidden'): void;
 }) {
   const [result, setResult] = useState<PendingDataRequests | null>(null);
+  const [progress, setProgress] = useState(false);
+  const listOwner = useRef<ReturnType<typeof createRequestOwner> | null>(null);
   const [read, setRead] = useState<{ cursor?: string; mine: boolean }>({ mine: false });
   const [intent, setIntent] = useState<ClaimIntent | null>(null);
   const [verified, setVerified] = useState<ScopeReceipt | null>(null);
@@ -309,7 +381,9 @@ function CaseDataRequests({ assignment, snapshot, source, returnToAssignments, l
   }
 
   useEffect(() => {
+    if (progress) return;
     const owner = createRequestOwner();
+    listOwner.current = owner;
     const accept = (reading: PendingDataRequests) => {
       if (!owner.active || source.getSnapshot() !== snapshot) return;
       if (reading.kind === 'unauthenticated' || reading.kind === 'forbidden') {
@@ -326,7 +400,7 @@ function CaseDataRequests({ assignment, snapshot, source, returnToAssignments, l
     void snapshot.session?.readDataRequests(assignment, read.cursor, owner.signal, read.mine ? myPendingScope : undefined)
       .then(accept, () => accept({ kind: 'error' }));
     return owner.cancel;
-  }, [assignment, read, snapshot, source]);
+  }, [assignment, read, snapshot, source, progress]);
 
   useEffect(() => {
     const recheck = () => {
@@ -429,11 +503,15 @@ function CaseDataRequests({ assignment, snapshot, source, returnToAssignments, l
 
   const missingRetry = read.mine && intent?.state === 'unknown' && result?.kind === 'ready'
     && !result.page.items.some(item => item.requestId === intent.requestId && item.submittedAt === intent.submittedAt);
+  if (progress) return <VerifiedProcessingView {...{ assignment, snapshot, source, returnToAssignments, loseAccess }}
+    goBack={() => { setResult(null); setRead({ mine: read.mine }); setProgress(false); }} />;
   return <section aria-labelledby="data-requests-heading">
     <h2 id="data-requests-heading" tabIndex={-1} ref={requestsHeading}>{read.mine ? '我已接手，待核实范围' : '此案待核对的资料申请'}</h2>
     <button type="button" disabled={intent?.state === 'submitting' || intent?.state === 'unknown'} onClick={switchList}>
       {read.mine ? '查看待接手申请' : '我已接手，待核实范围'}
     </button>
+    <button type="button" disabled={intent !== null || receipt !== null || recovering}
+      onClick={() => { listOwner.current?.cancel(); setResult(null); setVerified(null); setNotice(null); setProgress(true); }}>查看我已核实的办理进度</button>
     <p className="case-source">个案编号：<span className="identifier">{assignment.caseId}</span></p>
     {notice && <p role="status">{notice}</p>}
     {result === null && <p role="status">{read.mine ? '正在读取我已接手的申请…' : '正在核对当前分派并读取申请…'}</p>}
