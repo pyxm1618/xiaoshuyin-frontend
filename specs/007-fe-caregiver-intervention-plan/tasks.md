@@ -6,3 +6,5 @@
 - [x] T004 以已发布计划命令对原版可行性不足的本人计划提交较轻后继草稿。验原版受阻、同键重试、准确前任及后继复核，后继确认须另有本次资格。 [REQ:Case G：Plan 现实上做不到] [VERIFY:test:tests/action-feedback/plan.test.mjs]
 
 - [x] T005 本人重登原案后核实当前 ACTIVE 方案并接回同版任务、反馈和复盘。验正常空集合、版本失配、故障、失权、换案和零写。 [REQ:U09] [VERIFY:test:tests/action-feedback/plan.test.mjs]
+
+- [ ] T006 本人当前主案重新登录时以正式只读定位接回原未确认草稿，按原版可行性反馈显示当时的说明及有据原因；无授权、竞争或故障不猜，原确认和首次合法创建保持。 [REQ:U09] [VERIFY:test:tests/action-feedback/plan.test.mjs]
