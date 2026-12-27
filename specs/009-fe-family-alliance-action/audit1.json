@@ -2,22 +2,22 @@
   "feature": "009-fe-family-alliance-action",
   "role": "Plan AI 2",
   "decision": "PASS",
-  "checkedAt": "2026-12-26T07:47:26.197Z",
-  "frontendBase": "257e7ac989740597702cb017466d20823ab684c7",
-  "planningHead": "656fab1cbceb4fef20ce8bdef3e13b5e5cef0919",
-  "planningTree": "bb4d660e16ad783f8baa9b105b5b5880bf07af7b",
-  "contractSource": "db4c6570f97744f6470b7c321443456fa28fd14e",
-  "evidence": "Independent Dot Plan AI 2 re-read the exact five frozen files, old task history, implementation ownership and approved API of 009-fe-family-alliance-action/T008. The reviewed original planning commit 434c47395daf3abbccd73361b139a36c59baf124 has identical five planning blobs on this integration base. Only one unchecked T008 was appended to its original admission group; all group paths, operations and gaps and all earlier task states are unchanged. Implementation scope is exactly apps/miniprogram/pages/action-feedback/reader.ts, tests/action-feedback/reader.test.mjs and the completion mark for this task. Inherited dual-pin implementation evidence is separate from CI, delivery or approval to merge. No shared sync, FE017 write, new user flow or clinical/production/real-device acceptance. Equivalent rebind by the same independent Dot Plan AI 2: accepted #162 changed only the unrelated FE017 scope and associated implementation binding/evidence. All five planning blobs, canonical artifact hashes, the prior approval, relevant source/test blobs, existing owners, authority and old generated contract exactly match the original reviewed basis. Source approval 23aa8387848f406e9755a3579a36d871fe63f9d2; new exact parent 257e7ac989740597702cb017466d20823ab684c7, planning 656fab1cbceb4fef20ce8bdef3e13b5e5cef0919 tree bb4d660e16ad783f8baa9b105b5b5880bf07af7b. GitHub post-merge run 51915514503 on that exact parent returned six successes; both protected branch rules retain strict six checks and no bypass. This rebind is planning admission only, not candidate CI or implementation delivery.",
+  "checkedAt": "2026-12-27T09:55:37.161Z",
+  "frontendBase": "4a355834a2335637bca51510948da641ed29914f",
+  "planningHead": "75460349c2765a2adcdcf15fc04603d6fa4559e7",
+  "planningTree": "6a1541af31697a70c592f1eb2b0407e43ed541f3",
+  "contractSource": "6aee1a938cde794a29f2da99aae928113524e94b",
+  "evidence": "Independent Dot Plan AI 2 re-read the exact five frozen files, old task history, implementation ownership and approved API of 009-fe-family-alliance-action/T008. The reviewed original planning commit 434c47395daf3abbccd73361b139a36c59baf124 has identical five planning blobs on this integration base. Only one unchecked T008 was appended to its original admission group; all group paths, operations and gaps and all earlier task states are unchanged. Implementation scope is exactly apps/miniprogram/pages/action-feedback/reader.ts, tests/action-feedback/reader.test.mjs and the completion mark for this task. Inherited dual-pin implementation evidence is separate from CI, delivery or approval to merge. No shared sync, FE017 write, new user flow or clinical/production/real-device acceptance. Equivalent rebind by the same independent Dot Plan AI 2: accepted #162 changed only the unrelated FE017 scope and associated implementation binding/evidence. All five planning blobs, canonical artifact hashes, the prior approval, relevant source/test blobs, existing owners, authority and old generated contract exactly match the original reviewed basis. Source approval 23aa8387848f406e9755a3579a36d871fe63f9d2; new exact parent 257e7ac989740597702cb017466d20823ab684c7, planning 656fab1cbceb4fef20ce8bdef3e13b5e5cef0919 tree bb4d660e16ad783f8baa9b105b5b5880bf07af7b. GitHub post-merge run 51915514503 on that exact parent returned six successes; both protected branch rules retain strict six checks and no bypass. This rebind is planning admission only, not candidate CI or implementation delivery.\n独立 Dot Plan AI 2 fe006_fe009_u09_dual_plan_audit1_fresh 对 T009 纯测试兼容规划五件签发。共同冻结 75460349c2765a2adcdcf15fc04603d6fa4559e7，tree 6a1541af31697a70c592f1eb2b0407e43ed541f3，直接父 4a355834a2335637bca51510948da641ed29914f 实际远端 integration/dot-v1。两规格只改原有五件，各加一个未完成任务及已同步的只读 locator，按原签名规范计算五件；无产品、登记、绑定、权属、旧任务或临床决策变化。本项唯一准入的实施文件 tests/fe-009/progress-entry.test.mjs；共同规划单PR合法，不代表两测试文件可脱离原任务归属或单独冒充业务交付。核真实 FE007 T006 已批规格、WXML 入口、BE普通路由及服务 source、当前正式OpenAPI。原失败头74f4dbc6；实际诊断01150695仅改两旧fixture，三行被替换非删除旧断言；原正式CI失败保留，诊断36/39→39/39、70文件1528/1528原日志独立验哈希，无新真机、物理数据库或正式CI通过声明。",
   "artifacts": {
-    "spec.md": "e3518a07231503c991e0cae52a24d1f19f37e4a3f6686369598aa07d38bb4ad8",
-    "plan.md": "07465d810a36eed84ee059e640dca325f9215c358f75b35b200fe04e92a19f2f",
-    "checklist.md": "40a126b11397227c09fc152961ba772f164ba253619284a8c84fa5e4752777c6",
-    "tasks.md": "285459ae4221d611c86a24a9e13f0686b4c6369cb2d33d858f751b58d437d85b",
-    "analyze.md": "c63db20346a3667246809613df323ad12a8bb2409a69fa90d57314fe867813a6"
+    "spec.md": "54ec1c4d32ccecc7a22ff6ff3cdf16729fa25424cf6bd61859df7f63984b4136",
+    "plan.md": "c7ca9c2623c28811f89ab4c1ce0ecb5183413fbb5d327fd210ac9ddcffcb3684",
+    "checklist.md": "215cbe90f5cdbe152c334d36b817a6aa19b47093baedd044a640bf6904b562f7",
+    "tasks.md": "e0a62990527e99810f796945891c32ab25080353f78e14ac08fd5986b902d1dd",
+    "analyze.md": "a25ae5bcc3bac42b1e8a53f686b467d7fa11205d265fe69b97f9b317fd4b78c2"
   },
   "semanticAssessment": {
     "businessSemantics": "CHANGED",
-    "rationale": "既有整份业务规格仍属 CHANGED；本次兼容增量不改变用户行为。家庭行动仍只显示本次授权返回的同案已选目标与本人获准的反馈；服务返回其他投影不展示为行动，不新增写入、反馈归因或更多权限。",
-    "evidence": "核对 U10、T008 的五份规划原件及准确现有接口 getDigitalUseScene；只允许从服务生成的 200 联合类型中 Extract 原 DIGITAL_USE/nodes 分支。现行发布合同 db4c6570f97744f6470b7c321443456fa28fd14e、Authority d6081325376e1abfb9f5348ca63e5c30a58dbe21 保持。原 R2 及源码独审的实际双版本等价证据来自准确的原/新 blob：9145f436939b6e1dd32bc9ba7600cb8fd7ef2021 → 3c72b35c5772ba79202053d508351b98152867d1。此为更新该规格 Planning Audit 1 的准入，非完成任务、发布新合同或真实现场验收。"
+    "rationale": "既有整份业务规格仍属 CHANGED；本次兼容增量不改变用户行为。家庭行动仍只显示本次授权返回的同案已选目标与本人获准的反馈；服务返回其他投影不展示为行动，不新增写入、反馈归因或更多权限。 T009 仅按既有已批准的两个明确手势修正测试，查看不可核实不代表可重新拟定；不新增用户行为、权限或写操作。",
+    "evidence": "核对 U10、T008 的五份规划原件及准确现有接口 getDigitalUseScene；只允许从服务生成的 200 联合类型中 Extract 原 DIGITAL_USE/nodes 分支。现行发布合同 db4c6570f97744f6470b7c321443456fa28fd14e、Authority d6081325376e1abfb9f5348ca63e5c30a58dbe21 保持。原 R2 及源码独审的实际双版本等价证据来自准确的原/新 blob：9145f436939b6e1dd32bc9ba7600cb8fd7ef2021 → 3c72b35c5772ba79202053d508351b98152867d1。此为更新该规格 Planning Audit 1 的准入，非完成任务、发布新合同或真实现场验收。 T009 实核实际同案UNAVAILABLE/Case ETag/no-store、禁止隐式goal/catalog/写，另行beginPlanning保留原资格，原准备/联盟/进展入口、Safety隐藏、注销失效及GET-only断言保留。 本签发是开发前规划，不代替#192最终真实前后端证据、独立Audit2和CI。"
   }
 }

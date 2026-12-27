@@ -66,6 +66,7 @@ T107 以正式前端 `b79683601912f60338aa3fc4cd7cc5d77f83d73e` 的 `.specify/co
 [CONTRACT] GET /api/v1/cases/{id}/return-summary
 [CONTRACT] GET /api/v1/cases/{id}/reviews
 [CONTRACT] GET /api/v1/cases/{id}/interventions
+[CONTRACT] GET /api/v1/cases/{id}/plans/current-draft
 
 ## Acceptance Scenarios
 
@@ -83,3 +84,7 @@ T107 以正式前端 `b79683601912f60338aa3fc4cd7cc5d77f83d73e` 的 `.specify/co
 复用原生源码与测试来源 `53d76f2a3cb0bc5acb9a6b737d19325f45de0af7`。按原路径重跑，并核对合法普通入口与有意动作、版本变化、拒绝及撤场。待独立 Audit 1 与候选交付核验。
 
 现成原生组件和定向合成测试作为实现来源。正式开发由独立 Audit 1、精确 Ownership 与实际授权准入。目标环境、真实微信、正式接线和视觉单独留证。
+
+## T109 · 区分查看已存计划与主动拟定（相邻宿主夹具）
+
+确认首个目标后从同案进展返回计划，以及从首页重新进入同案计划。查看当前草稿只读原案。有效的 UNAVAILABLE 只表示本次不能核实，不是不存在，也不授予拟定或新建。退回计划入口，经原资格核实后由本人另行选择「主动拟定」才读取目标、目录；不触发写入。原有 released=true 与 false 两个分支均保留：父用同版目标及真实首次三写回执；目录已发布才可进入后续拟定，未发布如实停止。首页重进仍须再次主动拟定。此为已批准 FE007/T006 行为在本组既有测试中的衔接，不更动产品功能。
