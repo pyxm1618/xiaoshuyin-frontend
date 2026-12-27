@@ -7,6 +7,7 @@ import {
   currentDraftLocatorPath, validCurrentDraftRequest,
   currentPendingLocatorPath, validCurrentPendingRequest,
   validStaffCapabilityTargetsRequest, validClosedExecutionReferenceRequest, validStaffOutcomeSelectionRequest,
+  staffDataRequestListPath, validStaffVerifiedProcessingRequest,
   memberPatchPath, ownObservedMemberNamesPath, validOwnObservedMemberRequest,
   decodeOwnObservedMemberResponse, hasMemberIfMatch,
 } from './response-contract';
@@ -110,6 +111,10 @@ export type RequestOptions<Path extends keyof paths, Method extends OperationMet
   timeoutMs?: number;
 } & (Path extends typeof mePath
   ? Omit<ContractOptions<OperationFor<Path, Method>>, 'query'> & { query?: MeExportHistoryQuery | MeReceiptQuery | MeSourceQuery | { view?: never; cursor?: never; caseId?: never; scopeKind?: never } }
+  : Path extends typeof staffDataRequestListPath
+    ? Method extends 'get'
+      ? Omit<ContractOptions<OperationFor<Path,Method>>,'query'> & {query?:{view?:'MY_CLAIMED_PENDING_SCOPE';cursor?:string};verifiedPendingProcessing?:never}
+      : ContractOptions<OperationFor<Path,Method>>
   : Path extends StaffReferralsRoute
     ? Method extends 'get'
       ? Omit<ContractOptions<OperationFor<Path,Method>>,'query'> & {query?:{view?:'CONTACT_SELECTION'};outcomeSelection?:never}
@@ -130,7 +135,7 @@ export type RequestOptions<Path extends keyof paths, Method extends OperationMet
       ? Omit<ContractOptions<OperationFor<Path, Method>>, 'query'> & { query: FollowupQuery }
       : ContractOptions<OperationFor<Path, Method>>);
 
-export type TransportResult<Path extends keyof paths, Method extends OperationMethods<Path>> =
+type RawTransportResult<Path extends keyof paths, Method extends OperationMethods<Path>> =
   | HttpResponseOf<OperationFor<Path, Method>>
   | (Path extends typeof ownDataRequestPath ? Method extends 'get'
     ? { kind: 'progress'; status: 200; data: Extract<ResponseBodyOf<operations['getDataRequest'], 200>, { verifiedAt: string }>; error: undefined }
@@ -139,6 +144,18 @@ export type TransportResult<Path extends keyof paths, Method extends OperationMe
   | { kind: 'timeout' }
   | { kind: 'cancelled' }
   | { kind: 'invalid' };
+
+type StaffDataRequestListRoute = typeof staffDataRequestListPath;
+type StaffWorkRead = RawTransportResult<StaffDataRequestListRoute,'get'>;
+type StaffLegacyProcessingResult = ConsentBranch<StaffWorkRead,{items:{submittedAt:string}[]}>;
+export type StaffVerifiedProcessingResult = ConsentBranch<StaffWorkRead,{items:{verifiedAt:string}[]}>;
+// Existing users of the default public list result must never acquire a verified
+// processing row (the new branch is selected by an independent local position).
+export type TransportResult<Path extends keyof paths, Method extends OperationMethods<Path>> =
+  [Path,Method] extends [StaffDataRequestListRoute,'get'] ? StaffLegacyProcessingResult : RawTransportResult<Path,Method>;
+type StaffVerifiedProcessingOptions = Omit<RequestOptions<StaffDataRequestListRoute,'get'>,'query'> &
+  {query:{view:'MY_VERIFIED_PENDING_PROCESSING';cursor?:string};verifiedPendingProcessing?:never};
+type LocalVerifiedPendingProcessing = {verifiedPendingProcessing:true};
 
 type SceneRoute = '/api/v1/cases/{id}/scene';
 type CurrentFormulationRoute = '/api/v1/cases/{id}/problem-formulations/current';
@@ -357,6 +374,7 @@ export interface Transport {
   request(path: typeof tasksPath, method: 'get', options: TaskOptions<CurrentTaskQuery>): Promise<TaskResult<CurrentTaskQuery>>;
   request(path: SceneRoute, method: 'get', options: RequestOptions<SceneRoute,'get'> & {query:{view:'A2001_AFTER_ADVICE'}}): Promise<ProjectedGet<SceneRoute,{status: 'AVAILABLE' | 'UNAVAILABLE'}>>;
   request(path: CurrentFormulationRoute, method: 'get', options: RequestOptions<CurrentFormulationRoute,'get'> & {query:{view:'HISTORICAL_PRIMARY'}}): Promise<ProjectedGet<CurrentFormulationRoute,{sourceDisclosure:unknown}>>;
+  request(path: StaffDataRequestListRoute, method:'get', options:StaffVerifiedProcessingOptions, localMode:LocalVerifiedPendingProcessing): Promise<StaffVerifiedProcessingResult>;
   request(path: StaffReferralsRoute, method:'get', options:StaffOutcomeRequestOptions, localMode:LocalOutcomeSelection): Promise<ProjectedGet<StaffReferralsRoute,{items:{outcomes:unknown}[]}>>;
   request(path: StaffReferralsRoute, method: 'get', options: RequestOptions<StaffReferralsRoute,'get'> & {query:{view:'CONTACT_SELECTION'}}): Promise<ProjectedGet<StaffReferralsRoute,{items:{serviceLabel:unknown;contactEvents:unknown}[]}>>;
   request(path: StaffReferralsRoute, method: 'get', options: RequestOptions<StaffReferralsRoute,'get'> & {query?:never}): Promise<ProjectedGet<StaffReferralsRoute,{items:{recordedAt:unknown}[]}>>;
@@ -619,6 +637,7 @@ export function createTransport(config: TransportConfig): Transport {
   function request(path: typeof tasksPath, method: 'get', options: TaskOptions<CurrentTaskQuery>): Promise<TaskResult<CurrentTaskQuery>>;
   function request(path: SceneRoute, method: 'get', options: RequestOptions<SceneRoute,'get'> & {query:{view:'A2001_AFTER_ADVICE'}}): Promise<ProjectedGet<SceneRoute,{status: 'AVAILABLE' | 'UNAVAILABLE'}>>;
   function request(path: CurrentFormulationRoute, method: 'get', options: RequestOptions<CurrentFormulationRoute,'get'> & {query:{view:'HISTORICAL_PRIMARY'}}): Promise<ProjectedGet<CurrentFormulationRoute,{sourceDisclosure:unknown}>>;
+  function request(path: StaffDataRequestListRoute, method:'get', options:StaffVerifiedProcessingOptions, localMode:LocalVerifiedPendingProcessing): Promise<StaffVerifiedProcessingResult>;
   function request(path: StaffReferralsRoute, method:'get', options:StaffOutcomeRequestOptions, localMode:LocalOutcomeSelection): Promise<ProjectedGet<StaffReferralsRoute,{items:{outcomes:unknown}[]}>>;
   function request(path: StaffReferralsRoute, method: 'get', options: RequestOptions<StaffReferralsRoute,'get'> & {query:{view:'CONTACT_SELECTION'}}): Promise<ProjectedGet<StaffReferralsRoute,{items:{serviceLabel:unknown;contactEvents:unknown}[]}>>;
   function request(path: StaffReferralsRoute, method: 'get', options: RequestOptions<StaffReferralsRoute,'get'> & {query?:never}): Promise<ProjectedGet<StaffReferralsRoute,{items:{recordedAt:unknown}[]}>>;
@@ -638,11 +657,14 @@ export function createTransport(config: TransportConfig): Transport {
     // Inspect the own data descriptor without invoking accessors.
     const memberPatch = path === memberPatchPath && method === 'patch';
     const outcomeRead = path === '/api/v1/staff/cases/{id}/referrals' && method === 'get';
+    const verifiedProcessingRead = path === staffDataRequestListPath && method === 'get';
     let ownObservedMemberName = false;
     let outcomeSelection = false;
+    let verifiedPendingProcessing = false;
     try {
       if (arguments.length > 4 || (runtime != null
-        && ('ownObservedMemberName' in Object(runtime) || 'outcomeSelection' in Object(runtime)))) return {kind:'invalid'};
+        && ('ownObservedMemberName' in Object(runtime) || 'outcomeSelection' in Object(runtime)
+          || 'verifiedPendingProcessing' in Object(runtime)))) return {kind:'invalid'};
       if (arguments.length === 4) {
         if (typeof localMode !== 'object' || localMode === null
           || (Object.getPrototypeOf(localMode) !== Object.prototype && Object.getPrototypeOf(localMode) !== null)) return {kind:'invalid'};
@@ -654,6 +676,7 @@ export function createTransport(config: TransportConfig): Transport {
           || descriptor.value !== true) return {kind:'invalid'};
         if (memberPatch && name === 'ownObservedMemberName') ownObservedMemberName = true;
         else if (outcomeRead && name === 'outcomeSelection') outcomeSelection = true;
+        else if (verifiedProcessingRead && name === 'verifiedPendingProcessing') verifiedPendingProcessing = true;
         else return {kind:'invalid'};
       }
       if (memberPatch && hasMemberIfMatch(runtime?.header) !== ownObservedMemberName) return {kind:'invalid'};
@@ -675,6 +698,8 @@ export function createTransport(config: TransportConfig): Transport {
         runtime?.header, init, ownObservedMemberName)) return {kind:'invalid'};
       if (!validStaffOutcomeSelectionRequest(path,method,runtime?.pathParams,runtime?.query,runtime?.body,
         init.header,init.url,outcomeSelection)) return {kind:'invalid'};
+      if (!validStaffVerifiedProcessingRequest(path,method,runtime?.pathParams,runtime?.query,runtime?.body,
+        init.header,init.url,init.data,verifiedPendingProcessing)) return {kind:'invalid'};
       if (runtime?.originalAttachment !== undefined) {
         if (runtime.originalAttachment !== true || path !== returnFilePath || method !== 'get'
           || !runtime.bearerToken?.trim() || runtime.query !== undefined || runtime.body !== undefined

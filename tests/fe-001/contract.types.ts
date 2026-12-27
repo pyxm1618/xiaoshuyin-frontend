@@ -765,3 +765,63 @@ async function currentOwnPendingLocatorContract(caseId:string,id:string){
  await transport.request(loc,'head',{pathParams:{id:caseId}});
 }
 void currentOwnPendingLocatorContract;
+
+import type { TransportResult, StaffVerifiedProcessingResult } from '../../apps/miniprogram/transport/index';
+async function staffVerifiedProcessingContract(caseId:string,cursor:string,claimed:boolean) {
+ const route='/api/v1/staff/cases/{caseId}/data-requests';
+ const pathParams={caseId};
+ const ordinary={pathParams,query:{...(claimed?{view:'MY_CLAIMED_PENDING_SCOPE' as const}:{}),cursor}};
+ const ordinaryResult:TransportResult<typeof route,'get'>=await transport.request(route,'get',ordinary);
+ if(ordinaryResult.kind==='data'){
+  const old:string=ordinaryResult.data.items[0]!.submittedAt;void old;
+  // @ts-expect-error old views do not expose verified-processing rows
+  void ordinaryResult.data.items[0]!.verifiedAt;
+ }
+ const source={pathParams,query:{view:'MY_VERIFIED_PENDING_PROCESSING' as const,cursor}};
+ const mode={verifiedPendingProcessing:true as const};
+ const fresh:StaffVerifiedProcessingResult=await transport.request(route,'get',source,mode);
+ if(fresh.kind==='data'){
+  const item=fresh.data.items[0]!;
+  const at:string=item.verifiedAt,due:string=item.onlineDueAt,id:string=item.requestId;
+  const status:'IN_PROGRESS'|'FAILED'|'PARTIAL'=item.status;void at;void due;void id;void status;void item.pendingCategories;
+  // @ts-expect-error new projection does not expose the old unverified submission field
+  void item.submittedAt;
+ }
+ const erased:Omit<RequestOptions<typeof route,'get'>,'query'>=source;
+ const erasedResult=await transport.request(route,'get',erased);
+ if(erasedResult.kind==='data'){const value:string=erasedResult.data.items[0]!.submittedAt;void value;}
+ // Whole-options erasure can compile, but actual runtime blocks the hidden selector (platform regression).
+ // @ts-expect-error literal new selector always requires independent fourth position
+ await transport.request(route,'get',source);
+ // @ts-expect-error legacy mode cannot select the third projection
+ await transport.request(route,'get',ordinary,mode);
+ // @ts-expect-error ordinary options may not contain local mode
+ await transport.request(route,'get',{...source,verifiedPendingProcessing:true});
+ // @ts-expect-error misplaced flag when independent mode is present
+ await transport.request(route,'get',{...source,verifiedPendingProcessing:true},mode);
+ // @ts-expect-error literal false mode is unsupported
+ await transport.request(route,'get',source,{verifiedPendingProcessing:false});
+ // @ts-expect-error wrong independent local mode
+ await transport.request(route,'get',source,{outcomeSelection:true});
+ // @ts-expect-error wrong independent local mode
+ await transport.request(route,'get',source,{ownObservedMemberName:true});
+ // @ts-expect-error mixed mode
+ await transport.request(route,'get',source,{verifiedPendingProcessing:true,outcomeSelection:true});
+ // @ts-expect-error extra query field
+ await transport.request(route,'get',{pathParams,query:{view:'MY_VERIFIED_PENDING_PROCESSING',status:'FAILED'}},mode);
+ // @ts-expect-error invalid cursor type
+ await transport.request(route,'get',{pathParams,query:{view:'MY_VERIFIED_PENDING_PROCESSING',cursor:23}},mode);
+ // @ts-expect-error absent explicit selector
+ await transport.request(route,'get',{pathParams},mode);
+ // @ts-expect-error wrong path parameter
+ await transport.request(route,'get',{pathParams:{id:caseId},query:source.query},mode);
+ // @ts-expect-error no GET body
+ await transport.request(route,'get',{...source,body:{}},mode);
+ // @ts-expect-error no HEAD operation
+ await transport.request(route,'head',source,mode);
+ // @ts-expect-error cannot use this mode on unrelated route
+ await transport.request('/api/v1/staff/cases/{id}/referrals','get',{pathParams:{id:caseId},query:{view:'OUTCOME_SELECTION'}},mode);
+ // @ts-expect-error cannot supply a fifth position
+ await transport.request(route,'get',source,mode,mode);
+}
+void staffVerifiedProcessingContract;

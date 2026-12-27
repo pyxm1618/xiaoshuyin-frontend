@@ -316,6 +316,8 @@ function matchesConsentWrite(path: string, receipt: Record<string, unknown>, bod
 const sceneRead = '/api/v1/cases/{id}/scene';
 const primaryRead = '/api/v1/cases/{id}/problem-formulations/current';
 const referralRead = '/api/v1/staff/cases/{id}/referrals';
+export const staffDataRequestListPath = '/api/v1/staff/cases/{caseId}/data-requests';
+const verifiedProcessingView = 'MY_VERIFIED_PENDING_PROCESSING';
 const recurrenceRead = '/api/v1/cases/{id}/recurrences';
 const exportScope = 'OWN_CONFIRMED_RETURN';
 type ReadQuery = Record<string,string>;
@@ -644,7 +646,7 @@ function validClosedReferenceResponse(payload: unknown, headers?: Record<string,
 
 // Parse the exact outgoing URL. Mini-program JS need not provide URLSearchParams.
 export function selectedRead(path: string, url?: string): ReadQuery | false | undefined {
-  if (![sceneRead,primaryRead,referralRead,mePath,ownDataRequestPath,followupsPath,recurrenceRead].includes(path)) return undefined;
+  if (![sceneRead,primaryRead,referralRead,mePath,ownDataRequestPath,followupsPath,recurrenceRead,staffDataRequestListPath].includes(path)) return undefined;
   const q: ReadQuery = Object.create(null);
   const sep = url?.indexOf('?') ?? -1;
   const raw = sep < 0 ? undefined : url?.slice(sep + 1);
@@ -675,10 +677,84 @@ export function selectedRead(path: string, url?: string): ReadQuery | false | un
   if (path === recurrenceRead) return only('view') && q.view === 'SOURCE' ? q : false;
   if (path === followupsPath) return (only('planVersionId') && q.planVersionId)
     || (only('view') && ['CURRENT_CONFIRMED_RETURN','CURRENT_CONFIRMED_RETURN_REVIEW_ENTRY','CURRENT_RESUMED_RETURN'].includes(q.view ?? '')) ? q : false;
+  if (path===staffDataRequestListPath) return only('view','cursor')
+    && (q.view===undefined || q.view==='MY_CLAIMED_PENDING_SCOPE' || q.view===verifiedProcessingView)
+    && (q.cursor===undefined || (q.view===verifiedProcessingView ? validVerifiedProcessingCursor(q.cursor) : q.cursor.length<=128)) ? q : false;
   if (path===referralRead) return !keys.length
     || (only('view') && (q.view==='CONTACT_SELECTION' || q.view==='OUTCOME_SELECTION')) ? q : false;
   const view = path===sceneRead ? 'A2001_AFTER_ADVICE' : path===primaryRead ? 'HISTORICAL_PRIMARY' : 'CONTACT_SELECTION';
   return !keys.length || (only('view') && q.view===view) ? q : false;
+}
+
+// This exact path UUID rule matches the real generated path parameter (including
+// the canonical nil/max forms), rather than the more permissive general matcher.
+const staffListCaseId = /^(?:[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)(?![\s\S])/;
+function validVerifiedProcessingCursor(value: unknown): value is string {
+  return typeof value==='string' && value.length>=5 && value.length<=128 && /^vp1\.[A-Za-z0-9_-]+(?![\s\S])/.test(value);
+}
+function staffDataRequestListContext(url: string | undefined): {caseId:string;query:ReadQuery;verified:boolean} | undefined {
+  if (typeof url!=='string') return undefined;
+  const origin=/^https?:\/\/[^/?#\s]+/i.exec(url)?.[0];
+  const relative=origin ? url.slice(origin.length) : url;
+  const resource=relative.split('?')[0];
+  const caseId=/^\/api\/v1\/staff\/cases\/([^/?#]+)\/data-requests(?![\s\S])/.exec(resource ?? '')?.[1];
+  const query=selectedRead(staffDataRequestListPath,url);
+  if (!caseId || !staffListCaseId.test(caseId) || !query) return undefined;
+  return {caseId,query,verified:query.view===verifiedProcessingView};
+}
+
+export function validStaffVerifiedProcessingRequest(path:string,method:string,params:unknown,
+  query:unknown,body:unknown,headers:Record<string,string>,url:string,data:string|undefined,explicitlySelected:boolean): boolean {
+  if (path!==staffDataRequestListPath || method!=='get') return !explicitlySelected;
+  const context=staffDataRequestListContext(url);
+  if (!context || context.verified!==explicitlySelected) return false;
+  if (query!==undefined && !isObject(query)) return false;
+  const rawView=isObject(query) ? Object.getOwnPropertyDescriptor(query,'view') : undefined;
+  // No inherited/accessor/hidden selector can silently change a three-argument
+  // legacy request. Genuine legacy query/cursor values retain their wire meaning.
+  if (isObject(query) && 'view' in query && (!rawView || !hasOwn(rawView,'value'))) return false;
+  if (!explicitlySelected) {
+    // A concealed, non-enumerable or composite raw view must not be silently
+    // discarded by serialization and turned into a different legacy request.
+    const raw=rawView?.value;
+    if (raw!==undefined && raw!=='MY_CLAIMED_PENDING_SCOPE') return false;
+    return raw===context.query.view;
+  }
+  if (!isObject(params) || Reflect.ownKeys(params).length!==1 || !hasOwn(params,'caseId')
+    || !isObject(query) || !rawView || rawView.value!==verifiedProcessingView || body!==undefined || data!==undefined) return false;
+  const id=Object.getOwnPropertyDescriptor(params,'caseId');
+  if (!id || !hasOwn(id,'value') || typeof id.value!=='string' || !staffListCaseId.test(id.value) || id.value!==context.caseId) return false;
+  const keys=Reflect.ownKeys(query);
+  if (keys.length!==1 && keys.length!==2 || keys.some(key=>key!=='view' && key!=='cursor')) return false;
+  const rawCursor=Object.getOwnPropertyDescriptor(query,'cursor');
+  if (rawCursor ? (!hasOwn(rawCursor,'value') || !validVerifiedProcessingCursor(rawCursor.value)
+    || rawCursor.value!==context.query.cursor) : context.query.cursor!==undefined) return false;
+  const lengths=Object.entries(headers).filter(([key])=>key.toLowerCase()==='content-length');
+  return !Object.keys(headers).some(key=>key.toLowerCase()==='transfer-encoding')
+    && (lengths.length===0 || (lengths.length===1 && lengths[0]?.[1]==='0'));
+}
+
+const processingCategories=['SOURCE','EVIDENCE','CASE_PLAN_TASK','AI_RUN_CONTEXT_CACHE','MEMORY_EMBEDDING_INDEX',
+  'SCHEDULE_JOB','EXPORT','OBSERVABILITY','CONTROLLED_OBJECT'];
+function verifiedProcessingPage(payload:unknown): boolean {
+  if (!exactOutcomeKeys(payload,['items','nextCursor']) || !Array.isArray(payload.items)
+    || (payload.nextCursor!==null && !validVerifiedProcessingCursor(payload.nextCursor))) return false;
+  const seen=new Set<string>();
+  for (const row of payload.items) {
+    if (!exactOutcomeKeys(row,['requestId','status','verifiedAt','onlineDueAt','pendingCategories'])
+      || typeof row.requestId!=='string' || !Array.isArray(row.pendingCategories)) return false;
+    const id=row.requestId.toLowerCase();
+    if (seen.has(id)) return false;
+    seen.add(id);
+    let previous=-1;
+    for (const category of row.pendingCategories) {
+      if (typeof category!=='string') return false;
+      const index=processingCategories.indexOf(category);
+      if (index<=previous) return false;
+      previous=index;
+    }
+  }
+  return true;
 }
 
 // Only the new explicit referral view gets these extra checks. In particular,
@@ -803,6 +879,19 @@ export function decodeResponse(
     } catch {
       return { kind: 'invalid' };
     }
+  }
+  if (path===staffDataRequestListPath && method==='get') {
+    const context=staffDataRequestListContext(requestUrl);
+    if (!context || (context.verified && (requestBody!==undefined || !exactPrivateNoStore(headers)))) return {kind:'invalid'};
+    if (status===200) {
+      // The real generated anyOf deliberately allows two empty page shapes. Pick
+      // the branch from validated REQUEST intent, never from payload heuristics.
+      const branches=schema===null ? undefined : responseSchemas[schema]?.anyOf;
+      if (branches?.length!==2 || !matchesSchema(payload,branches[context.verified ? 1 : 0])
+        || (context.verified && !verifiedProcessingPage(payload))) return {kind:'invalid'};
+      return {kind:'data',status,data:payload,error:undefined};
+    }
+    return {kind:'http',status,data:undefined,error:payload};
   }
   if (path === tasksPath && method === 'get') {
     const selected = requestsClosedExecutionReference(requestUrl);
