@@ -1,14 +1,17 @@
 {
   "repository": "pyxm1618/xiaoshuyin-frontend",
-  "feature": "014-fe-case-continuity-history",
-  "base": "f0ff60b17f73107ed14789faa7521c0e9fd6c144",
-  "binding": "0a04f26692204ee3a92c213a4f945b152a97740660811345490debf6666cee5e",
+  "feature": "006-fe-goal-solution-direction",
+  "base": "8f287057af8ddd635b45ae0603e1b16f15109b45",
+  "binding": "593135f723137216db1875417376a6a475c01bc70619dc483418dcdb86f574ec",
   "tasks": {
-    "T118": {
-      "taskDigest": "932195f847cf588fc1589fbcd41267def78b30182a1f7d9584880e6377868f77",
+    "T110": {
+      "taskDigest": "5e20799b2b6f52532a71f983a62c2699437cdd6538195898f6b0c7d1caef9b42",
       "files": [
-        "apps/miniprogram/pages/case-history/index.wxml",
-        "tests/case-history/history.test.mjs"
+        "apps/miniprogram/pages/family-entry/index.ts",
+        "apps/miniprogram/pages/understanding-goal/first-goal.ts",
+        "apps/miniprogram/pages/understanding-goal/index.ts",
+        "apps/miniprogram/pages/understanding-goal/index.wxml",
+        "tests/fe-006/first-goal.test.mjs"
       ]
     }
   }
