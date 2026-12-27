@@ -2,6 +2,7 @@
   <view class="x-note x-inset" wx:if="{{view.kind === 'loading'}}">正在核对目标清单…</view>
   <block wx:elif="{{view.kind === 'catalog'}}">
     <view class="x-kicker x-between">家庭联盟目标清单<text class="x-badge">已选 {{selected.length}} 项</text></view>
+    <text class="x-body x-tight" style="display: block; white-space: pre-line" wx:if="{{view.purpose}}">{{view.purpose}}</text>
     <view class="x-heading x-tight">{{view.question}}</view>
     <view class="x-note x-tight" wx:if="{{view.mandatoryCount}}">按本案目前的评估结果，至少保留这 {{view.mandatoryCount}} 个必选目标。</view>
     <view class="x-note x-inset" wx:if="{{view.missingEvidence}}">测评证据尚不足，暂时无法核对必选目标。</view>

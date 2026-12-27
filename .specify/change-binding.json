@@ -2,45 +2,23 @@
   "repository": "pyxm1618/xiaoshuyin-frontend",
   "kind": "multi-slice",
   "slices": {
-    "014-fe-case-continuity-history": {
+    "008-fe-family-alliance-preparation": {
       "kind": "implementation",
       "files": {
-        "apps/miniprogram/pages/case-history/index.ts": "88f43538a847b6dbe463c76219fc3d62ec1e01d401a37a79b827b8b3253eae4f",
-        "apps/miniprogram/pages/case-history/index.wxml": "3c43f62afce2f83b379c6914923a70d1c451777c82387ddca7f4a227fe2d6347",
-        "apps/miniprogram/pages/case-history/reader.ts": "7c613ff3f591e9469ada34184e31a669cbf485f725ac5e205d273151e20b5c07",
-        "tests/case-history/history.test.mjs": "b4d1fd954382bf9651b97f4ac597277c77fd6de57d8c5be7d2d3d2a3b0978848"
+        "apps/miniprogram/pages/action-feedback/preparation-reader.ts": "e45718159b1251cb2295b377d08c20cc1d1d91b5363aa708ccf71e944716dcd7",
+        "apps/miniprogram/pages/action-feedback/preparation.ts": "d52b33df941ab41ef86780541ab46aab4baa981ba982fd49a6796108b149f6e7",
+        "apps/miniprogram/pages/action-feedback/preparation.wxml": "5f451eb812aa7f5ae9f2798c5dad40086818f09bcb57e84307a7446276658d45",
+        "tests/fe-008/alliance-preparation.test.mjs": "71ee6cd5827890b05b93ef813b6642b51e69500f3aa017613f1e531f5bc33482"
       }
     },
-    "002-fe-first-entry-identity-family": {
+    "009-fe-family-alliance-action": {
       "kind": "implementation",
       "files": {
-        "apps/miniprogram/pages/child-profile/index.ts": "9534578848904a6e1aa49557f3ab04f4cbba44c9c086490e6e9223d6f283bed4",
-        "apps/miniprogram/pages/child-profile/index.wxml": "202443455a96135c87680090c99b5db69696f75b5fe220e8fbf1b68289ee963a",
-        "apps/miniprogram/pages/child-profile/observe-name.ts": "37fded5561e672b2106a622653fea948f9cad12cc557396e92f5941c4e45bc7f",
-        "apps/miniprogram/pages/family-entry/index.ts": "78beea80290fb9f7132125bae72965c98224b917a7b192f24d8092e36ab32de2",
-        "tests/child-profile/component.test.mjs": "ec6b89eb3629e5ff7332d7f5f92f4d654d8b13551a2c02b1483444556927c4c1",
-        "tests/family-entry/lifecycle.test.mjs": "ed5c56da786b3cfe99fb14d0a060fc90a78dd4c1df8948ed1acdd6e16271fec4"
-      }
-    },
-    "017-fe-staff-authority-operations": {
-      "kind": "implementation",
-      "files": {
-        "apps/operations/operations.tsx": "c3c2dec9305d194dd777a565b937ed69d6d53b722a3e883b96af6e8be51ff9a5",
-        "apps/operations/referral-outcome-panel.tsx": "8d692b3460d1b48635cffa693030107254f227af661a3f5755f7c7c3f0631e2e",
-        "apps/operations/referral-outcome.ts": "10c67e71e0e48ce8785446cab0dc116fc9555775f31484eca76d7f69772e6c17",
-        "apps/operations/staff-session.ts": "4f0224a9e74acef5ee2ad3adf02ece633eb17f46e99b27624eff1f7935b30296",
-        "apps/operations/tests/referral-outcome.test.ts": "111642e1b96d90eae10073c0ae68e309564a3b4dff90f367ba0da46c205dabe9",
-        "tests/fe-017/referral-outcome.test.mjs": "59782b909b886accf5092730c1e7ca07353a1530cb3e3d406adf46688c5ae3f8"
-      }
-    },
-    "007-fe-caregiver-intervention-plan": {
-      "kind": "implementation",
-      "files": {
-        "apps/miniprogram/pages/action-feedback/current-plan-return.ts": "a55f9b6be5bba40ab07e00bfbcb23f62e48a3834c9cd95d3d8187e280a2a5dc2",
-        "apps/miniprogram/pages/action-feedback/plan.ts": "c04670b104983502d0bad112507e7376b84356f4e26d48d0eb5bdcfe334a72ef",
-        "apps/miniprogram/pages/action-feedback/plan.wxml": "c3951a7e2425858fa21cdfac3b06d20857d205f65f87ec9d83078f973b3a12d6",
-        "apps/miniprogram/pages/action-feedback/planning.ts": "70d9d303aaab3d8ad1e3695ab56f5bc7015eb8427b70c19e2a650db0d606e92b",
-        "tests/action-feedback/plan.test.mjs": "46e521828d95ef06d7a3cc6675d12f46d8168c9ef006edf6fbebdde5820e47b8"
+        "apps/miniprogram/pages/action-feedback/index.ts": "48bd3ac5ab4fe8357cc4049c5951502f2f06d93708203e78cf41780229dc3f26",
+        "tests/fe-009/progress-entry.test.mjs": "e438bce99aa75733860591574c285d14196f1491e66fcc5302b693d59908522c",
+        "apps/miniprogram/pages/action-feedback/target-selection.ts": "a0537cce85d9596e58bd4729c07ba62068c9d6acd3b0d3281ab1cda9a077e145",
+        "apps/miniprogram/pages/action-feedback/selection.wxml": "0fd31a70d520d14b3ab24ebd670e95caf075122d0d9b8d8e22f9d6992ab816d8",
+        "tests/fe-009/alliance-targets.test.mjs": "3505d9c0b6a04eef66b8adc14056aee10295bff81445eded883cdfaa70b6fd0a"
       }
     }
   }

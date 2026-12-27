@@ -1,69 +1,37 @@
 {
   "repository": "pyxm1618/xiaoshuyin-frontend",
   "kind": "multi-slice",
-  "base": "52d84ada70dd15ff21f22e7bb8c43bfbd7f8bcc5",
-  "binding": "96b4f18c1164208dacfe37890d0f6834bf682fdce50f4c2d817fab83811ca092",
+  "base": "2f5acebb62e118ce46310d890ed43be32203763d",
+  "binding": "df1a3246636bc44cd0c4975b62870e5b5f5817da5eefbc7d158e52d039729f65",
   "slices": {
-    "014-fe-case-continuity-history": {
+    "008-fe-family-alliance-preparation": {
       "tasks": {
-        "T115": {
-          "taskDigest": "5b93d9c8cc0262c8f3774f80d53cd922de8f98a2e0931a418d42967cc1f7db97",
+        "T003": {
+          "taskDigest": "a66920929f1777a03e36aca7139b5e2b0015d3104b1d25b1b2c754dc27fe3bc0",
           "files": [
-            "apps/miniprogram/pages/case-history/index.ts",
-            "apps/miniprogram/pages/case-history/index.wxml",
-            "apps/miniprogram/pages/case-history/reader.ts",
-            "tests/case-history/history.test.mjs"
+            "apps/miniprogram/pages/action-feedback/preparation-reader.ts",
+            "apps/miniprogram/pages/action-feedback/preparation.ts",
+            "apps/miniprogram/pages/action-feedback/preparation.wxml",
+            "tests/fe-008/alliance-preparation.test.mjs"
+          ]
+        }
+      }
+    },
+    "009-fe-family-alliance-action": {
+      "tasks": {
+        "T010": {
+          "taskDigest": "4d7050af735cdb9394cf53c5935439664e97bdf746357c3557de9a2b6f121948",
+          "files": [
+            "apps/miniprogram/pages/action-feedback/index.ts",
+            "tests/fe-009/progress-entry.test.mjs"
           ]
         },
-        "T116": {
-          "taskDigest": "246b75b7121a9d34b8d42298ba9ab45b2c68790778cfe17ca7dd3cfb565cc084",
+        "T011": {
+          "taskDigest": "6e41a22025b4a246f0e5bbc25e4c63ad59e2f4d0d12ba4ce2bff0cb3cdfaa446",
           "files": [
-            "apps/miniprogram/pages/case-history/reader.ts",
-            "tests/case-history/history.test.mjs"
-          ]
-        }
-      }
-    },
-    "002-fe-first-entry-identity-family": {
-      "tasks": {
-        "T006": {
-          "taskDigest": "c9f551a8d39c82701f967e186fd0622f95479416aba3e77e7fd2fc9d93a66d03",
-          "files": [
-            "apps/miniprogram/pages/child-profile/index.ts",
-            "apps/miniprogram/pages/child-profile/index.wxml",
-            "apps/miniprogram/pages/child-profile/observe-name.ts",
-            "apps/miniprogram/pages/family-entry/index.ts",
-            "tests/child-profile/component.test.mjs",
-            "tests/family-entry/lifecycle.test.mjs"
-          ]
-        }
-      }
-    },
-    "017-fe-staff-authority-operations": {
-      "tasks": {
-        "T015": {
-          "taskDigest": "6361e08010b1a782c395992093e4009e2fd1fbdb883c08215b250e0b454fc0e9",
-          "files": [
-            "apps/operations/operations.tsx",
-            "apps/operations/referral-outcome-panel.tsx",
-            "apps/operations/referral-outcome.ts",
-            "apps/operations/staff-session.ts",
-            "apps/operations/tests/referral-outcome.test.ts",
-            "tests/fe-017/referral-outcome.test.mjs"
-          ]
-        }
-      }
-    },
-    "007-fe-caregiver-intervention-plan": {
-      "tasks": {
-        "T007": {
-          "taskDigest": "9b660df488ab7ce0e6b27fd55d3279fe877d5005702281eed4ead2de888c03cc",
-          "files": [
-            "apps/miniprogram/pages/action-feedback/current-plan-return.ts",
-            "apps/miniprogram/pages/action-feedback/plan.ts",
-            "apps/miniprogram/pages/action-feedback/plan.wxml",
-            "apps/miniprogram/pages/action-feedback/planning.ts",
-            "tests/action-feedback/plan.test.mjs"
+            "apps/miniprogram/pages/action-feedback/target-selection.ts",
+            "apps/miniprogram/pages/action-feedback/selection.wxml",
+            "tests/fe-009/alliance-targets.test.mjs"
           ]
         }
       }

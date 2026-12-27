@@ -10,6 +10,6 @@
 - [x] T008 家庭行动：读回同案已选目标与已获准的本人反馈；不能因服务出现新投影，把非行动数据渲染为目标或反馈，严格沿用原生成默认取值。 [REQ:U10] [VERIFY:test:tests/action-feedback/reader.test.mjs]
 - [x] T009 适配已发布同案草稿定位与家长主动拟定两个明确手势；查看不可核实后不自动读目标/目录或写。同案计划、准备与联盟目标、Safety、退出登录的断言及全程零写不变。 [REQ:U10] [VERIFY:test:tests/fe-009/progress-entry.test.mjs]
 
-- [ ] T010 返回家庭联盟菜单或转离准备面板时只取消、收起本题提示，草稿及题号保留，迟到旧结果不能重新显示。 [REQ:U10] [VERIFY:test:tests/fe-009/progress-entry.test.mjs]
+- [x] T010 返回家庭联盟菜单或转离准备面板时只取消、收起本题提示，草稿及题号保留，迟到旧结果不能重新显示。 [REQ:U10] [VERIFY:test:tests/fe-009/progress-entry.test.mjs]
 
-- [ ] T011 A3002 同案目标清单在原选择方法之前显示经核证的服务端原作用，不改变10项、必选、选择/确认/回读及权限。 [REQ:A3002] [VERIFY:test:tests/fe-009/alliance-targets.test.mjs]
+- [x] T011 A3002 同案目标清单在原选择方法之前显示经核证的服务端原作用，不改变10项、必选、选择/确认/回读及权限。 [REQ:A3002] [VERIFY:test:tests/fe-009/alliance-targets.test.mjs]

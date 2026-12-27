@@ -2,11 +2,12 @@ import type { operations } from '../../../../packages/generated/openapi';
 import type { Transport, TransportSignal } from '../../transport/index';
 import { createJourney } from '../family-entry/journey';
 import type { AuthorisedReadContext, CaseLocator } from '../family-entry/journey';
+import { noticeHash } from '../guardian-consent/notice-hash';
 
 type Detail = Extract<operations['getDigitalUseSceneNode']['responses'][200]['content']['application/json'], { caseId: string }>;
 type Catalog = NonNullable<Detail['targetCatalog']>;
 type CatalogView = {
-  kind: 'catalog'; editable: boolean; mandatoryCount: number; missingEvidence: boolean; minimum: number; maximum: number; question: string; targets: Catalog['targets'];
+  kind: 'catalog'; editable: boolean; mandatoryCount: number; missingEvidence: boolean; minimum: number; maximum: number; purpose?: string; question: string; targets: Catalog['targets'];
   targetPersonId: string; nodeRevision: number; selectionRevision: number;
 };
 export type TargetSelection = CatalogView | { kind: 'unavailable' | 'failed' };
@@ -17,6 +18,25 @@ type SaveResult = { kind: 'verified' | 'current'; view: CatalogView } | { kind: 
 export function sameTargets(first: string[], second: string[]): boolean {
   return first.length === second.length && new Set(first).size === first.length
     && new Set(second).size === second.length && first.every(code => second.includes(code));
+}
+
+// Exact release integrity checks for the existing optional, read-only purpose.
+// Failure of the added body must not change the original catalog or its write eligibility.
+function verifiedPurpose(result: Detail): string | undefined {
+  const { node, content } = result;
+  const provenance = content.provenance;
+  if (result.sceneCode !== 'DIGITAL_USE' || result.scenePackageVersion !== 'v1'
+    || node.nodeCode !== 'A3002' || node.sourceNodeCode !== 'A3002'
+    || content.nodeCode !== 'A3002' || content.availability !== 'AVAILABLE'
+    || content.authorityKind !== 'PRODUCT_FROZEN' || content.missing.length !== 0
+    || content.contentVersion !== 'digital-use-a3002-content-v2'
+    || !provenance || provenance.contentVersion !== content.contentVersion
+    || provenance.authorityDocument !== 'Docs/V1产品需求.md' || provenance.authorityDocumentVersion !== 'v3.9'
+    || provenance.sourceBlob !== '379cb8cfb377924cd21ccfe55baa5aecdf207f5e'
+    || provenance.sectionHeading !== '## 目标清单' || !content.body || !content.question
+    || noticeHash(content.body) !== '7dc853d006b7e15650c20410d57d198d4e9086ac10eb3ec9deb985ba6f8700b7'
+    || noticeHash(content.question.text) !== '64420c0b2ba49e64cc981213e092194b93f8d786c89903b021179e25b3ce331e') return undefined;
+  return content.body;
 }
 
 export async function readTargetSelection(
@@ -48,7 +68,9 @@ export async function readTargetSelection(
   const reachable = result.reachableNodes.find(candidate => candidate.nodeCode === node.nodeCode
     && candidate.sourceNodeCode === node.sourceNodeCode);
   const missingEvidence = result.recovery !== null || catalog.mandatoryStatus === 'UNAVAILABLE' || catalog.missing.length > 0;
+  const purpose = verifiedPurpose(result);
   return { kind: 'catalog', targets: catalog.targets, missingEvidence,
+    ...(purpose === undefined ? {} : { purpose }),
     editable: !context.readOnly && current.status === 'OPEN' && !missingEvidence
       && catalog.targets.every(target => target.mandatory !== null)
       && !!reachable && (node.status === 'AVAILABLE' || node.status === 'IN_PROGRESS'

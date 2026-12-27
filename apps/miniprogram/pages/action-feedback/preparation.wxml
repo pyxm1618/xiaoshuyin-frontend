@@ -2,7 +2,7 @@
   <view class="x-note x-inset" wx:if="{{view.kind === 'loading'}}">正在核对这一步…</view>
   <block wx:elif="{{view.kind === 'step'}}">
     <view class="x-heading preparation-title">{{view.node === 'A3000' ? '家庭联盟原则与家长自评' : '家庭联盟沟通准备'}}</view>
-    <text class="x-card reading" style="white-space: pre-line">{{view.body}}</text>
+    <text wx:if="{{view.body}}" class="x-card reading" style="white-space: pre-line">{{view.body}}</text>
     <block wx:if="{{view.node === 'A3000'}}">
       <view class="x-kicker x-tight" wx:if="{{view.latestOwn}}">最近一次你的自评 · 第 {{view.latestOwn.revision}} 版 · {{view.latestOwn.createdAt}}</view>
       <view class="x-kicker x-tight" wx:elif="{{view.artifactIds.length}}">本案已有家长自评记录。</view>
@@ -26,6 +26,13 @@
         <block wx:for="{{questions}}" wx:for-item="question" wx:key="key">
           <block wx:if="{{questionIndex === index}}">
             <view class="x-heading prompt">{{question.text}}</view>
+            <block wx:if="{{view.hintAvailable && !reviewOpen}}">
+              <button class="x-link" hover-class="pressed" bindtap="toggleHint"
+                aria-label="{{hintText || hintLoading ? '收起本题提示' : '查看本题提示'}}">{{hintText || hintLoading ? '收起本题提示' : '查看本题提示'}}</button>
+              <view class="x-note" wx:if="{{hintLoading}}">正在核对本题提示…</view>
+              <text wx:if="{{hintText}}" class="x-card reading" style="white-space: pre-wrap">{{hintText}}</text>
+              <view class="x-note" wx:if="{{hintUnavailable}}">暂时无法核实本题提示。</view>
+            </block>
             <view class="answer-panel">
               <view class="x-note">可留空。自评结果不会阻断下一步。</view>
               <radio-group class="answer-grid" data-question="{{question.key}}" bindchange="answerQuestion">

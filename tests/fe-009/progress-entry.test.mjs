@@ -152,3 +152,70 @@ it('opens the registered plan and alliance leaves on ordinary current progress a
     await vi.waitFor(() => expect(parent.data.entry.kind).toBe('unavailable'));
   } finally { stop(); }
 });
+
+it('notifies preparation to dismiss a transient hint only on a bound transition away, preserving the draft', async () => {
+  const { platform, calls } = fixture();
+  const { app, parent, alliance, preparation, stop } = await mount(platform);
+  const originalDismissHint = preparation.dismissHint;
+  try {
+    // Observe the public child seam only; the FE008 integration verifies the real dismiss/cancellation.
+    const dismissHint = vi.fn(() => expect(alliance.data.view.panel).toBe('preparation'));
+    preparation.dismissHint = dismissHint;
+    alliance.showPanel('preparation');
+    alliance.returnToAlliance();
+    expect(dismissHint).not.toHaveBeenCalled();
+    preparation.dismissHint = originalDismissHint;
+
+    app.provideFamilyEntry(entry(context));
+    await vi.waitFor(() => expect(parent.data.entry.kind).toBe('current'));
+    progress(parent);
+    await vi.waitFor(() => expect(parent.data.entry).toMatchObject({ kind: 'detail', section: 'progress' }));
+    parent.showChapter({ currentTarget: { dataset: { chapter: 'alliance' } } });
+    expect(parent.data.chapter).toBe('alliance');
+    preparation.dismissHint = dismissHint;
+    alliance.showPanel('preparation');
+    const answers = { ...preparation.data.answers, trustsAgreement: 'YES' };
+    preparation.setData({ answers, assessing: true, questionIndex: 2 });
+    const draft = structuredClone(preparation.data);
+    const clear = vi.spyOn(preparation, 'clear');
+    const before = calls.length;
+    alliance.showPanel('preparation');
+    expect(dismissHint).not.toHaveBeenCalled();
+    parent.backToAlliance();
+    expect(alliance.data.view.panel).toBe('menu');
+    expect(dismissHint).toHaveBeenCalledTimes(1);
+    expect(preparation.data).toEqual(draft);
+    expect(clear).not.toHaveBeenCalled();
+    alliance.showPanel('selection');
+    alliance.showPanel('actions');
+    expect(dismissHint).toHaveBeenCalledTimes(1);
+    alliance.showPanel('preparation');
+    alliance.showPanel('target');
+    expect(dismissHint).toHaveBeenCalledTimes(2);
+    expect(preparation.data).toEqual(draft);
+    expect(clear).not.toHaveBeenCalled();
+    // Older compatible or currently missing child: leaving still navigates.
+    preparation.dismissHint = undefined;
+    alliance.showPanel('preparation');
+    alliance.returnToAlliance();
+    expect(alliance.data.view.panel).toBe('menu');
+    const selectComponent = alliance.selectComponent;
+    alliance.selectComponent = () => undefined;
+    alliance.showPanel('preparation');
+    alliance.returnToAlliance();
+    expect(alliance.data.view.panel).toBe('menu');
+    alliance.selectComponent = selectComponent;
+    expect(calls).toHaveLength(before);
+    expect(calls.every(call => call.method === 'GET')).toBe(true);
+    expect(preparation.data).toEqual(draft);
+    expect(clear).not.toHaveBeenCalled();
+    // Restore the real leaf method before normal logout/lifecycle elsewhere.
+    preparation.dismissHint = originalDismissHint;
+    alliance.clear();
+    expect(preparation.data.view.kind).toBe('hidden');
+    expect(preparation.data.assessing).toBe(false);
+  } finally {
+    preparation.dismissHint = originalDismissHint;
+    stop();
+  }
+});

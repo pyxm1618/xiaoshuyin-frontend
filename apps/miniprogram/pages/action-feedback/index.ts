@@ -12,6 +12,7 @@ type Binding = { transport: Transport; context: AuthorisedReadContext; locator: 
 interface SelectionComponent {
   configure(transport: Transport, context: AuthorisedReadContext, locator: CaseLocator): void;
   clear(): void;
+  dismissHint?(): void;
   data?: { view: { kind: string; node?: string }; assessing?: boolean };
   openPreparation?(event: WechatMiniprogram.BaseEvent): Promise<void>;
   openSelection?(): Promise<void>;
@@ -41,6 +42,9 @@ Component({
     },
     showPanel(panel: Panel): void {
       if (!bindings.has(this)) return;
+      if (this.data.view.panel === 'preparation' && panel !== 'preparation') {
+        this.allianceComponent('#alliance-preparation')?.dismissHint?.();
+      }
       this.setData({ view: { ...this.data.view, panel } }, () => {
         if (this.data.view.panel === panel && typeof wx !== 'undefined') {
           wx.pageScrollTo?.({ scrollTop: 0, duration: 0 });
