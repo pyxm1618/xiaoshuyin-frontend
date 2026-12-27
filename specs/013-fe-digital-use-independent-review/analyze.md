@@ -61,3 +61,11 @@ Backend Main `f0b21072a33db21baa50d35cdd034a1c9d20dd04` / frontend contract cand
 集成基线 `51f0f4b9b25e8143e1aa3647cbfeaa883dd01f8e`（树 `e29bb0647f51572432614bc8c6d9273cf20f7287`）。本版专题 reader 将 EMOTION_REGULATION_1 与 EMOTION_REGULATION_2 都投影为「情绪调节」；行动端 reader 早已区分技能 1 和 2。A5001 的历史快照、当前目标与未到节点时已有的行动投影复用该映射。当前模板按 target.id 绑定，宿主向原行动面板传入选中目标；该面板重读且匹配 id、code、目标修订及选择修订才呈现对应反馈。不会把历史改成导航，不增加请求/功能/权限、可见原始标识或处置建议。两文件已有且仅归本 Slice；无需新 ownership 或上游合同。
 
 旧候选 `99636fd7894b5a1136e70b73b806b78c57362f99`（树 `e1ec2ee01f617719ade0bf5ff45fc79a1ecf4b31`）的两个改动路径在其父与本次集成基线上原始 Git blob 一致；历史旧红新绿和 164 项定向记录限原候选。本次新增测试源能证明复盘组件按所点项发出正确返回事件，但未实际渲染微信按钮，也未在同一个用例中穿透宿主并打开两个真实行动面板。实施独审应分别核原模板绑定与原宿主，另用同文件中的定向接缝验证或可定位的既有实测核到原行动处理器（包含改版不误开）；不虚报真机、线上家庭或端到端证据。若为满足原行为必须修改第三个业务文件，先停并报告实际冲突。
+
+## T113 · 已证故障及准入边界
+
+实际 FE integration 远端 b204d99fb995a3e6355662968408631e3238aa43；U09 私有组合 745ab77c071f5709474ee67d2f88ab36ca880cf1 / tree 0897c323972dd642aa9844d62304d9076eabc89a；真实 BE 候选 8679716ad90d4ba5aaa62b27c1545c87ed62e201；组合生成 OpenAPI blob d83101bcf602fea8f8bc29e9f229675444598c7a / types 350a2ec272da1e0d0c13c207e875214d99b6d3c0。已保全旧合成测试 blob 6695f7419f4ba7f0f6775501c58eeeb850d59de8，b204 与组合该文件完全相同。
+
+失败报告：原 `plan-review.test.mjs:514` 等待 canReadPredecessor，得到 false。实际 `replay.request` 未转送 /plans/current-draft，场景仅 mock 普通 /plans/后继ID；新组件在暖 DRAFT 的 readDraft 后要求 `readCurrentOwnDraft` 关联原 receipt，并以真实 decoder 核 locator Case-v ETag/no-store 及CURRENT_DRAFT 严格详情读取。旧 fixture 缺项使正常 fail closed；不是证据证明原历史业务退化。最终应实际复现并补证；若合法 fixture 仍不能恢复同一原用户路径，报告缺陷，不能改生产实现或弱化断言。
+
+`.specify/implementation-ownership.json` 明确该测试唯一 FE-013；已有 Plan ALLOW，旧 T101–112 全完成。governance.mjs 的 isTransportMaintenancePath 只允 transport/*.ts 和 FE-001 指定合同测试，原归属的本文件不在其例外；常规实现必须有本轮新增完成任务及 Change Binding / Task Evidence，不能冒挂旧任务。现有组新增真实 contract operation 并追加单任务，无需改 ownership。冻结五件独立核前不实施；待 U09 官方发布及共享/007 原责任顺序后在实际集成基线重新核定源码、合同、冻结差量、Audit 1 及交付记录，不用私有合成头冒称正式分支证据。
