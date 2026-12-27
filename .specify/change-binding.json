@@ -1,25 +1,12 @@
 {
   "repository": "pyxm1618/xiaoshuyin-frontend",
-  "kind": "multi-slice",
-  "slices": {
-    "008-fe-family-alliance-preparation": {
-      "kind": "implementation",
-      "files": {
-        "apps/miniprogram/pages/action-feedback/preparation-reader.ts": "e45718159b1251cb2295b377d08c20cc1d1d91b5363aa708ccf71e944716dcd7",
-        "apps/miniprogram/pages/action-feedback/preparation.ts": "d52b33df941ab41ef86780541ab46aab4baa981ba982fd49a6796108b149f6e7",
-        "apps/miniprogram/pages/action-feedback/preparation.wxml": "5f451eb812aa7f5ae9f2798c5dad40086818f09bcb57e84307a7446276658d45",
-        "tests/fe-008/alliance-preparation.test.mjs": "71ee6cd5827890b05b93ef813b6642b51e69500f3aa017613f1e531f5bc33482"
-      }
-    },
-    "009-fe-family-alliance-action": {
-      "kind": "implementation",
-      "files": {
-        "apps/miniprogram/pages/action-feedback/index.ts": "48bd3ac5ab4fe8357cc4049c5951502f2f06d93708203e78cf41780229dc3f26",
-        "tests/fe-009/progress-entry.test.mjs": "e438bce99aa75733860591574c285d14196f1491e66fcc5302b693d59908522c",
-        "apps/miniprogram/pages/action-feedback/target-selection.ts": "a0537cce85d9596e58bd4729c07ba62068c9d6acd3b0d3281ab1cda9a077e145",
-        "apps/miniprogram/pages/action-feedback/selection.wxml": "0fd31a70d520d14b3ab24ebd670e95caf075122d0d9b8d8e22f9d6992ab816d8",
-        "tests/fe-009/alliance-targets.test.mjs": "3505d9c0b6a04eef66b8adc14056aee10295bff81445eded883cdfaa70b6fd0a"
-      }
-    }
+  "feature": "017-fe-staff-authority-operations",
+  "kind": "implementation",
+  "files": {
+    "apps/operations/assigned-data-requests.ts": "51b17fd58ad2113979eec2dbea94470237742d43f2531d62ebf6d8154bc2afe5",
+    "apps/operations/operations.tsx": "5f5546483bd3da56cbec87231e582439059a0e3a74c03a89fadfb0bd5b1b9f67",
+    "apps/operations/staff-session.ts": "3a1598eed6d1229187be7d0cc76d1259c487be56f25068834d625358c7ed958a",
+    "apps/operations/tests/assigned-data-requests.test.ts": "b7f9843ee34d1a20169912362f38d100e24aeff691f56ac1539439ae5f09dde5",
+    "tests/fe-017/assigned-data-requests.test.mjs": "25afcf154bd9e4c5ca54ec283e579c0bd652b8c9978e9de44da5ecba305e1d88"
   }
 }

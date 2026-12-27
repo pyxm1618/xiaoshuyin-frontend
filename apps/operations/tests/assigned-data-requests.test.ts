@@ -326,3 +326,116 @@ it('does not keep a recovery handle after an explicit denial from the receipt en
   await expect(recovery.read(owner.signal)).resolves.toEqual({ kind: 'forbidden' });
   expect(request.mock.calls).toHaveLength(count);
 });
+
+const progressView = 'MY_VERIFIED_PENDING_PROCESSING';
+const progressPage = {
+  items: [{ ...verified, status: 'IN_PROGRESS', pendingCategories: ['SOURCE', 'EVIDENCE'] }],
+  nextCursor: 'vp1.c3ludGhldGlj',
+};
+const progressPath = path + '?view=' + progressView;
+const progressSetup = () => {
+  const fixture = setup();
+  return { ...fixture, progress: (cursor?: string) =>
+    fixture.session.readVerifiedProcessing(assignment, cursor, fixture.owner.signal) };
+};
+const processingError = (status: number, code: string) => Response.json({ code, message: 'Isolated fixture' }, { status, headers: {'Cache-Control': 'private, no-store'} });
+const processingResponse = (body: unknown) => Response.json(body, { headers: {'Cache-Control': 'private, no-store'} });
+
+it('reads the exact new view and opaque cursor with the original assignment before and after, without an idempotency key or writes', async () => {
+  const { request, progress } = progressSetup();
+  request.mockResolvedValueOnce(scope()).mockResolvedValueOnce(processingResponse(progressPage)).mockResolvedValueOnce(scope());
+  await expect(progress('vp1.b2xk')).resolves.toEqual({kind:'ready',page:progressPage});
+  expect(request.mock.calls.map(([url]) => url)).toEqual(['/api/v1/staff/me',progressPath+'&cursor=vp1.b2xk','/api/v1/staff/me']);
+  for (const [, options] of request.mock.calls) {
+    expect(options?.method).toBe('GET');
+    expect(options?.body).toBeNull();
+    expect(new Headers(options?.headers).has('Idempotency-Key')).toBe(false);
+  }
+});
+it.each(['PARTIAL','FAILED'])('does not infer a different status or another category from a %s response', async status => {
+  const { request, progress } = progressSetup();
+  const page={items:[{...verified,status,pendingCategories:['EXPORT']}],nextCursor:null};
+  request.mockResolvedValueOnce(scope()).mockResolvedValueOnce(processingResponse(page)).mockResolvedValueOnce(scope());
+  await expect(progress()).resolves.toEqual({kind:'ready',page});
+});
+it('accepts only a true authorized empty page, not a missing authority or unavailable source', async () => {
+  const { request, progress } = progressSetup();
+  request.mockResolvedValueOnce(scope()).mockResolvedValueOnce(processingResponse({items:[],nextCursor:null})).mockResolvedValueOnce(scope())
+    .mockResolvedValueOnce(scope()).mockResolvedValueOnce(processingError(503,'DATA_RIGHTS_PROCESSING_UNAVAILABLE'))
+    .mockResolvedValueOnce(scope([grant]));
+  await expect(progress()).resolves.toEqual({kind:'ready',page:{items:[],nextCursor:null}});
+  await expect(progress()).resolves.toEqual({kind:'error'});
+  await expect(progress()).resolves.toEqual({kind:'forbidden'});
+  expect(request.mock.calls.filter(([url])=>url===progressPath)).toHaveLength(2);
+});
+it.each([401,404])('returns actual denial %i without showing previous rows',async status=>{
+  const {request,progress}=progressSetup();
+  request.mockResolvedValueOnce(scope()).mockResolvedValueOnce(processingError(status,'DATA_RIGHTS_CASE_UNAVAILABLE'));
+  await expect(progress()).resolves.toEqual({kind:status===401?'unauthenticated':'forbidden'});
+});
+it.each([502,500])('does not treat provider or service %i as a legitimate empty list',async status=>{
+  const {request,progress}=progressSetup();
+  request.mockResolvedValueOnce(scope()).mockResolvedValueOnce(processingError(status,'UNAVAILABLE'));
+  await expect(progress()).resolves.toEqual({kind:'error'});
+});
+it.each([
+  {items:[item],nextCursor:null},
+  {items:[{...progressPage.items[0],status:'COMPLETE'}],nextCursor:null},
+  {items:[{...progressPage.items[0],pendingCategories:['EVIDENCE','SOURCE']}],nextCursor:null},
+  {items:[{...progressPage.items[0],pendingCategories:['SOURCE','SOURCE']}],nextCursor:null},
+  {items:[{...progressPage.items[0],pendingCategories:[]}],nextCursor:null},
+  {items:[{...progressPage.items[0],title:'hidden original content'}],nextCursor:null},
+  {items:[progressPage.items[0],progressPage.items[0]],nextCursor:null},
+  {items:[progressPage.items[0]],nextCursor:'legacy_cursor'},
+  {items:[],nextCursor:'vp1.next'},
+])('rejects a malformed or misplaced processing projection',async body=>{
+  const {request,progress}=progressSetup();
+  request.mockResolvedValueOnce(scope()).mockResolvedValueOnce(processingResponse(body));
+  await expect(progress()).resolves.toEqual({kind:'error'});
+  expect(request).toHaveBeenCalledTimes(2);
+});
+it('rejects the new projection on the old default and owned-pending views',async ()=>{
+  const {request,session,owner}=progressSetup();
+  request.mockResolvedValueOnce(scope()).mockResolvedValueOnce(processingResponse(progressPage))
+    .mockResolvedValueOnce(scope()).mockResolvedValueOnce(processingResponse(progressPage));
+  await expect(session.readDataRequests(assignment,undefined,owner.signal)).resolves.toEqual({kind:'error'});
+  await expect(session.readDataRequests(assignment,undefined,owner.signal,mine)).resolves.toEqual({kind:'error'});
+  expect(request.mock.calls).toHaveLength(4);
+});
+it('does not reoffer an old claim after entering progress and never creates a verification target from a progress row', async ()=>{
+  const {session,request,owner,row,verify}=await readOwnPending();
+  request.mockResolvedValueOnce(scope()).mockResolvedValueOnce(processingResponse(progressPage)).mockResolvedValueOnce(scope());
+  const result=await session.readVerifiedProcessing(assignment,undefined,owner.signal);
+  if(result.kind!=='ready')throw new Error('Missing progress');
+  await expect(verify()).resolves.toEqual({kind:'forbidden'});
+  await expect(session.verifyDataRequestScope(assignment,{...row},'progress-not-a-claim',owner.signal)).resolves.toEqual({kind:'forbidden'});
+  expect(request.mock.calls.filter(([,options])=>options?.method==='POST')).toHaveLength(0);
+});
+it('rejects invalid/repeated cursors and offers a first-page restart on an actual 422',async ()=>{
+  const {request,progress}=progressSetup();
+  await expect(progress('legacy')).resolves.toEqual({kind:'invalidCursor'});
+  expect(request).not.toHaveBeenCalled();
+  request.mockResolvedValueOnce(scope()).mockResolvedValueOnce(processingResponse(progressPage))
+    .mockResolvedValueOnce(scope()).mockResolvedValueOnce(processingError(422,'VALIDATION_ERROR'));
+  await expect(progress(progressPage.nextCursor)).resolves.toEqual({kind:'error'});
+  await expect(progress('vp1.b2xk')).resolves.toEqual({kind:'invalidCursor'});
+});
+it('rejects late rows when the original grant was replaced or revoked during the read',async ()=>{
+  const {request,progress}=progressSetup();
+  const replacement={...assignment,id:requestId};
+  request.mockResolvedValueOnce(scope()).mockResolvedValueOnce(processingResponse(progressPage)).mockResolvedValueOnce(scope([grant,replacement]));
+  await expect(progress()).resolves.toEqual({kind:'forbidden'});
+});
+it('after selecting an older list, neither a late progress success nor 401 may escape the retired read generation',async ()=>{
+  for(const late of [processingResponse(progressPage),processingError(401,'UNAUTHENTICATED')]){
+    const {request,progress,session,owner}=progressSetup();
+    let finish!: (response:Response)=>void;
+    request.mockResolvedValueOnce(scope()).mockImplementationOnce(()=>new Promise(resolve=>{finish=resolve}))
+       .mockResolvedValueOnce(scope()).mockResolvedValueOnce(Response.json({items:[item],nextCursor:null}));
+    const pending=progress();
+    await vi.waitFor(()=>expect(request).toHaveBeenCalledTimes(2));
+    await expect(session.readDataRequests(assignment,undefined,owner.signal)).resolves.toMatchObject({kind:'ready'});
+    finish(late);
+    await expect(pending).resolves.toEqual({kind:'error'});
+  }
+});

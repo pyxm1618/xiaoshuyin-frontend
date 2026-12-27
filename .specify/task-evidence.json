@@ -1,40 +1,18 @@
 {
   "repository": "pyxm1618/xiaoshuyin-frontend",
-  "kind": "multi-slice",
-  "base": "2f5acebb62e118ce46310d890ed43be32203763d",
-  "binding": "df1a3246636bc44cd0c4975b62870e5b5f5817da5eefbc7d158e52d039729f65",
-  "slices": {
-    "008-fe-family-alliance-preparation": {
-      "tasks": {
-        "T003": {
-          "taskDigest": "a66920929f1777a03e36aca7139b5e2b0015d3104b1d25b1b2c754dc27fe3bc0",
-          "files": [
-            "apps/miniprogram/pages/action-feedback/preparation-reader.ts",
-            "apps/miniprogram/pages/action-feedback/preparation.ts",
-            "apps/miniprogram/pages/action-feedback/preparation.wxml",
-            "tests/fe-008/alliance-preparation.test.mjs"
-          ]
-        }
-      }
-    },
-    "009-fe-family-alliance-action": {
-      "tasks": {
-        "T010": {
-          "taskDigest": "4d7050af735cdb9394cf53c5935439664e97bdf746357c3557de9a2b6f121948",
-          "files": [
-            "apps/miniprogram/pages/action-feedback/index.ts",
-            "tests/fe-009/progress-entry.test.mjs"
-          ]
-        },
-        "T011": {
-          "taskDigest": "6e41a22025b4a246f0e5bbc25e4c63ad59e2f4d0d12ba4ce2bff0cb3cdfaa446",
-          "files": [
-            "apps/miniprogram/pages/action-feedback/target-selection.ts",
-            "apps/miniprogram/pages/action-feedback/selection.wxml",
-            "tests/fe-009/alliance-targets.test.mjs"
-          ]
-        }
-      }
+  "feature": "017-fe-staff-authority-operations",
+  "base": "7d9d20549cc14775549afa927e4c1c894e5fc270",
+  "binding": "cf9f2a428edcf747d0240d4a1fa5a526c97e704af475d1beb36575a738eb07bf",
+  "tasks": {
+    "T016": {
+      "taskDigest": "1625f4de085610e82fb97a75b0d1941172a09d058f39e53c9b3cdb04aa9a2c76",
+      "files": [
+        "apps/operations/assigned-data-requests.ts",
+        "apps/operations/operations.tsx",
+        "apps/operations/staff-session.ts",
+        "apps/operations/tests/assigned-data-requests.test.ts",
+        "tests/fe-017/assigned-data-requests.test.mjs"
+      ]
     }
   }
 }

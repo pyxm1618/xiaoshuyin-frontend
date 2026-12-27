@@ -12,7 +12,7 @@ import { assignedReferralsPath, readExactAssignedReferrals, referralCaseIds, typ
 
 import {
   claimDataRequestPath, dataRequestsPath, isCurrentDataRightsAssignment,
-  verifyScopePath, myPendingScope, type ScopeResult, type ScopeReceiptRecovery, type VerificationTarget, type ClaimResult, type PendingDataRequests,
+  verifyScopePath, myPendingScope, myVerifiedProcessing, validProcessingPage, validProcessingCursor, type VerifiedProcessingResult, type ScopeResult, type ScopeReceiptRecovery, type VerificationTarget, type ClaimResult, type PendingDataRequests,
 } from './assigned-data-requests';
 
 import type { CandidatePort } from './professional-candidates';
@@ -69,6 +69,7 @@ export interface StaffSession {
   readAssignments(signal: TransportSignal): Promise<StaffAssignmentsResult>;
   readAssignedReferrals(caseId: string, signal: TransportSignal): Promise<AssignedReferralsResult>;
   readDataRequests(assignment: StaffAssignment, cursor: string | undefined, signal: TransportSignal, view?: typeof myPendingScope): Promise<PendingDataRequests>;
+  readVerifiedProcessing(assignment: StaffAssignment, cursor: string | undefined, signal: TransportSignal): Promise<VerifiedProcessingResult>;
   verifyDataRequestScope(assignment: StaffAssignment, receipt: VerificationTarget, key: string, signal: TransportSignal): Promise<ScopeResult>;
   claimDataRequest(assignment: StaffAssignment, requestId: string, key: string, signal: TransportSignal): Promise<ClaimResult>;
 }
@@ -398,6 +399,32 @@ export function createBrowserStaffSession({
       if (view === myPendingScope) {
         for (const item of items) claims.set(Object.freeze(item), { assignment: { ...assignment }, current });
       }
+      return { kind: 'ready', page: result.data };
+    },
+
+    async readVerifiedProcessing(assignment, cursor, signal) {
+      // A progress read is not a verification target and cannot extend an old page's claims.
+      const revision = ++listRevision;
+      const current = () => revision === listRevision && !signal.cancelled && !retired;
+      if (cursor !== undefined && !validProcessingCursor(cursor)) return { kind: 'invalidCursor' };
+      const original = Object.freeze({ ...assignment });
+      const before = await checkDataRightsScope(original, signal);
+      if (!current()) return { kind: 'error' };
+      if (before.kind !== 'ready') return { kind: before.kind };
+      let status: number | undefined;
+      const result = await browserTransport(code => { status = code; }).request(dataRequestsPath, 'get', {
+        bearerToken, signal, pathParams: { caseId: before.caseId },
+        query: { view: myVerifiedProcessing, ...(cursor === undefined ? {} : { cursor }) },
+      }, { verifiedPendingProcessing: true });
+      if (!current()) return { kind: 'error' };
+      if (status === 401) return { kind: 'unauthenticated' };
+      if (status === 403 || status === 404) return { kind: 'forbidden' };
+      // Only a genuine 422 on an actual opaque page cursor offers a return to page one.
+      if (status === 422 && result.kind === 'http' && cursor !== undefined) return { kind: 'invalidCursor' };
+      if (status !== 200 || result.kind !== 'data' || !validProcessingPage(result.data, cursor)) return { kind: 'error' };
+      const after = await checkDataRightsScope(original, signal);
+      if (!current()) return { kind: 'error' };
+      if (after.kind !== 'ready') return { kind: after.kind };
       return { kind: 'ready', page: result.data };
     },
 

@@ -99,3 +99,30 @@ it.each(['recover', 'replace'])('settled receipt GET survives an empty pending l
   }
   expect(request.mock.calls.filter(([url]) => url === command).map(([, init]) => init.method)).toEqual(['POST', 'GET']);
 });
+
+it.each([200,401])('retires an actual in-flight progress request before another Staff session accepts results (%i)', async code=>{
+  const principal={accountId:crypto.randomUUID(),personId:crypto.randomUUID()};
+  const grant={id:crypto.randomUUID(),scope:'GLOBAL',familyId:null,caseId:null,parentGrantId:null,capability:'DATA_RIGHTS'};
+  const assignment={...grant,id:crypto.randomUUID(),scope:'CASE',familyId:crypto.randomUUID(),caseId:crypto.randomUUID(),parentGrantId:grant.id};
+  const path='/api/v1/staff/cases/'+assignment.caseId+'/data-requests?view=MY_VERIFIED_PENDING_PROCESSING';
+  const item={requestId:crypto.randomUUID(),status:'IN_PROGRESS',verifiedAt:'2026-12-13T08:10:05.123456Z',onlineDueAt:'2026-12-20T08:10:05.123456Z',pendingCategories:['SOURCE']};
+  let finish;
+  const request=vi.fn(async (url,init)=>{
+    expect(init.method).toBe('GET');
+    expect(new Headers(init.headers).has('Idempotency-Key')).toBe(false);
+    if(url==='/api/v1/staff/me')return Response.json({staffPrincipal:principal,assignments:[grant,assignment]});
+    expect(url).toBe(path);
+    return new Promise(resolve=>{finish=resolve});
+  });
+  const store=createStaffSessionStore();
+  const former=createBrowserStaffSession({...principal,bearerToken:'synthetic-first',request});
+  store.replace(former);
+  const pending=former.readVerifiedProcessing(assignment,undefined,createRequestOwner().signal);
+  await vi.waitFor(()=>expect(finish).toBeTypeOf('function'));
+  const current=createBrowserStaffSession({accountId:crypto.randomUUID(),personId:crypto.randomUUID(),bearerToken:'synthetic-next',request:vi.fn()});
+  store.replace(current);
+  finish(code===200?Response.json({items:[item],nextCursor:null},{headers:{'Cache-Control':'private, no-store'}}):Response.json({code:'UNAUTHENTICATED',message:'Isolated fixture'},{status:401,headers:{'Cache-Control':'private, no-store'}}));
+  await expect(pending).resolves.toEqual({kind:'error'});
+  expect(store.getSnapshot().session).toBe(current);
+  expect(request).toHaveBeenCalledTimes(2);
+});
