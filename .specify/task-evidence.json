@@ -1,18 +1,16 @@
 {
   "repository": "pyxm1618/xiaoshuyin-frontend",
-  "feature": "004-fe-assessment-triage",
-  "base": "b997fe1fb2fb8b8ba18dab793016cf0bc19aa83a",
-  "binding": "fee3708d836df0bac9c68a015651513a095f93e76d7068abf3c5a8daccdd3693",
+  "feature": "017-fe-staff-authority-operations",
+  "base": "d7487a1ae56025329eaf4cd1cb94351d1d1be9a1",
+  "binding": "fdf917dc6540d8c02ca28a9f6c23de23483407d1435b79f85552f21afcafc8e8",
   "tasks": {
-    "T022": {
-      "taskDigest": "b0bb509a078b61567e0f796511c56eb80202225019841d65c108b90c77f7cd56",
+    "T018": {
+      "taskDigest": "7c1cf82b53397bace5ed137cba2a1a5e90dc9e87fe8e2ba1c70d165363ca5d0f",
       "files": [
-        "apps/miniprogram/pages/assessment-recovery/reader.ts",
-        "apps/miniprogram/pages/assessment-response/command.ts",
-        "apps/miniprogram/pages/family-entry/entry-screen.ts",
-        "apps/miniprogram/pages/family-entry/index.ts",
-        "apps/miniprogram/pages/family-entry/index.wxml",
-        "tests/family-entry/assessment-answer.test.mjs"
+        "apps/operations/operations.tsx",
+        "apps/operations/staff-session.ts",
+        "apps/operations/tests/staff-session.test.ts",
+        "tests/fe-017/staff-session.test.mjs"
       ]
     }
   }

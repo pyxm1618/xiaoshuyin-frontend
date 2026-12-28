@@ -7,7 +7,7 @@ import { dataRightsAssignments, myPendingScope, processingStatusName, processing
 import { referralCaseIds, isOriginalReferralGrant, type ContactChoice, type ContactWork, type AssignedReferralsResult } from './assigned-referrals';
 import { ServiceScope } from './service-scope';
 import { mountProfessionalCandidates, mountProfessionalReleasedVersions, professionalGrant } from './professional-candidates';
-import { isServiceScopeGrant, readCurrentAssignments, readCurrentReferrals } from './staff-session';
+import { isServiceScopeGrant, isCurrentSafetyHoldAssignment, readCurrentAssignments, readCurrentReferrals, readCurrentSafetyHold, type SafetyHoldReading } from './staff-session';
 import { ReferralOutcomePanel } from './referral-outcome-panel';
 import type { ReferralOutcomeWork } from './referral-outcome';
 import type { SessionSnapshot, StaffAssignment, StaffAssignmentsResult, StaffSessionStore } from './staff-session';
@@ -43,7 +43,9 @@ function OperationsNavigation() {
   </nav>;
 }
 
-function AssignmentList({ assignments, openReferrals, openDataRequests, openServiceScope, openProfessionalCandidates }: {
+function AssignmentList({ assignments, openReferrals, openDataRequests, openServiceScope, openProfessionalCandidates, canReadSafetyHold, openSafetyHold }: {
+  canReadSafetyHold: boolean;
+  openSafetyHold(assignment: StaffAssignment): void;
   openProfessionalCandidates(grantId: string): void;
   openServiceScope(assignment: StaffAssignment): void;
   assignments: StaffAssignment[];
@@ -76,6 +78,8 @@ function AssignmentList({ assignments, openReferrals, openDataRequests, openServ
         {assignment.caseId && assignment.capability === 'EXCEPTION_SUPPORT' && assignment.scope === 'CASE'
           && cases.has(assignment.caseId) && <button type="button"
             onClick={() => openReferrals(assignment)}>查看此案待处理转介</button>}
+        {canReadSafetyHold && isCurrentSafetyHoldAssignment(assignment, assignments) && <button type="button"
+          onClick={() => openSafetyHold(assignment)}>查看此案安全暂停登记</button>}
         {professional.kind === 'ready' && professional.id === assignment.id && <button type="button"
           onClick={() => openProfessionalCandidates(professional.id)}>查看专业知识候选版本</button>}
         {professional.kind === 'error' && assignment.capability === 'PROFESSIONAL_REVIEW' && assignment.scope === 'GLOBAL'
@@ -643,6 +647,68 @@ function ProfessionalCandidatesView({ grantId, snapshot, source, returnToAssignm
   return <div ref={host} />;
 }
 
+function CaseCurrentSafetyHold({ assignment, snapshot, source, returnToAssignments, loseAccess }: {
+  assignment: StaffAssignment;
+  snapshot: SessionSnapshot;
+  source: StaffSessionStore;
+  returnToAssignments(): void;
+  loseAccess(kind: 'unauthenticated' | 'forbidden'): void;
+}) {
+  const [reading, setReading] = useState<SafetyHoldReading | null>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const actions = useRef({ returnToAssignments, loseAccess });
+  const reload = useRef<() => void>(() => {});
+  useLayoutEffect(() => { actions.current = { returnToAssignments, loseAccess }; }, [returnToAssignments, loseAccess]);
+  useLayoutEffect(() => {
+    let active = true, generation = 0;
+    let cancel: (() => void) | undefined;
+    const clear = () => { ++generation; cancel?.(); cancel = undefined; setReading(null); };
+    const start = () => {
+      clear();
+      if (!active || source.getSnapshot() !== snapshot || document.visibilityState === 'hidden') return;
+      const readGeneration = generation;
+      cancel = readCurrentSafetyHold(source, snapshot, assignment, value => {
+        if (!active || readGeneration !== generation || source.getSnapshot() !== snapshot
+          || document.visibilityState === 'hidden') return;
+        if (value.kind === 'unauthenticated' || value.kind === 'forbidden') {
+          setReading(null);
+          actions.current.loseAccess(value.kind);
+        } else setReading(value);
+      });
+      if (!cancel) setReading({ kind: 'error' });
+    };
+    const onVisibility = () => document.visibilityState === 'hidden' ? clear() : start();
+    reload.current = start;
+    window.addEventListener('focus', start);
+    document.addEventListener('visibilitychange', onVisibility);
+    heading.current?.focus();
+    start();
+    return () => {
+      active = false; ++generation; cancel?.();
+      reload.current = () => {};
+      window.removeEventListener('focus', start);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, [assignment, snapshot, source]);
+
+  const current = source.getSnapshot() === snapshot;
+  const entry = current && reading?.kind === 'ready' ? reading.entry : null;
+  return <section aria-labelledby="safety-hold-heading">
+    <h2 id="safety-hold-heading" tabIndex={-1} ref={heading}>安全暂停登记</h2>
+    {!current || reading === null ? <p role="status">正在核对当前分派与登记状态…</p>
+      : reading.kind !== 'ready' ? <p role="alert">暂时无法读取安全暂停登记，请重试。</p>
+      : entry?.state === 'REGISTERED' ? <>
+        <p role="status">当前已登记安全暂停。</p>
+        <p>登记时间（UTC）：<time dateTime={entry.recordedAt}>{entry.recordedAt}</time></p>
+      </> : entry?.state === 'NOT_REGISTERED'
+        ? <p role="status">当前未登记安全暂停。仅反映系统登记，不代表没有风险或安全处置已完成。</p>
+        : entry?.state === 'UNAVAILABLE' ? <p role="status">当前无法确认安全暂停登记状态。</p>
+          : <p role="alert">暂时无法读取安全暂停登记，请重试。</p>}
+    <button type="button" onClick={() => reload.current()}>重新读取登记状态</button>{' '}
+    <button type="button" onClick={returnToAssignments}>返回我的分派</button>
+  </section>;
+}
+
 function SessionAssignments({ snapshot, source }: {
   snapshot: SessionSnapshot;
   source: StaffSessionStore;
@@ -654,7 +720,8 @@ function SessionAssignments({ snapshot, source }: {
   const [dataRightsAssignment, setDataRightsAssignment] = useState<StaffAssignment | null>(null);
   const [professionalGrantId, setProfessionalGrantId] = useState<string | null>(null);
   const [serviceGrant, setServiceGrant] = useState<StaffAssignment | null>(null);
-  const [accessLost, setAccessLost] = useState<'referrals' | 'data-requests' | 'service-scope' | 'professional-candidates' | null>(null);
+  const [safetyHoldAssignment, setSafetyHoldAssignment] = useState<StaffAssignment | null>(null);
+  const [accessLost, setAccessLost] = useState<'referrals' | 'data-requests' | 'service-scope' | 'professional-candidates' | 'safety-hold' | null>(null);
 
   useEffect(() => readCurrentAssignments(source, snapshot, setResult), [attempt, snapshot, source]);
 
@@ -663,15 +730,17 @@ function SessionAssignments({ snapshot, source }: {
     setServiceGrant(null);
     setReferralAssignment(null);
     setDataRightsAssignment(null);
+    setSafetyHoldAssignment(null);
     setResult(null);
     setAttempt(current => current + 1);
   }
 
-  function loseAccess(kind: 'unauthenticated' | 'forbidden', view: 'referrals' | 'data-requests' | 'service-scope' | 'professional-candidates') {
+  function loseAccess(kind: 'unauthenticated' | 'forbidden', view: 'referrals' | 'data-requests' | 'service-scope' | 'professional-candidates' | 'safety-hold') {
     setProfessionalGrantId(null);
     setServiceGrant(null);
     setReferralAssignment(null);
     setDataRightsAssignment(null);
+    setSafetyHoldAssignment(null);
     if (kind === 'unauthenticated') setResult({ kind });
     else {
       setAccessLost(view);
@@ -683,8 +752,12 @@ function SessionAssignments({ snapshot, source }: {
   // Other case pages retain their existing refresh and cancellation behavior.
   const serviceEntryVisible = result?.kind === 'ready' && result.assignments.some(isServiceScopeGrant);
   const professionalEntryVisible = result?.kind === 'ready' && professionalGrant(result.assignments).kind !== 'forbidden';
+  const canReadSafetyHold = !!snapshot.session?.readSafetyHold;
+  const safetyHoldEntryVisible = canReadSafetyHold && result?.kind === 'ready'
+    && result.assignments.some(row => isCurrentSafetyHoldAssignment(row, result.assignments));
   useEffect(() => {
-    if (referralAssignment || dataRightsAssignment || serviceGrant || professionalGrantId || (!serviceEntryVisible && !professionalEntryVisible)) return;
+    if (referralAssignment || dataRightsAssignment || serviceGrant || professionalGrantId || safetyHoldAssignment
+      || (!serviceEntryVisible && !professionalEntryVisible && !safetyHoldEntryVisible)) return;
     const refreshList = () => { setResult(null); setAttempt(n => n + 1); };
     const onVisibility = () => { if (document.visibilityState !== 'hidden') refreshList(); };
     window.addEventListener('focus', refreshList);
@@ -693,12 +766,13 @@ function SessionAssignments({ snapshot, source }: {
       window.removeEventListener('focus', refreshList);
       document.removeEventListener('visibilitychange', onVisibility);
     };
-  }, [referralAssignment, dataRightsAssignment, serviceGrant, serviceEntryVisible, professionalGrantId, professionalEntryVisible]);
+  }, [referralAssignment, dataRightsAssignment, serviceGrant, serviceEntryVisible, professionalGrantId, professionalEntryVisible, safetyHoldAssignment, safetyHoldEntryVisible]);
 
   return <>
     {accessLost && <p role="alert">{accessLost === 'referrals' ? '此案的转介当前无法查看。'
       : accessLost === 'professional-candidates' ? '当前分派不能查看专业知识候选版本。'
-      : accessLost === 'service-scope' ? '当前分派不能查看家庭入口的开放说明。' : '此案的资料申请当前无法查看。'}正在更新你的分派。</p>}
+      : accessLost === 'service-scope' ? '当前分派不能查看家庭入口的开放说明。'
+      : accessLost === 'safety-hold' ? '此案的安全暂停登记当前无法查看。' : '此案的资料申请当前无法查看。'}正在更新你的分派。</p>}
     {professionalGrantId ? <ProfessionalCandidatesView grantId={professionalGrantId} snapshot={snapshot} source={source}
       returnToAssignments={refresh} loseAccess={kind => loseAccess(kind, 'professional-candidates')} />
       : serviceGrant ? <ServiceScope assignment={serviceGrant} source={source} snapshot={snapshot}
@@ -709,14 +783,24 @@ function SessionAssignments({ snapshot, source }: {
         document.getElementById('assignments-heading')?.focus();
       }}
       loseAccess={kind => loseAccess(kind, 'data-requests')} /> : referralAssignment ? <CaseReferrals key={referralAssignment.id} assignment={referralAssignment} snapshot={snapshot} source={source}
-      returnToAssignments={refresh} loseAccess={kind => loseAccess(kind, 'referrals')} /> : <>
+      returnToAssignments={refresh} loseAccess={kind => loseAccess(kind, 'referrals')} />
+      : safetyHoldAssignment ? <CaseCurrentSafetyHold key={safetyHoldAssignment.id} assignment={safetyHoldAssignment} snapshot={snapshot} source={source}
+        returnToAssignments={() => { refresh(); document.getElementById('assignments-heading')?.focus(); }}
+        loseAccess={kind => {
+          if (source.getSnapshot() !== snapshot) return;
+          if (kind === 'unauthenticated') source.replace(null);
+          else loseAccess(kind, 'safety-hold');
+        }} /> : <>
       {result === null && <p role="status">正在读取当前分派…</p>}
       {result?.kind === 'unauthenticated' && <p role="alert">当前会话已失效或未获认证。请从获准的入口重新进入。</p>}
       {result?.kind === 'forbidden' && <p role="alert">当前会话无权读取分派。请检查账户是否有权进入运营端。</p>}
       {result?.kind === 'error' && <p role="alert">暂时无法读取当前分派。请重试。</p>}
       {result?.kind === 'ready' && (result.assignments.length === 0
         ? <p role="status">你当前没有有效分派。</p>
-        : <AssignmentList assignments={result.assignments} openProfessionalCandidates={grantId => {
+        : <AssignmentList assignments={result.assignments} canReadSafetyHold={canReadSafetyHold} openSafetyHold={assignment => {
+          setAccessLost(null);
+          setSafetyHoldAssignment(assignment);
+        }} openProfessionalCandidates={grantId => {
           setAccessLost(null);
           setProfessionalGrantId(grantId);
         }} openServiceScope={assignment => {

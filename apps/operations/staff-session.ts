@@ -34,6 +34,36 @@ export type ServiceScopeResult =
   | { kind: 'ready'; entry: ServiceEntry }
   | { kind: 'unauthenticated' | 'forbidden' | 'error' };
 
+const safetyHoldPath = '/api/v1/staff/cases/{caseId}/safety/current-hold';
+type SafetyHoldEntry = Extract<TransportResult<typeof safetyHoldPath, 'get'>, { kind: 'data' }>['data'];
+export type SafetyHoldReading =
+  | { kind: 'ready'; entry: SafetyHoldEntry }
+  | { kind: 'unauthenticated' | 'forbidden' | 'error' };
+
+type SafetyHoldCaseAssignment = StaffAssignment & { caseId: string; familyId: string; parentGrantId: string };
+const safetyHoldUuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+function isSafetyHoldCase(row: StaffAssignment): row is SafetyHoldCaseAssignment {
+  return row.capability === 'SAFETY_RESOLVE' && row.scope === 'CASE'
+    && typeof row.caseId === 'string' && safetyHoldUuid.test(row.caseId)
+    && typeof row.familyId === 'string' && safetyHoldUuid.test(row.familyId)
+    && typeof row.parentGrantId === 'string' && safetyHoldUuid.test(row.parentGrantId)
+    && safetyHoldUuid.test(row.id) && row.id !== row.parentGrantId;
+}
+
+// A UI candidate is only the original exact, distinguishable current assignment and
+// its own current parent. The server remains the authorization and hold-status authority.
+export function isCurrentSafetyHoldAssignment(original: StaffAssignment, current: StaffAssignment[]): boolean {
+  if (!isSafetyHoldCase(original)) return false;
+  const cases = current.filter(row => row.scope === 'CASE' && row.capability === 'SAFETY_RESOLVE'
+    && row.caseId === original.caseId);
+  const parents = current.filter(row => row.id === original.parentGrantId);
+  const exact = cases[0], parent = parents[0];
+  return cases.length === 1 && !!exact && exact.id === original.id && exact.familyId === original.familyId
+    && exact.parentGrantId === original.parentGrantId
+    && parents.length === 1 && !!parent && parent.scope === 'GLOBAL' && parent.capability === 'SAFETY_RESOLVE'
+    && parent.caseId === null && parent.familyId === null && parent.parentGrantId === null;
+}
+
 export function isServiceScopeGrant(row: StaffAssignment): boolean {
   return row.scope === 'GLOBAL' && row.capability === 'SERVICE_CONTROL'
     && row.familyId === null && row.caseId === null && row.parentGrantId === null;
@@ -68,6 +98,7 @@ export interface StaffSession {
   readProfessionalReleasedVersionsPage: ReleasedVersionsPort['fetchPage'];
   readServiceScope(assignment: StaffAssignment, signal: TransportSignal): Promise<ServiceScopeResult>;
   readAssignments(signal: TransportSignal): Promise<StaffAssignmentsResult>;
+  readSafetyHold?(assignment: StaffAssignment, signal: TransportSignal): Promise<SafetyHoldReading>;
   readAssignedReferrals(caseId: string, signal: TransportSignal): Promise<AssignedReferralsResult>;
   readDataRequests(assignment: StaffAssignment, cursor: string | undefined, signal: TransportSignal, view?: typeof myPendingScope): Promise<PendingDataRequests>;
   readVerifiedProcessing(assignment: StaffAssignment, cursor: string | undefined, signal: TransportSignal): Promise<VerifiedProcessingResult>;
@@ -136,6 +167,24 @@ export function readCurrentReferrals(
   };
   void session.readAssignedReferrals(caseId, owner.signal).then(accept, () => accept({ kind: 'error' }));
   return owner.cancel;
+}
+
+export function readCurrentSafetyHold(
+  source: StaffSessionStore, snapshot: SessionSnapshot, assignment: StaffAssignment,
+  publish: (reading: SafetyHoldReading) => void,
+): (() => void) | undefined {
+  const session = snapshot.session;
+  if (!session?.readSafetyHold || source.getSnapshot() !== snapshot) return;
+  const owner = createRequestOwner();
+  const unsubscribe = source.subscribe(() => {
+    if (source.getSnapshot() !== snapshot) stop();
+  });
+  function stop() { owner.cancel(); unsubscribe(); }
+  const accept = (reading: SafetyHoldReading) => {
+    if (owner.active && source.getSnapshot() === snapshot) publish(reading);
+  };
+  void session.readSafetyHold(assignment, owner.signal).then(accept, () => accept({ kind: 'error' })).finally(unsubscribe);
+  return stop;
 }
 
 /** The approved account/session host supplies the credential and its subject in memory. */
@@ -390,6 +439,36 @@ export function createBrowserStaffSession({
       const after = await checkGrant();
       if (after !== 'ready') return { kind: after };
       return result.kind === 'data' ? { kind: 'ready', entry: result.data } : { kind: 'error' };
+    },
+
+    async readSafetyHold(assignment, signal) {
+      const original = Object.freeze({ ...assignment });
+      if (!isSafetyHoldCase(original)) return { kind: 'forbidden' };
+      const active = () => !retired && !signal.cancelled;
+      async function checkGrant(): Promise<'ready' | 'unauthenticated' | 'forbidden' | 'error'> {
+        if (!active()) return 'error';
+        const current = await session.readAssignments(signal);
+        if (!active()) return 'error';
+        if (current.kind !== 'ready') return current.kind;
+        return isCurrentSafetyHoldAssignment(original, current.assignments) ? 'ready' : 'forbidden';
+      }
+      const before = await checkGrant();
+      if (before !== 'ready') return { kind: before };
+      if (!active()) return { kind: 'error' };
+      let status: number | undefined;
+      // Only the typed, FE001-validated read is usable. Its independent strict
+      // private/no-store decoder rejects unknown fields, bad time and cache responses.
+      const result = await browserTransport(code => { status = code; }).request(safetyHoldPath, 'get', {
+        bearerToken, signal, pathParams: { caseId: original.caseId },
+      });
+      if (!active()) return { kind: 'error' };
+      // Explicit denial may immediately stop the current read; it releases no facts.
+      if (status === 401) return { kind: 'unauthenticated' };
+      if (status === 403) return { kind: 'forbidden' };
+      const after = await checkGrant();
+      if (!active()) return { kind: 'error' };
+      if (after !== 'ready') return { kind: after };
+      return status === 200 && result.kind === 'data' ? { kind: 'ready', entry: result.data } : { kind: 'error' };
     },
 
     async readDataRequests(assignment, cursor, signal, view) {
