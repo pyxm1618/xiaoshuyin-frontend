@@ -353,6 +353,36 @@ function exactPrivateNoStore(headers: Record<string,unknown> | undefined): boole
   return (a === 'private' && b === 'no-store') || (a === 'no-store' && b === 'private');
 }
 
+// Isolated read of release metadata. The generated schema is the authority for
+// the page and every declared status; this guard only binds the request and
+// required transport headers, leaving lifecycle/eligibility to the original UI.
+const staffReleasedVersionsPath = '/api/v1/staff/professional-knowledge/released-versions';
+const releasedVersionUuid = /^(?:[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)(?![\s\S])/;
+function releasedVersionsContext(url: string | undefined): {after?:string} | undefined {
+  if (typeof url !== 'string') return undefined;
+  const origin = /^https?:\/\/[^/?#\s]+/i.exec(url)?.[0];
+  const relative = origin ? url.slice(origin.length) : url;
+  if (relative === staffReleasedVersionsPath) return {};
+  const prefix = staffReleasedVersionsPath + '?after=';
+  if (!relative.startsWith(prefix)) return undefined;
+  const after = relative.slice(prefix.length);
+  return releasedVersionUuid.test(after) ? {after} : undefined;
+}
+export function validStaffReleasedVersionsRequest(path:string, query:unknown, params:unknown,
+  body:unknown, init:{url:string;header:Record<string,string>;data?:string}):boolean {
+  if (path !== staffReleasedVersionsPath) return true;
+  const context = releasedVersionsContext(init.url);
+  if (!context || params !== undefined || body !== undefined || init.data !== undefined) return false;
+  if (query !== undefined && (!isObject(query) || Reflect.ownKeys(query).some(key => key !== 'after'))) return false;
+  const after = isObject(query) ? Object.getOwnPropertyDescriptor(query,'after') : undefined;
+  if (after && (!hasOwn(after,'value') || (!after.enumerable && after.value !== undefined))) return false;
+  const cursor = after?.value;
+  if (cursor !== context.after || (cursor !== undefined && (typeof cursor !== 'string' || !releasedVersionUuid.test(cursor)))) return false;
+  const lengths = Object.entries(init.header).filter(([key]) => key.toLowerCase() === 'content-length');
+  return !Object.keys(init.header).some(key => key.toLowerCase() === 'transfer-encoding')
+    && (lengths.length === 0 || (lengths.length === 1 && lengths[0]?.[1] === '0'));
+}
+
 export const memberPatchPath = '/api/v1/families/{id}/members/{personId}';
 export const ownObservedMemberNamesPath = '/api/v1/families/{id}/own-observed-member-names';
 const strongProfileValueTag = /^"ppv-[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}"(?![\s\S])/;
@@ -1014,6 +1044,9 @@ export function decodeResponse(
     && (!staffCapabilityTargetsUrl(requestUrl) || requestBody !== undefined || !exactPrivateNoStore(headers))) {
     return {kind:'invalid'};
   }
+  if (path === staffReleasedVersionsPath && method === 'get'
+    && (!releasedVersionsContext(requestUrl) || requestBody !== undefined || !exactPrivateNoStore(headers)
+      || Object.keys(headers ?? {}).some(name => name.toLowerCase() === 'etag'))) return {kind:'invalid'};
   if (method === 'get') {
     const pending = currentPendingResource(path, requestUrl);
     if (pending === false || (pending && requestBody !== undefined)) return {kind:'invalid'};
