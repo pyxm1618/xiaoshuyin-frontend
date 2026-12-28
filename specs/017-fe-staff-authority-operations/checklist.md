@@ -71,3 +71,15 @@
 - [ ] 本人真实已核定仍待处理的五字段只读；当前同原 Staff Account/Person、原 CASE/Family/assignment/parent GLOBAL 及服务端实际核定。原状态三种、原精确 UTC 六位和实际待处理类别，且清楚区别核实与删除完成；禁止其他工作人员、换授权链、未核或完成条目、正文、臆造状态或新写入。
 - [ ] 当前已接受 BE/FE001 真实生成与本地 selector 逐项同源；两原 view 与原接手、核实确认、T012 真实原键 recovery 保留，原 pending/claims 和新视图隔离、无原键或新POST。实际当前父新 T015 宿主及原其它路径保持。
 - [ ] 当前身份/现时原分派前后复核，代次、换人、失权、返回、焦点、合法空/503/404/401/422/异常正确清理与区分。真实普通 PG/TCP 最新私有同源 Chrome 四场与原独立联合 A2 保全；根真实 [VERIFY] 和当前父双TS/运营构建/定向回归，正式独立 A1、正式 P own6、产品新父有限 A2、真实 CI 与合后 own6 分别证明；不提前勾任务、不假真实部署。
+
+## T017 · 正式待验项（私有技术证据已完成，未签）
+
+未签私有准备，只在实际独审 S 811e629a9afb5de173313ce9c2cc3ce840b5e3d6/tree e3e4dd5ccdbf5b6fdcf4c25f659461c27b067128 上作结构校验。真实正式 FE integration 仍 fc9209c36b9fd4950407587ce72d6d39c719e438，尚未正式接收新 GET。BE #518 真实已合 04b4af594ba0073754edb9f2f00291a0971ffc1a/tree d79a34fe742825b2980962c5dad9a10d6f78ad11，已核 Spec 52333389652 success，own 52333389741 仍 in_progress（双 G1 尚在运行）。正式后端及 FE001 S 受理的前置均未解除。本节 CONTRACT/ADMISSION 只是私有真实生成合同上的候审范围，绝非现正式父上准入。
+
+- [ ] 真实有权新登录→原候选默认且不读历史→主动打开历史并可返回（无业务写）；真实已发布来源用原 tests/professional-knowledge-consumption.integration.test.ts:300–378 的合法合成资格/approval/scene-binding与 releaseKnowledgeVersion；原 retire（services:1406–1444、repo:919–945）合法退役。真实 PUBLISHED、已发布后 RETIRED、真实 successor 的 SUPERSEDED；从未发布直接退役、候选及合法其它scope排除。EXPIRED 若没有真合法入口不写状态冒验，不新增expirer，仅已有持久状态/契约，明确该项端到端生成未证；过窗口但原PUBLISHED不可变EXPIRED。合成绝非真实批准。
+- [ ] 真行精确八字段、实际发布时间/更新时间区分；同号同秒完整versionId和精确UTC毫秒；三真实状态分别显示为“记录”，NOT_ASSESSED清楚、不推断资格/当前可消费/审核。无知识内容、家庭、源、人员、hash/批准/有效窗口等。未知 scope/time/status 故障不伪为空。
+- [ ] 固定真实20+1有下一页、末页/合法空，真实nextAfter页边界；无总数/手填参数或多余字段；错误游标可从首页，依赖/网络/异常不展示假0。成功/错误的private,no-store由真实共享/BE共同校验，不只浏览器cache选项。
+- [ ] 真实合法Staff无权/过期、撤权、换号、隐藏/视图离开和重新进入、晚到成功/失败；原grant前后复核、两视图独立状态游标、失权等不得保留旧内容。旧候选 T011/T014 同语义与旧权不动，有必要受影响的定向验证，其余旧证继承不重跑。
+- [ ] 实际PG前后 versions/items/sources/review/approval、权限、审计、幂等记录快照零业务变化；Chrome核心只GET。真实实际新验收及精确当前源码、真实普通角色、冻结环境；无真机/真实生产/实际批准宣称。
+
+上述原冻结所有正式验收清单不提前勾选；原真实私有 9814eb8 产品已 346/346、双TS0、Vite、真实PG/Chrome9/9；独立A2另跑185/185、真实三场。只补真实新差，不重复原证，同源正式签发及 CI 均待实际完成。
