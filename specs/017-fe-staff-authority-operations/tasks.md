@@ -31,4 +31,4 @@ T001/T002 按实际技术证据核验。T003 以有实际应用变更的同一�
 
 - [x] T016 工作人员从本人现势原 DATA_RIGHTS 个案分派主动读取已真实核实且仍待处理的本人原经办申请，显示真实状态、核实时间、期限和类别，重登恢复、原授权前后复核、旧两视图及 T012 独立意图不变、失权换人清理、真空故障区分、零业务写、不称删除完成。 [REQ:V1-C34] [VERIFY:test:tests/fe-017/assigned-data-requests.test.mjs]
 
-- [ ] T017 本人唯一现势 GLOBAL PROFESSIONAL_REVIEW 工作人员从原候选工作区主动查看真实曾发布 V1 DIGITAL_USE 版本行政元信息，独立三登记状态、完整版本标识/两实际精确时间、实际20+1分页、真空/故障及现权区分、换号/隐藏/失权清除；不推断资格或当前可用，无审批及业务写。正式接受及当前父独立规划签发/产品复审后才完成。 [REQ:V1-C34] [VERIFY:test:tests/fe-017/professional-candidates.test.mjs]
+- [x] T017 本人唯一现势 GLOBAL PROFESSIONAL_REVIEW 工作人员从原候选工作区主动查看真实曾发布 V1 DIGITAL_USE 版本行政元信息，独立三登记状态、完整版本标识/两实际精确时间、实际20+1分页、真空/故障及现权区分、换号/隐藏/失权清除；不推断资格或当前可用，无审批及业务写。正式接受及当前父独立规划签发/产品复审后才完成。 [REQ:V1-C34] [VERIFY:test:tests/fe-017/professional-candidates.test.mjs]

@@ -6,7 +6,7 @@ import { createRequestOwner } from '../miniprogram/transport/lifecycle';
 import { dataRightsAssignments, myPendingScope, processingStatusName, processingCategoryName, type VerifiedProcessingResult, type ScopeReceipt, type ScopeReceiptRecovery, type ClaimReceipt, type PendingDataRequests } from './assigned-data-requests';
 import { referralCaseIds, isOriginalReferralGrant, type ContactChoice, type ContactWork, type AssignedReferralsResult } from './assigned-referrals';
 import { ServiceScope } from './service-scope';
-import { mountProfessionalCandidates, professionalGrant } from './professional-candidates';
+import { mountProfessionalCandidates, mountProfessionalReleasedVersions, professionalGrant } from './professional-candidates';
 import { isServiceScopeGrant, readCurrentAssignments, readCurrentReferrals } from './staff-session';
 import { ReferralOutcomePanel } from './referral-outcome-panel';
 import type { ReferralOutcomeWork } from './referral-outcome';
@@ -600,19 +600,45 @@ function ProfessionalCandidatesView({ grantId, snapshot, source, returnToAssignm
   useLayoutEffect(() => {
     const session = snapshot.session;
     if (!host.current || !session || source.getSnapshot() !== snapshot) return;
-    return mountProfessionalCandidates(host.current, {
-      current: () => source.getSnapshot() === snapshot,
-      check: signal => session.readAssignments(signal),
-      fetchPage: (after, signal) => session.readProfessionalCandidatePage(after, signal),
-    }, grantId, {
-      subscribeSessionChange: listener => source.subscribe(listener),
-      leave: () => actions.current.returnToAssignments(),
-      lost: kind => {
-        if (source.getSnapshot() !== snapshot) return;
-        if (kind === 'unauthenticated') source.replace(null);
-        else actions.current.loseAccess(kind);
-      },
-    });
+    const region = host.current;
+    let generation = 0;
+    let cleanup: (() => void) | undefined;
+    const show = (view: 'candidates' | 'released') => {
+      const opened = ++generation;
+      cleanup?.();
+      cleanup = undefined;
+      if (source.getSnapshot() !== snapshot) return;
+      const current = () => generation === opened && source.getSnapshot() === snapshot;
+      const check = session.readAssignments.bind(session);
+      const sharedActions = {
+        subscribeSessionChange: (listener: () => void) => source.subscribe(listener),
+        leave: () => { if (current()) actions.current.returnToAssignments(); },
+        lost: (kind: 'unauthenticated' | 'forbidden') => {
+          if (!current()) return;
+          if (kind === 'unauthenticated') source.replace(null);
+          else actions.current.loseAccess(kind);
+        },
+      };
+      // Switching views disposes the old reader synchronously, including its
+      // accepted page, cursor and late errors. Each visit starts at its own first page.
+      cleanup = view === 'candidates'
+        ? mountProfessionalCandidates(region, {
+          current, check,
+          fetchPage: (after, signal) => session.readProfessionalCandidatePage(after, signal),
+        }, grantId, {
+          ...sharedActions,
+          openReleasedVersions: () => { if (current()) show('released'); },
+        })
+        : mountProfessionalReleasedVersions(region, {
+          current, check,
+          fetchPage: (after, signal) => session.readProfessionalReleasedVersionsPage(after, signal),
+        }, grantId, {
+          ...sharedActions,
+          openCandidates: () => { if (current()) show('candidates'); },
+        });
+    };
+    show('candidates');
+    return () => { ++generation; cleanup?.(); };
   }, [grantId, snapshot, source]);
   return <div ref={host} />;
 }
