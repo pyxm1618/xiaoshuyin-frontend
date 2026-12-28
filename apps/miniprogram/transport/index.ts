@@ -8,6 +8,7 @@ import {
   currentPendingLocatorPath, validCurrentPendingRequest,
   validStaffCapabilityTargetsRequest, validClosedExecutionReferenceRequest, validStaffOutcomeSelectionRequest,
   validStaffReleasedVersionsRequest,
+  validStaffCurrentHoldRequest,
   staffDataRequestListPath, validStaffVerifiedProcessingRequest,
   memberPatchPath, ownObservedMemberNamesPath, validOwnObservedMemberRequest,
   decodeOwnObservedMemberResponse, hasMemberIfMatch,
@@ -740,6 +741,8 @@ export function createTransport(config: TransportConfig): Transport {
       }
       if (method === 'get' && !validStaffReleasedVersionsRequest(path, runtime?.query,
         runtime?.pathParams, runtime?.body, init)) return {kind:'invalid'};
+      if (method === 'get' && !validStaffCurrentHoldRequest(path, runtime?.pathParams,
+        runtime?.query, runtime?.body, init)) return {kind:'invalid'};
       if (method === 'get') {
         const pending = validCurrentPendingRequest(path, runtime?.query, runtime?.pathParams, runtime?.body, init.header, init.url);
         if (pending === false || (pending === undefined && !validCurrentDraftRequest(path, runtime?.query, runtime?.body, init.header, init.url))

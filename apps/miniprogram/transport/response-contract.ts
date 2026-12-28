@@ -383,6 +383,30 @@ export function validStaffReleasedVersionsRequest(path:string, query:unknown, pa
     && (lengths.length === 0 || (lengths.length === 1 && lengths[0]?.[1] === '0'));
 }
 
+// Read only the currently registered hold receipt for the explicitly selected
+// Case. The generated oneOf preserves all three real states without inference.
+const staffCurrentHoldPath = '/api/v1/staff/cases/{caseId}/safety/current-hold';
+function staffCurrentHoldResource(url:string | undefined):string | undefined {
+  if (typeof url !== 'string') return undefined;
+  const origin = /^https?:\/\/[^/?#\s]+/i.exec(url)?.[0];
+  const relative = origin ? url.slice(origin.length) : url;
+  const id = /^\/api\/v1\/staff\/cases\/([^/?#]+)\/safety\/current-hold(?![\s\S])/.exec(relative)?.[1];
+  return id && staffListCaseId.test(id) ? id : undefined;
+}
+export function validStaffCurrentHoldRequest(path:string, params:unknown, query:unknown, body:unknown,
+  init:{url:string;header:Record<string,string>;data?:string}):boolean {
+  if (path !== staffCurrentHoldPath) return true;
+  const id = staffCurrentHoldResource(init.url);
+  if (!id || !isObject(params) || Reflect.ownKeys(params).length !== 1
+    || (query !== undefined && (!isObject(query) || Reflect.ownKeys(query).length !== 0))
+    || body !== undefined || init.data !== undefined) return false;
+  const caseId = Object.getOwnPropertyDescriptor(params,'caseId');
+  if (!caseId || !hasOwn(caseId,'value') || caseId.value !== id) return false;
+  const lengths = Object.entries(init.header).filter(([key]) => key.toLowerCase() === 'content-length');
+  return !Object.keys(init.header).some(key => key.toLowerCase() === 'transfer-encoding')
+    && (lengths.length === 0 || (lengths.length === 1 && lengths[0]?.[1] === '0'));
+}
+
 export const memberPatchPath = '/api/v1/families/{id}/members/{personId}';
 export const ownObservedMemberNamesPath = '/api/v1/families/{id}/own-observed-member-names';
 const strongProfileValueTag = /^"ppv-[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}"(?![\s\S])/;
@@ -1046,6 +1070,9 @@ export function decodeResponse(
   }
   if (path === staffReleasedVersionsPath && method === 'get'
     && (!releasedVersionsContext(requestUrl) || requestBody !== undefined || !exactPrivateNoStore(headers)
+      || Object.keys(headers ?? {}).some(name => name.toLowerCase() === 'etag'))) return {kind:'invalid'};
+  if (path === staffCurrentHoldPath && method === 'get'
+    && (!staffCurrentHoldResource(requestUrl) || requestBody !== undefined || !exactPrivateNoStore(headers)
       || Object.keys(headers ?? {}).some(name => name.toLowerCase() === 'etag'))) return {kind:'invalid'};
   if (method === 'get') {
     const pending = currentPendingResource(path, requestUrl);
