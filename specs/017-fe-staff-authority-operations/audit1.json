@@ -2,127 +2,159 @@
   "feature": "017-fe-staff-authority-operations",
   "role": "Plan AI 2",
   "decision": "PASS",
-  "reviewer": "ops_released_versions_private_plan_fresh_a1",
-  "checkedAt": "2026-12-28T17:05:08.703Z",
-  "frontendBase": "a0111473ad2871455de1029543f501775b83ff93",
-  "planningHead": "7edd92091f6d8bdbb38efdaa6d839c16fe155759",
-  "planningTree": "3bd1d06db8aaff151cf73161211bf943d6af37cb",
+  "reviewer": "ops_sh01_fe017_private_plan_fresh_independent_a1",
+  "checkedAt": "2026-12-28T19:16:34.031Z",
+  "frontendBase": "9fbf1a27f3e5d705218a761b4f43b29c84a956b4",
+  "planningHead": "1ace52813faa12a2b7f36b76ad00c74e656112b9",
+  "planningTree": "1c6846d117f996f35d9f39db8fc4487b7ff09e8d",
   "backendMain": "f3a01fd45771c0a72da63b43fdcf9cae303670be",
-  "reviewedBackend": "04b4af594ba0073754edb9f2f00291a0971ffc1a",
-  "contractSource": "04b4af594ba0073754edb9f2f00291a0971ffc1a",
+  "reviewedBackend": "fb6f8b08b6a924d1ee0dcb32dacca0d26676d9f5",
+  "contractSource": "fb6f8b08b6a924d1ee0dcb32dacca0d26676d9f5",
   "authoritySource": "d6081325376e1abfb9f5348ca63e5c30a58dbe21",
-  "evidence": "Limited independent current-parent A1 renewal for T017 only, original independent planning audit SHA256 1b47caeb55c6877054595293fc8ac014763245dec44838f9354f9a5929db83ed and plan package a778ecd006ec3b537e6386cb982d1685c7e7519b9070ab13ef1296c11487b595 retained. Actual #211 integration a0111473/tree e3e4dd5c own52341483245 attempt1 push six exact success App15368, #518 04b4af59/tree d79a34fe own52333389741 and Spec52333389652 success including both G1 and Full Integration, independently fetched GitHub actual current branch tips and both Main. Ten Authority blobs and two generated blobs across complete actual remote trees match (3f45e443b840d75b0b1a58fe49c3b2cd1e2f0cda/488fdf470688956675da0cc5f62c439ad09461d3), plan pin 04b4 and original frozen Authority. Official R2 independently read exact actual GET contract and service/persisted release proof scope, no authority expansion. Original unsigned package 0398aa48e9fae3c33ff73f0b1bbdb38de23ab915f3c9c3d7767b3116b1f039ae verified 19/19; restored exact P sole current a011 in separate repository, original four ac159 plan file bytes identical, analyze only append actual accepted refs, five canonical hashes recomputed with actual unmodified Node26.13.0 and TS5.9.3. Exact prior plan and product remain distinct: only four source paths in 7a0f4fb/tree31dffe72, originals independently rematerialized 9814eb8/treed7e84e49 via Library SHA210795d0bc292ef99596b4e86616709350565114446fb3f5deb7a37645fa5274, all fourteen archive members and actual four Git blob/SHA bytes verified; old four base bytes identical, 601fdaba→a011 only two metadata files. Inherit prior independent product A2 report SHA5db4293a314a62db65377ed200c2d8fdbe1e72c1c0caa0a02c324bff6b354774 and actual isolated 3/3, 185/185 (writer9/9 and 346/346 separately); no runtime re-test or production claim in this renewal. New P exactly five planning paths; T017 only unchecked new task with actual existing root VERIFY, existing ADMISSION gains only T017 and one released-versions GET, old 16 tasks, earlier audit, ownership and every existing path/operation unchanged. The old audit is actually rejected by the original validateAuditAdmission on changed unsigned artifacts; unmodified structural/remote governance on P is separately successful. This renewal only admission of the exact five planning artifacts and no product or task completion; next real plan acceptance and later independent limited product A2 before product PR. Original accepted history fully preserved below.",
+  "evidence": "Limited independent current-parent renewal for T018 only. Prior independent private A1 SHA256 7fd2d4fa3264528d192c48ee7092c9972dd1005eb693fa1ee125eb4e083ca08e and five-item digest 22f304e7ea13ec578be7074aa2cd7cfa967ff3ec08f1e2ea6ea4cb2f98cb3b8b. Independent fresh actual public Git shallow fetch of both integration tips; FE 9fbf1a27 tree 92cbd587 and official own push 52363342184 six success, BE fb6f8b08 own 52357357091 all applicable including both G1 and full integration and Spec 52357357181 success. Actual 10 Authority and 2 generated raw bytes and SHA256 all equal between official BE and FE. Actual generated operation unique GET, exact UUID path, seven declared statuses, all private,no-store, strict three response shapes and UTC6. Independently checked unsigned archive SHA256 7c81b5352fd1a48e523049faa484a804d9f1aed2b8ad63ba73babb7264568e06 18/18 manifest, restored exact P in new bare repo using official sole parent. Only five planning files; 17 historical checked tasks exact lines unchanged plus only T018 unchecked, existing ADMISSION adds one task and GET, no ownership, U05 T022 preserved. Exact source package SHA49184fb6a4494128327caa1bd9c9ec71050f7cac0b6d7191fe3a94dad2cb7f71 manifest verified and independent product A2 report archive SHA c3325dc901c78e93c39376bcec70f0d4b64ec1c2ed77683466ca79954dca7754 5/5. Six actual original 9814 source anchors compared exactly with official 9fbf, private whole-chain evidence inherited; no runtime rerun or product A2 in this renewal. Governance policy actual planDigest and validateAuditAdmission checks used on new five artifacts; old audit rejects edited files as intended. Existing actual accepted T017 audit is retained intact below and in original official commit. Next formal P acceptance and product independent limited A2 before product PR.",
   "artifacts": {
-    "spec.md": "0cc6b9b511aacc68b3baed9ba238f5ae8ea45a61cf04fdf02d8dd9a834ee819a",
-    "plan.md": "b9a7d1d249a235e5fd948cfc11f54316f8152ed14b9ba0e68f2b2ca21318ceff",
-    "checklist.md": "243dffa3d68b21a48048b0409050d52594265d8171f26c751d566d32b3896891",
-    "tasks.md": "b1349957379d558df86814f6d1f1a3b09ab37e06ff41635a280dc4ce64b1ce63",
-    "analyze.md": "0a46a1b059ab8c2351755a4eefc1a4d1c036d1c4b55a801b1d4bddae49cc3e98"
+    "spec.md": "7710b26b21068c73b9da93e64a0b8b529377891196268d422ec4c88340dd6209",
+    "plan.md": "d3b7d07bf8be79a8ba17ef2ff47c02a79306c2e71f49f89433bf0f93fe04f651",
+    "checklist.md": "835024d43f1901e2b951da15cfdf5e3b65d454d2fe80437e737b5d9fcbcae467",
+    "tasks.md": "08e9eb416cee2c3613da43e1e493844701158ccf408fabbb03ed3a05e133f43d",
+    "analyze.md": "6303aeaf0e69c32de77b5f6ad7ad4db94624cac89317b5de0afa3b7fcaba0dcb"
   },
   "semanticAssessment": {
     "businessSemantics": "CHANGED",
-    "rationale": "V1 product §22.2 and technical §28.10 plus existing 017 professional administration permit the originally approved, bounded administrative version-management read; original candidate list is a separate view. Add one opt-in previously released version listing, not qualification, approval, live consumption, role or source permission.",
-    "evidence": "Existing current unique exact GLOBAL PROFESSIONAL_REVIEW Staff actor Account/Person/grant, original administrative context and server session fence including before/after/final authorization, plus frontend session/generation and current grant recheck. Only actual V1 DIGITAL_USE persistent releasedAt and recorded PUBLISHED/SUPERSEDED/RETIRED/EXPIRED with R2 same-version actual consumed release evidence and matching formal RELEASED event, proven internally without leaking proof; unknown/wrong/contradictory row incl lookahead faults whole page, no false empty. Exact 8 metadata fields, independent three status axes and true UTC millisecond times, NOT_ASSESSED only, fixed 20+1 with valid UUID page-end cursor. No source/body/title/hash/approval identities/knowledgeId/family/effective window, no writing/approval/eligibility or guessed EXPIRED or current availability. Original candidate default and T011/T014 plus prior T001–016 unchanged. Explicitly distinguish historical prior planning paragraphs from current actual source/accepted upstream in latest analyze. Changes only private plan freeze and this actual independent A1 record; not product A2, real clinical source, actual approval or deployed feature."
+    "rationale": "Minimum original Staff Safety Hold administrative reading authorized by V1 product 22.2, C34/35 and technical 27.3, 28.10, 28A; exact existing assigned CASE and matching GLOBAL SAFETY_RESOLVE parent. No new role, clinical decisions, mutation, evidence disclosure or other Safety paths. No-Hold remains only no registration, not risk conclusion. Current accepted backend and FE typed contract support exact GET and three states; original guard adjudication and independent A1 remain binding.",
+    "evidence": "Current exact official source, frozen R1 and original private FE A1, current unique generated GET and prior independent combined A2. T018 sole new unchecked task, committed group paths unchanged, obsolete audit rejected; actual product lifecycle stays separate."
   },
   "inheritedAccepted017": {
-    "sourceCommit": "a0111473ad2871455de1029543f501775b83ff93",
+    "sourceCommit": "9fbf1a27f3e5d705218a761b4f43b29c84a956b4",
     "path": "specs/017-fe-staff-authority-operations/audit1.json",
-    "blob": "569ebbeea3c0d0736ef8c78198be336c5033bff3",
-    "sha256": "343f840d7ae4cec49b36671520472f8d3d105571465e9d98ec103838b8edc8c6",
-    "scope": "Original accepted Audit 1 retained completely; nested prior reviews remain unchanged, no renewal for other tasks.",
+    "blob": "a5b6947b9d9d9337eb5858d91007a6b05725538a",
     "record": {
       "feature": "017-fe-staff-authority-operations",
       "role": "Plan AI 2",
       "decision": "PASS",
-      "reviewer": "ops_verified_pending_processing_private_thin_a1",
-      "checkedAt": "2026-12-27T18:47:35.889Z",
-      "frontendBase": "e051a1d060a97b8298b8fd4f7428334405bf33cd",
-      "planningHead": "d565e80aa0c3018d11166d1166bd5244330e67ef",
-      "planningTree": "23a4f0e5e3409546eadd3953546cf61d9fc3dc27",
+      "reviewer": "ops_released_versions_private_plan_fresh_a1",
+      "checkedAt": "2026-12-28T17:05:08.703Z",
+      "frontendBase": "a0111473ad2871455de1029543f501775b83ff93",
+      "planningHead": "7edd92091f6d8bdbb38efdaa6d839c16fe155759",
+      "planningTree": "3bd1d06db8aaff151cf73161211bf943d6af37cb",
       "backendMain": "f3a01fd45771c0a72da63b43fdcf9cae303670be",
-      "reviewedBackend": "f8e830b0a089cede767b232676ff7243ba67948f",
-      "contractSource": "f8e830b0a089cede767b232676ff7243ba67948f",
+      "reviewedBackend": "04b4af594ba0073754edb9f2f00291a0971ffc1a",
+      "contractSource": "04b4af594ba0073754edb9f2f00291a0971ffc1a",
       "authoritySource": "d6081325376e1abfb9f5348ca63e5c30a58dbe21",
-      "evidence": "Limited independent current-parent A1 for FE017 T016 only. Exact official #201 e051a1d0/tree014312e4 and #513 f8e830b0/tree712be902, actual push 52153648954 all six SUCCESS, BE 52147928874/52147928807 both successful (including two G1 and Full Integration). Official refs read directly including both Main, unchanged; raw backend and frontend generated Git blobs d27736e818c9f3f5f8c1b5b569cc39641b67cf45/f13e42d362b81b3c5acce284290aadc7402244ba with source SHA256 verified. Five pure planning paths exactly d565/tree23a4 sole e051; all earlier task lines byte-preserved including T012–T015; T016 only new unchecked task and only admission task-list addition; no path, operation, owner, gap, binding, shared file or implementation changed. Existing five FE017 ownership entries independently read including joint 017/018 operations.tsx unchanged; root assigned-data-requests verification existing and must be implemented with real checks, not a marker. Library private A1 libfile_b0c9df3c67f08191adbe0e5646bc379a SHA51101daa3f616764f8e07c892cac2c85bb6a7611e93d62bbbf32debc0d82dfe5 re-read; implementation source libfile_753f8caf9be48191b8710cf2a8a91e89 SHA819607b1416c1a33c7c4852dec76586922797d7af4733ec20fdaf928d8193f07 and independent joint A2 libfile_6c433d2726cc81919948266c1b66b47a SHA966c8a5da1246e58b13c2fd0d42457d7df834dbb037365d1669445a889d90717 restored, 13 and 16 manifest entries all verified. Original seven FE001 source/test blobs from private 0caf11cf/tree3fe7fc83 and official #201 exactly equal; actual generated explicit selector MY_VERIFIED_PENDING_PROCESSING anyOf preserves old row contract, typed local explicit verifiedPendingProcessing mode; no raw fetch. Original combined 6f20d25c/tree068e5776 and mechanical 1ac0c37b/tree966bc9ca actual five source changes have identical insert/delete sequences (31/82/29/113/27); only contextual inspection, not A2 of final product. Inherited independently run real isolated Chrome/ordinary-PG four scenes, zero read business writes; no repeat of earlier tests and no invented PARTIAL or FAILED physical truth. Exact source, actual old official parent, physical submitted BE R2, existing T012 independent intent and T015 host remain. Actual unmodified local remote=true governance returned 18 against integration/dot-v1; old audit correctly failed explicit new admission until this real signature. All canonical five planDigests via repo code, Node26.13.0 and TS5.9.3. Prior full accepted audit record preserved below in entirety linked to original blob; no future father, product, production activation, other feature or request history is admitted.",
+      "evidence": "Limited independent current-parent A1 renewal for T017 only, original independent planning audit SHA256 1b47caeb55c6877054595293fc8ac014763245dec44838f9354f9a5929db83ed and plan package a778ecd006ec3b537e6386cb982d1685c7e7519b9070ab13ef1296c11487b595 retained. Actual #211 integration a0111473/tree e3e4dd5c own52341483245 attempt1 push six exact success App15368, #518 04b4af59/tree d79a34fe own52333389741 and Spec52333389652 success including both G1 and Full Integration, independently fetched GitHub actual current branch tips and both Main. Ten Authority blobs and two generated blobs across complete actual remote trees match (3f45e443b840d75b0b1a58fe49c3b2cd1e2f0cda/488fdf470688956675da0cc5f62c439ad09461d3), plan pin 04b4 and original frozen Authority. Official R2 independently read exact actual GET contract and service/persisted release proof scope, no authority expansion. Original unsigned package 0398aa48e9fae3c33ff73f0b1bbdb38de23ab915f3c9c3d7767b3116b1f039ae verified 19/19; restored exact P sole current a011 in separate repository, original four ac159 plan file bytes identical, analyze only append actual accepted refs, five canonical hashes recomputed with actual unmodified Node26.13.0 and TS5.9.3. Exact prior plan and product remain distinct: only four source paths in 7a0f4fb/tree31dffe72, originals independently rematerialized 9814eb8/treed7e84e49 via Library SHA210795d0bc292ef99596b4e86616709350565114446fb3f5deb7a37645fa5274, all fourteen archive members and actual four Git blob/SHA bytes verified; old four base bytes identical, 601fdaba→a011 only two metadata files. Inherit prior independent product A2 report SHA5db4293a314a62db65377ed200c2d8fdbe1e72c1c0caa0a02c324bff6b354774 and actual isolated 3/3, 185/185 (writer9/9 and 346/346 separately); no runtime re-test or production claim in this renewal. New P exactly five planning paths; T017 only unchecked new task with actual existing root VERIFY, existing ADMISSION gains only T017 and one released-versions GET, old 16 tasks, earlier audit, ownership and every existing path/operation unchanged. The old audit is actually rejected by the original validateAuditAdmission on changed unsigned artifacts; unmodified structural/remote governance on P is separately successful. This renewal only admission of the exact five planning artifacts and no product or task completion; next real plan acceptance and later independent limited product A2 before product PR. Original accepted history fully preserved below.",
       "artifacts": {
-        "spec.md": "d6adfff669bd9bcd5d1f5bfa61733c57e742d73c9ed94e8a59427b60c2342256",
-        "plan.md": "ed0fdacf8d9acfccc1dae8f2bbb71ac5b407c1a04410f73594204ff79ba636c9",
-        "checklist.md": "ad264b665e8b4eb794049bb34dd7016ef31aa2406e21a4df5cfecc1c2a58d170",
-        "tasks.md": "f4649d339bd83abbbae32fef97cdbeede649746e881ec9542ee7eadb814e72c9",
-        "analyze.md": "2c82179fa2a88db33537d0c999bb49ce60f238f2730f8c1a5d96a6da56a946af"
+        "spec.md": "0cc6b9b511aacc68b3baed9ba238f5ae8ea45a61cf04fdf02d8dd9a834ee819a",
+        "plan.md": "b9a7d1d249a235e5fd948cfc11f54316f8152ed14b9ba0e68f2b2ca21318ceff",
+        "checklist.md": "243dffa3d68b21a48048b0409050d52594265d8171f26c751d566d32b3896891",
+        "tasks.md": "b1349957379d558df86814f6d1f1a3b09ab37e06ff41635a280dc4ce64b1ce63",
+        "analyze.md": "0a46a1b059ab8c2351755a4eefc1a4d1c036d1c4b55a801b1d4bddae49cc3e98"
       },
       "semanticAssessment": {
         "businessSemantics": "CHANGED",
-        "rationale": "V1 product §22.2/V1-C34 and V1 technical §34.2 require truthful actual currently pending processing for operators; original 038 completed verification excludes the current two worklists and original T012 is single same-session original-key receipt only. Restore this one user journey with its original authorized current staff chain, not a new right or deletion command.",
-        "evidence": "GET existing list with explicit MY_VERIFIED_PENDING_PROCESSING; current Staff Account/Person, same Family/Case, exact original claim/assignment/GLOBAL parent chain and current activation and authority before and after reading. Only actual previously physically committed scope verification and true IN_PROGRESS/PARTIAL/FAILED still needing processing, strict requestId/status/original verifiedAt/onlineDueAt UTC six digits and actual nonempty pendingCategories; opaque vp1 cursor from server; no applicant identity/body/others/all history, no unverified PENDING or COMPLETE. Reject stale/mixed/unknown projection, authorization loss and late returns; genuine empty distinct from uncertainty or failure. Isolated readonly three views, no old claims/keys or business POST, keep T012 same-session original receipt and T015 accepted code. Never equate scope verification, deadline or disappearance with deletion completed. Formal product exact-parent binding and independent A2 + required CI/postgate separate. No real user data, production or actual deletion."
+        "rationale": "V1 product §22.2 and technical §28.10 plus existing 017 professional administration permit the originally approved, bounded administrative version-management read; original candidate list is a separate view. Add one opt-in previously released version listing, not qualification, approval, live consumption, role or source permission.",
+        "evidence": "Existing current unique exact GLOBAL PROFESSIONAL_REVIEW Staff actor Account/Person/grant, original administrative context and server session fence including before/after/final authorization, plus frontend session/generation and current grant recheck. Only actual V1 DIGITAL_USE persistent releasedAt and recorded PUBLISHED/SUPERSEDED/RETIRED/EXPIRED with R2 same-version actual consumed release evidence and matching formal RELEASED event, proven internally without leaking proof; unknown/wrong/contradictory row incl lookahead faults whole page, no false empty. Exact 8 metadata fields, independent three status axes and true UTC millisecond times, NOT_ASSESSED only, fixed 20+1 with valid UUID page-end cursor. No source/body/title/hash/approval identities/knowledgeId/family/effective window, no writing/approval/eligibility or guessed EXPIRED or current availability. Original candidate default and T011/T014 plus prior T001–016 unchanged. Explicitly distinguish historical prior planning paragraphs from current actual source/accepted upstream in latest analyze. Changes only private plan freeze and this actual independent A1 record; not product A2, real clinical source, actual approval or deployed feature."
       },
       "inheritedAccepted017": {
-        "sourceCommit": "e051a1d060a97b8298b8fd4f7428334405bf33cd",
+        "sourceCommit": "a0111473ad2871455de1029543f501775b83ff93",
         "path": "specs/017-fe-staff-authority-operations/audit1.json",
-        "blob": "2a7f966f4f7d25591c23821f7fd28b6959e06142",
-        "sha256": "dffd5437e85ebaf7443b21ad0622fb3d8d5749c5f30f70ffbb353c06a811e0d6",
-        "scope": "Original accepted audit preserved completely, including nested earlier review history; no new signature for its other tasks.",
+        "blob": "569ebbeea3c0d0736ef8c78198be336c5033bff3",
+        "sha256": "343f840d7ae4cec49b36671520472f8d3d105571465e9d98ec103838b8edc8c6",
+        "scope": "Original accepted Audit 1 retained completely; nested prior reviews remain unchanged, no renewal for other tasks.",
         "record": {
           "feature": "017-fe-staff-authority-operations",
           "role": "Plan AI 2",
           "decision": "PASS",
-          "reviewer": "ops_referral_outcome_selector_private_thin_a1",
-          "checkedAt": "2026-12-27T14:47:56.817Z",
-          "frontendBase": "569f106cad942dff56df1bfc3092f86af42579dc",
-          "planningHead": "5eaa0a72be51bfc31cf8b71790ad23184eb754bc",
-          "planningTree": "bde3fce998e589cc798cbf26e0ef5d12f7cd7a9d",
+          "reviewer": "ops_verified_pending_processing_private_thin_a1",
+          "checkedAt": "2026-12-27T18:47:35.889Z",
+          "frontendBase": "e051a1d060a97b8298b8fd4f7428334405bf33cd",
+          "planningHead": "d565e80aa0c3018d11166d1166bd5244330e67ef",
+          "planningTree": "23a4f0e5e3409546eadd3953546cf61d9fc3dc27",
           "backendMain": "f3a01fd45771c0a72da63b43fdcf9cae303670be",
-          "reviewedBackend": "b5a21d669208e7367303701595fbdfc0ad91a6cd",
-          "contractSource": "b5a21d669208e7367303701595fbdfc0ad91a6cd",
+          "reviewedBackend": "f8e830b0a089cede767b232676ff7243ba67948f",
+          "contractSource": "f8e830b0a089cede767b232676ff7243ba67948f",
           "authoritySource": "d6081325376e1abfb9f5348ca63e5c30a58dbe21",
-          "evidence": "Independent actual-parent renewal strictly for FE017 T015. Official FE #196 merge 569f106c/tree ff78862976012678ae8cdc5a4806ab01ea631024, exact own push 52122928056 six SUCCESS individually; BE #510 accepted b5a21d66, own runs 52117122292 and 52117122318 individually checked including both G1 shards and Full Integration. Current official FE and BE refs exactly match and both Main refs unchanged. Official BE generated JSON 9d7b7252e87989b034d2935d8d091021babde36c and d.ts 18e8d8f9c64c630397cca37b49874576bd34f1ff exactly match local FE pin and actual three-mode decoder. Independent restore from GitHub accepted 569f and actual common unsigned P libfile_7b6a0077164081919fdbb19338ef1633 SHA256 6fd31bbb9dfe94927a6288248978c21bef259fe625aad922e0a8b4ea05e77a0f; 40 manifest entries verified and exact 5eaa/tree bde3 sole 569f. All prior task lines unchanged including T012/T013/T014 completed; only T015 unchecked added, four precisely named new singleton017 ownership paths, old staff-session sole017 and operations.tsx joint017/018 unchanged. Original admission group only extends by T015, four paths and original connected/unreachable POSTs; old GET has actual new selector. Root VERIFY existing new true source imports real test. All six source-only blobs compared byte-for-byte with independently restored d867e6f/tree8546599 and actual ownership; prior product edbaf909/039134a independently passed 3 isolated browser/ordinary-PG journeys and 99/99, not rerun. d867 exact shared combination report 9+4 new focused cases with two filtered, not a fresh live full-journey result. Prior private independent A1 libfile_caddc98660848191986d8450dfee4ade SHA357b9a22ca7722826a0f397311d008475eaa411006ef03b793dbc4c9e3fde5fd re-read and all 3 checks; private A2 libfile_77c79f5aa6548191bc40c59acf74a290 SHA850e709169e4c267b3a4364f8300f52a64ddbf456b141f05e31574c450df092d 13 entries. All five canonical planDigests computed by unchanged repository code with Node26.13.0/TS5.9.3; current unsigned structural governance18, Authority10/contract2 and prior signature correctly rejects edited five artifacts. Historical private labels superseded only by analyze actual #196; no product, task completion, new permission, other feature signature or 038 processing scope admitted. Prior accepted 017 signature (T013/T014 and earlier nested records) retained verbatim in prior parent and in this evidence package.",
+          "evidence": "Limited independent current-parent A1 for FE017 T016 only. Exact official #201 e051a1d0/tree014312e4 and #513 f8e830b0/tree712be902, actual push 52153648954 all six SUCCESS, BE 52147928874/52147928807 both successful (including two G1 and Full Integration). Official refs read directly including both Main, unchanged; raw backend and frontend generated Git blobs d27736e818c9f3f5f8c1b5b569cc39641b67cf45/f13e42d362b81b3c5acce284290aadc7402244ba with source SHA256 verified. Five pure planning paths exactly d565/tree23a4 sole e051; all earlier task lines byte-preserved including T012–T015; T016 only new unchecked task and only admission task-list addition; no path, operation, owner, gap, binding, shared file or implementation changed. Existing five FE017 ownership entries independently read including joint 017/018 operations.tsx unchanged; root assigned-data-requests verification existing and must be implemented with real checks, not a marker. Library private A1 libfile_b0c9df3c67f08191adbe0e5646bc379a SHA51101daa3f616764f8e07c892cac2c85bb6a7611e93d62bbbf32debc0d82dfe5 re-read; implementation source libfile_753f8caf9be48191b8710cf2a8a91e89 SHA819607b1416c1a33c7c4852dec76586922797d7af4733ec20fdaf928d8193f07 and independent joint A2 libfile_6c433d2726cc81919948266c1b66b47a SHA966c8a5da1246e58b13c2fd0d42457d7df834dbb037365d1669445a889d90717 restored, 13 and 16 manifest entries all verified. Original seven FE001 source/test blobs from private 0caf11cf/tree3fe7fc83 and official #201 exactly equal; actual generated explicit selector MY_VERIFIED_PENDING_PROCESSING anyOf preserves old row contract, typed local explicit verifiedPendingProcessing mode; no raw fetch. Original combined 6f20d25c/tree068e5776 and mechanical 1ac0c37b/tree966bc9ca actual five source changes have identical insert/delete sequences (31/82/29/113/27); only contextual inspection, not A2 of final product. Inherited independently run real isolated Chrome/ordinary-PG four scenes, zero read business writes; no repeat of earlier tests and no invented PARTIAL or FAILED physical truth. Exact source, actual old official parent, physical submitted BE R2, existing T012 independent intent and T015 host remain. Actual unmodified local remote=true governance returned 18 against integration/dot-v1; old audit correctly failed explicit new admission until this real signature. All canonical five planDigests via repo code, Node26.13.0 and TS5.9.3. Prior full accepted audit record preserved below in entirety linked to original blob; no future father, product, production activation, other feature or request history is admitted.",
           "artifacts": {
-            "spec.md": "bec60a19484c951f815c10d674bdfcc83853b1ed2ad9aaf9c486f66657ca86e4",
-            "plan.md": "b6e77a8279081bef3a193393cde6aaa00dd3cabca7951c70364d449f535f0b8e",
-            "checklist.md": "c1c9ae5c2583104726ec61b9e58abae6661350cc26dc8ef390b4d9fac7833273",
-            "tasks.md": "e1c9f470d9f133383da056520ad965a0ca2a81525b30b546a170b1888ead3182",
-            "analyze.md": "d5fd714a49d24d8d439c3da903813075b70998ce24c49399f41063663ab3a952"
+            "spec.md": "d6adfff669bd9bcd5d1f5bfa61733c57e742d73c9ed94e8a59427b60c2342256",
+            "plan.md": "ed0fdacf8d9acfccc1dae8f2bbb71ac5b407c1a04410f73594204ff79ba636c9",
+            "checklist.md": "ad264b665e8b4eb794049bb34dd7016ef31aa2406e21a4df5cfecc1c2a58d170",
+            "tasks.md": "f4649d339bd83abbbae32fef97cdbeede649746e881ec9542ee7eadb814e72c9",
+            "analyze.md": "2c82179fa2a88db33537d0c999bb49ce60f238f2730f8c1a5d96a6da56a946af"
           },
           "semanticAssessment": {
             "businessSemantics": "CHANGED",
-            "rationale": "V1 product section22.2 and V1-C26/V1-C34; V1 technical 28.10; FR-OS-01–04. Current authorized Staff can explicitly choose an already occurred evidenced service handoff or a full ordered failure group for a CONTACTED referral and submit the existing exact two commands. Does not equate phone answer to handoff or silence to failure, enlarge staff scope, add outbound contact, alter clinical decisions, or change the original contact-attempt flow.",
-            "evidence": "Same account/person, existing current CASE EXCEPTION_SUPPORT and same current GLOBAL parent; actual selected OUTCOME_SELECTION and local marker, strictly typed three-projection transport, exact no-store and matching case/current CONTACTED version/independent current processing and display authority, real complete ordered failed group and all its original displayed occurrence times. No synthetic resource version or visible opaque IDs, no hand-entered or partial/reordered group; indistinguishable choices not actionable. Actual source coverage failure503 differs from authoritative complete empty200. Explicit confirmation only, exact original body/version and original key; true matching N+1 receipt and case/id/status/time required. If response unknown, current source and raw case must still offer precise valid choice for explicit same-key retry, which may first commit; termination removes candidate and leaves unknown with zero extra POST, never infer success. Actual authority revocation/session replacement/focus/late return refuse old choices. Preserve existing T012–14. Real new formal implementation A2, PR and CI separate; no real contact or production source from isolated testing."
+            "rationale": "V1 product §22.2/V1-C34 and V1 technical §34.2 require truthful actual currently pending processing for operators; original 038 completed verification excludes the current two worklists and original T012 is single same-session original-key receipt only. Restore this one user journey with its original authorized current staff chain, not a new right or deletion command.",
+            "evidence": "GET existing list with explicit MY_VERIFIED_PENDING_PROCESSING; current Staff Account/Person, same Family/Case, exact original claim/assignment/GLOBAL parent chain and current activation and authority before and after reading. Only actual previously physically committed scope verification and true IN_PROGRESS/PARTIAL/FAILED still needing processing, strict requestId/status/original verifiedAt/onlineDueAt UTC six digits and actual nonempty pendingCategories; opaque vp1 cursor from server; no applicant identity/body/others/all history, no unverified PENDING or COMPLETE. Reject stale/mixed/unknown projection, authorization loss and late returns; genuine empty distinct from uncertainty or failure. Isolated readonly three views, no old claims/keys or business POST, keep T012 same-session original receipt and T015 accepted code. Never equate scope verification, deadline or disappearance with deletion completed. Formal product exact-parent binding and independent A2 + required CI/postgate separate. No real user data, production or actual deletion."
           },
           "inheritedAccepted017": {
-            "sourceCommit": "569f106cad942dff56df1bfc3092f86af42579dc",
+            "sourceCommit": "e051a1d060a97b8298b8fd4f7428334405bf33cd",
             "path": "specs/017-fe-staff-authority-operations/audit1.json",
-            "blob": "aa00a7960bf0b31873ecbb39c6df494f41ee5fd4",
-            "sha256": "45b4277713f6f873c93ce407053da27cddaf8c98e6bbd51f703f142821fb4a93",
-            "reviewer": "ops_t013_ship_private_thin_a1",
-            "checkedAt": "2026-12-27T10:36:43.619375+00:00",
-            "priorPlanningHead": "707b2a36f676233d8569f0445b0780a1fcca4b81",
-            "artifacts": {
-              "spec.md": "03e720882b6340b346e37a4f13cfe2727afc561650d91dec576957a1c49c041a",
-              "plan.md": "cc8edb11059ebb7132c7a61d6450cf10a71199d778b1bba8a117296a494eb6bf",
-              "checklist.md": "1e8379028470df153e734e906a088f659ede7e8f4d57fe86cc2370f08615dd2a",
-              "tasks.md": "8939e672d98eb9afbcdf69856af108ee5640fd7ec1b20c490906dd18380154c1",
-              "analyze.md": "af7f8daabd2d47eeb668f00db3dc4e934052aa362750cbbd91e56479b13ed1e7"
-            },
-            "preservedCompletedTasks": [
-              "T001–T014 as their actual unchanged checkboxes"
-            ],
-            "scope": "Previously accepted tasks and the original audit only; not a new signature for other features or for future T016/038."
+            "blob": "2a7f966f4f7d25591c23821f7fd28b6959e06142",
+            "sha256": "dffd5437e85ebaf7443b21ad0622fb3d8d5749c5f30f70ffbb353c06a811e0d6",
+            "scope": "Original accepted audit preserved completely, including nested earlier review history; no new signature for its other tasks.",
+            "record": {
+              "feature": "017-fe-staff-authority-operations",
+              "role": "Plan AI 2",
+              "decision": "PASS",
+              "reviewer": "ops_referral_outcome_selector_private_thin_a1",
+              "checkedAt": "2026-12-27T14:47:56.817Z",
+              "frontendBase": "569f106cad942dff56df1bfc3092f86af42579dc",
+              "planningHead": "5eaa0a72be51bfc31cf8b71790ad23184eb754bc",
+              "planningTree": "bde3fce998e589cc798cbf26e0ef5d12f7cd7a9d",
+              "backendMain": "f3a01fd45771c0a72da63b43fdcf9cae303670be",
+              "reviewedBackend": "b5a21d669208e7367303701595fbdfc0ad91a6cd",
+              "contractSource": "b5a21d669208e7367303701595fbdfc0ad91a6cd",
+              "authoritySource": "d6081325376e1abfb9f5348ca63e5c30a58dbe21",
+              "evidence": "Independent actual-parent renewal strictly for FE017 T015. Official FE #196 merge 569f106c/tree ff78862976012678ae8cdc5a4806ab01ea631024, exact own push 52122928056 six SUCCESS individually; BE #510 accepted b5a21d66, own runs 52117122292 and 52117122318 individually checked including both G1 shards and Full Integration. Current official FE and BE refs exactly match and both Main refs unchanged. Official BE generated JSON 9d7b7252e87989b034d2935d8d091021babde36c and d.ts 18e8d8f9c64c630397cca37b49874576bd34f1ff exactly match local FE pin and actual three-mode decoder. Independent restore from GitHub accepted 569f and actual common unsigned P libfile_7b6a0077164081919fdbb19338ef1633 SHA256 6fd31bbb9dfe94927a6288248978c21bef259fe625aad922e0a8b4ea05e77a0f; 40 manifest entries verified and exact 5eaa/tree bde3 sole 569f. All prior task lines unchanged including T012/T013/T014 completed; only T015 unchecked added, four precisely named new singleton017 ownership paths, old staff-session sole017 and operations.tsx joint017/018 unchanged. Original admission group only extends by T015, four paths and original connected/unreachable POSTs; old GET has actual new selector. Root VERIFY existing new true source imports real test. All six source-only blobs compared byte-for-byte with independently restored d867e6f/tree8546599 and actual ownership; prior product edbaf909/039134a independently passed 3 isolated browser/ordinary-PG journeys and 99/99, not rerun. d867 exact shared combination report 9+4 new focused cases with two filtered, not a fresh live full-journey result. Prior private independent A1 libfile_caddc98660848191986d8450dfee4ade SHA357b9a22ca7722826a0f397311d008475eaa411006ef03b793dbc4c9e3fde5fd re-read and all 3 checks; private A2 libfile_77c79f5aa6548191bc40c59acf74a290 SHA850e709169e4c267b3a4364f8300f52a64ddbf456b141f05e31574c450df092d 13 entries. All five canonical planDigests computed by unchanged repository code with Node26.13.0/TS5.9.3; current unsigned structural governance18, Authority10/contract2 and prior signature correctly rejects edited five artifacts. Historical private labels superseded only by analyze actual #196; no product, task completion, new permission, other feature signature or 038 processing scope admitted. Prior accepted 017 signature (T013/T014 and earlier nested records) retained verbatim in prior parent and in this evidence package.",
+              "artifacts": {
+                "spec.md": "bec60a19484c951f815c10d674bdfcc83853b1ed2ad9aaf9c486f66657ca86e4",
+                "plan.md": "b6e77a8279081bef3a193393cde6aaa00dd3cabca7951c70364d449f535f0b8e",
+                "checklist.md": "c1c9ae5c2583104726ec61b9e58abae6661350cc26dc8ef390b4d9fac7833273",
+                "tasks.md": "e1c9f470d9f133383da056520ad965a0ca2a81525b30b546a170b1888ead3182",
+                "analyze.md": "d5fd714a49d24d8d439c3da903813075b70998ce24c49399f41063663ab3a952"
+              },
+              "semanticAssessment": {
+                "businessSemantics": "CHANGED",
+                "rationale": "V1 product section22.2 and V1-C26/V1-C34; V1 technical 28.10; FR-OS-01–04. Current authorized Staff can explicitly choose an already occurred evidenced service handoff or a full ordered failure group for a CONTACTED referral and submit the existing exact two commands. Does not equate phone answer to handoff or silence to failure, enlarge staff scope, add outbound contact, alter clinical decisions, or change the original contact-attempt flow.",
+                "evidence": "Same account/person, existing current CASE EXCEPTION_SUPPORT and same current GLOBAL parent; actual selected OUTCOME_SELECTION and local marker, strictly typed three-projection transport, exact no-store and matching case/current CONTACTED version/independent current processing and display authority, real complete ordered failed group and all its original displayed occurrence times. No synthetic resource version or visible opaque IDs, no hand-entered or partial/reordered group; indistinguishable choices not actionable. Actual source coverage failure503 differs from authoritative complete empty200. Explicit confirmation only, exact original body/version and original key; true matching N+1 receipt and case/id/status/time required. If response unknown, current source and raw case must still offer precise valid choice for explicit same-key retry, which may first commit; termination removes candidate and leaves unknown with zero extra POST, never infer success. Actual authority revocation/session replacement/focus/late return refuse old choices. Preserve existing T012–14. Real new formal implementation A2, PR and CI separate; no real contact or production source from isolated testing."
+              },
+              "inheritedAccepted017": {
+                "sourceCommit": "569f106cad942dff56df1bfc3092f86af42579dc",
+                "path": "specs/017-fe-staff-authority-operations/audit1.json",
+                "blob": "aa00a7960bf0b31873ecbb39c6df494f41ee5fd4",
+                "sha256": "45b4277713f6f873c93ce407053da27cddaf8c98e6bbd51f703f142821fb4a93",
+                "reviewer": "ops_t013_ship_private_thin_a1",
+                "checkedAt": "2026-12-27T10:36:43.619375+00:00",
+                "priorPlanningHead": "707b2a36f676233d8569f0445b0780a1fcca4b81",
+                "artifacts": {
+                  "spec.md": "03e720882b6340b346e37a4f13cfe2727afc561650d91dec576957a1c49c041a",
+                  "plan.md": "cc8edb11059ebb7132c7a61d6450cf10a71199d778b1bba8a117296a494eb6bf",
+                  "checklist.md": "1e8379028470df153e734e906a088f659ede7e8f4d57fe86cc2370f08615dd2a",
+                  "tasks.md": "8939e672d98eb9afbcdf69856af108ee5640fd7ec1b20c490906dd18380154c1",
+                  "analyze.md": "af7f8daabd2d47eeb668f00db3dc4e934052aa362750cbbd91e56479b13ed1e7"
+                },
+                "preservedCompletedTasks": [
+                  "T001–T014 as their actual unchanged checkboxes"
+                ],
+                "scope": "Previously accepted tasks and the original audit only; not a new signature for other features or for future T016/038."
+              },
+              "independentPriorT015": {
+                "libraryFileId": "libfile_caddc98660848191986d8450dfee4ade",
+                "sha256": "357b9a22ca7722826a0f397311d008475eaa411006ef03b793dbc4c9e3fde5fd",
+                "decision": "LIMITED current accepted parent renewal PASS",
+                "verifiedPlanHead": "5eaa0a72be51bfc31cf8b71790ad23184eb754bc",
+                "verifiedPlanTree": "bde3fce998e589cc798cbf26e0ef5d12f7cd7a9d",
+                "verifiedProductSource": "d867e6f217e1af881b1e3cd5b77705bd3b6ffa7d"
+              }
+            }
           },
-          "independentPriorT015": {
-            "libraryFileId": "libfile_caddc98660848191986d8450dfee4ade",
-            "sha256": "357b9a22ca7722826a0f397311d008475eaa411006ef03b793dbc4c9e3fde5fd",
-            "decision": "LIMITED current accepted parent renewal PASS",
-            "verifiedPlanHead": "5eaa0a72be51bfc31cf8b71790ad23184eb754bc",
-            "verifiedPlanTree": "bde3fce998e589cc798cbf26e0ef5d12f7cd7a9d",
-            "verifiedProductSource": "d867e6f217e1af881b1e3cd5b77705bd3b6ffa7d"
+          "independentPriorT016": {
+            "libraryFileId": "libfile_b0c9df3c67f08191adbe0e5646bc379a",
+            "sha256": "51101daa3f616764f8e07c892cac2c85bb6a7611e93d62bbbf32debc0d82dfe5",
+            "decision": "Private A1 PASS, exact actual parent renewal now signed for five planning artifacts only",
+            "verifiedPrivateJointHead": "6f20d25cb8acfe8b59bd6a91d920f5548f4af7c1"
           }
         }
-      },
-      "independentPriorT016": {
-        "libraryFileId": "libfile_b0c9df3c67f08191adbe0e5646bc379a",
-        "sha256": "51101daa3f616764f8e07c892cac2c85bb6a7611e93d62bbbf32debc0d82dfe5",
-        "decision": "Private A1 PASS, exact actual parent renewal now signed for five planning artifacts only",
-        "verifiedPrivateJointHead": "6f20d25cb8acfe8b59bd6a91d920f5548f4af7c1"
       }
     }
   }
