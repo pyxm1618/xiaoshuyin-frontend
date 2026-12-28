@@ -103,3 +103,13 @@ T020 单条未勾，仅追加到含 T019 的原 [ADMISSION] 组；开发限 asse
 ## T021 · 默认 Scene 契约兼容
 
 上游 fcc8f8e5 将 GET scene 的成功响应扩为联合；旧 db4c6570 单分支不变。若直接把成功联合当成默认 Scene，普通路径会失去原生成字段的静态保证。仅 apps/miniprogram/pages/assessment-recovery/reader.ts、apps/miniprogram/pages/assessment-response/prompt.ts 需直接窄化；受其影响的间接入口不改。验证 tests/family-entry/assessment-answer.test.mjs。持续保留旧授权及所有未获准的停点。
+
+## T022 · 建议返回后的明确新选择
+
+原私有规划、开发与独立验收的历史基线为 FE fc9209c36b9fd4950407587ce72d6d39c719e438、BE a4a0b8400a163063e24a10793edc3f75b5785425；当时已核后者双生成与 FE sourceCommit 636bcb9b77d3ca456306216786f37c0911845359 双原 blob 完全一致。BE routes/digital-use-assessment.ts:205–237,342–351、services/digital-use-assessment.ts:3266–3296 已有精确只读/命令，原真实 R9/R11 tests/integration/digital-use-canonical-no-model.test.ts:1684–1735 明确唯一 A2003 + 原访次同 ID 加一。BE 原同权专用视图已有真实失权及旧键行为；现 FE transport/index.ts:395,660 与 response-contract.ts:1037–1062 已声明 selector/严解码，生成 d.ts:16953–69,19142–55 允许严格动作，不需重新同步/扩权。不得推定读过建议或只因 Node COMPLETED 就授权继续。
+
+现 FE reader.ts:117–159 默认 Scene 已完成无活动即未知；prompt.ts:26–29 仅接 AVAILABLE/IN_PROGRESS；command.ts:50–61 普通 choice 是首轮，不能用于这次继续。原 journey:89,120 将部分家庭及列表授权失败和401合并，故本任务新读取独立窄函数沿相同四原合法读取、仅真实401回收会话而不改变旧 journey。transport/index.ts:708–753 guard 和600–613 decoder共享 invalid 无本地派发凭证，因此直接 POST invalid 不授重放；真未知按原明确同一逻辑键核实。严格回执与新鲜读取检查真实 routeReasonCode 和唯一 A2003 一致，CaseVersion 不猜加一，真实原 visit ID 及 +1 另由隔离PG核。原六路径/owner/操作由原组确切覆盖；不扩其它切片，不开#490，不涉及原临床内容/专业数据或真实发行。本轮五件未勾、未签正式 A1、无产品实现、无测试运行；此前明范围静态审核与旧 BE 证据不冒本轮独立实物审核或本轮真实联验。
+
+### 正式实际父续绑（纯规划，T022 仍未勾）
+
+本次真实父为已受理 FE integration/dot-v1 4cf52930c2fe57251e8b527e084d300fbffd566e（tree 80f9fd6ba3b85f238b8f99d6a0b5410391c470d7；#213 双父 e126a609bf46b07021be5baae1842d283794005e/f6da1bce5cdef0fbb6dc90f6c65883becefc8d99，合后实际 push 52348732749 六项 SUCCESS）；先前唯一共享 #211 已受理 a0111473ad2871455de1029543f501775b83ff93（own 52341483245 六项 SUCCESS），保留当前 T017 完成及原准入、权威、所有权和已有审签。正式 BE 当前 #518 已受理 04b4af594ba0073754edb9f2f00291a0971ffc1a（tree d79a34fe742825b2980962c5dad9a10d6f78ad11，own CI 52333389741 + Spec 52333389652；双 G1、Full Integration 与 Spec 均 SUCCESS）。实际 FE contract-source 绑定该 BE 两原生成 Git blob 3f45e443b840d75b0b1a58fe49c3b2cd1e2f0cda / 488fdf470688956675da0cc5f62c439ad09461d3，与当前正式 FE 文件逐字节同；两 Main 未动。原五规划其余四件及原 FE004 六代码/测试源在实际父未变，旧 100 个操作与全部 210 个 schema 无变化，唯一新增工作人员历史发布只读 GET；原 T022 六个实际操作递归引用闭包、旧 Scene 视图及写命令、权限不变，新共享请求及响应严格检查只命中该工作人员新路径。本段只更新时间点及现势源证，不再冻结新业务、不新增权限或共享文件。原已独立验收私有产品 18c54df94063f9de06dda83198bf65c96c0c778b/tree 678619a0202ab0b8307c1d7eb69081aec208185c 的隔离普通 PG/TCP/原生组件 2/2、定向 257/257 证据供后续实际产品父限定复审继承；不把旧私有签当本次正式父审签。本次仅五规划净差，T022 未勾、旧 audit1 保持，待实际原独立签者对本次对象续签；无产品/提交正式 PR/合并/真机或上线声明。plan 中历史基线与同一范围、操作及证据为原冻结原件。
