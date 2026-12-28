@@ -48,6 +48,79 @@ export type Assessment =
 
 const unknown = { kind: 'unknown' } as const;
 const sessionUnavailable = { kind: 'session-unavailable' } as const;
+
+export type AfterAdviceOffer = Extract<operations['getDigitalUseScene']['responses'][200]['content']['application/json'], { status: 'AVAILABLE' }> & { targetSelectionRevision: number };
+export type AfterAdviceRead = { kind: 'available'; offer: AfterAdviceOffer }
+  | { kind: 'unavailable' | 'uncertain' | 'session-unavailable' };
+export type AfterAdviceCurrent = { kind: 'current'; caseId: string; version: number; status: string; phase: string }
+  | { kind: 'unavailable' | 'uncertain' | 'session-unavailable' };
+
+function afterAdviceReadFailure(result: { kind: string; status?: number }): { kind: 'unavailable' | 'uncertain' | 'session-unavailable' } {
+  return { kind: result.kind === 'http' && result.status === 401 ? 'session-unavailable'
+    : result.kind === 'http' && result.status !== undefined && result.status < 500 ? 'unavailable' : 'uncertain' };
+}
+export async function readAfterAdviceCurrent(transport: Transport, context: AuthorisedReadContext,
+  caseId: string, signal: TransportSignal, expectedVersion?: number): Promise<AfterAdviceCurrent> {
+  const denied = { kind: 'unavailable' } as const;
+  if (context.readOnly || signal.cancelled) return denied;
+  const options = { bearerToken: context.bearerToken, signal };
+  const me = await transport.request('/api/v1/me', 'get', options);
+  if (signal.cancelled) return denied;
+  if (me.kind !== 'data' || me.status !== 200) return afterAdviceReadFailure(me);
+  if (me.data.account.status !== 'ACTIVE' || me.data.account.id !== context.accountId || me.data.person.id !== context.personId
+    || me.data.person.profile?.ageBand !== 'ADULT' || me.data.person.profile.minorMode) return denied;
+  const family = await transport.request('/api/v1/families/current', 'get', options);
+  if (signal.cancelled) return denied;
+  if (family.kind !== 'data' || family.status !== 200) return afterAdviceReadFailure(family);
+  if (family.data.id !== context.familyId) return denied;
+  const list = await transport.request('/api/v1/cases', 'get', options);
+  if (signal.cancelled) return denied;
+  if (list.kind !== 'data' || list.status !== 200) return afterAdviceReadFailure(list);
+  const matches = list.data.items.filter(record => record.primary);
+  const record = matches.length === 1 ? matches[0] : undefined;
+  if (!record || record.id !== caseId || record.status !== 'OPEN' || (expectedVersion !== undefined && record.version !== expectedVersion)) return denied;
+  const detail = await transport.request('/api/v1/cases/{id}', 'get', { ...options, pathParams: { id: caseId } });
+  if (signal.cancelled) return denied;
+  if (detail.kind !== 'data' || detail.status !== 200) return afterAdviceReadFailure(detail);
+  if (detail.data.id !== caseId || !detail.data.primary || detail.data.status !== record.status || detail.data.phase !== record.phase
+    || detail.data.version !== record.version) return denied;
+  return { kind: 'current', caseId, version: record.version, status: record.status, phase: record.phase };
+}
+
+export function sameAfterAdviceOffer(a: AfterAdviceOffer, b: AfterAdviceOffer): boolean {
+  return a.caseId === b.caseId && a.caseVersion === b.caseVersion && a.targetPersonId === b.targetPersonId
+    && a.scenePackageVersion === b.scenePackageVersion && a.targetSelectionRevision === b.targetSelectionRevision
+    && a.a2001NodeRevision === b.a2001NodeRevision && a.a1000NodeRevision === b.a1000NodeRevision;
+}
+
+export async function readAfterAdviceOffer(transport: Transport, context: AuthorisedReadContext,
+  current: CaseLocator & { status: string; phase: string }, signal: TransportSignal): Promise<AfterAdviceRead> {
+  const unavailable = { kind: 'unavailable' } as const;
+  if (context.readOnly || signal.cancelled || current.status !== 'OPEN' || current.phase !== 'ASSESSMENT') return unavailable;
+  const options = { bearerToken: context.bearerToken, signal, pathParams: { id: current.caseId } };
+  const ordinary = await transport.request('/api/v1/cases/{id}/scene', 'get', options);
+  if (signal.cancelled) return unavailable;
+  if (ordinary.kind !== 'data' || ordinary.status !== 200) return afterAdviceReadFailure(ordinary);
+  const scene = ordinary.data;
+  if (scene.caseId !== current.caseId || scene.caseVersion !== current.version || scene.scenePackageVersion !== 'v1'
+    || scene.activeNodes.length !== 0 || scene.recovery) return unavailable;
+  const choices = scene.nodes.filter(node => node.nodeCode === 'A2001');
+  const advices = scene.nodes.filter(node => node.nodeCode === 'A1000');
+  const choice = choices[0], advice = advices[0];
+  if (choices.length !== 1 || advices.length !== 1 || !choice || !advice || choice.status !== 'COMPLETED' || advice.status !== 'COMPLETED'
+    || choice.sourceNodeCode !== 'A2001' || advice.sourceNodeCode !== 'A1000') return unavailable;
+  const result = await transport.request('/api/v1/cases/{id}/scene', 'get', { ...options, query: { view: 'A2001_AFTER_ADVICE' } });
+  if (signal.cancelled) return unavailable;
+  if (result.kind !== 'data' || result.status !== 200) return afterAdviceReadFailure(result);
+  const candidate = result.data;
+  if (candidate.status !== 'AVAILABLE' || candidate.caseId !== current.caseId || candidate.caseVersion !== current.version
+    || candidate.scenePackageVersion !== 'v1' || candidate.targetPersonId !== scene.targetPersonId
+    || candidate.a2001NodeRevision !== choice.revision || candidate.a1000NodeRevision !== advice.revision
+    || ![candidate.a2001NodeRevision, candidate.a1000NodeRevision].every(n => Number.isInteger(n) && n >= 0 && n <= 2147483647)
+    || candidate.allowedChoices.length !== 1 || candidate.allowedChoices[0] !== 'CONTINUE_DIGITAL_USE') return unavailable;
+  return { kind: 'available', offer: { ...candidate, targetSelectionRevision: scene.targetSelectionRevision } };
+}
+
 const otherContentReason = 'USER_WANTS_OTHER_CONTENT';
 
 export function otherContentReturnMatches(

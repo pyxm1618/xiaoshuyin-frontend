@@ -1,11 +1,13 @@
 {
   "repository": "pyxm1618/xiaoshuyin-frontend",
-  "feature": "017-fe-staff-authority-operations",
+  "feature": "004-fe-assessment-triage",
   "kind": "implementation",
   "files": {
-    "apps/operations/operations.tsx": "d366a2fddc35301e9bbc307f1a5c8cb2ed39c4356cbd4996dea4dd7bff2d5987",
-    "apps/operations/professional-candidates.tsx": "e1157859b60972fee476a304dd7de99b066b695b41c4afa3217937535f329c0d",
-    "apps/operations/staff-session.ts": "8dd689d05a6f31d80defe1b22fd6136e67d766e62a29aad8326848f44ef2d87e",
-    "tests/fe-017/professional-candidates.test.mjs": "dbb50d5ff30a9d7f2c3e9f92a8a857f6e2bfa7626b9875c451a156bad689c17e"
+    "apps/miniprogram/pages/assessment-recovery/reader.ts": "ce6c31df53ebb52ca704c5f5a66e2d4cc771e72b7906e914e8ed40fedb3d04c3",
+    "apps/miniprogram/pages/assessment-response/command.ts": "570574aa710e2a412502ef0dae92c947c10d4d3b855037087a4c81b07035c22c",
+    "apps/miniprogram/pages/family-entry/entry-screen.ts": "c60ef210378bd0cecb67b605555a3aa22c82d9450a5ded6982d3ed828b66a136",
+    "apps/miniprogram/pages/family-entry/index.ts": "33fec698eb4185a9f7aaf2988af7fd28eac6bd445030b936d785f1af29558f61",
+    "apps/miniprogram/pages/family-entry/index.wxml": "8810000d09d628935abc7ef860e295abfbcbcfd31eed29a4d96026ca9d409354",
+    "tests/family-entry/assessment-answer.test.mjs": "2135d4f2c33901471e03adea5f50a1d7f5fc6e11f0e594240ef0ed23597e55c8"
   }
 }

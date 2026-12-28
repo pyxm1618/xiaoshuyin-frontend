@@ -1310,3 +1310,187 @@ it('keeps the existing session-unavailable result on an expired fresh A2002 read
   expect(calls.every(([, method]) => method === 'GET')).toBe(true);
   expect(calls.some(([route]) => route.includes('/scene/nodes/'))).toBe(false);
 });
+
+function afterAdviceReplay({ lost = false, alter = value => value, cache = 'private, no-store', hold = false, viewStatus = 200,
+  alterReceipt = value => value, alterReadback = value => value, rejectBeforeDispatch = false } = {}) {
+  const priorChoice = { ...assessmentNode.node, nodeCode: 'A2001', sourceNodeCode: 'A2001',
+    status: 'COMPLETED', revision: 3, branchReasonCodes: ['USER_WANTS_GENERAL_ADVICE'], completedAt: openAssessment.updatedAt };
+  const priorAdvice = { ...priorChoice, nodeCode: 'A1000', sourceNodeCode: 'A1000', revision: 4, branchReasonCodes: ['RETURN_MAIN'] };
+  const before = { ...assessmentScene, targetPersonId, nodes: [priorChoice, priorAdvice],
+    currentNode: null, activeNodes: [], reachableNodes: [], recovery: null, routeReasonCode: 'RETURN_MAIN' };
+  const offered = { status: 'AVAILABLE', caseId, targetPersonId, caseVersion: locator.version, scenePackageVersion: 'v1',
+    a2001NodeRevision: priorChoice.revision, a1000NodeRevision: priorAdvice.revision, allowedChoices: ['CONTINUE_DIGITAL_USE'] };
+  const next = { ...assessmentNode.node, nodeCode: 'A2003', sourceNodeCode: 'A2003', status: 'AVAILABLE',
+    revision: 1, completedAt: null, branchReasonCodes: [] };
+  const after = { ...before, caseVersion: before.caseVersion + 1, currentNode: next, activeNodes: [next],
+    nodes: [{ ...priorChoice, revision: priorChoice.revision + 1, branchReasonCodes: ['USER_CONTINUES_DIGITAL_USE'] }, priorAdvice, next],
+    reachableNodes: [{ ...reachable, nodeCode: 'A2003', sourceNodeCode: 'A2003' }], routeReasonCode: 'USER_CONTINUES_DIGITAL_USE' };
+  const initial = { ...assessmentResponses, [summaryPath + '/return-summary']: [200, {
+    ...assessmentResponses[summaryPath + '/return-summary'][1], scene: { state: 'AVAILABLE', value: {
+      sceneCode: 'DIGITAL_USE', scenePackageVersion: 'v1', currentNodeCode: null, activeNodeCodes: [] } },
+  }] };
+  const basic = scenario(initial);
+  let committed = false, attempt = 0, applied = 0, deliver;
+  const calls = [];
+  const special = createTransport({ baseUrl: 'https://fixture.invalid', platform: {
+    request(req) {
+      const url = new URL(req.url);
+      const selected = url.searchParams.get('view') === 'A2001_AFTER_ADVICE';
+      calls.push({ request: req, selected });
+      const reply = (statusCode, value, extra = {}) => req.success({ statusCode, data: JSON.stringify(value),
+        header: { 'content-type': 'application/json', ...extra } });
+      if (selected) {
+        const errors = { 401: 'UNAUTHENTICATED', 403: 'COMPLIANCE_BLOCKED', 404: 'CASE_NOT_FOUND', 503: 'DEPENDENCY_UNAVAILABLE' };
+        const value = viewStatus !== 200 ? { code: errors[viewStatus], message: 'synthetic' }
+          : committed ? { status: 'UNAVAILABLE' } : alter(structuredClone(offered), calls.filter(x => x.selected).length);
+        const send = () => reply(viewStatus, value, { 'Cache-Control': cache });
+        if (hold) deliver = send;
+        else queueMicrotask(send);
+      } else if (req.method === 'POST') {
+        ++attempt;
+        if (!committed) {
+          committed = true; ++applied;
+          const record = { ...openAssessment, version: after.caseVersion, phase: 'PROBLEM_FORMULATION' };
+          initial['/api/v1/cases'] = [200, { items: [record] }]; initial[summaryPath] = [200, record];
+          initial[summaryPath + '/return-summary'] = [200, { ...initial[summaryPath + '/return-summary'][1], case: record }];
+          initial[formulationPath] = [200, { caseVersion: after.caseVersion, current: { ...confirmedUnderstanding,
+            status: 'PRESENTED', confirmedBy: null, confirmedAt: null } }];
+        }
+        if (lost && attempt === 1) queueMicrotask(() => req.fail({ errMsg: 'request:fail timeout' }));
+        else queueMicrotask(() => reply(200, alterReceipt(structuredClone(after))));
+      } else queueMicrotask(() => reply(200, committed ? alterReadback(structuredClone(after)) : before));
+      return { abort() {} };
+    },
+  } });
+  const transport = { request(route, method, options) {
+    return route === '/api/v1/cases/{id}/scene' || route.endsWith('/responses')
+      ? special.request(route, method, rejectBeforeDispatch && method === 'post' ? { ...options, timeoutMs: 0 } : options)
+      : basic.transport.request(route, method, options);
+  } };
+  return { transport, calls, offered, applied: () => applied, deliver: () => deliver?.(), hasHeld: () => Boolean(deliver) };
+}
+async function openAfterAdviceHost(fixture) {
+  const { page } = await mountFamilyEntryHost();
+  page.connectJourney(fixture.transport, context);
+  await vi.waitFor(() => expect(page.data.entry.kind).toBe('current'));
+  page.openCurrent();
+  await vi.waitFor(() => expect(page.data.entry).toMatchObject({ kind: 'detail', canCheckAfterAdvice: true }));
+  expect(fixture.calls).toHaveLength(0);
+  return page;
+}
+const afterAdvicePosts = fixture => fixture.calls.filter(x => x.request.method === 'POST').map(x => x.request);
+
+it.each([false, true])('uses the existing native host for an explicit new after-advice choice (lost reply %s)', async lost => {
+  const fixture = afterAdviceReplay({ lost });
+  const page = await openAfterAdviceHost(fixture);
+  const markup = readFileSync(new URL('../../apps/miniprogram/pages/family-entry/index.wxml', import.meta.url), 'utf8');
+  expect(markup).toContain('bindtap="readAfterAdvice">核对是否可以继续解决');
+  expect(markup).toContain('bindtap="chooseAfterAdvice"'); expect(markup).toContain('bindtap="confirmAfterAdvice"');
+  page.readAfterAdvice();
+  await vi.waitFor(() => expect(page.data.entry.afterAdvice.stage).toBe('available'));
+  expect(JSON.stringify(page.data.entry)).not.toContain(targetPersonId);
+  expect(page.data.entry.firstAnswer).toBeFalsy(); expect(page.data.entry.hasPrompt).toBeFalsy();
+  page.confirmAfterAdvice(); expect(afterAdvicePosts(fixture)).toHaveLength(0);
+  page.chooseAfterAdvice(); expect(page.data.entry.afterAdvice.stage).toBe('selected');
+  expect(afterAdvicePosts(fixture)).toHaveLength(0);
+  page.confirmAfterAdvice(); page.confirmAfterAdvice();
+  await vi.waitFor(() => expect(page.data.entry.afterAdvice.stage).toBe(lost ? 'uncertain' : 'recorded'));
+  if (lost) { expect(afterAdvicePosts(fixture)).toHaveLength(1); page.confirmAfterAdvice();
+    await vi.waitFor(() => expect(page.data.entry.afterAdvice.stage).toBe('recorded')); }
+  const posts = afterAdvicePosts(fixture);
+  expect(posts).toHaveLength(lost ? 2 : 1); expect(fixture.applied()).toBe(1); // synthetic counter only
+  const expected = { targetPersonId, expectedCaseVersion: locator.version, expectedNodeRevision: 3,
+    expectedScenePackageVersion: 'v1', response: { action: 'CONTINUE_AFTER_ADVICE', choice: 'CONTINUE_DIGITAL_USE', expectedAdviceRevision: 4 } };
+  const requestKey = req => Object.entries(req.header).find(([name]) => name.toLowerCase() === 'idempotency-key')?.[1];
+  for (const post of posts) { expect(new URL(post.url).pathname).toBe(path + '/nodes/A2001/responses');
+    expect(JSON.parse(post.data)).toEqual(expected); expect(requestKey(post)).toBe(requestKey(posts[0])); }
+  expect(requestKey(posts[0])).toMatch(/^[a-f0-9]{32}$/);
+  expect(fixture.calls.filter(x => x.selected).length).toBeGreaterThanOrEqual(2);
+  expect(JSON.stringify(page.data.entry)).not.toContain(requestKey(posts[0]));
+  page.goBack(); await vi.waitFor(() => expect(page.data.entry.kind).toBe('detail'));
+  expect(page.data.entry.afterAdvice).toBeUndefined(); expect(page.data.entry.canCheckAfterAdvice).toBeFalsy();
+  page.onHide();
+});
+
+it.each([
+  { alter: () => ({ status: 'UNAVAILABLE' }) },
+  { alter: v => ({ ...v, a1000NodeRevision: v.a1000NodeRevision + 1 }) },
+  { alter: v => ({ ...v, caseId: targetPersonId }) },
+  { cache: 'public, no-store' },
+])('does not render an action for an unavailable or malformed after-advice offer', async options => {
+  const fixture = afterAdviceReplay(options), page = await openAfterAdviceHost(fixture);
+  page.readAfterAdvice(); await vi.waitFor(() => expect(page.data.entry.afterAdvice.stage).toBe('unavailable'));
+  page.chooseAfterAdvice(); page.confirmAfterAdvice(); expect(afterAdvicePosts(fixture)).toHaveLength(0); page.onHide();
+});
+
+it('requires the same freshly authorised pair after confirmation and never opens an unissued replay', async () => {
+  const fixture = afterAdviceReplay({ alter: (v, count) => count === 1 ? v : { status: 'UNAVAILABLE' } });
+  const page = await openAfterAdviceHost(fixture); page.readAfterAdvice();
+  await vi.waitFor(() => expect(page.data.entry.afterAdvice.stage).toBe('available'));
+  page.chooseAfterAdvice(); page.confirmAfterAdvice();
+  await vi.waitFor(() => expect(page.data.entry.afterAdvice.stage).toBe('unavailable'));
+  page.confirmAfterAdvice(); expect(afterAdvicePosts(fixture)).toHaveLength(0); page.onHide();
+});
+
+it('expires the actual current session on true after-advice 401', async () => {
+  const fixture = afterAdviceReplay({ viewStatus: 401 }), page = await openAfterAdviceHost(fixture);
+  page.readAfterAdvice(); await vi.waitFor(() => expect(page.connectedContext).toBeUndefined());
+  expect(page.data.entry.afterAdvice).toBeUndefined(); expect(afterAdvicePosts(fixture)).toHaveLength(0); page.onHide();
+});
+
+it.each([403, 404, 503])('does not turn after-advice refusal/failure %s into a recorded result or logout', async viewStatus => {
+  const fixture = afterAdviceReplay({ viewStatus }), page = await openAfterAdviceHost(fixture);
+  page.readAfterAdvice(); await vi.waitFor(() => expect(page.data.entry.afterAdvice.stage).toBe('unavailable'));
+  expect(page.connectedContext).toBe(context); expect(afterAdvicePosts(fixture)).toHaveLength(0); page.onHide();
+});
+
+it.each([
+  { alterReceipt: v => { v.nodes[0].revision++; return v; } },
+  { alterReadback: v => ({ ...v, targetPersonId: testReadContext.personId }) },
+  { alterReadback: v => { v.nodes[1].revision++; return v; } },
+  { alterReceipt: v => ({ ...v, routeReasonCode: 'USER_WANTS_GENERAL_ADVICE' }) },
+  { alterReadback: v => ({ ...v, routeReasonCode: 'USER_WANTS_GENERAL_ADVICE' }) },
+  { alterReceipt: v => ({ ...v, activeNodes: [...v.activeNodes, { ...v.activeNodes[0] }] }) },
+  { alterReadback: v => ({ ...v, activeNodes: [{ ...v.activeNodes[0], revision: v.activeNodes[0].revision + 1 }] }) },
+  { alterReceipt: v => ({ ...v, nodes: v.nodes.filter(n => n.nodeCode !== 'A2003') }) },
+  { alterReadback: v => ({ ...v, nodes: [...v.nodes, { ...v.currentNode }] }) },
+  { alterReceipt: v => ({ ...v, nodes: v.nodes.map(n => n.nodeCode === 'A2003' ? { ...n, status: 'IN_PROGRESS' } : n) }) },
+])('does not report success from wrong post receipt or independent readback', async options => {
+  const fixture = afterAdviceReplay(options), page = await openAfterAdviceHost(fixture);
+  page.readAfterAdvice(); await vi.waitFor(() => expect(page.data.entry.afterAdvice.stage).toBe('available'));
+  page.chooseAfterAdvice(); page.confirmAfterAdvice();
+  await vi.waitFor(() => expect(page.data.entry.afterAdvice.stage).toBe('uncertain'));
+  expect(afterAdvicePosts(fixture)).toHaveLength(1); page.onHide();
+});
+
+it.each([
+  [{ rejectBeforeDispatch: true }, 0],
+  [{ alterReceipt: () => ({ malformed: true }) }, 1],
+])('does not grant same-key replay on pre-dispatch or decoded invalid', async (options, sent) => {
+  // First variant actually hits the existing transport's invalid timeout
+  // guard before platform.request; second reaches platform and decoder.
+  // Both expose the same kind:'invalid' to the command, which must not
+  // infer dispatch or present a replay action on that ambiguous result.
+  const fixture = afterAdviceReplay(options), page = await openAfterAdviceHost(fixture);
+  page.readAfterAdvice(); await vi.waitFor(() => expect(page.data.entry.afterAdvice.stage).toBe('available'));
+  page.chooseAfterAdvice(); page.confirmAfterAdvice();
+  await vi.waitFor(() => expect(page.data.entry.afterAdvice.stage).toBe('unavailable'));
+  expect(afterAdvicePosts(fixture)).toHaveLength(sent);
+  page.confirmAfterAdvice();
+  expect(afterAdvicePosts(fixture)).toHaveLength(sent);
+  page.goBack(); await vi.waitFor(() => expect(page.data.entry.kind).toBe('detail'));
+  expect(page.data.entry.afterAdvice).toBeUndefined();
+  expect(afterAdvicePosts(fixture)).toHaveLength(sent); page.onHide();
+});
+
+it('does not allow a delayed 401 from a retired after-advice owner to clear a newer session', async () => {
+  const fixture = afterAdviceReplay({ hold: true, viewStatus: 401 });
+  const page = await openAfterAdviceHost(fixture); page.readAfterAdvice();
+  await vi.waitFor(() => expect(fixture.hasHeld()).toBe(true));
+  const nextSession = { ...context, bearerToken: 'synthetic-new-session' };
+  page.connectJourney(fixture.transport, nextSession);
+  await vi.waitFor(() => expect(page.data.entry.kind).toBe('current'));
+  fixture.deliver(); await Promise.resolve(); await Promise.resolve();
+  expect(page.connectedContext).toBe(nextSession); expect(page.data.entry.afterAdvice).toBeUndefined();
+  expect(afterAdvicePosts(fixture)).toHaveLength(0); page.onHide();
+});

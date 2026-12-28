@@ -1,4 +1,5 @@
-import { otherContentReturnMatches, readAssessmentScene } from '../assessment-recovery/reader';
+import { otherContentReturnMatches, readAssessmentScene, readAfterAdviceOffer, sameAfterAdviceOffer, readAfterAdviceCurrent } from '../assessment-recovery/reader';
+import type { AfterAdviceOffer } from '../assessment-recovery/reader';
 import { factsRecoveryMatches, intakeRecoveryMatches, intakeResponse } from './prompt';
 import type { IntakeDraft, IntakePrompt } from './prompt';
 import { noticeHash } from '../guardian-consent/notice-hash';
@@ -10,6 +11,103 @@ import { createJourney } from '../family-entry/journey';
 import type { AuthorisedReadContext } from '../family-entry/journey';
 
 export type AnswerOutcome = { kind: 'recorded'; hasNext: boolean; returnsHome?: true; document?: SummaryDocument } | { kind: 'changed' | 'denied' | 'uncertain' | 'conflict' | 'incomplete' | 'timeline-required' };
+
+export type AfterAdviceOutcome = { kind: 'recorded' | 'changed' | 'denied' | 'uncertain' | 'session-unavailable' };
+function sameHandoffNode(a: Scene['nodes'][number] | undefined, b: Scene['nodes'][number]): boolean {
+  return !!a && a.nodeCode === b.nodeCode && a.sourceNodeCode === b.sourceNodeCode
+    && a.status === b.status && a.revision === b.revision
+    && a.enteredAt === b.enteredAt && a.completedAt === b.completedAt
+    && JSON.stringify(a.branchReasonCodes) === JSON.stringify(b.branchReasonCodes)
+    && JSON.stringify(a.inputRefs) === JSON.stringify(b.inputRefs)
+    && JSON.stringify(a.outputRefs) === JSON.stringify(b.outputRefs);
+}
+function committedAfterAdvice(scene: Scene, offer: AfterAdviceOffer): boolean {
+  const choices = scene.nodes.filter(n => n.nodeCode === 'A2001');
+  const advices = scene.nodes.filter(n => n.nodeCode === 'A1000');
+  const handoffs = scene.nodes.filter(n => n.nodeCode === 'A2003');
+  const choice = choices[0], advice = advices[0], active = scene.currentNode;
+  return scene.caseId === offer.caseId && scene.caseVersion > offer.caseVersion
+    && scene.targetPersonId === offer.targetPersonId && scene.scenePackageVersion === offer.scenePackageVersion
+    && scene.targetSelectionRevision === offer.targetSelectionRevision && !scene.recovery
+    && scene.routeReasonCode === 'USER_CONTINUES_DIGITAL_USE'
+    && choices.length === 1 && !!choice && choice.sourceNodeCode === 'A2001' && choice.status === 'COMPLETED'
+    && choice.revision === offer.a2001NodeRevision + 1 && choice.branchReasonCodes.includes('USER_CONTINUES_DIGITAL_USE')
+    && advices.length === 1 && !!advice && advice.sourceNodeCode === 'A1000' && advice.status === 'COMPLETED'
+    && advice.revision === offer.a1000NodeRevision && advice.branchReasonCodes.includes('RETURN_MAIN')
+    && !!active && active.nodeCode === 'A2003' && active.sourceNodeCode === 'A2003'
+    && active.status === 'AVAILABLE'
+    && scene.activeNodes.length === 1 && sameHandoffNode(scene.activeNodes[0], active)
+    && handoffs.length === 1 && sameHandoffNode(handoffs[0], active)
+    && scene.reachableNodes.some(n => n.nodeCode === 'A2003' && n.sourceNodeCode === 'A2003');
+}
+
+export async function continueAfterAdvice(transport: Transport, context: AuthorisedReadContext,
+  offer: AfterAdviceOffer, key: string, signal: TransportSignal, retry: boolean): Promise<AfterAdviceOutcome> {
+  const denied = { kind: 'denied' } as const;
+  const changed = { kind: 'changed' } as const;
+  const uncertain = { kind: 'uncertain' } as const;
+  const expired = { kind: 'session-unavailable' } as const;
+  if (context.readOnly || signal.cancelled || !/^[a-f0-9]{32}$/.test(key)) return denied;
+  const journey = createJourney(transport);
+  const exact = await readAfterAdviceCurrent(transport, context, offer.caseId, signal, retry ? undefined : offer.caseVersion);
+  if (signal.cancelled) return denied;
+  if (exact.kind === 'session-unavailable') return expired;
+  if (exact.kind === 'uncertain') return retry ? uncertain : changed;
+  if (exact.kind !== 'current' || exact.version < offer.caseVersion) return changed;
+  const options = { bearerToken: context.bearerToken, signal };
+  if (!retry) {
+    const fresh = await readAfterAdviceOffer(transport, context, exact, signal);
+    if (signal.cancelled) return denied;
+    if (fresh.kind === 'session-unavailable') return expired;
+    // Before dispatch, uncertainty must not confer a replay grant.
+    if (fresh.kind !== 'available' || !sameAfterAdviceOffer(offer, fresh.offer)) return changed;
+  } else {
+    // A previously dispatched request may have advanced the same Case.
+    // Do not demand AVAILABLE, or manufacture a new key/body.
+    const observed = await transport.request('/api/v1/cases/{id}/scene', 'get', { ...options, pathParams: { id: offer.caseId } });
+    if (signal.cancelled) return denied;
+    if (observed.kind === 'http' && observed.status === 401) return expired;
+    if (observed.kind !== 'data' || observed.status !== 200) return observed.kind === 'http' && observed.status < 500 ? denied : uncertain;
+    if (observed.data.caseId !== offer.caseId || observed.data.targetPersonId !== offer.targetPersonId
+      || observed.data.targetSelectionRevision !== offer.targetSelectionRevision || observed.data.scenePackageVersion !== offer.scenePackageVersion
+      || observed.data.caseVersion !== exact.version) return changed;
+  }
+  const result = await transport.request('/api/v1/cases/{id}/scene/nodes/{nodeCode}/responses', 'post', {
+    ...options, pathParams: { id: offer.caseId, nodeCode: 'A2001' }, header: { 'Idempotency-Key': key },
+    body: { targetPersonId: offer.targetPersonId, expectedCaseVersion: offer.caseVersion,
+      expectedNodeRevision: offer.a2001NodeRevision, expectedScenePackageVersion: offer.scenePackageVersion,
+      response: { action: 'CONTINUE_AFTER_ADVICE', choice: 'CONTINUE_DIGITAL_USE', expectedAdviceRevision: offer.a1000NodeRevision } },
+  });
+  if (signal.cancelled) return denied;
+  if (result.kind === 'http' && result.status === 401) return expired;
+  if (result.kind === 'http' && result.status === 409) return changed;
+  if (result.kind === 'http' && result.status < 500) return denied;
+// 'invalid' is shared by pre-dispatch guards and decoded responses; it
+  // supplies no reliable evidence that THIS exact POST entered dispatch.
+  // Keep the outcome unverified, discard replay eligibility and return the
+  // person to authoritative progress. No successful/failed write is inferred.
+  if (result.kind === 'invalid' || result.kind === 'cancelled') return changed;
+  // 'network'/'timeout' reached the transport's dispatch/owned-request path;
+  // an HTTP 5xx also reached a remote response, but commit is still unknown.
+  if (result.kind === 'network' || result.kind === 'timeout' || result.kind === 'http') return uncertain;
+  if (result.kind !== 'data') return changed;
+  if (result.status !== 200 || !committedAfterAdvice(result.data, offer)) return uncertain;
+  const latest = await transport.request('/api/v1/cases/{id}/scene', 'get', { ...options, pathParams: { id: offer.caseId } });
+  if (signal.cancelled) return denied;
+  if (latest.kind === 'http' && latest.status === 401) return expired;
+  if (latest.kind === 'http' && latest.status < 500) return denied;
+  if (latest.kind !== 'data' || latest.status !== 200 || latest.data.caseVersion !== result.data.caseVersion
+    || !committedAfterAdvice(latest.data, offer)) return uncertain;
+  const actual = await readAfterAdviceCurrent(transport, context, offer.caseId, signal, latest.data.caseVersion);
+  if (signal.cancelled) return denied;
+  if (actual.kind === 'session-unavailable') return expired;
+  if (actual.kind !== 'current' || actual.status !== 'OPEN' || actual.phase !== 'PROBLEM_FORMULATION') return uncertain;
+  const formulation = await journey.readPresentedUnderstanding(context, actual, signal);
+  if (signal.cancelled) return denied;
+  if (formulation?.kind === 'session-unavailable') return expired;
+  return formulation?.kind === 'presented' ? { kind: 'recorded' } : uncertain;
+}
+
 
 function acceptedNode(scene: Scene, prompt: AssessmentPrompt): Scene['nodes'][number] | undefined {
   if (scene.caseId !== prompt.caseId || scene.caseVersion < prompt.caseVersion
