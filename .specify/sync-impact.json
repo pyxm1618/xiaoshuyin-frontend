@@ -2,21 +2,21 @@
   "repository": "pyxm1618/xiaoshuyin-frontend",
   "snapshots": {
     "contract": {
-      "previous": "636bcb9b77d3ca456306216786f37c0911845359",
-      "next": "04b4af594ba0073754edb9f2f00291a0971ffc1a",
+      "previous": "04b4af594ba0073754edb9f2f00291a0971ffc1a",
+      "next": "fb6f8b08b6a924d1ee0dcb32dacca0d26676d9f5",
       "files": [
         "packages/generated/openapi.json",
         "packages/generated/openapi.d.ts"
       ],
-      "rationale": "PRIVATE actual source rebind only, not formal acceptance: BE #518 actual merge 04b4af594ba0073754edb9f2f00291a0971ffc1a/tree d79a34fe742825b2980962c5dad9a10d6f78ad11 ordered parents a4a0b8400a163063e24a10793edc3f75b5785425,c6603e2ca0005b64e53a45c1cbb735b19c036554; own52333389741 still in_progress and Spec52333389652 success when prepared. Actual official BE full tree same as independent private c6603 and 10 Authority/2 generated exact. FE current original accepted fc9209. Prior private independent A2 PASS 601fdaba/tree3b1f8691, six nonmetadata files byte-identical and original maintenance hashes unchanged. Only true released-versions GET, 95 paths/101 methods/602 JSON/2 contentless/210 schemas. Await actual BE own green, fresh limited independent source A2 and master sole official PR authorization; no official pin/PR or production. 009/SH01 unrelated separate private candidate remains unchanged.",
+      "rationale": "PRIVATE actual merge source rebind only, NOT officially accepted: BE #519 actual merge fb6f8b08b6a924d1ee0dcb32dacca0d26676d9f5/tree46906becf368dcad591ca930abc9ad3f6e21e2a9 ordered [04b4af594ba0073754edb9f2f00291a0971ffc1a,1688cc25bef6f12be7084285555431a03a6ff891], same exact previously tested05d6 tree, own52357357091 and Spec52357357181 pending at preparation. Official full tree double generated b72ccf5c20fb0194fe6ef9bcf3c0135fc8af602e / e3d5d2e2bd4ea13fdb6bff9640b14e907f59f841 and ten Authority exact prior audited values. Accepted FE 709f597e7c2800afadc3d1f07ee3112c9fe11da2/tree1c975dec6e3ee791e323a78d39461e5cb5169fd9 own52355608080 success. Prior private e361190 6 nonmetadata raw exact previously reviewed combined 3721024, only two source metadata updated. 96 paths/102 methods/609 JSON/2 contentless/210 schemas. One exact SH01 read over accepted 017; all current product/plan files unchanged. Await actual BE own both runs success, fresh independent limited source identity A2 and master sole formal S window. No formal pin/PR/production.",
       "changedSpecArtifacts": [],
       "maintenance": {
         "feature": "001-fe-wechat-runtime-transport",
-        "rationale": "Independent thin A1: one exact added released-versions GET with required private,no-store and exact optional after; preserve complete previous request/response contracts and tests.",
+        "rationale": "Previously independently reviewed 017+SH01 private combined implementation; current accepted 017 unchanged and only SH01 new exact read with its existing frozen contract. Three maintenance file hashes unchanged from exact reviewed combination.",
         "files": {
-          "apps/miniprogram/transport/index.ts": "ffadafaffbe643787013f14abd37fe6748bb7463704de2329c4b55511eea1557",
-          "apps/miniprogram/transport/response-contract.ts": "efdc7181f0528956f184a81580ab515c35654b876e80dae5223ebbf1c54bc51e",
-          "tests/fe-001/transport-contract.test.mjs": "28beb533b47491717fa6746e4a02e69a7754d6d6528b248286b572dffed6ee75"
+          "apps/miniprogram/transport/index.ts": "7d6345512eac5143d68ed9cbd0059774a0305ac38ce66e1ac599085005c7df1c",
+          "apps/miniprogram/transport/response-contract.ts": "1c8b0f2da9b072f8ce833426d2906f968c65aa66faee106d034bc58f644e1737",
+          "tests/fe-001/transport-contract.test.mjs": "517cd28d8a915eb15f7aa97f107c50c1cce552784c7678834763dfe9fa538616"
         }
       }
     }

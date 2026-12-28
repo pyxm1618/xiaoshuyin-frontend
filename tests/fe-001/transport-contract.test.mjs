@@ -57,7 +57,7 @@ test('every declared response preserves the full reachable OpenAPI schema and re
     }
   }
   expect({ operationCount, jsonCount, contentlessCount }).toEqual({
-    operationCount: 101, jsonCount: 602, contentlessCount: 2,
+    operationCount: 102, jsonCount: 609, contentlessCount: 2,
   });
 });
 
@@ -1139,6 +1139,33 @@ describe('staff historically released versions exact read', () => {
       expect(decodeResponse(route,'get',status,body,{'Content-Type':'application/json'},route)).toEqual({kind:'invalid'});
       expect(decodeResponse(route,'get',status,body,{...headers,'Cache-Control':'private'},route)).toEqual({kind:'invalid'});
       expect(decodeResponse(route,'get',status,body,{...headers,ETag:'"v1"'},route)).toEqual({kind:'invalid'});
+    }
+  });
+});
+
+describe('staff current registered safety hold exact read', () => {
+  const route='/api/v1/staff/cases/{caseId}/safety/current-hold';
+  const url='/api/v1/staff/cases/00000000-0000-4000-8000-000000000001/safety/current-hold';
+  const headers={'Content-Type':'application/json','Cache-Control':'private, no-store'};
+  test('preserves all three generated administrative receipt states and exact original UTC6 timestamp', () => {
+    for (const body of [{state:'REGISTERED',recordedAt:'2026-12-01T12:00:00.123456Z'},
+      {state:'NOT_REGISTERED'},{state:'UNAVAILABLE'}]) {
+      expect(decodeResponse(route,'get',200,body,headers,url)).toEqual({kind:'data',status:200,data:body,error:undefined});
+    }
+  });
+  test('does not turn incomplete registration or an unrelated status into a receipt', () => {
+    for (const body of [{state:'REGISTERED'},{state:'REGISTERED',recordedAt:'2026-12-01T12:00:00.123Z'},
+      {state:'NOT_REGISTERED',recordedAt:'2026-12-01T12:00:00.123456Z'},{state:'UNAVAILABLE',status:'CLOSED'}])
+      expect(decodeResponse(route,'get',200,body,headers,url)).toEqual({kind:'invalid'});
+  });
+  test('requires non-caching receipt headers on every declared status, preserving real HTTP errors', () => {
+    for (const [status,code] of [[200,''],[400,'VALIDATION_ERROR'],[401,'UNAUTHENTICATED'],[403,'FORBIDDEN'],[422,'VALIDATION_ERROR'],[500,'INTERNAL_ERROR'],[503,'SERVICE_UNAVAILABLE']]) {
+      const body=status===200?{state:'NOT_REGISTERED'}:{code,message:'synthetic error'};
+      const expected=status===200?{kind:'data',status,data:body,error:undefined}:{kind:'http',status,data:undefined,error:body};
+      expect(decodeResponse(route,'get',status,body,headers,url)).toEqual(expected);
+      expect(decodeResponse(route,'get',status,body,{'Content-Type':'application/json','cache-control':' NO-STORE, PRIVATE '},url)).toEqual(expected);
+      expect(decodeResponse(route,'get',status,body,{'Content-Type':'application/json'},url)).toEqual({kind:'invalid'});
+      expect(decodeResponse(route,'get',status,body,{...headers,ETag:'"v1"'},url)).toEqual({kind:'invalid'});
     }
   });
 });
