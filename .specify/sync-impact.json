@@ -2,22 +2,21 @@
   "repository": "pyxm1618/xiaoshuyin-frontend",
   "snapshots": {
     "contract": {
-      "previous": "f8e830b0a089cede767b232676ff7243ba67948f",
-      "next": "636bcb9b77d3ca456306216786f37c0911845359",
+      "previous": "636bcb9b77d3ca456306216786f37c0911845359",
+      "next": "04b4af594ba0073754edb9f2f00291a0971ffc1a",
       "files": [
         "packages/generated/openapi.json",
         "packages/generated/openapi.d.ts"
       ],
-      "rationale": "实际BE #515 已正常合并636bcb9b77d3ca456306216786f37c0911845359/treea7a6c71d5565e68aa808a85e325d8feec4be58fd，ordered parents 8f19d50d166c040a61ea98f2eaa48ae98cc02698,1e9efeee77a7e54c02bba11dd12a355d0d574f39。编制时 own52174728569/Spec52174728626 尚待真实完整接纳；禁止提前正式推送/pin。实际整树相对先前tested fe1831c8 只有原G1摘要和case-primary-switch-followup-cancellation测试夹具差异，真实双生成和10 Authority逐字不变。FE实际accepted #207 5b83783/tree1bd8b33，先前已独立A2 6fb5840/tree4efeaabb 的U07+038机械并集原七shared/generated完全不改，previous真实已接受f8e830。94路径/100操作/597 JSON/2空体/210 schema。正式更新需实际BE合后门禁、fresh limited exact source独审及唯一S窗口、前端六CI。无新权限或其它产品修改。",
+      "rationale": "PRIVATE actual source rebind only, not formal acceptance: BE #518 actual merge 04b4af594ba0073754edb9f2f00291a0971ffc1a/tree d79a34fe742825b2980962c5dad9a10d6f78ad11 ordered parents a4a0b8400a163063e24a10793edc3f75b5785425,c6603e2ca0005b64e53a45c1cbb735b19c036554; own52333389741 still in_progress and Spec52333389652 success when prepared. Actual official BE full tree same as independent private c6603 and 10 Authority/2 generated exact. FE current original accepted fc9209. Prior private independent A2 PASS 601fdaba/tree3b1f8691, six nonmetadata files byte-identical and original maintenance hashes unchanged. Only true released-versions GET, 95 paths/101 methods/602 JSON/2 contentless/210 schemas. Await actual BE own green, fresh limited independent source A2 and master sole official PR authorization; no official pin/PR or production. 009/SH01 unrelated separate private candidate remains unchanged.",
       "changedSpecArtifacts": [],
       "maintenance": {
         "feature": "001-fe-wechat-runtime-transport",
-        "rationale": "保既有038独立A2和原U07独立A2：仅获准FE001四共享文件中两独占本地mode/具体请求响应、追加原测试与合体边界测试。原共同门槛与授权来源不变。",
+        "rationale": "Independent thin A1: one exact added released-versions GET with required private,no-store and exact optional after; preserve complete previous request/response contracts and tests.",
         "files": {
-          "apps/miniprogram/transport/index.ts": "b38f7e233dc7625230bfea6a12ff3f543e91fe54ae7fdd708e494bb5d8ec4a4e",
-          "apps/miniprogram/transport/response-contract.ts": "1a2b1731e3d88c9f77bca68c71f6004f6b40a608db7fc8507eb9af88cbbc6ab5",
-          "tests/fe-001/contract.types.ts": "e2cf92501a57a2834af5f12e71511a7bcd4940afd8bd4b7fcf371d22f696f5ef",
-          "tests/fe-001/transport-contract.test.mjs": "e8458f47241d933e92e1440d057dbf28a6f0c27d84976adeaae42a0878f0619d"
+          "apps/miniprogram/transport/index.ts": "ffadafaffbe643787013f14abd37fe6748bb7463704de2329c4b55511eea1557",
+          "apps/miniprogram/transport/response-contract.ts": "efdc7181f0528956f184a81580ab515c35654b876e80dae5223ebbf1c54bc51e",
+          "tests/fe-001/transport-contract.test.mjs": "28beb533b47491717fa6746e4a02e69a7754d6d6528b248286b572dffed6ee75"
         }
       }
     }

@@ -57,7 +57,7 @@ test('every declared response preserves the full reachable OpenAPI schema and re
     }
   }
   expect({ operationCount, jsonCount, contentlessCount }).toEqual({
-    operationCount: 100, jsonCount: 597, contentlessCount: 2,
+    operationCount: 101, jsonCount: 602, contentlessCount: 2,
   });
 });
 
@@ -1108,5 +1108,37 @@ describe('U07 explicit first-goal baseline original receipt', () => {
     }
     const error={code:'CASE_PHASE_CONFLICT',message:'synthetic failure'};
     expect(decodeResponse(write,'post',409,error,plain,writeUrl,JSON.stringify(marked))).toEqual({kind:'http',status:409,data:undefined,error});
+  });
+});
+
+
+describe('staff historically released versions exact read', () => {
+  const route='/api/v1/staff/professional-knowledge/released-versions';
+  const headers={'Content-Type':'application/json','Cache-Control':'private, no-store'};
+  const empty={reviewEligibility:'NOT_ASSESSED',items:[],nextAfter:null};
+  const row={versionId:'00000000-0000-4000-8000-000000000001',semanticVersion:'1.2.3',revision:1,lifecycleStatus:'SUPERSEDED',
+    reviewState:'NEEDS_REVIEW',validityState:'UNKNOWN',releasedAt:'2026-12-01T12:00:00.000Z',updatedAt:'2026-12-27T08:00:00.000Z'};
+  test('accepts actual first and following metadata pages through generated schema', () => {
+    expect(decodeResponse(route,'get',200,empty,headers,route)).toEqual({kind:'data',status:200,data:empty,error:undefined});
+    const next={...empty,items:[row]};
+    expect(decodeResponse(route,'get',200,next,headers,route+'?after=00000000-0000-4000-8000-000000000000'))
+      .toEqual({kind:'data',status:200,data:next,error:undefined});
+  });
+  test('keeps generated metadata shape and rejects a response from a different contract', () => {
+    for (const body of [{...empty,reviewEligibility:'APPROVED'},{...empty,items:[{...row,knowledgeId:'00000000-0000-4000-8000-000000000001'}]},
+      {...empty,items:[{...row,revision:0}]},{...empty,items:[{...row,releasedAt:'2026-12-01T12:00:00Z'}]}])
+      expect(decodeResponse(route,'get',200,body,headers,route)).toEqual({kind:'invalid'});
+  });
+  test('requires non-caching contract metadata and preserves every declared HTTP outcome', () => {
+    for (const [status,code] of [[200,''],[401,'UNAUTHENTICATED'],[403,'FORBIDDEN'],[422,'VALIDATION_ERROR'],[500,'INTERNAL_ERROR']]) {
+      const body=status===200?empty:{code,message:'synthetic error'};
+      const expected=status===200?{kind:'data',status,data:body,error:undefined}:{kind:'http',status,data:undefined,error:body};
+      expect(decodeResponse(route,'get',status,body,headers,route)).toEqual(expected);
+      expect(decodeResponse(route,'get',status,body,{'Content-Type':'application/json','cache-control':' NO-STORE, PRIVATE '},route))
+        .toEqual(expected);
+      expect(decodeResponse(route,'get',status,body,{'Content-Type':'application/json'},route)).toEqual({kind:'invalid'});
+      expect(decodeResponse(route,'get',status,body,{...headers,'Cache-Control':'private'},route)).toEqual({kind:'invalid'});
+      expect(decodeResponse(route,'get',status,body,{...headers,ETag:'"v1"'},route)).toEqual({kind:'invalid'});
+    }
   });
 });
