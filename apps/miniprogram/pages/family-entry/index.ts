@@ -605,6 +605,8 @@ Page({
     this.setData({ closureNotice: '' });
     this.screen?.clear();
     const journey = transport && createJourney(transport);
+    const afterAdviceEntry = this.runtimeEntry;
+
     this.screen = createEntryScreen(journey && {
       ...journey,
       readAuthorisedReturn: async (viewer, selected, signal) => {
@@ -852,7 +854,7 @@ Page({
       this.receiptSubject = undefined;
       this.setData({ mayLogOut: false, sessionNotice: '当前会话已失效，请重新进入。' });
       clearCaregiverPlanReceipt();
-    });
+    }, transport && context ? { transport, expireSession: () => this.expireClosureSession(context, afterAdviceEntry) } : undefined);
     if (openedCase) void this.screen.open(openedCase);
     else void this.screen.refresh();
   },
@@ -1346,6 +1348,15 @@ Page({
     if (answer && !answer.mayLeave()) return;
     void this.screen?.readAssessment();
   },
+
+  readAfterAdvice(): void {
+    if (this.data.chapter || this.data.entry.kind !== 'detail' || !this.data.entry.canCheckAfterAdvice) return;
+    const answer = this.connectedComponent<PhoneContractComponent & { mayLeave(): boolean }>('#a2001-first-answer');
+    if (answer && !answer.mayLeave()) return;
+    void this.screen?.readAfterAdvice();
+  },
+  chooseAfterAdvice(): void { void this.screen?.chooseAfterAdvice(); },
+  confirmAfterAdvice(): void { void this.screen?.confirmAfterAdvice(); },
 
   assessmentHome(): void {
     void this.screen?.select('home');

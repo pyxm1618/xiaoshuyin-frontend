@@ -207,6 +207,7 @@
               <button class="x-primary x-grow" wx:if="{{entry.canReadAssessment}}" bindtap="readAssessment">核对当前评估</button>
               <button class="x-primary x-grow" wx:else data-chapter="goal" bindtap="showChapter">理解与目标</button>
             </view>
+            <button class="x-link x-space" wx:if="{{entry.canCheckAfterAdvice}}" bindtap="readAfterAdvice">核对是否可以继续解决</button>
             <view class="lane-heading">
               <view class="x-title">{{contractVisible ? '两条并行路径' : '行动与准备'}}</view>
               <button class="x-link chapter-link" wx:if="{{entry.canReadAssessment}}" data-chapter="goal" bindtap="showChapter">理解与目标<view class="small-arrow"></view></button>
@@ -365,6 +366,14 @@
         <template is="assessment-recovery" data="{{...entry}}"/>
       </block>
       <block wx:elif="{{entry.kind === 'assessment'}}">
+        <block wx:if="{{entry.afterAdvice}}">
+          <view class="x-body x-card" role="status">{{entry.afterAdvice.notice}}</view>
+          <button wx:if="{{entry.afterAdvice.stage === 'available'}}" class="x-secondary x-space" bindtap="chooseAfterAdvice">我还是想继续解决手机使用问题</button>
+          <button wx:elif="{{entry.afterAdvice.stage === 'selected'}}" class="x-primary x-space" bindtap="confirmAfterAdvice">确认继续</button>
+          <button wx:elif="{{entry.afterAdvice.stage === 'uncertain'}}" class="x-primary x-space" bindtap="confirmAfterAdvice">核对原提交</button>
+          <button class="x-link x-space" bindtap="goBack">返回当前进展</button>
+        </block>
+        <block wx:else>
         <view wx:if="{{entry.body}}" class="x-body x-tight">{{entry.body}}</view>
         <view wx:elif="{{entry.stopMessage}}" class="x-card x-body">{{entry.stopMessage}}</view>
         <view wx:elif="{{!entry.hasPrompt}}" class="x-card x-body">当前没有可展示的评估内容。</view>
@@ -372,6 +381,7 @@
         <a2001-first-answer wx:if="{{entry.firstAnswer}}" id="a2001-first-answer" bind:checkassessment="continueAssessment"></a2001-first-answer>
         <assessment-response wx:if="{{entry.hasPrompt}}" id="assessment-response"
           bind:continueassessment="continueAssessment" bind:assessmenthome="assessmentHome" bind:assessmentprogress="assessmentProgress"></assessment-response>
+        </block>
       </block>
 
       <block wx:elif="{{entry.kind === 'loading'}}">

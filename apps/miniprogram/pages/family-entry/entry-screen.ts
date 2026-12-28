@@ -1,4 +1,9 @@
 import type { AssessmentPrompt } from '../assessment-response/prompt';
+import type { Transport } from '../../transport/index';
+import { createKey } from '../action-feedback/command-key';
+import { continueAfterAdvice } from '../assessment-response/command';
+import { readAfterAdviceOffer, readAfterAdviceCurrent, type AfterAdviceOffer } from '../assessment-recovery/reader';
+
 import { createRequestOwner } from '../../transport/lifecycle';
 import type { RequestOwner, CancellationSignal } from '../../transport/lifecycle';
 import type {
@@ -11,15 +16,18 @@ type ReadResult = PublicEntry | CurrentProblem | (Assessment & { presentedUnders
 
 export type ParentSection = 'home' | 'progress' | 'mine';
 
+type AfterAdviceStage = 'checking' | 'available' | 'selected' | 'submitting' | 'uncertain' | 'unavailable' | 'recorded';
+
+
 export type EntryView =
-  | PublicEntry | Extract<Assessment, { kind: 'unknown' }> | { kind: 'assessment'; body: string | null; hasPrompt?: true; stopMessage?: string; canOpenUnderstanding?: true } | RecoveryView | Extract<OwnProfile, { kind: 'mine' }>
+  | PublicEntry | Extract<Assessment, { kind: 'unknown' }> | { kind: 'assessment'; body: string | null; hasPrompt?: true; stopMessage?: string; canOpenUnderstanding?: true; afterAdvice?: { stage: AfterAdviceStage; notice: string } } | RecoveryView | Extract<OwnProfile, { kind: 'mine' }>
   | { kind: 'safety'; canReadReferral?: true; publicReason: string | null; supportText: string }
   | { kind: 'loading' | 'unconfigured' | 'no-current' }
   | { kind: 'current'; statusLabel: string; phaseLabel: string }
   | {
     kind: 'detail'; statusLabel: string; phaseLabel: string;
     focusUnderstanding?: true; canCheckSummary?: true; understandingLabel: string; caseChanges: string; supportText?: string;
-    canReadAssessment: boolean; canCheckPriorAssessment: boolean; canWriteInitialStatement: boolean;
+    canReadAssessment: boolean; canCheckAfterAdvice?: true; canCheckPriorAssessment: boolean; canWriteInitialStatement: boolean;
   };
 
 function supportText(resources: { label: string; contact: string }[]): string {
@@ -41,10 +49,11 @@ export function createEntryScreen(
   authorisation?: AuthorisedReadContext,
   renderNavigation?: (section: ParentSection, visible: boolean) => void,
   onSessionUnavailable?: (reason?: 'no-family') => void,
+  afterAdvice?: { transport: Transport; expireSession(): void },
 ) {
   let owner: RequestOwner | undefined;
   let locator: CaseLocator | undefined;
-  let route: 'current' | 'understanding' | 'detail' | 'assessment' | undefined;
+  let route: 'current' | 'understanding' | 'detail' | 'assessment' | 'after-advice' | undefined;
   let section: ParentSection = 'home';
   let navigationVisible = false;
 
@@ -56,6 +65,11 @@ export function createEntryScreen(
   let assessmentCorrection: string | undefined;
   let presentedUnderstanding: PresentedUnderstanding | undefined;
   let checkingUnderstanding = false;
+  let canCheckAfterAdvice = false;
+  let afterAdviceStage: AfterAdviceStage | undefined;
+  let afterAdviceOffer: AfterAdviceOffer | undefined;
+  let pendingAfterAdvice: { offer: AfterAdviceOffer; key: string } | undefined;
+
 
   function cancelRequest() {
     owner?.cancel();
@@ -65,6 +79,10 @@ export function createEntryScreen(
     assessmentCorrection = undefined;
     presentedUnderstanding = undefined;
     checkingUnderstanding = false;
+    canCheckAfterAdvice = false;
+    afterAdviceStage = undefined;
+    afterAdviceOffer = undefined;
+    pendingAfterAdvice = undefined;
   }
 
   function project(facts: Exclude<ReadResult, { kind: 'session-unavailable' }>, focusUnderstanding?: PresentedUnderstanding) {
@@ -101,6 +119,8 @@ export function createEntryScreen(
       route = focusUnderstanding ? 'understanding' : 'detail';
       locator = { caseId: record.caseId, version: record.version };
       canReadAssessment = facts.canReadAssessment;
+      canCheckAfterAdvice = Boolean(afterAdvice && !authorisation?.readOnly && !focusUnderstanding && record.status === 'OPEN' && record.phase === 'ASSESSMENT');
+
       const understanding = facts.understanding;
       const status = understanding?.status === 'CONFIRMED' ? '已确认'
         : understanding?.status === 'DISPUTED' ? '存在异议' : '已呈现';
@@ -115,6 +135,7 @@ export function createEntryScreen(
           ? { canCheckSummary: true } : {}),
         understandingLabel, caseChanges: facts.caseChanges.join('\n'),
         ...(facts.support.length ? { supportText: supportText(facts.support) } : {}),
+        ...(canCheckAfterAdvice ? { canCheckAfterAdvice: true as const } : {}),
         canReadAssessment, canCheckPriorAssessment: !authorisation?.readOnly && record.status === 'OPEN' && record.phase === 'INTAKE',
         canWriteInitialStatement: !authorisation?.readOnly && facts.initialStatementAllowed,
       }, locator, undefined, focusUnderstanding);
@@ -193,6 +214,74 @@ export function createEntryScreen(
     const selected = locator;
     const context = authorisation;
     await load(signal => journey.readAuthorisedAssessment(context, selected, signal), selected);
+  }
+
+  function renderAfterAdvice(stage: AfterAdviceStage, notice: string): void {
+    afterAdviceStage = stage;
+    // Never hand a Case, target, revisions, or request key to Page data.
+    render({ kind: 'assessment', body: null, afterAdvice: { stage, notice } });
+  }
+  function expireAfterAdvice(request: RequestOwner): void {
+    if (!request.active || owner !== request || route !== 'after-advice') return;
+    cancelRequest();
+    render({ kind: 'loading' });
+    afterAdvice?.expireSession();
+  }
+  async function readAfterAdvice(): Promise<void> {
+    if (!afterAdvice || !journey || !authorisation || authorisation.readOnly || !locator || route !== 'detail' || !canCheckAfterAdvice) return;
+    const selected = locator;
+    const context = authorisation;
+    cancelRequest();
+    const request = createRequestOwner();
+    owner = request; locator = selected; route = 'after-advice';
+    renderAfterAdvice('checking', '正在核对当前问题。');
+    const current = await readAfterAdviceCurrent(afterAdvice.transport, context, selected.caseId, request.signal, selected.version);
+    if (!request.active || owner !== request) return;
+    if (current.kind === 'session-unavailable') { expireAfterAdvice(request); return; }
+    if (current.kind !== 'current' || current.status !== 'OPEN' || current.phase !== 'ASSESSMENT') {
+      renderAfterAdvice('unavailable', '当前无法核实是否可以继续，请返回查看进展。'); return;
+    }
+    const result = await readAfterAdviceOffer(afterAdvice.transport, context, current, request.signal);
+    if (!request.active || owner !== request) return;
+    if (result.kind === 'session-unavailable') { expireAfterAdvice(request); return; }
+    if (result.kind !== 'available') {
+      renderAfterAdvice('unavailable', result.kind === 'uncertain' ? '暂时无法核对，请返回后重新查看。' : '当前没有可用的继续入口，请返回查看进展。'); return;
+    }
+    afterAdviceOffer = result.offer;
+    renderAfterAdvice('available', '你可以明确选择是否继续解决当前手机使用问题。');
+  }
+  function chooseAfterAdvice(): void {
+    if (route !== 'after-advice' || !owner?.active || afterAdviceStage !== 'available' || !afterAdviceOffer) return;
+    renderAfterAdvice('selected', '已选择继续解决当前问题。请确认是否提交这次选择。');
+  }
+  async function confirmAfterAdvice(): Promise<void> {
+    if (!afterAdvice || !authorisation || authorisation.readOnly || route !== 'after-advice' || !owner?.active) return;
+    const request = owner;
+    const context = authorisation;
+    const replay = afterAdviceStage === 'uncertain' && !!pendingAfterAdvice;
+    if (!replay && (afterAdviceStage !== 'selected' || !afterAdviceOffer || pendingAfterAdvice)) return;
+    const selected = replay ? pendingAfterAdvice?.offer : afterAdviceOffer;
+    if (!selected) return;
+    renderAfterAdvice('submitting', replay ? '正在核对原提交结果。' : '正在核对后提交这次选择。');
+    if (!replay) {
+      const key = await createKey();
+      if (!request.active || owner !== request) return;
+      if (!key) { renderAfterAdvice('selected', '暂时无法提交，请再次确认后重试。'); return; }
+      pendingAfterAdvice = { offer: selected, key };
+    }
+    const pending = pendingAfterAdvice;
+    if (!pending) return;
+    const result = await continueAfterAdvice(afterAdvice.transport, context, pending.offer, pending.key, request.signal, replay);
+    if (!request.active || owner !== request) return;
+    if (result.kind === 'session-unavailable') { expireAfterAdvice(request); return; }
+    afterAdviceOffer = undefined;
+    if (result.kind === 'uncertain') {
+      // Retain only this one logical request in memory, never a fresh key or auto-POST.
+      renderAfterAdvice('uncertain', '尚无法核实这次提交的结果。可以核对原提交，或返回查看当前进展。'); return;
+    }
+    pendingAfterAdvice = undefined;
+    if (result.kind === 'recorded') renderAfterAdvice('recorded', '已核实这次选择。你可以返回当前问题进展。');
+    else renderAfterAdvice('unavailable', '当前无法核实本次选择，请返回重新查看进展。');
   }
 
   async function openAssessmentCorrection(): Promise<void> {
@@ -282,6 +371,8 @@ export function createEntryScreen(
   }
 
   async function back(): Promise<void> {
+    if (route === 'after-advice') { await refresh(); return; }
+
     if (route === 'understanding') await returnToProgress();
     else if (route === 'detail') await select('home');
     else await refresh();
@@ -293,5 +384,5 @@ export function createEntryScreen(
     render({ kind: 'loading' });
   }
 
-  return { refresh, open, readAssessment, openAssessmentCorrection, continueAssessment, openAssessmentUnderstanding, readSavedSummary, returnToProgress, select, back, clear };
+  return { refresh, open, readAssessment, readAfterAdvice, chooseAfterAdvice, confirmAfterAdvice, openAssessmentCorrection, continueAssessment, openAssessmentUnderstanding, readSavedSummary, returnToProgress, select, back, clear };
 }
