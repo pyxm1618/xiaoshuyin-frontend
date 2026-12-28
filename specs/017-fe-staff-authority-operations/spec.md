@@ -168,3 +168,15 @@ CONNECTED 仅明确已实际服务衔接（不等于电话接通）；UNREACHABL
 依据 V1 产品 §22.2、技术 §34.2（待处理范围与实际期限）、V1-C34、原 FE017 T005–T007/T012 与后端 038 #513。原经办人在真实范围核实后重新登录，现有待接手或本人待核列表都会移除此项，且 T012 同会话原键回执不适用；这不是已完成删除。当前本人精确同案 DATA_RIGHTS 分派和原 GLOBAL 父授权下，可从既有资料申请工作台主动读取本人已核实、仍需办理的事项。只显示服务端给出的 requestId、持久 status（IN_PROGRESS/PARTIAL/FAILED）、原核实时间和在线办理期限（精确 UTC 六位）、真实非空待处理类别。原经办 Account/Person、原 Family/CASE/assignment/parent GLOBAL 链及现势权限和真实原已核范围由服务端逐次核，当前同人换链或其他工作人员不能看到原经办事项。合法空不等于所有历史或删除完成；不得凭期限、类别、消失或前端计算推定完成、当前状态、来源正文或百分比。
 
 原已存在 listStaffCaseDataRequests GET 按显式 view=MY_VERIFIED_PENDING_PROCESSING 开独立第三只读投影，服务端发放不透明 vp1 游标；响应严格五字段及 nextCursor，由唯一 FE001 已有生成类型及实际请求意图区分。原两个列表、原接手与核实确认、原 T012 已发送未知结果回执/原键绑定与写权限均保持。新页不参与旧 claims、不发写、不要求填 ID 或旧键、不代替核实回执。重新读取、换视图、离场、401、403/404、原分派失效或换人清除旧结果；真实 422 页游标可回首页，500/503/网络/不合契约明确不可读取，不伪作空；不新增角色、专业内容、真实数据处理、历史列表或业务操作。
+
+## T017（拟编号）· 曾发布专业知识版本行政元信息（私有未签）
+
+未签私有准备，只在实际独审 S 811e629a9afb5de173313ce9c2cc3ce840b5e3d6/tree e3e4dd5ccdbf5b6fdcf4c25f659461c27b067128 上作结构校验。真实正式 FE integration 仍 fc9209c36b9fd4950407587ce72d6d39c719e438，尚未正式接收新 GET。BE #518 真实已合 04b4af594ba0073754edb9f2f00291a0971ffc1a/tree d79a34fe742825b2980962c5dad9a10d6f78ad11，已核 Spec 52333389652 success，own 52333389741 仍 in_progress（双 G1 尚在运行）。正式后端及 FE001 S 受理的前置均未解除。本节 CONTRACT/ADMISSION 只是私有真实生成合同上的候审范围，绝非现正式父上准入。
+
+[CONTRACT] GET /api/v1/staff/professional-knowledge/released-versions
+
+上位 V1 产品 §22.2 L5894–5928、技术 §28.10 L3929–3963、原 017 spec L36–50/109–115。掌门已裁决限于已有 GLOBAL PROFESSIONAL_REVIEW 职员的同一原专业行政权链；专业资格、批准、当前能否供家庭使用均独立。仅在原“我的当前分派→查看专业知识候选版本”同一获准工作区提供主动“查看曾发布版本 / 返回候选版本”。默认仅旧候选查询。旧 T011/T014 与原候选 GET 不变。非新权能，不新增授权、审批、发布/撤销、编辑、临床判断、真实源或历史正文。
+拟新增 GET /api/v1/staff/professional-knowledge/released-versions?after=<version UUID>（BE R1.1 计划候审，现正式接口不存在）。严格 200 {reviewEligibility:"NOT_ASSESSED",items:[{versionId,semanticVersion,revision,lifecycleStatus,reviewState,validityState,releasedAt,updatedAt}],nextAfter}。只真实曾发布 released_at 非空且 V1/DIGITAL_USE、原记录 lifecycle PUBLISHED/SUPERSEDED/RETIRED/EXPIRED；排 CANDIDATE、未发布即退役、其它场景。归属/状态源不可判或故障不伪空。独立 reviewState PENDING/CURRENT/NEEDS_REVIEW 及 validityState UNKNOWN/VALID/INVALID，逐值展示实际记录，绝不合并成“当前有效”“可使用”“已审核资格/已批准”；时间为真实 UTC ISO 毫秒，完整真实 versionId 与原时间可展开消歧。明确“此处只显示曾发布记录，不代表仍可用或审核资格，不能审批”。只八字段；无 knowledgeId、正文、标题、hash、来源、人员/审批/资格凭证、家庭/Case/有效窗口等，零写。无手填 ID、无跳转到专业操作。真实隔离合成验证绝不当真实生产批准。
+固定20条、服务端 UUID ASC 严格 > after；真实 nextAfter 仅页末实际 ID 或 null，浏览器不猜（20条且null可结束）；无伪总数/快照；不自行过滤错误页。合法200空才“当前没有曾发布版本”。401失效、403当前无权、422游标无效回首页、500/网络/契约异常清旧并不可读；严 private,no-store，错误不载数据。逐页与前后核同一当前会话/原唯一grant；切换角色/失权/离开/hidden 丢弃旧结果和游标；迟到响应不得影响新主体或另一视图。原候选视图与历史分别独立读，不从一个推另一个。不准产品提前使用未经正式真实生成合同。
+
+R2 唯一真实历史只列原同版已消费发布证据和正式 RELEASED 审计匹配的真实曾发布记录；无法证明任一待证行（包括前瞻）整页通用 500，不回数据/游标，FE 不把故障作空。不读取内部证据、不扩大权限或资格，不修改专业判断。
