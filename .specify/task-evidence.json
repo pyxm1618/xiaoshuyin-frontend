@@ -1,17 +1,16 @@
 {
   "repository": "pyxm1618/xiaoshuyin-frontend",
-  "feature": "006-fe-goal-solution-direction",
-  "base": "8f287057af8ddd635b45ae0603e1b16f15109b45",
-  "binding": "593135f723137216db1875417376a6a475c01bc70619dc483418dcdb86f574ec",
+  "feature": "017-fe-staff-authority-operations",
+  "base": "e126a609bf46b07021be5baae1842d283794005e",
+  "binding": "9659f1ab6588bbe859cee7b892a91ba9ac66f113a6386ae10d00c773764d9432",
   "tasks": {
-    "T110": {
-      "taskDigest": "5e20799b2b6f52532a71f983a62c2699437cdd6538195898f6b0c7d1caef9b42",
+    "T017": {
+      "taskDigest": "1ce85bfa9f0f73f8d4f203d4b048a1c383ab9f928427e40d11c9f481000bb74f",
       "files": [
-        "apps/miniprogram/pages/family-entry/index.ts",
-        "apps/miniprogram/pages/understanding-goal/first-goal.ts",
-        "apps/miniprogram/pages/understanding-goal/index.ts",
-        "apps/miniprogram/pages/understanding-goal/index.wxml",
-        "tests/fe-006/first-goal.test.mjs"
+        "apps/operations/operations.tsx",
+        "apps/operations/professional-candidates.tsx",
+        "apps/operations/staff-session.ts",
+        "tests/fe-017/professional-candidates.test.mjs"
       ]
     }
   }
