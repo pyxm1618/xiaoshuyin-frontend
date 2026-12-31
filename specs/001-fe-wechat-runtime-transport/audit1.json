@@ -2,18 +2,26 @@
   "feature": "001-fe-wechat-runtime-transport",
   "role": "Plan AI 2",
   "decision": "PASS",
-  "evidence": "2026-12-11，独立 Plan AI 2（Codex /root/plan_audit）对齐前端 Main 8451e1968e61c9ccad0a9557961282eea1c5f337 和同源后端正式 0936da22c0b6a08b42bef76d7ac9b20ae168c1b3，续签五工件和准确 Authority tuple。核验官方技术设计及两份生成件 blob、17 个下游处分、前后 Transport 索引逐字节再生、正式增删操作与计数、受控维护范围和绑定。核实按 Plan ID 的原历史类型及分支拒绝继续在正式 schema 验证之后确认。现有断言和真机义务保持。开发者实跑严格类型检查及 FE-001 和现有随访共八套 166/166，独审与正式 CI 分别以准确 Head 为准。",
+  "checkedAt": "2026-12-31T12:45:04Z",
+  "frontendBase": "1367993bb19f190c730b7dd98ffb9c1054500317",
+  "planningHead": "5b8a4a82021996384babc70126f79092460dfdd7",
+  "planningTree": "ecd89ddf8d06443e6e1b0eeac0f067f061aebe2e",
+  "contractSource": "fb6f8b08b6a924d1ee0dcb32dacca0d26676d9f5",
+  "newTasks": [
+    "T026"
+  ],
+  "evidence": "2026-12-31 独立 Plan AI 2（Dot /root/xiaoshuyin_master/fe_f05_1_existing_error_diagnostics_non_db_verification_20261231/f05_1_ordinary_diagnostics_fresh_limited_a1）以只读 Git 实际复核精确五件候选 5b8a4a82021996384babc70126f79092460dfdd7 / tree ecd89ddf8d06443e6e1b0eeac0f067f061aebe2e，唯一父 1367993bb19f190c730b7dd98ffb9c1054500317。五件均严格保留原全部字节，仅追加一项未勾 T026，与 RR9 T025 保持分离；原任务、旧签、生成合同、治理、归属及业务路径不变。核实 FE-ENGINEERING 真实 selector、三既有路径、测试引用、共同 001/015 完整依赖及原 FE-015 技术限签 SHA-256 445b3054080fd4bdbcfe70153efdb132f2e300ff200c59a9edd247a30effe50b。限退后 R2 唯一净差更正 machine kind 为 implementation，与实际 governance 的 pathClass / validateSliceDelivery 一致，并仍保全量共享检查。独立计算实际五件摘要（仅 tasks 完成框按原 planDigest 规范化），相对于官方 BE integration 1d4a28c3303264daafef2cd076079cbe3890df4b 核齐 FE 基线十份 imported Authority 与两份生成件的全字节、sourceBlob 和 SHA-256；实际 OpenAPI 96 路径、102 操作、611 状态槽、210 schema。无新 Authority 差量，继承旧签的 authorityImpact，不制造新 impact 记录；最终正式原生验证、共享 freshness、独立 Audit 2、正式 CI 和实际基线准入另行核验。本签仅为上述精确规划内容的独立 Audit 1，不是部署、生产、真机、业务或 F05-1 完成证明。",
   "artifacts": {
-    "spec.md": "df56fa6e3f23b50b5cd49c09f3a596f29bc9be7d4dcee4c01fed1ea6ea5705b3",
-    "plan.md": "a65b1fda93413b43bb54670eeb9301a950820610f57a4e30e7b860be8a0db8f0",
-    "checklist.md": "a4c8c6b09bcc697e582eead2de3a70408f61322d97e5d88c1571b352aa548249",
-    "tasks.md": "b00aed227a3967fe5a96bf7972f02d564d39ee783607c2444dfc1a7d077bf5ac",
-    "analyze.md": "5117cfe6240592c4847db892f77f315166cd8581b41a223ce95af6db90f3428c"
+    "spec.md": "66128989bf42360beae60c286db0e9f592d77615a33c6dad0538b1bba7560fee",
+    "plan.md": "e64ce19f7404c88237c3563b304ac1b5cde4df24344e14fe122a7e3eb74eacae",
+    "checklist.md": "7917ee76f4d59ce662886e98cfdf9b0ca3ed614bee9bc28b694fcb3072249d85",
+    "tasks.md": "150d3e932d2259c81610152d5a7a282b501504f32b7cdc366f26afc96fe9f831",
+    "analyze.md": "3c8c165ba3a9f14e9ba30b7f4e35d4e23657ee2cfc3fd8bcf9bdd9649bc9b485"
   },
   "authorityImpact": "305473f5353286d2ac51cac9a94f72709e4284176ff211ff2295b9d8cee50186",
   "semanticAssessment": {
     "businessSemantics": "NONE",
-    "rationale": "仅同源同步已批准技术设计及正式生成件，允许已登记 Transport 保持原精确历史请求和响应类型。没有小程序业务路径接入、授权或任务变更。",
-    "evidence": "独立核对 #418 的回访查询和成功响应 opt-in、#424 最小本人参与标识 GET、两份正式同源生成件，原 Plan ID 历史和其他已登记消费路径均保留。"
+    "rationale": "非流式 HTTP 既有受理及终态的同 owner 本地工程记录；独立局部编号、固定 kind、受限相对时长、即时 owner 失效与惰性窗口。无新网络、持久化权力、身份/权限、安全、专业判断、附件动作、业务产品、API、消费者或外发；普通数据及原始附件接口保持原合同，技术分类不得解释为业务完成。",
+    "evidence": "实际 FE-ENGINEERING 请求、可靠性与隐私、FE001 FR-004/005 和 AC-06；真实共同 transport/index.ts 受原校验与结算约束；FE015 T110/T112 的原文本与原字节路径同 hook，原限签要求仅机械末态、独立局部编号、无额外字段，原授权/文件操作不变。冻结 Spec/Plan/Checklist/Tasks/Analyze 的新增条款明确限域、反例和验收；本签不声称实现已通过。"
   }
 }
