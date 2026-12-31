@@ -307,3 +307,11 @@ FE-003 可审阅正式回访读取合同。业务接入准入、目标后端与�
 正式生成 JSON `70d40429d79652955a2e447dbeceb7f8171c001f` 与类型 `fa66e1a736210905e2662aa74c3c9a48ee3356ed` 来自同一正式树。现有 followups GET 的精确 Plan 历史成功分支与 schema 保留，查询与成功响应新增互斥的当前回访分支。本人参与标识的 GET 新增一个最小响应组件，既有组件及全局认证、servers 不变。操作总数 83→84，JSON 响应 481→484，派生 schema 683→691，无正文响应仍为原 logout 204。严格生成器及原断言继续适用，计数只按真实产出更新。后端 #418/#424 的新前端路径与业务准入另行处理。
 
 只替换正式生成件时，现有 FE-014 精确历史消费者在开发检查中因成功响应联合类型无法解构而触发 TypeScript 错误。适用既有受控 Transport 维护规则，在已批准的 Transport 请求边界按实际编码的 Plan ID 查询核对成功分支，先完整执行原正式 schema 解码；错配返回协议 invalid。保留现有精确历史消费文件、Scope 与业务行为，新增正负例复验两分支与旧类型入口。
+
+## 2026-12-31 T026 狭域分析及完整共享依赖
+
+前端准确集成基线 `1367993bb19f190c730b7dd98ffb9c1054500317`（树 `0b424107617f63d51b2b5f04caad11f956644be5`）。原 FE-001 24 任务与签字原字节保持；本新增 T026 独立规划候选不占真实 RR9 T025 或混入其私有规划。不由本次改历史证据、审计数字或候选。工程设计《V1前端工程技术设计.md》L33–36 已明确请求生命周期及有限诊断字段；原 configured-api.ts 只按获准 HTTPS 配置创建原 Transport，current-problem 等原 owner 会在实际范围失效时取消。原 index.ts、lifecycle.ts 只分类返回与单次结算，没有本次的同 owner 关联工程记录，工程探针合成 ID 不能替代普通应用通路。因共同 post-preflight 入口也命中 FE-015 T110 与 T112，不能解释成只某一普通页面。真实 FE-015 共同技术限定核定允许统一固定类别、局部 owner 编号、原字节不变；记录摘要 SHA-256 `445b3054080fd4bdbcfe70153efdb132f2e300ff200c59a9edd247a30effe50b`。原 registry 已登记 index.ts 共同 001／015，lifecycle 和测试属 001；不改任何登记或业务规则，无 Step 4 依赖。原 authority 与合同声明保持，新增任务没有外部权利或 clinical judgment。
+
+本轮实核官方后端 integration `1d4a28c3303264daafef2cd076079cbe3890df4b` 与既有 FE pin 的每一份 imported Authority（10 份）及两份 generated 合同全部实际逐字相同，与各项 manifest SHA-256 一致。前端 contract-source 固定后端 `fb6f8b08b6a924d1ee0dcb32dacca0d26676d9f5`；Authority pin 为 `d6081325376e1abfb9f5348ca63e5c30a58dbe21`。当前实际 JSON SHA-256 `e79229f03281d8cc14c81672f0f2e969a231962d66b7186aa7daf30fa3dbe0ec`、d.ts `2be6e671c06e1bdb08bf9e03e2f2211b41abc0ba553930289aca9bbe506a0a46`。OpenAPI 实际 96 路径、102 operations、611 状态槽、210 components.schemas，使用完整生成合同及约束闭包，不依赖局部 operation 投影，保当前索引和全部原 Authority。该事实只说明相关原件相等，不将 BE 1d4a 尖端或私有 RR9 等待中的合同宣称已经正式受理。后续若实际集成父或原合同有差异，依法复核全量 freshness、全部原与新任务及共享范围。
+
+FR-004／005 与现有 AC-03／06／09 的技术增量覆盖 T026：普通 configured-api 请求的分类、匿名同 owner 关联、过期和取消隔离；新增本地诊断不得影响既有 T015–T024 类型、回执、原权限、附件、真实微信行为和对照证据。BE §31A 监控不是客户端读服务端关联 ID 或生产 APM 的授予。普通 HTTP 工程证和原工程 probe 分开，新本地合成定向验证不替代真实微信、服务端、生产、运营或整 F05-1 证据。新增实际冻结五件由 Plan AI 2 独立审、T026 未勾；不把预演、自测、共享域限签或旧 PASS 当作正式准入或独立 A2。
