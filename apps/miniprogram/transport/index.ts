@@ -1,5 +1,5 @@
 import type { operations, paths } from '../../../packages/generated/openapi';
-import { createRequestOwner, runOwnedRequest } from './lifecycle';
+import { beginRequestDiagnostic, createRequestOwner, runOwnedRequest } from './lifecycle';
 import type { CancellationSignal } from './lifecycle';
 import {
   consentsPath, dataRequestsPath, decodeResponse, followupsPath, mePath, ownDataRequestPath,
@@ -764,6 +764,7 @@ export function createTransport(config: TransportConfig): Transport {
       if (cancelled) owner.cancel();
     });
     if (external?.cancelled) owner.cancel();
+    const diagnose = beginRequestDiagnostic(external);
 
     try {
       const result = await runOwnedRequest({
@@ -771,6 +772,7 @@ export function createTransport(config: TransportConfig): Transport {
         timeoutMs,
         execute: (signal) => dispatch(platform, init, signal, path, method, runtime?.exportVersion === true, ownObservedMemberName),
       });
+      diagnose?.(result.kind);
       return result;
     } finally {
       unsubscribeExternal?.();

@@ -1,16 +1,15 @@
 {
   "repository": "pyxm1618/xiaoshuyin-frontend",
-  "feature": "017-fe-staff-authority-operations",
-  "base": "d7487a1ae56025329eaf4cd1cb94351d1d1be9a1",
-  "binding": "fdf917dc6540d8c02ca28a9f6c23de23483407d1435b79f85552f21afcafc8e8",
+  "feature": "001-fe-wechat-runtime-transport",
+  "base": "13036b3c7c95671c54b97f524a5fa59365ea9904",
+  "binding": "0a93eeec6193a9740a20c1f3157605baed42cc46fb03eb0ab838dffe1dda681e",
   "tasks": {
-    "T018": {
-      "taskDigest": "7c1cf82b53397bace5ed137cba2a1a5e90dc9e87fe8e2ba1c70d165363ca5d0f",
+    "T026": {
+      "taskDigest": "6351436bd81e96420e783195cbfc3533b863d0783d41dc06f125a27f4719e134",
       "files": [
-        "apps/operations/operations.tsx",
-        "apps/operations/staff-session.ts",
-        "apps/operations/tests/staff-session.test.ts",
-        "tests/fe-017/staff-session.test.mjs"
+        "apps/miniprogram/transport/index.ts",
+        "apps/miniprogram/transport/lifecycle.ts",
+        "tests/fe-001/lifecycle.test.mjs"
       ]
     }
   }
