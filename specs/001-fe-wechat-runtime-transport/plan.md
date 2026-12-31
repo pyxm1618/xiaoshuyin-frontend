@@ -221,3 +221,13 @@ T015/T016/T017 可分别交付，T018 依赖 T016，T019、T020 可独立推进�
 从正式后端快照复制逐字节一致的 OpenAPI、TypeScript 类型和来源清单，用前端基线已准入的生成器重建索引。逐操作比较请求、响应及传递 schema，以全量闭包、媒体、空响应、类型检查和远端来源门禁验证正式快照。既有闭包测试仅按实际生成件刷新计数，校验方式沿用当前门禁。
 
 受控验证覆盖场景请求的版本边界和原样转发、原私密应答、两种责任回执、原消息回执、对话失败和按 `run_id` 回读，检查缺字段、错误状态及私密字段混入。核对仅 DIALOGUE 声明 `Location` 以及回读的各个 JSON 状态。相关业务切片在各自获准范围内核对命令版本、受众及读写消费。这个同步沿用冻结任务和 #45 原构建的真机证据，交付验收为正式 CI 与独立 Audit 2。
+
+## 2026-12-31 T026 有限工程维护实施计划（F05-1）
+
+前端准确集成基线 `1367993bb19f190c730b7dd98ffb9c1054500317`（树 `0b424107617f63d51b2b5f04caad11f956644be5`）。沿前述 Allowed Paths 与原已登记 Ownership，T026 只允许 `apps/miniprogram/transport/lifecycle.ts`、`apps/miniprogram/transport/index.ts`、`tests/fe-001/lifecycle.test.mjs`。index.ts 共同 FE-001／015，原 FE-001 通用工程单写；不借 FE-015 T110／T112 已有批准授权新业务或读取。FE-015 共同技术接点有限核定记录 SHA-256 `445b3054080fd4bdbcfe70153efdb132f2e300ff200c59a9edd247a30effe50b`，不替代 Audit 1／2 或授权业务办理。 不写 configured-api.ts（FE-002）；实际正常应用从该既有入口进入原 Transport。原 FE-015 导出、回执、原附件读写、当前授权、原消费者及原测试路径一律不改，只作适用差额回归。实现 kind 按现有 implementation，仍执行共同路径全量与非主归属复核，非 transport-maintenance 豁免；无新归属、依赖、API 或 Authority 变更。
+
+原前置校验和调度边界之后挂接一次观测，原 runOwnedRequest 结算后仅投影固定 kind。真实 owner.signal 作为 WeakMap 的局部能力，局部编号独立递增，32 请求有界、60 秒自受理后读／写剪除，原取消先清该 owner 再通知，防止过期及旧代际回包重新追加。读取只按该信号返回允许字段拷贝，诊断错误不影响原请求。无原 owner、被拒或预取消不观测，绝不生成虚构 HTTP 事件；实际 owner 取消仍保原 cancelled 结果，不保可读已失效记录。应用无新增页面或消费者，不上传、不记录任何敏感数据、也不通过附件类型区分用户操作。
+
+实施前以真实目标基线的完整 imported Authority、两套 OpenAPI 生成件、原索引再生及全部操作和传递 schema 确认 freshness。共享通用 Transport 不使用局部合同等价豁免或新 ADMISSION 小组覆盖旧任务。维持既有请求、状态／媒体／正文校验、强类型与 owner 生命周期不变。
+
+验证以实际 configured-api→原 typed Transport 合成平台回调路径为定向入口，覆盖并发反序、独立 owner 局部编号、合法 HTTP 成功／HTTP 错误／网络／平台超时／本地超时／取消／协议 invalid、单终态和迟到清理；原无有效 owner 或预检不放行不建记录，容量及 60 秒读界、诊断时钟失败、输出字段精确无敏感内容。FE-015 两条合法下载走原真实调用条件，对照普通文本 T110 和 T112 byte-preserving 非规范排版 UTF-8，验证同 URL／原头／次数／模式／原返回值；拒绝／到期／取消／迟回时原不写文件、不交付，依原有各入口语义区分 401／403／404、到期及暂时失败，不以技术诊断类别重新解释。复用既有 return-export.test.mjs、cold-return-history.test.mjs、return-session-expiry.test.mjs 的适用回归，不改其原定义、断言、历史证据或勾选。原正式 T005、T021–T024 证据按实际适用性复核，必要目标 Runtime 验证、锁定 TypeScript/Vitest、全量合同与既有工程门禁后交新独立 Audit 2；纯本地合成测试不冒真机或后端。T026 未验不勾选。原审计签字由实际 Plan AI 2 续签新五件，不由开发者替代；如 RR9 先整合，机械保留 T025／T026、重绑实际父树与受影响规划摘要，核实共同合同，不重做无关成果。

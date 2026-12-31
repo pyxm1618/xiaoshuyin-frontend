@@ -412,3 +412,13 @@ FR-001–FR-007、AC-01–AC-09、Plan、Checklist、全部任务定义／完成
 后端 Main `0936da22c0b6a08b42bef76d7ac9b20ae168c1b3` 的正式合同与 V1 技术设计同源。#418 的 `GET /api/v1/cases/{id}/followups` 保留按 `planVersionId` 读取的精确历史，新增与其互斥的 `view=CURRENT_CONFIRMED_RETURN`。#424 的 `GET /api/v1/participations/self/active` 只读本人当前获准的参与标识，成功响应标明 `private, no-store`。Transport 继续从正式生成件派生索引，覆盖 84 个操作、484 个 JSON 响应与 1 个无正文响应。原冻结要求、任务、授权与验收仍适用。新增前端业务按独立工作线准入。
 
 按 Plan ID 读取的既有 Transport 调用在生成解码后仅接受对应的精确历史分支，保持现行应用类型兼容。当前回访通过正式 opt-in 查询，生成的通用响应仍保留两分支。
+
+## 2026-12-31 T026：正式应用非流式 HTTP 本地脱敏诊断（F05-1 工程子件）
+
+[AUTH:FE-ENGINEERING] 请求、可靠性与隐私
+
+在既有 FR-004／005 的请求所有权、唯一结算、可靠性及隐私约束内，为正常应用进入同一通用 Transport 的已获准非流式 HTTP 请求新增有限本地工程诊断。该范围不是某一页面独占：包括原 FE-015 T110 正常文本下载与 T112 原 `originalAttachment:true` 字节下载成功通过原前置校验的请求。只有原 `createRequestOwner` 产生的 authentic active outer signal 可观察；不为诊断新增 owner。预检拒绝、已撤 owner、未提供或非原 signal 不产生可读 HTTP 诊断记录。
+
+同一 owner 范围内的独立局部匿名编号关联原受理 START 及唯一终态 TERMINAL；编号不从身份、路由、请求内容或时间派生，不用全进程公用递增序号。仅记录固定 result.kind（data/progress/http/network/timeout/cancelled/invalid）与有限非负相对毫秒，不记录远端错误字符串、HTTP 状态明细、URL、身份、凭据、请求或响应内容、头、文件及原始字节、版本、游标、收件号、绝对时间或任何业务标签。最多保留 32 个请求的成对事件；自受理 60 秒后查询不可读，通过读／写惰性剪除，不承诺定时物理擦除。撤销外层 owner 先清所辖记录再通知原监听，已取消范围不可查询，迟回不能复活或影响当前 owner；已取得的安全快照不承诺强制擦除。无存储、网络上报、日志、追加 HTTP 头、跨端 trace、运营人员入口、新业务权限或消费者。诊断时钟或记录故障不得改变原请求及终态。固定 data 仅指原 Transport 解码结果，不代表业务处理、实际文件写入或送达。
+
+维持 ENGINEERING / NONE / NOT APPLICABLE / Step 4 NONE。新诊断不改变任何正式业务或临床语义、合规、安全、身份、授权、附件或服务端合同。全部既有任务和证据继续有效，仅新增 T026，实际应用定向验证不等同真实微信、服务端 APM、生产或整项 F05-1。

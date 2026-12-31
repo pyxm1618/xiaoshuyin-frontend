@@ -60,3 +60,7 @@ Each non-test record: `type` matching VERIFY, `result` PASS only if fully observ
 - [x] T024 用实际记录收口适用的锁定安装、再生一致性、编译、机器验证、远端真实治理、差异与证据绑定；最终 Exact Head 的正式 CI 和独立 Audit 2 分别由后续门禁判定，强制外部项未验证时不得给出整轮返修 PASS [REQ:正式应用测试与治理自测] [VERIFY:manual:tests/evidence/fe-001/correction-2026-11-29/engineering.json]
 
 返修证据仅记录当前候选与适用项，使用现行 Change Binding / Task Evidence 格式，当前 evidence 独立于旧路径。Device 用当前对应真实媒体；Simulator 布局附观测界面和坐标，自动用例及不含视觉的工程记录用实际测试/命令结果。阻断或缺证据的任务保持未完成。
+
+## 2026-12-31 F05-1 本地工程诊断增量
+
+- [ ] T026 通过既有正常应用配置入口真实调用原非流式 Transport，仅对通过原校验的真实 active owner 增加 owner 内局部匿名 START／唯一 TERMINAL 固定类别和相对耗时；覆盖并发反序、原 HTTP／网络／超时／取消／协议错误、迟到与新旧 owner、32 请求和 60 秒读界及诊断时钟失败；回归 FE-015 普通文本和原字节下载、撤销／过期／失败不新增文件、原请求及返回不变；无敏感字段、存储、日志、外发、追加头或新业务，保原完整生成合同和原工程门禁，适用真机和最终独立验收另以真实证据判断 [REQ:请求、可靠性与隐私] [VERIFY:test:tests/fe-001/lifecycle.test.mjs]
