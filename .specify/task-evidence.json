@@ -1,7 +1,7 @@
 {
   "repository": "pyxm1618/xiaoshuyin-frontend",
   "feature": "001-fe-wechat-runtime-transport",
-  "base": "7190be4377331ca4c669f2aec23e66e32cf035c2",
+  "base": "13036b3c7c95671c54b97f524a5fa59365ea9904",
   "binding": "0a93eeec6193a9740a20c1f3157605baed42cc46fb03eb0ab838dffe1dda681e",
   "tasks": {
     "T026": {
