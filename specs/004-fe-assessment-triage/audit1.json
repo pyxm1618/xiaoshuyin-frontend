@@ -2,61 +2,59 @@
   "feature": "004-fe-assessment-triage",
   "role": "Plan AI 2",
   "decision": "PASS",
-  "checkedAt": "2027-01-01T05:27:42.134Z",
-  "frontendBase": "9653537d51b31155a21d0a1ddda4af6a7f9be855",
-  "frontendBaseTree": "980c54bbecdef0a078d84928d081b27f2a6a8b39",
-  "planningHead": "c24b02d54b3334a8e1ae74a6334c0fe43993f300",
-  "planningTree": "346d2c45180e34fbb0090e5e398304dcb19230b5",
-  "backendHead": "d6f4e6af0b659a47b77624e4fc9dad09e04a8121",
-  "backendTree": "f4e3983fb86d4daa940d496a7f3cfd8f8d796ed7",
-  "contractSource": "fb6f8b08b6a924d1ee0dcb32dacca0d26676d9f5",
-  "renewedScope": [
-    "T027"
-  ],
-  "priorAudit": {
-    "protectedBase": "9653537d51b31155a21d0a1ddda4af6a7f9be855",
-    "blob": "9877a7b3fd12986f0f072e3b3dfac4cd7b9a78b2",
-    "sha256": "f7a904441a7a5fa888f20a530cfe5836e5cd13ae673ef5f1bfb7e8bc1b2bc6ed",
-    "oldDecision": "PASS",
-    "oldFormalArtifacts": {
-      "spec.md": "e06d2942c724ab44ccaee306d9cac40a2fcffe8599594e3ea3679840eb1782bf",
-      "plan.md": "cbfc9209b531a44a51df095c3f1c4c6e5c5eef3e46043f8722ba0459494333ac",
-      "checklist.md": "40bc99f2ea274771fb440f3d8e6dc9df890fa1c9d38ff2cb035b7744c5ce6d91",
-      "tasks.md": "d324aed8d8ef2a2ccfc30ec3fe6e29e28d4ad3f983635478138dd0fc0e799d38",
-      "analyze.md": "2dbcce109c266a22713e806c9ba187320c44788a5b46949017ea99bc0af944a4"
-    },
-    "disposition": "原签留在受保护基线；原完成与未完成任务逐行逐字相同。本次不重签旧实现或新增正式权限。"
+  "scope": "M1 T026 · pre-implementation planning only",
+  "checkedAt": "2027-01-01T08:17:17.554373+00:00",
+  "reviewer": "m1_fe004005006_plan2_fresh_actual",
+  "frontendBase": "fe508a2d2dd4121259e94534d3af3440d6c4e68f",
+  "frontendBaseTree": "6b23a5b636b9a47fce2fef6fcb837b87ac2672e9",
+  "backendHead": "f0e4c771dbd9624b0e57ed3f3a4de2961771ad3e",
+  "backendTree": "689c253b241b3dbaf41313552c4c2ed79c826394",
+  "contractSource": "f0e4c771dbd9624b0e57ed3f3a4de2961771ad3e",
+  "specFreeze": {
+    "commit": "cf3887d274d7a3d75e21a64c71ce0cdf5f4bb3bf",
+    "tree": "2e412595d31513b0f17c555aa14eb49be50d583a",
+    "sourceReceiptSha256": "b4d0156120afdabf6c9000dfa9b637f9d4e30d41117db76476e5f1ad36a27a6b",
+    "frozenSpecBlob": "f276d5c965a18cedeec1e9dc9cefa7a97e69ad71"
   },
-  "planAI1": {
-    "specifyClarifySha256": "4d325d2115f4c9ed9a7895a3be3170b5b8b98066bad28ce0f3fdddce81cae556",
-    "preimageManifestSha256": "c49774ebee5426fadc1322074d1dc89a279fbd865b66795694633899fc0d73b8",
-    "frozenSpecBlob": "214b5ceb989e438ad8ba12a0417b2940425f484d"
+  "preAuditArtifactTree": "78e091eafab5e482ef547d7c452551e7e8143540",
+  "priorAudit": {
+    "protectedBase": "fe508a2d2dd4121259e94534d3af3440d6c4e68f",
+    "blob": "049cd7101f2f1204e6cfb143b71168a38d429afa",
+    "sha256": "b2fb70f23e7fe6ba1d329c832ced1c3e91469e4e1c46129b6bab404471b9be9f",
+    "oldFormalArtifacts": {
+      "spec.md": "73ef819389e6cb21acf390bb89927be5ffc48c85e62d04a9d81656c4b8e1089e",
+      "plan.md": "096aaebb351424f57401eba16e136aa0f6e88abc3964bdd61f53fc057882e334",
+      "checklist.md": "8224cc424f04efb3b4a323a7c1c01128b96c7ca2351d3e47363e4327b47dd9fc",
+      "tasks.md": "d39200faac58cadf226af356c4e3dcd5bbe400a28e80fb881f330262cde061b3",
+      "analyze.md": "abe9b35b7947005f1c8936e153a0a75a2ffe53b25e2cf61943ba7056a6921eb7"
+    },
+    "disposition": "旧签与旧实施证据原封保存在保护父；逐字核旧任务及五件归一化摘要。此次只审本项新增规划，未重签旧产品。"
   },
   "artifacts": {
-    "spec.md": "73ef819389e6cb21acf390bb89927be5ffc48c85e62d04a9d81656c4b8e1089e",
-    "plan.md": "096aaebb351424f57401eba16e136aa0f6e88abc3964bdd61f53fc057882e334",
-    "checklist.md": "8224cc424f04efb3b4a323a7c1c01128b96c7ca2351d3e47363e4327b47dd9fc",
-    "tasks.md": "d39200faac58cadf226af356c4e3dcd5bbe400a28e80fb881f330262cde061b3",
-    "analyze.md": "abe9b35b7947005f1c8936e153a0a75a2ffe53b25e2cf61943ba7056a6921eb7"
-  },
-  "artifactBlobs": {
-    "spec.md": "214b5ceb989e438ad8ba12a0417b2940425f484d",
-    "plan.md": "e72f8614211cb45a06dcdc034338288d1ee5ae94",
-    "checklist.md": "e8c3d530e22ee789985a54f982486224437cad96",
-    "tasks.md": "6ff6a645f899a068430359a90745b63c00352106",
-    "analyze.md": "9d6a191c8b2fb7fdffb2bb511c845fcff1535747"
+    "spec.md": "2f563704056b013133658568c3d5a19726cfc046cfb2094d561310cd87ef4ef3",
+    "plan.md": "ec949a9dd5bee39fce5df2eff700aa56bff9b64e7c7d4b5b07fa51d92858d8f0",
+    "checklist.md": "b839d4c25ec04420422c523b998ba8a82885b14022d88bb9dea7396e22f2964c",
+    "tasks.md": "d46cc975354eaf3afc3871644b4b38b693f6b8039de1230a407b0b6a0850afd2",
+    "analyze.md": "b72480530b058657bbbeacd7996d6f82ea17826937ed3d4b6df8a19e6474d6c1"
   },
   "artifactRawSha256": {
-    "spec.md": "73ef819389e6cb21acf390bb89927be5ffc48c85e62d04a9d81656c4b8e1089e",
-    "plan.md": "096aaebb351424f57401eba16e136aa0f6e88abc3964bdd61f53fc057882e334",
-    "checklist.md": "8224cc424f04efb3b4a323a7c1c01128b96c7ca2351d3e47363e4327b47dd9fc",
-    "tasks.md": "bde2ff249f436b4caea4434ec18fce36fcd01598874634a71698cd9f7f14de5c",
-    "analyze.md": "abe9b35b7947005f1c8936e153a0a75a2ffe53b25e2cf61943ba7056a6921eb7"
+    "spec.md": "2f563704056b013133658568c3d5a19726cfc046cfb2094d561310cd87ef4ef3",
+    "plan.md": "ec949a9dd5bee39fce5df2eff700aa56bff9b64e7c7d4b5b07fa51d92858d8f0",
+    "checklist.md": "b839d4c25ec04420422c523b998ba8a82885b14022d88bb9dea7396e22f2964c",
+    "tasks.md": "6ecb8b5877b5eb331a021a5a5caed946311e097790e150f0f17e4a392441ef7c",
+    "analyze.md": "b72480530b058657bbbeacd7996d6f82ea17826937ed3d4b6df8a19e6474d6c1"
   },
-  "evidence": "独立有限 Planning Freeze / Audit 1，冻结 004-fe-assessment-triage/T027。根据《01-只执行M1.txt》验收4及执行约定，只维护当前已保护旧合同；核两文件 apps/miniprogram/pages/assessment-recovery/reader.ts 与 tests/family-entry/assessment-answer.test.mjs 的当前正文、验证、路径所有权与 T022 原准入组。原全组的路径、operations、gaps均不变，增加唯一一个可自动化的新任务而不勾完成，测试职责不重叠，既有完成项逐行保全。对实际两个受保护 integration/dot-v1 读回，后端当前树同前端进口的十份 Authority、两件 OpenAPI 全部 blob 一致；前向探针 18 条诊断只作窄改动的因果定位（原日志 SHA256 09bbe28f3a1c89e63501938e338cc8d982545576923b865a125455b241122c02），不消费未合 #529。私有精确五件工件已独立核 SHA256 与 Git blobs，旧档案由自身原签匹配；本次规划不声称任何实现或产品 PASS，后续正式合入、实际旧 pin 定向与全仓静态、实施 A2、最新独立 CI 与 Owner 合并决定均分开。正式 Actions 身份/CI 未在本地模拟。",
+  "artifactBlobs": {
+    "spec.md": "f276d5c965a18cedeec1e9dc9cefa7a97e69ad71",
+    "plan.md": "2f4882dfc67974d058638263fa1c79bd10e9411c",
+    "checklist.md": "aa89b4a42df3bd8a0b4ee7a4e73985125d85437b",
+    "tasks.md": "de90bcd0a5882a24a2d16c3fd1cd49ed7a9e6445",
+    "analyze.md": "b8ecfd93798faacae4f121b2a4a30492c7e633e1"
+  },
+  "evidence": "我作为与 Plan AI 1 不同的独立 Dot Plan AI 2，复核交接原件、正式规格原票及上述冻结对象，本票仅批准 T026 的规划。旧任务 25 行逐字不变（已完成 24），添加一个未勾任务；4 个原正式组保留，所有原 paths/operations/gaps 均未删减，本项实际写域限既有 13 路径必要子集。原正常场景、节点详情/答复、当前理解和真实身份/同案操作已在原组，无新增 operation。 实核两仓保护头，受保护后端十件导入Authority及两件生成件对应前端快照；三项规格共同28个 operation 及可达引用的哈希和已批准源相符，实际写域13/4/10无重叠。精确前像、原正式开关、非目标以及最小可证的用户名义和失败停点均已检查。Spec Kit prerequisites、checklist/analyze 存在、本地治理18项已通过。该签发凭五件的准确内容，不取代正式规划PR及其CI/Owner合并、实施A2、四案实证或整关独立审；未启动PG、真实业务、部署或M2。",
   "semanticAssessment": {
     "businessSemantics": "CHANGED",
-    "rationale": "本功能原属于业务语义 CHANGED 的 Slice；该窄增量不改变当前真实合同、当前合法状态的标签/操作、同案本人资格或现有后端许可。原 AVAILABLE 先核旧 offer 结构，不能凭另一个外形相同的结果取得明确继续资格。",
-    "evidence": "原 Plan AI 1 确定需求、现有 apps/miniprogram/pages/assessment-recovery/reader.ts / tests/family-entry/assessment-answer.test.mjs、当前 protected old pin 原生成结构及各自冻结 Spec 和 Source；旧正式 SHA 与远端精确树已核，正反例及非目标逐项列在 checklist/plan。"
+    "rationale": "新增 Phase 2 的同案已答 01003 更正和返回，分清本人的普通原答与本人另行重核。原先只允许活动/缺项的事实不能用假 recovery 绕过；仍由服务端核真实旧题与版本、权限和精确当前发布。",
+    "evidence": "已核 reader 的 current/recovery 选择、prompt 二次绑定和 command 的提交前读取。原#222两个不同严重出口/EXIT、#224 T027原组、01002历史及T012/01000阻断保留；四案需见真实原生入口、本人重核及下游同版目标。"
   }
 }
