@@ -7,7 +7,8 @@
 <view wx:if="{{revision && !draft.observationPending}}">
 <button bindtap="lookupPendingObservation">查看我本版待核的观察</button><button bindtap="lookupAdoptedObservation">查看我本版已采用的观察</button>
 <textarea bindinput="editCurrentNote" value="{{draft.currentNote}}" maxlength="8000" placeholder="写下你实际看到的情况和那段时间"/>
-<button wx:if="{{draft.sourceUI.kind !== 'PENDING'}}" bindtap="recordObservation">只记录我的实际观察</button>
+<view wx:if="{{draft.observationCorrection}}" role="status">上一条观察未记录，可以修改后再主动提交。<text wx:if="{{draft.observationCorrection === 'REPLACE' && draft.sourceUI.kind !== 'PENDING'}}">原有待核记录仍需先查看，再决定是否替换。</text></view>
+<button wx:if="{{draft.sourceUI.kind !== 'PENDING' && draft.observationCorrection !== 'REPLACE'}}" bindtap="recordObservation">只记录我的实际观察</button>
 <button wx:if="{{draft.sourceUI.kind === 'PENDING' && draft.sourceUI.writable}}" bindtap="askReplaceObservation">我想用新记录替换这条待核记录</button>
 <view wx:if="{{draft.replacement}}">替换只改变本版的待核记录，不会删除原话，也不等于采用。<button bindtap="replaceObservation">确认替换待核记录</button></view>
 </view>

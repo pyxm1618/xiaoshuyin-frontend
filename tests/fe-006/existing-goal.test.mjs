@@ -51,13 +51,15 @@ function server(options = {}) {
       confirm: options.lockConfirm || phase === 'PLANNING' ? { decision: 'BLOCKED' }
         : { decision: 'ALLOWED', basis: { caseVersion: version, goalId, goalVersion: goal.goalVersion ?? 2 } } }];
     else if(options.denyMessage&&path.endsWith('/messages'))reply=[404,{code:'CASE_NOT_FOUND',message:'isolated'}];
+    else if(options.validationReject&&path.endsWith('/messages')&&body.content.includes('\u0000'))
+      reply=[422,{code:options.malformedValidation?'NOT_A_VALIDATION_ERROR':'VALIDATION_ERROR',message:'Observation did not pass validation'}];
     else if(options.unknownMessage&&path.endsWith('/messages')){}
     else if(options.flow&&path.endsWith('/messages')){
       const replacing=body.selection.action==='REPLACE_PENDING',k=request.header['Idempotency-Key'],replay=messageReplies.get(k);
       if(replay){expect(body).toEqual(replay.body);reply=replay.reply;}
       else if(replacing?pending?.proof?.selectionToken!==body.selection.expectedSelectionToken:!!pending)reply=[409,{code:'STALE_CASE_VERSION',message:'stale'}];
       else{pending={state:'AVAILABLE',kind:'PENDING',caseId,caseVersion:version,goalId,goalVersion:goal.goalVersion,formulationId,formulationVersion:3,messageId:nextToken(),recordedAt:date,content:body.content,proof:{kind:'DIRECT',selectionToken:nextToken()}};
-      reply=[201,{id:pending.messageId,caseId,recordedAt:date}];messageReplies.set(k,{body,reply});
+      reply=[201,{id:pending.messageId,caseId,recordedAt:date}];messageReplies.set(k,{body,reply});options.acceptedMessages=(options.acceptedMessages??0)+1;
       if(options.loseMessageReceipt){options.loseMessageReceipt=false;reply=undefined;}}
     }
     else if (options.deny) reply = [404, { code: 'CASE_NOT_FOUND', message: 'isolated' }];
@@ -428,4 +430,56 @@ it.each(['index','goal-panel'])('A2 C6 %s actual different occurrence invalidate
  panel.sourceRole(event({role:'contextSpan'}));panel.sourcePoint(event({position:start}));panel.sourcePoint(event({position:start+1}));
  expect(panel.data.draft.answers.adoption).toBe('DRAFT');expect(panel.data.draft.answers.realityChange.baseline.contextSpan).toEqual({start,end:start+2});
  expect(posts()).toHaveLength(0);
+});
+
+it.each(['index','goal-panel'])('A2-r2 C3/C7 %s definitive validation refusal allows correction of the original raw note and explicit new recording',async page=>{
+ const options={goal:saved,validationReject:true};const {panel,event,posts,calls}=await editingCurrent(page,options);
+ panel.openDraft();const original='一段原'+String.fromCharCode(0)+'观察';panel.editCurrentNote(event({},original));
+ await panel.recordObservation();
+ expect(posts()).toHaveLength(1);expect(posts()[0].body.content).toBe(original);expect(options.acceptedMessages??0).toBe(0);
+ expect(panel.data.draft.observationPending).toBe(false);expect(panel.data.draft.currentNote).toBe(original);
+ expect(panel.data.notice).toContain('未记录');expect(panel.data.notice).not.toContain('暂未核实');
+ panel.deferDraft();panel.openDraft();expect(panel.data.draft.currentNote).toBe(original);
+ panel.editCurrentNote(event({},'我改过的观察'));expect(posts()).toHaveLength(1);await panel.recordObservation();
+ expect(posts()).toHaveLength(2);expect(posts()[1].body).toEqual({...posts()[0].body,content:'我改过的观察'});
+ expect(posts()[1].header['Idempotency-Key']).not.toBe(posts()[0].header['Idempotency-Key']);
+ expect(options.acceptedMessages).toBe(1);expect(panel.data.draft.sourceUI).toMatchObject({kind:'PENDING',content:'我改过的观察'});
+ expect(calls.at(-1).query.observationKind).toBe('PENDING');expect(panel.data.draft.observationPending).toBe(false);
+});
+it.each(['index','goal-panel'])('A2-r2 C3/C7 %s definitive replacement refusal preserves exact prior pending source, requires fresh explicit replacement with corrected note/key',async page=>{
+ const options={goal:saved,validationReject:true};const {panel,event,posts}=await editingCurrent(page,options);panel.openDraft();
+ panel.editCurrentNote(event({},'先前已记录的真实观察'));await panel.recordObservation();
+ const oldSource=structuredClone(panel.data.draft.sourceUI);
+ const original='本次更正'+String.fromCharCode(0)+'观察';panel.editCurrentNote(event({},original));panel.askReplaceObservation();await panel.replaceObservation();
+ expect(posts()).toHaveLength(2);expect(posts()[1].body.selection.action).toBe('REPLACE_PENDING');
+ expect(options.acceptedMessages).toBe(1);expect(panel.data.draft.observationPending).toBe(false);
+ expect(panel.data.draft.currentNote).toBe(original);expect(panel.data.draft.sourceUI).toEqual(oldSource);
+ expect(panel.data.draft.replacement).toBe(false);
+ panel.editCurrentNote(event({},'本次重新填写的实际观察'));await panel.replaceObservation();await panel.recordObservation();expect(posts()).toHaveLength(2);
+ panel.askReplaceObservation();await panel.replaceObservation();expect(posts()).toHaveLength(3);
+ expect(posts()[2].body).toEqual({...posts()[1].body,content:'本次重新填写的实际观察'});
+ expect(posts()[2].header['Idempotency-Key']).not.toBe(posts()[1].header['Idempotency-Key']);
+ expect(options.acceptedMessages).toBe(2);
+ expect(panel.data.draft.sourceUI).toMatchObject({kind:'PENDING',content:'本次重新填写的实际观察'});
+});
+it.each(['index','goal-panel'])('A2-r2 C3/C7 %s deferred rejected replacement keeps the local correction but must re-read the prior pending token and explicitly replace it',async page=>{
+ const options={goal:saved,validationReject:true};const {panel,event,posts}=await editingCurrent(page,options);panel.openDraft();
+ panel.editCurrentNote(event({},'原先待核'));await panel.recordObservation();
+ const original='更正'+String.fromCharCode(0)+'观察';panel.editCurrentNote(event({},original));panel.askReplaceObservation();await panel.replaceObservation();
+ panel.deferDraft();panel.openDraft();expect(panel.data.draft.currentNote).toBe(original);expect(panel.data.draft.sourceUI).toBeNull();
+ panel.editCurrentNote(event({},'我现在重新写的观察'));await panel.recordObservation();await panel.replaceObservation();expect(posts()).toHaveLength(2);
+ await panel.lookupPendingObservation();expect(panel.data.draft.sourceUI.content).toBe('原先待核');expect(panel.data.draft.currentNote).toBe('我现在重新写的观察');
+ panel.askReplaceObservation();await panel.replaceObservation();expect(posts()).toHaveLength(3);
+ expect(posts()[2].body.selection).toEqual(posts()[1].body.selection);expect(posts()[2].header['Idempotency-Key']).not.toBe(posts()[1].header['Idempotency-Key']);
+ expect(options.acceptedMessages).toBe(2);expect(panel.data.draft.sourceUI.content).toBe('我现在重新写的观察');
+});
+it.each(['index','goal-panel'])('A2-r2 C7 %s malformed non-contract 422 does not release unresolved command; only later exact validation rejection permits a new explicit write',async page=>{
+ const options={goal:saved,validationReject:true,malformedValidation:true};const {panel,event,posts}=await editingCurrent(page,options);panel.openDraft();
+ const original='真实观察'+String.fromCharCode(0)+'补充';panel.editCurrentNote(event({},original));await panel.recordObservation();
+ expect(panel.data.draft.observationPending).toBe(true);panel.editCurrentNote(event({},'修正尝试'));
+ options.malformedValidation=false;await panel.recordObservation();
+ expect(posts()).toHaveLength(2);expect(posts()[1].body).toEqual(posts()[0].body);expect(posts()[1].header['Idempotency-Key']).toBe(posts()[0].header['Idempotency-Key']);
+ expect(panel.data.draft.observationPending).toBe(false);expect(panel.data.draft.currentNote).toBe(original);
+ panel.editCurrentNote(event({},'正确的实际观察'));await panel.recordObservation();expect(posts()).toHaveLength(3);
+ expect(posts()[2].header['Idempotency-Key']).not.toBe(posts()[1].header['Idempotency-Key']);expect(options.acceptedMessages).toBe(1);
 });

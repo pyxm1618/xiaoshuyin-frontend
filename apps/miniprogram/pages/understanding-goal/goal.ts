@@ -662,7 +662,7 @@ export async function readCurrentObservation(transport:Transport,context:Underst
 }
 export type ObservationCommand={basis:Revision;text:string;key:string;replace?:CurrentObservation};
 export async function recordCurrentObservation(transport:Transport,context:UnderstandingGoalContext,locator:CaseLocator,
-  command:ObservationCommand,signal:TransportSignal):Promise<{row?:CurrentObservation;status:'recorded'|'changed'|'unknown'|'denied'}>{
+  command:ObservationCommand,signal:TransportSignal):Promise<{row?:CurrentObservation;status:'recorded'|'changed'|'unknown'|'denied'|'rejected'}>{
   const {basis,text,key,replace}=command;
   if(context.readOnly||!text.trim()||text.length>8000||!/^[a-f0-9]{32}$/.test(key))return {status:'denied'};
   const fresh=await readUnderstandingGoal(transport,context,locator,signal),exact=fresh.draft;
@@ -676,6 +676,9 @@ export async function recordCurrentObservation(transport:Transport,context:Under
       formulationId:basis.formulationId,formulationVersion:basis.formulationVersion,goalId:basis.goalId,goalVersion:basis.goalVersion,selection,content:text}},{currentGoalObservation:true});
   if(signal.cancelled||result.kind==='http'&&[401,403,404].includes(result.status))return {status:'denied'};
   if(result.kind==='http'&&result.status===409)return {status:'changed'};
+  // The contracted validation error means this exact input was rejected before
+  // mutation. A malformed response or transport failure is not such evidence.
+  if(result.kind==='http'&&result.status===422&&result.error.code==='VALIDATION_ERROR')return {status:'rejected'};
   if(result.kind!=='data'||result.status!==201||result.data.caseId!==locator.caseId)return {status:'unknown'};
   let lost=false;const row=await readCurrentObservation(transport,context,locator,basis,'PENDING',signal,()=>{lost=true;});
   if(lost||signal.cancelled)return {status:'denied'};
@@ -726,7 +729,7 @@ function describeReality(r:Reality|undefined):string[]{
     ...(m?.clockOriginMinute!==undefined?['一天的界点：'+clock(m.clockOriginMinute)]:[]),
     '之后希望：'+(c?.direction==='TARGET'?'达到 '+quantity(c.threshold):label(measureChoices.direction,c?.direction))];
 }
-export type V3PanelDraft=GoalFormDraft&{stage:'editing'|'considering'|'deferred';sourceUI?:EditorSource|null;actualValueText?:string;thresholdText?:string;clockOriginText?:string;boolValue?:string;currentNote?:string;replacement?:boolean;observationPending?:boolean};
+export type V3PanelDraft=GoalFormDraft&{stage:'editing'|'considering'|'deferred';sourceUI?:EditorSource|null;actualValueText?:string;thresholdText?:string;clockOriginText?:string;boolValue?:string;currentNote?:string;replacement?:boolean;observationPending?:boolean;observationCorrection?:'RECORD'|'REPLACE'|null};
 export const formSources=new WeakMap<object,{source?:SourceText;row?:CurrentObservation;selection?:SelectedObservation;picked?:GoalFormDraft;goalQuote?:string}>();
 export function clearGoalSources(panel:object){formSources.delete(panel);}
 export function installSource(panel:object,source:SourceText,kind:EditorSource['kind'],row?:CurrentObservation):EditorSource{
@@ -843,7 +846,7 @@ export function observationMethods(get:(host:object)=>EditorBinding|undefined,ke
     const retry=binding.pendingObservation;
     if(retry&&!scopesEqual(retry.basis,basis)){invalidateGoalContext(h,binding,'目标或依据已变化，请重新读取。');return;}
     if(!retry&&(!d.currentNote?.trim()||replacing&&(!d.replacement||prev?.row?.kind!=='PENDING'||prev.row.proof.kind!=='DIRECT')||
-      prev?.row?.kind==='PENDING'&&!replacing))return;
+      (prev?.row?.kind==='PENDING'||d.observationCorrection==='REPLACE')&&!replacing))return;
     binding.submitting=true;binding.owner?.cancel();const owner=createRequestOwner();binding.owner=owner; const origin=prev??{};formSources.set(h,origin);
     const k=retry?.key??await key();
     if(!owner.active||get(h)!==binding||formSources.get(h)!==origin){if(get(h)===binding&&binding.owner===owner)binding.submitting=false;return;}
@@ -857,12 +860,23 @@ export function observationMethods(get:(host:object)=>EditorBinding|undefined,ke
     if(result.status==='denied'||result.status==='changed'){
       invalidateGoalContext(h,binding,result.status==='denied'?'当前不能查看本案。':'本版或待核观察已变化，请重新读取并核对。');return;
     }
+    if(result.status==='rejected'){
+      // A definite refusal may be corrected as a new command. Preserve authored
+      // input, not a claimed receipt; any replacement must be deliberately
+      // confirmed again using a currently disclosed PENDING row.
+      delete binding.pendingObservation;
+      if(h.data.draft&&binding.snapshot?.draft===basis)
+        h.setData({draft:{...h.data.draft,currentNote:cmd.text,observationPending:false,
+          observationCorrection:cmd.replace?'REPLACE':'RECORD',replacement:false},
+          notice:'这条观察未记录。请核对或修改填写内容，再由你选择提交。'});
+      return;
+    }
     if(formSources.get(h)!==origin||!h.data.draft)return;
     const row=result.row;
     if(row){
       delete binding.pendingObservation;
       const clean=leaveSourceEditor(h,h.data.draft);const src=installSource(h,{id:row.messageId,content:row.content,recordedAt:row.recordedAt},row.kind,row);
-      h.setData({draft:{...clean,sourceUI:src,replacement:false,currentNote:'',observationPending:false},notice:'已另行读回你刚记录的原话；仍待你选用并保存。'});
+      h.setData({draft:{...clean,sourceUI:src,replacement:false,currentNote:'',observationPending:false,...(h.data.draft.observationCorrection?{observationCorrection:null}:{})},notice:'已另行读回你刚记录的原话；仍待你选用并保存。'});
     }else{
       const clean=leaveSourceEditor(h,h.data.draft);
       h.setData({draft:{...clean,currentNote:'',observationPending:true},notice:'暂未核实；重试只会核对本次原提交。'});
@@ -909,7 +923,8 @@ export function hasReviewedLayout(r:Reality|undefined):boolean{
 // Independent warm inputs, physical protection/action rows and uncertain command identity survive.
 export function leaveSourceEditor<D extends V3PanelDraft & {original?:OriginalBaseline|null;acceptedOriginal?:boolean}>(panel:object,d:D):D {
   const memo=formSources.get(panel);clearGoalSources(panel);
-  if(!memo?.picked)return {...d,sourceUI:null,original:null,currentNote:'',replacement:false,acceptedOriginal:false};
+  const currentNote=d.observationCorrection?d.currentNote??'':'';
+  if(!memo?.picked)return {...d,sourceUI:null,original:null,currentNote,replacement:false,acceptedOriginal:false};
   const pre=memo.picked,previous=pre.answers;let answers={...d.answers},r={...answers.realityChange},prov={...r.provenance},fields=d.fields,actionRows=d.actionRows;
   const old=previous.realityChange;
   for(const k of Object.keys(prov) as (keyof Provenance)[]){
@@ -941,6 +956,6 @@ export function leaveSourceEditor<D extends V3PanelDraft & {original?:OriginalBa
   answers=sameAsBefore?previous:asV3(answers,r);
   const revertedValue=stableJson(r.baseline?.value)!==stableJson(d.answers.realityChange?.baseline?.value);
   const formatter=(v:number|boolean|undefined)=>v===undefined?'':typeof v==='number'&&r.measurement?.kind==='TIME_OF_DAY'?String(Math.floor(v/60)).padStart(2,'0')+':'+String(v%60).padStart(2,'0'):String(v);
-  const output={...d,fields,actionRows,answers,...(revertedValue?{actualValueText:formatter(r.baseline?.value),boolValue:formatter(r.baseline?.value)}:{}),sourceUI:null,original:null,currentNote:'',replacement:false,acceptedOriginal:false};
+  const output={...d,fields,actionRows,answers,...(revertedValue?{actualValueText:formatter(r.baseline?.value),boolValue:formatter(r.baseline?.value)}:{}),sourceUI:null,original:null,currentNote,replacement:false,acceptedOriginal:false};
   return output;
 }
