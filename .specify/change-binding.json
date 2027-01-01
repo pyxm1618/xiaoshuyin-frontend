@@ -3,9 +3,9 @@
   "kind": "implementation",
   "feature": "006-fe-goal-solution-direction",
   "files": {
-    "apps/miniprogram/pages/understanding-goal/goal.ts": "18a06685f9be38b77c6687aa3fc34ad1691e652eec050b9d743dbdf390d7917a",
+    "apps/miniprogram/pages/understanding-goal/goal.ts": "fc79d10573a81247d0d9ea9cc819cfdea95eabb4a69ef2010e1b6786463ff4cc",
     "apps/miniprogram/pages/understanding-goal/index.ts": "bf9334020be69f2bbff139494c3f2bd9aebd2873716385f06238f7080c6dadca",
     "apps/miniprogram/pages/understanding-goal/index.wxml": "43245543baf14bd5d78d00a72d90fe6b049b1476a6d16b096885965e44357c9b",
-    "tests/fe-006/first-goal.test.mjs": "31d40917674a4b69aa972129abe74b548a87fc4cf20e9f232c87f69b50d2093e"
+    "tests/fe-006/first-goal.test.mjs": "f1025fbf96c602a67983e3bc705ae71a53ed5aaa7c03a6a88f67b2b8d3bbef67"
   }
 }

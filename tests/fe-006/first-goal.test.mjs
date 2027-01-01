@@ -1254,3 +1254,111 @@ it('M1-R2 the blank draft read obeys real-session denial and cannot reveal a can
  options.receiptReply=()=>[403,{code:'FORBIDDEN',message:'withdrawn'},noStore];await p.reviewFirstRealitySource();
  expect(p.data.view.kind).toBe('unavailable');expect(p.data.draft).toBeNull();expect(writes()).toEqual([]);
 });
+
+// Independent M1-R2 audit regressions; preserve the original negative probes.
+it('freshA1 cancellation retires unedited auto-copied target but keeps independently edited observableChange',async()=>{
+ const {panel:p,writes}=await m1ColdPanel();await p.reviewFirstRealitySource();m1Pick(p,'desiredChange',m1ColdWish);
+ const newText='我想先把手机留在客厅。';
+ p.clarifyGoal({currentTarget:{dataset:{field:'observableChange'}},detail:{value:newText}});
+ expect(p.data.draft.answers.observableChange).toBe(newText);
+ expect(m1Target(p)).toBe(m1ColdWish);
+ p.dismissRecoveredBaseline();
+ console.log('fresh audit cancellation:',JSON.stringify({target:m1Target(p),change:p.data.draft.answers.observableChange,source:p.data.draft.sourceUI,writes:writes().length}));
+ expect(p.data.draft.answers.observableChange).toBe(newText);
+ expect(m1Target(p)).toBe('');
+});
+it('freshA1 changing the selected explicit count in the same source updates the auto-sourced baseline',async()=>{
+ const {panel:p,writes}=await mountGoal({priorBaseline:priorReceipt('上周睡前争执三次。这周睡前争执五次。')});
+ p.openDraft();await p.lookupRecordedBaseline();p.adoptRecordedBaseline();await p.reviewFirstRealitySource();
+ for(const [field,value] of Object.entries({kind:'EVENT_COUNT',countUnit:'TIMES'}))p.realityInput({currentTarget:{dataset:{field}},detail:{value}});
+ for(const [role,part] of [['reportClause','上周睡前争执三次'],['valueSpan','三次'],['reportClause','这周睡前争执五次'],['valueSpan','五次']]) m1Pick(p,role,part);
+ console.log('fresh audit reselect:',JSON.stringify({quote:p.data.draft.sourceUI.selected,number:p.data.draft.answers.realityChange.baseline.value,shown:p.data.draft.actualValueText,writes:writes().length}));
+ expect(p.data.draft.sourceUI.selected).toBe('五次');expect(p.data.draft.answers.realityChange.baseline.value).toBe(5);
+});
+
+const R2twoReports='上周睡前争执三次。这周睡前争执五次。'+m1ColdWish+'。';
+const R2firstClause='上周睡前争执三次',R2nextClause='这周睡前争执五次';
+const R2ownChange='我想睡前先听完孩子的话。',R2ownTarget='我另写一个目标。';
+const R2setTarget=(p,value)=>p.updateDraft({currentTarget:{dataset:{index:p.data.draft.fields.findIndex(f=>f.key==='targetDescription')}},detail:{value}});
+const R2setChange=(p,value)=>p.clarifyGoal({currentTarget:{dataset:{field:'observableChange'}},detail:{value}});
+const R2number=(p,value)=>p.realityInput({currentTarget:{dataset:{field:'value'}},detail:{value}});
+const R2b=p=>p.data.draft.answers.realityChange?.baseline;
+async function R2openSource(raw=R2twoReports, beforeRead){
+ const options={priorBaseline:priorReceipt(raw)},{panel:p,writes}=await mountGoal(options);
+ p.openDraft();if(beforeRead)beforeRead(p);
+ await p.lookupRecordedBaseline();p.adoptRecordedBaseline();await p.reviewFirstRealitySource();
+ return {p,writes,options};
+}
+function R2countKind(p){for(const [field,value] of Object.entries({kind:'EVENT_COUNT',countUnit:'TIMES'}))p.realityInput({currentTarget:{dataset:{field}},detail:{value}});}
+function R2oldObservation(p){R2countKind(p);for(const [role,part] of [['reportClause',R2firstClause],['windowSpan','上周'],['valueSpan','三次']])m1Pick(p,role,part);}
+it.each(['cancel','defer','dismiss-late-read'])('M1-R2 source title is retired independently from an edited wish (%s)',async mode=>{
+ const {p,writes,options}=await R2openSource();m1Pick(p,'desiredChange',m1ColdWish);
+ R2setChange(p,R2ownChange);expect(m1Target(p)).toBe(m1ColdWish);
+ if(mode==='cancel')p.dismissRecoveredBaseline();
+ if(mode==='defer'){p.deferDraft();p.openDraft();}
+ if(mode==='dismiss-late-read'){let release;options.holdReceipt=deliver=>{release=deliver;};const pending=p.reviewFirstRealitySource();await vi.waitFor(()=>expect(release).toBeTypeOf('function'));p.dismissRecoveredBaseline();release();await pending;}
+ expect(m1Target(p)).toBe('');expect(p.data.draft.answers.observableChange).toBe(R2ownChange);
+ expect(p.data.draft.sourceUI).toBeNull();expect(writes()).toEqual([]);
+});
+it('M1-R2 source title independently edited is retained when only the quoted wish retires',async()=>{
+ const {p,writes}=await R2openSource();m1Pick(p,'desiredChange',m1ColdWish);
+ R2setTarget(p,R2ownTarget);p.dismissRecoveredBaseline();
+ expect(m1Target(p)).toBe(R2ownTarget);expect(p.data.draft.answers.observableChange).toBe('');expect(writes()).toEqual([]);
+});
+it('M1-R2 reselecting source after a personal wish edit retires only the current source copies',async()=>{
+ const second='另外我希望在晚上先和孩子一起读书。';
+ const {p,writes}=await R2openSource(R2twoReports+second);
+ m1Pick(p,'desiredChange',m1ColdWish);R2setChange(p,R2ownChange);m1Pick(p,'desiredChange',second);
+ expect(m1Target(p)).toBe(second);expect(p.data.draft.answers.observableChange).toBe(second);
+ p.dismissRecoveredBaseline();expect(m1Target(p)).toBe('');expect(p.data.draft.answers.observableChange).toBe(R2ownChange);
+ expect(writes()).toEqual([]);
+});
+it('M1-R2 reselecting a second source wish does not overwrite the independently typed target, even if originally equal',async()=>{
+ const second='我还希望周末共同散步。';
+ const {p,writes}=await R2openSource(R2twoReports+second);
+ m1Pick(p,'desiredChange',m1ColdWish);R2setTarget(p,R2ownTarget);R2setTarget(p,m1ColdWish);m1Pick(p,'desiredChange',second);
+ expect(m1Target(p)).toBe(m1ColdWish);p.dismissRecoveredBaseline();expect(m1Target(p)).toBe(m1ColdWish);
+ expect(p.data.draft.answers.observableChange).toBe('');expect(writes()).toEqual([]);
+});
+it('M1-R2 changing the selected observation invalidates old source spans and automatic count until the new value is selected',async()=>{
+ const {p,writes}=await R2openSource();R2oldObservation(p);expect(R2b(p).value).toBe(3);
+ m1Pick(p,'reportClause',R2nextClause);
+ expect(R2b(p).value).toBeUndefined();expect(R2b(p).valueSpan).toBeUndefined();expect(R2b(p).windowSpan).toBeUndefined();
+ expect(R2b(p).reportWindow).toBeUndefined();expect(p.data.draft.actualValueText).toBe('');expect(p.data.draft.answers.adoption).toBe('DRAFT');
+ m1Pick(p,'windowSpan','这周');m1Pick(p,'valueSpan','五次');expect(R2b(p).value).toBe(5);expect(p.data.draft.actualValueText).toBe('5');
+ m1Pick(p,'reportClause',R2firstClause);m1Pick(p,'valueSpan','三次');expect(R2b(p).value).toBe(3);
+ expect(writes()).toEqual([]);p.dismissRecoveredBaseline();expect(p.data.draft.actualValueText).toBe('');expect(R2b(p)?.value).toBeUndefined();
+});
+it.each(['约五次','15次','五次左右'])('M1-R2 incomplete/ambiguous reselect does not keep a previous auto-count (%s)',async fragment=>{
+ const next='这周睡前争执'+fragment;
+ const {p,writes}=await R2openSource(R2firstClause+'。'+next+'。');
+ R2oldObservation(p);m1Pick(p,'reportClause',next);m1Pick(p,'valueSpan',fragment==='15次'?'5次':'五次');
+ expect(R2b(p).value).toBeUndefined();expect(p.data.draft.actualValueText).toBe('');expect(p.data.draft.answers.adoption).toBe('DRAFT');
+ expect(writes()).toEqual([]);
+});
+it('M1-R2 invalid second value selection on the same report retires the prior automatic count',async()=>{
+ const {p,writes}=await R2openSource('上周睡前争执13次。');R2countKind(p);
+ m1Pick(p,'reportClause','上周睡前争执13次');m1Pick(p,'valueSpan','13次');expect(R2b(p).value).toBe(13);
+ m1Pick(p,'valueSpan','3次');expect(R2b(p).value).toBeUndefined();expect(R2b(p).valueSpan).toBeUndefined();expect(p.data.draft.actualValueText).toBe('');
+ expect(writes()).toEqual([]);
+});
+it.each([['0',0],['',undefined],['9.',undefined],['03',3]])('M1-R2 an independently edited actual value %s survives conflicting reselect and cancellation',async(text,value)=>{
+ const {p,writes}=await R2openSource();R2oldObservation(p);R2number(p,text);
+ expect(p.data.draft.actualValueText).toBe(text);expect(R2b(p).value).toBe(value);
+ m1Pick(p,'reportClause',R2nextClause);m1Pick(p,'valueSpan','五次');
+ expect(p.data.draft.actualValueText).toBe(text);expect(R2b(p).value).toBe(value);expect(R2b(p).valueSpan).toBeUndefined();
+ expect(p.data.draft.answers.adoption).toBe('DRAFT');expect(writes()).toEqual([]);
+ p.dismissRecoveredBaseline();expect(p.data.draft.actualValueText).toBe(text);expect(R2b(p)?.value).toBe(value);
+});
+it('M1-R2 a deliberate manual clear before first source access is not filled by a selected count',async()=>{
+ const {p,writes}=await R2openSource(R2twoReports,p=>{R2countKind(p);R2number(p,'');});
+ m1Pick(p,'reportClause',R2nextClause);m1Pick(p,'valueSpan','五次');
+ expect(p.data.draft.actualValueText).toBe('');expect(R2b(p).value).toBeUndefined();expect(R2b(p).valueSpan).toBeUndefined();
+ expect(writes()).toEqual([]);
+});
+it('M1-R2 corrected manual numeric input may be linked by a new matching explicit source choice only',async()=>{
+ const {p,writes}=await R2openSource();R2oldObservation(p);R2number(p,'0');
+ m1Pick(p,'reportClause',R2nextClause);m1Pick(p,'valueSpan','五次');expect(R2b(p).valueSpan).toBeUndefined();
+ R2number(p,'5');expect(R2b(p).valueSpan).toBeUndefined();m1Pick(p,'valueSpan','五次');
+ expect(R2b(p).value).toBe(5);expect(R2b(p).valueSpan).toBeDefined();expect(p.data.draft.answers.adoption).toBe('DRAFT');expect(writes()).toEqual([]);
+});
