@@ -1416,6 +1416,10 @@ it.each([
   { alter: () => ({ status: 'UNAVAILABLE' }) },
   { alter: v => ({ ...v, a1000NodeRevision: v.a1000NodeRevision + 1 }) },
   { alter: v => ({ ...v, caseId: targetPersonId }) },
+  { alter: ({ a2001NodeRevision, a1000NodeRevision, allowedChoices, ...rest }) => rest },
+  { alter: ({ a2001NodeRevision, ...rest }) => rest },
+  { alter: ({ a1000NodeRevision, ...rest }) => rest },
+  { alter: ({ allowedChoices, ...rest }) => rest },
   { cache: 'public, no-store' },
 ])('does not render an action for an unavailable or malformed after-advice offer', async options => {
   const fixture = afterAdviceReplay(options), page = await openAfterAdviceHost(fixture);

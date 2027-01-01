@@ -47,4 +47,4 @@ X01–X04 仅是冻结 FR-05～07 和条件分支的交付责任及验收跟踪�
 
 ## T027 · M1 旧合同兼容：区分原一般建议后的继续资格
 
-- [ ] T027 真宿主旧 after-advice 正反例、结构窄化与零新增命令；不采用未准 view，保留旧有显示、确认和幂等。 [REQ:U05] [VERIFY:test:tests/family-entry/assessment-answer.test.mjs]
+- [x] T027 真宿主旧 after-advice 正反例、结构窄化与零新增命令；不采用未准 view，保留旧有显示、确认和幂等。 [REQ:U05] [VERIFY:test:tests/family-entry/assessment-answer.test.mjs]

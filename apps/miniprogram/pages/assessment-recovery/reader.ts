@@ -49,7 +49,9 @@ export type Assessment =
 const unknown = { kind: 'unknown' } as const;
 const sessionUnavailable = { kind: 'session-unavailable' } as const;
 
-export type AfterAdviceOffer = Extract<operations['getDigitalUseScene']['responses'][200]['content']['application/json'], { status: 'AVAILABLE' }> & { targetSelectionRevision: number };
+export type AfterAdviceOffer = Extract<operations['getDigitalUseScene']['responses'][200]['content']['application/json'], {
+  status: 'AVAILABLE'; a2001NodeRevision: number; a1000NodeRevision: number; allowedChoices: 'CONTINUE_DIGITAL_USE'[];
+}> & { targetSelectionRevision: number };
 export type AfterAdviceRead = { kind: 'available'; offer: AfterAdviceOffer }
   | { kind: 'unavailable' | 'uncertain' | 'session-unavailable' };
 export type AfterAdviceCurrent = { kind: 'current'; caseId: string; version: number; status: string; phase: string }
@@ -113,7 +115,9 @@ export async function readAfterAdviceOffer(transport: Transport, context: Author
   if (signal.cancelled) return unavailable;
   if (result.kind !== 'data' || result.status !== 200) return afterAdviceReadFailure(result);
   const candidate = result.data;
-  if (candidate.status !== 'AVAILABLE' || candidate.caseId !== current.caseId || candidate.caseVersion !== current.version
+  if (candidate.status !== 'AVAILABLE' || !('a2001NodeRevision' in candidate) || !('a1000NodeRevision' in candidate)
+    || !('allowedChoices' in candidate) || !Array.isArray(candidate.allowedChoices)
+    || candidate.caseId !== current.caseId || candidate.caseVersion !== current.version
     || candidate.scenePackageVersion !== 'v1' || candidate.targetPersonId !== scene.targetPersonId
     || candidate.a2001NodeRevision !== choice.revision || candidate.a1000NodeRevision !== advice.revision
     || ![candidate.a2001NodeRevision, candidate.a1000NodeRevision].every(n => Number.isInteger(n) && n >= 0 && n <= 2147483647)

@@ -125,8 +125,9 @@ export async function readCaseHistory(
 
 type HistoricalPause = Extract<components['schemas']['CaregiverVoluntaryPlanView'], { state: 'AVAILABLE' }>;
 type OwnFeedbackReport = components['schemas']['CaregiverCheckinView'];
-const ownFeedbackLabels: Record<OwnFeedbackReport['executionState'], string> = {
+const ownFeedbackLabels: Record<OwnFeedbackReport['executionState'] | 'DECLINED', string> = {
   UNKNOWN: '暂不确定', IN_PROGRESS: '正在做', PARTIAL: '完成一部分', COMPLETED: '已完成', NOT_EXECUTED: '未执行',
+  DECLINED: '不愿回答',
 };
 
 export type OwnHistoricalFeedback =
