@@ -1,7 +1,7 @@
 import type { Transport, TransportSignal } from '../../transport/index';
 import { currentReadIssue } from '../family-entry/journey';
 import type { CaseLocator, CurrentReadIssue } from '../family-entry/journey';
-import { matchesSavedGoalContent, readUnderstandingGoal,observationPreflightDisposition,observationWriteDisposition } from './goal';
+import { matchesSavedGoalContent, readUnderstandingGoal,observationPreflightDisposition,observationWriteDisposition,goalMutationDisposition,definiteGoalInputRefusal,localFormalGoalReady,savedGoalNotice } from './goal';
 import type { DraftFields, GoalDraft, SaveRequest, UnderstandingGoalContext } from './goal';
 
 export type FirstDraft = Extract<GoalDraft, { kind: 'new' }>;
@@ -18,7 +18,7 @@ type BaselineOutcome = { kind: 'recorded'; receipt: RecordedBaseline }
   | { kind: 'unavailable' | 'changed' | 'unknown' | 'denied' | 'session' | 'unsubmitted' | 'rejected' };
 type ReceiptOutcome = { kind: 'available'; source: RecoveredBaseline }
   | { kind: 'unavailable' | 'failed' | 'denied' | 'session' };
-type FirstSaveOutcome = { snapshot: Snapshot; notice: string; retry?: FirstSaveSubmission; hideBaseline?: true; sessionExpired?: true; temporaryPreflight?: true };
+type FirstSaveOutcome = { snapshot: Snapshot; notice: string; retry?: FirstSaveSubmission; hideBaseline?: true; sessionExpired?: true; temporaryPreflight?: true;localDraftUnsubmitted?:true;definiteRefusal?:true };
 const unknownSave = '暂时无法核实本次目标提交，重试会使用同一次提交。';
 
 export function firstDraftFieldsValid(fields: DraftFields): boolean {
@@ -125,7 +125,7 @@ async function checkFirstSource(transport:Transport,context:UnderstandingGoalCon
   Promise<{snapshot:Snapshot;exact:boolean;sessionExpired?:true}>{
   const {snapshot,dependencies,sessionExpired}=read;
   if(sessionExpired)return {snapshot,exact:false,sessionExpired:true};
-  if(firstPreflightTemporary(read))return {snapshot:temporarySnapshot(),exact:false};
+  if(firstPreflightTemporary(read)||snapshot.view.kind==='failed'&&snapshot.readIssue!=='conflict'||read.issue==='uncertain')return {snapshot:temporarySnapshot(),exact:false};
   if(!dependencies||signal.cancelled)return {snapshot,exact:false};
   if(!proof)return {snapshot,exact:true}; // No source was attached before an undispatched first observation.
   const receipt=await readBaselineReceipt(transport,context,locator,basis,signal);
@@ -193,6 +193,8 @@ export async function saveFirstGoal(
   if(!verified.exact||!dependencies)return {snapshot:verified.snapshot,notice:withRecordedBaseline(verified.snapshot,submission.request
     ? '当前无法核对原记录及原目标提交，请重新查看。'
     : !dependencies?'问题或理解版本已变化，暂未提交目标。':'当前无法核对原记录，暂未提交目标。请重新查看。')};
+  if(!submission.request&&fields.clarification?.statementVersion==='PERSONAL_GOAL_V3'&&fields.clarification.adoption==='ADOPTED'&&!localFormalGoalReady(fields))
+    return {snapshot,localDraftUnsubmitted:true,definiteRefusal:true,notice:'目标要求尚未齐备，没有发送保存。请继续填写，或选择仅保存未确认草稿。'};
   const evidence = { type: 'DIALOGUE_MESSAGE', id: baseline.id } as const;
   const body: SaveRequest = submission.request ?? {
     operation: 'SAVE', problemFormulationId: basis.formulationId, problemFormulationVersion: basis.formulationVersion,
@@ -200,31 +202,41 @@ export async function saveFirstGoal(
     participantResponsibilities: [],
   };
   if (signal.cancelled) return { snapshot, notice: '' };
-  onDispatch?.();
+  let dispatched=false;
   const result = await transport.request('/api/v1/cases/{id}/goals', 'post', {
-    bearerToken: context.bearerToken, signal, pathParams: { id: locator.caseId },
+    bearerToken: context.bearerToken, signal, pathParams: { id: locator.caseId },onWriteDispatch:()=>{dispatched=true;onDispatch?.();},
     header: { 'If-Match': `"case-v${basis.caseVersion}"`, 'Idempotency-Key': key }, body,
   });
-  if (signal.cancelled || result.kind === 'http' && [401, 403, 404].includes(result.status)) {
-    return { snapshot: { view: { kind: 'unavailable' } }, notice: '暂时无法查看或保存目标。',
-      ...(result.kind === 'http' && result.status === 401 ? { sessionExpired: true as const } : {}) };
-  }
+  if(signal.cancelled)return {snapshot:{view:{kind:'unavailable'}},notice:''};
+  const disposition=goalMutationDisposition(result,dispatched,201);
+  if(disposition==='denied')return {snapshot:{view:{kind:'unavailable'}},notice:'暂时无法查看或保存目标。',...(result.kind==='http'&&result.status===401?{sessionExpired:true as const}:{})};
+  if(disposition==='unsubmitted')return submission.request?{snapshot,notice:'本次没有再次发送保存；原提交仍待核实。',retry:submission,hideBaseline:true}
+    :{snapshot,localDraftUnsubmitted:true,definiteRefusal:true,notice:'本次没有发送保存，请核对填写内容。'};
 
   const reread = await readUnderstandingGoal(transport, context, locator, signal, true);
   const saved = sameFirstGoal(reread, basis, body);
   if (saved && result.kind === 'data' && result.status === 201 && result.data.operation === 'SAVE'
     && result.data.goalId === saved.goalId && result.data.goalVersion === 1 && result.data.caseVersion === reread.caseVersion) {
-    return { snapshot: reread, notice: body.protectiveConditions.length?'已保存第 1 版目标，仍待你另行确认。':'已保存第 1 版目标草稿；尚无实际保护条件，不能正式确认。' };
+    return { snapshot: reread, notice:savedGoalNotice(body,1) };
   }
   if (saved) {
     return { snapshot: reread, notice: '当前已读到相同的第 1 版待确认目标，本次提交的回执暂无法核实。' };
   }
-  if ((sameDraft(reread.draft, basis) || reread.view.kind === 'failed')
-    && (result.kind !== 'http' || result.status >= 500)) {
-    return { snapshot: reread, notice: unknownSave, retry: { ...submission, request: body },
-      ...(baseline.origin === 'recovered' && reread.view.kind === 'failed' ? { hideBaseline: true as const } : {}) };
+  if(reread.view.kind==='unavailable')return {snapshot:reread,notice:'当前不能查看或保存目标。'};
+  const same=sameDraft(reread.draft,basis), unreadable=reread.view.kind==='failed'&&reread.readIssue!=='conflict';
+  if(definiteGoalInputRefusal(result,dispatched)){
+    // Refused by the service, not an unknown command. Restore only the
+    // author's form once the current empty goal, F and original receipt
+    // have been freshly verified; otherwise keep it hidden for that proof.
+    const checked=await verifyFirstDraftRecovery(transport,context,locator,basis,firstSourceProof(baseline),signal,reread);
+    if(checked.sessionExpired)return {snapshot:checked.snapshot,notice:'当前会话已失效，请重新登录。',sessionExpired:true};
+    if(checked.exact)return {snapshot:checked.snapshot,localDraftUnsubmitted:true,definiteRefusal:true,notice:'这次目标未保存；请核对本人填写的要求，再由你选择保存草稿或采用。'};
+    if(checked.snapshot.readIssue==='temporary')return {snapshot:checked.snapshot,temporaryPreflight:true,definiteRefusal:true,notice:'这次目标提交已被明确拒绝；暂时不能核实当前版本或本人记录，请重新读取后继续填写。'};
+    return {snapshot:checked.snapshot,notice:'当前目标或本人记录已变化，不能继续使用旧依据。请重新核对。'};
   }
-  const notice = result.kind === 'http' && result.status === 409 ? '本次目标未保存，请重新核对当前进展。'
+  if((same||unreadable)&&(disposition==='unknown'||disposition==='recorded'))return {snapshot:reread,notice:unknownSave,retry:{...submission,request:body},
+    ...(baseline.origin==='recovered'&&reread.view.kind==='failed'?{hideBaseline:true as const}:{})};
+  const notice = disposition==='changed' ? '本次目标未保存，请重新核对当前进展。'
     : '本次未能核实第 1 版目标保存，请重新核对当前进展。';
   return { snapshot: reread, notice: withRecordedBaseline(reread, notice) };
 }

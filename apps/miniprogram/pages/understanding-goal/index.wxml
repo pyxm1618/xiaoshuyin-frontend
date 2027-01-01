@@ -103,7 +103,7 @@
         <block wx:if="{{baseline.status === 'recorded'}}">
           <view class="x-kicker x-space">{{baseline.recovered ? '已选择原记录' : '已记录'}} · {{baseline.recordedAt}}</view>
           <button disabled="{{working || draft.sourceReading}}" bindtap="reviewFirstRealitySource">查看并选出这条本人记录中的实际观察</button>
-          <button disabled="{{working || draft.sourceReading}}" bindtap="submitFirstGoal" class="x-primary x-space {{working ? 'x-disabled' : ''}}">{{firstSavePending ? '重试核对第 1 版目标' : '正式保存第 1 版目标'}}</button>
+          <button disabled="{{working || draft.sourceReading}}" bindtap="submitFirstGoal" class="x-primary x-space {{working ? 'x-disabled' : ''}}">{{firstSavePending ? '重试核对第 1 版目标' : (draft.answers.adoption === 'ADOPTED' ? '正式保存第 1 版目标' : '仅保存第 1 版未确认草稿')}}</button>
           <button wx:if="{{baseline.deletion.status === 'available'}}" disabled="{{working}}" bindtap="chooseBaselineDeletion" class="x-link request-delete {{working ? 'x-disabled' : ''}}">申请删除刚记录的这条情况</button>
           <block wx:if="{{baseline.deletion.status === 'confirm'}}">
             <view class="x-error x-space">你申请删除的是刚才在当前问题下记录的这条本人情况。收到申请后，仍需核对删除范围。</view>
@@ -124,7 +124,7 @@
       </block>
       <button wx:if="{{draft.stage === 'editing' && !draft.observationPending && !draft.sourceReading}}" disabled="{{working}}" bindtap="considerDraft" class="x-primary x-space">核对填写内容</button>
       <button wx:if="{{draft.stage !== 'editing' && !firstSavePending}}" disabled="{{working}}" bindtap="openDraft" class="x-secondary x-space {{working ? 'x-disabled' : ''}}">继续填写</button>
-      <button wx:if="{{draft.stage === 'considering' && draft.revision}}" bindtap="saveDraftRevision" class="x-primary x-space">正式保存新版目标</button>
+      <button wx:if="{{draft.stage === 'considering' && draft.revision}}" bindtap="saveDraftRevision" class="x-primary x-space">{{draft.answers.adoption === 'ADOPTED' ? '正式保存新版目标' : '仅保存新版未确认草稿'}}</button>
       <view class="x-wrap draft-exit">
         <button wx:if="{{draft.stage !== 'deferred'}}" disabled="{{working}}" bindtap="deferDraft" class="x-link">稍后再看</button>
         <button wx:if="{{baseline.status !== 'unknown' && !firstSavePending && !draft.observationPending}}" disabled="{{working}}" bindtap="discardDraft" class="x-link discard {{working ? 'x-disabled' : ''}}">放弃本次修改</button>

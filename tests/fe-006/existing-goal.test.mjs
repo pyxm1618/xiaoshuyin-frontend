@@ -67,6 +67,8 @@ function server(options = {}) {
     }
     else if (options.deny) reply = [404, { code: 'CASE_NOT_FOUND', message: 'isolated' }];
     else if (options.conflict) reply = [409, { code: 'STALE_CASE_VERSION', message: 'isolated' }];
+    else if(options.r9MutationRefusal&&request.method==='POST'&&body.operation==='SAVE'){const code=options.r9MutationRefusal;reply=[code==='VALIDATION_ERROR'?422:409,{code,message:'isolated rejected goal'}];if(options.r9RefusalReadbackFailure){options.preflightFailure='500';options.r9RefusalReadbackFailure=false;}}
+    else if(options.r9BrokenResponse&&request.method==='POST'&&(body.operation==='SAVE'||body.operation==='CONFIRM')){const fail=options.r9BrokenResponse;options.r9BrokenResponse=null;reply=fail==='timeout'?undefined:fail==='valid-500'?[500,{code:'INTERNAL_ERROR',message:'isolated'}]:[fail==='broken-201'?201:502,{}];}
     else if(options.loseSave&&body.operation==='SAVE'){options.loseSave=false;}
     else if (body.operation === 'SAVE') {
       version++;
@@ -85,7 +87,7 @@ function server(options = {}) {
           if(sel.action==='DISCARD_PENDING')pending=undefined;
         }
       }
-      reply = [201, { operation: 'SAVE', goalId, goalVersion: goal.goalVersion, caseVersion: version, phase, confirmationState: 'UNCONFIRMED' }];
+      reply = [201, { operation: 'SAVE', goalId, goalVersion: goal.goalVersion, caseVersion: version, phase, confirmationState: 'UNCONFIRMED' }];if(options.r9CommittedBroken){reply=[201,{}];options.r9CommittedBroken=false;}
     } else {
       version++;
       phase = 'PLANNING';
@@ -797,4 +799,86 @@ it('R8 a departed owner cannot begin a held, never-dispatched observation '+page
  if(page==='index')panel.leaveGoalChapter();else panel.clear();
  release();await pending;expect(posts()).toHaveLength(old);
  expect(panel.data.draft?.observationPending??false).toBe(false);
+});
+
+const r9Wish='我的原愿是不再争吵。\n我希望先听完🙂',r9Review='周五一起回看实际观察';
+function changeR9Own(panel,event){panel.realityInput(event({field:'originalExpectation'},r9Wish));panel.updateDraft(event({index:5},r9Review));}
+function omitR9(panel,event,omission){
+ if(omission==='review')panel.updateDraft(event({index:5},''));
+ if(omission==='review-empty-word')panel.updateDraft(event({index:5},'\u200B 无。'));
+ if(omission==='observation')panel.updateDraft(event({index:1},''));
+ if(omission==='window')panel.updateDraft(event({index:2},''));
+ if(omission==='actions')for(const row of [...panel.data.draft.actionRows])panel.removeActionRow(event({id:row.id}));
+ if(omission==='none')panel.clarifyGoal(event({field:'none',key:'sleep'},''));
+ if(omission==='no-reason')panel.clarifyGoal(event({field:'na',key:'sleep'},''));
+ if(omission==='unsure')panel.clarifyGoal(event({field:'reduction'},'UNSURE'));
+ if(omission==='same-event')panel.realityInput(event({field:'recognizer'},panel.data.draft.answers.realityChange.definition.event));
+ if(omission==='no-episode-end')panel.realityInput(event({field:'episodeEnd'},''));
+}
+for(const page of ['index','goal-panel'])for(const om of ['review','review-empty-word','actions','none','no-reason','unsure','same-event','no-episode-end','complete'])
+it('R9 full local adoption checklist '+page+' '+om,async()=>{
+ const {panel,event,posts}=await editingCurrent(page,{goal:saved});panel.openDraft();changeR9Own(panel,event);omitR9(panel,event,om);
+ panel.clarifyGoal(event({field:'adopt'},''));
+ expect(panel.data.draft.answers.adoption).toBe(om==='complete'?'ADOPTED':'DRAFT');expect(panel.data.draft.answers.originalExpectation).toBe(r9Wish);
+ expect(posts()).toHaveLength(0);
+ panel.considerDraft();await panel.saveDraftRevision();
+ expect(posts()).toHaveLength(1);expect(posts()[0].body.clarification.adoption).toBe(om==='complete'?'ADOPTED':'DRAFT');
+ expect(posts()[0].body.clarification.originalExpectation).toBe(r9Wish);expect(panel.data.view.canConfirm).toBe(om==='complete');
+});
+for(const page of ['index','goal-panel'])for(const carrier of ['broken-502','broken-201','valid-500','timeout'])
+it('R9 already dispatched revision response '+page+' '+carrier,async()=>{
+ const options={goal:saved,r9BrokenResponse:carrier},{panel,event,posts}=await editingCurrent(page,options);
+ panel.openDraft();changeR9Own(panel,event);panel.considerDraft();await panel.saveDraftRevision();
+ expect(posts()).toHaveLength(1);const cmd=structuredClone(posts()[0]);
+ expect(panel.data.revisionRetry).toBe(true);expect(panel.data.view.canConfirm).toBe(false);
+ panel.reviewConfirmation();await panel.submitConfirmation();expect(posts()).toHaveLength(1);
+ options.preflightFailure='500';await panel.saveDraftRevision();expect(posts()).toHaveLength(1);expect(panel.data.revisionRetry).toBe(true);
+ options.preflightFailure=null;await panel.saveDraftRevision();expect(posts()).toHaveLength(2);expect(posts()[1]).toEqual(cmd);
+ expect(panel.data.revisionRetry).toBe(false);expect(panel.data.view.goal.version).toBe(3);
+});
+for(const page of ['index','goal-panel'])for(const code of ['CASE_PHASE_CONFLICT','VALIDATION_ERROR','STALE_CASE_VERSION'])
+it('R9 revision definite refusal '+page+' '+code,async()=>{
+ const options={goal:saved,r9MutationRefusal:code},{panel,event,posts}=await editingCurrent(page,options);
+ panel.openDraft();changeR9Own(panel,event);panel.clarifyGoal(event({field:'adopt'},''));panel.considerDraft();await panel.saveDraftRevision();
+ expect(posts()).toHaveLength(1);expect(panel.data.revisionRetry).toBe(false);
+ if(code==='STALE_CASE_VERSION'){expect(panel.data.draft).toBeNull();return;}
+ expect(panel.data.draft?.answers.originalExpectation).toBe(r9Wish);
+ expect(panel.data.draft.fields[5].value).toBe(r9Review);expect(panel.data.draft.stage).toBe('editing');expect(panel.data.draft.answers.adoption).toBe('DRAFT');
+ const original=posts()[0].header['Idempotency-Key'];options.r9MutationRefusal=null;
+ panel.clarifyGoal(event({field:'adopt'},''));panel.considerDraft();await panel.saveDraftRevision();
+ expect(posts()).toHaveLength(2);expect(posts()[1].header['Idempotency-Key']).not.toBe(original);
+});
+for(const page of ['index','goal-panel'])for(const failure of ['500','timeout','403','409'])
+it('R9 actual confirm preflight classification and fresh personal confirmation '+page+' '+failure,async()=>{
+ const options={goal:saved},{panel,posts}=await editingCurrent(page,options);
+ panel.reviewConfirmation();options.r8ReadFailure={endpoint:'/goals/current',kind:failure};await panel.submitConfirmation();
+ expect(posts()).toHaveLength(0);
+ if(failure==='500'||failure==='timeout'){expect(panel.data.notice).toContain('本次没有发送确认');expect(panel.data.notice).not.toContain('已变化');}
+ if(failure==='403')expect(panel.data.notice).toContain('不能查看');
+ if(failure==='409')expect(panel.data.notice).toContain('已变化');
+ options.r8ReadFailure=null;await panel.loadGoal();await panel.submitConfirmation();expect(posts()).toHaveLength(0);
+ panel.reviewConfirmation();await panel.submitConfirmation();expect(posts()).toHaveLength(1);
+ expect(panel.data.view.goal.status).toBe('已确认');
+});
+for(const page of ['index','goal-panel'])for(const carrier of ['broken-502','broken-201','valid-500','timeout'])
+it('R9 already dispatched confirm then temporarily unreadable '+page+' '+carrier,async()=>{
+ const options={goal:saved,r9BrokenResponse:carrier},{panel,posts}=await editingCurrent(page,options);
+ panel.reviewConfirmation();await panel.submitConfirmation();expect(posts()).toHaveLength(1);const sent=structuredClone(posts()[0]);
+ options.r8ReadFailure={endpoint:'/goals/current',kind:'500'};panel.reviewConfirmation();await panel.submitConfirmation();
+ expect(posts()).toHaveLength(1);expect(panel.data.notice).toContain('没有再次发送确认');
+ options.r8ReadFailure=null;await panel.loadGoal();panel.reviewConfirmation();await panel.submitConfirmation();
+ expect(posts()).toHaveLength(2);expect(posts()[1]).toEqual(sent);
+});
+
+for(const page of ['index','goal-panel'])it('R9 actual committed revision with malformed receipt only reports observed matching successor '+page,async()=>{
+ const {panel,event,posts}=await editingCurrent(page,{goal:saved,r9CommittedBroken:true});panel.openDraft();changeR9Own(panel,event);panel.considerDraft();await panel.saveDraftRevision();
+ expect(posts()).toHaveLength(1);expect(panel.data.revisionRetry).toBe(false);expect(panel.data.view.goal.version).toBe(3);
+ expect(panel.data.notice).toContain('当前已读到相同内容');expect(panel.data.notice).toContain('回执暂无法核实');
+ await panel.saveDraftRevision();expect(posts()).toHaveLength(1);
+});
+for(const page of ['index','goal-panel'])it('R9 definite rejected revision with temporary readback restores only exact author draft '+page,async()=>{
+ const options={goal:saved,r9MutationRefusal:'CASE_PHASE_CONFLICT',r9RefusalReadbackFailure:true},{panel,event,posts}=await editingCurrent(page,options);
+ panel.openDraft();changeR9Own(panel,event);panel.clarifyGoal(event({field:'adopt'},''));panel.considerDraft();await panel.saveDraftRevision();
+ expect(posts()).toHaveLength(1);expect(panel.data.revisionRetry).toBe(false);expect(panel.data.draft).toBeNull();expect(panel.data.notice).toContain('明确拒绝');
+ options.preflightFailure=null;await panel.loadGoal();expect(panel.data.draft.stage).toBe('deferred');expect(panel.data.draft.answers.originalExpectation).toBe(r9Wish);
 });

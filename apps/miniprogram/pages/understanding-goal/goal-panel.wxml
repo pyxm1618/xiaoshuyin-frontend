@@ -173,7 +173,7 @@
       <template wx:if="{{draft.stage === 'editing'}}" is="clarify-goal" data="{{draft: draft, choices: draft.choices}}"/>
       <button wx:if="{{draft.stage === 'editing' && !draft.observationPending && !draft.sourceReading}}" bindtap="considerDraft">核对填写内容</button>
       <button wx:if="{{draft.stage !== 'editing'}}" bindtap="openDraft">继续填写</button>
-      <button wx:if="{{draft.stage === 'considering'}}" bindtap="saveDraftRevision">正式保存新版目标</button>
+      <button wx:if="{{draft.stage === 'considering'}}" bindtap="saveDraftRevision">{{draft.answers.adoption === 'ADOPTED' ? '正式保存新版目标' : '仅保存新版未确认草稿'}}</button>
       <button wx:if="{{draft.stage !== 'deferred'}}" bindtap="deferDraft">稍后再看</button>
       <button wx:if="{{!draft.observationPending}}" bindtap="discardDraft">放弃本次修改</button>
     </block>

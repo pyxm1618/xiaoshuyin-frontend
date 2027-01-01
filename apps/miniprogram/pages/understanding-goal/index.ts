@@ -1,4 +1,4 @@
-import {beginGoalSourceRead,finishOriginalSourceRead,finishFirstSourceRead,finishNewSourceRead,reconcileObservationBinding,invalidateGoalContext,leaveSourceEditor,deferGoalDraft,holdRevisionDraft,restoreRevisionDraft,holdGoalDraft,restoreGoalDraft,applyAuthoredGoalEdit,hasAdoptableReality,observationMethods,formSources,clearGoalSources,installSource,quoteChoices,visibleMeasureChoices as measureChoices,type V3PanelDraft,change, collectGoalDraft, controlChoices, openGoalFormDraft, changeIndependentProtection, changeActionRows, physicalValuesChanged, revisionChangesBaseline,unadopt,type GoalFormDraft} from './goal';
+import {beginGoalSourceRead,finishOriginalSourceRead,finishFirstSourceRead,finishNewSourceRead,reconcileObservationBinding,reconcileConfirmationBinding,withGoalCommandLocks,invalidateGoalContext,leaveSourceEditor,deferGoalDraft,holdRevisionDraft,restoreRevisionDraft,holdGoalDraft,restoreGoalDraft,applyAuthoredGoalEdit,attemptGoalAdoption,observationMethods,formSources,clearGoalSources,installSource,quoteChoices,visibleMeasureChoices as measureChoices,type V3PanelDraft,change, collectGoalDraft, controlChoices, openGoalFormDraft, changeIndependentProtection, changeActionRows, physicalValuesChanged, revisionChangesBaseline,unadopt,type GoalFormDraft} from './goal';
 import type { Transport } from '../../transport/index';
 import type { RequestOwner } from '../../transport/lifecycle';
 import { createRequestOwner } from '../../transport/lifecycle';
@@ -151,15 +151,15 @@ Component({
         recoveredFirst={...result,...(result.draft&&first.operation==='observation'?{baseline:{status:'editing' as const,content:first.baselineInput??''}}:{})};
       }
       clearGoalSources(this);
-      reconcileObservationBinding(binding,snapshot);
+      reconcileObservationBinding(binding,snapshot);reconcileConfirmationBinding(binding,snapshot);
       binding.snapshot = snapshot;
-      const recovered=restoreRevisionDraft(binding,snapshot);
-      this.setData({ view: binding.pendingObservation&&snapshot.view.kind==='available'?{...snapshot.view,canConfirm:false}:snapshot.view,...recovered,...recoveredFirst });
+      const recovered=binding.revisionRetry?{}:restoreRevisionDraft(binding,snapshot);
+      this.setData({ view:withGoalCommandLocks(snapshot,binding),...recovered,...recoveredFirst });
     },
     openDraft(): void {
       const binding = bindings.get(this);
       const offer = binding?.snapshot?.draft;
-      if(binding?.revisionRetry)return;
+      if(binding?.revisionRetry||binding?.confirmRetry)return;
       if (!offer || binding?.submitting || binding?.pendingFirstSave) return;
       const pending = this.data.draft;
       const revision = offer.kind === 'revision';
@@ -193,15 +193,7 @@ Component({
       const {field,key}=event.currentTarget.dataset;
       if(field==='adopt'){
         if(draft.sourceReading)return;
-        const v=draft.answers.observableChange,target=draft.fields.find(f=>f.key==='targetDescription');
-        const r=draft.answers.realityChange;
-        if(!target||!hasAdoptableReality(r)){
-          this.setData({notice:'还可以先存草稿。核对采用前，请选出本人实际观察的原句，并说明要观察什么、怎样比较。'});return;
-        }
-        if(draft.answers.adoption==='ADOPTED')return;
-        const originalExpectation=draft.answers.originalExpectation??target.value;
-        this.setData({draft:{...draft,answers:{...draft.answers,originalExpectation,statementVersion:'PERSONAL_GOAL_V3',adoption:'ADOPTED'},
-          fields:draft.fields.map(f=>f.key==='targetDescription'&&v.trim()?{...f,value:v}:f)},notice:'已核对本版填写内容；还未保存或正式确认。'});return;
+        this.setData(attemptGoalAdoption(this,draft));return;
       }
       const answers=change(draft.answers,field,key,String(event.detail?.value??''),draft.conditionRows);
       if(answers===draft.answers)return;
@@ -532,17 +524,18 @@ Component({
         return;
       }
       if(outcome.temporaryPreflight){
-        // No SAVE has reached the server. Retain only the authored form and
-        // a private exact source comparator; the old receipt/key/choice are
-        // not reusable. Reread the complete first-goal proof before showing
-        // the draft again. The person must reopen and select a fresh source.
-        if(binding.chapterEpoch===chapter)binding.firstRecovery={...holdGoalDraft(this,baseline.basis,draft),source:firstSourceProof(baseline)};
-        clearGoalSources(this);
-        binding.snapshot=outcome.snapshot;
+        if(binding.chapterEpoch===chapter)binding.firstRecovery={...holdGoalDraft(this,baseline.basis,draft),source:firstSourceProof(baseline),
+          ...(outcome.definiteRefusal?{operation:'save-refused' as const}:{})};
+        clearGoalSources(this);binding.snapshot=outcome.snapshot;
         delete binding.pendingFirstSave;delete binding.baseline;delete binding.recoveredCandidate;
         this.setData({view:outcome.snapshot.view,draft:null,baseline:emptyBaseline,firstSavePending:false,working:false,notice:outcome.notice});return;
       }
       delete binding.firstRecovery;
+      if(outcome.localDraftUnsubmitted){
+        const clean=holdGoalDraft(this,baseline.basis,draft).draft;
+        binding.snapshot=outcome.snapshot;delete binding.pendingFirstSave;delete binding.baseline;delete binding.recoveredCandidate;
+        this.setData({view:outcome.snapshot.view,draft:{...clean,stage:'editing'},baseline:emptyBaseline,firstSavePending:false,working:false,notice:outcome.notice});return;
+      }
       if (outcome.retry) {
         binding.pendingFirstSave = outcome.retry;
         if (outcome.hideBaseline) {
@@ -586,31 +579,39 @@ Component({
         return;
       }
       const command=retry??{basis,fields,key,original:draft?.acceptedOriginal?draft.original??undefined:undefined,selection:formSources.get(this)?.selection};
-      const result = await saveRevisedGoal(binding.transport, binding.context, binding.locator, basis, fields, key, owner.signal,command.original,command.selection);
+      const result = await saveRevisedGoal(binding.transport, binding.context, binding.locator, basis, fields, key, owner.signal,command.original,command.selection,command.request);
       if (!owner.active) return;
       binding.submitting = false;
       if(result.view.kind==='unavailable'){invalidateGoalContext(this,binding,result.notice);return;}
       binding.snapshot = result;
+      const author=draft??binding.revisionRecovery?.draft;
       if(result.temporaryPreflight){
-        // Nothing was dispatched this time. If an older SAVE was dispatched,
-        // its unknown-result idempotency command remains the unchanged command.
-        if(retry)binding.revisionRetry=retry;
-        else if(draft&&binding.chapterEpoch===chapter)binding.revisionRecovery=holdRevisionDraft(this,basis,draft);
+        // Unknown earlier dispatch stays immutable unless this result is a
+        // definite service refusal, in which case restore only author input.
+        if(retry&&!result.definiteRefusal)binding.revisionRetry=retry;
+        else {
+          delete binding.revisionRetry;
+          if(author&&binding.chapterEpoch===chapter)binding.revisionRecovery={...holdRevisionDraft(this,basis,author),...(result.definiteRefusal?{operation:'save-refused' as const}:{})};
+        }
         clearGoalSources(this);
-        this.setData({view:result.view,draft:null,revisionRetry:!!retry,notice:retry?'暂时无法重新核实先前的提交；这次没有再次发送，请核对原提交。':result.notice});return;
+        this.setData({view:result.view,draft:null,revisionRetry:!!binding.revisionRetry,notice:retry&&!result.definiteRefusal?'暂时无法重新核实先前的提交；这次没有再次发送，请核对原提交。':result.notice});return;
       }
-      delete binding.revisionRecovery;
-      // A SAVE preflight can decline the selected source while the command is
-      // locked. Give back the authored draft, but not an old raw disclosure or token.
-      const retained=result.localDraftUnsubmitted&&draft?{...leaveSourceEditor(this,draft,'warm'),stage:'editing' as const}:undefined;
+      let retained:DraftPanel|undefined;
+      if(result.localDraftUnsubmitted&&author){
+        const clean=leaveSourceEditor(this,author,'warm');
+        retained={...clean,stage:'editing',...(result.definiteRefusal?{answers:unadopt(clean.answers)}:{})};
+      }
+      if(result.retryRevision){
+        binding.revisionRetry={...command,...(result.retryRequest?{request:result.retryRequest}:{})};
+        if(author&&binding.chapterEpoch===chapter)binding.revisionRecovery=holdRevisionDraft(this,basis,author);
+      }else{delete binding.revisionRetry;delete binding.revisionRecovery;}
       clearGoalSources(this);
-      if(result.retryRevision)binding.revisionRetry=command;else delete binding.revisionRetry;
-      this.setData({ view: result.view, notice: result.notice,revisionRetry:!!result.retryRevision,
-        ...(retained?{draft:retained}:{}) });
+      this.setData({view:result.view.kind==='available'&&result.retryRevision?{...result.view,canConfirm:false}:result.view,
+        notice:result.notice,revisionRetry:!!result.retryRevision,...(retained?{draft:retained}:{})});
     },
     reviewConfirmation(): void {
       const binding = bindings.get(this);
-      if (!binding || binding.submitting || binding.pendingObservation || !binding.snapshot?.confirmation) return;
+      if (!binding || binding.submitting || binding.pendingObservation || binding.revisionRetry || this.data.draft || !binding.snapshot?.confirmation) return;
       binding.reviewing = true;
       this.setData({ reviewing: true, notice: '' });
     },
@@ -623,7 +624,7 @@ Component({
     async submitConfirmation(): Promise<void> {
       const binding = bindings.get(this);
       const snapshot = binding?.snapshot;
-      if (!binding || !snapshot?.confirmation || !binding.reviewing || binding.submitting || binding.pendingObservation) return;
+      if (!binding || !snapshot?.confirmation || !binding.reviewing || binding.submitting || binding.pendingObservation || binding.revisionRetry || this.data.draft) return;
       binding.submitting = true;
       binding.reviewing = false;
       delete binding.snapshot;
@@ -633,21 +634,22 @@ Component({
       this.setData({ view: { kind: 'submitting' }, reviewing: false, notice: '' });
 
       const old=binding.confirmRetry,c=snapshot.confirmation;
-      const key=old&&old.caseVersion===c.caseVersion&&old.goalId===c.goalId&&old.goalVersion===c.goalVersion?old.key:await createConfirmationKey();
-      if(key)binding.confirmRetry={...c,key};
+      const pending=!!old&&old.caseVersion===c.caseVersion&&old.goalId===c.goalId&&old.goalVersion===c.goalVersion;
+      const key=pending?old!.key:await createConfirmationKey();
       if (!owner.active) return;
       const result = key
-        ? await confirmDisplayedGoal(binding.transport, binding.context, binding.locator, snapshot.confirmation, key, owner.signal)
+        ? await confirmDisplayedGoal(binding.transport, binding.context, binding.locator, snapshot.confirmation, key, owner.signal,pending)
         : { ...snapshot, notice: '暂时无法提交确认，请稍后再试。' };
       if (!owner.active) return;
       binding.submitting = false;
       if(result.view.kind==='unavailable'){invalidateGoalContext(this,binding,result.notice);return;}
       binding.snapshot = result;
+      if(key&&'retryConfirmation'in result&&result.retryConfirmation)binding.confirmRetry={...c,key};else delete binding.confirmRetry;
       clearGoalSources(this);
       if ('confirmedCaseVersion' in result) {
         binding.confirmedReturn = { caseId: binding.locator.caseId, version: result.confirmedCaseVersion };
       }
-      this.setData({ view: result.view, notice: result.notice });
+      this.setData({ view:withGoalCommandLocks(result,binding), notice:result.notice });
     },
     takeConfirmedReturn(): CaseLocator | undefined {
       const binding = bindings.get(this);

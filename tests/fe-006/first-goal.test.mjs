@@ -112,7 +112,9 @@ function server(options = {}) {
         if (!options.deletionReceiptLost) reply = [201, deletionReceipt];
       }
     } else if (body.operation === 'SAVE') {
-      if (options.saveConflict) {
+      if(options.r9MutationRefusal){const code=options.r9MutationRefusal;reply=[code==='VALIDATION_ERROR'?422:409,{code,message:'isolated rejected goal'}];if(options.r9RefusalReadbackFailure){options.preflightFailure={endpoint:'/goals/current',kind:'500'};options.r9RefusalReadbackFailure=false;}}
+      else if(options.r9BrokenResponse){const fail=options.r9BrokenResponse;options.r9BrokenResponse=null;reply=fail==='timeout'?undefined:fail==='valid-500'?[500,{code:'INTERNAL_ERROR',message:'isolated'}]:[fail==='broken-201'?201:502,{}];}
+      else if (options.saveConflict) {
         version++;
         reply = [409, { code: 'STALE_CASE_VERSION', message: 'isolated conflicting update' }];
       } else if (options.saveLostBeforeWrite && !goalWrite) {
@@ -297,7 +299,7 @@ it('reuses the exact baseline and goal commands after an uncertain receipt', asy
   await expectReentryUnchanged(panel, calls);
   await panel.submitFirstGoal();
   expect(writes()[3]).toEqual(writes()[2]);
-  expect(panel.data.notice).toBe('已保存第 1 版目标，仍待你另行确认。');
+  expect(panel.data.notice).toBe('已保存第 1 版未确认草稿；仍待你补充核对并采用，不能正式确认。');
 });
 
 it('shows a matching saved version without attributing a lost receipt to the current request', async () => {
@@ -411,7 +413,7 @@ it.each([
   panel.openDraft();await panel.lookupRecordedBaseline();
   expect(panel.data.baseline.recovery.content).toBe(observation);
   panel.adoptRecordedBaseline();panel.considerDraft();await panel.submitFirstGoal();
-  expect(panel.data.notice).toBe('已保存第 1 版目标，仍待你另行确认。');
+  expect(panel.data.notice).toBe('已保存第 1 版未确认草稿；仍待你补充核对并采用，不能正式确认。');
   expect(writes()).toHaveLength(2);
   expect(writes()[1]).toMatchObject({ path: casePath + '/goals', key: '03'.repeat(16),
     body: { operation: 'SAVE', baselineRefs: [evidence], targetDescription: values[0],
@@ -1122,4 +1124,43 @@ it('R8 first observation actual unknown cannot be silently reset by the ordinary
  await panel.refreshGoal();expect(calls).toHaveLength(old);
  expect(panel.data.baseline.status).toBe('unknown');await panel.submitBaseline();
  expect(writes()[1]).toEqual(cmd);expect(panel.data.baseline.status).toBe('recorded');
+});
+
+for(const om of ['review','actions','none','no-reason','unsure','same-event','no-episode-end','complete'])
+it('R9 first complete local adoption checklist '+om,async()=>{
+ const {panel,writes}=await mountGoal();fillGoal(panel);await panel.submitBaseline();await useActualObservation(panel);
+ panel.openDraft();panel.realityInput({currentTarget:{dataset:{field:'originalExpectation'}},detail:{value:r7Wish}});
+ if(om==='review')panel.updateDraft({currentTarget:{dataset:{index:5}},detail:{value:''}});
+ if(om==='actions')for(const row of [...panel.data.draft.actionRows])panel.removeActionRow({currentTarget:{dataset:{id:row.id}}});
+ if(om==='none'||om==='no-reason')panel.clarifyGoal({currentTarget:{dataset:{field:om==='none'?'none':'na',key:'sleep'}},detail:{}});
+ if(om==='unsure')panel.clarifyGoal({currentTarget:{dataset:{field:'reduction'}},detail:{value:'UNSURE'}});
+ if(om==='same-event'||om==='no-episode-end')panel.realityInput({currentTarget:{dataset:{field:om==='same-event'?'recognizer':'episodeEnd'}},detail:{value:om==='same-event'?panel.data.draft.answers.realityChange.definition.event:''}});
+ panel.clarifyGoal({currentTarget:{dataset:{field:'adopt'}},detail:{}});
+ expect(panel.data.draft.answers.adoption).toBe(om==='complete'?'ADOPTED':'DRAFT');expect(panel.data.draft.answers.originalExpectation).toBe(r7Wish);
+ panel.considerDraft();await panel.submitFirstGoal();expect(writes()).toHaveLength(2);
+ expect(writes()[1].body.clarification.adoption).toBe(om==='complete'?'ADOPTED':'DRAFT');
+ expect(writes()[1].body.clarification.originalExpectation).toBe(r7Wish);expect(panel.data.view.canConfirm).toBe(om==='complete');
+});
+
+for(const code of ['CASE_PHASE_CONFLICT','VALIDATION_ERROR'])
+it('R9 first definite refusal on same exact scope retains personally authored goal '+code,async()=>{
+ const options={r9MutationRefusal:code},{panel,writes}=await mountGoal(options);fillGoal(panel);await panel.submitBaseline();await useActualObservation(panel);
+ panel.openDraft();panel.realityInput({currentTarget:{dataset:{field:'originalExpectation'}},detail:{value:r7Wish}});panel.considerDraft();await panel.submitFirstGoal();
+ expect(writes()).toHaveLength(2);expect(panel.data.firstSavePending).toBe(false);expect(panel.data.draft?.answers.originalExpectation).toBe(r7Wish);
+ expect(panel.data.draft.answers.adoption).toBe('DRAFT');expect(panel.data.baseline.content).toBe('');
+ options.r9MutationRefusal=null;panel.openDraft();await panel.lookupRecordedBaseline();panel.adoptRecordedBaseline();panel.considerDraft();await panel.submitFirstGoal();
+ expect(writes()).toHaveLength(3);expect(writes()[2].key).not.toBe(writes()[1].key);expect(writes()[2].body.clarification.originalExpectation).toBe(r7Wish);
+});
+
+for(const carrier of ['broken-502','broken-201','valid-500','timeout'])
+it('R9 first actual dispatched malformed response remains original immutable SAVE '+carrier,async()=>{
+ const options={r9BrokenResponse:carrier},{panel,writes}=await mountGoal(options);fillGoal(panel);await panel.submitBaseline();
+ await panel.submitFirstGoal();expect(writes()).toHaveLength(2);const cmd=structuredClone(writes()[1]);expect(panel.data.firstSavePending).toBe(true);
+ options.preflightFailure={endpoint:'/goals/current',kind:'500'};await panel.submitFirstGoal();expect(writes()).toHaveLength(2);expect(panel.data.firstSavePending).toBe(true);
+ await panel.submitFirstGoal();expect(writes()).toHaveLength(3);expect(writes()[2]).toEqual(cmd);expect(panel.data.firstSavePending).toBe(false);
+});
+it('R9 first explicit refusal with temporary readback cannot restore private data until exact same current source',async()=>{
+ const options={r9MutationRefusal:'CASE_PHASE_CONFLICT',r9RefusalReadbackFailure:true},{panel,writes}=await mountGoal(options);fillGoal(panel);await panel.submitBaseline();await useActualObservation(panel);panel.openDraft();panel.realityInput({currentTarget:{dataset:{field:'originalExpectation'}},detail:{value:r7Wish}});panel.considerDraft();
+ await panel.submitFirstGoal();expect(writes()).toHaveLength(2);expect(panel.data.firstSavePending).toBe(false);expect(panel.data.draft).toBeNull();expect(panel.data.notice).toContain('明确拒绝');
+ await panel.loadGoal();expect(panel.data.draft.stage).toBe('deferred');expect(panel.data.draft.answers.originalExpectation).toBe(r7Wish);expect(panel.data.baseline.content).toBe('');
 });

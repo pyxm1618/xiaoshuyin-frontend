@@ -110,7 +110,7 @@ function project(snapshot: CurrentGoal, context: UnderstandingGoalContext, canPr
     if (ownResponsibilities.length) fields.push({
       label: '我的责任', value: ownResponsibilities.map(row => row.responsibility).join('\n'),
     });
-    canReviewFullGoal = content.protectiveConditions.length>0 && canShowConfirmation(content.clarification,content.targetDescription)
+    canReviewFullGoal = localFormalGoalReady(content,content.dependencyRefs.state==='AVAILABLE'&&content.dependencyRefs.value.some(d=>d.type==='PACKAGE'&&d.key==='DIGITAL_USE'))
       && content.baselineRefs.state === 'AVAILABLE' && content.dependencyRefs.state === 'AVAILABLE'
       && content.baselineRefs.value.some(ref=>ref.type==='DIALOGUE_MESSAGE'&&ref.id===v3(content.clarification)?.realityChange?.baseline?.ref?.id)
       && content.dependencyRefs.value.some(dep=>dep.type==='EVIDENCE'&&dep.evidence.type==='DIALOGUE_MESSAGE'&&dep.evidence.id===v3(content.clarification)?.realityChange?.baseline?.ref?.id)
@@ -183,26 +183,34 @@ export async function readOriginalForCurrentGoal(transport:Transport,context:Und
 
 export async function confirmDisplayedGoal(
   transport: Transport, context: UnderstandingGoalContext, locator: CaseLocator, displayed: Confirmation,
-  key: string, signal: TransportSignal,
-): Promise<Snapshot & { notice: string; confirmedCaseVersion?: number }> {
+  key: string, signal: TransportSignal, alreadyDispatched=false,
+): Promise<Snapshot & { notice: string; confirmedCaseVersion?: number; retryConfirmation?:true }> {
   if (context.readOnly === true || !/^[a-f0-9]{32}$/.test(key)) {
     return { view: unavailable, notice: '暂时无法提交确认。' };
   }
   const latest = await readUnderstandingGoal(transport, context, locator, signal);
   if (signal.cancelled) return { view: unavailable, notice: '' };
+  if(latest.view.kind==='unavailable')return {view:unavailable,notice:'当前不能查看或确认本案。'};
+  if(temporarilyUnreadableGoal(latest))return {...latest,...(alreadyDispatched?{retryConfirmation:true as const}:{}),
+    notice:alreadyDispatched?'暂时无法核实当前版本；本次没有再次发送确认，先前提交仍待核实。':'暂时无法核实当前版本；本次没有发送确认。请重新读取后由你核对确认。'};
+  if(latest.confirmedGoal?.goalId===displayed.goalId&&latest.confirmedGoal.goalVersion===displayed.goalVersion&&latest.caseVersion===displayed.caseVersion+1)
+    return {...latest,notice:'当前读取到这版目标已确认。'};
   const current = latest.confirmation;
   if (!current || current.caseVersion !== displayed.caseVersion
     || current.goalId !== displayed.goalId || current.goalVersion !== displayed.goalVersion) {
     return { ...latest, notice: '目标或可操作状态已变化，请重新查看。' };
   }
 
+  let dispatched=false;
   const result = await transport.request('/api/v1/cases/{id}/goals', 'post', {
-    bearerToken: context.bearerToken, pathParams: { id: locator.caseId }, signal,
+    bearerToken: context.bearerToken, pathParams: { id: locator.caseId }, signal,onWriteDispatch:()=>{dispatched=true;},
     header: { 'If-Match': `"case-v${current.caseVersion}"`, 'Idempotency-Key': key },
     body: { operation: 'CONFIRM', goalId: current.goalId, goalVersion: current.goalVersion },
   });
   if (signal.cancelled) return { view: unavailable, notice: '' };
-  if (result.kind === 'http' && [401, 403, 404].includes(result.status)) {
+  const disposition=goalMutationDisposition(result,dispatched,200);
+  if(disposition==='unsubmitted')return {...latest,...(alreadyDispatched?{retryConfirmation:true as const}:{}),notice:alreadyDispatched?'本次没有再次发送确认；先前提交仍待核实。':'本次没有发送确认，请重新核对。'};
+  if (disposition==='denied') {
     return { view: unavailable, notice: '暂时无法查看或确认目标。' };
   }
   const reread = await readUnderstandingGoal(transport, context, locator, signal);
@@ -214,6 +222,10 @@ export async function confirmDisplayedGoal(
     && reread.phase==='PLANNING' && reread.confirmedGoal?.confirmation.state === 'AVAILABLE'
     && reread.confirmedGoal.confirmation.confirmedBy === context.personId
     && reread.confirmedGoal.confirmation.confirmedAt === result.data.confirmedAt;
+  if(reread.view.kind==='unavailable')return {view:unavailable,notice:'当前不能查看或确认本案。'};
+  const same=reread.confirmation?.caseVersion===current.caseVersion&&reread.confirmation.goalId===current.goalId&&reread.confirmation.goalVersion===current.goalVersion;
+  if(!recorded&&!confirmed&&(disposition==='unknown'||disposition==='recorded')&&(same||temporarilyUnreadableGoal(reread)))
+    return {...reread,retryConfirmation:true,notice:'暂未核实本版目标的确认结果。请重新核对原确认。'};
   const notice = recorded ? `已核实你确认了第 ${current.goalVersion} 版目标。`
     : confirmed ? '当前读取到这版目标已确认。'
     : result.kind === 'http' && result.status === 409 ? '目标或问题状态已变化，请重新查看。'
@@ -223,20 +235,29 @@ export async function confirmDisplayedGoal(
     : { ...reread, notice };
 }
 
+function observedRevisionSuccessor(snapshot:Snapshot,basis:Revision,request:SaveRequest){
+ const saved=snapshot.savedGoal;
+ return saved?.goalId===basis.goalId&&saved.goalVersion===basis.goalVersion+1&&snapshot.caseVersion===basis.caseVersion+1&&
+   saved.lifecycleStatus==='ACTIVE'&&saved.reviewState==='CURRENT'&&saved.confirmationState==='UNCONFIRMED'&&saved.boundFormulation.state==='AVAILABLE'&&
+   saved.boundFormulation.formulationId===basis.formulationId&&saved.boundFormulation.formulationVersion===basis.formulationVersion&&
+   matchesSavedGoalContent(saved.content.state==='AVAILABLE'?saved.content.value:undefined,request)?saved:undefined;
+}
 export async function saveRevisedGoal(
   transport: Transport, context: UnderstandingGoalContext, locator: CaseLocator,
-  displayed: Extract<GoalDraft, { kind: 'revision' }>, fields: DraftFields, key: string, signal: TransportSignal, reviewedOriginal?:OriginalBaseline, selection?:SelectedObservation,
-): Promise<Snapshot & { notice: string; localDraftUnsubmitted?:true; retryRevision?:true; temporaryPreflight?:true }> {
+  displayed: Extract<GoalDraft, { kind: 'revision' }>, fields: DraftFields, key: string, signal: TransportSignal, reviewedOriginal?:OriginalBaseline, selection?:SelectedObservation, priorRequest?:SaveRequest,
+): Promise<Snapshot & { notice: string; localDraftUnsubmitted?:true; retryRevision?:true; retryRequest?:SaveRequest; temporaryPreflight?:true; definiteRefusal?:true }> {
   if (context.readOnly === true || !/^[a-f0-9]{32}$/.test(key)) {
     return { view: unavailable, notice: '暂时无法保存目标。' };
   }
   const latest = await readUnderstandingGoal(transport, context, locator, signal);
   const next = latest.draft;
   if(signal.cancelled||latest.view.kind==='unavailable')return {view:unavailable,notice:'当前不能查看或保存目标。'};
+  if(priorRequest&&observedRevisionSuccessor(latest,displayed,priorRequest))return {...latest,notice:'当前已读到相同内容的新版待确认目标，原提交回执暂无法核实。'};
   const temporary=()=>({view:{kind:'failed' as const},readIssue:'temporary' as const,temporaryPreflight:true as const,notice:'暂时未能读取保存前的当前版本；本次没有发送保存。请重新读取后继续填写。'});
-  if(latest.view.kind==='failed')return latest.readIssue==='temporary'?temporary():{...latest,notice:latest.readIssue==='conflict'?'目标或基线已变化，请重新核对。':'暂时无法核实当前目标；本次没有发送保存。请重新读取。'};
+  if(latest.view.kind==='failed')return latest.readIssue!=='conflict'?temporary():{...latest,notice:'目标或基线已变化，请重新核对。'};
   if (next?.kind !== 'revision' || !scopesEqual(next,displayed))return { ...latest, notice: '目标或基线已变化，请重新核对。' };
   const source = next.source;
+  if(!priorRequest&&v3(fields.clarification)?.adoption==='ADOPTED'&&!localFormalGoalReady(fields))return {...latest,localDraftUnsubmitted:true,definiteRefusal:true,notice:'目标要求尚未齐备，没有发送保存。请继续填写，或由你选择仅保存未确认草稿。'};
   if (!fields.targetDescription.trim() || fields.targetDescription.length>4000 || fields.observationMethod.length>4000 || fields.observationWindow.length>2000 || fields.reviewPoint.length>2000 || fields.parentActions.some(t=>!t.trim()||t.length>2000)) return {...latest,notice:'请补全草稿。'};
   if(selection){
     let lost=false,issue:CurrentReadIssue|undefined;const observed=await readCurrentObservation(transport,context,locator,next,selection.item.kind,signal,()=>{lost=true;},value=>{issue=value;});
@@ -285,18 +306,22 @@ export async function saveRevisedGoal(
   }
   if ((!selection||selection.action==='CARRY_ADOPTED')&&contractFingerprint(body) === contractFingerprint(source) || (!selection && (source.clarification?.statementVersion!=='PERSONAL_GOAL_V3'||v3(source.clarification)?.adoption==='ADOPTED') && v3(body.clarification)?.adoption==='DRAFT' && contractFingerprint(withoutAdoption(body))===contractFingerprint(withoutAdoption(source))))
     return { ...latest, notice: '当前表单没有需要保存的修改。' };
+  const requestBody=priorRequest??body;
+  if(priorRequest&&stableJson(priorRequest)!==stableJson(body))return {...latest,localDraftUnsubmitted:true,notice:'原提交的依据已变化，不能改用不同内容重试。'};
+  let dispatched=false;
   const result = await transport.request('/api/v1/cases/{id}/goals', 'post', {
-    bearerToken: context.bearerToken, signal, pathParams: { id: locator.caseId },
-    header: { 'If-Match': `"case-v${next.caseVersion}"`, 'Idempotency-Key': key }, body,
+    bearerToken: context.bearerToken, pathParams: { id: locator.caseId }, signal,onWriteDispatch:()=>{dispatched=true;},
+    header: { 'If-Match': `"case-v${next.caseVersion}"`, 'Idempotency-Key': key }, body:requestBody,
   });
-  if (signal.cancelled) return { view: unavailable, notice: '' };
-  if (result.kind === 'http' && [401, 403, 404].includes(result.status)) {
-    return { view: unavailable, notice: '暂时无法查看或保存目标。' };
-  }
+  if(signal.cancelled)return {view:unavailable,notice:''};
+  const disposition=goalMutationDisposition(result,dispatched,201);
+  if(disposition==='denied')return {view:unavailable,notice:'暂时无法查看或保存目标。'};
+  if(disposition==='unsubmitted')return priorRequest?{...latest,retryRevision:true,retryRequest:priorRequest,notice:'本次没有再次发送保存；原提交仍待核实。'}
+    :{...latest,localDraftUnsubmitted:true,definiteRefusal:true,notice:'本次没有发送保存，请核对填写内容。'};
   const reread = await readUnderstandingGoal(transport, context, locator, signal);
   const saved = reread.savedGoal;
   const savedContent = saved?.content.state === 'AVAILABLE' ? saved.content.value : undefined;
-  const matchedContent = matchesSavedGoalContent(savedContent, body);
+  const matchedContent = matchesSavedGoalContent(savedContent, requestBody);
   const confirmedSave = result.kind === 'data' && result.status === 201 && result.data.operation === 'SAVE'
     && result.data.goalId === next.goalId && result.data.goalVersion === next.goalVersion + 1
     && reread.caseVersion === result.data.caseVersion && result.data.caseVersion === next.caseVersion + 1
@@ -313,12 +338,25 @@ export async function saveRevisedGoal(
       return {...read,view:read.view.kind==='available'?{...read.view,canConfirm:false}:read.view,notice:'已保存新版草稿，但未能核实本版已采用的本人原句。请重新读取。'};
     }
   }
-  if(!confirmedSave && (result.kind==='network'||result.kind==='timeout'||result.kind==='http'&&result.status>=500) && (reread.view.kind==='failed'||reread.draft?.kind==='revision'&&scopesEqual(reread.draft,next)))return {...reread,retryRevision:true,notice:'暂未核实这份提交。重试仅核对原版本、原内容和同一个提交。'};
-  return { ...reread, notice: confirmedSave ? body.protectiveConditions.length ? `已保存第 ${saved.goalVersion} 版目标，仍待你另行确认。` : `已保存第 ${saved.goalVersion} 版目标草稿；尚无实际保护条件，不能正式确认。`
-    : result.kind === 'http' && result.status === 409 ? '目标或基线已变化，请重新核对。'
-      : '暂时无法核实新版目标是否已保存。' };
+  if(confirmedSave)return {...reread,notice:savedGoalNotice(requestBody,saved.goalVersion)};
+  if(reread.view.kind==='unavailable')return {view:unavailable,notice:'当前不能查看或保存目标。'};
+  if(observedRevisionSuccessor(reread,next,requestBody))return {...reread,notice:'当前已读到相同内容的新版待确认目标，本次提交回执暂无法核实。'};
+  const same=reread.draft?.kind==='revision'&&scopesEqual(reread.draft,next);
+  if(definiteGoalInputRefusal(result,dispatched)){
+    if(same)return {...reread,localDraftUnsubmitted:true,definiteRefusal:true,notice:'这次目标未保存；请核对本人填写的要求，再由你选择保存草稿或采用。'};
+    if(temporarilyUnreadableGoal(reread))return {...temporary(),definiteRefusal:true,notice:'这次目标提交已被明确拒绝；暂时不能核实当前版本，请重新读取后继续填写。'};
+  }
+  if((disposition==='unknown'||disposition==='recorded')&&(same||temporarilyUnreadableGoal(reread)))
+    return {...reread,retryRevision:true,retryRequest:requestBody,notice:'暂未核实这份提交。重试仅核对原版本、原内容和同一个提交。'};
+  return {...reread,notice:disposition==='changed'?'目标或基线已变化，请重新核对。':'暂时无法核实新版目标是否已保存。'};
+
 }
 
+export function savedGoalNotice(body:DraftFields,version:number):string{
+ return !body.protectiveConditions.length?`已保存第 ${version} 版目标草稿；尚无实际保护条件，不能正式确认。`
+  :v3(body.clarification)?.adoption==='DRAFT'?`已保存第 ${version} 版未确认草稿；仍待你补充核对并采用，不能正式确认。`
+  :`已保存第 ${version} 版目标，仍待你另行确认。`;
+}
 export function matchesSavedGoalContent(content: GoalContent | undefined, request: SaveRequest): boolean {
   return !!content && content.baselineRefs.state === 'AVAILABLE' && content.dependencyRefs.state === 'AVAILABLE'
     && content.participantResponsibilities.state === 'AVAILABLE'
@@ -608,9 +646,33 @@ export function collectClarification(c:ClarificationEdit, rows:ProtectionRow[]):
     ...(answered||c.sourceClarification?.protections!==undefined?{protections}:{})
   },protectiveConditions:all};
 }
-/** Local presentation may narrow, never widen, the exact-version server decision. */
-function canShowConfirmation(c:Value|undefined,target:string):boolean {
-  return c?.statementVersion==='PERSONAL_GOAL_V3' && c.adoption==='ADOPTED' && !!c.realityChange?.baseline?.ref && !!target.trim();
+// Mechanical local checklist aligned with the exact integrated V3 contract
+// (BE goal-runtime.ts goalClarificationReady/observationReady). It does not
+// classify natural language or confer authority: the server still validates
+// the actual source, meaning, rights, provenance, and exact-version decision.
+const actualRequiredGoalText=(value:string|undefined):boolean=>{
+ const visible=(value??'').replace(/[\p{Default_Ignorable_Code_Point}\p{Cc}]/gu,'').replace(/^[\p{White_Space}\p{Punctuation}]+|[\p{White_Space}\p{Punctuation}]+$/gu,'');
+ return visible!==''&&visible!=='无';
+};
+export function localFormalGoalReady(fields:DraftFields,requireDigitalProtections=true):boolean{
+ const c=v3(fields.clarification),conditions=fields.protectiveConditions;
+ const boundedText=(v:string|undefined,max=2000)=>v===undefined||typeof v==='string'&&v.length<=max;
+ if(!c||!boundedText(c.originalExpectation,4000)||!boundedText(c.observableChange)||c.adoption!=='ADOPTED'||!['YES','NO'].includes(c.reduction??'')||!conditions.length||!fields.parentActions.length||
+   ![fields.targetDescription,fields.observationMethod,fields.observationWindow,fields.reviewPoint,...fields.parentActions,...conditions].every(actualRequiredGoalText))return false;
+ if(Object.values(c.protections??{}).some(p=>!p||p.kind==='PROVIDED'&&![p.condition,p.caregiverAction,p.observation].every(v=>boundedText(v))||p.kind==='NOT_APPLICABLE'&&!boundedText(p.reason)))return false;
+ if(requireDigitalProtections&&!domains.every(({key})=>{const p=c.protections?.[key];return p?.kind==='PROVIDED'
+   ? Number.isInteger(p.index)&&p.index!==undefined&&p.index>=0&&p.index<conditions.length&&conditions[p.index]===p.condition&&[p.condition,p.caregiverAction,p.observation].every(actualRequiredGoalText)
+   : p?.kind==='NOT_APPLICABLE'&&actualRequiredGoalText(p.reason);}))return false;
+ return hasAdoptableReality(c.realityChange);
+}
+export function attemptGoalAdoption<D extends V3PanelDraft>(panel:object,draft:D):{draft:D;notice:string}{
+ const target=draft.fields.find(f=>f.key==='targetDescription'),v=draft.answers.observableChange;
+ if(!target)return {draft,notice:'请核对填写内容。'};
+ const candidate={...draft,answers:{...draft.answers,originalExpectation:draft.answers.originalExpectation??target.value,statementVersion:'PERSONAL_GOAL_V3' as const,adoption:'ADOPTED' as const},
+   fields:draft.fields.map(f=>f.key==='targetDescription'&&v.trim()?{...f,value:v}:f)};
+ const body=collectGoalDraft(candidate.fields,candidate.answers,candidate.conditionRows,candidate.actionRows);
+ if(!body||!localFormalGoalReady(body))return {draft:retireGoalAdoptionSelection(panel,{...draft,answers:unadopt(draft.answers)}),notice:'尚有目标要求待补充。可以继续填写，或由你选择仅保存未确认草稿。'};
+ return {draft:candidate,notice:'已核对本版填写内容；还未保存或正式确认。'};
 }
 export function describeClarification(c:Value|undefined,conditions:string[],confirmation:'unconfirmed'|'current'|'previous'='unconfirmed'):string {
   if(!c)return '尚未填写，可以另存一版补充。';
@@ -639,7 +701,7 @@ type Reality=NonNullable<V3['realityChange']>;
 const v3=(v:Value|undefined)=>v?.statementVersion==='PERSONAL_GOAL_V3'?v:undefined;
 type Baseline=NonNullable<Reality['baseline']>;
 type Provenance=NonNullable<Reality['provenance']>;
-export type RevisionRetry={basis:Revision;fields:DraftFields;key:string;original?:OriginalBaseline|undefined;selection?:SelectedObservation|undefined};
+export type RevisionRetry={basis:Revision;fields:DraftFields;key:string;original?:OriginalBaseline|undefined;selection?:SelectedObservation|undefined;request?:SaveRequest};
 export type CurrentObservation=Extract<NonNullable<CurrentGoal['ownCurrentObservation']>,{state:'AVAILABLE'}>;
 type SourceText={id:string;content:string;recordedAt:string};
 export type SelectionAction=NonNullable<SaveRequest['currentObservationSelection']>['action'];
@@ -673,13 +735,21 @@ export function observationPreflightDisposition(snapshot:Snapshot,exact:boolean,
   if(snapshot.view.kind==='failed'||issue!==undefined)return 'unsubmitted';
   if(!exact)return 'changed';
 }
-export function observationWriteDisposition(result:{kind:string;status?:number;error?:unknown},dispatched:boolean):ObservationDisposition{
+export function goalMutationDisposition(result:{kind:string;status?:number;error?:unknown},dispatched:boolean,successStatus:number):ObservationDisposition{
   if(!dispatched)return 'unsubmitted';
   if(result.kind==='http'&&[401,403,404].includes(result.status??0))return 'denied';
   if(result.kind==='http'&&result.status===409)return 'changed';
   if(result.kind==='http'&&result.status===422&&typeof result.error==='object'&&result.error!==null&&'code'in result.error&&result.error.code==='VALIDATION_ERROR')return 'rejected';
-  return result.kind==='data'&&result.status===201?'recorded':'unknown';
+  return result.kind==='data'&&result.status===successStatus?'recorded':'unknown';
 }
+export function observationWriteDisposition(result:{kind:string;status?:number;error?:unknown},dispatched:boolean):ObservationDisposition{
+ return goalMutationDisposition(result,dispatched,201);
+}
+export function definiteGoalInputRefusal(result:{kind:string;status?:number;error?:unknown},dispatched:boolean):boolean{
+ return dispatched&&result.kind==='http'&&typeof result.error==='object'&&result.error!==null&&'code'in result.error&&
+   (result.status===409&&result.error.code==='CASE_PHASE_CONFLICT'||result.status===422&&result.error.code==='VALIDATION_ERROR');
+}
+const temporarilyUnreadableGoal=(s:Snapshot)=>s.view.kind==='failed'&&s.readIssue!=='conflict';
 export async function recordCurrentObservation(transport:Transport,context:UnderstandingGoalContext,locator:CaseLocator,
   command:ObservationCommand,signal:TransportSignal,onDispatch?:()=>void):Promise<{row?:CurrentObservation;status:ObservationDisposition}>{
   const {basis,text,key,replace}=command;
@@ -919,6 +989,18 @@ export function reconcileObservationBinding(binding:EditorBinding,snapshot:Snaps
   const basis=snapshot.draft;
   if(basis?.kind!=='revision'||!scopesEqual(basis,binding.pendingObservation.basis))delete binding.pendingObservation;
 }
+export function reconcileConfirmationBinding(binding:EditorBinding,snapshot:Snapshot):void{
+ const pending=binding.confirmRetry;
+ if(!pending||snapshot.view.kind==='failed')return;
+ const next=snapshot.confirmation;
+ if(!next||next.caseVersion!==pending.caseVersion||next.goalId!==pending.goalId||next.goalVersion!==pending.goalVersion)delete binding.confirmRetry;
+}
+export function withGoalCommandLocks(snapshot:Snapshot,binding:EditorBinding):GoalView{
+ if(snapshot.view.kind!=='available')return snapshot.view;
+ if(binding.pendingObservation||binding.revisionRetry)return {...snapshot.view,canConfirm:false};
+ if(binding.confirmRetry){const {draftMode:_,firstSaveOffered:__,...view}=snapshot.view;return view;}
+ return snapshot.view;
+}
 export function invalidateGoalContext(h:EditorHost,binding:EditorBinding,notice='当前不能查看本案。'):void{
   binding.owner?.cancel();clearGoalSources(h);delete binding.snapshot;delete binding.pendingObservation;delete binding.activeObservation;
   delete binding.revisionRetry;delete binding.revisionRecovery;delete binding.confirmRetry;binding.reviewing=false;binding.submitting=false;
@@ -1028,7 +1110,11 @@ export function observationMethods(get:(host:object)=>EditorBinding|undefined,ke
       if(!d?.sourceUI||get(this)?.pendingObservation||!state||row?.proof.kind!=='DIRECT'||!(row.kind==='PENDING'?['ADOPT_PENDING','CARRY_PENDING','DISCARD_PENDING']:['CARRY_ADOPTED']).includes(a))return;
       let answers=d.answers;
       const r=answers.realityChange;
-      if(a==='CARRY_ADOPTED'&&!canCarryAdoptedReality(answers.sourceClarification,r)||a==='ADOPT_PENDING'&&(answers.adoption!=='ADOPTED'||!hasAdoptableReality(r)||r?.baseline?.ref?.id!==row.messageId||r?.baseline?.recordedAt!==row.recordedAt)){
+      const candidateAnswers={...answers,statementVersion:'PERSONAL_GOAL_V3' as const,adoption:'ADOPTED' as const};
+      const candidateBody=collectGoalDraft(d.fields,candidateAnswers,d.conditionRows,d.actionRows);
+      if(adoptingAction(a as SelectionAction)&&(!candidateBody||!localFormalGoalReady(candidateBody)
+        ||a==='CARRY_ADOPTED'&&!canCarryAdoptedReality(answers.sourceClarification,r)
+        ||a==='ADOPT_PENDING'&&(answers.adoption!=='ADOPTED'||r?.baseline?.ref?.id!==row.messageId||r?.baseline?.recordedAt!==row.recordedAt))){
         this.setData({draft:retireGoalAdoptionSelection(this,{...d,answers:unadopt(answers)}),notice:'还可以先存草稿。请核对完整的本人观察和计量，再由你选择采用。'});return;
       }
       if(state.selection?.action===a)return;
@@ -1071,9 +1157,27 @@ export function hasReviewedLayout(r:Reality|undefined):boolean{
   return sorted.every((v,i)=>Number.isInteger(v.start)&&Number.isInteger(v.end)&&cl.start<=v.start&&v.start<v.end&&v.end<=cl.end&&(!i||sorted[i-1]!.end<=v.start));
 }
 
-// One shared minimum for adoption gestures; backend still decides full eligibility.
+// Check complete mechanical observation fields; actual source and authorization
+// remain the server's job. No natural-language rejection or new rule.
 export function hasAdoptableReality(r:Reality|undefined):boolean{
- return !!(hasReviewedLayout(r)&&hasReviewedRealityNumbers(r)&&r?.definition?.who&&r.measurement?.kind&&r.comparison?.direction);
+ const d=r?.definition,m=r?.measurement,b=r?.baseline,c=r?.comparison;
+ const bounded=(v:unknown,max=2147483647):v is number=>typeof v==='number'&&Number.isInteger(v)&&v>=0&&v<=max;
+ if(!d?.who||![d.context,d.event,d.recognizer].every(v=>actualRequiredGoalText(v)&&v!.length<=2000)||d.event===d.recognizer||!m?.kind||!b?.ref||!b.recordedAt||
+   !actualRequiredGoalText(b.reportWindow)||b.reportWindow!.length>2000||!hasReviewedLayout(r)||!c?.direction)return false;
+ const spans=[b.reportClause,b.windowSpan,b.contextSpan,b.eventSpan,b.valueSpan];
+ if(spans.some(v=>!v||!Number.isInteger(v.start)||!Number.isInteger(v.end)||v.start<0||v.end<=v.start||v.end>8000))return false;
+ const validValue=(value:unknown)=>m.kind==='OCCURRENCE'?typeof value==='boolean':bounded(value,m.kind==='TIME_OF_DAY'?1439:2147483647);
+ if(!validValue(b.value))return false;
+ if(m.kind==='DURATION'||m.kind==='EVENT_COUNT'){
+  if(!actualRequiredGoalText(m.episodeStart)||!actualRequiredGoalText(m.episodeEnd)||m.episodeStart!.length>2000||m.episodeEnd!.length>2000||m.episodeStart===m.episodeEnd)return false;
+  if(m.kind==='DURATION'&&!m.unit||m.kind==='EVENT_COUNT'&&!m.countUnit)return false;
+ }
+ if(m.kind==='TIME_OF_DAY'&&!bounded(m.clockOriginMinute,1439))return false;
+ if(c.direction==='TARGET')return m.kind!=='OCCURRENCE'&&validValue(c.threshold)&&c.threshold!==b.value;
+ if(c.threshold!==undefined)return false;
+ if(m.kind==='OCCURRENCE')return c.direction==='BECOME_PRESENT'?b.value===false:c.direction==='BECOME_ABSENT'&&b.value===true;
+ if(m.kind==='TIME_OF_DAY')return c.direction==='EARLIER'||c.direction==='LATER';
+ return c.direction==='DECREASE'?(b.value as number)>0:c.direction==='INCREASE';
 }
 function canCarryAdoptedReality(source:Value|undefined,current:Reality|undefined):boolean{
  const base=v3(source);return !!(base?.adoption==='ADOPTED'&&hasAdoptableReality(current)&&measureIdentity(base.realityChange)===measureIdentity(current));
@@ -1154,7 +1258,7 @@ export function deferGoalDraft<D extends SourceDraft>(panel:object,d:D):D {retur
 // An unpublished draft may be retained only in its live component binding.
 // Both first and revised goals use the same authored-field retirement and
 // temporary/changed/denied recovery policy; their exact read proofs differ.
-export type GoalDraftRecovery<D extends SourceDraft,B extends GoalDraft=GoalDraft>={basis:B;draft:D;operation?:'observation'|undefined};
+export type GoalDraftRecovery<D extends SourceDraft,B extends GoalDraft=GoalDraft>={basis:B;draft:D;operation?:'observation'|'save-refused'|undefined};
 export type RevisionDraftRecovery<D extends SourceDraft>=GoalDraftRecovery<D,Revision>;
 export function holdGoalDraft<D extends SourceDraft,B extends GoalDraft>(panel:object,basis:B,draft:D):GoalDraftRecovery<D,B>{
  const selected=basis.kind==='new'||adoptingAction(formSources.get(panel)?.selection?.action);
@@ -1163,8 +1267,8 @@ export function holdGoalDraft<D extends SourceDraft,B extends GoalDraft>(panel:o
 }
 export function holdRevisionDraft<D extends SourceDraft>(panel:object,basis:Revision,draft:D):RevisionDraftRecovery<D>{return holdGoalDraft(panel,basis,draft);}
 export function restoreGoalDraft<D extends SourceDraft>(recovery:GoalDraftRecovery<D>,snapshot:Snapshot,exact:boolean):{keep?:true;draft?:D;notice:string}{
- if(snapshot.view.kind==='failed'&&snapshot.readIssue==='temporary')return {keep:true,notice:recovery.operation==='observation'?'暂时未能重新核实当前版本；尚未发送观察记录，草稿暂留本页。':'暂时未能重新核实当前版本；本次没有发送保存，草稿暂留本页。'};
- if(exact)return {draft:recovery.draft,notice:recovery.operation==='observation'?'已重新核实同一版目标，可以继续填写；观察尚未发送。':'已重新核实同一版目标，可以继续填写；未发送保存。'};
+ if(temporarilyUnreadableGoal(snapshot))return {keep:true,notice:recovery.operation==='observation'?'暂时未能重新核实当前版本；尚未发送观察记录，草稿暂留本页。':recovery.operation==='save-refused'?'上次保存未成功；暂时未能重新核实当前版本，草稿暂留本页。':'暂时未能重新核实当前版本；本次没有发送保存，草稿暂留本页。'};
+ if(exact)return {draft:recovery.draft,notice:recovery.operation==='observation'?'已重新核实同一版目标，可以继续填写；观察尚未发送。':recovery.operation==='save-refused'?'已重新核实同一版目标，上次保存未成功，可以继续填写。':'已重新核实同一版目标，可以继续填写；未发送保存。'};
  return {notice:snapshot.view.kind==='available'||snapshot.readIssue==='conflict'?'目标或基线已变化，请重新核对；原草稿不再用于其他版本。':'当前不能核实查看权限或目标，原草稿不再回显。'};
 }
 export function restoreRevisionDraft<D extends SourceDraft>(binding:{revisionRecovery?:RevisionDraftRecovery<D>},snapshot:Snapshot):{draft?:D;notice?:string}{
