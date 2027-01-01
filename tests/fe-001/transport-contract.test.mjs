@@ -1353,3 +1353,25 @@ test('opted-in GET failure status retains no invalid body or authorization and d
    expect(sent.data).toBeUndefined();expect(sent.header.classifyReadFailure).toBeUndefined();
  }
 });
+
+test('write-dispatch observer fires at actual local platform handoff only, never on invalid or canceled request or in the wire payload',async()=>{
+ const {createTransport}=await import('../../apps/miniprogram/transport/index');
+ const {createRequestOwner}=await import('../../apps/miniprogram/transport/lifecycle');
+ const id='00000000-0000-4000-8000-000000000001',f='00000000-0000-4000-8000-000000000002';
+ let actual=0,observed=0,sent;
+ const transport=createTransport({baseUrl:'https://api.test.invalid',platform:{request(init){
+   expect(observed).toBe(1);actual++;sent=init;
+   queueMicrotask(()=>init.fail({errMsg:'request:fail timeout'}));return {abort(){}};
+ }}});
+ const path='/api/v1/cases/{id}/messages',options={pathParams:{id},bearerToken:'isolated',
+   header:{'Idempotency-Key':'4'.repeat(32)},body:{mode:'FIRST_GOAL_BASELINE',expectedCaseVersion:2,formulationId:f,formulationVersion:1,content:'自己记录的实际变化'},onWriteDispatch:()=>observed++};
+ const mode={firstGoalBaseline:true};
+ expect(await transport.request(path,'post',{...options,body:{...options.body,content:''}},mode)).toEqual({kind:'invalid'});
+ const owner=createRequestOwner();owner.cancel();
+ expect(await transport.request(path,'post',{...options,signal:owner.signal},mode)).toEqual({kind:'cancelled'});
+ expect(actual).toBe(0);expect(observed).toBe(0);
+ expect(await transport.request(path,'post',options,mode)).toEqual({kind:'timeout'});
+ expect(actual).toBe(1);expect(observed).toBe(1);
+ expect(JSON.parse(sent.data)).toEqual(options.body);expect(sent.onWriteDispatch).toBeUndefined();
+ expect(sent.header.onWriteDispatch).toBeUndefined();
+});

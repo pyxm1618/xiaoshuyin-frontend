@@ -138,7 +138,7 @@
         <button bindtap="submitConfirmation" class="x-primary x-grow">确认第 {{view.goal.version}} 版目标</button>
       </view>
     </block>
-    <view wx:if="{{draft && baseline.status !== 'unknown' && !firstSavePending}}" class="x-note x-tight">重新读取会清除本页草案。</view>
+    <view wx:if="{{draft && baseline.status !== 'unknown' && !firstSavePending}}" class="x-note x-tight">重新读取一般会清除本页草案。记录条件暂无法核实时，可以先继续修改。</view>
     <button wx:if="{{baseline.status !== 'unknown' && !firstSavePending}}" disabled="{{working}}" bindtap="loadGoal" class="x-link {{working ? 'x-disabled' : ''}}">重新读取</button>
   </block>
 </view>

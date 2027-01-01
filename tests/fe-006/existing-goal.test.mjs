@@ -36,7 +36,8 @@ function server(options = {}) {
     const body = request.data && JSON.parse(request.data);
     const query=new URL(request.url).searchParams;calls.push({ path, query:Object.fromEntries(query),method: request.method, body, header: request.header });
     let reply;
-    if(options.preflightFailure&&request.method==='GET'&&path.endsWith('/goals/current')&&!query.has('observationKind')&&!query.has('baselineForGoalId')){const failure=options.preflightFailure;reply=failure==='timeout'?undefined:[Number(failure),{code:failure==='500'?'INTERNAL_ERROR':failure==='409'?'STALE_CASE_VERSION':failure==='401'?'UNAUTHENTICATED':'CASE_NOT_FOUND',message:'isolated'}];}
+    if(options.r8ReadFailure&&request.method==='GET'&&path.endsWith(options.r8ReadFailure.endpoint)&&!query.has('observationKind')&&!query.has('baselineForGoalId')){const failure=options.r8ReadFailure.kind;reply=failure==='timeout'?undefined:[Number(failure),{code:failure==='500'?'INTERNAL_ERROR':failure==='409'?'STALE_CASE_VERSION':failure==='401'?'UNAUTHENTICATED':failure==='403'?'FORBIDDEN':'CASE_NOT_FOUND',message:'isolated'}];}
+    else if(options.preflightFailure&&request.method==='GET'&&path.endsWith('/goals/current')&&!query.has('observationKind')&&!query.has('baselineForGoalId')){const failure=options.preflightFailure;reply=failure==='timeout'?undefined:[Number(failure),{code:failure==='500'?'INTERNAL_ERROR':failure==='409'?'STALE_CASE_VERSION':failure==='401'?'UNAUTHENTICATED':'CASE_NOT_FOUND',message:'isolated'}];}
     else if (path === '/api/v1/me') reply = [200, { account: { id: accountId, status: 'ACTIVE', createdAt: date },
       person: { id: personId, createdAt: date, profile: { ageBand: 'ADULT', minorMode: false, verifiedSource: 'SELF_STATEMENT' } } }];
     else if (path === '/api/v1/families/current') reply = [200, { id: familyId, createdAt: date, isManager: !options.noManager }];
@@ -92,7 +93,7 @@ function server(options = {}) {
       if (!options.timeout) reply = [200, { operation: 'CONFIRM', goalId, goalVersion: goal.goalVersion, caseVersion: version,
         phase, confirmationState: 'CONFIRMED', confirmedBy: personId, confirmedAt: date }];
     }
-    const dispatch=options.holdSource&&(query.has('observationKind')||query.has('baselineForGoalId'))?options.holdSource:queueMicrotask;
+    const dispatch=options.r8HoldRead&&request.method==='GET'&&path.endsWith('/goals/current')&&!query.has('observationKind')&&!query.has('baselineForGoalId')?options.r8HoldRead:options.holdSource&&(query.has('observationKind')||query.has('baselineForGoalId'))?options.holdSource:queueMicrotask;
     dispatch(() => reply
       ? request.success({ statusCode: reply[0], data: JSON.stringify(reply[1]), header: { 'content-type': 'application/json', ...(options.flow&&path.endsWith('/messages')&&reply[0]===201?{'Cache-Control':'no-store'}:{}), ...(request.method==='GET' && new URL(request.url).pathname.endsWith('/goals/current') && reply[0]===200 ? {'Cache-Control':'no-store'} : {}) } })
       : request.fail({ errMsg: 'request:fail timeout' }));
@@ -377,15 +378,15 @@ it.each(['index','goal-panel'])('A2 C2 %s 201 followed by exact PENDING 404 does
  expect(panel.data.view).toEqual({kind:'unavailable'});expect(panel.data.draft).toBeNull();
  expect(JSON.stringify(panel.data)).not.toContain('private note recorded');
 });
-it.each(['index','goal-panel'])('A2 C1/C7 %s transient preflight failure has no POST, keeps an unresolved command distinct from explicit revocation',async page=>{
+it.each(['index','goal-panel'])('A2 C1/C7 %s transient preflight has no POST, preserves editable authored input instead of an unresolved command',async page=>{
  const options={goal:saved};const {panel,event,posts}=await editingCurrent(page,options);panel.openDraft();
  panel.editCurrentNote(event({},'真正观察'));options.caseError=500;await panel.recordObservation();expect(posts()).toHaveLength(0);
- expect(panel.data.view.kind).toBe('available');expect(panel.data.draft.observationPending).toBe(true);
- panel.editCurrentNote(event({},'不能换内容'));panel.considerDraft();await panel.saveDraftRevision();panel.discardDraft();
+ expect(panel.data.view.kind).toBe('available');expect(panel.data.draft.observationPending).toBe(false);
+ expect(panel.data.draft.currentNote).toBe('真正观察');panel.editCurrentNote(event({},'本人修改后的观察'));panel.deferDraft();panel.openDraft();
  expect(panel.data.draft.stage).toBe('editing');expect(posts()).toHaveLength(0);
  options.caseError=undefined;await panel.recordObservation();expect(posts()).toHaveLength(1);
- expect(posts()[0].body.content).toBe('真正观察');expect(panel.data.draft.observationPending).toBe(false);
- expect(panel.data.draft.sourceUI.content).toBe('真正观察');
+ expect(posts()[0].body.content).toBe('本人修改后的观察');expect(panel.data.draft.observationPending).toBe(false);
+ expect(panel.data.draft.sourceUI.content).toBe('本人修改后的观察');
 });
 it.each(['index','goal-panel'])('A2 C7 %s timed-out replacement reuses exact original selection token, body and key through defer and fresh view read',async page=>{
  const options={goal:saved};const {panel,event,posts}=await editingCurrent(page,options);panel.openDraft();
@@ -728,4 +729,72 @@ it.each(['index','goal-panel'])('A2-r6 %s temporary read of selected source hide
 });
 it.each(['index','goal-panel'])('A2-r6 %s temporary authority list read is recoverable only after rechecking current case; explicit authority failure clears raw draft',async page=>{
  const options={goal:saved};const {panel,event,posts}=await editingCurrent(page,options);panel.openDraft();typeR6Draft(panel,event);options.caseError=500;await panel.saveDraftRevision();expect(panel.data.draft).toBeNull();expect(posts()).toHaveLength(0);options.caseError=null;await panel.loadGoal();panel.openDraft();expect(panel.data.draft.answers.originalExpectation).toBe(ownWarmWish);typeR6Draft(panel,event);options.caseError=403;await panel.saveDraftRevision();expect(panel.data.view.kind).toBe('unavailable');options.caseError=null;await panel.loadGoal();panel.openDraft();expect(panel.data.draft.answers.originalExpectation).not.toBe(ownWarmWish);expect(posts()).toHaveLength(0);
+});
+
+const r8OriginalNote='昨天我看见两次\n今天想改正🌱',r8EditedNote='我亲手改过：实际只看见一次🙂';
+const r8ReadEndpoints=['/api/v1/me','/api/v1/families/current','/api/v1/cases','/goals/current'];
+async function prepareR8(page,replace,extra={}){
+ const options={goal:saved,...extra},m=await editingCurrent(page,options),{panel,event}=m;
+ panel.openDraft();if(replace){panel.editCurrentNote(event({},'原来的独立记录'));await panel.recordObservation();}
+ panel.editCurrentNote(event({},r8OriginalNote));if(replace)panel.askReplaceObservation();
+ return {...m,options,submit:()=>replace?panel.replaceObservation():panel.recordObservation()};
+}
+for(const page of ['index','goal-panel'])for(const replace of [false,true])for(const endpoint of r8ReadEndpoints)for(const kind of ['500','timeout'])
+it('R8 zero-dispatch '+page+' '+replace+' '+endpoint+' '+kind,async()=>{
+ const {panel,event,posts,options,submit}=await prepareR8(page,replace);const before=posts().length;
+ options.r8ReadFailure={endpoint,kind};await submit();
+ expect(posts()).toHaveLength(before);expect(panel.data.draft.observationPending).toBe(false);
+ expect(panel.data.draft.currentNote).toBe(r8OriginalNote);expect(panel.data.draft.replacement).toBe(false);
+ expect(panel.data.draft.sourceUI).toBeNull();expect(panel.data.notice).toContain('尚未发送');
+ panel.deferDraft();panel.openDraft();panel.editCurrentNote(event({},r8EditedNote));
+ expect(panel.data.draft.currentNote).toBe(r8EditedNote);
+ // Deliberate reread while temporarily failed must not expose stale private text.
+ await panel.loadGoal();expect(panel.data.draft).toBeNull();expect(posts()).toHaveLength(before);
+ options.r8ReadFailure=null;
+ await panel.loadGoal();panel.openDraft();expect(panel.data.draft.currentNote).toBe(r8EditedNote);
+ expect(panel.data.draft.sourceUI).toBeNull();expect(panel.data.draft.observationPending).toBe(false);
+ if(replace){
+   await panel.recordObservation();await panel.replaceObservation();expect(posts()).toHaveLength(before);
+   await panel.lookupPendingObservation();await panel.replaceObservation();expect(posts()).toHaveLength(before);
+   panel.askReplaceObservation();
+ }
+ await submit();expect(posts()).toHaveLength(before+1);
+ expect(posts().at(-1).body).toMatchObject({content:r8EditedNote,selection:{action:replace?'REPLACE_PENDING':'RECORD_IF_NONE'}});
+ expect(panel.data.draft.sourceUI.content).toBe(r8EditedNote);expect(panel.data.draft.observationPending).toBe(false);
+});
+for(const page of ['index','goal-panel'])for(const replace of [false,true])for(const endpoint of r8ReadEndpoints)
+it('R8 already sent unknown '+page+' '+replace+' '+endpoint,async()=>{
+ const {panel,event,posts,options,submit}=await prepareR8(page,replace);
+ options.loseMessageReceipt=true;await submit();const old=posts().length,cmd=structuredClone(posts().at(-1));
+ expect(panel.data.draft.observationPending).toBe(true);
+ options.r8ReadFailure={endpoint,kind:'500'};await panel.recordObservation();
+ expect(posts()).toHaveLength(old);expect(panel.data.draft.observationPending).toBe(true);
+ panel.editCurrentNote(event({},r8EditedNote));expect(panel.data.draft.currentNote).not.toBe(r8EditedNote);
+ options.r8ReadFailure=null;await panel.recordObservation();expect(posts().at(-1)).toEqual(cmd);expect(posts()).toHaveLength(old+1);
+ expect(panel.data.draft.observationPending).toBe(false);
+});
+for(const page of ['index','goal-panel'])for(const replace of [false,true])for(const status of ['401','403','404','409'])
+it('R8 actual refusal before message '+page+' '+replace+' '+status,async()=>{
+ const {panel,event,posts,options,submit}=await prepareR8(page,replace);const old=posts().length;
+ options.r8ReadFailure={endpoint:'/goals/current',kind:status};await submit();
+ expect(panel.data.draft).toBeNull();expect(posts()).toHaveLength(old);
+ options.r8ReadFailure=null;await panel.loadGoal();panel.openDraft();expect(panel.data.draft.currentNote).not.toBe(r8OriginalNote);
+});
+for(const page of ['index','goal-panel'])for(const replace of [false,true])
+it('R8 may discard and then never resurrect undispatched text '+page+' '+replace,async()=>{
+ const {panel,event,posts,options,submit}=await prepareR8(page,replace);const old=posts().length;
+ options.r8ReadFailure={endpoint:'/goals/current',kind:'500'};await submit();panel.discardDraft();
+ expect(panel.data.draft).toBeNull();options.r8ReadFailure=null;await panel.loadGoal();panel.openDraft();
+ expect(panel.data.draft.currentNote).not.toBe(r8OriginalNote);expect(posts()).toHaveLength(old);
+});
+
+for(const page of ['index','goal-panel'])for(const replace of [false,true])
+it('R8 a departed owner cannot begin a held, never-dispatched observation '+page+' '+replace,async()=>{
+ const {panel,posts,options,submit}=await prepareR8(page,replace);const old=posts().length;
+ let release;options.r8HoldRead=deliver=>{release=deliver;};
+ const pending=submit();await vi.waitFor(()=>expect(release).toBeTypeOf('function'));
+ expect(posts()).toHaveLength(old);
+ if(page==='index')panel.leaveGoalChapter();else panel.clear();
+ release();await pending;expect(posts()).toHaveLength(old);
+ expect(panel.data.draft?.observationPending??false).toBe(false);
 });

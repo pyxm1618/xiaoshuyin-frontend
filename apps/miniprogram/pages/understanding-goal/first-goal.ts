@@ -1,7 +1,7 @@
 import type { Transport, TransportSignal } from '../../transport/index';
 import { currentReadIssue } from '../family-entry/journey';
 import type { CaseLocator, CurrentReadIssue } from '../family-entry/journey';
-import { matchesSavedGoalContent, readUnderstandingGoal } from './goal';
+import { matchesSavedGoalContent, readUnderstandingGoal,observationPreflightDisposition,observationWriteDisposition } from './goal';
 import type { DraftFields, GoalDraft, SaveRequest, UnderstandingGoalContext } from './goal';
 
 export type FirstDraft = Extract<GoalDraft, { kind: 'new' }>;
@@ -15,7 +15,7 @@ export type BaselineReceipt = RecordedBaseline | RecoveredBaseline;
 export type FirstSaveSubmission = { baseline: BaselineReceipt; fields: DraftFields; key: string; request?: SaveRequest };
 
 type BaselineOutcome = { kind: 'recorded'; receipt: RecordedBaseline }
-  | { kind: 'unavailable' | 'changed' | 'unknown' | 'denied' | 'session' };
+  | { kind: 'unavailable' | 'changed' | 'unknown' | 'denied' | 'session' | 'unsubmitted' | 'rejected' };
 type ReceiptOutcome = { kind: 'available'; source: RecoveredBaseline }
   | { kind: 'unavailable' | 'failed' | 'denied' | 'session' };
 type FirstSaveOutcome = { snapshot: Snapshot; notice: string; retry?: FirstSaveSubmission; hideBaseline?: true; sessionExpired?: true; temporaryPreflight?: true };
@@ -121,12 +121,13 @@ function firstPreflightTemporary(result: Awaited<ReturnType<typeof readFirstGoal
   return result.issue==='temporary'||result.snapshot.readIssue==='temporary';
 }
 async function checkFirstSource(transport:Transport,context:UnderstandingGoalContext,locator:CaseLocator,
-  basis:FirstDraft,proof:FirstSourceProof,signal:TransportSignal,read:Awaited<ReturnType<typeof readFirstGoalBasis>>):
+  basis:FirstDraft,proof:FirstSourceProof|undefined,signal:TransportSignal,read:Awaited<ReturnType<typeof readFirstGoalBasis>>):
   Promise<{snapshot:Snapshot;exact:boolean;sessionExpired?:true}>{
   const {snapshot,dependencies,sessionExpired}=read;
   if(sessionExpired)return {snapshot,exact:false,sessionExpired:true};
   if(firstPreflightTemporary(read))return {snapshot:temporarySnapshot(),exact:false};
   if(!dependencies||signal.cancelled)return {snapshot,exact:false};
+  if(!proof)return {snapshot,exact:true}; // No source was attached before an undispatched first observation.
   const receipt=await readBaselineReceipt(transport,context,locator,basis,signal);
   if(receipt.kind==='failed')return {snapshot:temporarySnapshot(),exact:false};
   if(receipt.kind==='session'||receipt.kind==='denied')return {snapshot:{view:{kind:'unavailable'}},exact:false,
@@ -134,36 +135,38 @@ async function checkFirstSource(transport:Transport,context:UnderstandingGoalCon
   return {snapshot,exact:receipt.kind==='available'&&proof(receipt.source)};
 }
 export async function verifyFirstDraftRecovery(transport:Transport,context:UnderstandingGoalContext,locator:CaseLocator,
-  basis:FirstDraft,proof:FirstSourceProof,signal:TransportSignal,snapshot:Snapshot){
+  basis:FirstDraft,proof:FirstSourceProof|undefined,signal:TransportSignal,snapshot:Snapshot){
   return checkFirstSource(transport,context,locator,basis,proof,signal,await readFirstGoalBasis(transport,context,locator,basis,signal,snapshot));
 }
 
 export async function recordGoalBaseline(
   transport: Transport, context: UnderstandingGoalContext, locator: CaseLocator,
-  submission: BaselineSubmission, signal: TransportSignal,
+  submission: BaselineSubmission, signal: TransportSignal, onDispatch?:()=>void,
 ): Promise<BaselineOutcome> {
-  if (context.readOnly === true || !/^[a-f0-9]{32}$/.test(submission.key)
-    || !submission.content.trim() || submission.content.length > 8000) return { kind: 'unavailable' };
-  const { snapshot, dependencies, sessionExpired } = await readFirstGoalBasis(transport, context, locator, submission.basis, signal);
-  if (signal.cancelled) return { kind: 'unavailable' };
+  if (context.readOnly === true) return { kind: 'denied' };
+  if (!/^[a-f0-9]{32}$/.test(submission.key) || !submission.content.trim() || submission.content.length > 8000) return { kind: 'unsubmitted' };
+  const { snapshot, dependencies, issue,sessionExpired } = await readFirstGoalBasis(transport, context, locator, submission.basis, signal);
+  if (signal.cancelled) return { kind: 'unsubmitted' };
   if (sessionExpired) return { kind: 'session' };
-  if (snapshot.view.kind === 'unavailable') return { kind: 'denied' };
-  if (!dependencies) return { kind: 'changed' };
+  const preflight=observationPreflightDisposition(snapshot,!!dependencies,issue);
+  if(preflight)return {kind:preflight};
+  let dispatched=false;
   const result = await transport.request('/api/v1/cases/{id}/messages', 'post', {
     bearerToken: context.bearerToken, signal, pathParams: { id: locator.caseId },
+    onWriteDispatch:()=>{dispatched=true;onDispatch?.();},
     header: { 'Idempotency-Key': submission.key }, body: {
       mode: 'FIRST_GOAL_BASELINE', expectedCaseVersion: submission.basis.caseVersion,
       formulationId: submission.basis.formulationId, formulationVersion: submission.basis.formulationVersion,
       content: submission.content,
     },
   }, { firstGoalBaseline: true });
-  if (signal.cancelled) return { kind: 'unknown' };
+  if (signal.cancelled) return { kind: dispatched?'unknown':'unsubmitted' };
+  const disposition=observationWriteDisposition(result,dispatched);
+  if(disposition==='denied'&&result.kind==='http'&&result.status===401)return {kind:'session'};
+  if(disposition!=='recorded')return {kind:disposition};
   if (result.kind === 'data' && result.status === 201 && 'id' in result.data && result.data.caseId === locator.caseId) {
     return { kind: 'recorded', receipt: { ...submission, origin: 'recorded', id: result.data.id, caseId: result.data.caseId, recordedAt: result.data.recordedAt } };
   }
-  if (result.kind === 'http' && result.status === 401) return { kind: 'session' };
-  if (result.kind === 'http' && [403, 404].includes(result.status)) return { kind: 'denied' };
-  if (result.kind === 'http' && result.status === 409 && result.error.code === 'CASE_PHASE_CONFLICT') return { kind: 'changed' };
   return { kind: 'unknown' };
 }
 

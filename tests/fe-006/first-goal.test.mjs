@@ -94,7 +94,8 @@ function server(options = {}) {
       reply = options.receiptReply ? options.receiptReply() : [200, options.priorBaseline ?? returned, noStore];
     }
     else if (path.endsWith('/messages')) {
-      if (options.messagePhaseConflict) reply = [409, { code: 'CASE_PHASE_CONFLICT', message: 'fixture basis changed' }, noStore];
+      if(options.messageValidation&&body.content.includes('\u0000'))reply=[422,{code:'VALIDATION_ERROR',message:'isolated rejected observation'},noStore];
+      else if (options.messagePhaseConflict) reply = [409, { code: 'CASE_PHASE_CONFLICT', message: 'fixture basis changed' }, noStore];
       else if (!message) {
         message = { key, body };
         if (!options.messageLost) reply = [201, { id: messageId, caseId, recordedAt: date }, noStore];
@@ -1060,4 +1061,65 @@ it('R7 actual refusal never creates a temporary recoverable draft '+source+' '+e
  expect(panel.data.firstSavePending).toBe(false);expect(panel.data.baseline.content).toBe('');
  await panel.loadGoal();panel.openDraft();expect(panel.data.draft?.answers.originalExpectation).not.toBe(r7Wish);
  expect(writes()).toHaveLength(old);
+});
+
+const r8FirstNote='今天有两次争执。\n我自己说了重话🌱',r8FirstEdited='补充：我先提高音量，实际发生一次。';
+const firstNoteEndpoints=['/api/v1/me','/api/v1/families/current','/api/v1/cases','/goals/current','/problem-formulations/current'];
+for(const endpoint of firstNoteEndpoints)for(const kind of ['500','timeout'])
+it('R8 first observation preflight '+endpoint+' '+kind,async()=>{
+ const options={}, {panel,writes}=await mountGoal(options);fillGoal(panel);panel.openDraft();
+ panel.realityInput({currentTarget:{dataset:{field:'originalExpectation'}},detail:{value:r7Wish}});
+ panel.updateDraft({currentTarget:{dataset:{index:5}},detail:{value:r7Review}});
+ panel.considerDraft();panel.updateBaseline({detail:{value:r8FirstNote}});
+ options.preflightFailure={endpoint,kind};await panel.submitBaseline();expect(writes()).toHaveLength(0);
+ expect(panel.data.baseline).toEqual({content:r8FirstNote,status:'editing'});expect(panel.data.notice).toContain('尚未发送');
+ expect(panel.data.draft.answers.originalExpectation).toBe(r7Wish);
+ panel.updateBaseline({detail:{value:r8FirstEdited}});panel.deferDraft();panel.openDraft();
+ // If the person chooses to reread, keep the private authored draft hidden
+ // until every required basis is authorized again.
+ options.preflightFailure={endpoint,kind};await panel.loadGoal();expect(panel.data.draft).toBeNull();
+ expect(panel.data.baseline.content).toBe('');await panel.loadGoal();
+ expect(panel.data.draft.stage).toBe('deferred');expect(panel.data.draft.answers.originalExpectation).toBe(r7Wish);
+ expect(panel.data.baseline.content).toBe(r8FirstEdited);expect(panel.data.draft.fields[5].value).toBe(r7Review);
+ await panel.submitBaseline();expect(writes()).toHaveLength(0);
+ panel.openDraft();panel.considerDraft();await panel.submitBaseline();
+ expect(writes()).toHaveLength(1);expect(writes()[0].body.content).toBe(r8FirstEdited);expect(panel.data.baseline.status).toBe('recorded');
+});
+for(const endpoint of firstNoteEndpoints)
+it('R8 first observation already sent uncertain survives later preflight '+endpoint,async()=>{
+ const options={messageLost:true},{panel,writes}=await mountGoal(options);fillGoal(panel);
+ await panel.submitBaseline();expect(writes()).toHaveLength(1);expect(panel.data.baseline.status).toBe('unknown');
+ const command=structuredClone(writes()[0]);options.preflightFailure={endpoint,kind:'500'};
+ await panel.submitBaseline();expect(writes()).toHaveLength(1);expect(panel.data.baseline.status).toBe('unknown');
+ panel.updateBaseline({detail:{value:r8FirstEdited}});expect(panel.data.baseline.content).toBe(command.body.content);
+ await panel.submitBaseline();expect(writes()).toHaveLength(2);expect(writes()[1]).toEqual(command);expect(panel.data.baseline.status).toBe('recorded');
+});
+it('R8 first observation definite validation rejects and permits explicit new text and key',async()=>{
+ const options={messageValidation:true},{panel,writes}=await mountGoal(options);fillGoal(panel);
+ panel.updateBaseline({detail:{value:'有非法字符\u0000'}});await panel.submitBaseline();
+ expect(writes()).toHaveLength(1);expect(panel.data.baseline.status).toBe('editing');
+ panel.updateBaseline({detail:{value:r8FirstEdited}});await panel.submitBaseline();
+ expect(writes()).toHaveLength(2);expect(writes()[1].key).not.toBe(writes()[0].key);
+ expect(writes()[1].body.content).toBe(r8FirstEdited);expect(panel.data.baseline.status).toBe('recorded');
+});
+
+for(const endpoint of firstNoteEndpoints)for(const kind of ['401','403','404','409'])
+it('R8 first observation explicit failure is not an unsubmitted recovery '+endpoint+' '+kind,async()=>{
+ const options={}, {panel,writes}=await mountGoal(options);fillGoal(panel);panel.updateBaseline({detail:{value:r8FirstNote}});
+ options.preflightFailure={endpoint,kind};await panel.submitBaseline();expect(writes()).toHaveLength(0);
+ expect(panel.data.notice).not.toContain('尚未发送');await panel.loadGoal();panel.openDraft();
+ expect(panel.data.baseline.content).not.toBe(r8FirstNote);expect(writes()).toHaveLength(0);
+});
+it('R8 first observation explicit discard removes only its unsubmitted draft',async()=>{
+ const options={}, {panel,writes}=await mountGoal(options);fillGoal(panel);panel.updateBaseline({detail:{value:r8FirstNote}});
+ options.preflightFailure={endpoint:'/problem-formulations/current',kind:'500'};
+ await panel.submitBaseline();panel.discardDraft();expect(panel.data.draft).toBeNull();
+ await panel.loadGoal();panel.openDraft();expect(panel.data.baseline.content).toBe('');expect(writes()).toHaveLength(0);
+});
+it('R8 first observation actual unknown cannot be silently reset by the ordinary refresh route',async()=>{
+ const options={messageLost:true}, {panel,writes,calls}=await mountGoal(options);fillGoal(panel);
+ await panel.submitBaseline();const cmd=structuredClone(writes()[0]),old=calls.length;
+ await panel.refreshGoal();expect(calls).toHaveLength(old);
+ expect(panel.data.baseline.status).toBe('unknown');await panel.submitBaseline();
+ expect(writes()[1]).toEqual(cmd);expect(panel.data.baseline.status).toBe('recorded');
 });

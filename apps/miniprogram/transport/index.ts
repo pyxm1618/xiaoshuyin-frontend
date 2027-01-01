@@ -123,6 +123,8 @@ export type RequestOptions<Path extends keyof paths, Method extends OperationMet
   timeoutMs?: number;
   // Optional local failure classification for GET only; no acceptance of an invalid body.
   classifyReadFailure?: Method extends 'get' ? true : never;
+  // Local-only signal at the real platform write dispatch boundary.
+  onWriteDispatch?: Method extends 'post'|'patch'|'put'|'delete' ? ()=>void : never;
 } & (Path extends typeof mePath
   ? Omit<ContractOptions<OperationFor<Path, Method>>, 'query'> & { query?: MeExportHistoryQuery | MeReceiptQuery | MeSourceQuery | { view?: never; cursor?: never; caseId?: never; scopeKind?: never } }
   : Path extends typeof staffDataRequestListPath
@@ -502,6 +504,7 @@ export interface TransportConfig {
 }
 
 interface RuntimeOptions {
+  onWriteDispatch?: ()=>void;
   classifyReadFailure?: true;
   originalAttachment?: boolean;
   exportVersion?: boolean;
@@ -630,6 +633,7 @@ function dispatch(
   exportVersion: boolean,
   ownObservedMemberName: boolean,
   classifyReadFailure: boolean,
+  onWriteDispatch?: ()=>void,
 ): Promise<DispatchResult> {
   return new Promise((resolve) => {
     let settled = false;
@@ -659,6 +663,10 @@ function dispatch(
     });
 
     try {
+      if(settled)return;
+      // Validation, cancellation and ownership gating happened above. This
+      // marks an actual handoff attempt only, never an HTTP success or receipt.
+      try{onWriteDispatch?.();}catch{/* An internal observer cannot change whether the write is dispatched. */}
       task = platform.request({
         ...init,
         success: ({ statusCode, data, header }) => {
@@ -851,7 +859,7 @@ export function createTransport(config: TransportConfig): Transport {
       const result = await runOwnedRequest({
         owner,
         timeoutMs,
-        execute: (signal) => dispatch(platform, init, signal, path, method, runtime?.exportVersion === true, ownObservedMemberName, method==='get'&&runtime?.classifyReadFailure===true),
+        execute: (signal) => dispatch(platform, init, signal, path, method, runtime?.exportVersion === true, ownObservedMemberName, method==='get'&&runtime?.classifyReadFailure===true, method!=='get'?runtime?.onWriteDispatch:undefined),
       });
       diagnose?.(result.kind);
       return result;

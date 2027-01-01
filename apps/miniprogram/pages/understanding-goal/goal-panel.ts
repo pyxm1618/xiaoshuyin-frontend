@@ -18,6 +18,7 @@ type Binding = {
   revisionRetry?: import('./goal').RevisionRetry;
   revisionRecovery?:import('./goal').RevisionDraftRecovery<DraftPanel>;
   pendingObservation?:import('./goal').ObservationCommand;
+  activeObservation?:{owner:RequestOwner;dispatched:boolean};
   confirmRetry?: {caseVersion:number;goalId:string;goalVersion:number;key:string};
   submitting?: boolean;
 };
@@ -53,6 +54,7 @@ Component({
       binding.owner?.cancel();
       const owner = createRequestOwner();
       binding.owner = owner;
+      if(binding.revisionRecovery&&this.data.draft)binding.revisionRecovery={...holdRevisionDraft(this,binding.revisionRecovery.basis,this.data.draft),operation:binding.revisionRecovery.operation};
       delete binding.snapshot;
       binding.reviewing = false;
       this.setData({ view: { kind: 'loading' }, reviewing: false, notice: '', draft: null });

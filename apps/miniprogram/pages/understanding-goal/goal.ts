@@ -663,27 +663,46 @@ export async function readCurrentObservation(transport:Transport,context:Underst
   return row;
 }
 export type ObservationCommand={basis:Revision;text:string;key:string;replace?:CurrentObservation};
+type ObservationDisposition='recorded'|'changed'|'unknown'|'denied'|'rejected'|'unsubmitted';
+// Both M1 observation commands cross the same boundary. Temporary or
+// unverifiable GETs and locally rejected writes have not been dispatched;
+// unknown is reserved for a write handed to the transport platform.
+export function observationPreflightDisposition(snapshot:Snapshot,exact:boolean,issue?:CurrentReadIssue):'denied'|'changed'|'unsubmitted'|undefined{
+  if(snapshot.view.kind==='unavailable'||issue==='denied')return 'denied';
+  if(snapshot.readIssue==='conflict'||issue==='conflict')return 'changed';
+  if(snapshot.view.kind==='failed'||issue!==undefined)return 'unsubmitted';
+  if(!exact)return 'changed';
+}
+export function observationWriteDisposition(result:{kind:string;status?:number;error?:unknown},dispatched:boolean):ObservationDisposition{
+  if(!dispatched)return 'unsubmitted';
+  if(result.kind==='http'&&[401,403,404].includes(result.status??0))return 'denied';
+  if(result.kind==='http'&&result.status===409)return 'changed';
+  if(result.kind==='http'&&result.status===422&&typeof result.error==='object'&&result.error!==null&&'code'in result.error&&result.error.code==='VALIDATION_ERROR')return 'rejected';
+  return result.kind==='data'&&result.status===201?'recorded':'unknown';
+}
 export async function recordCurrentObservation(transport:Transport,context:UnderstandingGoalContext,locator:CaseLocator,
-  command:ObservationCommand,signal:TransportSignal):Promise<{row?:CurrentObservation;status:'recorded'|'changed'|'unknown'|'denied'|'rejected'}>{
+  command:ObservationCommand,signal:TransportSignal,onDispatch?:()=>void):Promise<{row?:CurrentObservation;status:ObservationDisposition}>{
   const {basis,text,key,replace}=command;
-  if(context.readOnly||!text.trim()||text.length>8000||!/^[a-f0-9]{32}$/.test(key))return {status:'denied'};
+  if(context.readOnly)return {status:'denied'};
+  if(!text.trim()||text.length>8000||!/^[a-f0-9]{32}$/.test(key))return {status:'unsubmitted'};
   const fresh=await readUnderstandingGoal(transport,context,locator,signal),exact=fresh.draft;
-  if(signal.cancelled||fresh.view.kind==='unavailable')return {status:'denied'};
-  if(fresh.view.kind==='failed')return {status:'unknown'};
-  if(exact?.kind!=='revision'||!scopesEqual(exact,basis))return {status:'changed'};
+  if(signal.cancelled)return {status:'unsubmitted'};
+  const preflight=observationPreflightDisposition(fresh,exact?.kind==='revision'&&scopesEqual(exact,basis));
+  if(preflight)return {status:preflight};
   if(replace&&(replace.kind!=='PENDING'||replace.proof.kind!=='DIRECT'||replace.goalId!==basis.goalId||replace.goalVersion!==basis.goalVersion||replace.caseVersion!==basis.caseVersion))return {status:'changed'};
   const selection=replace?.proof.kind==='DIRECT'?{action:'REPLACE_PENDING' as const,expectedSelectionToken:replace.proof.selectionToken}:{action:'RECORD_IF_NONE' as const};
+  let dispatched=false;
   const result=await transport.request('/api/v1/cases/{id}/messages','post',{bearerToken:context.bearerToken,signal,pathParams:{id:locator.caseId},
+    onWriteDispatch:()=>{dispatched=true;onDispatch?.();},
     header:{'If-Match':`"case-v${basis.caseVersion}"` as const,'Idempotency-Key':key},body:{mode:'CURRENT_GOAL_OBSERVATION',expectedCaseVersion:basis.caseVersion,
       formulationId:basis.formulationId,formulationVersion:basis.formulationVersion,goalId:basis.goalId,goalVersion:basis.goalVersion,selection,content:text}},{currentGoalObservation:true});
-  if(signal.cancelled||result.kind==='http'&&[401,403,404].includes(result.status))return {status:'denied'};
-  if(result.kind==='http'&&result.status===409)return {status:'changed'};
-  // The contracted validation error means this exact input was rejected before
-  // mutation. A malformed response or transport failure is not such evidence.
-  if(result.kind==='http'&&result.status===422&&result.error.code==='VALIDATION_ERROR')return {status:'rejected'};
+  if(signal.cancelled)return {status:dispatched?'unknown':'unsubmitted'};
+  const disposition=observationWriteDisposition(result,dispatched);
+  if(disposition!=='recorded')return {status:disposition};
   if(result.kind!=='data'||result.status!==201||result.data.caseId!==locator.caseId)return {status:'unknown'};
   let lost=false;const row=await readCurrentObservation(transport,context,locator,basis,'PENDING',signal,()=>{lost=true;});
-  if(lost||signal.cancelled)return {status:'denied'};
+  if(lost)return {status:'denied'};
+  if(signal.cancelled)return {status:'unknown'};
   return row&&row.messageId===result.data.id&&row.recordedAt===result.data.recordedAt&&row.content===text?{row,status:'recorded'}:{status:'unknown'};
 }
 type Span={start:number;end:number};
@@ -892,7 +911,7 @@ export function changeReality<D extends V3PanelDraft>(d:D,key:string,value:strin
 }
 
 type EditorHost={data:{draft:V3PanelDraft|null};setData(patch:Record<string,unknown>):void};
-type EditorBinding={transport:Transport;context:UnderstandingGoalContext;locator:CaseLocator;owner?:import('../../transport/lifecycle').RequestOwner;snapshot?:Snapshot;submitting?:boolean;reviewing?:boolean;pendingObservation?:ObservationCommand;revisionRetry?:RevisionRetry;revisionRecovery?:RevisionDraftRecovery<SourceDraft>;confirmRetry?:Confirmation&{key:string}};
+type EditorBinding={transport:Transport;context:UnderstandingGoalContext;locator:CaseLocator;owner?:import('../../transport/lifecycle').RequestOwner;snapshot?:Snapshot;submitting?:boolean;reviewing?:boolean;pendingObservation?:ObservationCommand;activeObservation?:{owner:import('../../transport/lifecycle').RequestOwner;dispatched:boolean};revisionRetry?:RevisionRetry;revisionRecovery?:RevisionDraftRecovery<SourceDraft>;confirmRetry?:Confirmation&{key:string}};
 // Only an active component binding retains the original in-flight command. The
 // source view can be closed without losing its key; a logout/hide drops the binding.
 export function reconcileObservationBinding(binding:EditorBinding,snapshot:Snapshot):void{
@@ -901,7 +920,7 @@ export function reconcileObservationBinding(binding:EditorBinding,snapshot:Snaps
   if(basis?.kind!=='revision'||!scopesEqual(basis,binding.pendingObservation.basis))delete binding.pendingObservation;
 }
 export function invalidateGoalContext(h:EditorHost,binding:EditorBinding,notice='当前不能查看本案。'):void{
-  binding.owner?.cancel();clearGoalSources(h);delete binding.snapshot;delete binding.pendingObservation;
+  binding.owner?.cancel();clearGoalSources(h);delete binding.snapshot;delete binding.pendingObservation;delete binding.activeObservation;
   delete binding.revisionRetry;delete binding.revisionRecovery;delete binding.confirmRetry;binding.reviewing=false;binding.submitting=false;
   h.setData({view:unavailable,draft:null,reviewing:false,revisionRetry:false,notice});
 }
@@ -935,36 +954,65 @@ export function observationMethods(get:(host:object)=>EditorBinding|undefined,ke
     if(!retry&&(!d.currentNote?.trim()||replacing&&(!d.replacement||prev?.row?.kind!=='PENDING'||prev.row.proof.kind!=='DIRECT')||
       (prev?.row?.kind==='PENDING'||d.observationCorrection==='REPLACE')&&!replacing))return;
     binding.submitting=true;binding.owner?.cancel();const owner=createRequestOwner();binding.owner=owner; const origin=prev??{};formSources.set(h,origin);
+    const active={owner,dispatched:!!retry};binding.activeObservation=active;
     const k=retry?.key??await key();
-    if(!owner.active||get(h)!==binding||formSources.get(h)!==origin){if(get(h)===binding&&binding.owner===owner)binding.submitting=false;return;}
-    if(!k){binding.submitting=false;h.setData({notice:'暂时不能记录，请重试。'});return;}
+    if(!owner.active||get(h)!==binding||formSources.get(h)!==origin){if(get(h)===binding&&binding.owner===owner){binding.submitting=false;delete binding.activeObservation;}return;}
+    if(!k){binding.submitting=false;delete binding.activeObservation;h.setData({notice:'暂时不能记录，请重试。'});return;}
     const cmd:ObservationCommand=retry??{basis,text:d.currentNote!,key:k,...(replacing&&prev?.row?{replace:prev.row}:{})};
-    binding.pendingObservation=cmd;
-    h.setData({draft:{...d,observationPending:true,currentNote:''},notice:'正在核对并记录本次观察。'});
-    const result=await recordCurrentObservation(binding.transport,binding.context,binding.locator,cmd,owner.signal);
+    delete binding.revisionRecovery;
+    h.setData({notice:retry?'正在核对原观察提交。':'正在核对本版记录条件。'});
+    const result=await recordCurrentObservation(binding.transport,binding.context,binding.locator,cmd,owner.signal,()=>{
+      active.dispatched=true;
+      if(get(h)!==binding)return;
+      binding.pendingObservation=cmd;
+      if(formSources.get(h)===origin&&h.data.draft)h.setData({draft:{...h.data.draft,observationPending:true,currentNote:''},notice:'正在记录本次观察。'});
+    });
     if(!owner.active||get(h)!==binding)return;
-    binding.submitting=false;
+    binding.submitting=false;delete binding.activeObservation;
     if(result.status==='denied'||result.status==='changed'){
       invalidateGoalContext(h,binding,result.status==='denied'?'当前不能查看本案。':'本版或待核观察已变化，请重新读取并核对。');return;
     }
-    if(result.status==='rejected'){
-      // A definite refusal may be corrected as a new command. Preserve authored
-      // input, not a claimed receipt; any replacement must be deliberately
-      // confirmed again using a currently disclosed PENDING row.
+    if(result.status==='unsubmitted'&&retry){
+      // A previous dispatch remains unresolved even though this attempt did
+      // not reach the platform. Its original command stays immutable.
+      binding.pendingObservation=retry;
+      h.setData({notice:'本次没有再次发送。仍需核对同一次原观察提交。'});return;
+    }
+    if(result.status==='unsubmitted'||result.status==='rejected'){
+      // Nothing new was dispatched, or the server definitively rejected this
+      // input. Keep the personally authored note and same-page draft usable,
+      // but retire stale disclosure/selection and any former command key.
       delete binding.pendingObservation;
-      if(h.data.draft&&binding.snapshot?.draft===basis)
-        h.setData({draft:{...h.data.draft,currentNote:cmd.text,observationPending:false,
-          observationCorrection:cmd.replace?'REPLACE':'RECORD',replacement:false},
-          notice:'这条观察未记录。请核对或修改填写内容，再由你选择提交。'});
+      if(formSources.get(h)===origin&&h.data.draft&&binding.snapshot?.draft===basis){
+        const authored={...h.data.draft,currentNote:cmd.text,observationPending:false,
+          observationCorrection:cmd.replace?'REPLACE' as const:'RECORD' as const,replacement:false};
+        if(result.status==='rejected'){
+          // A verified 422 is not a failed authorization read. Keep the
+          // already disclosed prior pending row (R2), revoke the replacement
+          // gesture, and require another explicit decision on corrected text.
+          h.setData({draft:authored,notice:'这条观察未记录。请核对或修改填写内容，再由你选择提交。'});
+        }else{
+          const held=holdRevisionDraft(h,basis,authored);
+          binding.revisionRecovery={...held,operation:'observation'};
+          h.setData({draft:{...held.draft,stage:'editing'},notice:'暂时不能核对当前记录条件；尚未发送这条观察。你可以更正、稍后再记录。'});
+        }
+      }else if(h.data.draft)h.setData({draft:{...h.data.draft,observationPending:false},notice:'这条观察没有完成记录；请重新查看当前进展。'});
       return;
     }
-    if(formSources.get(h)!==origin||!h.data.draft)return;
-    const row=result.row;
-    if(row){
+    if(result.row){
       delete binding.pendingObservation;
-      const clean=leaveSourceEditor(h,h.data.draft);const src=installSource(h,{id:row.messageId,content:row.content,recordedAt:row.recordedAt},row.kind,row);
+      if(formSources.get(h)!==origin||!h.data.draft){
+        // The original chapter may have been hidden while the dispatched
+        // write completed. Clear its retry lock without projecting old text.
+        if(h.data.draft)h.setData({draft:{...h.data.draft,observationPending:false,currentNote:'',replacement:false},notice:'已核实这条观察的记录；可重新查看本人观察。'});
+        return;
+      }
+      const row=result.row,clean=leaveSourceEditor(h,h.data.draft);const src=installSource(h,{id:row.messageId,content:row.content,recordedAt:row.recordedAt},row.kind,row);
       h.setData({draft:{...clean,sourceUI:src,replacement:false,currentNote:'',observationPending:false,...(h.data.draft.observationCorrection?{observationCorrection:null}:{})},notice:'已另行读回你刚记录的原话；仍待你选用并保存。'});
     }else{
+      // Only a real dispatch with unresolved outcome gets a retry identity.
+      binding.pendingObservation=cmd;
+      if(formSources.get(h)!==origin||!h.data.draft)return;
       const clean=leaveSourceEditor(h,h.data.draft);
       h.setData({draft:{...clean,currentNote:'',observationPending:true},notice:'暂未核实；重试只会核对本次原提交。'});
     }
@@ -1106,7 +1154,7 @@ export function deferGoalDraft<D extends SourceDraft>(panel:object,d:D):D {retur
 // An unpublished draft may be retained only in its live component binding.
 // Both first and revised goals use the same authored-field retirement and
 // temporary/changed/denied recovery policy; their exact read proofs differ.
-export type GoalDraftRecovery<D extends SourceDraft,B extends GoalDraft=GoalDraft>={basis:B;draft:D};
+export type GoalDraftRecovery<D extends SourceDraft,B extends GoalDraft=GoalDraft>={basis:B;draft:D;operation?:'observation'|undefined};
 export type RevisionDraftRecovery<D extends SourceDraft>=GoalDraftRecovery<D,Revision>;
 export function holdGoalDraft<D extends SourceDraft,B extends GoalDraft>(panel:object,basis:B,draft:D):GoalDraftRecovery<D,B>{
  const selected=basis.kind==='new'||adoptingAction(formSources.get(panel)?.selection?.action);
@@ -1115,8 +1163,8 @@ export function holdGoalDraft<D extends SourceDraft,B extends GoalDraft>(panel:o
 }
 export function holdRevisionDraft<D extends SourceDraft>(panel:object,basis:Revision,draft:D):RevisionDraftRecovery<D>{return holdGoalDraft(panel,basis,draft);}
 export function restoreGoalDraft<D extends SourceDraft>(recovery:GoalDraftRecovery<D>,snapshot:Snapshot,exact:boolean):{keep?:true;draft?:D;notice:string}{
- if(snapshot.view.kind==='failed'&&snapshot.readIssue==='temporary')return {keep:true,notice:'暂时未能重新核实当前版本；本次没有发送保存，草稿暂留本页。'};
- if(exact)return {draft:recovery.draft,notice:'已重新核实同一版目标，可以继续填写；未发送保存。'};
+ if(snapshot.view.kind==='failed'&&snapshot.readIssue==='temporary')return {keep:true,notice:recovery.operation==='observation'?'暂时未能重新核实当前版本；尚未发送观察记录，草稿暂留本页。':'暂时未能重新核实当前版本；本次没有发送保存，草稿暂留本页。'};
+ if(exact)return {draft:recovery.draft,notice:recovery.operation==='observation'?'已重新核实同一版目标，可以继续填写；观察尚未发送。':'已重新核实同一版目标，可以继续填写；未发送保存。'};
  return {notice:snapshot.view.kind==='available'||snapshot.readIssue==='conflict'?'目标或基线已变化，请重新核对；原草稿不再用于其他版本。':'当前不能核实查看权限或目标，原草稿不再回显。'};
 }
 export function restoreRevisionDraft<D extends SourceDraft>(binding:{revisionRecovery?:RevisionDraftRecovery<D>},snapshot:Snapshot):{draft?:D;notice?:string}{

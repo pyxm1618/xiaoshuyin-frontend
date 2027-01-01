@@ -29,8 +29,9 @@ type Binding = {
   reviewing?: boolean;
   revisionRetry?: import('./goal').RevisionRetry;
   revisionRecovery?:import('./goal').RevisionDraftRecovery<DraftPanel>;
-  firstRecovery?:import('./goal').GoalDraftRecovery<DraftPanel,FirstDraft>&{source:FirstSourceProof};
+  firstRecovery?:import('./goal').GoalDraftRecovery<DraftPanel,FirstDraft>&{source?:FirstSourceProof;baselineInput?:string};
   pendingObservation?:import('./goal').ObservationCommand;
+  activeObservation?:{owner:RequestOwner;dispatched:boolean};
   confirmRetry?: {caseVersion:number;goalId:string;goalVersion:number;key:string};
   submitting?: boolean;
   baseline?: BaselineReceipt;
@@ -116,10 +117,15 @@ Component({
     },
     async refreshGoal(): Promise<void> {
       const binding = bindings.get(this);
-      if (!binding || binding.submitting) return;
+      if (!binding || binding.submitting || binding.pendingBaseline || binding.pendingFirstSave) return;
       binding.owner?.cancel();
       const owner = createRequestOwner();
       binding.owner = owner;const chapter=binding.chapterEpoch;
+      if(binding.revisionRecovery&&this.data.draft)binding.revisionRecovery={...holdRevisionDraft(this,binding.revisionRecovery.basis,this.data.draft),operation:binding.revisionRecovery.operation};
+      if(binding.firstRecovery&&this.data.draft&&binding.firstRecovery.operation==='observation'){
+        const first=binding.firstRecovery;
+        binding.firstRecovery={...first,...holdGoalDraft(this,first.basis,this.data.draft),baselineInput:this.data.baseline.content};
+      }
       delete binding.snapshot;
       binding.reviewing = false;
       delete binding.baseline;
@@ -131,7 +137,7 @@ Component({
         baseline: emptyBaseline, firstSavePending: false });
       let snapshot = await readUnderstandingGoal(binding.transport, binding.context, binding.locator, owner.signal, true);
       if (!owner.active||bindings.get(this)!==binding||binding.chapterEpoch!==chapter) return;
-      let recoveredFirst:{draft?:DraftPanel;notice?:string}={};
+      let recoveredFirst:{draft?:DraftPanel;notice?:string;baseline?:BaselineView}={};
       const first=binding.firstRecovery;
       if(first){
         const checked=await verifyFirstDraftRecovery(binding.transport,binding.context,binding.locator,first.basis,first.source,owner.signal,snapshot);
@@ -142,7 +148,7 @@ Component({
         }
         const {keep,...result}=restoreGoalDraft(first,snapshot,checked.exact);
         if(!keep)delete binding.firstRecovery;
-        recoveredFirst=result;
+        recoveredFirst={...result,...(result.draft&&first.operation==='observation'?{baseline:{status:'editing' as const,content:first.baselineInput??''}}:{})};
       }
       clearGoalSources(this);
       reconcileObservationBinding(binding,snapshot);
@@ -363,6 +369,9 @@ Component({
       const binding = bindings.get(this);
       if (!binding) return;
       binding.chapterEpoch=(binding.chapterEpoch??0)+1;
+      if(binding.activeObservation&&!binding.activeObservation.dispatched){
+        binding.activeObservation.owner.cancel();delete binding.activeObservation;binding.submitting=false;
+      }
       if(binding.revisionRecovery||binding.firstRecovery){delete binding.revisionRecovery;delete binding.firstRecovery;if(!binding.submitting)binding.owner?.cancel();this.setData({notice:''});}
       this.formulationPanel()?.clear();
       if(formSources.has(this)||this.data.draft?.original||this.data.draft?.sourceUI){
@@ -435,8 +444,12 @@ Component({
         this.setData({ baseline: { content, status: 'editing' }, working: false, notice: '暂时无法记录，请稍后再试。' });
         return;
       }
-      const submission = binding.pendingBaseline ?? { basis: offer, content, key };
-      const outcome = await recordGoalBaseline(binding.transport, binding.context, binding.locator, submission, owner.signal);
+      const prior=binding.pendingBaseline;
+      const submission = prior ?? { basis: offer, content, key };
+      delete binding.firstRecovery;
+      const outcome = await recordGoalBaseline(binding.transport, binding.context, binding.locator, submission, owner.signal,()=>{
+        if(bindings.get(this)===binding)binding.pendingBaseline=submission;
+      });
       if (!owner.active) return;
       binding.submitting = false;
       if (outcome.kind === 'recorded') {
@@ -452,15 +465,27 @@ Component({
         this.setData({ view: { kind: outcome.kind === 'session' ? 'session-unavailable' : 'unavailable' }, notice: '暂时无法查看或记录这份情况。' });
         return;
       }
-      if (outcome.kind === 'unknown' || binding.pendingBaseline) {
-        binding.pendingBaseline = submission;
+      if (outcome.kind === 'unknown' || (outcome.kind==='unsubmitted'&&prior)) {
+        binding.pendingBaseline = prior??submission;
         this.setData({ baseline: { content: submission.content, status: 'unknown' }, working: false,
-          notice: outcome.kind === 'changed' ? '当前问题或依据已变化，仍无法核实原记录。'
-            : '暂时无法核实是否记录。重试会核对同一次提交。' });
+          notice: outcome.kind==='unsubmitted'?'本次没有再次发送；重试只核对同一次原记录提交。':'暂时无法核实是否记录。重试会核对同一次提交。' });
         return;
       }
-      this.setData({ baseline: { content, status: 'editing' }, working: false,
-        notice: '当前问题或依据已变化。请重新查看进展。' });
+      delete binding.pendingBaseline;
+      if(outcome.kind==='unsubmitted'||outcome.kind==='rejected'){
+        if(outcome.kind==='unsubmitted'&&this.data.draft){
+          // Hold author fields and the independent, still-unrecorded note
+          // if a voluntary reread is chosen before another explicit write.
+          binding.firstRecovery={...holdGoalDraft(this,offer,this.data.draft),operation:'observation',baselineInput:content};
+        }
+        this.setData({baseline:{content,status:'editing'},working:false,notice:outcome.kind==='unsubmitted'
+          ?'暂时不能核对当前记录条件；尚未发送这条观察。你可以更正或稍后再记录。'
+          :'这条观察未记录。请核对或修改填写内容，再由你选择记录。'});return;
+      }
+      // A genuine version change cannot be retried using the old offer.
+      delete binding.snapshot;
+      this.setData({ baseline: { content:prior?'':content, status: 'editing' }, working: false,
+        notice: prior?'当前问题或依据已变化。原记录提交结果仍无法核实，请重新读取。':'当前问题或依据已变化。请重新查看进展。' });
     },
     chooseBaselineDeletion(): void {
       if (this.data.draft?.stage === 'considering' && !this.data.working) bindings.get(this)?.baselineDeletion.choose();
