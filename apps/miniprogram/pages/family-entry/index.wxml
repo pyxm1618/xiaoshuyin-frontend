@@ -163,7 +163,6 @@
         <view class="focus-note new-concern">
           <view class="x-row">
             <view class="x-grow">
-              <view class="scope-tag x-kicker" wx:if="{{entry.canStartProblem}}">当前开放</view>
               <view class="x-title">孩子的数字使用</view>
               <view wx:if="{{entry.canStartProblem}}" class="x-body x-tight">睡前用手机、玩游戏，或刷短视频影响了生活。</view>
               <view wx:else class="x-body x-tight">目前没有正在推进的主要问题。</view>

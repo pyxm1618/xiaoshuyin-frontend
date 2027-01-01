@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { afterEach, expect, it, vi } from 'vitest';
 import { createTransport } from '../../apps/miniprogram/transport/index';
 import { account, caseId, date, family, overview, person, token } from '../family-entry/fixtures.mjs';
@@ -163,4 +164,25 @@ it('clears the operation after the server denies the separate purpose', async ()
   await component.openCurrent();
   expect(calls.filter(call => call[1] === 'POST')).toHaveLength(1);
   expect(component.triggerEvent).not.toHaveBeenCalled();
+});
+
+it('M1 T025 exposes only the precise recording button within the original ready/submitting guard', async () => {
+  const template = readFileSync(new URL('../../apps/miniprogram/pages/first-problem/index.wxml', import.meta.url), 'utf8');
+  const startButton = template.match(/<button\b[^>]*bindtap="startProblem"[^>]*>([^<]+)<\/button>/s);
+  expect(startButton?.[1]).toBe('开始记录这个问题');
+  expect(startButton?.[0]).toContain('wx:if="{{stage === \'ready\' || stage === \'submitting\'}}"');
+  expect(startButton?.[0]).toContain('loading="{{stage === \'submitting\'}}"');
+  expect(startButton?.[0]).toContain('disabled="{{stage === \'submitting\'}}"');
+  expect(template).not.toContain('开始我的第一个问题');
+
+  const { component, calls } = await mount({
+    lists: [empty, empty, current, current, current],
+    posts: [[201, overview]], details: [[200, overview], [200, overview]],
+  });
+  await vi.waitFor(() => expect(component.data.stage).toBe('ready'));
+  const first = component.startProblem();
+  expect(component.data.stage).toBe('submitting');
+  await Promise.all([first, component.startProblem()]);
+  expect(component.data.stage).toBe('created');
+  expect(calls.filter(call => call[1] === 'POST')).toHaveLength(1);
 });

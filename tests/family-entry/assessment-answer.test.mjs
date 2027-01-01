@@ -8,7 +8,7 @@ import { projectAssessmentPrompt, projectSummaryPrompt } from '../../apps/minipr
 import { createEntryScreen } from '../../apps/miniprogram/pages/family-entry/entry-screen';
 import { createJourney } from '../../apps/miniprogram/pages/family-entry/journey';
 import { assessmentNode, assessmentResponses, assessmentScene, openAssessment } from './assessment-fixtures.mjs';
-import { caseId, scenario, testReadContext } from './fixtures.mjs';
+import { account, caseId, date, family, overview, person, scenario, testReadContext, token } from './fixtures.mjs';
 
 const context = { ...testReadContext, assessmentRead: true };
 const locator = { caseId, version: openAssessment.version };
@@ -1493,4 +1493,134 @@ it('does not allow a delayed 401 from a retired after-advice owner to clear a ne
   fixture.deliver(); await Promise.resolve(); await Promise.resolve();
   expect(page.connectedContext).toBe(nextSession); expect(page.data.entry.afterAdvice).toBeUndefined();
   expect(afterAdvicePosts(fixture)).toHaveLength(0); page.onHide();
+});
+
+it.each([
+  ['existing', 200, { items: [overview] }],
+  ['unknown', 500, { code: 'INTERNAL_ERROR', message: 'synthetic' }],
+])('M1 T024 does not promise entry while the separately refreshed child is %s', async (stage, status, body) => {
+  let pageRegistration, childRegistration, reads = 0;
+  const writes = [];
+  vi.stubGlobal('Page', value => { pageRegistration = value; });
+  vi.stubGlobal('Component', value => { childRegistration = value; });
+  await import('../../apps/miniprogram/pages/family-entry/index');
+  await import('../../apps/miniprogram/pages/first-problem/index');
+  const child = {
+    ...childRegistration.methods,
+    data: structuredClone(childRegistration.data),
+    setData(patch, done) { this.data = { ...this.data, ...patch }; done?.(); },
+    triggerEvent: vi.fn(),
+  };
+  const parent = {
+    ...pageRegistration,
+    data: structuredClone(pageRegistration.data),
+    selectComponent(id) { return id === '#first-problem' ? child : null; },
+    setData(patch, done) { this.data = { ...this.data, ...patch }; done?.(); },
+  };
+  const transport = createTransport({ baseUrl: 'https://fixture.invalid', platform: {
+    request(options) {
+      const path = new URL(options.url).pathname;
+      if (options.method !== 'GET') writes.push(path);
+      const response = path === '/api/v1/me'
+        ? [200, { account: { id: account, createdAt: date, status: 'ACTIVE' },
+          person: { id: person, createdAt: date, profile: {
+            ageBand: 'ADULT', minorMode: false, verifiedSource: 'SELF_STATEMENT',
+          } } }]
+        : path === '/api/v1/families/current' ? [200, { id: family, createdAt: date, isManager: true }]
+          : path === '/api/v1/cases' ? (++reads === 1 ? [200, { items: [] }] : [status, body]) : null;
+      if (!response) throw new Error('Unexpected fixture request ' + options.method + ' ' + path);
+      queueMicrotask(() => options.success({ statusCode: response[0], data: JSON.stringify(response[1]),
+        header: { 'content-type': 'application/json' } }));
+      return { abort() {} };
+    },
+  } });
+  parent.connectJourney(transport, { accountId: account, personId: person, familyId: family, bearerToken: token });
+  await vi.waitFor(() => expect(child.data.stage).toBe(stage));
+  expect(parent.data.entry).toMatchObject({ kind: 'no-current', canStartProblem: true });
+  expect(reads).toBe(2);
+  // Even a direct attempt to invoke the unavailable action cannot write or create another read.
+  await child.startProblem();
+  expect(writes).toEqual([]);
+  expect(reads).toBe(2);
+  expect(child.triggerEvent).not.toHaveBeenCalled();
+
+  const familyTemplate = readFileSync(new URL('../../apps/miniprogram/pages/family-entry/index.wxml', import.meta.url), 'utf8');
+  const card = familyTemplate.slice(familyTemplate.indexOf('<view class="focus-note new-concern">'),
+    familyTemplate.indexOf('<image class="phone-sprout"'));
+  expect(card).toContain('<view class="x-title">孩子的数字使用</view>');
+  expect(card).not.toContain('class="scope-tag x-kicker"');
+  expect(card).not.toContain('当前开放');
+  expect(card).not.toContain('本次可以开始');
+  expect(familyTemplate).toContain('<first-problem wx:if="{{entry.canStartProblem}}" id="first-problem" bind:opencurrent="openVerifiedCurrent">');
+
+  const childTemplate = readFileSync(new URL('../../apps/miniprogram/pages/first-problem/index.wxml', import.meta.url), 'utf8');
+  const startTag = childTemplate.match(/<button\b[^>]*bindtap="startProblem"[^>]*>/s)?.[0];
+  expect(startTag).toContain('wx:if="{{stage === \'ready\' || stage === \'submitting\'}}"');
+  expect(['ready', 'submitting']).not.toContain(child.data.stage);
+  if (stage === 'existing') {
+    expect(childTemplate).toContain('你已有一件正在处理的问题。');
+    expect(childTemplate).toContain('bindtap="openCurrent"');
+  } else {
+    expect(childTemplate).toContain('暂时无法核对当前问题。');
+    expect(childTemplate).toContain('bindtap="refresh"');
+  }
+});
+
+it.each([
+  ['01005', 'PRIORITY_EMOTION_EXIT', '先关注孩子的情绪。你可以结束这次评估，返回首页。'],
+  ['01006', 'PRIORITY_CONFLICT_EXIT', '这次先关注如何缓和亲子冲突。你可以结束这次评估，返回首页。'],
+])('M1 T024 renders the distinct native exit %s, requiring explicit choice, receipt, and return', async (exitCode, reason, question) => {
+  const currentNode = { ...node, nodeCode: exitCode, sourceNodeCode: exitCode };
+  const exitDetail = { ...assessmentNode, targetPersonId, node: currentNode, activeNodes: [currentNode],
+    content: { ...assessmentNode.content, nodeCode: exitCode } };
+  expect(exitDetail.content.availability).toBe('UNAVAILABLE');
+  const prompt = projectAssessmentPrompt(exitDetail);
+  expect(prompt.question).toBe(question);
+  expect(prompt.options).toEqual([{ value: 'EXIT', label: '结束这个分支，返回首页' }]);
+  for (const invalid of [
+    { ...exitDetail, activeNodes: [] },
+    { ...exitDetail, activeNodes: [{ ...currentNode, revision: currentNode.revision + 1 }] },
+    { ...exitDetail, activeNodes: [{ ...currentNode, status: currentNode.status === 'IN_PROGRESS' ? 'AVAILABLE' : 'IN_PROGRESS' }] },
+    { ...exitDetail, node: { ...currentNode, sourceNodeCode: 'A1000' } },
+    { ...exitDetail, content: { ...exitDetail.content, nodeCode: 'A1000' } },
+  ]) expect(projectAssessmentPrompt(invalid)).toBeUndefined();
+
+  const closed = { ...scene, nodes: [{ ...currentNode, revision: 2, status: 'COMPLETED', branchReasonCodes: [reason] }],
+    currentNode: null, activeNodes: [] };
+  const denied = replay({ progressed: closed });
+  expect(await answerAssessment(denied.transport, { ...context, readOnly: true }, prompt, 0, key, createRequestOwner().signal))
+    .toEqual({ kind: 'denied' });
+  expect(await answerAssessment(denied.transport, context, { ...prompt, caseId: person }, 0, key, createRequestOwner().signal))
+    .toEqual({ kind: 'denied' });
+  expect(await answerAssessment(denied.transport, context, { ...prompt, caseVersion: locator.version + 1 }, 0, key, createRequestOwner().signal))
+    .toEqual({ kind: 'changed' });
+  expect(denied.calls.every(call => call.method === 'GET')).toBe(true);
+
+  let registration;
+  vi.stubGlobal('Component', value => { registration = value; });
+  vi.stubGlobal('wx', { getRandomValues({ success }) { success({ randomValues: new Uint8Array(16).buffer }); } });
+  await import('../../apps/miniprogram/pages/assessment-response/index');
+  const component = { ...registration.methods, data: structuredClone(registration.data), triggerEvent: vi.fn(),
+    setData(fields) { this.data = { ...this.data, ...fields }; } };
+  const template = readFileSync(new URL('../../apps/miniprogram/pages/assessment-response/index.wxml', import.meta.url), 'utf8');
+  expect(template).toContain('{{view.question}}');
+  const choose = template.match(/data-index="\{\{index\}\}" bindtap="(\w+)"/)[1];
+  const submit = template.match(/disabled="\{\{view.selected < 0\}\}" bindtap="(\w+)"/)[1];
+  const reopen = template.match(/bindtap="(\w+)">\{\{view.kind === 'recorded' && view.returnsHome \? '返回首页'/)[1];
+  const { transport, calls } = replay({ progressed: closed });
+  component.configure(transport, context, prompt);
+  expect(component.data.view).toMatchObject({ kind: 'question', question, selected: -1 });
+  await component[submit]();
+  expect(calls).toHaveLength(0);
+  component[choose]({ currentTarget: { dataset: { index: 0 } } });
+  expect(calls).toHaveLength(0);
+  await component[submit]();
+  expect(component.data.view).toEqual({ kind: 'recorded', hasNext: false, returnsHome: true });
+  expect(calls.map(call => call.method)).toEqual(['POST', 'GET']);
+  expect(JSON.parse(calls[0].data)).toMatchObject({ expectedCaseVersion: locator.version, targetPersonId,
+    expectedNodeRevision: currentNode.revision, expectedScenePackageVersion: 'v1', response: { action: 'EXIT' } });
+  expect(component.triggerEvent).not.toHaveBeenCalled();
+  component[reopen]();
+  expect(component.triggerEvent).toHaveBeenCalledWith('assessmenthome');
+  expect(calls.map(call => call.method)).toEqual(['POST', 'GET']);
 });
