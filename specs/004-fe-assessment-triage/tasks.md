@@ -38,3 +38,8 @@ G4 保留历史 T007，T009–T011 仅在本次规划合并且 Main 验收通过
 | X04 01000 条件验收 | FR-04 / AC-04 | T012 适用合同/专业包及 Consent 到位后实际分支验收；当前只有不可用停点，EXTERNAL DEPENDENCY PENDING，不纳入普通主线必经。 |
 
 X01–X04 仅是冻结 FR-05～07 和条件分支的交付责任及验收跟踪，不创建 Slice、不授予任何其他实现路径，不将跨 Slice/manual 验收强行塞进 FE-004 test task 或虚构 FE-018 evidence 路径。由原责任方按真实缺陷或验收工件决定有限后续交付。参见 plan.md 的验收契约、依赖及 STOP。全部 X 项当前均未签连续真实验收 PASS。
+
+
+- [ ] T024 删除当前普通首页父卡片肯定资格/开放标签，保留原标题、组件挂载条件；实际父首读无案、子复读已有案/失败时不误导且无开始按钮、零写；按合法真实活动 01005/01006 各给转向说明（01006 不暗示可先在此页学习），保留原 EXIT、真实回执/显式返回及 A1000 RETURN_MAIN/默认无题源停步；不新增动作、自动退出或代确认 （并映射 Spec 的 V1-D02） [REQ:U05] [VERIFY:test:tests/family-entry/assessment-answer.test.mjs]
+
+- [ ] T025 仅原明确记录按钮以「开始记录这个问题」呈现，真实 ready 可操作、submitting 原禁用、existing/unknown/denied 不开始，保留原权限、点击、同案读回和禁止重复；不暗示首次使用或整个服务开放 [REQ:U05] [VERIFY:test:tests/first-problem/component.test.mjs]
