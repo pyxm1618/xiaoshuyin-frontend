@@ -384,12 +384,13 @@ type FactorRecordRead=Readback & {receipt?:OwnFactorReceipt;recording?:OwnFactor
 type FactorChanges=components['schemas']['ProblemFormulationContentChanges'];
 export type OwnFactorAdoption=Readonly<{receipt:OwnFactorReceipt;key:string;changes:FactorChanges}>;
 type FactorAdoptionRead=Readback & {temporary?:true;retainReceipt?:true;adoption?:OwnFactorAdoption};
-const factorReceipts=new WeakMap<OwnFactorReceipt,FormulationContext>();
+const factorReceipts=new WeakMap<OwnFactorReceipt,{context:FormulationContext;signal:TransportSignal;bearerToken:string}>();
 function sameBasis(a:ResponseBasis|undefined,b:ResponseBasis):boolean {
   return !!a && a.caseVersion===b.caseVersion && a.id===b.id && a.version===b.version;
 }
-function ownFactorReceiptMatches(receipt:OwnFactorReceipt,context:FormulationContext,locator:CaseLocator):boolean{
-  return factorReceipts.get(receipt)===context&&receipt.caseId===locator.caseId&&receipt.personId===context.personId
+function ownFactorReceiptMatches(receipt:OwnFactorReceipt,context:FormulationContext,locator:CaseLocator,signal:TransportSignal):boolean{
+  const owner=factorReceipts.get(receipt);
+  return owner?.context===context&&owner.signal===signal&&owner.bearerToken===context.bearerToken&&!signal.cancelled&&receipt.caseId===locator.caseId&&receipt.personId===context.personId
     &&receipt.familyId===context.familyId&&receipt.accountId===context.accountId;
 }
 const factorBasis=(r:Awaited<ReturnType<typeof readExact>>,basis:ResponseBasis)=>
@@ -407,12 +408,12 @@ function factorStopped(state:OwnFactorRecording):string{
 function factorRecordRead(r:Awaited<ReturnType<typeof readExact>>,state:OwnFactorRecording,signal:TransportSignal,afterDispatch=false):FactorRecordRead{
   if(signal.cancelled)return {...hidden,notice:''};
   if(isUnverifiedCurrentRead(r.readIssue))return {...hidden,recording:state,temporary:true,notice:afterDispatch&&state.kind==='unknown'?'这次已发送，暂时无法核实是否已记录。请重新读取。':factorReadNotice(state,true)};
-  if(!factorBasis(r,state.command.basis))return {...r.snapshot,notice:factorStopped(state)};
+  if(!factorBasis(r,state.command.basis)){if(state.kind==='recorded')factorReceipts.delete(state.receipt);return {...r.snapshot,notice:factorStopped(state)};}
   return {...r.snapshot,recording:state,...(state.kind==='recorded'?{receipt:state.receipt}:{}),notice:factorReadNotice(state,false)};
 }
 export async function recoverOwnFactorSource(transport:Transport,context:FormulationContext,locator:CaseLocator,state:OwnFactorRecording,
   signal:TransportSignal):Promise<FactorRecordRead>{
-  if(signal.cancelled||context.readOnly||state.kind==='recorded'&&!ownFactorReceiptMatches(state.receipt,context,locator))return {...hidden,notice:''};
+  if(signal.cancelled||context.readOnly||state.kind==='recorded'&&!ownFactorReceiptMatches(state.receipt,context,locator,signal))return {...hidden,notice:''};
   // Read recovery never creates a message or automatically adopts a receipt.
   return factorRecordRead(await readExact(transport,context,locator,signal,undefined,false,true),state,signal);
 }
@@ -441,7 +442,7 @@ export async function recordOwnFactorSource(transport:Transport,context:Formulat
     const receipt=Object.freeze({caseId:locator.caseId,personId:context.personId,accountId:context.accountId,familyId:context.familyId,
       basis:command.basis,text:command.text,id:result.data.id,recordedAt:result.data.recordedAt});
     // Actual receipt remains private even if its next authorisation read fails.
-    factorReceipts.set(receipt,context);
+    factorReceipts.set(receipt,{context,signal,bearerToken:context.bearerToken});
     return recoverOwnFactorSource(transport,context,locator,{kind:'recorded',command,receipt},signal);
   }
   const reread=await readExact(transport,context,locator,signal,undefined,false,true);
@@ -482,12 +483,12 @@ function unresolvedAdoption(r:Awaited<ReturnType<typeof readExact>>,receipt:OwnF
 }
 export async function recoverOwnFactorAdoption(transport:Transport,context:FormulationContext,locator:CaseLocator,receipt:OwnFactorReceipt,
   prior:OwnFactorAdoption|undefined,signal:TransportSignal):Promise<FactorAdoptionRead>{
-  if(signal.cancelled||context.readOnly||!ownFactorReceiptMatches(receipt,context,locator)||prior&&prior.receipt!==receipt)return {...hidden,notice:''};
+  if(signal.cancelled||context.readOnly||!ownFactorReceiptMatches(receipt,context,locator,signal)||prior&&prior.receipt!==receipt)return {...hidden,notice:''};
   return unresolvedAdoption(await readExact(transport,context,locator,signal,undefined,false,true),receipt,prior,signal);
 }
 export async function adoptOwnFactor(transport:Transport,context:FormulationContext,locator:CaseLocator,receipt:OwnFactorReceipt,
   key:string,signal:TransportSignal,prior?:OwnFactorAdoption):Promise<FactorAdoptionRead> {
-  if(signal.cancelled||context.readOnly||!ownFactorReceiptMatches(receipt,context,locator)||!/^[a-f0-9]{32}$/.test(key)
+  if(signal.cancelled||context.readOnly||!ownFactorReceiptMatches(receipt,context,locator,signal)||!/^[a-f0-9]{32}$/.test(key)
     ||prior&&(prior.receipt!==receipt||prior.key!==key))return {...hidden,notice:'此时不能采用这条材料。'};
   const r=await readExact(transport,context,locator,signal,undefined,false,true), b=r.snapshot.correction, f=r.formulation;
   const preflight=unresolvedAdoption(r,receipt,prior,signal);

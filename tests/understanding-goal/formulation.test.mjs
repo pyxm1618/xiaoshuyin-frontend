@@ -526,6 +526,7 @@ it('records a plain own statement only, then applies it only on a separate actio
   expect(recorded.receipt?.id).toBe(id);expect(Object.isFrozen(recorded.receipt)).toBe(true);expect(Object.isFrozen(recorded.receipt.basis)).toBe(true);expect(requests.filter(r=>r.method==='POST')).toHaveLength(1);
   await adoptOwnFactor(transport,{...context},locator,recorded.receipt,k,sig);
   await adoptOwnFactor(transport,context,locator,{...recorded.receipt},k,sig);
+  await adoptOwnFactor(transport,context,locator,recorded.receipt,k,createRequestOwner().signal);
   expect(requests.filter(r=>r.method==='POST')).toHaveLength(1);
   const done=await adoptOwnFactor(transport,context,locator,recorded.receipt,'c'.repeat(32),sig);
   expect(done.view).toMatchObject({kind:'present',version:4,status:'待家长查看'});
@@ -890,4 +891,17 @@ it('late factor read recovery cannot repopulate a retired owner or write another
  f.wire.request=async(path,method,opts)=>{if(path===factorReadPaths[3])await new Promise(r=>release=r);return prior(path,method,opts);};
  const pending=p.retryRead();await vi.waitFor(()=>expect(release).toBeTypeOf('function'));p.clear();release();await pending;
  expect(p.data.view).toEqual({kind:'hidden'});expect(p.data.note).toBe('');expect(p.data.factorPending).toBe(false);expect(f.writes()).toHaveLength(1);
+});
+
+it('an actual factor receipt cannot be used again after a genuinely denied or retired live owner',async()=>{
+ const text='合法记录一次本人所见',id='bb000000-0000-4000-8000-000000000099';
+ const owner=createRequestOwner(),{transport,requests}=replay(presented,{post(_,req){expect(req.url.endsWith('/messages')).toBe(true);return [201,{id,caseId,recordedAt:date}];}});
+ const snap=await readProblemFormulation(transport,context,locator,owner.signal);
+ const receipt=(await recordOwnFactorSource(transport,context,locator,snap.correction,text,'a'.repeat(32),owner.signal)).receipt;
+ expect(receipt?.id).toBe(id);let revoke=true;
+ const wrapped={request:(path,method,options)=>revoke&&path==='/api/v1/families/current'?Promise.resolve({kind:'http',status:403}):transport.request(path,method,options)};
+ await adoptOwnFactor(wrapped,context,locator,receipt,'b'.repeat(32),owner.signal);
+ revoke=false;await adoptOwnFactor(wrapped,context,locator,receipt,'c'.repeat(32),owner.signal);
+ owner.cancel();await adoptOwnFactor(wrapped,context,locator,receipt,'d'.repeat(32),createRequestOwner().signal);
+ expect(requests.filter(r=>r.method==='POST')).toHaveLength(1);
 });
