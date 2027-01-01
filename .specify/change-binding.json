@@ -40,11 +40,11 @@
     "005-fe-current-understanding": {
       "kind": "implementation",
       "files": {
-        "apps/miniprogram/pages/understanding-goal/formulation-panel.ts": "8903da5d13b08c42ecacdad4a83eb64dcbe7b686dcd81d9c277789c9e668a614",
+        "apps/miniprogram/pages/understanding-goal/formulation-panel.ts": "943dde93dea5d6fce56bb150ce6e4e263d8db6e5cc27834fa1f24b4903dc8d09",
         "apps/miniprogram/pages/understanding-goal/formulation-panel.wxml": "a378192e2e4f148a59b556b2b5c5767c1fe948331d8622949e0cea3ad599104e",
-        "apps/miniprogram/pages/understanding-goal/formulation.ts": "4912b2b74e19f88edc492981338095f34d9d7314863fdcdb78b1af2315296cc7",
+        "apps/miniprogram/pages/understanding-goal/formulation.ts": "cf76c4602d9b57b1ebd16506203aa23bb766388ef014763e6f5f3f0354d6db2f",
         "tests/fe-005/current-understanding.test.mjs": "634470f7c7191dc49d06ce7b5beaa4fc3b524db44e2c053e4b9e04fea498a09d",
-        "tests/understanding-goal/formulation.test.mjs": "1d4b091a42e46c3cf82f6d448603fa5136b1032e606f8ccde586f3940f4d07ab"
+        "tests/understanding-goal/formulation.test.mjs": "6c2dd948aa2815944a68d30b49a901aea55af84f17d56494f780b847d037d0f1"
       }
     },
     "006-fe-goal-solution-direction": {
