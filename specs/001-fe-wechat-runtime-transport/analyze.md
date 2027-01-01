@@ -315,3 +315,9 @@ FE-003 可审阅正式回访读取合同。业务接入准入、目标后端与�
 本轮实核官方后端 integration `1d4a28c3303264daafef2cd076079cbe3890df4b` 与既有 FE pin 的每一份 imported Authority（10 份）及两份 generated 合同全部实际逐字相同，与各项 manifest SHA-256 一致。前端 contract-source 固定后端 `fb6f8b08b6a924d1ee0dcb32dacca0d26676d9f5`；Authority pin 为 `d6081325376e1abfb9f5348ca63e5c30a58dbe21`。当前实际 JSON SHA-256 `e79229f03281d8cc14c81672f0f2e969a231962d66b7186aa7daf30fa3dbe0ec`、d.ts `2be6e671c06e1bdb08bf9e03e2f2211b41abc0ba553930289aca9bbe506a0a46`。OpenAPI 实际 96 路径、102 operations、611 状态槽、210 components.schemas，使用完整生成合同及约束闭包，不依赖局部 operation 投影，保当前索引和全部原 Authority。该事实只说明相关原件相等，不将 BE 1d4a 尖端或私有 RR9 等待中的合同宣称已经正式受理。后续若实际集成父或原合同有差异，依法复核全量 freshness、全部原与新任务及共享范围。
 
 FR-004／005 与现有 AC-03／06／09 的技术增量覆盖 T026：普通 configured-api 请求的分类、匿名同 owner 关联、过期和取消隔离；新增本地诊断不得影响既有 T015–T024 类型、回执、原权限、附件、真实微信行为和对照证据。BE §31A 监控不是客户端读服务端关联 ID 或生产 APM 的授予。普通 HTTP 工程证和原工程 probe 分开，新本地合成定向验证不替代真实微信、服务端、生产、运营或整 F05-1 证据。新增实际冻结五件由 Plan AI 2 独立审、T026 未勾；不把预演、自测、共享域限签或旧 PASS 当作正式准入或独立 A2。
+
+## M1 / T025 · 当前源和旧实现差距
+
+依工程 §27A、FR-004/005 与冻结规格，NONE 指不新增用户业务语义，非免除 API/隐私检查。正式 FE fe508a2d 与 BE f0e4c771 已同源；openapi.json / .d.ts 的 blob 分别 8638acc3 / c67fd0f5。96 路径、102 operations，611 个响应槽（609 有媒体、2 无正文）、210 个命名 schema；共享消费不可只查六个相关 operations。既有 index.ts 的 LegacyMessageBody 排除 FIRST 但未隔离 CURRENT，私有读按 status 提取的泛型可误容另一种 AVAILABLE；response-contract.ts 的强条件只认 ppv，ownObservedResource 只接受原 after；sceneRead 当前只接受 after-advice。由此必须实际修改原两共享文件及既有两测试/类型路径；单靠生成 types 或页面判断不成立。服务端真实 members 和 scene 头策略不同于 goals 成功头；消息最小成功有运行时 no-store；生成 201 的 Location 原文限 DIALOGUE，正式 messages.ts 仅该分支设置，现稿与首录不收该头。传递结构、传输模式、分派和 owner 均须核，不能把一个未带资源字段的裸不可用或相同最小字形当可验证来源；只归本次真实请求。
+
+T025 在当前表未出现；已有真机 T023、其它已完成任务和后加 T026 的文本不改。既有 FE015 共同路径的完整下载权限/文本/字节约束保持。过去私链及旧 pin 资料只提供样本，不是本候选的正式功能、CI、业务和真机通过证明。上游漂移走独立同步；批准合本规划和开发候选的正式门槛均不由 Audit 1 取代。

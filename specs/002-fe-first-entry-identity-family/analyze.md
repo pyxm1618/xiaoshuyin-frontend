@@ -42,3 +42,9 @@
 ## 实际 #196 同源正式父重绑（新增本次事实，待独立签）
 
 实际 GitHub FE integration/dot-v1 569f106cad942dff56df1bfc3092f86af42579dc/tree ff78862976012678ae8cdc5a4806ab01ea631024，#196 普通合并 ordered[b7530c7b0c7db5fed356eafdba7b724c16b3af67,60e60f2e1a8d4e29c330dc771b65832db348bfe3]，自身实际 push 52122928056 attempt1，App15368 六检查均 SUCCESS，Main 7ecd8c725b4b8d50ab09e8225343107567d91828 未改。真实 BE 现势 b5a21d669208e7367303701595fbdfc0ad91a6cd/tree e026e3c0651b26235877ca92e68b6425726540df，正式#510同审完整树，own CI 52117122292 + Spec 52117122318 均 SUCCESS、双G1/Full Integration 真绿。FE #196实际两生成 JSON9d7b7252e87989b034d2935d8d091021babde36c/d.ts18e8d8f9c64c630397cca37b49874576bd34f1ff 与原受审私有9209d精确相等，整树相较9209d仅正式 .specify/contract-source.json 与 .specify/sync-impact.json 两记录不同，原既属源码、治理、测试、原Docs、任务、归属、共享实现无变化。本次复用原四feature五task 21 原审产品字节及原共同规划，原全部已完成项与旧审记录保留；未发布/未替签，实际 P 应独立 A1 绑定当前真实父及五份规范，后正式六门禁与合后六绿，方采用原产品与此真实产品父的新绑定/A2。上方此前历史时间的私有或未受理状态由此真实受理事实更新，不冒签、不重做已验PG、无生产/真机。
+
+## M1 / T108 · 当前源、范围及证据边界
+
+实际源 members.ts 的两个合同读取分支：created 依 creationRef 排序/游标，默认已记观察依 personId 排序/游标，二者紧靠同一 operation；建立授权及原创建资格完全由服务端裁定。现 observe-name.ts 原 readOwnObservedNames / 条件修改仅接受原 AVAILABLE、valueId、ppv 强条件及 204；本任务不能把 creationRef 塞进 valueId 或从返回昵称猜目标。原 child-profile 页面是既有可达入口，TS/WXML 要同步选、取消、不可辨/未知提示和离开清理；原 204 不含姓名，缺少独立真实同人回查不能声称验证成功。家长能看见的日期/时间精度才是区分标准；未展示的毫秒及内部键不是辨认材料。副作用须查本人目标之外另一原记录、家庭/案/同意数量与原值，避免“页面看似成功”冒充可验状态。
+
+U03 是业务行为变化，保现 V1-C20/V1-C39、U01/U02 条件与 Phase 1：Common Core 地基；非建档资格扩张、不是 U19、没有第二种家庭/案件身份。现有历史 T007（旧真机）/T008（G02/G04）不复用；T108 实际父未占。原 T006/T107 等完成行及证明不重排、不翻框；只加入原 ordinary 组，与 T003 互斥。既有源、ownership 与两个 registration/verification 操作均已真实存在，四路径限额，不创建新目录/审批或远端数据。M1 的同案由后续实际宿主与 PG 证据承担，家庭 API 不接受虚构 caseId；历史旧权限不构成真实家庭开放、临床判断或新真机通过。
