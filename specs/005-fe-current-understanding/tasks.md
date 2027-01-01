@@ -10,3 +10,7 @@
 ## 本次增量
 
 - [x] T105 普通核对和评估已呈现理解首次加载遇网络、超时或已解码 5xx 后，允许本人原位手动重读。验同案同版、原呈现引用、单次鉴权读取、来源与选择保留，空版、失权、换版、会话切换及晚到清旧，无目标请求、生成或写入。 [REQ:U06] [VERIFY:test:tests/understanding-goal/formulation.test.mjs]
+
+## M1 · T107：重新核对已受影响的当前理解
+
+- [ ] T107 原已确认理解后真实答题更正的合法同案，呈现确切当前新自动线索与有权历史原语，按真实模式本人主动重核后原public current的真实新呈现、当版本人明确确认/更正/异议/暂缓及冷登，原权限/来源/旧历史和实际A2010/目标接缝保护 [REQ:U06] [VERIFY:test:tests/understanding-goal/formulation.test.mjs]

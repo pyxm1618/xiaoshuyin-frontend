@@ -76,3 +76,12 @@ Checklist marks only planning quality review by Plan AI 2, not Owner approval or
 - [ ] 原真实 active outer owner 局部独立编号和成对固定事件、32 请求上限、60 秒读／写剪除、撤 owner 先 purge；无原 owner、前置失败、旧代际或迟到不造记录，诊断失败不改业务结算。固定字段、无正文／身份／路径／凭据／远端错误字串／绝对时间／日志、外发、持久化或新增 HTTP 头。
 - [ ] 实际 configured-api→原 Transport 反序并发及单终态，真实原类别、窗口及清理定向；FE-015 T110 文本、T112 原字节下载精确对照，保留原权限、过期、拒绝、文件清理与错误语义，复用适用旧测试。
 - [ ] 当前完整 Authority／生成合同／传递 schema／索引 freshness、锁定 TypeScript／Vitest 和既有门禁；真机或平台证据只按实际适用性复用或补齐。最终独立 A2、正式检查及实际候选证据另行确认，不能填补未验的整项 F05-1／运营／生产。
+
+## M1 / T025 实施核查（以下尚非实施结果）
+
+- [ ] 真实共享源和生成闭包；在同一 adapter 实测调用者原始选项、发出线上选项、完整 response schema 与所属请求四者对应；类型正反例、拒绝多义/多值/错版及媒体、旧 owner 晚回。
+- [ ] 两种 members GET 按源/行形状/游标/不可用/隐私头逐支正反；暖 200、真空冷 204/503 头、两个强标签、单项 body/独立键/本地 opt-in，不可无条件降级。
+- [ ] 三种 scene GET、两个显式私有错误及 01003 RECHECK POST；AVAILABLE 混发、PRESENTED/当前依据、隐去正文、自动/人工项、单动作与原答案限制及 A4011 均覆盖。
+- [ ] 三种 goals GET、实际资源/案及理解/目标版本/kind、DIRECT 与仅已采用的后继，专用块不可用和默认无块；仅三个成功 200 的单一 no-store。
+- [ ] 现稿消息亲自填写/独立 mode、强案版、选择/替换前 token、最小 201/现稿无 Location（仅 DIALOGUE 有）/no-store；不与既有消息或首录混用，不代采用或确认。
+- [ ] 旧 T026、FE015 文本/字节下载和撤销照旧，完整生成面无错；定向元件/类型不替代 M1 真实家长、同案联调或独立产品主审。

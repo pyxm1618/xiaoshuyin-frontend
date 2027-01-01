@@ -2,23 +2,59 @@
   "feature": "006-fe-goal-solution-direction",
   "role": "Plan AI 2",
   "decision": "PASS",
-  "checkedAt": "2026-12-27T22:34:19.677Z",
-  "frontendBase": "18a7ba540209505f7f3b1cade9495f24378307f5",
-  "planningHead": "290f0151a1653596dc6d46d9fdec1b4ecefcd120",
-  "backendMain": "f3a01fd45771c0a72da63b43fdcf9cae303670be",
-  "contractSource": "636bcb9b77d3ca456306216786f37c0911845359",
-  "evidence": "2026-12-11，独立 Plan AI 2（Codex /root/remaining_front）复核 Plan AI 1 /root/sync_plan_review 的冻结 0139fd47af5511645052f95a09609ba789c2d88e（tree 0719eba81728613e0ff501e7fcf37d21a210d501），共同技术父 362a42de4eda2fc16d920c867b27ad75c0332f04。Authority、现有共享宿主及已审核旧条目按原范围。七组 prerequisites 与认证远端 Spec Governance 通过。当前后端 main 的生成件与已发布 #414 同源；JSON 799f8bf9a63a3556fc2cc3bcf08d76845afb344b、类型 f35813e7a50fc61d78254dec87754a625f2f36c1。共同父新增 41 条精确归属，其中矩阵缺 17 生产和 9 原根测试，另 15 条来自三份旧规格；与 FE002–004 的 51 条无重复，77 条矩阵差额全部有去向。七组共十项真实增量，已核旧任务行。另按 53d76f2 原件核十套定向测试字节并实跑 120/120，证据为合成请求与原生组件。共同父已有未登记的 fixtures.mjs 由普通入口组完成正式准入，整体 verify-all 依组合实施候选重新运行。 核对 f53e06e 三项原任务与其 Goal 独立原件，稳定根 draft 与 goal 共 14 项。T104/T105 登记已做的现有组合和目标根测试；保留 FE-005 组件与普通宿主已有路径。 2026-12-12，独立 Plan AI 2 /root/plan_assurance 通过 /root/entry_scope 的 T106 增量 7af971b2d31da67c959e5406f3bbc83443656035（tree 214856fd91562a6f9c6017047c32438861d16f59，父 57446008089462d37746b95e794f12e628e22501）。原完整 FE006 未覆盖项及原 T101–T105 结论各保留。核 U07、产品 §2.6、冻结 IA §8.3 和交互 §22.2、当前目标及理解读取、原目标草案和修订入口。核正式后端 0936da22c0b6a08b42bef76d7ac9b20ae168c1b3 的 messages.ts 无 mode 内容分支，事务内复核同案当前授权、单独按原键保存并返回 id/caseId/recordedAt；消息无 If-Match。核 goals.ts 的可读资格、同案证据解析、理解依赖覆盖、案版锁、独立 SAVE/CONFIRM 与首版 201，及 problem-formulations.ts 的受限字段披露。新增两条归属、一个原消息操作、一个任务；全组 13 条路径、10 项操作。Spec Kit prerequisites、认证远端 Spec Governance（17 Slice）通过；锁定工具链在原代码复跑两套理解目标测试及 existing-goal，3 文件 24/24 通过。两次独立写入、准确回执实现、并发和部分完成仍须由实施候选及独立 Audit 2 取证。 2026-12-15，独立 Plan AI 2 /root/review461_scope 通过 T107 增量规划 b292bf0fbc0bbb24256e575f16c31821aac370c4（tree 5cf09b5c90d8c4daaa6d8c6bbc9206742e122d9d，父 b79683601912f60338aa3fc4cd7cc5d77f83d73e）。核验实际前端主线与 #121 同树，合同来源 efdc35f6349d211284f43ac6e944a398b9e61b7b 与核验时后端主线 b86a33d38cf7c7e67d5a343d7ad588bc3ed671b0 的两份生成件 blob 相同。联合规划只扩三处精确路径归属，保留全部原共有人，两项分开实施。复核五件、规范摘要、18 份规格解析及差异。验收仅限规划，具体实施及独立 Audit 2 另验。 2026-12-16，Plan AI 2 /root/family_journey 按 Plan AI 1 /root 冻结范围复核 T108 五件，规划提交 33b81246e05675d5397d3a6737f4bfe81d386210，树 7c420aa0a87189bf426b1000a2bdc47bb56c8db8。核对 U07、V1-C20、信息架构 §8.3、交互 §22.2、工程技术设计的写入恢复规则、原组合组件事件及首次保存测试。依后端 #485 交接记录沿用前端锁定合同，核对本树 JSON d44bc95ca3901f076becc5e023d8d2f577fbbe03 和类型 3fac59d521fd86148bbba83702c0a304f1aa4821。Spec Kit prerequisites 通过，原路径与操作不变。仅限规划，实施测试及独立 Audit 2 待交付。\n独立 Dot Plan AI 2 fe006_fe009_u09_dual_plan_audit1_fresh 对 T109 纯测试兼容规划五件签发。共同冻结 75460349c2765a2adcdcf15fc04603d6fa4559e7，tree 6a1541af31697a70c592f1eb2b0407e43ed541f3，直接父 4a355834a2335637bca51510948da641ed29914f 实际远端 integration/dot-v1。两规格只改原有五件，各加一个未完成任务及已同步的只读 locator，按原签名规范计算五件；无产品、登记、绑定、权属、旧任务或临床决策变化。本项唯一准入的实施文件 tests/fe-006/first-goal.test.mjs；共同规划单PR合法，不代表两测试文件可脱离原任务归属或单独冒充业务交付。核真实 FE007 T006 已批规格、WXML 入口、BE普通路由及服务 source、当前正式OpenAPI。原失败头74f4dbc6；实际诊断01150695仅改两旧fixture，三行被替换非删除旧断言；原正式CI失败保留，诊断36/39→39/39、70文件1528/1528原日志独立验哈希，无新真机、物理数据库或正式CI通过声明。\nT110：全新独立 Dot Plan AI 2 /root/fe006_u07_t110_fresh_independent_audit1 只签私有规划，未参与原作者或后端裁定。官方 #200 合并父 484a8e0f9800a6638cb1d540394a7abc5bb56423，push 52135010617 success。在独立空 bare 仅取此父，物化 libfile_4c80cf2b31308191b019bf68224193c3/SHA256 0e4cfe5d290e4b143e9eeb86a7460f186d11c06a154a148d95e268002b1d7e72，验证并恢复单父 0ac44e9b8d16fd3e1b78f1114ee1505d3f2152ae/tree 3518b56427d7b85ed3e1e173ee4892e7a939dd40；只有五件增量，独立比对补丁、字节与五规范摘要；原T101–109勾选/旧审计记录、生成、registry、代码与测试在P未变。后端R1 libfile_03209faa215c819191964ff393d0600d/711993bf9fc535a2b252f1b321543aa83e810cd420f4f4c3d7966bc2f1d059f4，原独A1 libfile_581aa9dd660481918a990bce835ae639/39344c1fec60dd6e63c6b024fc4528c3d04c79316cb77f72d20580226bada83c；独读真源旧6a4649fe下14个Git blob及6a4649fe和345ffd3a上位产品/技术、双生成。产品§2.6/17，技术§9/28，003 FR010/021、evidence/Goal GRR002/004/008、原FE006合同及IA8.3/交互22.2均未授权通用正文。实核旧真普通18.6/TCP和两次原生进程记录libfile_779f8b948eb48191803e637df1f796c4/a7f82c3247607ab3c074e3982b17792110de46b5e4425c2071ad36458cf5c5e0：热201无Goal，退出；冷同本人主案F1查不到原记录、实存同源且冷零业务写；另单项暖态原三手势正对照。旧红/暖对照均非本次新实现验收，不重跑。检查原4个实际精确所有权006 / 006+004+015 / 006+015+018 / 006+015，以及源代码/宿主与测试。局部真实GAP u07-own-first-goal-baseline 仍绑定原共享组；未登记新GET，不构成实现/合并/运行授权。私有实施也须待真实BE A2及FE001已审真实共享合同；正式需后端post及正式共享、实际新父重签。\nT110-R2：原独立 Plan AI 2 /root/fe006_u07_t110_fresh_independent_audit1 独立有限复审。原签发87c7d57e46865ee9b83d4f1a8d9aa43c4f870198 的 P0ac44、旧证据与历史结论不重开。下载原R2 libfile_d74f01499fac819192a337051b66c99f /67771B/SHA256 c8f6d64ac21f84642687111f4219a8bb0042a65e8d6a228580c50f3014aa6443，恢复精确 P bbec8283636caf3a28e438b45112aadd2446e0c8/tree80e6006c0b95fc313a03707a72c141128394e1d7，唯一父87c7d57e...。实际仅 spec/plan/checklist/analyze 四文件差，tasks规范摘要与原未勾T110原样；原五件的旧A1、registry、源、合同、正式组GAP不动。独立再物化旧产品libfile_3ec8fd1fb194819185bea7531ff6bba7/SHA931a38b0e4806c589f501c0010fe43e38368cfc5198ca2950a7757aa1308379f，由#200父恢复ab70cbebcb88bdcc2b500bd5d95e108cccf75f1f/tree6b73dc3fee81c3ec37f17d9986a6a306f6bdd714；其真实独立A2 FAIL libfile_4f751340b04c8191ab3f203d63094b34/SHA25dccd8df088390feffab76f63fcd0f3db1384ec89a6978c23d2b20e69c64e53，下载并验证内部文件。真普通PG/TCP/native的独立反例六项期望不显示实际均显示；开发员本包旧gap见1/1专为复现失败的用例，非产品绿。原真201、六项、离章零请求及实际单SAVE准确引用等对照保留。既有验收不重跑。\n正式父有限续签：原独立 Plan AI 2 /root/fe006_u07_t110_fresh_independent_audit1，非开发自签；本次只对真实官方 detached O 290f0151a1653596dc6d46d9fdec1b4ecefcd120/tree3f591268f41cbe2ba294b96a66ed92c5a1ffa703、唯一实际父18a7ba540209505f7f3b1cade9495f24378307f5 续签。直接复核 GitHub #208 merged、自身push52180746861六项SUCCESS，当前integration/dot-v1为18a7；本地Git原始O/父/tree与GitHub五blob相同，唯一差五规划、未改产品/registry/既有签发/共享transport及生成、旧任务不动。BE #515 merged 636bcb9b77d3ca456306216786f37c0911845359，真实push52174728569及52174728626 SUCCESS；现前后端官方生成JSON08ad0114a046f8027a331233f18d79fd3bc71f39及d.ts e5d584508b0638af7b14187ab806cf02d0272b9b，与原私有共享6fb经过独立A2的双blob相等，十Authority官方逐blob一致。独立下载原R2 A1 libfile_9c77fc8574808191844fbce877fbf85f/29f2398a6fb31efa056ce3f7eb06ef96846cd0ac16aa6dc703d7b0dbd90df221、原R2最终产品libfile_c2ef31359b3881919b87c37cdc8cda53/dd31c5a1f2d3908ac69cd3ca4c541981531f2193ad820111d82c0927c4d80bea、产品独立A2 FINAL PASS libfile_bd86fcecd19481919cd18cb7e5412b2e/513100168df4bb268ee172152d5b880b993e04c693f4bd5b1d7fef7f3d07f6c4，逐项核内部SHA、旧签与私有等价接纳包内历史签完全相同。等价包libfile_d316afd7ed2c81918e411c10a3ec4eb5/bdb43610f8e85d40e65aca2fcb45fef0df8a0de30d10f6d051361b1ca8267d9c；独核raw五规划/五产品Git blob及12条原基线路径与18a7同，T016/T117/T118受保护任务文件相等。用当前实际JSON重新计算全部68条操作和递归引用哈希（11+57=68），逐个等于先前原b4c与6fb核证。比对O与上次五件：仅真实已发布 receipt GET取代本地GAP并新增原组operation及当前事实时点，T110及原任务勾选等保持。Spec Governance 18及authority10/contract2真实本地通过；标准planDigest含tasks归一化，组14路径/16操作/无GAP；前置只读检查返回应有feature/tasks，环境禁止写本机feature.json，不称全新正式门禁。",
-  "artifacts": {
-    "spec.md": "722f9f0ec3c008692b967d9d5e233c920eccce587ca251d04f7c7e5681843ba1",
-    "plan.md": "f93faf6e17f12af12693515916bbd8da8620a4a1a9059acc364f94fe7468451d",
-    "checklist.md": "36d44fbb43df9e6513fd9a7029feb451cb5e939b22091d3d73a1dd5a8cc0fd26",
-    "tasks.md": "3943f8fecaeccb79e589dd606f9e7c6974f06353c224c8419387565c13dc618f",
-    "analyze.md": "7674d47ba9e98f8e0274073dfa4fc586d2723cfae612c42a89d420ce43943c21"
+  "scope": "M1 T112 · pre-implementation planning only",
+  "checkedAt": "2027-01-01T08:17:17.554825+00:00",
+  "reviewer": "m1_fe004005006_plan2_fresh_actual",
+  "frontendBase": "fe508a2d2dd4121259e94534d3af3440d6c4e68f",
+  "frontendBaseTree": "6b23a5b636b9a47fce2fef6fcb837b87ac2672e9",
+  "backendHead": "f0e4c771dbd9624b0e57ed3f3a4de2961771ad3e",
+  "backendTree": "689c253b241b3dbaf41313552c4c2ed79c826394",
+  "contractSource": "f0e4c771dbd9624b0e57ed3f3a4de2961771ad3e",
+  "specFreeze": {
+    "commit": "cf3887d274d7a3d75e21a64c71ce0cdf5f4bb3bf",
+    "tree": "2e412595d31513b0f17c555aa14eb49be50d583a",
+    "sourceReceiptSha256": "b4d0156120afdabf6c9000dfa9b637f9d4e30d41117db76476e5f1ad36a27a6b",
+    "frozenSpecBlob": "aa92cbb6f801d2873b56f91d56408a28b79c5a52"
   },
+  "preAuditArtifactTree": "78e091eafab5e482ef547d7c452551e7e8143540",
+  "priorAudit": {
+    "protectedBase": "fe508a2d2dd4121259e94534d3af3440d6c4e68f",
+    "blob": "6191cec244144a1c51a977e10724d538a9dc9b97",
+    "sha256": "04658e347ffa8dd2798a52c03ee183b8e6112cc0c0972ffd589654916dcbb501",
+    "oldFormalArtifacts": {
+      "spec.md": "722f9f0ec3c008692b967d9d5e233c920eccce587ca251d04f7c7e5681843ba1",
+      "plan.md": "f93faf6e17f12af12693515916bbd8da8620a4a1a9059acc364f94fe7468451d",
+      "checklist.md": "36d44fbb43df9e6513fd9a7029feb451cb5e939b22091d3d73a1dd5a8cc0fd26",
+      "tasks.md": "3943f8fecaeccb79e589dd606f9e7c6974f06353c224c8419387565c13dc618f",
+      "analyze.md": "7674d47ba9e98f8e0274073dfa4fc586d2723cfae612c42a89d420ce43943c21"
+    },
+    "disposition": "旧签与旧实施证据原封保存在保护父；逐字核旧任务及五件归一化摘要。此次只审本项新增规划，未重签旧产品。"
+  },
+  "artifacts": {
+    "spec.md": "2ad8b36667142b37c37ab137dd7be07d114ed8c8f3c6d71f1050493c325ceee1",
+    "plan.md": "dd3526cfb7da914da1dc8bfb79b722dde43cc8db686a6e9d7de5b98a42316be2",
+    "checklist.md": "faedd4432f6ba84b9744c3d8bb8f70f639222bf5d1e1e68ef5af1241a3bb90f6",
+    "tasks.md": "8f0f916ad2b7a35cf30db77a5bb7928692380b206e6a8930bb5e89b36a54cb11",
+    "analyze.md": "f4e79fd1fd1b622426fd5ecd161e68c66c2e3ff1263068a2fdecedc695558893"
+  },
+  "artifactRawSha256": {
+    "spec.md": "2ad8b36667142b37c37ab137dd7be07d114ed8c8f3c6d71f1050493c325ceee1",
+    "plan.md": "dd3526cfb7da914da1dc8bfb79b722dde43cc8db686a6e9d7de5b98a42316be2",
+    "checklist.md": "faedd4432f6ba84b9744c3d8bb8f70f639222bf5d1e1e68ef5af1241a3bb90f6",
+    "tasks.md": "2f0b6f62b8af9090f4c3652edb8b6f516dd55681fa01848f153482d3c785a45c",
+    "analyze.md": "f4e79fd1fd1b622426fd5ecd161e68c66c2e3ff1263068a2fdecedc695558893"
+  },
+  "artifactBlobs": {
+    "spec.md": "aa92cbb6f801d2873b56f91d56408a28b79c5a52",
+    "plan.md": "bc263905ffddfdec0f72906470bab32e87e7dfcc",
+    "checklist.md": "0c665e8bdb88abfaf698d0d2026eb2fccbc07a85",
+    "tasks.md": "cf9e9a55665e88231ef58608a176249d7f37059a",
+    "analyze.md": "76b8d6b73fad37e06e842f83e3fda68add25f7f1"
+  },
+  "evidence": "我作为与 Plan AI 1 不同的独立 Dot Plan AI 2，复核交接原件、正式规格原票及上述冻结对象，本票仅批准 T112 的规划。旧任务 10 行逐字不变（已完成 10），添加一个未勾任务；1 个原正式组保留，所有原 paths/operations/gaps 均未删减，本项实际写域限既有 10 路径必要子集。首次专用收据、消息、目标GET/POST及确切F、Case/家庭身份等原有16项操作保留，无新增 operation；006只写目标与合体宿主接点，不写004/005。 实核两仓保护头，受保护后端十件导入Authority及两件生成件对应前端快照；三项规格共同28个 operation 及可达引用的哈希和已批准源相符，实际写域13/4/10无重叠。精确前像、原正式开关、非目标以及最小可证的用户名义和失败停点均已检查。Spec Kit prerequisites、checklist/analyze 存在、本地治理18项已通过。该签发凭五件的准确内容，不取代正式规划PR及其CI/Owner合并、实施A2、四案实证或整关独立审；未启动PG、真实业务、部署或M2。",
   "semanticAssessment": {
     "businessSemantics": "CHANGED",
-    "rationale": "U07 保留准确已确认理解与已保存目标的资格。本人可改自己负责的字段，并据正式 SAVE/CONFIRM 的不同依据分别确认。首份想法仍属本地草案；写入许可取确切服务器基线。写入回执及独立读回各自归因。 T106 只收家长本次明确记录并选定的同案基线。原话记录和保存目标各有本人手势与幂等键。初次 SAVE 还要求 OPEN/GOALS、当前获准完整理解及确认状态、目标 ABSENT、服务端 SAVE 明确 ALLOWED，并使用该案当次 If-Match。初版保存成功会产生未确认的 v1；确认资格和操作独立。 T107 家长确认目标后，只有本人本次确认回执与独立读取一致且已进入 PLANNING，才在主动返回时一次性重读原主案新版。仅看到已确认、换案、失权、版本变化或迟到均不可借此次交接进入方案。 T108 同次查看保留本页进度，明确重新读取和放弃沿原条件，未核实的写入仍待本人核对。 T109 仅按既有已批准的两个明确手势修正测试，查看不可核实不代表可重新拟定；不新增用户行为、权限或写操作。 T110 仅限新透明记录：真实记录与用途/本人限定同一次；专用003回读本人同案同F唯一现势原话与时间，显式采用仅本地零写，六项重新自行填写。冷回读不是旧201，不具备旧写键或刚记录删除权；不改暖态/原目标的独立保存、确认及原权限，也不新建用途、角色、临床或一般原话读取。 T110-R2 仅补原已批准离开/隐蔽冷读取生命周期：真实普通父宿主章节隐藏未卸载而非失权，清仅冷展示/候选/采用，另行明确查找仍获同原权限，不改变产品权限、原状态机、新业务指标或T108暖态。 续签不扩展角色、权限、临床语义或产品流程。已证原专用本人读回在实际#515/#208合同中存在，组真GAP因此可在原实际父解除；仅签纯规划，不承认私有成果已正式交付。",
-    "evidence": "核对 f53e06e 三项原任务与其 Goal 独立原件，稳定根 draft 与 goal 共 14 项。T104/T105 登记已做的现有组合和目标根测试；保留 FE-005 组件与普通宿主已有路径。 正式消息回执没有正文，准确归因须将已提交的同一正文与同键 201 对上，再由本人选作 DIALOGUE_MESSAGE。后端 Goal 核对准确理解及其全部 EVIDENCE/CONSENT/PACKAGE，另解算同案当前可用的基线；本人责任由 parentActions 承载。消息可能先写入原案，若之后案、理解、目标或权限变化，页面保留该消息已知结果并停下首次 SAVE。 T107 复核 86d1070 至本次冻结的合同来源更新。保留 U07 和 V1-C20 的确认边界。仅增共享 index.ts 归属和四个读取，原组共七任务、十四路径、十四操作。VOLUNTARY_PAUSE 读取仍由 FE-007 消费。须复验同页返回和首页重进、目录未发布、异常停止及返回查看零写。 组合父组件直接将 opengoal 绑定到清空草案与原请求的读取方法。已区分首次进入、重复进入和主动重读，保留提交前的服务端复核。 T109 实核实际同案UNAVAILABLE/Case ETag/no-store、禁止隐式goal/catalog/写，另行beginPlanning保留原资格，同案回返、已确认goalId/版本、两种目录、首次三写；FE015原共有人不失位。 本签发是开发前规划，不代替#192最终真实前后端证据、独立Audit2和CI。 T110：核旧 first-goal.ts 原 basis/201 与 Goal SAVE 的新键重验、index.ts binding/clear 及 index.wxml 本次原真201删除。专用收据不可用不等于ABSENT；不得靠作者、通用历史、最近、ID、缓存、已有Goal或旧键代替授权。当前Actor/Account+Person/Case/F、真实SAVE资格、处理许可和所有来源始终须独立核实；同绑定/响应严格、失权清除，旧绑定不得危及新绑定。首次SAVE前核精确当前依据与同一来源，服务器在真正写边界独立复验；如已成功但回执未知，匹配旧正文只表述读到，禁止因此重复POST。后续新证须真实普通PG/TCP下新进程与独立登录，未传旧正文、ID、键、令牌；查/选/重新填六项零业务写，显式SAVE恰一次未确认v1，CONFIRM另在真实允许当前资格时独立手势；A2010不成立时拒confirm而不误阻SAVE。仅原四路径与确切共享前置，真源STOP/更正/撤权/权限/到期/多条/已SAVE/错误及跨绑定迟回均不披露。只签规划，不签开发、审计二、CI、上线或真机。 R2 实读 ab70 family-entry/index.ts:86、313–335、index.wxml:270 及 understanding-goal/index.ts:194–243、306–350、clear/pageHide，证明必须由宿主合法离开goal的唯一精确接点通知 child；既有 registry/path/同组 allow/admission 已有该文件且原002单写、006原四路径单写。非法切换/同章及焦点、原takeConfirmedReturn继续原语义；不得整页清或取消其它操作。须独立lookup所有权/代际与暖态或已发SAVE分隔，取消/迟回401也不得清新binding；冷SAVE已发/真正未知可保留必要原请求、原键、来源权证重验，仅本人主动重试，不可把隐蔽状态转回原话/原时间、自动新建或自动重发；尚无真实提交的普通冷候选不等于已发命令。至少验真实回返不露候选/已选/迟回三类，持久验证新查询后仍能真实合法选择-SAVE，另有原六项/暖201/未知键/已发SAVE/独立确认/同章与非法切换无变化。只签本薄补，旧缺口仍未修，等待 R2 合体新HEAD 和独立A2。 核O与R2字节差只是合同已同步、审查时点/证据事实、检查清单措辞；精确原五产品路径与历史原warm/cold退出/未知键/六草案/原SAVE-CONFIRM约束未改。原私有 b4c2551deef63599021e39c509102333bb06e29f/tree9cf8e89ad2e124661e7ed96cfad2165cb404e2ce 独A2实测两套普通PG18.6/TCP/native各1/1、原六红→绿、56/56纳入15文件419/419、TS0；本次只回读已核的这些证据，未复跑、未新增计数，原1722/157前证不重复。只有真父纯规划正式CI及合后通过后，才能由原002/006唯一各自写人带原五源码进入产品提交，按实际新父另行有限独立A2、正式CI；保持未勾T110，不创建ref/PR、不开生产、不做真实数据/真机。"
-  },
-  "planningTree": "3f591268f41cbe2ba294b96a66ed92c5a1ffa703"
+    "rationale": "复验原 Phase 4 目标：首次本人基线与已有目标 opt-in 观察分别获权；真实观察、核对与选用、SAVE未确认稿、本人同版CONFIRM分别验证。家长决定现实变化，不设关键词黑名单。",
+    "evidence": "已核两处WXML和共享宿主、first-goal/goal、正式 CURRENT_GOAL_OBSERVATION 请求字段、现势查询和四种选择、DIRECT 与有限的 RESPONSIBILITY_SUCCESSOR、原059遮蔽不放宽。保原T108/T110暖/冷态、V2历史、四型来源及原六条裁决。正常四案各自必须可到同版PLANNING。"
+  }
 }

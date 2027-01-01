@@ -134,3 +134,9 @@ T020 单条未勾，仅追加到含 T019 的原 [ADMISSION] 组；开发限 asse
 对照：沿 afterAdviceReplay/openAfterAdviceHost 真实宿主与原 transport：合法旧 offer 先看、明选、另行确认，原精确 payload/key、丢回复重试断言保留；仅有 AVAILABLE 或分别缺原必要字段，都不可选、零新 POST。不构造未来 selector 或模拟其权限。读失败或失权仍中性停步。
 
 不改共享 transport、生成件、根 binding/evidence、权威文件或其他已完成任务；开发须等正式规划准入，单独保留真实旧合同测试和独立实施 A2。三 scope 同一非同步交付时，各自仅一个新自动化任务、两条路径精确分区、对应测试证据，按真实基线重新核全范围 freshness，不用共享路径重叠授予写入。
+
+## M1 · T026：更正已回答的 01003 · 规划分析
+
+当前 reader.ts 用 recovery.correctionTargetNodeCode 或 currentNode 定位；无 recovery 且 selected 不是 AVAILABLE/IN_PROGRESS 时会提前返回。projectIntake 与 submit 命令再次读取也必须同认这一个更正意图，只加按钮会落回空页。独立读取当前家庭、开放主案、Case/目标/包/节点版和实际原题的发布依据，沿原题完整授权。不能以“历史曾答”推导现在必可写；普通缺项恢复和原 T027 的一般建议继续资格同样不能充当新权限。独立的合法重核由 FE005 请求，不把已写普通答后的退题变成必须重做。原 T012 的 local:wp2-supplemental-release 保留在原组；四组路径并集、各项操作和所有旧任务行不变。不存在新增后端操作。
+
+四份上位文档、冻结 IA §8 与交互 §22、FE 工程三规范、各自 Spec 和受保护源优先。2027-01-01 10:46 的 M1 总授权不代 Owner 合并。按产品第 5321–5327 行保中央 Case 回退阀，A3000/A4001 两线原有条件并行，不以里程碑制造运行时门禁。

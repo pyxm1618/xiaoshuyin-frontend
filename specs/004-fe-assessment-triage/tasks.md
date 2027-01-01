@@ -48,3 +48,7 @@ X01–X04 仅是冻结 FR-05～07 和条件分支的交付责任及验收跟踪�
 ## T027 · M1 旧合同兼容：区分原一般建议后的继续资格
 
 - [x] T027 真宿主旧 after-advice 正反例、结构窄化与零新增命令；不采用未准 view，保留旧有显示、确认和幂等。 [REQ:U05] [VERIFY:test:tests/family-entry/assessment-answer.test.mjs]
+
+## M1 · T026：更正已回答的 01003
+
+- [ ] T026 原同案有权家长真实可见并明确更正已有01003回答，保持原当前题源/Case与node版本、真实写/回读，随后沿合法当前阶段找到独立核对入口；旧理解/旧总结受原门，普通missing/正常答/严重出口、换页/失权/重登保持，真实合法返回可达 [REQ:U05] [VERIFY:test:tests/family-entry/assessment-answer.test.mjs]

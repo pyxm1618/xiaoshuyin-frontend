@@ -64,3 +64,5 @@ Each non-test record: `type` matching VERIFY, `result` PASS only if fully observ
 ## 2026-12-31 F05-1 本地工程诊断增量
 
 - [x] T026 通过既有正常应用配置入口真实调用原非流式 Transport，仅对通过原校验的真实 active owner 增加 owner 内局部匿名 START／唯一 TERMINAL 固定类别和相对耗时；覆盖并发反序、原 HTTP／网络／超时／取消／协议错误、迟到与新旧 owner、32 请求和 60 秒读界及诊断时钟失败；回归 FE-015 普通文本和原字节下载、撤销／过期／失败不新增文件、原请求及返回不变；无敏感字段、存储、日志、外发、追加头或新业务，保原完整生成合同和原工程门禁，适用真机和最终独立验收另以真实证据判断 [REQ:请求、可靠性与隐私] [VERIFY:test:tests/fe-001/lifecycle.test.mjs]
+
+- [ ] T025 按已同步合同与实际 wx 请求严格分派成员冷热读写、同案场景重核、同版目标专用读与独立当前观察消息；核真实 URL/条件头/正文/身份、响应完整结构、私密条件、正反类型与生命周期，保留 T026 与 FE015 原文本和字节路径 [REQ:27A. API 契约与强类型客户端] [VERIFY:test:tests/fe-001/transport-contract.test.mjs]
