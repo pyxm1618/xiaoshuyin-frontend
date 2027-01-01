@@ -88,6 +88,7 @@ function server(options = {}) {
       confirm: options.noConfirm || phase !== 'GOALS' || goal.state === 'ABSENT' ? { decision: 'BLOCKED' }
         : { decision: 'ALLOWED', basis: { caseVersion: version, goalId, goalVersion: 1 } },
     }];
+    else if(path===receiptPath&&options.r9auditReceipt){const f=options.r9auditReceipt;reply=f==='broken-200'?[200,{}]:f==='broken-no-store'?[200,{},noStore]:f==='denied'?[403,{code:'FORBIDDEN',message:'isolated'},noStore]:f==='unavailable'?[200,{state:'UNAVAILABLE'},noStore]:f==='conflict'?[409,{code:'STALE_CASE_VERSION',message:'isolated'},noStore]:f==='timeout'?undefined:[500,{code:'INTERNAL_ERROR',message:'isolated'}];}
     else if (path === receiptPath) {
       const returned = goal.state === 'ABSENT' && message && message.body.mode === 'FIRST_GOAL_BASELINE'
         ? priorReceipt(message.body.content) : { state: 'UNAVAILABLE' };
@@ -1163,4 +1164,36 @@ it('R9 first explicit refusal with temporary readback cannot restore private dat
  const options={r9MutationRefusal:'CASE_PHASE_CONFLICT',r9RefusalReadbackFailure:true},{panel,writes}=await mountGoal(options);fillGoal(panel);await panel.submitBaseline();await useActualObservation(panel);panel.openDraft();panel.realityInput({currentTarget:{dataset:{field:'originalExpectation'}},detail:{value:r7Wish}});panel.considerDraft();
  await panel.submitFirstGoal();expect(writes()).toHaveLength(2);expect(panel.data.firstSavePending).toBe(false);expect(panel.data.draft).toBeNull();expect(panel.data.notice).toContain('明确拒绝');
  await panel.loadGoal();expect(panel.data.draft.stage).toBe('deferred');expect(panel.data.draft.answers.originalExpectation).toBe(r7Wish);expect(panel.data.baseline.content).toBe('');
+});
+
+for(const source of ['warm','recovered'])for(const fault of ['broken-200','broken-no-store','timeout','denied','unavailable','conflict'])
+it('R9b first prior actual SAVE source check '+source+' '+fault,async()=>{
+ const {panel,writes,options}=await prepareR7(source,{r9BrokenResponse:'broken-201'});
+ await panel.submitFirstGoal();const old=writes().length,cmd=structuredClone(writes().at(-1));expect(panel.data.firstSavePending).toBe(true);
+ options.r9auditReceipt=fault;await panel.submitFirstGoal();
+ expect(writes()).toHaveLength(old);
+ const unclear=['broken-200','broken-no-store','timeout'].includes(fault);
+ expect(panel.data.firstSavePending).toBe(unclear);
+ if(unclear){expect(panel.data.baseline.content).toBe('');expect(panel.data.notice).toContain('没有再次发送');}
+ options.r9auditReceipt=null;await panel.submitFirstGoal();
+ expect(writes()).toHaveLength(old+(unclear?1:0));
+ if(unclear){expect(writes().at(-1)).toEqual(cmd);expect(panel.data.view.goal.version).toBe(1);}
+});
+for(const source of ['warm','recovered'])it('R9b no former first SAVE and malformed source remains local authored draft '+source,async()=>{
+ const {panel,writes,options}=await prepareR7(source);const old=writes().length;
+ options.r9auditReceipt='broken-200';await panel.submitFirstGoal();
+ expect(writes()).toHaveLength(old);assertR7TemporarilyHidden(panel);
+ await panel.loadGoal();expect(panel.data.draft).toBeNull();expect(writes()).toHaveLength(old);
+ options.r9auditReceipt=null;await panel.loadGoal();assertR7Recovered(panel);
+ panel.openDraft();await panel.lookupRecordedBaseline();panel.adoptRecordedBaseline();panel.considerDraft();await panel.submitFirstGoal();
+ expect(writes()).toHaveLength(old+1);expect(writes().at(-1).body.clarification.originalExpectation).toBe(r7Wish);
+});
+it('R9b hides actual quoted source while the immutable submitted command survives a malformed receipt read',async()=>{
+ const options={r9BrokenResponse:'broken-201'},{panel,writes}=await mountGoal(options);fillGoal(panel);await panel.submitBaseline();await useActualObservation(panel);
+ panel.openDraft();const raw=panel.data.draft.sourceUI.content,part='睡前关屏以后',start=Array.from(raw.slice(0,raw.indexOf(part))).length;
+ panel.sourceRole({currentTarget:{dataset:{role:'reviewPoint'}}});panel.sourcePoint({currentTarget:{dataset:{position:start}}});panel.sourcePoint({currentTarget:{dataset:{position:start+[...part].length-1}}});
+ panel.considerDraft();await panel.submitFirstGoal();const cmd=structuredClone(writes()[1]);expect(cmd.body.reviewPoint).toBe(part);
+ options.r9auditReceipt='broken-200';await panel.submitFirstGoal();expect(panel.data.firstSavePending).toBe(true);
+ expect(panel.data.baseline.content).toBe('');expect(panel.data.draft.sourceUI).toBeNull();expect(panel.data.draft.fields[5].value).not.toBe(part);
+ options.r9auditReceipt=null;await panel.submitFirstGoal();expect(writes()[2]).toEqual(cmd);expect(panel.data.view.goal.version).toBe(1);
 });

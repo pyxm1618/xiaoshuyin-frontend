@@ -1,5 +1,5 @@
 import type { Transport, TransportSignal } from '../../transport/index';
-import { currentReadIssue } from '../family-entry/journey';
+import { currentReadIssue,isUnverifiedCurrentRead } from '../family-entry/journey';
 import type { CaseLocator, CurrentReadIssue } from '../family-entry/journey';
 import { matchesSavedGoalContent, readUnderstandingGoal,observationPreflightDisposition,observationWriteDisposition,goalMutationDisposition,definiteGoalInputRefusal,localFormalGoalReady,savedGoalNotice } from './goal';
 import type { DraftFields, GoalDraft, SaveRequest, UnderstandingGoalContext } from './goal';
@@ -17,7 +17,7 @@ export type FirstSaveSubmission = { baseline: BaselineReceipt; fields: DraftFiel
 type BaselineOutcome = { kind: 'recorded'; receipt: RecordedBaseline }
   | { kind: 'unavailable' | 'changed' | 'unknown' | 'denied' | 'session' | 'unsubmitted' | 'rejected' };
 type ReceiptOutcome = { kind: 'available'; source: RecoveredBaseline }
-  | { kind: 'unavailable' | 'failed' | 'denied' | 'session' };
+  | { kind: 'unavailable' | 'denied' | 'session' } | {kind:'failed';issue?:'temporary'|'uncertain'};
 type FirstSaveOutcome = { snapshot: Snapshot; notice: string; retry?: FirstSaveSubmission; hideBaseline?: true; sessionExpired?: true; temporaryPreflight?: true;localDraftUnsubmitted?:true;definiteRefusal?:true };
 const unknownSave = '暂时无法核实本次目标提交，重试会使用同一次提交。';
 
@@ -74,8 +74,9 @@ async function readBaselineReceipt(
   });
   if (signal.cancelled) return { kind: 'unavailable' };
   if (currentReadIssue(result)==='denied') return {kind:(result.kind==='http'?result.status:result.kind==='invalid'?result.readFailureStatus:undefined)===401?'session':'denied'};
-  if (result.kind !== 'data' || result.status !== 200) return { kind: currentReadIssue(result) === 'temporary' ? 'failed' : 'unavailable' };
+  if(result.kind!=='data'||result.status!==200){const issue=currentReadIssue(result);return isUnverifiedCurrentRead(issue)?{kind:'failed',issue}:{kind:'unavailable'};}
   const row = result.data;
+  if(!row||!['AVAILABLE','UNAVAILABLE'].includes(row.state))return {kind:'failed',issue:'uncertain'};
   if (row.state !== 'AVAILABLE' || row.caseId !== locator.caseId || row.caseVersion !== basis.caseVersion
     || row.formulationId !== basis.formulationId || row.formulationVersion !== basis.formulationVersion) return { kind: 'unavailable' };
   return { kind: 'available', source: { origin: 'recovered', basis, caseId: row.caseId, id: row.messageId,
@@ -92,7 +93,7 @@ export async function findGoalBaseline(
     if (signal.cancelled) return 'unavailable' as const;
     if (result.sessionExpired) return 'session' as const;
     if (result.snapshot.view.kind === 'unavailable') return 'denied' as const;
-    if (result.issue === 'temporary' || result.snapshot.readIssue === 'temporary') return 'failed' as const;
+    if(isUnverifiedCurrentRead(result.issue)||isUnverifiedCurrentRead(result.snapshot.readIssue))return 'failed' as const;
     return result.dependencies ? 'available' as const : 'unavailable' as const;
   };
   const first = await check();
@@ -116,20 +117,22 @@ export function firstSourceProof(baseline: BaselineSource): FirstSourceProof {
   const {basis, id, caseId, content, recordedAt}=baseline;
   return fresh=>sameBaseline(fresh,{basis,id,caseId,content,recordedAt});
 }
-function temporarySnapshot(): Snapshot {return {view:{kind:'failed'},readIssue:'temporary'};}
-function firstPreflightTemporary(result: Awaited<ReturnType<typeof readFirstGoalBasis>>):boolean {
-  return result.issue==='temporary'||result.snapshot.readIssue==='temporary';
+function failedSourceSnapshot(issue:'temporary'|'uncertain'):Snapshot{return {view:{kind:'failed'},readIssue:issue};}
+function firstPreflightReadIssue(result: Awaited<ReturnType<typeof readFirstGoalBasis>>):'temporary'|'uncertain'|undefined{
+  if(isUnverifiedCurrentRead(result.issue))return result.issue;
+  if(isUnverifiedCurrentRead(result.snapshot.readIssue))return result.snapshot.readIssue;
+  if(result.snapshot.view.kind==='failed'&&result.snapshot.readIssue!=='conflict')return 'uncertain';
 }
 async function checkFirstSource(transport:Transport,context:UnderstandingGoalContext,locator:CaseLocator,
   basis:FirstDraft,proof:FirstSourceProof|undefined,signal:TransportSignal,read:Awaited<ReturnType<typeof readFirstGoalBasis>>):
   Promise<{snapshot:Snapshot;exact:boolean;sessionExpired?:true}>{
   const {snapshot,dependencies,sessionExpired}=read;
   if(sessionExpired)return {snapshot,exact:false,sessionExpired:true};
-  if(firstPreflightTemporary(read)||snapshot.view.kind==='failed'&&snapshot.readIssue!=='conflict'||read.issue==='uncertain')return {snapshot:temporarySnapshot(),exact:false};
+  const issue=firstPreflightReadIssue(read);if(issue)return {snapshot:failedSourceSnapshot(issue),exact:false};
   if(!dependencies||signal.cancelled)return {snapshot,exact:false};
   if(!proof)return {snapshot,exact:true}; // No source was attached before an undispatched first observation.
   const receipt=await readBaselineReceipt(transport,context,locator,basis,signal);
-  if(receipt.kind==='failed')return {snapshot:temporarySnapshot(),exact:false};
+  if(receipt.kind==='failed')return {snapshot:failedSourceSnapshot(receipt.issue??'uncertain'),exact:false};
   if(receipt.kind==='session'||receipt.kind==='denied')return {snapshot:{view:{kind:'unavailable'}},exact:false,
     ...(receipt.kind==='session'?{sessionExpired:true as const}:{})};
   return {snapshot,exact:receipt.kind==='available'&&proof(receipt.source)};
@@ -187,8 +190,8 @@ export async function saveFirstGoal(
   // temporarily concealed draft. A former receipt never authorizes SAVE.
   const verified=await checkFirstSource(transport,context,locator,basis,firstSourceProof(baseline),signal,read);
   if(verified.sessionExpired)return {snapshot:verified.snapshot,notice:'当前会话已失效，请重新登录。',sessionExpired:true};
-  if(verified.snapshot.readIssue==='temporary')return submission.request
-    ? {snapshot,notice:unknownSave,retry:submission,hideBaseline:true}
+  if(isUnverifiedCurrentRead(verified.snapshot.readIssue))return submission.request
+    ? {snapshot,notice:'暂时无法重新核实先前的提交；本次没有再次发送保存，重试只会核对同一次提交。',retry:submission,hideBaseline:true}
     : {snapshot:verified.snapshot,notice:'暂时未能读取保存前的当前版本或本人记录；本次没有发送保存。请重新读取后继续填写。',temporaryPreflight:true};
   if(!verified.exact||!dependencies)return {snapshot:verified.snapshot,notice:withRecordedBaseline(verified.snapshot,submission.request
     ? '当前无法核对原记录及原目标提交，请重新查看。'
@@ -231,7 +234,7 @@ export async function saveFirstGoal(
     const checked=await verifyFirstDraftRecovery(transport,context,locator,basis,firstSourceProof(baseline),signal,reread);
     if(checked.sessionExpired)return {snapshot:checked.snapshot,notice:'当前会话已失效，请重新登录。',sessionExpired:true};
     if(checked.exact)return {snapshot:checked.snapshot,localDraftUnsubmitted:true,definiteRefusal:true,notice:'这次目标未保存；请核对本人填写的要求，再由你选择保存草稿或采用。'};
-    if(checked.snapshot.readIssue==='temporary')return {snapshot:checked.snapshot,temporaryPreflight:true,definiteRefusal:true,notice:'这次目标提交已被明确拒绝；暂时不能核实当前版本或本人记录，请重新读取后继续填写。'};
+    if(isUnverifiedCurrentRead(checked.snapshot.readIssue))return {snapshot:checked.snapshot,temporaryPreflight:true,definiteRefusal:true,notice:'这次目标提交已被明确拒绝；暂时不能核实当前版本或本人记录，请重新读取后继续填写。'};
     return {snapshot:checked.snapshot,notice:'当前目标或本人记录已变化，不能继续使用旧依据。请重新核对。'};
   }
   if((same||unreadable)&&(disposition==='unknown'||disposition==='recorded'))return {snapshot:reread,notice:unknownSave,retry:{...submission,request:body},

@@ -46,6 +46,7 @@ function server(options = {}) {
     }];
     else if (path === '/api/v1/cases') reply = [200, { items: [{ id: caseId, status: options.hold ? 'SAFETY_HOLD' : 'OPEN',
       primary: true, version, phase, createdAt: date, updatedAt: date }] }];
+    else if(request.method==='GET'&&(query.has('observationKind')||query.has('baselineForGoalId'))&&options.r9auditReceipt){const f=options.r9auditReceipt;reply=f==='broken-200'?[200,{}]:f==='denied'?[403,{code:'FORBIDDEN',message:'isolated'}]:f==='conflict'?[409,{code:'STALE_CASE_VERSION',message:'isolated'}]:f==='timeout'?undefined:[500,{code:'INTERNAL_ERROR',message:'isolated'}];}
     else if(request.method==='GET'&&query.has('observationKind')&&options.observationError)reply=[options.observationError,{code:options.observationError===500?'INTERNAL_ERROR':'CASE_NOT_FOUND',message:'isolated'}];
     else if (request.method === 'GET') reply = [200, { caseId, caseVersion: version, currentFormulation: { ...binding, status: 'CONFIRMED', reviewState: 'CURRENT' },
       ...(options.flow&&query.has('observationKind')?{ownCurrentObservation:(query.get('observationKind')==='ADOPTED'?(options.nextAdopted??adopted):(options.nextPending??pending))??{state:'UNAVAILABLE'}}:{}),
@@ -881,4 +882,37 @@ for(const page of ['index','goal-panel'])it('R9 definite rejected revision with 
  panel.openDraft();changeR9Own(panel,event);panel.clarifyGoal(event({field:'adopt'},''));panel.considerDraft();await panel.saveDraftRevision();
  expect(posts()).toHaveLength(1);expect(panel.data.revisionRetry).toBe(false);expect(panel.data.draft).toBeNull();expect(panel.data.notice).toContain('明确拒绝');
  options.preflightFailure=null;await panel.loadGoal();expect(panel.data.draft.stage).toBe('deferred');expect(panel.data.draft.answers.originalExpectation).toBe(r9Wish);
+});
+
+async function prepareR9SourceCheck(page,kind,unknown){
+ const original={state:'AVAILABLE',caseId,caseVersion:2,goalId,goalVersion:2,formulationId,formulationVersion:3,messageId:evidenceId,content:'本周睡前争执三次',recordedAt:date};
+ const options={goal:saved,original,...(kind==='ADOPTED'?{adopted:priorAdopted}:{})},m=await editingCurrent(page,options),{panel,event}=m;
+ panel.openDraft();
+ if(kind==='PENDING'){
+   panel.editCurrentNote(event({},'这周尚未摸清实际情况。'));await panel.recordObservation();panel.chooseObservation(event({action:'CARRY_PENDING'}));
+ }else if(kind==='ORIGINAL'){
+   panel.updateDraft(event({index:0},'减少睡前争执并且按时入睡'));await panel.reviewOriginalBaseline();panel.acceptOriginalBaseline();
+ }else{
+   await panel.lookupAdoptedObservation();panel.updateDraft(event({index:5},'下周一起复盘'));panel.chooseObservation(event({action:'CARRY_ADOPTED'}));
+ }
+ panel.considerDraft();
+ if(unknown){options.r9BrokenResponse='broken-201';await panel.saveDraftRevision();expect(panel.data.revisionRetry).toBe(true);}
+ return {...m,options};
+}
+for(const page of ['index','goal-panel'])for(const kind of ['PENDING','ORIGINAL','ADOPTED'])for(const fault of ['broken-200','timeout','denied','conflict','unavailable'])
+it('R9b prior actual source-bearing revision '+page+' '+kind+' '+fault,async()=>{
+ const {panel,posts,options}=await prepareR9SourceCheck(page,kind,true);const old=posts().length,cmd=structuredClone(posts().at(-1));
+ if(fault==='unavailable'){if(kind==='PENDING')options.nextPending={state:'UNAVAILABLE'};else if(kind==='ADOPTED')options.nextAdopted={state:'UNAVAILABLE'};else options.original={state:'UNAVAILABLE'};}else options.r9auditReceipt=fault;
+ await panel.saveDraftRevision();expect(posts()).toHaveLength(old);
+ const unclear=fault==='broken-200'||fault==='timeout';expect(panel.data.revisionRetry).toBe(unclear);
+ if(unclear){expect(panel.data.draft).toBeNull();expect(panel.data.notice).toContain('没有再次发送');expect(panel.data.view.canConfirm??false).toBe(false);}
+ options.r9auditReceipt=null;delete options.nextPending;delete options.nextAdopted;
+ await panel.saveDraftRevision();expect(posts()).toHaveLength(old+(unclear?1:0));if(unclear){expect(posts().at(-1)).toEqual(cmd);expect(panel.data.view.goal.version).toBe(3);}
+});
+for(const page of ['index','goal-panel'])for(const kind of ['PENDING','ORIGINAL','ADOPTED'])
+it('R9b first attempt malformed source does not create prior command '+page+' '+kind,async()=>{
+ const {panel,posts,options}=await prepareR9SourceCheck(page,kind,false);const old=posts().length;
+ options.r9auditReceipt='broken-200';await panel.saveDraftRevision();
+ expect(posts()).toHaveLength(old);expect(panel.data.revisionRetry).toBe(false);expect(panel.data.draft).toBeNull();expect(panel.data.notice).toContain('本次没有发送保存');
+ options.r9auditReceipt=null;await panel.loadGoal();expect(panel.data.draft.stage).toBe('deferred');expect(panel.data.draft.sourceUI).toBeNull();expect(posts()).toHaveLength(old);
 });

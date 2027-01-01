@@ -67,6 +67,11 @@ export function currentReadIssue(result:{kind:string;status?:number;readFailureS
  if(result.kind==='network'||result.kind==='timeout'||(status??0)>=500)return 'temporary';
  return 'uncertain';
 }
+// A non-authoritative read result is not proof of a changed or revoked
+// source. Valid denial/conflict and valid UNAVAILABLE stay distinct.
+export function isUnverifiedCurrentRead(issue:CurrentReadIssue|undefined):issue is 'temporary'|'uncertain'{
+ return issue==='temporary'||issue==='uncertain';
+}
 const unknown = { kind: 'unknown' } as const;
 const sessionUnavailable = { kind: 'session-unavailable' } as const;
 

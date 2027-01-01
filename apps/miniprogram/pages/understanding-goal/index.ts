@@ -493,7 +493,7 @@ Component({
       const { draft } = this.data;
       const baseline = binding?.baseline ?? binding?.pendingFirstSave?.baseline;
       if (!binding || !baseline || binding.submitting || draft?.sourceReading || draft?.stage !== 'considering') return;
-      const fields = collectGoalDraft(draft.fields,draft.answers,draft.conditionRows,draft.actionRows);
+      const fields = binding.pendingFirstSave?.fields??collectGoalDraft(draft.fields,draft.answers,draft.conditionRows,draft.actionRows);
       if (!fields) return;
       binding.submitting = true;
       binding.baselineDeletion.clear();
@@ -541,7 +541,8 @@ Component({
         if (outcome.hideBaseline) {
           delete binding.baseline;
           delete binding.recoveredCandidate;
-          this.setData({ baseline: { status: 'unverified', content: '' } });
+          const concealed=holdGoalDraft(this,baseline.basis,draft).draft;
+          this.setData({ baseline: { status: 'unverified', content: '' },draft:{...concealed,stage:'considering'} });
         }
         this.setData({ firstSavePending: true, working: false, notice: outcome.notice });
         return;

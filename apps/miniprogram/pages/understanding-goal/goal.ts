@@ -1,6 +1,6 @@
 import type { components, operations } from '../../../../packages/generated/openapi';
 import type { Transport, TransportSignal } from '../../transport/index';
-import { createJourney,currentReadIssue } from '../family-entry/journey';
+import { createJourney,currentReadIssue,isUnverifiedCurrentRead } from '../family-entry/journey';
 import type { AuthorisedReadContext, CaseLocator, CurrentReadIssue } from '../family-entry/journey';
 
 export type UnderstandingGoalContext = AuthorisedReadContext & { understandingGoalRead?: true };
@@ -167,14 +167,15 @@ export async function readUnderstandingGoal(
 export async function readOriginalForCurrentGoal(transport:Transport,context:UnderstandingGoalContext,locator:CaseLocator,basis:Extract<GoalDraft,{kind:'revision'}>,signal:TransportSignal,lost?:()=>void,onIssue?:(issue:CurrentReadIssue)=>void):Promise<OriginalBaseline|undefined>{
   if(context.readOnly || signal.cancelled)return;
   let issue:CurrentReadIssue|undefined;const current=await createJourney(transport).readAuthorisedCurrent(context,signal,true,value=>{issue=value;onIssue?.(value);});
-  if(signal.cancelled)return;if(current.kind==='unknown'){if(issue==='denied')lost?.();return;}if(current.kind!=='current'||current.status!=='OPEN'||current.phase!=='GOALS'||current.caseId!==locator.caseId||current.version!==basis.caseVersion){lost?.();return;}
+  if(signal.cancelled)return;if(current.kind==='unknown'){if(issue==='denied')lost?.();else if(!issue)onIssue?.('uncertain');return;}if(current.kind!=='current'||current.status!=='OPEN'||current.phase!=='GOALS'||current.caseId!==locator.caseId||current.version!==basis.caseVersion){lost?.();return;}
   const result=await transport.request('/api/v1/cases/{id}/goals/current','get',{bearerToken:context.bearerToken,signal,
     pathParams:{id:current.caseId},classifyReadFailure:true,query:{baselineForGoalId:basis.goalId,baselineForGoalVersion:basis.goalVersion}});
   if(signal.cancelled)return;if(result.kind!=='data'){const issue=currentReadIssue(result);onIssue?.(issue);if(issue==='denied')lost?.();return;}if(result.data.caseId!==current.caseId||result.data.caseVersion!==basis.caseVersion){lost?.();return;}
   const projection=project(result.data,context,true,false), draft=projection.draft, src=result.data.ownOriginalBaseline;
   if(draft?.kind!=='revision'||draft.caseVersion!==basis.caseVersion||draft.formulationId!==basis.formulationId||draft.formulationVersion!==basis.formulationVersion||draft.goalId!==basis.goalId||draft.goalVersion!==basis.goalVersion||
     contractFingerprint(draft.source)!==contractFingerprint(basis.source)){lost?.();return;}
-  if(src?.state!=='AVAILABLE'||
+  if(!src||!['AVAILABLE','UNAVAILABLE'].includes(src.state)){onIssue?.('uncertain');return;}
+  if(src.state!=='AVAILABLE'||
     src.caseId!==locator.caseId||src.caseVersion!==basis.caseVersion||src.goalId!==basis.goalId||src.goalVersion!==basis.goalVersion||
     src.formulationId!==basis.formulationId||src.formulationVersion!==basis.formulationVersion||
     !src.content.trim()||!basis.source.baselineRefs.some(r=>r.type==='DIALOGUE_MESSAGE'&&r.id===src.messageId))return;
@@ -253,15 +254,15 @@ export async function saveRevisedGoal(
   const next = latest.draft;
   if(signal.cancelled||latest.view.kind==='unavailable')return {view:unavailable,notice:'当前不能查看或保存目标。'};
   if(priorRequest&&observedRevisionSuccessor(latest,displayed,priorRequest))return {...latest,notice:'当前已读到相同内容的新版待确认目标，原提交回执暂无法核实。'};
-  const temporary=()=>({view:{kind:'failed' as const},readIssue:'temporary' as const,temporaryPreflight:true as const,notice:'暂时未能读取保存前的当前版本；本次没有发送保存。请重新读取后继续填写。'});
-  if(latest.view.kind==='failed')return latest.readIssue!=='conflict'?temporary():{...latest,notice:'目标或基线已变化，请重新核对。'};
+  const temporary=(issue:'temporary'|'uncertain'='temporary')=>({view:{kind:'failed' as const},readIssue:issue,temporaryPreflight:true as const,notice:'暂时未能读取保存前的当前版本；本次没有发送保存。请重新读取后继续填写。'});
+  if(latest.view.kind==='failed')return latest.readIssue!=='conflict'?temporary(isUnverifiedCurrentRead(latest.readIssue)?latest.readIssue:'uncertain'):{...latest,notice:'目标或基线已变化，请重新核对。'};
   if (next?.kind !== 'revision' || !scopesEqual(next,displayed))return { ...latest, notice: '目标或基线已变化，请重新核对。' };
   const source = next.source;
   if(!priorRequest&&v3(fields.clarification)?.adoption==='ADOPTED'&&!localFormalGoalReady(fields))return {...latest,localDraftUnsubmitted:true,definiteRefusal:true,notice:'目标要求尚未齐备，没有发送保存。请继续填写，或由你选择仅保存未确认草稿。'};
   if (!fields.targetDescription.trim() || fields.targetDescription.length>4000 || fields.observationMethod.length>4000 || fields.observationWindow.length>2000 || fields.reviewPoint.length>2000 || fields.parentActions.some(t=>!t.trim()||t.length>2000)) return {...latest,notice:'请补全草稿。'};
   if(selection){
     let lost=false,issue:CurrentReadIssue|undefined;const observed=await readCurrentObservation(transport,context,locator,next,selection.item.kind,signal,()=>{lost=true;},value=>{issue=value;});
-    if(lost||signal.cancelled)return {view:unavailable,notice:'当前不能查看本案。'};if(issue==='temporary')return temporary();
+    if(lost||signal.cancelled)return {view:unavailable,notice:'当前不能查看本案。'};if(isUnverifiedCurrentRead(issue))return temporary(issue);
     if(!observed||observed.proof.kind!=='DIRECT'||selection.item.proof.kind!=='DIRECT'||stableJson(observed)!==stableJson(selection.item))
       return {...latest,localDraftUnsubmitted:true,notice:'本版观察依据已变化，请重新查看。'};
     if(selection.action==='CARRY_ADOPTED'&&(v3(fields.clarification)?.adoption!=='ADOPTED'||!canCarryAdoptedReality(source.clarification,v3(fields.clarification)?.realityChange)))
@@ -272,7 +273,7 @@ export async function saveRevisedGoal(
   if(revisionChangesBaseline(source,fields)&&!selection){
     if(!reviewedOriginal) return {...latest,localDraftUnsubmitted:true,notice:'请先查看本人当时的记录，草稿仍保留在本页、未保存。'};
     let lost=false,issue:CurrentReadIssue|undefined;const fresh=await readOriginalForCurrentGoal(transport,context,locator,next,signal,()=>{lost=true;},value=>{issue=value;});
-    if(lost||signal.cancelled)return {view:unavailable,notice:'当前不能查看本案。'};if(issue==='temporary')return temporary();
+    if(lost||signal.cancelled)return {view:unavailable,notice:'当前不能查看本案。'};if(isUnverifiedCurrentRead(issue))return temporary(issue);
     if(!fresh||fresh.messageId!==reviewedOriginal.messageId||fresh.content!==reviewedOriginal.content||fresh.recordedAt!==reviewedOriginal.recordedAt)
       return {...latest,localDraftUnsubmitted:true,notice:'当前不能核实这版目标的本人基线，草稿仍保留在本页、未保存。'};
   }
@@ -713,13 +714,14 @@ export async function readCurrentObservation(transport:Transport,context:Underst
   which:'PENDING'|'ADOPTED',signal:TransportSignal,lost?:()=>void,onIssue?:(issue:CurrentReadIssue)=>void):Promise<CurrentObservation|undefined>{
   if(context.readOnly||signal.cancelled)return;
   let issue:CurrentReadIssue|undefined;const current=await createJourney(transport).readAuthorisedCurrent(context,signal,true,value=>{issue=value;onIssue?.(value);});
-  if(signal.cancelled)return;if(current.kind==='unknown'){if(issue==='denied')lost?.();return;}if(current.kind!=='current'||current.status!=='OPEN'||current.phase!=='GOALS'||current.caseId!==locator.caseId||current.version!==basis.caseVersion){lost?.();return;}
+  if(signal.cancelled)return;if(current.kind==='unknown'){if(issue==='denied')lost?.();else if(!issue)onIssue?.('uncertain');return;}if(current.kind!=='current'||current.status!=='OPEN'||current.phase!=='GOALS'||current.caseId!==locator.caseId||current.version!==basis.caseVersion){lost?.();return;}
   const res=await transport.request('/api/v1/cases/{id}/goals/current','get',{bearerToken:context.bearerToken,signal,pathParams:{id:locator.caseId},classifyReadFailure:true,
     query:{observationForGoalId:basis.goalId,observationForGoalVersion:basis.goalVersion,observationKind:which}});
   if(signal.cancelled)return;if(res.kind!=='data'){const issue=currentReadIssue(res);onIssue?.(issue);if(issue==='denied')lost?.();return;}if(res.data.caseId!==locator.caseId||res.data.caseVersion!==basis.caseVersion){lost?.();return;}
   const exact=project(res.data,context,true,false).draft, row=res.data.ownCurrentObservation;
   if(exact?.kind!=='revision'||!scopesEqual(exact,basis)){lost?.();return;}
-  if(row?.state!=='AVAILABLE'||row.kind!==which||row.caseId!==locator.caseId||
+  if(!row||!['AVAILABLE','UNAVAILABLE'].includes(row.state)){onIssue?.('uncertain');return;}
+  if(row.state!=='AVAILABLE'||row.kind!==which||row.caseId!==locator.caseId||
     row.caseVersion!==basis.caseVersion||row.goalId!==basis.goalId||row.goalVersion!==basis.goalVersion||row.formulationId!==basis.formulationId||
     row.formulationVersion!==basis.formulationVersion||!row.content.trim()||(which==='PENDING'&&row.proof.kind!=='DIRECT'))return;
   return row;
