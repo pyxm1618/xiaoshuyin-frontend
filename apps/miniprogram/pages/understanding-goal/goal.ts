@@ -241,9 +241,9 @@ export async function saveRevisedGoal(
     if(lost||signal.cancelled)return {view:unavailable,notice:'当前不能查看本案。'};
     if(!observed||observed.proof.kind!=='DIRECT'||selection.item.proof.kind!=='DIRECT'||stableJson(observed)!==stableJson(selection.item))
       return {...latest,localDraftUnsubmitted:true,notice:'本版观察依据已变化，请重新查看。'};
-    if(selection.action==='CARRY_ADOPTED'&&(measureIdentity(v3(fields.clarification)?.realityChange)!==measureIdentity(v3(source.clarification)?.realityChange)||v3(source.clarification)?.adoption!=='ADOPTED'))
+    if(selection.action==='CARRY_ADOPTED'&&(v3(fields.clarification)?.adoption!=='ADOPTED'||!canCarryAdoptedReality(source.clarification,v3(fields.clarification)?.realityChange)))
       return {...latest,localDraftUnsubmitted:true,notice:'原观察依据已修改，不能沿用旧的采用结果。'};
-    if(selection.action==='ADOPT_PENDING'&&(v3(fields.clarification)?.adoption!=='ADOPTED'||v3(fields.clarification)?.realityChange?.baseline?.ref?.id!==observed.messageId||v3(fields.clarification)?.realityChange?.baseline?.recordedAt!==observed.recordedAt))
+    if(selection.action==='ADOPT_PENDING'&&(v3(fields.clarification)?.adoption!=='ADOPTED'||!hasAdoptableReality(v3(fields.clarification)?.realityChange)||v3(fields.clarification)?.realityChange?.baseline?.ref?.id!==observed.messageId||v3(fields.clarification)?.realityChange?.baseline?.recordedAt!==observed.recordedAt))
       return {...latest,localDraftUnsubmitted:true,notice:'请先核对这条本人观察及完整的现实变化。'};
   }
   if(revisionChangesBaseline(source,fields)&&!selection){
@@ -757,6 +757,21 @@ export function markGoalSourceAuthored(panel:object,field?:string,rowId?:number)
  if(key==='desiredChange')delete memo.goalQuote;
  if(rowId!==undefined&&memo.quotedActions)memo.quotedActions=memo.quotedActions.filter(r=>r.id!==rowId);
 }
+const adoptingAction=(action:SelectionAction|undefined)=>action==='ADOPT_PENDING'||action==='CARRY_ADOPTED';
+function withoutAdoptingAction(ui:EditorSource|null|undefined):EditorSource|null|undefined{
+ if(!ui||!adoptingAction(ui.action))return ui;const {action:_,...rest}=ui;return rest;
+}
+function retireGoalAdoptionSelection<D extends V3PanelDraft>(panel:object,d:D):D{
+ const memo=formSources.get(panel);
+ if(adoptingAction(memo?.selection?.action)&&memo)delete memo.selection;
+ if(memo?.reading&&adoptingAction(memo.reading.ui?.action))memo.reading.ui=withoutAdoptingAction(memo.reading.ui)??null;
+ if(!d.sourceUI||!adoptingAction(d.sourceUI.action))return d;
+ return {...d,sourceUI:withoutAdoptingAction(d.sourceUI)??null};
+}
+export function applyAuthoredGoalEdit<D extends V3PanelDraft>(panel:object,d:D,field?:string,rowId?:number):D{
+ markGoalSourceAuthored(panel,field,rowId);
+ return retireGoalAdoptionSelection(panel,d);
+}
 const ownDraft=(d:SourceDraft):GoalFormDraft=>({fields:d.fields,actionRows:d.actionRows,conditionRows:d.conditionRows,answers:d.answers});
 export function beginGoalSourceRead<D extends SourceDraft>(panel:object,d:D):{stamp:SourceMemo;draft:D}{
   const old=formSources.get(panel);
@@ -775,14 +790,15 @@ function resumeSameSource<D extends SourceDraft>(panel:object,stamp:SourceMemo,d
     delete memo.selection;
     if(ui){const {action:_,...withoutAction}=ui;ui=withoutAction;}
   }
+  if(!memo.selection&&adoptingAction(ui?.action))ui=withoutAdoptingAction(ui)??null;
   formSources.set(panel,memo);
   return {...d,sourceReading:false,sourceUI:ui,replacement:false};
 }
 export function finishNewSourceRead<D extends SourceDraft>(panel:object,_stamp:SourceMemo,d:D):D{
  // Retirement is based on field ownership, not whether a value changed during
  // the network wait. The same retirement applies to writes, defer and leaving.
- const clean=leaveSourceEditor(panel,d);
- return {...clean,sourceReading:false,currentNote:d.currentNote??'',replacement:false};
+ const clean=leaveSourceEditor(panel,d,'warm');
+ return {...clean,sourceReading:false,replacement:false};
 }
 export function finishOriginalSourceRead<D extends SourceDraft>(panel:object,stamp:SourceMemo,d:D,source?:OriginalBaseline):D{
   if(source&&stamp.reading?.original&&stableJson(source)===stableJson(stamp.reading.original)){
@@ -839,7 +855,7 @@ export function pickSource<D extends V3PanelDraft>(panel:object,d:D,pos:number):
   const ownerKey=k==='contextSpan'?'context':k==='eventSpan'?'event':k==='windowSpan'?'reportWindow':k;
   if(!['reportClause','valueSpan'].includes(ownerKey)){memo.fieldBefore??={};memo.fieldBefore[ownerKey as PickKey]??=before;}
   if(k==='desiredChange')memo.goalQuote=q.text;
-  return {...d,fields,actionRows,answers:asV3(answers,r),...(switched&&!d.manualBaselineValue?{actualValueText:'',boolValue:''}:{}),sourceUI};
+  return retireGoalAdoptionSelection(panel,{...d,fields,actionRows,answers:asV3(answers,r),...(switched&&!d.manualBaselineValue?{actualValueText:'',boolValue:''}:{}),sourceUI});
 }
 type Measurement=NonNullable<Reality['measurement']>;
 export function changeReality<D extends V3PanelDraft>(d:D,key:string,value:string):D|undefined{
@@ -959,12 +975,14 @@ export function observationMethods(get:(host:object)=>EditorBinding|undefined,ke
     askReplaceObservation(this:EditorHost){const d=editable(this),row=formSources.get(this)?.row;if(d&&!d.sourceReading&&!get(this)?.pendingObservation&&row?.kind==='PENDING'&&row.proof.kind==='DIRECT'&&d.currentNote?.trim())this.setData({draft:{...d,replacement:true}});},
     replaceObservation(this:EditorHost){return record(this,true);},
     chooseObservation(this:EditorHost,e:Gesture){const d=editable(this),state=formSources.get(this),row=state?.row,a=e.currentTarget.dataset.action;
-      if(!d?.sourceUI||get(this)?.pendingObservation||!state||row?.proof.kind!=='DIRECT'||!(row.kind==='PENDING'?['ADOPT_PENDING','CARRY_PENDING','DISCARD_PENDING']:['CARRY_ADOPTED']).includes(a)||state.selection?.action===a)return;
+      if(!d?.sourceUI||get(this)?.pendingObservation||!state||row?.proof.kind!=='DIRECT'||!(row.kind==='PENDING'?['ADOPT_PENDING','CARRY_PENDING','DISCARD_PENDING']:['CARRY_ADOPTED']).includes(a))return;
       let answers=d.answers;
-      if(a==='CARRY_ADOPTED'){
-        const base=v3(d.answers.sourceClarification);if(!base||base.adoption!=='ADOPTED'||measureIdentity(base.realityChange)!==measureIdentity(answers.realityChange))return;
-        answers={...answers,statementVersion:'PERSONAL_GOAL_V3',adoption:'ADOPTED'};
+      const r=answers.realityChange;
+      if(a==='CARRY_ADOPTED'&&!canCarryAdoptedReality(answers.sourceClarification,r)||a==='ADOPT_PENDING'&&(answers.adoption!=='ADOPTED'||!hasAdoptableReality(r)||r?.baseline?.ref?.id!==row.messageId||r?.baseline?.recordedAt!==row.recordedAt)){
+        this.setData({draft:retireGoalAdoptionSelection(this,{...d,answers:unadopt(answers)}),notice:'还可以先存草稿。请核对完整的本人观察和计量，再由你选择采用。'});return;
       }
+      if(state.selection?.action===a)return;
+      if(a==='CARRY_ADOPTED')answers={...answers,statementVersion:'PERSONAL_GOAL_V3',adoption:'ADOPTED'};
       if(a==='CARRY_PENDING')answers=unadopt(answers);
       if(a==='DISCARD_PENDING'&&answers.sourceClarification?.statementVersion==='PERSONAL_GOAL_V3'&&answers.sourceClarification.adoption==='DRAFT')answers=unadopt(answers);
       state.selection={item:row,action:a};this.setData({draft:{...d,sourceUI:{...d.sourceUI,action:a},
@@ -984,8 +1002,8 @@ export function observationMethods(get:(host:object)=>EditorBinding|undefined,ke
       const shownChanged=numeric&&Object.entries(extra).some(([k,value])=>d[k as keyof typeof extra]!==value);
       const authored=!!(parsed&&parsed!==d)||numeric&&(shownChanged||v===''||!parsed);
       const next=parsed??changeReality(d,field,'')??d;
-      if(authored)markGoalSourceAuthored(this,['recognizer','context','event','originalExpectation'].includes(field)?field:'measurement');
-      this.setData({draft:{...next,...extra,...(authored?{answers:unadopt(next.answers),...(field==='value'?{manualBaselineValue:true}:{})}:{})},
+      const updated={...next,...extra,...(authored?{answers:unadopt(next.answers),...(field==='value'?{manualBaselineValue:true}:{})}:{})};
+      this.setData({draft:authored?applyAuthoredGoalEdit(this,updated,['recognizer','context','event','originalExpectation'].includes(field)?field:'measurement'):updated,
         notice:parsed?'':'请核对填写的数值或当地时刻。'});},
   };
 }
@@ -1003,6 +1021,13 @@ export function hasReviewedLayout(r:Reality|undefined):boolean{
   return sorted.every((v,i)=>Number.isInteger(v.start)&&Number.isInteger(v.end)&&cl.start<=v.start&&v.start<v.end&&v.end<=cl.end&&(!i||sorted[i-1]!.end<=v.start));
 }
 
+// One shared minimum for adoption gestures; backend still decides full eligibility.
+export function hasAdoptableReality(r:Reality|undefined):boolean{
+ return !!(hasReviewedLayout(r)&&hasReviewedRealityNumbers(r)&&r?.definition?.who&&r.measurement?.kind&&r.comparison?.direction);
+}
+function canCarryAdoptedReality(source:Value|undefined,current:Reality|undefined):boolean{
+ const base=v3(source);return !!(base?.adoption==='ADOPTED'&&hasAdoptableReality(current)&&measureIdentity(base.realityChange)===measureIdentity(current));
+}
 // A personally edited value is a draft, not a source quote. On retirement
 // keep the user's numeric value (including false/0/explicit clear), but remove
 // the corresponding previous evidence spans. Preserve unrelated historic proof.
@@ -1016,9 +1041,11 @@ function retireAuthoredBasis(d:SourceDraft,r:Reality):Reality{
 }
 // A chapter change clears separately disclosed originals and source-backed copies only.
 // Independent warm inputs, physical protection/action rows and uncertain command identity survive.
-export function leaveSourceEditor<D extends V3PanelDraft & {original?:OriginalBaseline|null;acceptedOriginal?:boolean}>(panel:object,d:D):D {
+export function leaveSourceEditor<D extends SourceDraft>(panel:object,d:D,transition:'scope'|'warm'='scope'):D {
   const memo=formSources.get(panel);clearGoalSources(panel);
-  const currentNote=d.observationCorrection?d.currentNote??'':'';
+  // A same authorized page's deferral/read retry keeps only the authored draft,
+  // not separately disclosed source material or the old replacement intent.
+  const currentNote=transition==='warm'||d.observationCorrection?d.currentNote??'':'';
   if(!memo?.picked){
     const r=d.answers.realityChange;
     const clean=r&&retireAuthoredBasis(d,r);
@@ -1071,3 +1098,5 @@ export function leaveSourceEditor<D extends V3PanelDraft & {original?:OriginalBa
   const output={...d,...(d.sourceReading?{sourceReading:false}:{}),fields,actionRows,answers,...(revertedValue?{actualValueText:formatter(r.baseline?.value),boolValue:formatter(r.baseline?.value)}:{}),sourceUI:null,original:null,currentNote,replacement:false,acceptedOriginal:false};
   return output;
 }
+
+export function deferGoalDraft<D extends SourceDraft>(panel:object,d:D):D {return {...leaveSourceEditor(panel,d,'warm'),stage:'deferred'};}

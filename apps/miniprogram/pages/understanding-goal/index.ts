@@ -1,4 +1,4 @@
-import {beginGoalSourceRead,finishOriginalSourceRead,finishFirstSourceRead,finishNewSourceRead,reconcileObservationBinding,invalidateGoalContext,leaveSourceEditor,markGoalSourceAuthored,hasReviewedLayout,hasReviewedRealityNumbers,observationMethods,formSources,clearGoalSources,installSource,quoteChoices,visibleMeasureChoices as measureChoices,type V3PanelDraft,change, collectGoalDraft, controlChoices, openGoalFormDraft, changeIndependentProtection, changeActionRows, physicalValuesChanged, revisionChangesBaseline,unadopt,type GoalFormDraft} from './goal';
+import {beginGoalSourceRead,finishOriginalSourceRead,finishFirstSourceRead,finishNewSourceRead,reconcileObservationBinding,invalidateGoalContext,leaveSourceEditor,deferGoalDraft,applyAuthoredGoalEdit,hasAdoptableReality,observationMethods,formSources,clearGoalSources,installSource,quoteChoices,visibleMeasureChoices as measureChoices,type V3PanelDraft,change, collectGoalDraft, controlChoices, openGoalFormDraft, changeIndependentProtection, changeActionRows, physicalValuesChanged, revisionChangesBaseline,unadopt,type GoalFormDraft} from './goal';
 import type { Transport } from '../../transport/index';
 import type { RequestOwner } from '../../transport/lifecycle';
 import { createRequestOwner } from '../../transport/lifecycle';
@@ -173,7 +173,7 @@ Component({
         if(draft.sourceReading)return;
         const v=draft.answers.observableChange,target=draft.fields.find(f=>f.key==='targetDescription');
         const r=draft.answers.realityChange;
-        if(!target||!hasReviewedLayout(r)||!hasReviewedRealityNumbers(r)||!r?.definition?.who||!r.measurement?.kind||!r.comparison?.direction){
+        if(!target||!hasAdoptableReality(r)){
           this.setData({notice:'还可以先存草稿。核对采用前，请选出本人实际观察的原句，并说明要观察什么、怎样比较。'});return;
         }
         if(draft.answers.adoption==='ADOPTED')return;
@@ -183,8 +183,7 @@ Component({
       }
       const answers=change(draft.answers,field,key,String(event.detail?.value??''),draft.conditionRows);
       if(answers===draft.answers)return;
-      markGoalSourceAuthored(this,field);
-      this.setData({draft:{...draft,acceptedOriginal:false,answers},notice:''});
+      this.setData({draft:applyAuthoredGoalEdit(this,{...draft,acceptedOriginal:false,answers},field),notice:''});
     },
     updateDraft(event: WechatMiniprogram.CustomEvent): void {
       const { draft } = this.data;
@@ -193,10 +192,10 @@ Component({
       if (bindings.get(this)?.submitting || draft?.stage !== 'editing' || typeof value !== 'string' || typeof index !== 'number'
         || !draft.fields[index] || draft.fields[index].locked) return;
       if(draft.fields[index].key==='protectiveConditions'||draft.fields[index].key==='parentActions'||value===draft.fields[index].value)return;
-      const field=draft.fields[index].key;markGoalSourceAuthored(this,field);const a=unadopt(draft.answers);
+      const field=draft.fields[index].key;const a=unadopt(draft.answers);
       const prov=field==='observationMethod'||field==='observationWindow'||field==='reviewPoint'?{[field]:{kind:'THIS_SAVE' as const}}:{};
-      this.setData({draft:{...draft,acceptedOriginal:false,answers:{...a,realityChange:{...a.realityChange,provenance:{...a.realityChange?.provenance,...prov}}},
-        fields:draft.fields.map((f,pos)=>pos===index?{...f,value}:f)},notice:''});
+      this.setData({draft:applyAuthoredGoalEdit(this,{...draft,acceptedOriginal:false,answers:{...a,realityChange:{...a.realityChange,provenance:{...a.realityChange?.provenance,...prov}}},
+        fields:draft.fields.map((f,pos)=>pos===index?{...f,value}:f)},field),notice:''});
     },
     addProtectionRow():void {this.editProtectionRow('add');},
     updateProtectionRow(event:WechatMiniprogram.CustomEvent):void {
@@ -211,9 +210,9 @@ Component({
       const state={answers:draft.answers,conditionRows:draft.conditionRows};
       const next=changeIndependentProtection(state,mode,rowId,value);
       if(next===state)return;
-      if(next.answers!==state.answers)markGoalSourceAuthored(this);
-      this.setData({draft:{...draft,...next,...(next.answers!==state.answers?{acceptedOriginal:false}:{}),
-        fields:draft.fields.map(f=>f.key==='protectiveConditions'?{...f,value:next.conditionRows.map(row=>row.value).join('\n')}:f)},notice:''});
+      const updated={...draft,...next,...(next.answers!==state.answers?{acceptedOriginal:false}:{}),
+        fields:draft.fields.map(f=>f.key==='protectiveConditions'?{...f,value:next.conditionRows.map(row=>row.value).join('\n')}:f)};
+      this.setData({draft:next.answers!==state.answers?applyAuthoredGoalEdit(this,updated):updated,notice:''});
     },
     addActionRow():void {this.editActionRow('add');},
     updateActionRow(event:WechatMiniprogram.CustomEvent):void {this.editActionRow('edit',event.currentTarget.dataset.id,event.detail?.value);},
@@ -225,9 +224,9 @@ Component({
       if(rows===draft.actionRows)return;
       const actualChange=physicalValuesChanged(draft.actionRows,rows);
       const before=draft.actionRows.find(r=>r.value.trim()),after=rows.find(r=>r.value.trim()),firstChanged=before?.id!==after?.id||before?.value!==after?.value;
-      if(actualChange)markGoalSourceAuthored(this,firstChanged?'parentAction':undefined,rowId);
-      this.setData({draft:{...draft,actionRows:rows,...(actualChange?{answers:{...unadopt(draft.answers),...(firstChanged?{realityChange:{...draft.answers.realityChange,provenance:{...draft.answers.realityChange?.provenance,parentAction:{kind:'THIS_SAVE' as const}}}}:{})},acceptedOriginal:false}:{}),
-        fields:draft.fields.map(f=>f.key==='parentActions'?{...f,value:rows.map(row=>row.value).join('\n')}:f)},notice:''});
+      const updated={...draft,actionRows:rows,...(actualChange?{answers:{...unadopt(draft.answers),...(firstChanged?{realityChange:{...draft.answers.realityChange,provenance:{...draft.answers.realityChange?.provenance,parentAction:{kind:'THIS_SAVE' as const}}}}:{})},acceptedOriginal:false}:{}),
+        fields:draft.fields.map(f=>f.key==='parentActions'?{...f,value:rows.map(row=>row.value).join('\n')}:f)};
+      this.setData({draft:actualChange?applyAuthoredGoalEdit(this,updated,firstChanged?'parentAction':undefined,rowId):updated,notice:''});
     },
     considerDraft(): void {
       const { draft } = this.data;
@@ -247,8 +246,8 @@ Component({
       const { draft } = this.data;
       const binding = bindings.get(this);
       if (draft && !binding?.submitting && !binding?.pendingFirstSave) {
-        const clean=leaveSourceEditor(this,draft);this.dismissRecoveredBaseline();
-        this.setData({ draft: { ...clean, stage: 'deferred' }, notice: '' });
+        const clean=deferGoalDraft(this,draft);this.dismissRecoveredBaseline();
+        this.setData({ draft: clean, notice: '' });
       }
     },
     discardDraft(): void {
@@ -537,7 +536,7 @@ Component({
       binding.snapshot = result;
       // A SAVE preflight can decline the selected source while the command is
       // locked. Give back the authored draft, but not an old raw disclosure or token.
-      const retained=result.localDraftUnsubmitted&&draft?{...leaveSourceEditor(this,draft),currentNote:draft.currentNote??'',stage:'editing' as const}:undefined;
+      const retained=result.localDraftUnsubmitted&&draft?{...leaveSourceEditor(this,draft,'warm'),stage:'editing' as const}:undefined;
       clearGoalSources(this);
       if(result.retryRevision)binding.revisionRetry=command;else delete binding.revisionRetry;
       this.setData({ view: result.view, notice: result.notice,revisionRetry:!!result.retryRevision,

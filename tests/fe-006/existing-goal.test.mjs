@@ -656,3 +656,36 @@ it.each(['index','goal-panel'])('A2-r4-recheck %s incomplete count, duration, ti
 it.each(['index','goal-panel'])('A2-r4-recheck %s numeric equal representation is personally entered text, whereas truly unchanged saved value is not an edit',async page=>{
  const options={goal:saved,adopted:priorAdopted};const {panel,event,posts}=await editingCurrent(page,options);panel.openDraft();await panel.lookupAdoptedObservation();panel.realityInput(event({field:'value'},'03'));const now=panel.data.draft;expect(now.manualBaselineValue).toBe(true);expect(now.actualValueText).toBe('03');expect(now.answers.realityChange.baseline.value).toBe(3);expect(now.answers.adoption).toBe('DRAFT');await panel.lookupPendingObservation();expect(panel.data.draft.actualValueText).toBe('03');expect(panel.data.draft.answers.realityChange.baseline.value).toBe(3);expect(panel.data.draft.answers.adoption).toBe('DRAFT');expect(posts()).toHaveLength(0);
 });
+
+// R5: warm same-page deferral preserves only the person's unsubmitted text,
+// never the old disclosed source, command or replacement confirmation.
+for(const page of ['index','goal-panel'])for(const mode of ['fresh','pending','other-edit','late-read']){
+ it(`A2-r5 ${page} warm defer/reopen retains unsubmitted note ${mode} without revived source or writes`,async()=>{
+  const options={goal:saved};const {panel,event,posts}=await editingCurrent(page,options);panel.openDraft();
+  if(mode==='pending'){panel.editCurrentNote(event({},'另已记录来源'));await panel.recordObservation();}
+  if(mode==='other-edit')panel.realityInput(event({field:'value'},'9.'));
+  const text='昨晚我先关掉自己的手机。\n我想保留这段观察，明晚再补一次。😀';panel.editCurrentNote(event({},text));if(mode==='pending'){panel.askReplaceObservation();expect(panel.data.draft.replacement).toBe(true);}
+  let pending;if(mode==='late-read')pending=await holdSource(options,()=>panel.lookupPendingObservation());const before=posts().length;
+  panel.deferDraft();expect(panel.data.draft.stage).toBe('deferred');panel.openDraft();if(pending){pending.release();await pending.reading;}
+  expect(panel.data.draft.currentNote).toBe(text);expect(panel.data.draft.sourceUI).toBeNull();expect(panel.data.draft.replacement).toBe(false);expect(posts()).toHaveLength(before);
+  if(mode==='other-edit')expect(panel.data.draft.actualValueText).toBe('9.');
+  panel.editCurrentNote(event({},''));panel.deferDraft();panel.openDraft();expect(panel.data.draft.currentNote).toBe('');panel.discardDraft();panel.openDraft();expect(panel.data.draft.currentNote??'').toBe('');expect(posts()).toHaveLength(before);
+ });
+}
+for(const page of ['index','goal-panel'])for(const order of ['edit-first','select-first'])for(const value of ['9.','','2']){
+ it(`A2-r5 ${page} ${order} carrying existing observation uses same adoption requirements for ${JSON.stringify(value)}`,async()=>{
+  const options={goal:saved,adopted:priorAdopted};const {panel,event,posts}=await editingCurrent(page,options);panel.openDraft();await panel.lookupAdoptedObservation();
+  if(order==='select-first')panel.chooseObservation(event({action:'CARRY_ADOPTED'}));
+  panel.realityInput(event({field:'direction'},'TARGET'));panel.realityInput(event({field:'threshold'},value));
+  panel.clarifyGoal(event({field:'adopt'}));panel.chooseObservation(event({action:'CARRY_ADOPTED'}));const d=panel.data.draft;expect(posts()).toHaveLength(0);expect(d.thresholdText).toBe(value);
+  if(value==='2'){expect(d.answers.adoption).toBe('ADOPTED');expect(d.sourceUI.action).toBe('CARRY_ADOPTED');}
+  else{expect(d.answers.adoption).toBe('DRAFT');expect(d.sourceUI.action).toBeUndefined();expect(d.answers.realityChange.comparison.threshold).toBeUndefined();}
+  options.loseSave=true;panel.considerDraft();await panel.saveDraftRevision();const sent=posts().find(r=>r.body.operation==='SAVE')?.body;
+  if(value==='2')expect(sent).toMatchObject({currentObservationSelection:{action:'CARRY_ADOPTED'},clarification:{adoption:'ADOPTED',realityChange:{comparison:{direction:'TARGET',threshold:2}}}});
+  else if(sent){expect(sent.currentObservationSelection).toBeUndefined();expect(sent.clarification.adoption).toBe('DRAFT');expect(sent.clarification.realityChange.comparison.threshold).toBeUndefined();}
+ });
+}
+it.each(['index','goal-panel'])('A2-r5 %s a stale carry is removed by actual editing even if a delayed same read tries to restore it; completing requires fresh explicit choice',async page=>{
+ const options={goal:saved,adopted:priorAdopted};const {panel,event,posts}=await editingCurrent(page,options);panel.openDraft();await panel.lookupAdoptedObservation();panel.chooseObservation(event({action:'CARRY_ADOPTED'}));const old=await holdSource(options,()=>panel.lookupAdoptedObservation());panel.realityInput(event({field:'direction'},'TARGET'));panel.realityInput(event({field:'threshold'},'9.'));old.release();await old.reading;
+ expect(panel.data.draft.sourceUI.action).toBeUndefined();expect(panel.data.draft.answers.adoption).toBe('DRAFT');panel.realityInput(event({field:'threshold'},'2'));expect(panel.data.draft.sourceUI.action).toBeUndefined();expect(panel.data.draft.answers.adoption).toBe('DRAFT');panel.chooseObservation(event({action:'CARRY_ADOPTED'}));expect(panel.data.draft.sourceUI.action).toBe('CARRY_ADOPTED');expect(panel.data.draft.answers.adoption).toBe('ADOPTED');expect(posts()).toHaveLength(0);
+});
