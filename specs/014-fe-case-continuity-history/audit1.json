@@ -2,27 +2,61 @@
   "feature": "014-fe-case-continuity-history",
   "role": "Plan AI 2",
   "decision": "PASS",
-  "frontendBase": "a381b18508702cc40b74be1c7693b5d6ffbaadd4",
-  "planningHead": "6dbc3ebcabefd4f23fa5b41b100e9c219eaf0236",
-  "planningTree": "79c7a23af8be076292ea890d0bdbfd40443eb573",
-  "backendMain": "f3a01fd45771c0a72da63b43fdcf9cae303670be",
-  "reviewedBackend": "8f19d50d166c040a61ea98f2eaa48ae98cc02698",
-  "contractSource": "f8e830b0a089cede767b232676ff7243ba67948f",
-  "authoritySource": "d6081325376e1abfb9f5348ca63e5c30a58dbe21",
-  "evidence": "Private independent T118 planning admission only. Restored the supplied 113031-byte plan (SHA256 77d62cf2dad3598f6e0c23169e033ded464833461e18e4488edb9f81acf30d3c) over exact 484a8e0f in a separate repository and verified all nine files. Inspected actual V1 Product §2.1, 007 FR-019 and forward obligation, Phase4 P4-SW-01/03 and narrow ordinary SCHEDULED REVIEW / USER_INITIATED_RETURN scope; actual ordinary A→B→A fixture and existing tests assert unchanged Plan/Task/Intervention and original feedback, cancellation of the existing eligible schedule/job without automatic restoration on return. Checked original WXML confirmation and actual native fixture before submit. Supplied normal PG18.6/TCP evidence 1/1, not independently rerun. Checked related upstream files identical at 345ffd and f8e830 (the latter not claimed accepted). Diff changes five plan files only; existing admission paths, operations and gap set identical; only unchecked T118 added, implementation restricted to the existing WXML and history test. Preserve T117 separately; formal sequence, accepted shared pin, actual-parent rebind/review, CI and later product Audit 2 still required. No PR, production, handset or intent to enumerate individual tasks. Official identity-only renewal by original independent T118 A1 reviewer: independently materialized and hashed original signed approval 4894b32d2364a69d7767062435400d910d051bc1 (libfile_79ee3ae459408191bfe29852e50997e1 SHA256 3238e8341bb960c4a76d61e53a8be71f4dfbdfbcf54279245ab6c4cc0cac49ec; all seven entries verified), original unsigned evidence (libfile_c4174663ba34819187cfecb653eddba1 all nine entries), original combination (libfile_de843730953c819195ded109efc1a534 SHA256 70cd143890038cc86f5665dc3f39cb07d3057f3df09e34d811e5d5d148331c50 all six entries), and independent T118 product A2 archive SHA256 a977dc91194f57cd341487c7b1fc281781dc431da539c6bf8c2371f469f4db33 (all fourteen entries). Actual official O 6dbc3ebc/tree79c7a23a has sole parent a381b185/treebc2676c5 (merged #205), verified through raw Git commit object and exact compare ahead 1 behind 0, five planning paths only. Independently verified actual file SHA256 and git blob hashes and exact T118 frozen delta against the combination patch after stripping only appended actual-parent evidence, preserving real completed T117 task and appending T118 unchecked, ADMISSION solely adds T118; contract paths, operations, gaps unchanged. Original previous T117 approval blob 22d6b5324a991d78e6de5d8d66fd2cf6f92f7181 and actual product are inherited from the accepted parent, not reissued by this signature. FE #205 post-merge push run 52162994303 attempt 1 exact a381b185, six completed successful jobs; both integration/Main refs checked. BE current 8f19d50d compared with FE accepted contract pin f8e830b0 differs only by thirteen additions in implementation ownership; identical Docs tree and generated JSON/d.ts blobs, all ten imported Authority blobs match live BE and FE plus pinned manifest. Both original T118 product hunks have exactly one reversible application on current actual O preimage and result in original combined SHA256 510bd2895b75464f2a6fcda7ceeb59e3b47c07915ea1355fb315ca0bb01b25dc and 95bfc38b36f88b5d0ddfa98527416abebb5ced3475e579f8e97749a69883198f; no product content written here. Mac offline; original actual native/PG ordinary A→B→A 1/1, independent A2 ten selected FE tests and TS0 evidence are inherited only, not rerun. Independently checked real governance-policy planning digest (normalize completed task marks) and admission record; not claiming new CI for this detached O. This PASS authorizes only exact five-document plan on exact accepted parent and separate independent final-parent product review after planning acceptance. No new ref, PR, main, clinical decision, product code, true-device/production claim or merge authorization.",
-  "artifacts": {
-    "analyze.md": "9493f744281f6aa4b3223a842fe94d5886297c54466eae9ac0bda8bc91c3b187",
-    "checklist.md": "5f5c4e07cfa7561aed6c9bfc7b5fe74d31ad0fcbc15c5ad6c5512d74661a6239",
-    "plan.md": "4c488fc5e0af1c23598a2e649d4392a8bf48c886341b09590eb81aa9ef7557b4",
-    "spec.md": "ce7cc610eef76b9bb5cbf02a9c56c3dcf8ca70da3e74c2cb992ce69d429b0dbc",
-    "tasks.md": "9f08857984f6564ea5e5ec491ea5d4557987aca90e8f85b812715019474ba772"
+  "checkedAt": "2027-01-01T05:27:42.339Z",
+  "frontendBase": "9653537d51b31155a21d0a1ddda4af6a7f9be855",
+  "frontendBaseTree": "980c54bbecdef0a078d84928d081b27f2a6a8b39",
+  "planningHead": "c24b02d54b3334a8e1ae74a6334c0fe43993f300",
+  "planningTree": "346d2c45180e34fbb0090e5e398304dcb19230b5",
+  "backendHead": "d6f4e6af0b659a47b77624e4fc9dad09e04a8121",
+  "backendTree": "f4e3983fb86d4daa940d496a7f3cfd8f8d796ed7",
+  "contractSource": "fb6f8b08b6a924d1ee0dcb32dacca0d26676d9f5",
+  "renewedScope": [
+    "T120"
+  ],
+  "priorAudit": {
+    "protectedBase": "9653537d51b31155a21d0a1ddda4af6a7f9be855",
+    "blob": "a743c26b70ed6ba136f5d932b927fdd7f268dfe3",
+    "sha256": "a9d5036c21efb93ea78f4060f270c9cd8a4db57c81004293305c42da4f9c552e",
+    "oldDecision": "PASS",
+    "oldFormalArtifacts": {
+      "analyze.md": "9493f744281f6aa4b3223a842fe94d5886297c54466eae9ac0bda8bc91c3b187",
+      "checklist.md": "5f5c4e07cfa7561aed6c9bfc7b5fe74d31ad0fcbc15c5ad6c5512d74661a6239",
+      "plan.md": "4c488fc5e0af1c23598a2e649d4392a8bf48c886341b09590eb81aa9ef7557b4",
+      "spec.md": "ce7cc610eef76b9bb5cbf02a9c56c3dcf8ca70da3e74c2cb992ce69d429b0dbc",
+      "tasks.md": "9f08857984f6564ea5e5ec491ea5d4557987aca90e8f85b812715019474ba772"
+    },
+    "disposition": "原签留在受保护基线；原完成与未完成任务逐行逐字相同。本次不重签旧实现或新增正式权限。"
   },
+  "planAI1": {
+    "specifyClarifySha256": "4d325d2115f4c9ed9a7895a3be3170b5b8b98066bad28ce0f3fdddce81cae556",
+    "preimageManifestSha256": "c49774ebee5426fadc1322074d1dc89a279fbd865b66795694633899fc0d73b8",
+    "frozenSpecBlob": "b4653ae41375e70b2adc95396209fe145a93c84e"
+  },
+  "artifacts": {
+    "spec.md": "5962bdb462e895ee8f3f2575bc8862c58dbe2b535ddbf58f1e795ff9afac70d3",
+    "plan.md": "5052aec16e081511a26731c47d03c0a1d44e10742f64650c1d3edf328aa68041",
+    "checklist.md": "c28169f7def9258c7095146c0d143e037d900fdb3869b77e9b877df6f576eef1",
+    "tasks.md": "f553dfd3d9f307bc0c807a6a410f426acc1e34a02c0c3451c4094c7649ab7dba",
+    "analyze.md": "911f9d604902091d479b606ac5c37e0e247fffa469c9c146f020748dcaba311d"
+  },
+  "artifactBlobs": {
+    "spec.md": "b4653ae41375e70b2adc95396209fe145a93c84e",
+    "plan.md": "07e0463f98c171e9f0a866522493a4608b11d6e2",
+    "checklist.md": "719bc31389fc05d753b12c18fb9aa9b72e600745",
+    "tasks.md": "c5a1a8b9d15db1dc1e48d362d5501ba5af321d28",
+    "analyze.md": "0d9e9df8b2c858b79734d64b99ac17395d8b0af3"
+  },
+  "artifactRawSha256": {
+    "spec.md": "5962bdb462e895ee8f3f2575bc8862c58dbe2b535ddbf58f1e795ff9afac70d3",
+    "plan.md": "5052aec16e081511a26731c47d03c0a1d44e10742f64650c1d3edf328aa68041",
+    "checklist.md": "c28169f7def9258c7095146c0d143e037d900fdb3869b77e9b877df6f576eef1",
+    "tasks.md": "598e9d77d14f3d0d33dc064e24690c685584640b372b933838c85025ac420d7a",
+    "analyze.md": "911f9d604902091d479b606ac5c37e0e247fffa469c9c146f020748dcaba311d"
+  },
+  "evidence": "独立有限 Planning Freeze / Audit 1，冻结 014-fe-case-continuity-history/T120。根据《01-只执行M1.txt》验收4及执行约定，只维护当前已保护旧合同；核两文件 apps/miniprogram/pages/case-history/reader.ts 与 tests/case-history/history.test.mjs 的当前正文、验证、路径所有权与 T115 原准入组。原全组的路径、operations、gaps均不变，增加唯一一个可自动化的新任务而不勾完成，测试职责不重叠，既有完成项逐行保全。对实际两个受保护 integration/dot-v1 读回，后端当前树同前端进口的十份 Authority、两件 OpenAPI 全部 blob 一致；前向探针 18 条诊断只作窄改动的因果定位（原日志 SHA256 09bbe28f3a1c89e63501938e338cc8d982545576923b865a125455b241122c02），不消费未合 #529。私有精确五件工件已独立核 SHA256 与 Git blobs，旧档案由自身原签匹配；本次规划不声称任何实现或产品 PASS，后续正式合入、实际旧 pin 定向与全仓静态、实施 A2、最新独立 CI 与 Owner 合并决定均分开。正式 Actions 身份/CI 未在本地模拟。",
   "semanticAssessment": {
     "businessSemantics": "CHANGED",
-    "rationale": "The user receives an already-documented explanation prior to explicitly choosing to switch their primary case. No operational or clinical rule changes.",
-    "evidence": "Retain Task state, previous execution records and both cases’ state/stage. Leaving the previous ordinary mainline is not a per-task pause/completion/deletion. Only the old unclosed ordinary follow-up schedule is cancelled; returning does not automatically revive it. Do not imply recall of delivered messages, shutdown of third-party channels, or guaranteed future eligibility. Existing confirmation, server response and requests remain unchanged."
-  },
-  "reviewedTasks": [
-    "T118"
-  ]
+    "rationale": "本功能原属于业务语义 CHANGED 的 Slice；该窄增量不改变当前真实合同、当前合法状态的标签/操作、同案本人资格或现有后端许可。拒答与不确定、未执行本就有别；只读休眠字面不是来源，不让旧 decoder 接受第六态，也不新增填写入口。",
+    "evidence": "原 Plan AI 1 确定需求、现有 apps/miniprogram/pages/case-history/reader.ts / tests/case-history/history.test.mjs、当前 protected old pin 原生成结构及各自冻结 Spec 和 Source；旧正式 SHA 与远端精确树已核，正反例及非目标逐项列在 checklist/plan。"
+  }
 }

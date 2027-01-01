@@ -123,3 +123,14 @@ T020 单条未勾，仅追加到含 T019 的原 [ADMISSION] 组；开发限 asse
 独立 Plan AI2 对初始方案实际退回两个问题：父首读 no-current 后 canStartProblem 只决定 FirstProblem 挂载，子再读才核准真实 ready；原测试实际挂载 Page、FirstProblem Component、原 Transport，在 Node 26.13.0/Vitest 3.2.7、仅隔离合成应答下，子复读已有案（existing）或失败（unknown）时父仍为 no-current/true，两案均两次查案与零写，按钮未进入 ready。用例源 2,411 B SHA-256 1bf8d42bf694ea9514e183b96d55f6fd61f4713c1c28956adf87423d19c8e9ec；实际日志 772 B SHA-256 b6428a3260ba1509d4a3ab6352104d7d3a809f3d22fdeb9ab7f575aed9465135，两项观察断言均通过，这不是改后验收或真实 PG。不可把该父标签作为建案资格承诺。第二项：原 01006 对应的页面没有可先学习的步骤，不能暗示先学方法再返回。独立 Plan AI1 修订冻结 Spec（Git Blob c4079f50cd07a6160ed437acca4c68a5416f015f）已明确删除父卡片资格标签而非替换为肯定措辞，01006 仅说明不同转向及原显式 EXIT。T024/T025 重新对齐此有限 Spec，均未勾；两条真正的改后红绿/联验仍待 Developer AI。
 
 只改原三处 UI 与两现有测试，全部由 FE-004 已注册路径及原两个 [ADMISSION] 操作/gap 集合覆盖。此前正式 Audit 1 存在受保护基线（audit1.json blob d9e8caad76edf47fa6877bd1db63e14de6c76ef6，SHA-256 c475ce4baed6d243348291fb0932ab4ab9dfba36e2a45601c58e96159286071a；原 T022 规划 Head d632620af5e32e406e3c623f899e284de58e540e/tree 59c532928ac0016d6249401c02b86b10c3a577d3），原任务状态、旧签及原范围完整保留于正式历史，本次仅续核新 T024/T025 的五件冻结工件。提交物不得包含家庭原始追踪、私有材料定位或凭据。独立 A1 只判有限规划正确性，正式保护基线生效与 Owner 既有授权另行落实；实际产品、独立 A2、CI、合入、真机或发布均未声明。
+
+
+## T027 · M1 旧合同兼容：区分原一般建议后的继续资格
+
+旧正式 FE 9653537d51b31155a21d0a1ddda4af6a7f9be855（树 980c54bbecdef0a078d84928d081b27f2a6a8b39）、正式源 fb6f8b08b6a924d1ee0dcb32dacca0d26676d9f5。生成合同 JSON b72ccf5c20fb0194fe6ef9bcf3c0135fc8af602e、d.ts e3d5d2e2bd4ea13fdb6bff9640b14e907f59f841。Plan AI 1 明确范围的原件 SHA-256 4d325d2115f4c9ed9a7895a3be3170b5b8b98066bad28ce0f3fdddce81cae556。原产品、适用 Phase 与既有业务语义评估不改。此项不提前切换新合同，旧 pin 真实可接受数据与所有写入资格完全不变。
+
+独立核原产品和测试 blob 67e1851c0c1769b63ffbb61066522451bb7e9c6d / bac723f77051a19583e9e9d99e7aa0d23a59e745；参照 T022 原组，范围严格是上述两条路径，保持既有分组操作和 gaps。未合 #529 精确候选 5a230fa62e04678bfcc50056637c0ab009b0dc1d 的私有前向试编原始诊断共18条（004 reader 10、其原 command 消费者 4，013 读回顾 3、014 读反馈 1）；这是类型冲突定位而非旧正式产品出错或未来合同已准入。
+
+对照：沿 afterAdviceReplay/openAfterAdviceHost 真实宿主与原 transport：合法旧 offer 先看、明选、另行确认，原精确 payload/key、丢回复重试断言保留；仅有 AVAILABLE 或分别缺原必要字段，都不可选、零新 POST。不构造未来 selector 或模拟其权限。读失败或失权仍中性停步。
+
+不改共享 transport、生成件、根 binding/evidence、权威文件或其他已完成任务；开发须等正式规划准入，单独保留真实旧合同测试和独立实施 A2。三 scope 同一非同步交付时，各自仅一个新自动化任务、两条路径精确分区、对应测试证据，按真实基线重新核全范围 freshness，不用共享路径重叠授予写入。

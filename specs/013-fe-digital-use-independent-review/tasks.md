@@ -24,3 +24,8 @@
 - [x] T112 区分 A5001 专题复盘当前及历史的两类情绪调节技能，按所点当前目标准确返回对应行动并保留历史只读与原版次。 [REQ:V1-D29] [VERIFY:test:tests/family-review/history.test.mjs]
 
 - [x] T113 更新原暂停前任历史与后继草稿回返用例的测试夹具，适配 U09 当前草稿严格定位读取并完整保留原只读、历史及回执断言。 [REQ:U15] [VERIFY:test:tests/action-feedback/plan-review.test.mjs]
+
+
+## T115 · M1 旧合同兼容：原整案回顾的执行程度只读标签
+
+- [ ] T115 核原回顾汇总和明细的原五个只读状态、休眠拒答字面、原 decoder 边界，无新增流程或请求。 [REQ:U15] [VERIFY:test:tests/action-feedback/plan-review.test.mjs]
