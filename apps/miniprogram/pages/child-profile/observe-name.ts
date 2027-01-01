@@ -45,7 +45,10 @@ export async function recordObservedChildName({ transport, context, signal }: Ch
 type OwnNamesSuccess = operations['getOwnObservedMemberNames']['responses'][200]['content']['application/json'];
 export type OwnObservedName = Extract<OwnNamesSuccess, { state: 'AVAILABLE' }>['items'][number];
 export type OwnObservedPage = Extract<OwnNamesSuccess, { state: 'AVAILABLE' }>;
-export type OwnNameCommand = NameCommand & { personId: string; valueId: string };
+export type OwnCreatedUnnamed = Extract<OwnNamesSuccess, { state: 'OWN_CREATED_UNNAMED' }>['items'][number];
+export type OwnNameCommand = NameCommand & ({ personId: string; kind: 'named'; valueId: string }
+  | { personId: string; kind: 'created'; creationRef: string; createdAt: string });
+export type CreatedNameCommand = Extract<OwnNameCommand, { kind: 'created' }>;
 
 export async function readOwnObservedNames({ transport, context, signal }: ChildProfileSession, after?: string) {
   const result = await transport.request('/api/v1/families/{id}/own-observed-member-names', 'get', {
@@ -72,11 +75,38 @@ export async function readOwnObservedNames({ transport, context, signal }: Child
   return { kind: 'ready' as const, page };
 }
 
+// An explicitly requested creation-receipt projection is not the named
+// observation list. The actual creationRef never becomes a profile valueId.
+export async function readOwnCreatedUnnamed({ transport, context, signal }: ChildProfileSession, after?: string) {
+  const result = await transport.request('/api/v1/families/{id}/own-observed-member-names', 'get', {
+    bearerToken: context.bearerToken, signal, pathParams: { id: context.familyId },
+    query: { view: 'OWN_CREATED_UNNAMED', ...(after === undefined ? {} : { after }) },
+  });
+  if (result.kind === 'http' && result.status === 401) return { kind: 'expired' as const };
+  if (result.kind !== 'data' || result.status !== 200 || result.data.state !== 'OWN_CREATED_UNNAMED')
+    return { kind: 'unavailable' as const };
+  const page = result.data;
+  let previous = after;
+  const people = new Set<string>();
+  for (const item of page.items) {
+    if (item.ageBand !== 'MINOR_14_17' || item.personId !== item.personId.toLowerCase()
+      || item.creationRef !== item.creationRef.toLowerCase() || item.personId === context.personId
+      || people.has(item.personId) || (previous !== undefined && item.creationRef <= previous))
+      return { kind: 'unavailable' as const };
+    people.add(item.personId);
+    previous = item.creationRef;
+  }
+  if (!page.items.length || page.items.length > 20 || (page.nextAfter !== null
+    && (page.items.length !== 20 || page.nextAfter !== previous))) return { kind: 'unavailable' as const };
+  return { kind: 'ready' as const, page };
+}
+
 export async function changeOwnObservedName({ transport, context, signal }: ChildProfileSession, command: OwnNameCommand) {
   const result = await transport.request('/api/v1/families/{id}/members/{personId}', 'patch', {
     bearerToken: context.bearerToken, signal,
     pathParams: { id: context.familyId, personId: command.personId },
-    header: { 'Idempotency-Key': command.key, 'If-Match': '"ppv-' + command.valueId + '"' },
+    header: { 'Idempotency-Key': command.key, 'If-Match': command.kind === 'created'
+      ? '"created-' + command.creationRef + '"' : '"ppv-' + command.valueId + '"' },
     body: { values: [{ attribute: 'DISPLAY_NAME', value: command.name, source: 'GUARDIAN_OBSERVATION' }] },
   }, { ownObservedMemberName: true });
   if (result.kind === 'data' && result.status === 204) return { kind: 'accepted' as const };

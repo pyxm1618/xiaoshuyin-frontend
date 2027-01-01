@@ -674,3 +674,149 @@ it.each(['\u200B','\u2060','\uFEFF'])('blocks raster-equivalent own names with i
   expect(patch[0].header['Idempotency-Key']).toMatch(/^[a-f0-9]{32}$/);
   expect(JSON.parse(patch[0].data)).toEqual({values:[{attribute:'DISPLAY_NAME',value:raw,source:'GUARDIAN_OBSERVATION'}]});
 });
+
+const coldId = n => '00000000-0000-4000-8000-' + n.toString(16).padStart(12,'0');
+const createdRow = (personId,creationRef,createdAt) => ({personId,creationRef,createdAt,ageBand:'MINOR_14_17'});
+const createdPage = (items,nextAfter=null) => ({state:'OWN_CREATED_UNNAMED',items,nextAfter});
+const coldChoice = createdRow(coldId(500),coldId(502),'2026-12-27T02:04:05.123456Z');
+const coldOther = createdRow(coldId(400),coldId(501),'2026-12-27T01:04:05.123456Z');
+const coldName = '合成·新称呼';
+const coldNamed = nameRow(coldChoice.personId,coldId(600),coldName,'2026-12-27T03:04:05.123456Z');
+
+it('M1 T108 opens a distinct unfilled-record entry, selects the actual nondefault record and independently finds its new name on a later normal page',async()=>{
+  const otherNames = Array.from({length:20},(_,i)=>nameRow(coldId(100+i),coldId(700+i),i===0?coldName:'合成·另一个',date));
+  const {panel,calls}=await ownScenario(c=>{
+    if(c.method==='PATCH') return [204,undefined];
+    if(c.query.includes('view=OWN_CREATED_UNNAMED')) return [200,createdPage([coldOther,coldChoice])];
+    return c.query ? [200,ownPage([coldNamed])] : [200,ownPage(otherNames,otherNames.at(-1).personId)];
+  });
+  const template=readFileSync(new URL('../../apps/miniprogram/pages/child-profile/index.wxml',import.meta.url),'utf8');
+  expect(template).toContain('bindtap="openOwnCreatedUnnamed"');
+  await panel.openOwnCreatedUnnamed();
+  expect(panel.data.ownNamesStage).toBe('ready');
+  expect(panel.data.ownNames).toHaveLength(2);
+  expect(panel.data.ownNameSelection).toBeNull();
+  expect(JSON.stringify(panel.data)).not.toContain(coldChoice.creationRef);
+  expect(JSON.stringify(panel.data)).not.toContain(coldChoice.personId);
+  panel.editOwnObservedName(choice(coldName));await panel.saveOwnObservedName();
+  expect(calls.filter(c=>c.method==='PATCH')).toHaveLength(0);
+  panel.chooseOwnObservedName(clickIndex(1,panel));
+  expect(panel.data.ownNameDraft).toBe('');
+  panel.editOwnObservedName(choice(coldName));
+  await panel.saveOwnObservedName();
+  const writes=calls.filter(c=>c.method==='PATCH');
+  expect(writes).toHaveLength(1);expect(writes[0].path).toBe('/api/v1/families/'+family+'/members/'+coldChoice.personId);
+  expect(writes[0].header['If-Match']).toBe('"created-'+coldChoice.creationRef+'"');
+  expect(JSON.parse(writes[0].data)).toEqual({values:[{attribute:'DISPLAY_NAME',value:coldName,source:'GUARDIAN_OBSERVATION'}]});
+  const normalReads=calls.filter(c=>c.method==='GET'&&!c.query.includes('view='));
+  expect(normalReads).toHaveLength(2);expect(normalReads[0].query).toBe('');
+  expect(normalReads[1].query).toBe('?after='+otherNames.at(-1).personId);
+  expect(panel.data.ownNameFeedback).toContain('已核对');
+  expect(panel.data.ownVerifiedName).toEqual({displayName:coldName,recordedAt:coldNamed.recordedAt});
+  expect(JSON.stringify(panel.data)).not.toContain(coldNamed.valueId);
+});
+
+it('M1 T108 accepted empty 204 with only a different person of the same name is not verified; explicit reread never writes again',async()=>{
+  let selectedAvailable=false;
+  const {panel,calls}=await ownScenario(c=>{
+    if(c.method==='PATCH') return [204,undefined];
+    if(c.query.includes('view=OWN_CREATED_UNNAMED')) return [200,createdPage([coldOther,coldChoice])];
+    return [200,ownPage(selectedAvailable?[coldNamed]:[nameRow(coldOther.personId,coldId(601),coldName,date)])];
+  });
+  await panel.openOwnCreatedUnnamed();panel.chooseOwnObservedName(clickIndex(1,panel));panel.editOwnObservedName(choice(coldName));await panel.saveOwnObservedName();
+  expect(panel.data.ownVerifiedName).toBeNull();
+  expect(panel.data.ownNameFeedback).toContain('已提交，暂未核对到结果');
+  selectedAvailable=true;await panel.recheckCreatedName();
+  expect(panel.data.ownVerifiedName).toEqual({displayName:coldName,recordedAt:coldNamed.recordedAt});
+  expect(calls.filter(c=>c.method==='PATCH')).toHaveLength(1);
+});
+
+it('M1 T108 does not select two creation rows whose displayed creation times are the same despite distinct fractional seconds',async()=>{
+ const same=createdRow(coldChoice.personId,coldChoice.creationRef,'2026-12-27T01:04:05.987654Z');
+ const {panel,calls}=await ownScenario(()=>[200,createdPage([coldOther,same])]);
+ await panel.openOwnCreatedUnnamed();
+ expect(panel.data.ownNames).toHaveLength(2);
+ expect(panel.data.ownNames.map(r=>r.canEdit)).toEqual([false,false]);
+ expect(panel.data.ownNames[0].recordedAt).toBe(panel.data.ownNames[1].recordedAt);
+ panel.chooseOwnObservedName(clickIndex(1,panel));panel.editOwnObservedName(choice(coldName));await panel.saveOwnObservedName();
+ expect(calls).toHaveLength(1);
+});
+
+it('M1 T108 incomplete pages and duplicate person across distinct creationRefs never become selectable',async()=>{
+ const rows=Array.from({length:20},(_,i)=>createdRow(coldId(100+i),coldId(200+i),'2026-12-27T01:04:'+String(i).padStart(2,'0')+'.123456Z'));
+ const duplicate=createdRow(rows[0].personId,coldId(999),'2026-12-27T02:04:05.123456Z');
+ const {panel,calls}=await ownScenario(c=>[200,c.query.includes('after=')?createdPage([duplicate]):createdPage(rows,rows.at(-1).creationRef)]);
+ await panel.openOwnCreatedUnnamed();
+ expect(panel.data.ownNameCanEdit).toBe(false);panel.chooseOwnObservedName(clickIndex(0,panel));
+ expect(panel.data.ownNameSelection).toBeNull();
+ await panel.loadMoreOwnObservedNames();
+ expect(panel.data.ownNamesStage).toBe('unavailable');expect(panel.data.ownNames).toEqual([]);
+ expect(calls).toHaveLength(2);expect(calls[1].query).toContain(rows.at(-1).creationRef);
+});
+
+it('M1 T108 real 409 invalidates the selected created row and does not automatically submit a replacement',async()=>{
+ let reads=0;const {panel,calls}=await ownScenario(c=>{
+    if(c.method==='PATCH')return [409,{code:'CONFLICT',message:'synthetic'}];
+    return [200,createdPage(++reads===1?[coldOther,coldChoice]:[coldOther])];
+ });
+ await panel.openOwnCreatedUnnamed();panel.chooseOwnObservedName(clickIndex(1,panel));panel.editOwnObservedName(choice(coldName));await panel.saveOwnObservedName();
+ expect(panel.data.ownCreatedMode).toBe(true);expect(panel.data.ownNameSelection).toBeNull();
+ await panel.retryOwnObservedName();expect(calls.filter(c=>c.method==='PATCH')).toHaveLength(1);
+ expect(calls.filter(c=>c.method==='GET').every(c=>c.query.includes('view=OWN_CREATED_UNNAMED'))).toBe(true);
+});
+
+it('M1 T108 uses the creation cursor to complete pages before selection; unknown write retries precisely the same creation condition',async()=>{
+ const rows=Array.from({length:20},(_,i)=>createdRow(coldId(100+i),coldId(200+i),'2026-12-27T01:04:'+String(i).padStart(2,'0')+'.123456Z'));
+ const last=createdRow(coldChoice.personId,coldChoice.creationRef,coldChoice.createdAt);
+ let writes=0;
+ const {panel,calls}=await ownScenario(c=>{
+  if(c.method==='PATCH') return ++writes===1?null:[204,undefined];
+  if(c.query.includes('view=OWN_CREATED_UNNAMED'))
+   return c.query.includes('after=')?[200,createdPage([last])]:[200,createdPage(rows,rows.at(-1).creationRef)];
+  return [200,ownPage([coldNamed])];
+ });
+ await panel.openOwnCreatedUnnamed();
+ const stale=clickIndex(0,panel);expect(panel.data.ownNameCanEdit).toBe(false);
+ await panel.loadMoreOwnObservedNames();expect(panel.data.ownNames).toHaveLength(21);
+ panel.chooseOwnObservedName(stale);expect(panel.data.ownNameSelection).toBeNull();
+ panel.chooseOwnObservedName(clickIndex(20,panel));panel.editOwnObservedName(choice(coldName));await panel.saveOwnObservedName();
+ expect(panel.data.ownNameEditStage).toBe('unknown');expect(panel.data.ownNames).toEqual([]);
+ await panel.saveOwnObservedName();await panel.retryOwnObservedName();
+ const patch=calls.filter(c=>c.method==='PATCH');
+ expect(patch).toHaveLength(2);expect(patch[0]).toEqual(patch[1]);
+ expect(patch[1].header['If-Match']).toBe('"created-'+coldChoice.creationRef+'"');
+ expect(panel.data.ownVerifiedName).toEqual({displayName:coldName,recordedAt:coldNamed.recordedAt});
+});
+
+it.each([403,503])('M1 T108 real %s on the creation projection stops without inferred logout or a write',async status=>{
+ const error=status===403?'FORBIDDEN':'SERVICE_UNAVAILABLE';
+ const {panel,calls,expiry}=await ownScenario(()=>[status,{code:error,message:'synthetic'}]);
+ await panel.openOwnCreatedUnnamed();
+ expect(panel.data.ownNamesStage).toBe('unavailable');expect(panel.data.ownNames).toEqual([]);
+ panel.chooseOwnObservedName(clickIndex(0,panel));panel.editOwnObservedName(choice(coldName));await panel.saveOwnObservedName();
+ expect(calls).toHaveLength(1);expect(expiry).not.toHaveBeenCalled();
+});
+
+it('M1 T108 accepted write followed by the same person with a different value or old record time stays unverified',async()=>{
+ let old=true;
+ const {panel,calls}=await ownScenario(c=>{
+  if(c.method==='PATCH')return [204,undefined];
+  if(c.query.includes('view=OWN_CREATED_UNNAMED'))return [200,createdPage([coldOther,coldChoice])];
+  return [200,ownPage([old?nameRow(coldChoice.personId,coldId(602),coldName,'2026-12-26T00:00:00.000Z'):nameRow(coldChoice.personId,coldId(602),'合成·其他名字',coldNamed.recordedAt)])];
+ });
+ await panel.openOwnCreatedUnnamed();panel.chooseOwnObservedName(clickIndex(1,panel));panel.editOwnObservedName(choice(coldName));await panel.saveOwnObservedName();
+ expect(panel.data.ownVerifiedName).toBeNull();expect(panel.data.ownReadbackReady).toBe(true);
+ old=false;await panel.recheckCreatedName();expect(panel.data.ownVerifiedName).toBeNull();expect(panel.data.ownReadbackReady).toBe(true);
+ expect(calls.filter(c=>c.method==='PATCH')).toHaveLength(1);
+});
+
+it('M1 T108 deferred unauthorized old response after a new session cannot clear new access or restore old child state',async()=>{
+ let resolve;const pending=new Promise(r=>{resolve=r;});
+ const {panel,calls,expiry,transport}=await ownScenario(()=>pending);
+ const waiting=panel.openOwnCreatedUnnamed();
+ await vi.waitFor(()=>expect(calls).toHaveLength(1));
+ const fresh=vi.fn();panel.configure(transport,{...admission,bearerToken:token+'new'});panel.bindSessionExpiry(fresh);
+ resolve([401,{code:'UNAUTHENTICATED',message:'synthetic'}]);await waiting;
+ expect(expiry).not.toHaveBeenCalled();expect(fresh).not.toHaveBeenCalled();expect(panel.data.stage).toBe('closed');
+ expect(panel.data.ownNames).toEqual([]);expect(panel.data.ownNameSelection).toBeNull();expect(panel.data.ownVerifiedName).toBeNull();
+});

@@ -21,11 +21,11 @@ const goal = {
     confirmationState: 'UNCONFIRMED', reviewState: 'CURRENT', boundFormulation: binding,
     confirmation: { state: 'UNAVAILABLE' },
     content: { state: 'AVAILABLE', value: {
-      targetDescription: '合成目标', observationMethod: '每日记录一次', observationWindow: '一周',
+      clarification: {statementVersion:'PERSONAL_GOAL_V3',adoption:'ADOPTED',realityChange:{definition:{who:'SELF_AND_TARGET',context:'睡前',event:'争执',recognizer:'双方打断对方'},measurement:{kind:'EVENT_COUNT',countUnit:'TIMES',episodeStart:'开始打断',episodeEnd:'恢复交流'},baseline:{ref:{type:'DIALOGUE_MESSAGE',id:formulationId},recordedAt:new Date(date).toISOString(),reportWindow:'本周',reportClause:{start:0,end:8},windowSpan:{start:0,end:2},contextSpan:{start:2,end:4},eventSpan:{start:4,end:6},valueSpan:{start:6,end:8},value:3},comparison:{direction:'DECREASE'},provenance:{context:{kind:'PRIOR_OWN_SOURCE',span:{start:2,end:4}},event:{kind:'PRIOR_OWN_SOURCE',span:{start:4,end:6}},reportWindow:{kind:'PRIOR_OWN_SOURCE',span:{start:0,end:2}},recognizer:{kind:'THIS_SAVE'},parentAction:{kind:'THIS_SAVE'},observationMethod:{kind:'THIS_SAVE'}}},intent:'OBSERVABLE_CHANGE',reduction:'NO',observableChange:'合成目标',protections:{sleep:{kind:'NOT_APPLICABLE',reason:'只调整早饭的谈话'},necessaryLearningOrContact:{kind:'PROVIDED',index:0,condition:'保留必要联系时间',caregiverAction:'本人保持可用',observation:'记录必要联系是否仍可用'},familyConflict:{kind:'NOT_APPLICABLE',reason:'家长只记录自己的行动，不要求配合'}}}, targetDescription: '合成目标', observationMethod: '每日记录一次', observationWindow: '一周',
       reviewPoint: '下周末一起回顾', protectiveConditions: ['保留必要联系时间'],
       parentActions: ['家长与孩子一起回顾'],
-      baselineRefs: { state: 'AVAILABLE', value: [{ type: 'OBSERVATION', id: formulationId }] },
-      dependencyRefs: { state: 'AVAILABLE', value: [{ type: 'EVIDENCE', evidence: { type: 'OBSERVATION', id: formulationId } }] },
+      baselineRefs: { state: 'AVAILABLE', value: [{ type: 'DIALOGUE_MESSAGE', id: formulationId }] },
+      dependencyRefs: { state: 'AVAILABLE', value: [{ type: 'EVIDENCE', evidence: { type: 'DIALOGUE_MESSAGE', id: formulationId } }] },
       participantResponsibilities: { state: 'AVAILABLE', value: [] },
     } },
   },
@@ -48,7 +48,7 @@ function replay(initial = goal, options = {}) {
         ...state, caseVersion: caseVersion + 1, confirm: { decision: 'BLOCKED' },
         goal: { ...state.goal, confirmationState: 'CONFIRMED' },
       };
-      queueMicrotask(() => request.success({ statusCode, data: JSON.stringify(reply), header: { 'content-type': 'application/json' } }));
+      queueMicrotask(() => request.success({ statusCode, data: JSON.stringify(reply), header: { 'content-type': 'application/json', ...(request.method==='GET' && new URL(request.url).pathname.endsWith('/goals/current') && statusCode===200 ? {'Cache-Control':'no-store'} : {}) } }));
       return { abort() {} };
     },
   } });
@@ -73,6 +73,12 @@ function replay(initial = goal, options = {}) {
 describe('authorized current goal confirmation', () => {
   afterEach(() => vi.unstubAllGlobals());
 
+  it.each([undefined,{intent:'OBSERVABLE_CHANGE',reduction:'UNSURE'},{intent:'OBEDIENCE_ONLY',reduction:'NO'},{intent:'DURATION_ONLY',reduction:'YES'}])('never offers confirmation on an old permissive reply missing the real current clarification',async clarification=>{
+    const stale=structuredClone(goal);stale.goal.content.value.clarification=clarification;
+    const {transport,requests}=replay(stale);
+    const {view,confirmation}=await readUnderstandingGoal(transport,context,locator,createRequestOwner().signal);
+    expect(view.canConfirm).toBe(false);expect(confirmation).toBeUndefined();expect(requests.every(r=>r.method==='GET')).toBe(true);
+  });
   it('reads only displayable fields and re-reads the same version after explicit confirmation', async () => {
     const { transport, requests } = replay();
     const { signal } = createRequestOwner();
@@ -122,7 +128,7 @@ describe('authorized current goal confirmation', () => {
       { boundFormulation: { ...binding, formulationVersion: 2 } },
       { reviewState: 'NEEDS_REVIEW' },
       { content: { state: 'AVAILABLE', value: { ...goal.goal.content.value,
-        participantResponsibilities: { state: 'AVAILABLE', value: [{ personId: formulationId, responsibility: '不可透传', evidenceRefs: [{ type: 'OBSERVATION', id: formulationId }] }] },
+        participantResponsibilities: { state: 'AVAILABLE', value: [{ personId: formulationId, responsibility: '不可透传', evidenceRefs: [{ type: 'DIALOGUE_MESSAGE', id: formulationId }] }] },
       } } },
     ]) {
       const { transport } = replay({ ...goal, goal: { ...goal.goal, ...goalOverride } });
@@ -169,7 +175,7 @@ describe('authorized current goal confirmation', () => {
     await panel.submitConfirmation();
     panel.reviewConfirmation();
     registration.pageLifetimes.hide.call(panel);
-    expect(panel.data).toEqual({ view: { kind: 'hidden' }, reviewing: false, notice: '', draft: null,
+    expect(panel.data).toEqual({ revisionRetry:false,view: { kind: 'hidden' }, reviewing: false, notice: '', draft: null,
       baseline: { content: '', status: 'editing' }, firstSavePending: false, working: false });
     await panel.submitConfirmation();
     expect(requests.map(request => request.method)).toEqual(['GET']);
@@ -189,4 +195,26 @@ it('offers a retry when the current-case service fails while preserving an autho
     expect((await readUnderstandingGoal(error.transport, context, locator, createRequestOwner().signal)).view).toEqual({ kind });
     expect(error.requests).toHaveLength(0);
   }
+});
+
+it('uses the exact server decision instead of guessing Digital Use from family goal text',async()=>{
+  for(const decision of ['ALLOWED','BLOCKED']){
+    const row=structuredClone(goal);
+    row.goal.content.value.clarification={statementVersion:'PERSONAL_GOAL_V3',adoption:'ADOPTED',realityChange:{definition:{who:'SELF_AND_TARGET',context:'睡前',event:'争执',recognizer:'双方打断对方'},measurement:{kind:'EVENT_COUNT',countUnit:'TIMES',episodeStart:'开始打断',episodeEnd:'恢复交流'},baseline:{ref:{type:'DIALOGUE_MESSAGE',id:formulationId},recordedAt:new Date(date).toISOString(),reportWindow:'本周',reportClause:{start:0,end:8},windowSpan:{start:0,end:2},contextSpan:{start:2,end:4},eventSpan:{start:4,end:6},valueSpan:{start:6,end:8},value:3},comparison:{direction:'DECREASE'},provenance:{context:{kind:'PRIOR_OWN_SOURCE',span:{start:2,end:4}},event:{kind:'PRIOR_OWN_SOURCE',span:{start:4,end:6}},reportWindow:{kind:'PRIOR_OWN_SOURCE',span:{start:0,end:2}},recognizer:{kind:'THIS_SAVE'},parentAction:{kind:'THIS_SAVE'},observationMethod:{kind:'THIS_SAVE'}}},intent:'OBSERVABLE_CHANGE',reduction:'NO',observableChange:row.goal.content.value.targetDescription};
+    if(decision==='BLOCKED')row.confirm={decision};
+    const {transport}=replay(row);
+    const res=await readUnderstandingGoal(transport,context,locator,createRequestOwner().signal);
+    expect(res.view.canConfirm).toBe(decision==='ALLOWED');
+  }
+});
+
+it('T112 mounts the visible recheck pane before reading, with no stale callback, raw text, or implicit confirmation',async()=>{
+ let registration,rendered;const calls=[];
+ vi.stubGlobal('Component',x=>{registration=x;});vi.resetModules();await import('../../apps/miniprogram/pages/understanding-goal/index');
+ const component={load(){},clear(){},loadRecheck(...args){calls.push(args);}};
+ const host={...registration.methods,data:{...registration.data},selectComponent(){return component;},setData(patch,done){this.data={...this.data,...patch};if(done)rendered=done;}};
+ const {transport}=replay();host.configure(transport,context,locator);
+ const a=host.loadRecheckUnderstanding();expect(calls).toEqual([]);expect(host.data.view.kind).toBe('formulation-only');host.leaveGoalChapter();rendered();await a;expect(calls).toEqual([]);
+ const b=host.loadRecheckUnderstanding();expect(calls).toEqual([]);rendered();await b;expect(calls).toEqual([[transport,context,locator]]);
+ host.clear();vi.unstubAllGlobals();vi.resetModules();
 });

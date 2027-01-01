@@ -58,7 +58,8 @@ function server(options = {}) {
         userResponse: { kind: 'CONFIRM', actorPersonId: personId, respondedAt: date } };
       reply = [200, { caseVersion: version, current }];
     }
-    queueMicrotask(() => request.success({ statusCode: reply[0], data: JSON.stringify(reply[1]), header: { 'content-type': 'application/json' } }));
+    queueMicrotask(() => request.success({ statusCode: reply[0], data: JSON.stringify(reply[1]), header: { 'content-type': 'application/json',
+      ...(request.method === 'GET' && path === '/api/v1/cases/' + caseId + '/goals/current' && reply[0] === 200 ? { 'Cache-Control': 'no-store' } : {}) } }));
     return { abort() {} };
   } } });
   return { transport, calls };

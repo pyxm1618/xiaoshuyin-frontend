@@ -57,6 +57,21 @@ export type ReturnDetail = {
   support: { label: string; contact: string }[];
 } | { kind: 'unknown' } | SessionUnavailable;
 
+// Optional read classification for a not-yet-dispatched goal SAVE. Usual
+// journey public states stay unchanged for other callers.
+export type CurrentReadIssue='temporary'|'denied'|'conflict'|'uncertain';
+export function currentReadIssue(result:{kind:string;status?:number;readFailureStatus?:number}):CurrentReadIssue{
+ const status=result.kind==='invalid'?result.readFailureStatus:result.kind==='http'?result.status:undefined;
+ if([401,403,404].includes(status??0))return 'denied';
+ if(status===409)return 'conflict';
+ if(result.kind==='network'||result.kind==='timeout'||(status??0)>=500)return 'temporary';
+ return 'uncertain';
+}
+// A non-authoritative read result is not proof of a changed or revoked
+// source. Valid denial/conflict and valid UNAVAILABLE stay distinct.
+export function isUnverifiedCurrentRead(issue:CurrentReadIssue|undefined):issue is 'temporary'|'uncertain'{
+ return issue==='temporary'||issue==='uncertain';
+}
 const unknown = { kind: 'unknown' } as const;
 const sessionUnavailable = { kind: 'session-unavailable' } as const;
 
@@ -71,18 +86,19 @@ export function createJourney(transport: Transport) {
     return { kind: 'unavailable', serviceScope: result.data.serviceScope, aiDisclosure: result.data.aiDisclosure };
   }
 
-  async function readAdultSession(context: AuthorisedReadContext, signal?: TransportSignal) {
-    const options = { bearerToken: context.bearerToken, ...(signal ? { signal } : {}) };
+  async function readAdultSession(context: AuthorisedReadContext, signal?: TransportSignal,onIssue?:(issue:CurrentReadIssue)=>void) {
+    const options = { bearerToken: context.bearerToken, ...(signal ? { signal } : {}),...(onIssue?{classifyReadFailure:true as const}:{}) };
     const me = await transport.request('/api/v1/me', 'get', options);
-    if (me.kind !== 'data') return me.kind === 'http' && me.status === 401 ? sessionUnavailable : unknown;
+    if (me.kind !== 'data') {onIssue?.(currentReadIssue(me));return me.kind === 'http' && me.status === 401 ? sessionUnavailable : unknown;}
     if (me.data.account.status !== 'ACTIVE' || me.data.account.id !== context.accountId
       || me.data.person.id !== context.personId || me.data.person.profile?.ageBand !== 'ADULT'
       || me.data.person.profile.minorMode) return sessionUnavailable;
     return { kind: 'active' as const, options };
   }
 
-  async function checkCurrentFamily(context: AuthorisedReadContext, options: { bearerToken: string; signal?: TransportSignal }) {
+  async function checkCurrentFamily(context: AuthorisedReadContext, options: { bearerToken: string; signal?: TransportSignal;classifyReadFailure?:true },onIssue?:(issue:CurrentReadIssue)=>void) {
     const family = await transport.request('/api/v1/families/current', 'get', options);
+    if(family.kind!=='data')onIssue?.(currentReadIssue(family));
     if (family.kind === 'http' && family.status === 404 && family.error.code === 'CURRENT_FAMILY_NOT_FOUND') {
       return { kind: 'session-unavailable', reason: 'no-family' } satisfies SessionUnavailable;
     }
@@ -109,14 +125,15 @@ export function createJourney(transport: Transport) {
     return { kind: 'mine', profileConfirmed: profile.kind === 'data' };
   }
 
-  async function readAuthorisedCurrent(context: AuthorisedReadContext, signal?: TransportSignal, requireManager = false): Promise<CurrentProblem> {
-    const session = await readAdultSession(context, signal);
+  async function readAuthorisedCurrent(context: AuthorisedReadContext, signal?: TransportSignal, requireManager = false,onIssue?:(issue:CurrentReadIssue)=>void): Promise<CurrentProblem> {
+    const session = await readAdultSession(context, signal,onIssue);
     if (session.kind !== 'active') return session;
     const { options } = session;
-    const family = await checkCurrentFamily(context, options);
+    const family = await checkCurrentFamily(context, options,onIssue);
     if (family.kind !== 'matched') return family;
     if (requireManager && !family.isManager) return sessionUnavailable;
     const list = await transport.request('/api/v1/cases', 'get', options);
+    if(list.kind!=='data')onIssue?.(currentReadIssue(list));
     if (list.kind === 'http' && (list.status === 401 || list.status === 403)) return sessionUnavailable;
     if (list.kind !== 'data' || list.status !== 200) return unknown;
     const current = list.data.items.filter(record => record.primary);
@@ -128,9 +145,9 @@ export function createJourney(transport: Transport) {
   async function openAuthorisedCurrent(
     context: AuthorisedReadContext,
     locator: CaseLocator,
-    signal?: TransportSignal,
+    signal?: TransportSignal, requireManager = false,
   ): Promise<CurrentProblem> {
-    const current = await readAuthorisedCurrent(context, signal);
+    const current = await readAuthorisedCurrent(context, signal, requireManager);
     if (current.kind === 'session-unavailable') return current;
     if (current.kind !== 'current' || current.caseId !== locator.caseId || current.version !== locator.version) return unknown;
     const detail = await transport.request('/api/v1/cases/{id}', 'get', {
@@ -205,7 +222,7 @@ export function createJourney(transport: Transport) {
         && summary.scene.state === 'AVAILABLE'
         && (record.phase === 'ASSESSMENT'
           || (record.phase === 'PROBLEM_FORMULATION' || record.phase === 'GOALS')
-            && (summary.scene.value.currentNodeCode === '01004'
+            && (summary.scene.value.currentNodeCode === '01004' || summary.scene.value.currentNodeCode === '01003'
               || isPreparationStep(summary.scene.value.currentNodeCode ?? ''))),
       initialStatementAllowed,
     };
@@ -229,12 +246,14 @@ export function createJourney(transport: Transport) {
     context: AuthorisedReadContext,
     locator: CaseLocator,
     signal?: TransportSignal,
-    correction?: string,
+    correction?: string, previousRelationship = false,
   ): Promise<Assessment & { presentedUnderstanding?: PresentedUnderstanding }> {
-    const current = await openAuthorisedCurrent(context, locator, signal);
+    if(previousRelationship && context.readOnly)return unknown;
+    const current = await openAuthorisedCurrent(context, locator, signal, previousRelationship);
     if (current.kind === 'session-unavailable') return current;
     if (current.kind !== 'current' || current.status !== 'OPEN' || (current.phase !== 'ASSESSMENT' && current.phase !== 'PROBLEM_FORMULATION' && current.phase !== 'GOALS')) return unknown;
-    const assessment = await readAssessmentScene(transport, context, current, signal, correction);
+    const assessment = await readAssessmentScene(transport, context, current, signal, correction, previousRelationship);
+    if (previousRelationship) return assessment;
     if (assessment.kind !== 'assessment' || current.phase !== 'PROBLEM_FORMULATION') return assessment;
     const presentedUnderstanding = await readPresentedUnderstanding(context, current, signal);
     if (presentedUnderstanding?.kind === 'session-unavailable') return presentedUnderstanding;

@@ -86,6 +86,7 @@ interface PlanComponent {
 interface UnderstandingGoalComponent {
   configure(transport: Transport, context: UnderstandingGoalContext, locator: CaseLocator): void;
   takeConfirmedReturn(): CaseLocator | undefined;
+  loadRecheckUnderstanding(): Promise<void>;
   loadPresentedUnderstanding(presented: PresentedUnderstanding): Promise<void>;
   leaveGoalChapter?(): void;
   clear(): void;
@@ -603,7 +604,7 @@ Page({
     this.pendingPlan = undefined;
     this.closedRecord = undefined;
     this.setData({ closureNotice: '' });
-    this.screen?.clear();
+    this.screen?.dispose();
     const journey = transport && createJourney(transport);
     const afterAdviceEntry = this.runtimeEntry;
 
@@ -784,7 +785,8 @@ Page({
         const understanding = this.connectedComponent<UnderstandingGoalComponent>('#understanding-goal');
         if (entry.kind === 'detail') understanding?.configure(transport, context, locator);
         if (entry.kind === 'detail' && entry.focusUnderstanding) {
-          if (presented) void understanding?.loadPresentedUnderstanding(presented);
+          if (entry.focusRecheck) void understanding?.loadRecheckUnderstanding();
+          else if (presented) void understanding?.loadPresentedUnderstanding(presented);
           return;
         }
         const pending = this.pendingPlan;
@@ -1399,6 +1401,18 @@ Page({
     }
   },
 
+  openPreviousRelationship(): void {
+    if(this.data.chapter||this.data.entry.kind!=='detail'||!this.data.entry.canLocatePrevious)return;
+    const answer=this.connectedComponent<PhoneContractComponent & { mayLeave():boolean }>('#a2001-first-answer');
+    if(answer&&!answer.mayLeave())return;
+    void this.screen?.openPreviousRelationship();
+  },
+  openRecheckUnderstanding(): void {
+    if(this.data.chapter||this.data.entry.kind!=='detail'||!this.data.entry.canCheckRecheck)return;
+    const answer=this.connectedComponent<PhoneContractComponent & { mayLeave():boolean }>('#a2001-first-answer');
+    if(answer&&!answer.mayLeave())return;
+    void this.screen?.openRecheckUnderstanding();
+  },
   openAssessmentCorrection(): void {
     void this.screen?.openAssessmentCorrection();
   },

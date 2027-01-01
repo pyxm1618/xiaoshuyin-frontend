@@ -395,7 +395,7 @@ const intakeHashes = {
 export type IntakePrompt = PromptBasis & {
   kind: 'intake'; nodeCode: keyof typeof intakeHashes; question: NonNullable<NodeDetail['content']['question']>;
   selectionRevision: number; contentVersion: string; publication: string; correction: string | undefined;
-  viewer: string;
+  viewer: string; previousRelationship?: true;
 };
 export type IntakeDraft = { answers: string[] };
 type IntakeAnswer = components['schemas']['Assessment01002Answer'] | components['schemas']['Assessment01003Answer'];
@@ -421,7 +421,7 @@ export function intakeRecoveryMatches(recovery: Scene['recovery']): boolean {
       : item.evidenceFamily === 'FAMILY_RELATIONSHIP' && item.evidenceCode === '01003.family_relationship');
 }
 
-export function projectIntake(detail: NodeDetail, viewer: string, correction?: string): IntakePrompt | undefined {
+export function projectIntake(detail: NodeDetail, viewer: string, correction?: string, previousRelationship = false): IntakePrompt | undefined {
   const { node, content, recovery } = detail;
   const { nodeCode } = node;
   const { question, intakePublicationRef } = content;
@@ -430,7 +430,12 @@ export function projectIntake(detail: NodeDetail, viewer: string, correction?: s
     || content.authorityKind !== 'PROFESSIONAL_PUBLISHED' || content.missing.length || !content.contentVersion.trim()
     || !intakePublicationRef || !/^[A-Za-z0-9_-]{40,4096}$/.test(intakePublicationRef)) return;
   const held = node.branchReasonCodes.includes('INTEGRATED_TRIAGE_INSUFFICIENT');
-  if (correction) {
+  if (previousRelationship) {
+    const reachable = detail.reachableNodes.filter(item => item.nodeCode === '01003');
+    if (correction || nodeCode !== '01003' || !['COMPLETED','BLOCKED'].includes(node.status)
+      || !node.outputRefs.some(item => item.type === 'ASSERTION') || reachable.length !== 1
+      || reachable[0]?.sourceNodeCode !== '01003' || detail.activeNodes.some(item => item.nodeCode === '01003')) return;
+  } else if (correction) {
     if (!intakeRecoveryMatches(recovery) || recovery?.correctionTargetNodeCode !== nodeCode
       || !(node.status === 'COMPLETED' || node.status === 'BLOCKED' || node.status === 'IN_PROGRESS' && held)) return;
   } else if (recovery || held || !detail.activeNodes.some(active => active.nodeCode === nodeCode
@@ -439,7 +444,7 @@ export function projectIntake(detail: NodeDetail, viewer: string, correction?: s
   const canonical = JSON.stringify({ maxSelections, minSelections, options: options.map(({ label, value }) => ({ label, value })),
     selection, submissionKind, text });
   if (noticeHash(canonical) !== intakeHashes[nodeCode]) return;
-  return { kind: 'intake', nodeCode, question, viewer, correction, publication: intakePublicationRef,
+  return { kind: 'intake', nodeCode, question, viewer, correction, ...(previousRelationship ? { previousRelationship: true } : {}), publication: intakePublicationRef,
     caseId: detail.caseId, caseVersion: detail.caseVersion, targetPersonId: detail.targetPersonId,
     scenePackageVersion: detail.scenePackageVersion, nodeRevision: node.revision,
     selectionRevision: detail.targetSelectionRevision, contentVersion: content.contentVersion };

@@ -1628,3 +1628,65 @@ it.each([
   expect(component.triggerEvent).toHaveBeenCalledWith('assessmenthome');
   expect(calls.map(call => call.method)).toEqual(['POST', 'GET']);
 });
+
+import { intakeFixture } from './assessment-fixtures.mjs';
+import { returnSummary as m1Summary } from './fixtures.mjs';
+it.each(['B','UNKNOWN','DECLINED'])('opens the seen 01003 from the actual case page, selects and explicitly posts %s without rechecking F',async choice=>{
+  let pageDef,panelDef;
+  vi.stubGlobal('Page',def=>pageDef=def);vi.stubGlobal('Component',def=>panelDef=def);
+  vi.stubGlobal('wx',{getRandomValues({success}){success({randomValues:new Uint8Array(16).fill(91).buffer});}});
+  await import('../../apps/miniprogram/pages/family-entry/index');
+  await import('../../apps/miniprogram/pages/assessment-response/index');
+  const f=intakeFixture(readFileSync('Docs/V1产品需求.md','utf8'),'01003'), initial=f.commit('A2003'), response=[],caseUrl='/api/v1/cases/'+caseId;
+  initial.reachableNodes.push(f.scene.reachableNodes[0]);
+  const record={...openAssessment,phase:'GOALS'};
+  Object.assign(f.responses,{ '/api/v1/cases':[200,{items:[record]}],[caseUrl]:[200,record],[caseUrl+'/return-summary']:[200,m1Summary(record)] });
+  const {transport:original}=scenario(f.responses);
+  const transport={request(path,method,args,...rest){
+    if(method==='post'){
+      response.push(args);const saved={...initial.nodes[0],revision:3,branchReasonCodes:['SERVICE_DECISION']};
+      const after={...initial,nodes:[saved,initial.currentNode]};f.responses[f.path]=[200,after];
+      f.responses[f.url]=[200,{...f.responses[f.url][1],node:saved}];f.responses[f.url+'/responses']=[200,after];
+    }
+    return original.request(path,method,args,...rest);
+  }};
+  const panel={...panelDef.methods,data:{...panelDef.data},setData(change){Object.assign(this.data,change);},triggerEvent:vi.fn()};
+  const page={...pageDef,data:{...pageDef.data},selectComponent(selector){return this.data.entry?.hasPrompt&&selector==='#assessment-response'?panel:null;},
+    setData(change,rendered){Object.assign(this.data,change);rendered?.();}};
+  page.connectJourney(transport,context);await vi.waitFor(()=>expect(page.data.entry.kind).toBe('current'));page.openCurrent();
+  await vi.waitFor(()=>expect(page.data.entry.canLocatePrevious).toBe(true));
+  const familyWxml=readFileSync('apps/miniprogram/pages/family-entry/index.wxml','utf8');
+  const action=familyWxml.match(/wx:if="{{entry.canLocatePrevious}}" bindtap="(\w+)"/)[1];page[action]();
+  await vi.waitFor(()=>expect(panel.data.view.kind).toBe('intake'));expect(panel.data.view.correcting).toBe(true);
+  expect(panel.data.view.options.every(item=>!item.selected)).toBe(true);expect(response).toHaveLength(0);
+  panel.toggleIntake({currentTarget:{dataset:{index:panel.data.view.options.findIndex(item=>item.value===choice)}}});
+  expect(response).toHaveLength(0);await Promise.all([panel.submit(),panel.submit()]);
+  expect(response).toHaveLength(1);expect(response[0].body).toEqual({targetPersonId:f.scene.targetPersonId,expectedCaseVersion:record.version,
+    expectedNodeRevision:2,expectedScenePackageVersion:'v1',expectedIntakePublicationRef:f.detail.content.intakePublicationRef,
+    response:choice==='B'?{state:'KNOWN',selection:'B'}:{state:choice}});
+  expect(panel.data.view.kind).toBe('recorded');panel.reopen();expect(panel.triggerEvent).toHaveBeenCalledWith('assessmentprogress');
+});
+
+it('replaces the family-entry screen with one render, cancelling old authorised work before new loading',async()=>{
+  vi.resetModules();let definition;vi.stubGlobal('Page',value=>definition=value);
+  await import('../../apps/miniprogram/pages/family-entry/index');
+  const {transport,calls}=scenario({...assessmentResponses,'/api/v1/cases':[200,{items:[openAssessment]}]});
+  const rendered=[];const page={...definition,data:structuredClone(definition.data),selectComponent(){return null;},
+    setData(change,done){if(change.entry)rendered.push(change.entry.kind);Object.assign(this.data,change);done?.();}};
+  page.connectJourney(transport,context);await vi.waitFor(()=>expect(page.data.entry.kind).toBe('current'));
+  const old=page.screen,offset=rendered.length;
+  page.connectJourney(transport,{...context});await vi.waitFor(()=>expect(page.data.entry.kind).toBe('current'));
+  expect(rendered.slice(offset)).toEqual(['loading','current']);expect(page.screen).not.toBe(old);
+  expect(calls.every(c=>c[1]==='GET')).toBe(true);
+});
+
+it('disposes a replaced entry screen without a second repaint, cancels a late read and does not resurrect it; normal clear still renders',async()=>{
+  let resume,signal,reads=0;const views=[],nav=[];
+  const journey={readAuthorisedCurrent(_context,cancel){reads++;signal=cancel;return new Promise(resolve=>{resume=resolve;});}};
+  const screen=createEntryScreen(journey,view=>views.push(view.kind),context,(_section,visible)=>nav.push(visible));
+  const pending=screen.refresh();expect(views).toEqual(['loading']);
+  screen.dispose();expect(signal.cancelled).toBe(true);expect(nav).toEqual([false]);expect(views).toEqual(['loading']);
+  resume({kind:'no-current'});await pending;await screen.refresh();expect(reads).toBe(1);expect(views).toEqual(['loading']);
+  const ordinary=createEntryScreen(journey,view=>views.push(view.kind),context);
+  ordinary.clear();expect(views).toEqual(['loading','loading']);
+});

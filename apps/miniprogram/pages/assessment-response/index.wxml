@@ -127,6 +127,7 @@
       <view class="x-note">{{view.document.reminderNote}}</view>
     </block>
     <view wx:elif="{{view.kind === 'recorded' && view.returnsHome}}">已记录你的选择。</view>
+    <view wx:elif="{{view.kind === 'recorded-source-unavailable'}}">已核对这次回答的记录。现在暂时不能读取原题，请返回查看当前进展，不必重复提交。</view>
     <view wx:elif="{{view.kind === 'recorded'}}">已记录你的回答。</view>
     <view wx:elif="{{view.kind === 'timeline-required'}}">请先更新你的时间线，再生成方案总结。</view>
     <view wx:elif="{{view.kind === 'incomplete'}}">还需要补充信息，请查看当前进展。</view>

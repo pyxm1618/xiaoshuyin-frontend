@@ -901,3 +901,93 @@ async function independentVerifiedProcessingAndFirstBaselineContract(caseId:stri
  await transport.request(list,'get',source,{firstGoalBaseline:true,verifiedPendingProcessing:true});
 }
 void independentVerifiedProcessingAndFirstBaselineContract;
+
+// T025: the source-generated wire schema is deliberately broader than any one
+// request. Neither a successful sibling view nor a minimal shared receipt gives
+// access to another branch without selecting it at the original call site.
+async function t025RequestBoundTypes(id:string,token:string){
+  const member='/api/v1/families/{id}/own-observed-member-names',scene='/api/v1/cases/{id}/scene',
+    node='/api/v1/cases/{id}/scene/nodes/{nodeCode}/responses',goal='/api/v1/cases/{id}/goals/current',
+    message='/api/v1/cases/{id}/messages',o={pathParams:{id}},header={'Idempotency-Key':token};
+  const created=await transport.request(member,'get',{...o,query:{view:'OWN_CREATED_UNNAMED',after:id}});
+  if (created.kind==='data' && created.data.state!=='UNAVAILABLE'){
+    acceptsString(created.data.items[0]?.creationRef);
+    // @ts-expect-error not the already recorded name projected by the ordinary read
+    acceptsString(created.data.items[0]?.valueId);
+  }
+  const earlier=await transport.request(scene,'get',{...o,query:{view:'A2001_AFTER_ADVICE'}});
+  if(earlier.kind==='data' && earlier.data.status==='AVAILABLE'){
+    acceptsString(earlier.data.allowedChoices[0]);
+    // @ts-expect-error the same AVAILABLE spelling cannot widen after-advice into recheck
+    acceptsString(earlier.data.manualReview);
+  }
+  const recheck=await transport.request(scene,'get',{...o,query:{view:'PROBLEM_FORMULATION_RECHECK'}});
+  if(recheck.kind==='data' && recheck.data.status==='AVAILABLE'){
+    acceptsString(recheck.data.allowedActions[0]);acceptsString(recheck.data.currentBasis.primaryProblem);
+    // @ts-expect-error other AVAILABLE shape
+    acceptsString(recheck.data.allowedChoices[0]);
+  }
+  if(recheck.kind==='data' && recheck.data.status==='PRESENTED_RECHECK'){
+    acceptsString(recheck.data.formulationId);
+    // @ts-expect-error presented has no action
+    acceptsString(recheck.data.allowedActions[0]);
+  }
+  const a={targetPersonId:id,expectedCaseVersion:5,expectedNodeRevision:0,expectedScenePackageVersion:'v1',
+    response:{action:'RECHECK_PROBLEM_FORMULATION',expectedFormulationId:id,expectedFormulationVersion:2,manualReviewAction:'RECHECK_CURRENT_BASIS'}} as const;
+  await transport.request(node,'post',{pathParams:{id,nodeCode:'01003'},header,body:a});
+  // @ts-expect-error no recheck on another node
+  await transport.request(node,'post',{pathParams:{id,nodeCode:'A4011'},header,body:a});
+  // @ts-expect-error reserved fields with wrong recheck action cannot enter generic legacy
+  await transport.request(node,'post',{pathParams:{id,nodeCode:'01003'},header,body:{...a,response:{...a.response,action:'ALIEN'}}});
+  // @ts-expect-error 01003's ordinary answer does not accept action
+  await transport.request(node,'post',{pathParams:{id,nodeCode:'01003'},header,body:{...a,response:{action:'different'}}});
+  // @ts-expect-error no omitted body with a reserved action on another node
+  await transport.request(node,'post',{pathParams:{id,nodeCode:'01002'},header,body:{...a,response:{action:'RECHECK_PROBLEM_FORMULATION'}}});
+  const leaked={...a,expectedIntakePublicationRef:'not-this-branch'};
+  // @ts-expect-error a recheck cannot mix in publication credentials even via a variable
+  await transport.request(node,'post',{pathParams:{id,nodeCode:'01003'},header,body:leaked});
+  const bq={baselineForGoalId:id,baselineForGoalVersion:4},oq={observationForGoalId:id,observationForGoalVersion:4,observationKind:'PENDING'} as const;
+  const normal=await transport.request(goal,'get',o),base=await transport.request(goal,'get',{...o,query:bq}),
+    pending=await transport.request(goal,'get',{...o,query:oq});
+  if(normal.kind==='data'){
+    // @ts-expect-error no private block in default data
+    acceptsString(normal.data.ownOriginalBaseline.state);
+  }
+  if(base.kind==='data'){
+    acceptsString(base.data.ownOriginalBaseline.state);
+    // @ts-expect-error other private block is not a baseline
+    acceptsString(base.data.ownCurrentObservation.state);
+  }
+  if(pending.kind==='data' && pending.data.ownCurrentObservation.state==='AVAILABLE'){
+    const k:'PENDING'=pending.data.ownCurrentObservation.kind;void k;
+    acceptsString(pending.data.ownCurrentObservation.proof.selectionToken);
+    // @ts-expect-error a pending observation is never a responsibility successor
+    void pending.data.ownCurrentObservation.proof.adoptedGoalVersion;
+  }
+  // @ts-expect-error partial selector does not choose a response owner
+  await transport.request(goal,'get',{...o,query:{baselineForGoalId:id}});
+  // @ts-expect-error no mixed selectors (including non-literal input)
+  await transport.request(goal,'get',{...o,query:{...oq,...bq}});
+  // @ts-expect-error broad type arguments cannot bypass the response selector
+  await transport.request<typeof goal,'get'>(goal,'get',{...o,query:{observationKind:'PENDING'}});
+  const body={mode:'CURRENT_GOAL_OBSERVATION',expectedCaseVersion:5,formulationId:id,formulationVersion:2,goalId:id,
+    goalVersion:4,content:'家庭观察',selection:{action:'RECORD_IF_NONE'}} as const;
+  const opt={...o,header:{...header,'If-Match':'"case-v5"' as const},body};
+  const recorded=await transport.request(message,'post',opt,{currentGoalObservation:true});
+  if(recorded.kind==='data'){
+    acceptsString(recorded.data.id); acceptsString(recorded.data.caseId);
+    // @ts-expect-error not a dialogue run
+    acceptsString(recorded.data.run_id);
+  }
+  // @ts-expect-error separate local opt-in is mandatory even for a variable
+  await transport.request(message,'post',opt);
+  // @ts-expect-error not a FIRST observation
+  await transport.request(message,'post',opt,{firstGoalBaseline:true});
+  // @ts-expect-error strong case tag required
+  await transport.request(message,'post',{...opt,header},{currentGoalObservation:true});
+  // @ts-expect-error wrong tag kind
+  await transport.request(message,'post',{...opt,header:{...header,'If-Match':'W/"case-v5"'}},{currentGoalObservation:true});
+  // @ts-expect-error no local selection flag in serialized options
+  await transport.request(message,'post',{...opt,currentGoalObservation:true},{currentGoalObservation:true});
+}
+void t025RequestBoundTypes;

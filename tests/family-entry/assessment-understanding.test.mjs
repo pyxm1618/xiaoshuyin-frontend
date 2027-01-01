@@ -215,3 +215,19 @@ it.each(['session-cleared', 'case-rebound'])('drops the pending opening before r
   expect(calls).toEqual([]);
   expect(formulationPanel.data.view).toEqual({ kind: 'hidden' });
 });
+
+it('returns from the original case to the separate recheck host after a cold read, without handing over stale F or writing',async()=>{
+  vi.resetModules();let def;vi.stubGlobal('Page',v=>def=v);await import('../../apps/miniprogram/pages/family-entry/index');
+  const r={...record,phase:'GOALS'},resp={...assessmentResponses,'/api/v1/cases':[200,{items:[r]}],[casePath]:[200,r],
+    [casePath+'/return-summary']:[200,{...returnSummary(r),understanding:{state:'AVAILABLE',value:{formulationId,formulationVersion:1,status:'CONFIRMED',reviewState:'NEEDS_REVIEW'}}}]};
+  const {transport,calls}=scenario(resp),log=[];
+  const host={clear(){},configure(t,c,l){log.push(['configure',l]);},loadRecheckUnderstanding(...args){log.push(['recheck',...args]);},loadPresentedUnderstanding(){throw Error('stale F');}};
+  const page={...def,data:{...def.data},selectComponent(selector){return this.data.entry.kind==='detail'&&selector==='#understanding-goal'?host:null;},
+    setData(change,done){Object.assign(this.data,change);done?.();}};
+  page.connectJourney(transport,testReadContext);await vi.waitFor(()=>expect(page.data.entry.kind).toBe('current'));
+  page.openCurrent();await vi.waitFor(()=>expect(page.data.entry.canCheckRecheck).toBe(true));
+  page.openRecheckUnderstanding();await vi.waitFor(()=>expect(log.at(-1)).toEqual(['recheck']));
+  expect(log.at(-2)).toEqual(['configure',{caseId,version:r.version}]);
+  expect(page.data.entry).toMatchObject({focusUnderstanding:true,focusRecheck:true});
+  expect(calls.every(call=>call[1]==='GET')).toBe(true);
+});

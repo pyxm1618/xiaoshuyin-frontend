@@ -12,7 +12,7 @@ import {
   staffDataRequestListPath, validStaffVerifiedProcessingRequest,
   memberPatchPath, ownObservedMemberNamesPath, validOwnObservedMemberRequest,
   decodeOwnObservedMemberResponse, hasMemberIfMatch,
-  caseMessagesPath, validFirstGoalBaselineRequest,
+  caseMessagesPath, validFirstGoalBaselineRequest, validBoundRequest,
 } from './response-contract';
 import { operationResponses } from './contract-statuses';
 
@@ -79,8 +79,11 @@ type SharedRequestArguments<Alternatives> = 'unsupported' extends Alternatives
     : never;
 
 type RequestCall<Path extends keyof paths, Method extends OperationMethods<Path>> =
-  [typeof memberPatchPath] extends [Path] ? ['patch'] extends [Method] ? never : OrdinaryRequestCall<Path, Method>
-    : OrdinaryRequestCall<Path, Method>;
+  [Extract<Path,typeof ownObservedMemberNamesPath | SceneRoute | GoalRoute>] extends [never] ?
+    [NodeResponseRoute] extends [Path] ? ['post'] extends [Method] ? never : OrdinaryRequestCall<Path,Method> :
+    [typeof memberPatchPath] extends [Path] ? ['patch'] extends [Method] ? never : OrdinaryRequestCall<Path, Method>
+    : OrdinaryRequestCall<Path, Method>
+  : ['get'] extends [Method] ? never : OrdinaryRequestCall<Path, Method>;
 
 type OrdinaryRequestCall<Path extends keyof paths, Method extends OperationMethods<Path>> =
   true extends HasAlternatives<Path> | HasAlternatives<Method>
@@ -110,13 +113,18 @@ type MeReceiptQuery = { scopeKind?: never; caseId?: never; view: 'DATA_REQUEST_R
 
 type MessageBody = NonNullable<BodyOption<operations['createCaseMessage']>['body']>;
 type MarkedBaselineBody = Extract<MessageBody,{mode:'FIRST_GOAL_BASELINE'}>;
+type CurrentObservationBody = Extract<MessageBody,{mode:'CURRENT_GOAL_OBSERVATION'}>;
 type LegacyMessageBody = Exclude<MessageBody,{mode:'FIRST_GOAL_BASELINE'} | {mode:unknown}>
-  & {mode?:never} | Exclude<Extract<MessageBody,{mode:unknown}>,MarkedBaselineBody>;
+  & {mode?:never} | Exclude<Extract<MessageBody,{mode:unknown}>,MarkedBaselineBody | CurrentObservationBody>;
 
 export type RequestOptions<Path extends keyof paths, Method extends OperationMethods<Path>> = {
   bearerToken?: string;
   signal?: TransportSignal;
   timeoutMs?: number;
+  // Optional local failure classification for GET only; no acceptance of an invalid body.
+  classifyReadFailure?: Method extends 'get' ? true : never;
+  // Local-only signal at the real platform write dispatch boundary.
+  onWriteDispatch?: Method extends 'post'|'patch'|'put'|'delete' ? ()=>void : never;
 } & (Path extends typeof mePath
   ? Omit<ContractOptions<OperationFor<Path, Method>>, 'query'> & { query?: MeExportHistoryQuery | MeReceiptQuery | MeSourceQuery | { view?: never; cursor?: never; caseId?: never; scopeKind?: never } }
   : Path extends typeof staffDataRequestListPath
@@ -125,8 +133,9 @@ export type RequestOptions<Path extends keyof paths, Method extends OperationMet
       : ContractOptions<OperationFor<Path,Method>>
     : Path extends typeof caseMessagesPath
     ? Method extends 'post'
-      ? Omit<ContractOptions<OperationFor<Path,Method>>,'body'> & {body:LegacyMessageBody;firstGoalBaseline?:never}
+      ? Omit<ContractOptions<OperationFor<Path,Method>>,'body'> & {body:LegacyMessageBody;firstGoalBaseline?:never;currentGoalObservation?:never}
       : ContractOptions<OperationFor<Path,Method>>
+  : Path extends NodeResponseRoute ? NodeRequestOptions<OperationFor<Path,Method>>
   : Path extends StaffReferralsRoute
     ? Method extends 'get'
       ? Omit<ContractOptions<OperationFor<Path,Method>>,'query'> & {query?:{view?:'CONTACT_SELECTION'};outcomeSelection?:never}
@@ -155,7 +164,7 @@ type RawTransportResult<Path extends keyof paths, Method extends OperationMethod
   | { kind: 'network' }
   | { kind: 'timeout' }
   | { kind: 'cancelled' }
-  | { kind: 'invalid' };
+  | { kind: 'invalid'; readFailureStatus?: number };
 
 type StaffDataRequestListRoute = typeof staffDataRequestListPath;
 type StaffWorkRead = RawTransportResult<StaffDataRequestListRoute,'get'>;
@@ -181,6 +190,48 @@ type SceneRoute = '/api/v1/cases/{id}/scene';
 type CurrentFormulationRoute = '/api/v1/cases/{id}/problem-formulations/current';
 type SceneReadResult = TransportResult<SceneRoute, 'get'>;
 type FormulationReadResult = TransportResult<CurrentFormulationRoute, 'get'>;
+type GoalRoute='/api/v1/cases/{id}/goals/current';
+type NodeResponseRoute='/api/v1/cases/{id}/scene/nodes/{nodeCode}/responses';
+type NodeBase=ContractOptions<operations['completeDigitalUseSceneNode']>;
+type RecheckNodeBody=Extract<NodeBase['body'],{response:{action:'RECHECK_PROBLEM_FORMULATION'}}>;
+type NodeLegacyBody=Exclude<NodeBase['body'],RecheckNodeBody> & {response:{
+  expectedFormulationId?:never;expectedFormulationVersion?:never;manualReviewAction?:never;
+}};
+type NodeRequestOptions<Op> = Omit<ContractOptions<Op>,'body'|'pathParams'> & (
+  {body:NodeLegacyBody;pathParams:NodeBase['pathParams']} |
+  {body:RecheckNodeBody;pathParams:NodeBase['pathParams'] & {nodeCode:'01003'}});
+type NodeOptions=RequestOptions<NodeResponseRoute,'post'>;
+type RecheckKeys=keyof RecheckNodeBody['response'];
+type NodeActionCheck<O extends NodeOptions> = O extends {body:{response:infer R};pathParams:{nodeCode:infer N}}
+  ? R extends {action:infer A}
+    ? A extends 'RECHECK_PROBLEM_FORMULATION'
+      ? N extends '01003' ? O['body'] extends RecheckNodeBody
+        ? Exclude<keyof R,RecheckKeys> extends never ? Exclude<keyof O['body'],keyof RecheckNodeBody> extends never ? unknown : never : never
+        : never : never
+      : N extends '01003' ? never : unknown
+    : unknown : never;
+type CurrentObservationOptions=Omit<FirstGoalBaselineOptions,'body'|'header'> & {
+  body:CurrentObservationBody;header:NonNullable<ContractOptions<operations['createCaseMessage']>['header']> & {'If-Match':`"case-v${number}"`};
+};
+export type CurrentGoalObservationRecordResult=FirstGoalBaselineRecordResult;
+type OwnMemberRead=TransportResult<typeof ownObservedMemberNamesPath,'get'>;
+type MemberReadOptions=RequestOptions<typeof ownObservedMemberNamesPath,'get'>;
+type OwnQuery=NonNullable<MemberReadOptions['query']>;
+type GoalOptions=RequestOptions<GoalRoute,'get'>;
+type GQ=NonNullable<GoalOptions['query']>;
+type OnlyQuery<Q,K extends keyof Q> = Required<Pick<Q,K>> & {[P in Exclude<keyof Q,K>]?:never};
+type BaseQuery=OnlyQuery<GQ,'baselineForGoalId'|'baselineForGoalVersion'>;
+type ObsQuery=OnlyQuery<GQ,'observationForGoalId'|'observationForGoalVersion'|'observationKind'>;
+type GoalRead=TransportResult<GoalRoute,'get'>;
+type GoalData=Extract<GoalRead,{kind:'data'}>['data'];
+type GoalPersonal='ownOriginalBaseline'|'ownCurrentObservation';
+type GoalView<K extends GoalPersonal|never=never,Kind extends ObsQuery['observationKind']=ObsQuery['observationKind']>=
+  Exclude<GoalRead,{kind:'data'}> | (Omit<Extract<GoalRead,{kind:'data'}>,'data'> & {data:Omit<GoalData,GoalPersonal> & {
+    [P in K]-?:P extends 'ownCurrentObservation' ? (
+      Extract<NonNullable<GoalData[P]>,{state:'UNAVAILABLE'}> |
+      (Extract<NonNullable<GoalData[P]>,{state:'AVAILABLE'}> & {kind:Kind;proof:
+        Kind extends 'PENDING' ? Extract<Extract<NonNullable<GoalData[P]>,{state:'AVAILABLE'}>['proof'],{kind:'DIRECT'}> :
+        Extract<NonNullable<GoalData[P]>,{state:'AVAILABLE'}>['proof']})) : NonNullable<GoalData[P]>}});
 type DefaultSceneRead = Exclude<SceneReadResult, {kind: 'data'}> | (Extract<SceneReadResult, {kind: 'data'}> & {
   data: Extract<Extract<SceneReadResult, {kind: 'data'}>['data'], {sceneCode: 'DIGITAL_USE'; nodes: unknown[]}>;
 });
@@ -359,6 +410,15 @@ type WarmMemberResult = Exclude<MemberPatchResult, {status: 204 | 503}>;
 type ColdMemberResult = Exclude<MemberPatchResult, {status: 200}>;
 
 export interface Transport {
+  request<const O extends NodeOptions>(path:NodeResponseRoute, method:'post',
+    options:O & NodeActionCheck<NoInfer<O>>): Promise<TransportResult<NodeResponseRoute,'post'>>;
+  request(path:typeof caseMessagesPath, method:'post', options:CurrentObservationOptions, localMode:{currentGoalObservation:true}): Promise<CurrentGoalObservationRecordResult>;
+  request(path:typeof ownObservedMemberNamesPath, method:'get', options:MemberReadOptions & {query:OwnQuery & {view:'OWN_CREATED_UNNAMED'}}): Promise<ConsentBranch<OwnMemberRead,{state:'OWN_CREATED_UNNAMED'|'UNAVAILABLE'}>>;
+  request(path:typeof ownObservedMemberNamesPath, method:'get', options:MemberReadOptions & {query?:OwnQuery & {view?:never}}): Promise<ConsentBranch<OwnMemberRead,{state:'AVAILABLE'|'UNAVAILABLE'}>>;
+  request(path:SceneRoute, method:'get', options:RequestOptions<SceneRoute,'get'> & {query:{view:'PROBLEM_FORMULATION_RECHECK'}}): Promise<ProjectedGet<SceneRoute,{manualReview:unknown} | {status:'UNAVAILABLE'}>>;
+  request(path:GoalRoute, method:'get', options:GoalOptions & {query?:OnlyQuery<GQ,never>}): Promise<GoalView>;
+  request(path:GoalRoute, method:'get', options:GoalOptions & {query:BaseQuery}): Promise<GoalView<'ownOriginalBaseline'>>;
+  request<K extends ObsQuery['observationKind']>(path:GoalRoute, method:'get', options:GoalOptions & {query:ObsQuery & {observationKind:K}}): Promise<GoalView<'ownCurrentObservation',K>>;
   request(path:typeof caseMessagesPath, method:'post', options:FirstGoalBaselineOptions,
     localMode:LocalFirstGoalBaselineMode): Promise<FirstGoalBaselineRecordResult>;
   request<const O extends MemberColdBase>(path: typeof memberPatchPath, method: 'patch',
@@ -394,7 +454,7 @@ export interface Transport {
   request(path: typeof tasksPath, method: 'get', options: TaskOptions<ClosedExecutionReferenceQuery>): Promise<TaskResult<ClosedExecutionReferenceQuery>>;
   request(path: typeof tasksPath, method: 'get', options: TaskOptions<TaskHistoryQuery>): Promise<TaskResult<TaskHistoryQuery>>;
   request(path: typeof tasksPath, method: 'get', options: TaskOptions<CurrentTaskQuery>): Promise<TaskResult<CurrentTaskQuery>>;
-  request(path: SceneRoute, method: 'get', options: RequestOptions<SceneRoute,'get'> & {query:{view:'A2001_AFTER_ADVICE'}}): Promise<ProjectedGet<SceneRoute,{status: 'AVAILABLE' | 'UNAVAILABLE'}>>;
+  request(path: SceneRoute, method: 'get', options: RequestOptions<SceneRoute,'get'> & {query:{view:'A2001_AFTER_ADVICE'}}): Promise<ProjectedGet<SceneRoute,{allowedChoices:unknown} | {status:'UNAVAILABLE'}>>;
   request(path: CurrentFormulationRoute, method: 'get', options: RequestOptions<CurrentFormulationRoute,'get'> & {query:{view:'HISTORICAL_PRIMARY'}}): Promise<ProjectedGet<CurrentFormulationRoute,{sourceDisclosure:unknown}>>;
   request(path: StaffDataRequestListRoute, method:'get', options:StaffVerifiedProcessingOptions, localMode:LocalVerifiedPendingProcessing): Promise<StaffVerifiedProcessingResult>;
   request(path: StaffReferralsRoute, method:'get', options:StaffOutcomeRequestOptions, localMode:LocalOutcomeSelection): Promise<ProjectedGet<StaffReferralsRoute,{items:{outcomes:unknown}[]}>>;
@@ -444,6 +504,8 @@ export interface TransportConfig {
 }
 
 interface RuntimeOptions {
+  onWriteDispatch?: ()=>void;
+  classifyReadFailure?: true;
   originalAttachment?: boolean;
   exportVersion?: boolean;
   query?: Record<string, unknown>;
@@ -527,7 +589,7 @@ function buildInit(
   return init;
 }
 
-type DispatchResult = ReturnType<typeof decodeResponse> | (Extract<ReturnType<typeof decodeResponse>,{kind:'data'}> & {originalBytes:ArrayBuffer}) | { kind: 'timeout' } | { kind: 'cancelled' } | { kind: 'network' };
+type DispatchResult = ReturnType<typeof decodeResponse> | {kind:'invalid';readFailureStatus?:number} | (Extract<ReturnType<typeof decodeResponse>,{kind:'data'}> & {originalBytes:ArrayBuffer}) | { kind: 'timeout' } | { kind: 'cancelled' } | { kind: 'network' };
 
 function classifyFailure(errMsg: string): DispatchResult {
   const reason = errMsg.replace(/^request:fail\s*/i, '').trim().toLowerCase();
@@ -570,6 +632,8 @@ function dispatch(
   method: string,
   exportVersion: boolean,
   ownObservedMemberName: boolean,
+  classifyReadFailure: boolean,
+  onWriteDispatch?: ()=>void,
 ): Promise<DispatchResult> {
   return new Promise((resolve) => {
     let settled = false;
@@ -599,13 +663,25 @@ function dispatch(
     });
 
     try {
+      if(settled)return;
+      // Validation, cancellation and ownership gating happened above. This
+      // marks an actual handoff attempt only, never an HTTP success or receipt.
+      try{onWriteDispatch?.();}catch{/* An internal observer cannot change whether the write is dispatched. */}
       task = platform.request({
         ...init,
         success: ({ statusCode, data, header }) => {
-          settle(() => init.responseType === 'arraybuffer' ? decodeReturnFile(statusCode,data,header,init.url)
-            : ((path === memberPatchPath && method === 'patch') || (path === ownObservedMemberNamesPath && method === 'get'))
-              ? decodeOwnObservedMemberResponse(path, method, statusCode, data, header, init, ownObservedMemberName)
-              : decodeResponse(path, method, statusCode, data, header, init.url, init.data, exportVersion, init.header['If-Match']));
+          settle(() => {
+            const decoded=init.responseType === 'arraybuffer' ? decodeReturnFile(statusCode,data,header,init.url)
+              : ((path === memberPatchPath && method === 'patch') || (path === ownObservedMemberNamesPath && method === 'get'))
+                ? decodeOwnObservedMemberResponse(path, method, statusCode, data, header, init, ownObservedMemberName)
+                : decodeResponse(path, method, statusCode, data, header, init.url, init.data, exportVersion, init.header['If-Match']);
+            // A gateway 5xx (or a denied/conflicting read) can lack the
+            // route's formal error schema or no-store header. Never decode
+            // it as valid data; expose only the opted-in failure status to
+            // the local editor, so it can withhold its own draft and retry.
+            return classifyReadFailure&&decoded.kind==='invalid'&&Number.isInteger(statusCode)&&statusCode>=400&&statusCode<=599
+              ? {kind:'invalid',readFailureStatus:statusCode} : decoded;
+          });
         },
         fail: ({ errMsg }) => {
           settle(() => classifyFailure(errMsg));
@@ -624,6 +700,15 @@ export function createTransport(config: TransportConfig): Transport {
   const baseUrl = config.baseUrl.replace(/\/+$/, '');
   const platform = config.platform ?? wechatPlatform;
 
+  function request<const O extends NodeOptions>(path:NodeResponseRoute, method:'post',
+    options:O & NodeActionCheck<NoInfer<O>>): Promise<TransportResult<NodeResponseRoute,'post'>>;
+  function request(path:typeof caseMessagesPath, method:'post', options:CurrentObservationOptions, localMode:{currentGoalObservation:true}): Promise<CurrentGoalObservationRecordResult>;
+  function request(path:typeof ownObservedMemberNamesPath, method:'get', options:MemberReadOptions & {query:OwnQuery & {view:'OWN_CREATED_UNNAMED'}}): Promise<ConsentBranch<OwnMemberRead,{state:'OWN_CREATED_UNNAMED'|'UNAVAILABLE'}>>;
+  function request(path:typeof ownObservedMemberNamesPath, method:'get', options:MemberReadOptions & {query?:OwnQuery & {view?:never}}): Promise<ConsentBranch<OwnMemberRead,{state:'AVAILABLE'|'UNAVAILABLE'}>>;
+  function request(path:SceneRoute, method:'get', options:RequestOptions<SceneRoute,'get'> & {query:{view:'PROBLEM_FORMULATION_RECHECK'}}): Promise<ProjectedGet<SceneRoute,{manualReview:unknown} | {status:'UNAVAILABLE'}>>;
+  function request(path:GoalRoute, method:'get', options:GoalOptions & {query?:OnlyQuery<GQ,never>}): Promise<GoalView>;
+  function request(path:GoalRoute, method:'get', options:GoalOptions & {query:BaseQuery}): Promise<GoalView<'ownOriginalBaseline'>>;
+  function request<K extends ObsQuery['observationKind']>(path:GoalRoute, method:'get', options:GoalOptions & {query:ObsQuery & {observationKind:K}}): Promise<GoalView<'ownCurrentObservation',K>>;
   function request(path:typeof caseMessagesPath, method:'post', options:FirstGoalBaselineOptions,
     localMode:LocalFirstGoalBaselineMode): Promise<FirstGoalBaselineRecordResult>;
   function request<const O extends MemberColdBase>(path: typeof memberPatchPath, method: 'patch',
@@ -659,7 +744,7 @@ export function createTransport(config: TransportConfig): Transport {
   function request(path: typeof tasksPath, method: 'get', options: TaskOptions<ClosedExecutionReferenceQuery>): Promise<TaskResult<ClosedExecutionReferenceQuery>>;
   function request(path: typeof tasksPath, method: 'get', options: TaskOptions<TaskHistoryQuery>): Promise<TaskResult<TaskHistoryQuery>>;
   function request(path: typeof tasksPath, method: 'get', options: TaskOptions<CurrentTaskQuery>): Promise<TaskResult<CurrentTaskQuery>>;
-  function request(path: SceneRoute, method: 'get', options: RequestOptions<SceneRoute,'get'> & {query:{view:'A2001_AFTER_ADVICE'}}): Promise<ProjectedGet<SceneRoute,{status: 'AVAILABLE' | 'UNAVAILABLE'}>>;
+  function request(path: SceneRoute, method: 'get', options: RequestOptions<SceneRoute,'get'> & {query:{view:'A2001_AFTER_ADVICE'}}): Promise<ProjectedGet<SceneRoute,{allowedChoices:unknown} | {status:'UNAVAILABLE'}>>;
   function request(path: CurrentFormulationRoute, method: 'get', options: RequestOptions<CurrentFormulationRoute,'get'> & {query:{view:'HISTORICAL_PRIMARY'}}): Promise<ProjectedGet<CurrentFormulationRoute,{sourceDisclosure:unknown}>>;
   function request(path: StaffDataRequestListRoute, method:'get', options:StaffVerifiedProcessingOptions, localMode:LocalVerifiedPendingProcessing): Promise<StaffVerifiedProcessingResult>;
   function request(path: StaffReferralsRoute, method:'get', options:StaffOutcomeRequestOptions, localMode:LocalOutcomeSelection): Promise<ProjectedGet<StaffReferralsRoute,{items:{outcomes:unknown}[]}>>;
@@ -686,10 +771,11 @@ export function createTransport(config: TransportConfig): Transport {
     let outcomeSelection = false;
     let verifiedPendingProcessing = false;
     let firstGoalBaseline = false;
+    let currentGoalObservation = false;
     try {
       if (arguments.length > 4 || (runtime != null
         && ('ownObservedMemberName' in Object(runtime) || 'outcomeSelection' in Object(runtime)
-          || 'verifiedPendingProcessing' in Object(runtime) || 'firstGoalBaseline' in Object(runtime)))) return {kind:'invalid'};
+          || 'verifiedPendingProcessing' in Object(runtime) || 'firstGoalBaseline' in Object(runtime) || 'currentGoalObservation' in Object(runtime)))) return {kind:'invalid'};
       if (arguments.length === 4) {
         if (typeof localMode !== 'object' || localMode === null
           || (Object.getPrototypeOf(localMode) !== Object.prototype && Object.getPrototypeOf(localMode) !== null)) return {kind:'invalid'};
@@ -703,6 +789,7 @@ export function createTransport(config: TransportConfig): Transport {
         else if (outcomeRead && name === 'outcomeSelection') outcomeSelection = true;
         else if (verifiedProcessingRead && name === 'verifiedPendingProcessing') verifiedPendingProcessing = true;
         else if (path === caseMessagesPath && method === 'post' && name === 'firstGoalBaseline') firstGoalBaseline = true;
+        else if (path===caseMessagesPath && method==='post' && name==='currentGoalObservation') currentGoalObservation=true;
         else return {kind:'invalid'};
       }
       if (memberPatch && hasMemberIfMatch(runtime?.header) !== ownObservedMemberName) return {kind:'invalid'};
@@ -720,6 +807,8 @@ export function createTransport(config: TransportConfig): Transport {
       const resolvedPath = resolvePath(path, runtime?.pathParams);
       if (resolvedPath === undefined) return { kind: 'invalid' };
       init = buildInit(baseUrl, resolvedPath, method, timeoutMs, runtime);
+      if (!validBoundRequest(path,method,runtime?.pathParams,runtime?.query,runtime?.body,runtime?.header,init,currentGoalObservation))
+        return {kind:'invalid'};
       if (!validOwnObservedMemberRequest(path, method, runtime?.pathParams, runtime?.query, runtime?.body,
         runtime?.header, init, ownObservedMemberName)) return {kind:'invalid'};
       if (!validFirstGoalBaselineRequest(path,method,runtime?.pathParams,runtime?.query,runtime?.body,
@@ -770,7 +859,7 @@ export function createTransport(config: TransportConfig): Transport {
       const result = await runOwnedRequest({
         owner,
         timeoutMs,
-        execute: (signal) => dispatch(platform, init, signal, path, method, runtime?.exportVersion === true, ownObservedMemberName),
+        execute: (signal) => dispatch(platform, init, signal, path, method, runtime?.exportVersion === true, ownObservedMemberName, method==='get'&&runtime?.classifyReadFailure===true, method!=='get'?runtime?.onWriteDispatch:undefined),
       });
       diagnose?.(result.kind);
       return result;

@@ -1,4 +1,4 @@
-import { factsRecoveryMatches, projectIntake, projectAssessmentPrompt, projectInitialFacts, projectSummaryPrompt } from '../assessment-response/prompt';
+import { factsRecoveryMatches, intakeRecoveryMatches, projectIntake, projectAssessmentPrompt, projectInitialFacts, projectSummaryPrompt } from '../assessment-response/prompt';
 import type { AssessmentPrompt } from '../assessment-response/prompt';
 import type { operations } from '../../../../packages/generated/openapi';
 import type { Transport, TransportSignal } from '../../transport/index';
@@ -189,6 +189,7 @@ export async function readAssessmentScene(
   current: CaseLocator & { phase?: string },
   signal?: TransportSignal,
   correction?: string,
+  previousRelationship = false,
 ): Promise<Assessment> {
   const options = { bearerToken: context.bearerToken, ...(signal ? { signal } : {}) };
   const sceneResult = await transport.request('/api/v1/cases/{id}/scene', 'get', {
@@ -201,12 +202,28 @@ export async function readAssessmentScene(
 
   const recovery = scene.recovery;
   const recoveryBasis = JSON.stringify(recoverySnapshot(recovery));
-  const selected = recovery
+  const candidates = previousRelationship ? scene.nodes.filter(item => item.nodeCode === '01003') : [];
+  const previousUnavailable = { kind:'assessment', body:null, stopMessage:'当前没有可以重新作答的家庭关系原题。可返回原案核对进展。' } as const;
+  if (previousRelationship) {
+    const row = candidates[0], reachable = scene.reachableNodes.filter(item => item.nodeCode === '01003');
+    // A prior answer of unknown/declined may now be the real active missing requirement.
+    // Re-enter the existing recovery flow; never re-label that node as historical or bypass its separate open.
+    if (!context.readOnly && !signal?.cancelled && !correction && candidates.length === 1 && row?.sourceNodeCode === '01003'
+      && row.status === 'IN_PROGRESS' && row.branchReasonCodes.includes('INTEGRATED_TRIAGE_INSUFFICIENT')
+      && row.outputRefs.some(item=>item.type==='ASSERTION') && reachable.length===1 && reachable[0]?.sourceNodeCode==='01003'
+      && recovery?.correctionTargetNodeCode==='01003' && intakeRecoveryMatches(recovery)) {
+      previousRelationship=false;
+    } else if (context.readOnly || signal?.cancelled || correction || !['ASSESSMENT','PROBLEM_FORMULATION','GOALS'].includes(current.phase ?? '')
+      || scene.scenePackageVersion !== 'v1' || candidates.length !== 1 || row?.sourceNodeCode !== '01003'
+      || !['COMPLETED','BLOCKED'].includes(row.status) || !row.outputRefs.some(item => item.type === 'ASSERTION')
+      || reachable.length !== 1 || reachable[0]?.sourceNodeCode !== '01003' || scene.activeNodes.some(item => item.nodeCode === '01003')) return previousUnavailable;
+  }
+  const selected = previousRelationship ? candidates[0] : recovery
     ? scene.nodes.find(node => node.nodeCode === recovery.correctionTargetNodeCode)
     : scene.currentNode;
   let recoveryView: (RecoveryView & { correction?: string }) | undefined;
 
-  if (recovery) {
+  if (!previousRelationship && recovery) {
     if (!recovery.missingRequirements.length) return unknown;
     const facts = recovery.correctionTargetNodeCode === 'A1001';
     const reachable = selected && isReachable(scene, selected) && (!facts || (
@@ -229,8 +246,8 @@ export async function readAssessmentScene(
       ...(latestCorrection ? { correction: latestCorrection } : {}),
     };
     if (!correction || correction !== latestCorrection) return recoveryView;
-  } else if (correction || !selected || !['AVAILABLE', 'IN_PROGRESS'].includes(selected.status)
-    || !isReachable(scene, selected)) {
+  } else if (!previousRelationship && (correction || !selected || !['AVAILABLE', 'IN_PROGRESS'].includes(selected.status)
+    || !isReachable(scene, selected))) {
     return !correction && otherContentRecorded(scene)
       ? { kind: 'assessment', body: null, stopMessage: '已记录你的选择，可以返回首页。' }
       : unknown;
@@ -261,12 +278,13 @@ export async function readAssessmentScene(
     const viewer = JSON.stringify([context.accountId, context.personId, context.familyId]);
     const matches = (item: SceneNode) => item.nodeCode === node.nodeCode && item.sourceNodeCode === node.sourceNodeCode
       && item.revision === node.revision && item.status === node.status;
-    const phaseAllowed = current.phase === 'ASSESSMENT' || recoveryView
+    const phaseAllowed = current.phase === 'ASSESSMENT' || (recoveryView || previousRelationship)
       && (current.phase === 'PROBLEM_FORMULATION' || current.phase === 'GOALS');
     const admitted = phaseAllowed && scene.nodes.some(matches)
-      && (recoveryView || scene.activeNodes.some(matches));
-    const prompt = admitted && !context.readOnly && !signal?.cancelled && projectIntake(detail.data, viewer, correction);
+      && (previousRelationship || recoveryView || scene.activeNodes.some(matches));
+    const prompt = admitted && !context.readOnly && !signal?.cancelled && projectIntake(detail.data, viewer, correction, previousRelationship);
     if (prompt) return { kind: 'assessment', body: null, prompt };
+    if (previousRelationship) return previousUnavailable;
     if (content.availability === 'AVAILABLE' && content.authorityKind !== 'PRODUCT_FROZEN') return recoveryView
       ? { ...recoveryView, opening: 'unavailable-content' }
       : { kind: 'assessment', body: null, stopMessage: '当前暂无可展示的评估题。' };

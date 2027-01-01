@@ -13,4 +13,4 @@
 
 ## M1 / T008 · 既有目标读取合成响应兼容
 
-- [ ] T008 只校正原模拟服务当前目标 GET 成功 200 单一 no-store，原业务身份、断言、真实反例与顺序不变。两原测试文件都须实际执行与逐文件绑定；不得更改运行时代码或扩建后续功能。 [REQ:U08] [VERIFY:test:tests/fe-007/caregiver-plan.test.mjs]
+- [x] T008 只校正原模拟服务当前目标 GET 成功 200 单一 no-store，原业务身份、断言、真实反例与顺序不变。两原测试文件都须实际执行与逐文件绑定；不得更改运行时代码或扩建后续功能。 [REQ:U08] [VERIFY:test:tests/fe-007/caregiver-plan.test.mjs]

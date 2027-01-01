@@ -29,7 +29,7 @@ Component({
       if (prompt.kind === 'intake') {
         const reasons = Object.entries(answerStateLabels).map(([value, label]) => ({ value, label }));
         this.setData({ view: { kind: 'intake', question: prompt.question.text, multi: prompt.nodeCode === '01002',
-          correcting: !!prompt.correction, notice: '', canSubmit: false,
+          correcting: !!prompt.correction || !!prompt.previousRelationship, notice: '', canSubmit: false,
           options: [...prompt.question.options, ...reasons].map(item => ({ ...item, selected: false })) } });
       } else if (prompt.kind === 'choice') {
         if (!prompt.options.length) return;
@@ -179,11 +179,14 @@ Component({
       const result = await answerAssessment(binding.transport, binding.context, binding.prompt, input, key, owner.signal);
       if (!owner.active) return;
       delete binding.owner;
-      this.setData({ view: result });
+      this.setData({ view: binding.prompt.kind === 'intake' && binding.prompt.previousRelationship && result.kind === 'recorded'
+        ? { ...result, hasNext: false } : result });
     },
     reopen(): void {
       const { view } = this.data;
-      this.triggerEvent(view.kind === 'recorded' && view.returnsHome ? 'assessmenthome'
+      const prompt = bindings.get(this)?.prompt;
+      this.triggerEvent(prompt?.kind === 'intake' && prompt.previousRelationship ? 'assessmentprogress'
+        : view.kind === 'recorded' && view.returnsHome ? 'assessmenthome'
         : view.kind === 'recorded' && view.document ? 'assessmentprogress' : 'continueassessment');
     },
     clear(): void {

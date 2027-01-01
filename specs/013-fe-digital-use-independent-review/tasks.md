@@ -32,4 +32,4 @@
 
 ## M1 / T116 · 既有目标读取合成响应兼容
 
-- [ ] T116 只校正原模拟服务当前目标 GET 成功 200 单一 no-store，原业务身份、断言、真实反例与顺序不变。不得更改运行时代码或扩建后续功能。 [REQ:U15] [VERIFY:test:tests/action-feedback/plan-review.test.mjs]
+- [x] T116 只校正原模拟服务当前目标 GET 成功 200 单一 no-store，原业务身份、断言、真实反例与顺序不变。不得更改运行时代码或扩建后续功能。 [REQ:U15] [VERIFY:test:tests/action-feedback/plan-review.test.mjs]
