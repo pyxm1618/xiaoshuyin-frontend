@@ -7,13 +7,17 @@ const id = n => 'f0000000-0000-4000-8000-00000000000' + n;
 const [accountId, personId, familyId, caseId, formulationId, goalId, evidenceId] = Array.from({ length: 7 }, (_, i) => id(i + 1));
 const context = { accountId, personId, familyId, bearerToken: 'isolated-fe006' };
 const locator = { caseId, version: 2 };
-const date = '2026-12-10T00:00:00Z';
+const date = '2026-12-10T00:00:00.000Z';
 const casePath = '/api/v1/cases/' + caseId;
 const binding = { state: 'AVAILABLE', formulationId, formulationVersion: 3 };
-const evidence = { type: 'OBSERVATION', id: evidenceId };
+const evidence = { type: 'DIALOGUE_MESSAGE', id: evidenceId };
 const contents = {
   targetDescription: '隔离目标', observationMethod: '隔离观察', observationWindow: '一周', reviewPoint: '周末',
-  protectiveConditions: ['隔离保护条件'], parentActions: ['原家长行动'],
+  protectiveConditions:['原睡眠安排保持','必要联系保留','有分歧时先暂停'], parentActions:['原家长行动'],
+  clarification:{statementVersion:'PERSONAL_GOAL_V3',adoption:'ADOPTED',realityChange:{definition:{who:'SELF_AND_TARGET',context:'睡前',event:'争执',recognizer:'双方打断对方'},measurement:{kind:'EVENT_COUNT',countUnit:'TIMES',episodeStart:'开始打断',episodeEnd:'恢复交流'},baseline:{ref:{type:'DIALOGUE_MESSAGE',id:evidenceId},recordedAt:date,reportWindow:'本周',reportClause:{start:0,end:8},windowSpan:{start:0,end:2},contextSpan:{start:2,end:4},eventSpan:{start:4,end:6},valueSpan:{start:6,end:8},value:3},comparison:{direction:'DECREASE'},provenance:{context:{kind:'PRIOR_OWN_SOURCE',span:{start:2,end:4}},event:{kind:'PRIOR_OWN_SOURCE',span:{start:4,end:6}},reportWindow:{kind:'PRIOR_OWN_SOURCE',span:{start:0,end:2}},recognizer:{kind:'THIS_SAVE'},parentAction:{kind:'THIS_SAVE'},observationMethod:{kind:'THIS_SAVE'}}},intent:'OBSERVABLE_CHANGE',reduction:'NO',observableChange:'隔离目标',protections:{
+    sleep:{kind:'PROVIDED',index:0,condition:'原睡眠安排保持',caregiverAction:'本人不延后讨论',observation:'记录原作息'},
+    necessaryLearningOrContact:{kind:'PROVIDED',index:1,condition:'必要联系保留',caregiverAction:'本人保留渠道',observation:'核对实际联系'},
+    familyConflict:{kind:'PROVIDED',index:2,condition:'有分歧时先暂停',caregiverAction:'本人先暂停讨论',observation:'记是否暂停'}}},
   baselineRefs: { state: 'AVAILABLE', value: [evidence] },
   dependencyRefs: { state: 'AVAILABLE', value: [{ type: 'EVIDENCE', evidence }] },
   participantResponsibilities: { state: 'AVAILABLE', value: [{ personId, responsibility: '隔离本人责任', evidenceRefs: [evidence] }] },
@@ -26,11 +30,11 @@ function server(options = {}) {
   const calls = [];
   let version = locator.version;
   let phase = 'GOALS';
-  let goal = options.goal ?? saved;
+  let goal = options.goal ?? saved;let pending,adopted=options.adopted;let sequence=10;const nextToken=()=> 'f0000000-0000-4000-8000-'+String(++sequence).padStart(12,'0');
   const transport = createTransport({ baseUrl: 'https://fixture.invalid', platform: { request(request) {
     const path = new URL(request.url).pathname;
     const body = request.data && JSON.parse(request.data);
-    calls.push({ path, method: request.method, body, header: request.header });
+    const query=new URL(request.url).searchParams;calls.push({ path, query:Object.fromEntries(query),method: request.method, body, header: request.header });
     let reply;
     if (path === '/api/v1/me') reply = [200, { account: { id: accountId, status: 'ACTIVE', createdAt: date },
       person: { id: personId, createdAt: date, profile: { ageBand: 'ADULT', minorMode: false, verifiedSource: 'SELF_STATEMENT' } } }];
@@ -41,15 +45,36 @@ function server(options = {}) {
     else if (path === '/api/v1/cases') reply = [200, { items: [{ id: caseId, status: options.hold ? 'SAFETY_HOLD' : 'OPEN',
       primary: true, version, phase, createdAt: date, updatedAt: date }] }];
     else if (request.method === 'GET') reply = [200, { caseId, caseVersion: version, currentFormulation: { ...binding, status: 'CONFIRMED', reviewState: 'CURRENT' },
+      ...(options.flow&&query.has('observationKind')?{ownCurrentObservation:(query.get('observationKind')==='ADOPTED'?adopted:pending)??{state:'UNAVAILABLE'}}:{}),
       goal, save: options.lockSave ? { decision: 'BLOCKED' } : { decision: 'ALLOWED', basis: { caseVersion: version, formulationId, formulationVersion: 3 } },
       confirm: options.lockConfirm || phase === 'PLANNING' ? { decision: 'BLOCKED' }
         : { decision: 'ALLOWED', basis: { caseVersion: version, goalId, goalVersion: goal.goalVersion ?? 2 } } }];
+    else if(options.flow&&path.endsWith('/messages')){
+      const replacing=body.selection.action==='REPLACE_PENDING';
+      if(replacing?pending?.proof?.selectionToken!==body.selection.expectedSelectionToken:!!pending)reply=[409,{code:'STALE_CASE_VERSION',message:'stale'}];
+      else{pending={state:'AVAILABLE',kind:'PENDING',caseId,caseVersion:version,goalId,goalVersion:goal.goalVersion,formulationId,formulationVersion:3,messageId:nextToken(),recordedAt:date,content:body.content,proof:{kind:'DIRECT',selectionToken:nextToken()}};
+      reply=[201,{id:pending.messageId,caseId,recordedAt:date}];}
+    }
     else if (options.deny) reply = [404, { code: 'CASE_NOT_FOUND', message: 'isolated' }];
     else if (options.conflict) reply = [409, { code: 'STALE_CASE_VERSION', message: 'isolated' }];
+    else if(options.loseSave&&body.operation==='SAVE'){options.loseSave=false;}
     else if (body.operation === 'SAVE') {
       version++;
       goal = { ...goal, goalVersion: goal.goalVersion + 1, content: { state: 'AVAILABLE', value: { ...contents,
-        parentActions: body.parentActions, reviewPoint: body.reviewPoint, protectiveConditions: body.protectiveConditions } } };
+        parentActions: body.parentActions, reviewPoint: body.reviewPoint, protectiveConditions: body.protectiveConditions,clarification:body.clarification } } };
+      if(options.flow){
+        const wrap=value=>({state:'AVAILABLE',value});
+        const {operation,problemFormulationId,problemFormulationVersion,currentObservationSelection:sel,...values}=body;
+        goal.content=wrap({...values,baselineRefs:wrap(values.baselineRefs),dependencyRefs:wrap(values.dependencyRefs),participantResponsibilities:wrap(values.participantResponsibilities)});
+        if(sel){
+          const before=sel.action==='CARRY_ADOPTED'?adopted:pending;
+          expect(sel).toEqual({action:sel.action,goalId,goalVersion:goal.goalVersion-1,expectedSelectionToken:before.proof.selectionToken});
+          const rotated={...before,caseVersion:version,goalVersion:goal.goalVersion,proof:{kind:'DIRECT',selectionToken:nextToken()}};
+          if(sel.action==='ADOPT_PENDING'||sel.action==='CARRY_ADOPTED'){adopted={...rotated,kind:'ADOPTED'};pending=undefined;}
+          if(sel.action==='CARRY_PENDING')pending=rotated;
+          if(sel.action==='DISCARD_PENDING')pending=undefined;
+        }
+      }
       reply = [201, { operation: 'SAVE', goalId, goalVersion: goal.goalVersion, caseVersion: version, phase, confirmationState: 'UNCONFIRMED' }];
     } else {
       version++;
@@ -59,7 +84,7 @@ function server(options = {}) {
         phase, confirmationState: 'CONFIRMED', confirmedBy: personId, confirmedAt: date }];
     }
     queueMicrotask(() => reply
-      ? request.success({ statusCode: reply[0], data: JSON.stringify(reply[1]), header: { 'content-type': 'application/json' } })
+      ? request.success({ statusCode: reply[0], data: JSON.stringify(reply[1]), header: { 'content-type': 'application/json', ...(options.flow&&path.endsWith('/messages')&&reply[0]===201?{'Cache-Control':'no-store'}:{}), ...(request.method==='GET' && new URL(request.url).pathname.endsWith('/goals/current') && reply[0]===200 ? {'Cache-Control':'no-store'} : {}) } })
       : request.fail({ errMsg: 'request:fail timeout' }));
     return { abort() {} };
   } } });
@@ -80,7 +105,8 @@ it('revises and then separately confirms the saved target through the native pan
   await panel.loadGoal();
   expect(panel.data.view.goal).toMatchObject({ version: 2, binding: '目标依据第 3 版问题理解。' });
   panel.openDraft();
-  panel.updateDraft({ currentTarget: { dataset: { index: 3 } }, detail: { value: '改成家长独立记录' } });
+  panel.updateActionRow({ currentTarget: { dataset: { id:panel.data.draft.actionRows[0].id } }, detail: { value: '改成家长独立记录' } });
+  panel.clarifyGoal({currentTarget:{dataset:{field:'adopt'}},detail:{value:''}});
   panel.considerDraft();
   expect(calls.every(call => call.method === 'GET')).toBe(true);
   await panel.saveDraftRevision();
@@ -172,4 +198,115 @@ it('recovers the goal panel through the normal read action after a current-case 
   await panel.loadGoal();
   expect(panel.data.view).toMatchObject({ kind: 'available', goal: { version: 2 } });
   expect(calls.every(call => call.method === 'GET')).toBe(true);
+});
+
+it('T112 selects a person-chosen complete occurrence by Unicode scalar position, not the first matching phrase or a numeric suffix',async()=>{
+  const {signedSourceSlice}=await import('../../apps/miniprogram/pages/understanding-goal/goal');
+  const raw='😀上周3次\n本周13次，另有3次';
+  const units=Array.from(raw);
+  const last=units.lastIndexOf('3');
+  expect(signedSourceSlice(raw,last,last+1)).toEqual({span:{start:last,end:last+2},text:'3次'});
+  expect(signedSourceSlice(raw,units.indexOf('1')+1,units.indexOf('1')+2,'valueSpan')).toBeUndefined();
+  expect(signedSourceSlice(raw,1,0)).toBeUndefined();
+});
+it('T112 rejects the V2 permissive confirmation projection even if all old text was retained',async()=>{
+  const old=structuredClone(saved);old.content.value.clarification={statementVersion:'PERSONAL_GOAL_V2',intent:'OBSERVABLE_CHANGE',observableChange:contents.targetDescription,reduction:'NO'};const {transport}=server({goal:old});const snap=await readUnderstandingGoal(transport,context,locator,signal());
+  expect(snap.confirmation).toBeUndefined();
+});
+
+async function editingCurrent(page,options={}) {
+  let registration,seq=0;
+  vi.stubGlobal('wx',{getRandomValues({success}){success({randomValues:new Uint8Array(16).fill(++seq).buffer});}});
+  vi.stubGlobal('Component',component=>{registration=component;});
+  if(page==='index')await import('../../apps/miniprogram/pages/understanding-goal/index');
+  else await import('../../apps/miniprogram/pages/understanding-goal/goal-panel');
+  const seed=structuredClone(saved);
+  seed.content.value.clarification={statementVersion:'PERSONAL_GOAL_V3',adoption:'DRAFT',originalExpectation:'要他听话，两小时以内',reduction:'NO',protections:contents.clarification.protections};
+  const {transport,calls}=server({goal:seed,flow:true,...options});
+  const panel={...registration.methods,data:registration.data,setData(patch,done){this.data={...this.data,...patch};done?.();},selectComponent(){return undefined;}};
+  panel.configure(transport,context,locator);if(page==='index')await panel.loadGoalOnly();else await panel.loadGoal();
+  const event=(dataset,value)=>({currentTarget:{dataset},detail:{value}});
+  return {panel,event,calls,posts:()=>calls.filter(r=>r.method==='POST')};
+}
+it.each(['index','goal-panel'])('T112 %s binds actual current recording, explicit replacement and V3 adoption to exact versions and separate confirmation',async page=>{
+  const {panel,event,calls,posts}=await editingCurrent(page);
+  panel.openDraft();await panel.lookupPendingObservation();
+  expect(panel.data.draft.sourceUI).toBeNull();expect(posts()).toHaveLength(0);
+  panel.editCurrentNote(event({},'昨天的旧记录'));await panel.recordObservation();
+  expect(panel.data.draft.sourceUI).toMatchObject({kind:'PENDING',content:'昨天的旧记录'});const first=posts()[0];
+  expect(first).toMatchObject({body:{mode:'CURRENT_GOAL_OBSERVATION',selection:{action:'RECORD_IF_NONE'},goalVersion:2,expectedCaseVersion:2},header:{'If-Match':'"case-v2"'}});
+  const raw='😀上周睡前争执13次；本周睡前争执3次';
+  panel.editCurrentNote(event({},raw));await panel.replaceObservation();expect(posts()).toHaveLength(1);
+  panel.askReplaceObservation();await panel.replaceObservation();
+  expect(posts()[1].body.selection.action).toBe('REPLACE_PENDING');expect(posts()[1].body.selection.expectedSelectionToken).toBeTruthy();
+  expect(panel.data.draft.sourceUI.content).toBe(raw);
+  for(const [field,val] of Object.entries({who:'SELF_AND_TARGET',kind:'EVENT_COUNT',countUnit:'TIMES',episodeStart:'当双方都开始提高声音',episodeEnd:'到双方恢复自然交流',recognizer:'双方以高声打断彼此',value:'3',direction:'DECREASE'}))panel.realityInput(event({field},val));
+  const glyphs=Array.from(raw),start=glyphs.lastIndexOf('本');
+  for(const [role,from,to] of [['reportClause',start,glyphs.length-1],['windowSpan',start,start+1],['contextSpan',start+2,start+3],['eventSpan',start+4,start+5],['valueSpan',start+6,start+7]]){
+    panel.sourceRole(event({role}));panel.sourcePoint(event({position:from}));panel.sourcePoint(event({position:to}));
+  }
+  panel.clarifyGoal(event({field:'observableChange'},'不只要求听话，想减少睡前争执'));panel.clarifyGoal(event({field:'adopt'}));
+  panel.chooseObservation(event({action:'ADOPT_PENDING'}));panel.chooseObservation(event({action:'ADOPT_PENDING'}));expect(posts()).toHaveLength(2);
+  panel.considerDraft();await panel.saveDraftRevision();
+  const third=posts()[2];expect(third.body).toMatchObject({operation:'SAVE',currentObservationSelection:{action:'ADOPT_PENDING',goalVersion:2},clarification:{statementVersion:'PERSONAL_GOAL_V3',originalExpectation:'要他听话，两小时以内',adoption:'ADOPTED',realityChange:{baseline:{value:3,reportClause:{start,end:glyphs.length}}}}});
+  expect(calls.some(c=>c.query.observationForGoalVersion==='3'&&c.query.observationKind==='ADOPTED')).toBe(true);
+  expect(panel.data.view).toMatchObject({canConfirm:true,goal:{version:3,status:'待确认'}});
+  await panel.submitConfirmation();expect(posts()).toHaveLength(3);panel.reviewConfirmation();await panel.submitConfirmation();
+  expect(posts()[3]).toMatchObject({body:{operation:'CONFIRM',goalId,goalVersion:3},header:{'If-Match':'"case-v3"'}});
+  expect(new Set(posts().map(r=>r.header['Idempotency-Key'])).size).toBe(4);expect(panel.data.view.goal.status).toBe('已确认');
+});
+it.each(['index','goal-panel'])('T112 %s carries then discards pending material only by explicit separate exact-token SAVE',async page=>{
+  const {panel,event,posts}=await editingCurrent(page); panel.openDraft();
+  panel.editCurrentNote(event({},'这周尚未摸清实际情况。'));await panel.recordObservation();
+  panel.chooseObservation(event({action:'CARRY_PENDING'}));panel.considerDraft();await panel.saveDraftRevision();
+  expect(posts()[1].body.currentObservationSelection).toMatchObject({action:'CARRY_PENDING',goalVersion:2});
+  expect(panel.data.view.canConfirm).toBe(false);
+  panel.openDraft();await panel.lookupPendingObservation();expect(panel.data.draft.sourceUI.content).toBe('这周尚未摸清实际情况。');
+  panel.chooseObservation(event({action:'DISCARD_PENDING'}));panel.considerDraft();await panel.saveDraftRevision();
+  expect(posts()[2].body.currentObservationSelection).toMatchObject({action:'DISCARD_PENDING',goalVersion:3});
+  expect(posts()[1].body.currentObservationSelection.expectedSelectionToken).not.toBe(posts()[2].body.currentObservationSelection.expectedSelectionToken);
+  panel.openDraft();await panel.lookupPendingObservation();expect(panel.data.draft.sourceUI).toBeNull();expect(posts()).toHaveLength(3);
+});
+
+it.each(['index','goal-panel'])('T112 %s leaves an unchanged source alone; explicitly carrying ADOPTED preserves its exact definition and measurement',async page=>{
+ const src={state:'AVAILABLE',kind:'ADOPTED',caseId,caseVersion:2,goalId,goalVersion:2,formulationId,formulationVersion:3,messageId:evidenceId,content:'本周睡前争执三次',recordedAt:date,proof:{kind:'DIRECT',selectionToken:id(8)}};
+ const {panel,event,posts}=await editingCurrent(page,{goal:saved,adopted:src});
+ panel.openDraft();await panel.lookupAdoptedObservation();panel.chooseObservation(event({action:'CARRY_ADOPTED'}));panel.considerDraft();await panel.saveDraftRevision();expect(posts()).toHaveLength(0);
+ panel.openDraft();await panel.lookupAdoptedObservation();panel.updateDraft(event({index:5},'周日晚饭后复盘'));panel.chooseObservation(event({action:'CARRY_ADOPTED'}));
+ panel.considerDraft();await panel.saveDraftRevision();expect(posts()).toHaveLength(1);
+ expect(posts()[0].body).toMatchObject({reviewPoint:'周日晚饭后复盘',currentObservationSelection:{action:'CARRY_ADOPTED',expectedSelectionToken:id(8)},clarification:{adoption:'ADOPTED',realityChange:{baseline:contents.clarification.realityChange.baseline,definition:contents.clarification.realityChange.definition,measurement:contents.clarification.realityChange.measurement}}});
+});
+it.each(['index','goal-panel'])('T112 %s retries an unverified SAVE with only the original key, exact fields and prior goal version',async page=>{
+ const {panel,event,posts}=await editingCurrent(page,{loseSave:true});
+ panel.openDraft();panel.updateDraft(event({index:5},'下一周周末再核对'));panel.considerDraft();await panel.saveDraftRevision();
+ expect(posts()).toHaveLength(1);expect(panel.data.revisionRetry).toBe(true);
+ await panel.saveDraftRevision();expect(posts()).toHaveLength(2); expect(posts()[1].body).toEqual(posts()[0].body);
+ expect(posts()[1].header['Idempotency-Key']).toBe(posts()[0].header['Idempotency-Key']);expect(panel.data.view.goal.version).toBe(3);
+});
+it('T112 preserves zero, occurrence false, clock-origin zero, seconds vs minutes, count units, and same-quote Unicode positions without guessing',async()=>{
+ const {changeReality,signedSourceSlice,hasReviewedLayout}=await import('../../apps/miniprogram/pages/understanding-goal/goal');
+ const build=steps=>steps.reduce((draft,[k,v])=>changeReality(draft,k,v),{answers:{protections:{},intent:'',reduction:'',observableChange:''},fields:[],actionRows:[],conditionRows:[],stage:'editing'});
+ expect(build([['kind','OCCURRENCE'],['value','false'],['direction','BECOME_PRESENT']]).answers.realityChange).toMatchObject({baseline:{value:false},comparison:{direction:'BECOME_PRESENT'}});
+ expect(build([['kind','TIME_OF_DAY'],['clockOriginMinute','00:00'],['value','22:30'],['direction','TARGET'],['threshold','19:10']]).answers.realityChange).toMatchObject({measurement:{clockOriginMinute:0},baseline:{value:1350},comparison:{threshold:1150}});
+ for(const unit of ['SECOND','MINUTE'])expect(build([['kind','DURATION'],['unit',unit],['value','0'],['direction','INCREASE']]).answers.realityChange).toMatchObject({measurement:{unit},baseline:{value:0}});
+ for(const countUnit of ['TIMES','DAYS','ITEMS'])expect(build([['kind','EVENT_COUNT'],['countUnit',countUnit],['value','0'],['direction','INCREASE']]).answers.realityChange).toMatchObject({measurement:{countUnit},baseline:{value:0}});
+ const raw='😀e\u0301。\n上周3次；这周13次';expect(signedSourceSlice(raw,1,2)).toEqual({span:{start:1,end:3},text:'e\u0301'});
+ expect(signedSourceSlice(raw,0,6,'reportClause')).toBeUndefined(); const b=contents.clarification.realityChange.baseline;
+ expect(hasReviewedLayout({baseline:b})).toBe(true);expect(hasReviewedLayout({baseline:{...b,valueSpan:b.eventSpan}})).toBe(false);
+});
+it('T112 does not open formal confirmation on masked other-member dependencies or on a substituted V3 evidence ref',async()=>{
+ for(const field of ['participantResponsibilities','dependencyRefs','baselineRefs']){
+  const g=structuredClone(saved);g.content.value[field]={state:'MASKED'};
+  const {transport,calls}=server({goal:g});const snap=await readUnderstandingGoal(transport,context,locator,signal());
+  expect(snap.view.canConfirm).toBe(false);expect(snap.confirmation).toBeUndefined();expect(snap.draft).toBeUndefined();expect(calls.every(c=>c.method==='GET')).toBe(true);
+ }
+ const g=structuredClone(saved);g.content.value.clarification.realityChange.baseline.ref.id=id(9);const snap=await readUnderstandingGoal(server({goal:g}).transport,context,locator,signal());expect(snap.view.canConfirm).toBe(false);
+});
+it('T112 a different own source cannot inherit four supposedly reviewed pieces from an earlier receipt',async()=>{
+ const {installSource,pickSource}=await import('../../apps/miniprogram/pages/understanding-goal/goal');
+ const h={}, prior=contents.clarification.realityChange;
+ const view=installSource(h,{id:id(9),content:'本周睡前争执三次',recordedAt:date},'PENDING');
+ let d={fields:[],actionRows:[],conditionRows:[],answers:{realityChange:prior,observableChange:'',intent:'',reduction:'',protections:{}},stage:'editing',sourceUI:{...view,role:'valueSpan'}};
+ d=pickSource(h,d,6);d=pickSource(h,d,7);expect(d.answers.realityChange.baseline).toEqual({ref:{type:'DIALOGUE_MESSAGE',id:id(9)},recordedAt:date,valueSpan:{start:6,end:8}});
+ expect(d.answers.realityChange.provenance.context).toBeUndefined();expect(d.answers.realityChange.provenance.recognizer).toEqual({kind:'THIS_SAVE'});
 });

@@ -46,7 +46,7 @@ function replay({ absent = false, conflict = false, masked = false } = {}) {
         reply = [201, { operation: 'SAVE', goalId, goalVersion, caseVersion: version, phase: 'GOALS', confirmationState: 'UNCONFIRMED' }];
       }
       queueMicrotask(() => request.success({ statusCode: reply[0], data: JSON.stringify(reply[1]),
-        header: { 'content-type': 'application/json' } }));
+        header: { 'content-type': 'application/json', ...(request.method==='GET' && new URL(request.url).pathname.endsWith('/goals/current') && reply[0]===200 ? {'Cache-Control':'no-store'} : {}) } }));
       return { abort() {} };
     },
   } });
@@ -70,9 +70,20 @@ it('opens a real local draft for a confirmed understanding without claiming a fi
   panel.configure(transport, context, locator);
   await panel.loadGoalOnly();
   panel.openDraft();
-  panel.data.draft.fields.forEach((field, index) => panel.updateDraft({
-    detail: { value: '本人合成填写 ' + field.key }, currentTarget: { dataset: { index } },
-  }));
+  panel.data.draft.fields.forEach((field,index)=>{
+    const value='本人合成填写 '+field.key;
+    if(field.key==='protectiveConditions'){panel.addProtectionRow();panel.updateProtectionRow({detail:{value},currentTarget:{dataset:{id:panel.data.draft.conditionRows.at(-1).id}}});}
+    else if(field.key==='parentActions'){panel.addActionRow();panel.updateActionRow({detail:{value},currentTarget:{dataset:{id:panel.data.draft.actionRows.at(-1).id}}});}
+    else panel.updateDraft({detail:{value},currentTarget:{dataset:{index}}});
+  });
+  expect(panel.data.draft.answers).toMatchObject({intent:'',reduction:'',observableChange:'',protections:{}});
+  const choose = (field,value,key) => panel.clarifyGoal({currentTarget:{dataset:{field,key}},detail:{value}});
+  choose('intent','OBSERVABLE_CHANGE');panel.considerDraft();expect(panel.data.draft.stage).toBe('considering');panel.openDraft();expect(panel.data.draft.answers.intent).toBe('OBSERVABLE_CHANGE');
+  choose('reduction','YES'); choose('condition','0','sleep');choose('na','','familyConflict');
+  choose('reason','本人已说明的原因','familyConflict');expect(panel.data.draft.answers.protections.sleep).toEqual({kind:'CONDITION',index:0});
+  panel.updateProtectionRow({currentTarget:{dataset:{id:panel.data.draft.conditionRows[0].id}},detail:{value:'变化后的保护条件'}});
+  expect(panel.data.draft.answers.protections).toEqual({familyConflict:{kind:'NOT_APPLICABLE',reason:'本人已说明的原因'}});
+  choose('reduction','NO');choose('observableChange','晚饭时一家人坐下谈当天的事');
   panel.considerDraft();
   expect(panel.data.draft).toMatchObject({ stage: 'considering', revision: false });
   await panel.saveDraftRevision();

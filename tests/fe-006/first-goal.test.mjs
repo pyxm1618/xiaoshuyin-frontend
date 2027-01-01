@@ -1,7 +1,8 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { createTransport } from '../../apps/miniprogram/transport/index';
-import { caseId, date, overview, returnSummary, testReadContext } from '../family-entry/fixtures.mjs';
+import { caseId, date as fixtureDate, overview, returnSummary, testReadContext } from '../family-entry/fixtures.mjs';
 
+const date=new Date(fixtureDate).toISOString();
 const { accountId, personId, familyId } = testReadContext;
 const casePath = '/api/v1/cases/' + caseId;
 const locator = { caseId, version: 2 };
@@ -138,7 +139,7 @@ function server(options = {}) {
       : path === casePath + '/goals' && request.method === 'POST' && options.holdSave ? options.holdSave
       : path.endsWith('/return-summary') && options.holdSummary ? options.holdSummary : queueMicrotask;
     deliver(() => reply
-      ? request.success({ statusCode: reply[0], data: JSON.stringify(reply[1]), header: { 'content-type': 'application/json', ...reply[2] } })
+      ? request.success({ statusCode: reply[0], data: JSON.stringify(reply[1]), header: { 'content-type': 'application/json', ...reply[2], ...(request.method==='GET' && new URL(request.url).pathname.endsWith('/goals/current') && reply[0]===200 ? {'Cache-Control':'no-store'} : {}) } })
       : request.fail({ errMsg: 'request:fail timeout' }));
     return { abort() {} };
   } } });
@@ -164,9 +165,40 @@ async function nativePanel(options) {
   return { panel, writes };
 }
 
+const actualProtections=['不推迟原来睡觉时间',values[4],'有分歧先停止讨论'];
+function fillGoalFields(panel,{incomplete=false}={}){
+  if(!panel.data.draft)return;
+  values.forEach((value,index)=>{
+    const field=panel.data.draft.fields[index];
+    if(field.key==='parentActions'){if(!panel.data.draft.actionRows.length)panel.addActionRow();panel.updateActionRow({detail:{value},currentTarget:{dataset:{id:panel.data.draft.actionRows[0].id}}});}
+    else if(field.key!=='protectiveConditions')panel.updateDraft({detail:{value},currentTarget:{dataset:{index}}});
+  });
+  if(incomplete)return;
+  const choose=(field,value='',key)=>panel.clarifyGoal({currentTarget:{dataset:{field,key}},detail:{value}});
+  choose('intent','OBSERVABLE_CHANGE');choose('reduction','YES');choose('observableChange',values[0]);
+  for(const [i,domain] of ['sleep','necessaryLearningOrContact','familyConflict'].entries()){
+    choose('provided','',domain);choose('conditionText',actualProtections[i],domain);choose('caregiverAction',['本人按原睡觉安排结束讨论','本人留出必要联系','本人遇分歧先暂停'][i],domain);choose('observation',['记录原作息','核对学习联系','记录是否暂停争执'][i],domain);
+  }
+  choose('adopt');
+}
+async function useActualObservation(panel) {
+  await panel.reviewFirstRealitySource();
+  const input=(field,value)=>panel.realityInput({currentTarget:{dataset:{field}},detail:{value}});
+  input('who','SELF_AND_TARGET'); input('kind','EVENT_COUNT');input('countUnit','TIMES');input('episodeStart','开始打断对方说话');input('episodeEnd','恢复正常交流');
+  input('recognizer','双方提高音量打断对方');input('value','2');input('direction','DECREASE');
+  const raw=panel.data.draft.sourceUI.content;
+  for(const [role,part] of Object.entries({reportClause:raw.replace(/。$/,''),windowSpan:'这周一到周三',contextSpan:'睡前关屏以后',eventSpan:'争执',valueSpan:'两次'})){
+    const start=Array.from(raw.slice(0,raw.indexOf(part))).length;
+    panel.sourceRole({currentTarget:{dataset:{role}}});
+    panel.sourcePoint({currentTarget:{dataset:{position:start}}});
+    panel.sourcePoint({currentTarget:{dataset:{position:start+[...part].length-1}}});
+  }
+  panel.clarifyGoal({currentTarget:{dataset:{field:'adopt'}},detail:{}});
+  panel.considerDraft();
+}
 function fillGoal(panel) {
   panel.openDraft();
-  values.forEach((value, index) => panel.updateDraft({ detail: { value }, currentTarget: { dataset: { index } } }));
+  fillGoalFields(panel);
   panel.considerDraft();
   panel.updateBaseline({ detail: { value: observation } });
 }
@@ -184,6 +216,7 @@ it('records the caregiver’s current observation, saves a distinct first versio
     deletion: { status: 'available' } });
   expect(writes().map(call => call.body)).toEqual([markedBody(observation)]);
   await panel.submitBaseline();
+  await useActualObservation(panel);
   await panel.submitFirstGoal();
   expect(panel.data.notice).toBe('已保存第 1 版目标，仍待你另行确认。');
   const [recorded, saved] = writes();
@@ -373,7 +406,7 @@ it.each([
   expect(writes()[1]).toMatchObject({ path: casePath + '/goals', key: '02'.repeat(16),
     body: { operation: 'SAVE', baselineRefs: [evidence], targetDescription: values[0],
       observationMethod: values[1], observationWindow: values[2], parentActions: [values[3]],
-      protectiveConditions: [values[4]], reviewPoint: values[5] } });
+      protectiveConditions: actualProtections, reviewPoint: values[5] } });
 });
 
 it.each([{ noManager: true }, { otherCase: 'f0000000-0000-4000-8000-000000000010' }, { changedVersion: true }])(
@@ -523,10 +556,11 @@ async function confirmFromProgress(options) {
   chapter('goal');
   await panel.loadGoal();
   panel.openDraft();
-  values.forEach((value, index) => panel.updateDraft({ detail: { value }, currentTarget: { dataset: { index } } }));
+  fillGoalFields(panel);
   panel.considerDraft();
   panel.updateBaseline({ detail: { value: observation } });
   await panel.submitBaseline();
+  await useActualObservation(panel);
   await panel.submitFirstGoal();
   panel.reviewConfirmation();
   await panel.submitConfirmation();
@@ -628,7 +662,7 @@ it('finds the one permitted prior original without automatically recording, adop
   panel.chooseBaselineDeletion();
   await panel.submitBaselineDeletion();
   expect(writes()).toEqual([]);
-  values.forEach((value, index) => panel.updateDraft({ detail: { value }, currentTarget: { dataset: { index } } }));
+  fillGoalFields(panel);
   panel.considerDraft();
   expect(writes()).toEqual([]);
   await panel.submitFirstGoal();
@@ -879,4 +913,13 @@ it('preserves the actual in-flight recovered SAVE and late unknown receipt witho
   expect(writes()).toHaveLength(2);
   expect(writes()[1]).toEqual(writes()[0]);
   expect(panel.data.view.goal.status).toBe('待确认');
+});
+
+it('RR5 first goal can save an explicitly empty contemporary draft without fabricating protection or permitting confirmation',async()=>{
+ const {panel,writes}=await mountGoal();
+ panel.openDraft();fillGoalFields(panel,{incomplete:true});panel.considerDraft();panel.updateBaseline({detail:{value:observation}});
+ await panel.submitBaseline();await panel.submitFirstGoal();
+ expect(writes()[1].body.protectiveConditions).toEqual([]);expect(writes()[1].body.clarification).toMatchObject({statementVersion:'PERSONAL_GOAL_V3',adoption:'DRAFT'});
+ expect(panel.data.notice).toContain('不能正式确认');expect(panel.data.view.canConfirm).toBe(false);
+ panel.reviewConfirmation();await panel.submitConfirmation();expect(writes()).toHaveLength(2);
 });

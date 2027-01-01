@@ -22,10 +22,10 @@ const unknownSave = '暂时无法核实本次目标提交，重试会使用同�
 
 export function firstDraftFieldsValid(fields: DraftFields): boolean {
   const valid = (text: string, maximum: number) => text.trim().length > 0 && text.length <= maximum;
-  return valid(fields.targetDescription, 4000) && valid(fields.observationMethod, 4000)
-    && valid(fields.observationWindow, 2000) && valid(fields.reviewPoint, 2000)
-    && fields.parentActions.length > 0 && fields.parentActions.every(text => valid(text, 2000))
-    && fields.protectiveConditions.length > 0 && fields.protectiveConditions.every(text => valid(text, 2000));
+  return valid(fields.targetDescription, 4000) && fields.observationMethod.length <= 4000
+    && fields.observationWindow.length <= 2000 && fields.reviewPoint.length <= 2000
+    && fields.parentActions.every(text => valid(text, 2000))
+    && (fields.protectiveConditions.length > 0 || fields.clarification!==undefined) && fields.protectiveConditions.every(text => valid(text, 2000));
 }
 
 function sameDraft(latest: GoalDraft | undefined, displayed: FirstDraft): latest is FirstDraft {
@@ -195,7 +195,7 @@ export async function saveFirstGoal(
   const saved = sameFirstGoal(reread, basis, body);
   if (saved && result.kind === 'data' && result.status === 201 && result.data.operation === 'SAVE'
     && result.data.goalId === saved.goalId && result.data.goalVersion === 1 && result.data.caseVersion === reread.caseVersion) {
-    return { snapshot: reread, notice: '已保存第 1 版目标，仍待你另行确认。' };
+    return { snapshot: reread, notice: body.protectiveConditions.length?'已保存第 1 版目标，仍待你另行确认。':'已保存第 1 版目标草稿；尚无实际保护条件，不能正式确认。' };
   }
   if (saved) {
     return { snapshot: reread, notice: '当前已读到相同的第 1 版待确认目标，本次提交的回执暂无法核实。' };

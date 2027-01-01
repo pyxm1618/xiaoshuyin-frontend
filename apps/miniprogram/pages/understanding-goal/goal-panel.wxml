@@ -1,5 +1,116 @@
+<template name="goal-reality"><view class="x-inset">
+<view class="x-title">我希望生活中发生什么变化</view>
+<view class="x-note">想法还不清楚也可以暂缓。自己的原话、已经观察到的情况和未来希望不同，不会替你作决定。</view>
+<view wx:if="{{revision}}">
+<button bindtap="lookupPendingObservation">查看我本版待核的观察</button><button bindtap="lookupAdoptedObservation">查看我本版已采用的观察</button>
+<textarea bindinput="editCurrentNote" value="{{draft.currentNote}}" maxlength="8000" placeholder="写下你实际看到的情况和那段时间"/>
+<button wx:if="{{draft.sourceUI.kind !== 'PENDING'}}" bindtap="recordObservation">只记录我的实际观察</button>
+<button wx:if="{{draft.sourceUI.kind === 'PENDING' && draft.sourceUI.writable}}" bindtap="askReplaceObservation">我想用新记录替换这条待核记录</button>
+<view wx:if="{{draft.replacement}}">替换只改变本版的待核记录，不会删除原话，也不等于采用。<button bindtap="replaceObservation">确认替换待核记录</button></view>
+</view>
+<view wx:if="{{draft.sourceUI}}">
+<view>本人原话 · 记录时间（UTC）{{draft.sourceUI.recordedAt}}</view>
+<text class="goal-value" user-select="true" style="white-space:pre-wrap">{{draft.sourceUI.content}}</text>
+<view wx:if="{{draft.sourceUI.writable}}">
+<view>选要核对的内容，再在下面点起点和终点。相同词句按实际出现的位置选择。选实际观察那一句，不跨句或包含句末标点。</view>
+<button wx:for="{{quoteChoices}}" wx:key="value" data-role="{{item.value}}" bindtap="sourceRole" class="x-link">{{item.label}}</button>
+<view wx:if="{{draft.sourceUI.role}}"><view>点原文起点，再点终点（同一个字点两次）</view>
+<button wx:if="{{draft.sourceUI.page > 0}}" bindtap="sourcePage" data-step="-1">上一段</button>
+<view style="white-space:pre-wrap"><text wx:for="{{draft.sourceUI.glyphs}}" wx:key="position" data-position="{{item.position}}" bindtap="sourcePoint" style="{{draft.sourceUI.anchor === item.position || (draft.sourceUI.selectedSpan && item.position >= draft.sourceUI.selectedSpan.start && draft.sourceUI.selectedSpan.end > item.position) ? 'background:#c9e6cd' : ''}}">{{item.letter}}</text></view>
+<button wx:if="{{draft.sourceUI.canNext}}" bindtap="sourcePage" data-step="1">下一段</button>
+<text class="goal-value" user-select="true">已选：{{draft.sourceUI.selected}}</text></view>
+<block wx:if="{{draft.sourceUI.kind === 'PENDING'}}"><button bindtap="chooseObservation" data-action="ADOPT_PENDING">选择在本次保存时采用这条观察</button><button bindtap="chooseObservation" data-action="CARRY_PENDING">保存时仅保留待核，不采用</button><button bindtap="chooseObservation" data-action="DISCARD_PENDING">保存时舍弃本版待核观察，保留原记录</button></block>
+<view wx:if="{{draft.sourceUI.action}}" role="status">{{draft.sourceUI.action === 'ADOPT_PENDING' ? '本次保存将采用这条观察' : draft.sourceUI.action === 'CARRY_PENDING' ? '本次保存仅保留待核' : draft.sourceUI.action === 'DISCARD_PENDING' ? '本次保存将舍弃待核，原记录保留' : '本次保存将沿用同一条观察'}}</view>
+<button wx:if="{{draft.sourceUI.kind === 'ADOPTED'}}" bindtap="chooseObservation" data-action="CARRY_ADOPTED">继续使用同一观察及原计算方法</button>
+</view></view>
+<view><view>最初希望什么？按你的原话保留</view><textarea data-field="originalExpectation" bindinput="realityInput" value="{{draft.answers.originalExpectation}}" maxlength="2000" aria-label="最初希望什么？按你的原话保留"/></view>
+    <view><view class="x-strong">要观察谁的变化？</view>
+      <radio-group data-field="who" bindchange="realityInput"><label wx:for="{{measureChoices.who}}" wx:key="value"><radio value="{{item.value}}" checked="{{draft.answers.realityChange.definition.who === item.value}}"/>{{item.label}}</label></radio-group></view>
+    <view><view>在什么情境？可点选上面的原话</view><textarea data-field="context" bindinput="realityInput" value="{{draft.answers.realityChange.definition.context}}" maxlength="2000" aria-label="在什么情境？可点选上面的原话"/></view>
+    <view><view>实际发生什么事？可点选上面的原话</view><textarea data-field="event" bindinput="realityInput" value="{{draft.answers.realityChange.definition.event}}" maxlength="2000" aria-label="实际发生什么事？可点选上面的原话"/></view>
+    <view><view>你怎样认出这件事发生了？</view><textarea data-field="recognizer" bindinput="realityInput" value="{{draft.answers.realityChange.definition.recognizer}}" maxlength="2000" aria-label="你怎样认出这件事发生了？"/></view>
+    <view><view class="x-strong">怎样计量这件事？</view>
+      <radio-group data-field="kind" bindchange="realityInput"><label wx:for="{{measureChoices.kind}}" wx:key="value"><radio value="{{item.value}}" checked="{{draft.answers.realityChange.measurement.kind === item.value}}"/>{{item.label}}</label></radio-group></view>
+    <view wx:if="{{draft.answers.realityChange.measurement.kind === 'EVENT_COUNT'}}"><view class="x-strong">计数单位</view>
+      <radio-group data-field="countUnit" bindchange="realityInput"><label wx:for="{{measureChoices.countUnit}}" wx:key="value"><radio value="{{item.value}}" checked="{{draft.answers.realityChange.measurement.countUnit === item.value}}"/>{{item.label}}</label></radio-group></view>
+    <view wx:if="{{draft.answers.realityChange.measurement.kind === 'DURATION'}}"><view class="x-strong">时长单位</view>
+      <radio-group data-field="unit" bindchange="realityInput"><label wx:for="{{measureChoices.unit}}" wx:key="value"><radio value="{{item.value}}" checked="{{draft.answers.realityChange.measurement.unit === item.value}}"/>{{item.label}}</label></radio-group></view>
+    <view wx:if="{{draft.answers.realityChange.measurement.kind === 'DURATION' || draft.answers.realityChange.measurement.kind === 'EVENT_COUNT'}}"><view>从哪一刻开始算？</view><textarea data-field="episodeStart" bindinput="realityInput" value="{{draft.answers.realityChange.measurement.episodeStart}}" maxlength="2000" aria-label="从哪一刻开始算？"/></view>
+    <view wx:if="{{draft.answers.realityChange.measurement.kind === 'DURATION' || draft.answers.realityChange.measurement.kind === 'EVENT_COUNT'}}"><view>到哪一刻结束？</view><textarea data-field="episodeEnd" bindinput="realityInput" value="{{draft.answers.realityChange.measurement.episodeEnd}}" maxlength="2000" aria-label="到哪一刻结束？"/></view>
+    <view wx:if="{{draft.answers.realityChange.measurement.kind === 'TIME_OF_DAY'}}"><view>一天从什么当地时刻开始算？（如 06:00）</view><input data-field="clockOriginMinute" bindinput="realityInput" value="{{draft.clockOriginText}}" maxlength="2000" aria-label="一天从什么当地时刻开始算？（如 06:00）"/></view>
+    <view wx:if="{{draft.answers.realityChange.measurement.kind === 'OCCURRENCE'}}"><view class="x-strong">那段期间里实际发生了吗？</view>
+      <radio-group data-field="value" bindchange="realityInput"><label wx:for="{{measureChoices.bool}}" wx:key="value"><radio value="{{item.value}}" checked="{{draft.boolValue === item.value}}"/>{{item.label}}</label></radio-group></view>
+    <view wx:if="{{draft.answers.realityChange.measurement.kind && draft.answers.realityChange.measurement.kind !== 'OCCURRENCE'}}"><view>原文记录的实际值（时刻请用 22:30 这样的格式）</view><input data-field="value" bindinput="realityInput" value="{{draft.actualValueText}}" maxlength="2000" aria-label="原文记录的实际值（时刻请用 22:30 这样的格式）"/></view>
+    <view><view class="x-strong">之后想朝哪个方向变化？</view>
+      <radio-group data-field="direction" bindchange="realityInput"><label wx:for="{{measureChoices.direction}}" wx:key="value"><radio value="{{item.value}}" checked="{{draft.answers.realityChange.comparison.direction === item.value}}"/>{{item.label}}</label></radio-group></view>
+    <view wx:if="{{draft.answers.realityChange.comparison.direction === 'TARGET'}}"><view>希望达到的具体值（单位同上）</view><input data-field="threshold" bindinput="realityInput" value="{{draft.thresholdText}}" maxlength="2000" aria-label="希望达到的具体值（单位同上）"/></view></view></template>
+<template name="independent-goal-protections">
+  <view class="x-note">每一项单独记录，可在同一项中换行。空白项不会保存为保护条件。</view>
+  <block wx:for="{{draft.conditionRows}}" wx:key="id" wx:for-item="row" wx:for-index="position">
+    <view class="x-inset">
+      <view class="x-kicker">第 {{position + 1}} 项</view>
+      <textarea wx:if="{{draft.stage === 'editing'}}" value="{{row.value}}" data-id="{{row.id}}"
+        bindinput="updateProtectionRow" maxlength="2000" class="x-area" placeholder="写明这一项保护条件"/>
+      <text wx:else user-select="true" class="goal-value">{{row.value || '尚未填写'}}</text>
+      <button wx:if="{{draft.stage === 'editing'}}" class="x-link" data-id="{{row.id}}" bindtap="removeProtectionRow">移除这一项</button>
+    </view>
+  </block>
+  <button wx:if="{{draft.stage === 'editing'}}" class="x-secondary" bindtap="addProtectionRow">添加一项保护条件</button>
+</template>
+<template name="independent-goal-actions">
+  <view class="x-note">每项本人行动单独记录，同一项可换行。</view>
+  <block wx:for="{{draft.actionRows}}" wx:key="id" wx:for-item="row" wx:for-index="position">
+    <view class="x-inset">
+      <view class="x-kicker">第 {{position + 1}} 项</view>
+      <textarea wx:if="{{draft.stage === 'editing'}}" value="{{row.value}}" data-id="{{row.id}}" bindinput="updateActionRow" maxlength="2000" class="x-area" placeholder="写明这一项行动"/>
+      <text wx:else user-select="true" class="goal-value">{{row.value || '尚未填写'}}</text>
+      <button wx:if="{{draft.stage === 'editing'}}" class="x-link" data-id="{{row.id}}" bindtap="removeActionRow">移除这一项</button>
+    </view>
+  </block>
+  <button wx:if="{{draft.stage === 'editing'}}" class="x-secondary" bindtap="addActionRow">添加一项本人行动</button>
+</template>
+<template name="clarify-goal">
+  <view class="x-inset">
+    <view class="x-title">你希望什么发生改变？</view>
+    <view class="x-note">可以先存草稿。正式确认前，请自己说明。</view>
+    <radio-group data-field="intent" bindchange="clarifyGoal">
+      <label wx:for="{{choices.intents}}" wx:key="value"><radio value="{{item.value}}" checked="{{draft.answers.intent === item.value}}"/>{{item.label}}</label>
+    </radio-group>
+    <view class="x-title x-space">生活中希望具体看到什么变化？若已在上面说清，不必重复填写。</view>
+    <textarea value="{{draft.answers.observableChange}}" data-field="observableChange" bindinput="clarifyGoal" maxlength="2000" placeholder="用自己的话写，可以留到下次再想"/>
+    <view class="x-title x-space">减少使用时长也是这个目标吗？</view>
+    <radio-group data-field="reduction" bindchange="clarifyGoal">
+      <label wx:for="{{choices.reductions}}" wx:key="value"><radio value="{{item.value}}" checked="{{draft.answers.reduction === item.value}}"/>{{item.label}}</label>
+    </radio-group>
+    <view wx:if="{{draft.answers.originalExpectation}}" class="x-note">最初的期待：{{draft.answers.originalExpectation}}</view>
+    <block wx:for="{{choices.domains}}" wx:for-item="domain" wx:key="key">
+      <view class="x-strong x-space">{{domain.label}}</view>
+      <view class="x-note">请分别说明。本人的实际措施和观察不由系统代填。</view>
+      <button class="x-link" data-field="provided" data-key="{{domain.key}}" bindtap="clarifyGoal">有保护措施</button>
+      <button class="x-link" data-field="na" data-key="{{domain.key}}" bindtap="clarifyGoal">这项不适用</button>
+      <button class="x-link" data-field="none" data-key="{{domain.key}}" bindtap="clarifyGoal">还没有措施</button>
+      <button class="x-link" data-field="unknown" data-key="{{domain.key}}" bindtap="clarifyGoal">还不清楚</button>
+      <block wx:if="{{draft.answers.protections[domain.key].kind === 'PROVIDED'}}">
+        <textarea data-field="conditionText" data-key="{{domain.key}}" bindinput="clarifyGoal" value="{{draft.answers.protections[domain.key].condition}}" maxlength="2000" placeholder="具体要保护什么，保留哪项条件？"/>
+        <view wx:if="{{draft.answers.protections[domain.key].condition && (!draft.answers.protectionOrigin || !draft.answers.protectionOrigin[domain.key]) && (!draft.answers.requestedBindings || !draft.answers.requestedBindings[domain.key])}}" class="x-note">
+          这条说明尚未纳入本版保护条件。可以先保留草稿，或者由你明确加入。
+          <button class="x-link" data-field="bindCondition" data-key="{{domain.key}}" bindtap="clarifyGoal">把这项措施纳入本版保护条件</button>
+        </view>
+        <input data-field="caregiverAction" data-key="{{domain.key}}" bindinput="clarifyGoal" value="{{draft.answers.protections[domain.key].caregiverAction}}" maxlength="2000" placeholder="你本人准备怎么做到？"/>
+        <input data-field="observation" data-key="{{domain.key}}" bindinput="clarifyGoal" value="{{draft.answers.protections[domain.key].observation}}" maxlength="2000" placeholder="你准备怎样观察这项条件是否得到保护？"/>
+      </block>
+      <input wx:if="{{draft.answers.protections[domain.key].kind === 'NOT_APPLICABLE'}}" data-field="reason" data-key="{{domain.key}}" bindinput="clarifyGoal" value="{{draft.answers.protections[domain.key].reason}}" maxlength="2000" placeholder="请写明这项为什么不适用"/>
+      <view wx:if="{{draft.answers.protections[domain.key].kind === 'NONE'}}" class="x-note">已记录：还没有措施。</view>
+      <view wx:if="{{draft.answers.protections[domain.key].kind === 'UNKNOWN'}}" class="x-note">已记录：还不清楚。</view>
+      <view wx:if="{{draft.answers.protections[domain.key].kind === 'CONDITION'}}" class="x-note">旧草稿：请明确填写这一项。以前选过的条目不会直接算成已提供措施。</view>
+    </block>
+    <button class="x-secondary" data-field="adopt" bindtap="clarifyGoal">{{draft.answers.adoption === 'ADOPTED' ? '已采用本版填写内容' : '把我填写的具体生活变化作为这版目标'}}</button>
+    <view class="x-note">采用后，实际变化将用于本版目标；已填内容仍可先存草稿。正式确认还需核对当前版本。</view>
+  </view>
+</template>
 <view wx:if="{{view.kind !== 'hidden'}}">
   <view>当前目标</view>
+  <button wx:if="{{revisionRetry}}" bindtap="saveDraftRevision">重试核对原目标提交</button>
   <view wx:if="{{notice}}" role="status">{{notice}}</view>
 
   <button wx:if="{{view.kind === 'ready'}}" bindtap="loadGoal">查看当前目标</button>
@@ -19,7 +130,6 @@
     <block wx:if="{{view.goal}}">
       <view>第 {{view.goal.version}} 版 · {{view.goal.status}}</view>
       <view>{{view.goal.binding}}</view>
-      <view>{{view.goal.binding}}</view>
       <view wx:if="{{view.goal.needsReview}}">这一版需要重新查看。</view>
       <view wx:for="{{view.goal.fields}}" wx:key="label">
         <view>{{item.label}}</view>
@@ -29,21 +139,33 @@
     <view wx:if="{{view.goalMessage}}">{{view.goalMessage}}</view>
 
     <button wx:if="{{view.draftMode && !draft && !reviewing}}" bindtap="openDraft">
-      调整这版目标的家长行动
+      调整这版目标
     </button>
     <block wx:if="{{draft}}">
       <view wx:if="{{draft.stage === 'editing'}}">正在填写草案 · 仅保留在本页面</view>
       <view wx:elif="{{draft.stage === 'considering'}}">考虑中 · 尚未正式保存</view>
       <view wx:else>已暂缓 · 草案仅保留在本页面</view>
-      <view >沿用本版已有的基线，保留目标、观察办法与时段。</view>
+      <view >修改目标、观察或时段时，先核对本人的原记录。</view>
       <block wx:if="{{draft.stage !== 'deferred'}}">
         <view wx:for="{{draft.fields}}" wx:key="key">
           <view>{{item.label}}</view>
-          <textarea wx:if="{{draft.stage === 'editing' && !item.locked}}" value="{{item.value}}" data-index="{{index}}"
-            bindinput="updateDraft" maxlength="-1"/>
-          <view wx:else>{{item.value}}</view>
+          <template wx:if="{{item.key === 'protectiveConditions'}}" is="independent-goal-protections" data="{{draft: draft}}"/>
+          <template wx:elif="{{item.key === 'parentActions'}}" is="independent-goal-actions" data="{{draft: draft}}"/>
+          <block wx:else>
+            <textarea wx:if="{{draft.stage === 'editing' && !item.locked}}" value="{{item.value}}" data-index="{{index}}"
+              bindinput="updateDraft" maxlength="-1"/>
+            <view wx:else>{{item.value}}</view>
+          </block>
         </view>
       </block>
+      <block wx:if="{{view.draftMode === 'revision' && draft.stage === 'editing'}}">
+        <button bindtap="reviewOriginalBaseline">查看我当时记录的情况</button>
+        <block wx:if="{{draft.original}}"><view>{{draft.original.recordedAt}}</view><text user-select="true">{{draft.original.content}}</text>
+          <button bindtap="acceptOriginalBaseline">{{draft.acceptedOriginal ? '已核对这条原记录' : '我确认这条记录仍适用于刚填写的目标'}}</button>
+        </block>
+      </block>
+      <template wx:if="{{draft.stage === 'editing'}}" is="goal-reality" data="{{draft: draft, revision: view.draftMode === 'revision', quoteChoices: draft.quoteChoices, measureChoices: draft.measureChoices}}"/>
+      <template wx:if="{{draft.stage === 'editing'}}" is="clarify-goal" data="{{draft: draft, choices: draft.choices}}"/>
       <button wx:if="{{draft.stage === 'editing'}}" bindtap="considerDraft">核对填写内容</button>
       <button wx:if="{{draft.stage !== 'editing'}}" bindtap="openDraft">继续填写</button>
       <button wx:if="{{draft.stage === 'considering'}}" bindtap="saveDraftRevision">正式保存新版目标</button>

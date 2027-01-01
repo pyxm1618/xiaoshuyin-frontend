@@ -10,7 +10,7 @@ type Formulation = Extract<CurrentGoal['currentFormulation'], { state: 'AVAILABL
 export type SaveRequest = Extract<operations['mutateGoal']['requestBody']['content']['application/json'], { operation: 'SAVE' }>;
 type GoalContent = Extract<Goal['content'], { state: 'AVAILABLE' }>['value'];
 export type DraftFields = Pick<GoalContent, 'targetDescription' | 'observationMethod' | 'observationWindow'
-  | 'protectiveConditions' | 'parentActions' | 'reviewPoint'>;
+  | 'protectiveConditions' | 'parentActions' | 'reviewPoint' | 'clarification'>;
 export type GoalDraft = { caseVersion: number; formulationId: string; formulationVersion: number } & (
   { kind: 'new'; saveOffered: boolean } | { kind: 'revision'; goalId: string; goalVersion: number; source: SaveRequest }
 );
@@ -36,7 +36,8 @@ export type GoalView = {
 } | { kind: 'unavailable' | 'failed' };
 
 const unavailable = { kind: 'unavailable' } as const;
-type Snapshot = { view: GoalView; confirmation?: Confirmation; confirmedGoal?: Pick<Goal, 'goalId' | 'goalVersion' | 'confirmation'>; draft?: GoalDraft; savedGoal?: Goal; caseVersion?: number };
+export type OriginalBaseline = Extract<NonNullable<CurrentGoal['ownOriginalBaseline']>,{state:'AVAILABLE'}>;
+type Snapshot = { view: GoalView; confirmation?: Confirmation; confirmedGoal?: Pick<Goal, 'goalId' | 'goalVersion' | 'confirmation'>; draft?: GoalDraft; savedGoal?: Goal; caseVersion?: number; phase?: string };
 
 function sameFormulation(formulation: CurrentGoal['currentFormulation'], goal: Goal): boolean {
   const binding = goal.boundFormulation;
@@ -55,7 +56,7 @@ function draftFor(snapshot: CurrentGoal, context: UnderstandingGoalContext, canP
   const saveOffered = save.decision === 'ALLOWED' && save.basis.caseVersion === basis.caseVersion
     && save.basis.formulationId === basis.formulationId && save.basis.formulationVersion === basis.formulationVersion;
   if (goal.state === 'ABSENT' && includeFirstDraft) return { kind: 'new', ...basis, saveOffered };
-  if (goal.state !== 'PRESENT' || goal.confirmationState !== 'UNCONFIRMED' || goal.reviewState !== 'CURRENT'
+  if (goal.state !== 'PRESENT' || goal.lifecycleStatus !== 'ACTIVE' || goal.confirmationState !== 'UNCONFIRMED' || goal.reviewState !== 'CURRENT'
     || !sameFormulation(formulation, goal)) return undefined;
   if (!saveOffered || goal.content.state !== 'AVAILABLE') return undefined;
   const { baselineRefs, dependencyRefs, participantResponsibilities, ...fields } = goal.content.value;
@@ -99,15 +100,18 @@ function project(snapshot: CurrentGoal, context: UnderstandingGoalContext, canPr
       { label: '希望发生的变化', value: content.targetDescription },
       { label: '怎样观察', value: content.observationMethod },
       { label: '观察窗口', value: content.observationWindow },
-      { label: '保护条件', value: content.protectiveConditions.join('\n') },
+      { label: '保护条件', value: content.protectiveConditions.join('\n') || '尚未填写实际保护条件；当前只能作为草稿。' },
       { label: '家长的行动', value: content.parentActions.join('\n') },
       { label: '复盘节点', value: content.reviewPoint },
     );
+    if (content.clarification || goal.confirmationState==='UNCONFIRMED') fields.push({label:'本人对这版目标的说明',value:describeClarification(content.clarification,content.protectiveConditions)});
     if (ownResponsibilities.length) fields.push({
       label: '我的责任', value: ownResponsibilities.map(row => row.responsibility).join('\n'),
     });
-    canReviewFullGoal = content.baselineRefs.state === 'AVAILABLE' && content.baselineRefs.value.length > 0
-      && content.dependencyRefs.state === 'AVAILABLE'
+    canReviewFullGoal = content.protectiveConditions.length>0 && canShowConfirmation(content.clarification,content.targetDescription)
+      && content.baselineRefs.state === 'AVAILABLE' && content.dependencyRefs.state === 'AVAILABLE'
+      && content.baselineRefs.value.some(ref=>ref.type==='DIALOGUE_MESSAGE'&&ref.id===v3(content.clarification)?.realityChange?.baseline?.ref?.id)
+      && content.dependencyRefs.value.some(dep=>dep.type==='EVIDENCE'&&dep.evidence.type==='DIALOGUE_MESSAGE'&&dep.evidence.id===v3(content.clarification)?.realityChange?.baseline?.ref?.id)
       && content.participantResponsibilities.state === 'AVAILABLE'
       && content.participantResponsibilities.value.length === ownResponsibilities.length;
   }
@@ -115,7 +119,7 @@ function project(snapshot: CurrentGoal, context: UnderstandingGoalContext, canPr
   const confirm = snapshot.confirm;
   const allowed = context.readOnly !== true && canPrepare && canReviewFullGoal && sameFormulation(current, goal)
     && current.state === 'AVAILABLE' && current.status === 'CONFIRMED' && current.reviewState === 'CURRENT'
-    && goal.confirmationState === 'UNCONFIRMED' && goal.reviewState === 'CURRENT' && confirm.decision === 'ALLOWED'
+    && goal.lifecycleStatus === 'ACTIVE' && goal.confirmationState === 'UNCONFIRMED' && goal.reviewState === 'CURRENT' && confirm.decision === 'ALLOWED'
     && confirm.basis.caseVersion === snapshot.caseVersion
     && confirm.basis.goalId === goal.goalId && confirm.basis.goalVersion === goal.goalVersion;
   return {
@@ -154,7 +158,23 @@ export async function readUnderstandingGoal(
   if (signal.cancelled || result.kind !== 'data' || result.data.caseId !== current.caseId || result.data.caseVersion !== current.version) {
     return { view: unavailable };
   }
-  return project(result.data, context, current.status === 'OPEN' && current.phase === 'GOALS', includeFirstDraft);
+  return {...project(result.data, context, current.status === 'OPEN' && current.phase === 'GOALS', includeFirstDraft),phase:current.phase};
+}
+
+export async function readOriginalForCurrentGoal(transport:Transport,context:UnderstandingGoalContext,locator:CaseLocator,basis:Extract<GoalDraft,{kind:'revision'}>,signal:TransportSignal,lost?:()=>void):Promise<OriginalBaseline|undefined>{
+  if(context.readOnly || signal.cancelled)return;
+  const current=await createJourney(transport).readAuthorisedCurrent(context,signal,true);
+  if(signal.cancelled)return;if(current.kind!=='current'||current.status!=='OPEN'||current.phase!=='GOALS'||current.caseId!==locator.caseId||current.version!==basis.caseVersion){lost?.();return;}
+  const result=await transport.request('/api/v1/cases/{id}/goals/current','get',{bearerToken:context.bearerToken,signal,
+    pathParams:{id:current.caseId},query:{baselineForGoalId:basis.goalId,baselineForGoalVersion:basis.goalVersion}});
+  if(signal.cancelled)return;if(result.kind!=='data'){if(result.kind==='http'&&[401,403,404].includes(result.status))lost?.();return;}if(result.data.caseId!==current.caseId||result.data.caseVersion!==basis.caseVersion){lost?.();return;}
+  const projection=project(result.data,context,true,false), draft=projection.draft, src=result.data.ownOriginalBaseline;
+  if(draft?.kind!=='revision'||draft.caseVersion!==basis.caseVersion||draft.formulationId!==basis.formulationId||draft.formulationVersion!==basis.formulationVersion||draft.goalId!==basis.goalId||draft.goalVersion!==basis.goalVersion||
+    contractFingerprint(draft.source)!==contractFingerprint(basis.source)||src?.state!=='AVAILABLE'||
+    src.caseId!==locator.caseId||src.caseVersion!==basis.caseVersion||src.goalId!==basis.goalId||src.goalVersion!==basis.goalVersion||
+    src.formulationId!==basis.formulationId||src.formulationVersion!==basis.formulationVersion||
+    !src.content.trim()||!basis.source.baselineRefs.some(r=>r.type==='DIALOGUE_MESSAGE'&&r.id===src.messageId))return;
+  return src;
 }
 
 export async function confirmDisplayedGoal(
@@ -187,7 +207,7 @@ export async function confirmDisplayedGoal(
   const recorded = result.kind === 'data' && result.data.operation === 'CONFIRM' && result.data.goalId === current.goalId
     && result.data.goalVersion === current.goalVersion && result.data.caseVersion === current.caseVersion + 1
     && reread.caseVersion === result.data.caseVersion && result.data.confirmedBy === context.personId && confirmed
-    && reread.confirmedGoal?.confirmation.state === 'AVAILABLE'
+    && reread.phase==='PLANNING' && reread.confirmedGoal?.confirmation.state === 'AVAILABLE'
     && reread.confirmedGoal.confirmation.confirmedBy === context.personId
     && reread.confirmedGoal.confirmation.confirmedAt === result.data.confirmedAt;
   const notice = recorded ? `已核实你确认了第 ${current.goalVersion} 版目标。`
@@ -201,8 +221,8 @@ export async function confirmDisplayedGoal(
 
 export async function saveRevisedGoal(
   transport: Transport, context: UnderstandingGoalContext, locator: CaseLocator,
-  displayed: Extract<GoalDraft, { kind: 'revision' }>, fields: DraftFields, key: string, signal: TransportSignal,
-): Promise<Snapshot & { notice: string }> {
+  displayed: Extract<GoalDraft, { kind: 'revision' }>, fields: DraftFields, key: string, signal: TransportSignal, reviewedOriginal?:OriginalBaseline, selection?:SelectedObservation,
+): Promise<Snapshot & { notice: string; localDraftUnsubmitted?:true; retryRevision?:true }> {
   if (context.readOnly === true || !/^[a-f0-9]{32}$/.test(key)) {
     return { view: unavailable, notice: '暂时无法保存目标。' };
   }
@@ -213,17 +233,53 @@ export async function saveRevisedGoal(
     || contractFingerprint(next.source) !== contractFingerprint(displayed.source)) {
     return { ...latest, notice: '目标或基线已变化，请重新核对。' };
   }
-  // Reusing an existing baseline is limited to adjustments that preserve its
-  // target, observation method and window.
   const source = next.source;
-  if (fields.targetDescription !== source.targetDescription || fields.observationMethod !== source.observationMethod
-    || fields.observationWindow !== source.observationWindow || !fields.parentActions.length
-    || !fields.protectiveConditions.length || !fields.reviewPoint.trim()) {
-    return { ...latest, notice: '请保留原目标与观察依据，并填写家长行动、保护条件和回顾点。' };
+  if (!fields.targetDescription.trim() || fields.targetDescription.length>4000 || fields.observationMethod.length>4000 || fields.observationWindow.length>2000 || fields.reviewPoint.length>2000 || fields.parentActions.some(t=>!t.trim()||t.length>2000)) return {...latest,notice:'请补全草稿。'};
+  if(selection){
+    const observed=await readCurrentObservation(transport,context,locator,next,selection.item.kind,signal);
+    if(!observed||observed.proof.kind!=='DIRECT'||selection.item.proof.kind!=='DIRECT'||stableJson(observed)!==stableJson(selection.item))
+      return {...latest,localDraftUnsubmitted:true,notice:'本版观察依据已变化，请重新查看。'};
+    if(selection.action==='CARRY_ADOPTED'&&(measureIdentity(v3(fields.clarification)?.realityChange)!==measureIdentity(v3(source.clarification)?.realityChange)||v3(source.clarification)?.adoption!=='ADOPTED'))
+      return {...latest,localDraftUnsubmitted:true,notice:'原观察依据已修改，不能沿用旧的采用结果。'};
+    if(selection.action==='ADOPT_PENDING'&&(v3(fields.clarification)?.adoption!=='ADOPTED'||v3(fields.clarification)?.realityChange?.baseline?.ref?.id!==observed.messageId||v3(fields.clarification)?.realityChange?.baseline?.recordedAt!==observed.recordedAt))
+      return {...latest,localDraftUnsubmitted:true,notice:'请先核对这条本人观察及完整的现实变化。'};
   }
-  const body: SaveRequest = { ...source, parentActions: fields.parentActions,
+  if(revisionChangesBaseline(source,fields)&&!selection){
+    if(!reviewedOriginal) return {...latest,localDraftUnsubmitted:true,notice:'请先查看本人当时的记录，草稿仍保留在本页、未保存。'};
+    const fresh=await readOriginalForCurrentGoal(transport,context,locator,next,signal);
+    if(!fresh||fresh.messageId!==reviewedOriginal.messageId||fresh.content!==reviewedOriginal.content||fresh.recordedAt!==reviewedOriginal.recordedAt)
+      return {...latest,localDraftUnsubmitted:true,notice:'当前不能核实这版目标的本人基线，草稿仍保留在本页、未保存。'};
+  }
+  const {clarification: priorClarification,...unchanged}=source;
+  const body: SaveRequest = { ...unchanged,targetDescription:fields.targetDescription,observationMethod:fields.observationMethod,observationWindow:fields.observationWindow, ...(fields.clarification ? {clarification:fields.clarification} : {}), parentActions: fields.parentActions,
     protectiveConditions: fields.protectiveConditions, reviewPoint: fields.reviewPoint };
-  if (contractFingerprint(body) === contractFingerprint(source)) return { ...latest, notice: '当前表单没有需要保存的修改。' };
+  const oldV3=v3(source.clarification),newV3=v3(body.clarification);
+  if(!selection && oldV3?.realityChange&&newV3?.realityChange && oldV3.realityChange.baseline?.ref?.id===newV3.realityChange.baseline?.ref?.id){
+    const previous=oldV3.realityChange.provenance??{},now={...newV3.realityChange.provenance};
+    const scalar=(contract:SaveRequest,k:keyof Provenance)=>{
+      const cl=v3(contract.clarification);
+      if(k==='context'||k==='event'||k==='recognizer')return cl?.realityChange?.definition?.[k];
+      if(k==='reportWindow')return cl?.realityChange?.baseline?.reportWindow;
+      if(k==='originalExpectation')return cl?.originalExpectation;
+      if(k==='parentAction')return contract.parentActions[0];
+      return contract[k];
+    };
+    for(const k of Object.keys(now) as (keyof Provenance)[])if(now[k]?.kind==='THIS_SAVE'&&scalar(body,k)===scalar(source,k)){
+      const original=previous[k];if(original)now[k]=original;else delete now[k];
+    }
+    const {provenance:_,...reality}=newV3.realityChange;
+    body.clarification={...newV3,realityChange:{...reality,...(Object.keys(now).length||oldV3.realityChange.provenance?{provenance:now}:{})}};
+  }
+  if(selection && selection.item.proof.kind==='DIRECT'){
+    body.currentObservationSelection={action:selection.action,goalId:next.goalId,goalVersion:next.goalVersion,expectedSelectionToken:selection.item.proof.selectionToken};
+    if(selection.action==='ADOPT_PENDING'){
+      const ref={type:'DIALOGUE_MESSAGE' as const,id:selection.item.messageId};
+      if(!body.baselineRefs.some(r=>r.type===ref.type&&r.id===ref.id))body.baselineRefs=[...body.baselineRefs,ref];
+      if(!body.dependencyRefs.some(d=>d.type==='EVIDENCE'&&d.evidence.type===ref.type&&d.evidence.id===ref.id))body.dependencyRefs=[...body.dependencyRefs,{type:'EVIDENCE',evidence:ref}];
+    }
+  }
+  if ((!selection||selection.action==='CARRY_ADOPTED')&&contractFingerprint(body) === contractFingerprint(source) || (!selection && (source.clarification?.statementVersion!=='PERSONAL_GOAL_V3'||v3(source.clarification)?.adoption==='ADOPTED') && v3(body.clarification)?.adoption==='DRAFT' && contractFingerprint(withoutAdoption(body))===contractFingerprint(withoutAdoption(source))))
+    return { ...latest, notice: '当前表单没有需要保存的修改。' };
   const result = await transport.request('/api/v1/cases/{id}/goals', 'post', {
     bearerToken: context.bearerToken, signal, pathParams: { id: locator.caseId },
     header: { 'If-Match': `"case-v${next.caseVersion}"`, 'Idempotency-Key': key }, body,
@@ -243,7 +299,16 @@ export async function saveRevisedGoal(
     && saved.confirmationState === 'UNCONFIRMED' && saved.boundFormulation.state === 'AVAILABLE'
     && saved.boundFormulation.formulationId === next.formulationId && saved.boundFormulation.formulationVersion === next.formulationVersion
     && matchedContent;
-  return { ...reread, notice: confirmedSave ? `已保存第 ${saved.goalVersion} 版目标，仍待你另行确认。`
+  if(confirmedSave&&selection?.action==='ADOPT_PENDING'&&reread.draft?.kind==='revision'){
+    const rotated=await readCurrentObservation(transport,context,locator,reread.draft,'ADOPTED',signal);
+    if(signal.cancelled||!rotated||rotated.messageId!==selection.item.messageId||rotated.content!==selection.item.content||rotated.recordedAt!==selection.item.recordedAt||
+      rotated.proof.kind!=='DIRECT'||selection.item.proof.kind!=='DIRECT'||rotated.proof.selectionToken===selection.item.proof.selectionToken){
+      const {confirmation:_,...read}=reread;
+      return {...read,view:read.view.kind==='available'?{...read.view,canConfirm:false}:read.view,notice:'已保存新版草稿，但未能核实本版已采用的本人原句。请重新读取。'};
+    }
+  }
+  if(!confirmedSave && (result.kind==='network'||result.kind==='timeout'||result.kind==='http'&&result.status>=500) && (reread.view.kind==='failed'||reread.draft?.kind==='revision'&&scopesEqual(reread.draft,next)))return {...reread,retryRevision:true,notice:'暂未核实这份提交。重试仅核对原版本、原内容和同一个提交。'};
+  return { ...reread, notice: confirmedSave ? body.protectiveConditions.length ? `已保存第 ${saved.goalVersion} 版目标，仍待你另行确认。` : `已保存第 ${saved.goalVersion} 版目标草稿；尚无实际保护条件，不能正式确认。`
     : result.kind === 'http' && result.status === 409 ? '目标或基线已变化，请重新核对。'
       : '暂时无法核实新版目标是否已保存。' };
 }
@@ -251,13 +316,19 @@ export async function saveRevisedGoal(
 export function matchesSavedGoalContent(content: GoalContent | undefined, request: SaveRequest): boolean {
   return !!content && content.baselineRefs.state === 'AVAILABLE' && content.dependencyRefs.state === 'AVAILABLE'
     && content.participantResponsibilities.state === 'AVAILABLE'
+    && stableJson(content.clarification) === stableJson(request.clarification)
     && contractFingerprint({ ...request, ...content, baselineRefs: content.baselineRefs.value,
       dependencyRefs: content.dependencyRefs.value, participantResponsibilities: content.participantResponsibilities.value })
       === contractFingerprint(request);
 }
 
+function withoutAdoption(contract:SaveRequest):SaveRequest {
+  if(!contract.clarification)return contract;
+  const {statementVersion:_v,...rest}=contract.clarification;const {adoption:_a,...clarification}='adoption' in rest?rest:{...rest,adoption:undefined};
+  const {clarification:old,...other}=contract;return Object.keys(clarification).length?{...other,clarification}:other;
+}
 function contractFingerprint(contract: SaveRequest): string {
-  return stableJson({ ...contract,
+  const {currentObservationSelection:_,...content}=contract; return stableJson({ ...content,
     baselineRefs: contract.baselineRefs.map(stableJson).sort(),
     dependencyRefs: contract.dependencyRefs.map(stableJson).sort(),
   });
@@ -266,4 +337,550 @@ function contractFingerprint(contract: SaveRequest): string {
 function stableJson(value: unknown): string {
   return JSON.stringify(value, (_key, entry: unknown) => entry && typeof entry === 'object' && !Array.isArray(entry)
     ? Object.fromEntries(Object.entries(entry).sort(([left], [right]) => left.localeCompare(right))) : entry);
+}
+
+type Value = NonNullable<SaveRequest['clarification']>;
+type Domain = 'sleep'|'necessaryLearningOrContact'|'familyConflict';
+type Protection = NonNullable<NonNullable<Value['protections']>['sleep']>;
+export const domains = [{key:'sleep',label:'睡眠'},{key:'necessaryLearningOrContact',label:'必要的学习或联系'},{key:'familyConflict',label:'家庭冲突'}] as const;
+const intents={OBSERVABLE_CHANGE:'希望看到具体变化',OBEDIENCE_ONLY:'只是希望孩子听话',DURATION_ONLY:'只是希望时长数字改变',UNSURE:'还没想清楚'} as const;
+const reductions={YES:'是',NO:'否',UNSURE:'尚不确定'} as const;
+export type ClarificationEdit = { sourceClarification?:Value; legacyBindings?:Partial<Record<Domain,{rowId:number;condition:string}>>; requestedBindings?:Partial<Record<Domain,'EDIT'|'EXPLICIT'>>; protectionOrigin?:Partial<Record<Domain,{index:number;condition:string;sharedRowId?:number}>>; statementVersion?:Value['statementVersion']; adoption?:V3['adoption']; realityChange?:V3['realityChange']; originalExpectation?:string; intent:''|Value['intent']; reduction:''|Value['reduction']; observableChange:string; protections: Partial<Record<Domain,Protection>> };
+export const controlChoices={domains,intents:Object.entries(intents).map(([value,label])=>({value,label})),reductions:Object.entries(reductions).map(([value,label])=>({value,label}))};
+export function editClarification(value?:Value):ClarificationEdit {
+  return {observableChange:value?.observableChange??'',intent:value?.intent??'',reduction:value?.reduction??'',
+    ...(value!==undefined?{sourceClarification:value}:{}),
+    ...(value?.statementVersion?{statementVersion:value.statementVersion}:{}), ...(value?.statementVersion==='PERSONAL_GOAL_V3'?{adoption:value.adoption,...(value.realityChange?{realityChange:value.realityChange}:{})}:{}),
+    ...(value?.originalExpectation!==undefined?{originalExpectation:value.originalExpectation}:{}),protections:{...value?.protections}};
+}
+export type ProtectionRow = {id:number;value:string;sourceIndex?:number};
+export type GoalProtectionDraft = {answers:ClarificationEdit;conditionRows:ProtectionRow[]};
+let nextProtectionRowId=0;
+const makeProtectionRow=(value:string):ProtectionRow=>({id:++nextProtectionRowId,value});
+export const goalDraftInputDefinitions = [
+  { key: 'targetDescription', label: '你希望看到什么具体变化？' },
+  { key: 'observationMethod', label: '你准备怎么观察这项变化？' },
+  { key: 'observationWindow', label: '你准备观察多久？' },
+  { key: 'parentActions', label: '你自己愿意做哪些事？' },
+  { key: 'protectiveConditions', label: '还有哪些需要保留的保护条件？' },
+  { key: 'reviewPoint', label: '你准备什么时候回顾？' },
+] as const;
+export type GoalDraftInput = { key:typeof goalDraftInputDefinitions[number]['key']; label:string; value:string; locked:boolean };
+// A physical item is one actual authored array element, never a line of an aggregate.
+export type GoalFormDraft = GoalProtectionDraft & {fields:GoalDraftInput[];actionRows:ProtectionRow[];actualValueText?:string;boolValue?:string;thresholdText?:string;clockOriginText?:string};
+export function openGoalFormDraft(source?:SaveRequest):GoalFormDraft {
+  const protectionDraft=openGoalProtectionDraft(source);
+  const actionRows=(source?.parentActions??[]).map(value=>makeProtectionRow(value));
+  const fields=goalDraftInputDefinitions.map(({key,label})=>{
+    const value=key==='protectiveConditions'?protectionDraft.conditionRows.map(row=>row.value):source?.[key]??'';
+    return {key,label,value:Array.isArray(value)?value.join('\n'):value,locked:false};
+  });
+  const r=protectionDraft.answers.realityChange,clock=(n:number)=>String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0');
+  const fmt=(v:number|boolean|undefined)=>v===undefined?'':typeof v==='number'&&r?.measurement?.kind==='TIME_OF_DAY'?clock(v):String(v);
+  return {...protectionDraft,fields,actionRows,actualValueText:fmt(r?.baseline?.value),boolValue:fmt(r?.baseline?.value),thresholdText:fmt(r?.comparison?.threshold),
+    clockOriginText:r?.measurement?.clockOriginMinute===undefined?'':clock(r.measurement.clockOriginMinute)};
+}
+export function changeActionRows(rows:ProtectionRow[],mode:'add'|'edit'|'remove',rowId?:number,value?:string):ProtectionRow[] {
+  if(mode==='add')return [...rows,makeProtectionRow('')];
+  const position=rows.findIndex(row=>row.id===rowId);
+  if(position<0)return rows;
+  if(mode==='remove')return rows.filter((_,index)=>index!==position);
+  if(typeof value!=='string'||value.length>2000||rows[position]?.value===value)return rows;
+  return rows.map((row,index)=>index===position?{...row,value}:row);
+}
+export function actualRowValues(rows:ProtectionRow[]):string[] { return rows.filter(row=>row.value.trim()).map(row=>row.value); }
+export function physicalValuesChanged(before:ProtectionRow[],after:ProtectionRow[]):boolean {
+  return stableJson(actualRowValues(before))!==stableJson(actualRowValues(after));
+}
+export function collectGoalDraft(fields:GoalDraftInput[],answers:ClarificationEdit,conditionRows:ProtectionRow[],actionRows:ProtectionRow[]):DraftFields|undefined {
+  const read=(key:GoalDraftInput['key'])=>fields.find(field=>field.key===key)?.value??'';
+  // Reuse raw authorised scalar values exactly; validate non-blank, never normalise text the person did not edit.
+  const targetDescription=read('targetDescription'),observationMethod=read('observationMethod'),observationWindow=read('observationWindow'),reviewPoint=read('reviewPoint');
+  const parentActions=actualRowValues(actionRows);
+  if(!targetDescription.trim()||targetDescription.length>4000||observationMethod.length>4000||observationWindow.length>2000||reviewPoint.length>2000||parentActions.some(value=>value.length>2000))return undefined;
+  const extra=collectClarification(answers,conditionRows);if(!extra)return undefined;
+  return {targetDescription,observationMethod,observationWindow,reviewPoint,parentActions,...extra};
+}
+
+/** Split only the same authorised Goal version's proved typed source positions.
+ * Equal text alone never proves a row is owned by a domain. Legacy indices still
+ * refer to the old general list and must not be reinterpreted as typed ownership.
+ */
+export function openGoalProtectionDraft(source?:Pick<SaveRequest,'clarification'|'protectiveConditions'>):GoalProtectionDraft {
+  const answers=editClarification(source?.clarification);
+  if(!source)return {answers,conditionRows:[]};
+  const original=source.protectiveConditions;
+  const typed=new Set<number>();
+  const protectionOrigin:NonNullable<ClarificationEdit['protectionOrigin']>={};
+  const legacy=new Set<number>();
+  for(const {key} of domains){
+    const p=answers.protections[key];
+    if(p?.kind==='CONDITION'&&Number.isInteger(p.index)&&original[p.index]!==undefined)legacy.add(p.index);
+    if(p?.kind==='PROVIDED'&&p.index!==undefined&&Number.isInteger(p.index)&&!!p.condition?.trim()&&original[p.index]===p.condition){
+      typed.add(p.index);protectionOrigin[key]={index:p.index,condition:p.condition};
+    }
+  }
+  const conditionRows:ProtectionRow[]=[];
+  const remainingPositions=new Map<number,number>();
+  original.forEach((condition,index)=>{
+    if(!typed.has(index)||legacy.has(index)){
+      remainingPositions.set(index,conditionRows.length);
+      conditionRows.push({...makeProtectionRow(condition),sourceIndex:index});
+    }
+  });
+  for(const {key} of domains){
+    const origin=protectionOrigin[key];
+    if(origin){const position=remainingPositions.get(origin.index);
+      const row=position===undefined?undefined:conditionRows[position];
+      if(row)protectionOrigin[key]={...origin,sharedRowId:row.id};
+    }
+  }
+  const protections:ClarificationEdit['protections']={};
+  const legacyBindings:NonNullable<ClarificationEdit['legacyBindings']>={};
+  for(const {key} of domains){
+    const p=answers.protections[key];
+    if(!p)continue;
+    if(p.kind==='PROVIDED'){
+      const {index:_,...withoutIndex}=p;
+      protections[key]=withoutIndex;
+    }else if(p.kind==='CONDITION'){
+      const current=remainingPositions.get(p.index);
+      if(current!==undefined){
+        const row=conditionRows[current]!;
+        legacyBindings[key]={rowId:row.id,condition:row.value};
+        protections[key]={kind:'CONDITION',index:current};
+      }
+    }else protections[key]=p;
+  }
+  return {answers:{...answers,protections,...(Object.keys(protectionOrigin).length?{protectionOrigin}:{}),
+    ...(Object.keys(legacyBindings).length?{legacyBindings}:{})},conditionRows};
+}
+
+export function unadopt(c:ClarificationEdit):ClarificationEdit {
+  return c.adoption==='DRAFT'?c:{...c,statementVersion:'PERSONAL_GOAL_V3',adoption:'DRAFT'};
+}
+/** Edit a single actual independent row; never reinterpret line breaks as array boundaries.
+ * Legacy references follow only an unchanged exact row. Changes to others retain their identity.
+ */
+export function changeIndependentProtection(state:GoalProtectionDraft,mode:'add'|'edit'|'remove',rowId?:number,value?:string):GoalProtectionDraft {
+  if(mode==='add')return {...state,conditionRows:[...state.conditionRows,makeProtectionRow('')]};
+  const position=state.conditionRows.findIndex(r=>r.id===rowId);
+  if(position<0)return state;
+  if(mode==='edit'&&(typeof value!=='string'||value.length>2000||state.conditionRows[position]?.value===value))return state;
+  const rows=mode==='remove'?state.conditionRows.filter((_,i)=>i!==position):
+    state.conditionRows.map((r,i)=>i===position?{...r,value:value!}:r);
+  const protections:ClarificationEdit['protections']={};
+  const legacyBindings={...state.answers.legacyBindings};
+  for(const {key} of domains){
+    const p=state.answers.protections[key],binding=legacyBindings[key];
+    if(binding){
+      const current=rows.findIndex(row=>row.id===binding.rowId);
+      // An edited original row temporarily loses its active selection, but retains
+      // the only proved local identity. Restoring the exact same row/value restores
+      // the old selection; removing the row destroys that authority permanently.
+      if(current<0)delete legacyBindings[key];
+      else if(rows[current]?.value===binding.condition)protections[key]={kind:'CONDITION',index:current};
+    }else if(p&&p.kind!=='CONDITION')protections[key]=p;
+  }
+  const actualChange=physicalValuesChanged(state.conditionRows,rows)||stableJson(protections)!==stableJson(state.answers.protections);
+  const bindingsChanged=stableJson(legacyBindings)!==stableJson(state.answers.legacyBindings??{});
+  return {conditionRows:rows,answers:actualChange||bindingsChanged?{...(actualChange?unadopt(state.answers):state.answers),protections,
+    ...(Object.keys(legacyBindings).length||state.answers.legacyBindings?{legacyBindings}:{})}:state.answers};
+}
+
+export function change(c:ClarificationEdit,field:string,key:string|undefined,value:string,conditions:ProtectionRow[]):ClarificationEdit {
+  if(field==='observableChange' && value.length<=2000) return value===c.observableChange?c:{...unadopt(c),observableChange:value};
+  if(field==='intent' && Object.prototype.hasOwnProperty.call(intents,value)) return value===c.intent?c:{...unadopt(c),intent:value as Value['intent']};
+  if(field==='reduction' && Object.prototype.hasOwnProperty.call(reductions,value)) return value===c.reduction?c:{...unadopt(c),reduction:value as Value['reduction']};
+  if(!domains.some(d=>d.key===key)) return c;
+  const k=key as Domain,p=c.protections[k];let next:Protection|undefined;
+  if(field==='bindCondition'&&p?.kind==='PROVIDED'&&!!p.condition?.trim()&&!c.protectionOrigin?.[k]&&!c.requestedBindings?.[k])
+    return {...unadopt(c),requestedBindings:{...c.requestedBindings,[k]:'EXPLICIT'}};
+  if(field==='reason' && p?.kind==='NOT_APPLICABLE' && value.length<=2000){
+    if((p.reason??'')===value)return c;
+    const initial=c.sourceClarification?.protections?.[k];
+    next=value===''&&initial?.kind==='NOT_APPLICABLE'&&initial.reason===undefined?{kind:'NOT_APPLICABLE'}:{kind:'NOT_APPLICABLE',reason:value};
+  }
+  if(field==='na'){
+    const initial=c.sourceClarification?.protections?.[k];
+    next=p?.kind==='NOT_APPLICABLE'?p:initial?.kind==='NOT_APPLICABLE'&&initial.reason===undefined?{kind:'NOT_APPLICABLE'}:{kind:'NOT_APPLICABLE',reason:''};
+  }
+  if(field==='none') next={kind:'NONE'};
+  if(field==='unknown') next={kind:'UNKNOWN'};
+  if(field==='provided') next=p?.kind==='PROVIDED'?p:{kind:'PROVIDED'};
+  if((field==='conditionText'||field==='caregiverAction'||field==='observation') && p?.kind==='PROVIDED' && value.length<=2000) {
+    const part=field==='conditionText'?'condition':field;
+    if((p[part]??'')===value)return c;
+    const {index:_,[part]:oldValue,...withoutPart}=p;
+    const initial=c.sourceClarification?.protections?.[k];
+    next=value===''&&initial?.kind==='PROVIDED'&&initial[part]===undefined?withoutPart:{...withoutPart,[part]:value};
+  }
+  // Legacy selector events can at most preserve a draft; never constitute an adopted protection.
+  if(field==='condition' && /^(0|[1-9]\d*)$/.test(value) && conditions[Number(value)]?.value.trim())
+    next={kind:'CONDITION',index:Number(value)};
+  if(!next||stableJson(next)===stableJson(p))return c;
+  const requestedBindings={...c.requestedBindings};
+  // An explicit domain selection supersedes any previous reversible legacy link;
+  // no later text edit may silently recreate it. A legacy event must choose the actual row.
+  const legacyBindings={...c.legacyBindings};
+  if(next.kind==='CONDITION'){const row=conditions[next.index]!;legacyBindings[k]={rowId:row.id,condition:row.value};}
+  else delete legacyBindings[k];
+  if(next.kind!=='PROVIDED')delete requestedBindings[k];
+  else if(field==='conditionText'){
+    const initial=c.sourceClarification?.protections?.[k];
+    if(!next.condition?.trim()||(initial?.kind==='PROVIDED'&&initial.index===undefined&&initial.condition===next.condition&&requestedBindings[k]!=='EXPLICIT'))delete requestedBindings[k];
+    else if(requestedBindings[k]!=='EXPLICIT')requestedBindings[k]='EDIT';
+  }
+  return {...unadopt(c),...(Object.keys(requestedBindings).length||c.requestedBindings?{requestedBindings}:{}),
+    ...(Object.keys(legacyBindings).length||c.legacyBindings?{legacyBindings}:{}),protections:{...c.protections,[k]:next}};
+}
+export function collectClarification(c:ClarificationEdit, rows:ProtectionRow[]):{clarification?:Value;protectiveConditions:string[]}|undefined {
+  const {intent,reduction,observableChange,originalExpectation}=c;
+  const protections:NonNullable<Value['protections']>={};
+  // Physical entries retain existing positions when possible; new rows are appended.
+  // References follow the entry object rather than a string or a guessed line.
+  type Entry={value:string;slot?:number;originSlot?:number;unchanged?:boolean};
+  const independent:Entry[]=[],typed:Entry[]=[];
+  const entryByRowId=new Map<number,Entry>();
+  const bindingByDomain:Partial<Record<Domain,Entry>>={};
+  for(const row of rows){
+    if(row.value.length>2000)return undefined;
+    if(row.value.trim()){
+      const entry:Entry={value:row.value,...(row.sourceIndex!==undefined?{slot:row.sourceIndex}:{})};
+      independent.push(entry);entryByRowId.set(row.id,entry);
+    }
+  }
+  const typedGroups=new Map<string,Entry>();
+  for (const {key} of domains) {
+    const p=c.protections[key],legacyBinding=c.legacyBindings?.[key];
+    if(legacyBinding){
+      const entry=entryByRowId.get(legacyBinding.rowId);
+      if(entry&&entry.value===legacyBinding.condition){bindingByDomain[key]=entry;protections[key]={kind:'CONDITION',index:0};}
+      continue;
+    }
+    if(!p||p.kind==='CONDITION')continue;
+    if(p.kind!=='PROVIDED'){protections[key]=p;continue;}
+    const {index:_,...partial}=p;const condition=partial.condition;
+    protections[key]=partial;
+    if(!condition?.trim())continue;
+    const origin=c.protectionOrigin?.[key];
+    // A previously unbound partial draft stays unbound when other fields are changed.
+    // Only actual author input of this condition, or the separate explicit bind control, creates a new physical item.
+    if(!origin&&!c.requestedBindings?.[key])continue;
+    const shared=origin?.sharedRowId===undefined?undefined:entryByRowId.get(origin.sharedRowId);
+    // Only an actual known former shared physical source is reused as independent.
+    if(origin?.condition===condition&&shared?.value===condition){bindingByDomain[key]=shared;continue;}
+    const group=origin?'original:'+origin.index+':'+condition:'new:'+condition;
+    let entry=typedGroups.get(group);
+    if(!entry){entry={value:condition,...(origin?{originSlot:origin.index,unchanged:origin.condition===condition}:{})};typed.push(entry);typedGroups.set(group,entry);}
+    bindingByDomain[key]=entry;
+  }
+  // An unchanged owner of an old position wins over a changed owner of that same
+  // former shared position. If nobody else keeps it, a replacement can reuse it.
+  const reserved=new Set(independent.flatMap(e=>e.slot===undefined?[]:[e.slot]));
+  for(const unchanged of [true,false]){
+    for(const entry of typed){
+      if(entry.slot!==undefined||entry.unchanged!==unchanged||entry.originSlot===undefined||reserved.has(entry.originSlot))continue;
+      entry.slot=entry.originSlot;reserved.add(entry.slot);
+    }
+  }
+  const entries=[...independent,...typed];
+  const ordered=[...entries.filter(e=>e.slot!==undefined).sort((a,b)=>a.slot!-b.slot!),...entries.filter(e=>e.slot===undefined)];
+  const positions=new Map(ordered.map((entry,index)=>[entry,index]));
+  for(const {key} of domains){
+    const p=protections[key],entry=bindingByDomain[key];
+    if(entry&&(p?.kind==='PROVIDED'||p?.kind==='CONDITION')){
+      const index=positions.get(entry);if(index===undefined)return undefined;
+      protections[key]={...p,index};
+    }
+  }
+  const all=ordered.map(entry=>entry.value);
+  const answered=Object.keys(protections).length>0;
+  return {clarification:{
+    statementVersion:'PERSONAL_GOAL_V3',adoption:c.adoption??'DRAFT',...(c.realityChange?{realityChange:c.realityChange}:{}),...(intent?{intent}:{}),...(reduction?{reduction}:{}),
+    ...(observableChange!==''||c.sourceClarification?.observableChange!==undefined?{observableChange}:{}),...(originalExpectation!==undefined?{originalExpectation}:{}),
+    ...(answered||c.sourceClarification?.protections!==undefined?{protections}:{})
+  },protectiveConditions:all};
+}
+/** Local presentation may narrow, never widen, the exact-version server decision. */
+function canShowConfirmation(c:Value|undefined,target:string):boolean {
+  return c?.statementVersion==='PERSONAL_GOAL_V3' && c.adoption==='ADOPTED' && !!c.realityChange?.baseline?.ref && !!target.trim();
+}
+export function describeClarification(c:Value|undefined,conditions:string[]):string {
+  if(!c)return '尚未填写，可以另存一版补充。';
+  const protections=domains.map(d=>{
+    const p=c.protections?.[d.key];
+    const answer=!p?'尚未填写':p.kind==='CONDITION'?'旧草稿尚待补充：'+(conditions[p.index]??'尚未核实'):
+      p.kind==='NONE'?'尚无保护措施':p.kind==='UNKNOWN'?'尚不明确':p.kind==='NOT_APPLICABLE'?'本人认为不适用：'+(p.reason??'尚未说明原因'):
+      '保护：'+(p.condition??'尚未填写')+'；本人怎么做：'+(p.caregiverAction??'尚未填写')+'；怎样观察：'+(p.observation??'尚未填写');
+    return d.label+'：'+answer;
+  });
+  return [
+    ...(c.originalExpectation!==undefined?['原期待：'+c.originalExpectation]:[]),
+    c.intent?intents[c.intent]:'尚未选定目标原意',c.observableChange??'尚未说明具体生活变化',
+    '是否以减少时长为目标：'+(c.reduction?reductions[c.reduction]:'尚未作答'),
+    v3(c)?.adoption==='ADOPTED'?'本人已核对采用这版本人观察；尚需单独确认目标':c.statementVersion==='PERSONAL_GOAL_V2'?'历史版本的目标说明':'本人尚未采用为正式目标',
+    ...describeReality(v3(c)?.realityChange),
+    ...protections].join('\n');
+}
+export function revisionChangesBaseline(source:SaveRequest,fields:DraftFields):boolean {
+  return fields.targetDescription!==source.targetDescription || fields.observationMethod!==source.observationMethod || fields.observationWindow!==source.observationWindow;
+}
+
+type Revision=Extract<GoalDraft,{kind:'revision'}>;
+type V3=Extract<Value,{statementVersion:'PERSONAL_GOAL_V3'}>;
+type Reality=NonNullable<V3['realityChange']>;
+const v3=(v:Value|undefined)=>v?.statementVersion==='PERSONAL_GOAL_V3'?v:undefined;
+type Baseline=NonNullable<Reality['baseline']>;
+type Provenance=NonNullable<Reality['provenance']>;
+export type RevisionRetry={basis:Revision;fields:DraftFields;key:string;original?:OriginalBaseline|undefined;selection?:SelectedObservation|undefined};
+export type CurrentObservation=Extract<NonNullable<CurrentGoal['ownCurrentObservation']>,{state:'AVAILABLE'}>;
+type SourceText={id:string;content:string;recordedAt:string};
+export type SelectionAction=NonNullable<SaveRequest['currentObservationSelection']>['action'];
+export type SelectedObservation={item:CurrentObservation;action:SelectionAction};
+const scopesEqual=(a:Revision|undefined,b:Revision)=>!!a&&a.caseVersion===b.caseVersion&&a.formulationId===b.formulationId
+  &&a.formulationVersion===b.formulationVersion&&a.goalId===b.goalId&&a.goalVersion===b.goalVersion
+  &&contractFingerprint(a.source)===contractFingerprint(b.source);
+export async function readCurrentObservation(transport:Transport,context:UnderstandingGoalContext,locator:CaseLocator,basis:Revision,
+  which:'PENDING'|'ADOPTED',signal:TransportSignal,lost?:()=>void):Promise<CurrentObservation|undefined>{
+  if(context.readOnly||signal.cancelled)return;
+  const current=await createJourney(transport).readAuthorisedCurrent(context,signal,true);
+  if(signal.cancelled)return;if(current.kind!=='current'||current.status!=='OPEN'||current.phase!=='GOALS'||current.caseId!==locator.caseId||current.version!==basis.caseVersion){lost?.();return;}
+  const res=await transport.request('/api/v1/cases/{id}/goals/current','get',{bearerToken:context.bearerToken,signal,pathParams:{id:locator.caseId},
+    query:{observationForGoalId:basis.goalId,observationForGoalVersion:basis.goalVersion,observationKind:which}});
+  if(signal.cancelled)return;if(res.kind!=='data'){if(res.kind==='http'&&[401,403,404].includes(res.status))lost?.();return;}if(res.data.caseId!==locator.caseId||res.data.caseVersion!==basis.caseVersion){lost?.();return;}
+  const exact=project(res.data,context,true,false).draft, row=res.data.ownCurrentObservation;
+  if(exact?.kind!=='revision'||!scopesEqual(exact,basis)||row?.state!=='AVAILABLE'||row.kind!==which||row.caseId!==locator.caseId||
+    row.caseVersion!==basis.caseVersion||row.goalId!==basis.goalId||row.goalVersion!==basis.goalVersion||row.formulationId!==basis.formulationId||
+    row.formulationVersion!==basis.formulationVersion||!row.content.trim()||(which==='PENDING'&&row.proof.kind!=='DIRECT'))return;
+  return row;
+}
+export type ObservationCommand={basis:Revision;text:string;key:string;replace?:CurrentObservation};
+export async function recordCurrentObservation(transport:Transport,context:UnderstandingGoalContext,locator:CaseLocator,
+  command:ObservationCommand,signal:TransportSignal):Promise<{row?:CurrentObservation;status:'recorded'|'changed'|'unknown'|'denied'}>{
+  const {basis,text,key,replace}=command;
+  if(context.readOnly||!text.trim()||text.length>8000||!/^[a-f0-9]{32}$/.test(key))return {status:'denied'};
+  const exact=(await readUnderstandingGoal(transport,context,locator,signal)).draft;
+  if(signal.cancelled||exact?.kind!=='revision'||!scopesEqual(exact,basis))return {status:'changed'};
+  if(replace&&(replace.kind!=='PENDING'||replace.proof.kind!=='DIRECT'||replace.goalId!==basis.goalId||replace.goalVersion!==basis.goalVersion||replace.caseVersion!==basis.caseVersion))return {status:'changed'};
+  const selection=replace?.proof.kind==='DIRECT'?{action:'REPLACE_PENDING' as const,expectedSelectionToken:replace.proof.selectionToken}:{action:'RECORD_IF_NONE' as const};
+  const result=await transport.request('/api/v1/cases/{id}/messages','post',{bearerToken:context.bearerToken,signal,pathParams:{id:locator.caseId},
+    header:{'If-Match':`"case-v${basis.caseVersion}"` as const,'Idempotency-Key':key},body:{mode:'CURRENT_GOAL_OBSERVATION',expectedCaseVersion:basis.caseVersion,
+      formulationId:basis.formulationId,formulationVersion:basis.formulationVersion,goalId:basis.goalId,goalVersion:basis.goalVersion,selection,content:text}},{currentGoalObservation:true});
+  if(signal.cancelled||result.kind==='http'&&[401,403,404].includes(result.status))return {status:'denied'};
+  if(result.kind==='http'&&result.status===409)return {status:'changed'};
+  if(result.kind!=='data'||result.status!==201||result.data.caseId!==locator.caseId)return {status:'unknown'};
+  const row=await readCurrentObservation(transport,context,locator,basis,'PENDING',signal);
+  return row&&row.messageId===result.data.id&&row.recordedAt===result.data.recordedAt&&row.content===text?{row,status:'recorded'}:{status:'unknown'};
+}
+type Span={start:number;end:number};
+type PickKey='desiredChange'|'reportClause'|'windowSpan'|'contextSpan'|'eventSpan'|'valueSpan'|keyof Provenance;
+export const quoteChoices=[
+  ['desiredChange','用之前已经说清的原话填写希望的变化'],['reportClause','整段实际观察'],['windowSpan','既往观察期间'],['contextSpan','观察的情境'],['eventSpan','观察到的事件'],['valueSpan','完整实际值和单位'],
+  ['recognizer','原话中的辨认线索'],['observationMethod','原话中的观察方法'],['parentAction','用原话作第一项本人行动（保留原有行动）'],['originalExpectation','原来表达的诉求'],
+  ['observationWindow','原话中的未来观察窗'],['reviewPoint','原话中的复盘点'],
+].map(([value,label])=>({value,label}));
+export function signedSourceSlice(raw:string,first:number,last:number,role?:string):{span:Span;text:string}|undefined{
+  const chars=Array.from(raw);
+  if(!Number.isInteger(first)||!Number.isInteger(last)||first<0||last<first||last>=chars.length)return;
+  const text=chars.slice(first,last+1).join('');
+  if(role==='reportClause'&&/[。；;！？!?\n\r]/u.test(text))return;
+  if(!text.trim()||/[\uD800-\uDFFF]/u.test(text))return;
+  const digit=(s:string|undefined)=>!!s&&/[\p{Nd}零〇一二三四五六七八九十百千万两]/u.test(s);
+  if(role==='valueSpan'&&(digit(chars[first-1])&&digit(chars[first])||digit(chars[last])&&digit(chars[last+1])))return;
+  return {span:{start:first,end:last+1},text};
+}
+export type EditorSource={content:string;recordedAt:string;page:number;glyphs:{position:number;letter:string}[];canNext:boolean;
+  kind:'FIRST'|'ORIGINAL'|'PENDING'|'ADOPTED';writable:boolean;role?:PickKey|undefined;anchor?:number|undefined;selected?:string|undefined;selectedSpan?:Span;action?:SelectionAction};
+export const sourceView=(s:SourceText,kind:EditorSource['kind'],writable:boolean,page=0):EditorSource=>{
+  const cp=Array.from(s.content),offset=Math.max(0,Math.min(Math.floor((cp.length-1)/80),page))*80;
+  return {content:s.content,recordedAt:s.recordedAt,page:offset/80,kind,writable,canNext:offset+80<cp.length,
+    glyphs:cp.slice(offset,offset+80).map((letter,i)=>({letter,position:offset+i}))};
+};
+export const measureChoices={
+  who:[['SELF','我本人'],['ASSESSMENT_TARGET','孩子'],['SELF_AND_TARGET','我和孩子']],
+  kind:[['EVENT_COUNT','数发生次数／天数／项数'],['OCCURRENCE','有没有发生'],['TIME_OF_DAY','当地时刻'],['DURATION','持续多久']],
+  countUnit:[['TIMES','次'],['DAYS','天'],['ITEMS','项']], unit:[['MINUTE','分钟'],['SECOND','秒']],
+  direction:[['INCREASE','增加'],['DECREASE','减少'],['EARLIER','更早'],['LATER','更晚'],['BECOME_PRESENT','变为发生'],['BECOME_ABSENT','变为未发生'],['TARGET','到达具体值']],
+  bool:[['true','发生了'],['false','没有发生']],
+};
+export const visibleMeasureChoices=Object.fromEntries(Object.entries(measureChoices).map(([key,pairs])=>[key,pairs.map(([value,label])=>({value,label}))]));
+function describeReality(r:Reality|undefined):string[]{
+  if(!r)return [];
+  const label=(options:string[][],key:string|undefined)=>options.find(pair=>pair[0]===key)?.[1]??'尚未明确';
+  const m=r.measurement,b=r.baseline,c=r.comparison,v=b?.value;
+  const clock=(minutes:number)=>String(Math.floor(minutes/60)).padStart(2,'0')+':'+String(minutes%60).padStart(2,'0');
+  const quantity=(x:number|boolean|undefined)=>x===undefined?'尚未明确':typeof x==='boolean'?(x?'发生':'未发生'):m?.kind==='TIME_OF_DAY'?clock(x):
+    String(x)+(m?.kind==='EVENT_COUNT'?label(measureChoices.countUnit,m.countUnit):m?.kind==='DURATION'?label(measureChoices.unit,m.unit):'');
+  return [`现实变化：${label(measureChoices.who,r.definition?.who)}；${r.definition?.context??'情境待补'}；${r.definition?.event??'事件待补'}；${r.definition?.recognizer??'辨认线索待补'}`,
+    `既往观察期间：${b?.reportWindow??'待补'}；实测：${quantity(v)}；计量方法：${label(measureChoices.kind,m?.kind)}`,
+    ...(m?.episodeStart||m?.episodeEnd?[`计量起止：${m.episodeStart??'尚未明确'} → ${m.episodeEnd??'尚未明确'}`]:[]),
+    ...(m?.clockOriginMinute!==undefined?['一天的界点：'+clock(m.clockOriginMinute)]:[]),
+    '之后希望：'+(c?.direction==='TARGET'?'达到 '+quantity(c.threshold):label(measureChoices.direction,c?.direction))];
+}
+export type V3PanelDraft=GoalFormDraft&{stage:'editing'|'considering'|'deferred';sourceUI?:EditorSource|null;actualValueText?:string;thresholdText?:string;clockOriginText?:string;boolValue?:string;currentNote?:string;replacement?:boolean};
+export const formSources=new WeakMap<object,{source?:SourceText;row?:CurrentObservation;selection?:SelectedObservation;pending?:ObservationCommand;picked?:GoalFormDraft;goalQuote?:string}>();
+export function clearGoalSources(panel:object){formSources.delete(panel);}
+export function installSource(panel:object,source:SourceText,kind:EditorSource['kind'],row?:CurrentObservation):EditorSource{
+  formSources.set(panel,{source,...(row?{row}:{})});return sourceView(source,kind,row?.proof.kind!=='RESPONSIBILITY_SUCCESSOR');
+}
+const measureIdentity=(r:Reality|undefined)=>stableJson([r?.definition,r?.measurement,r?.baseline]);
+const prior=(span:Span)=>({kind:'PRIOR_OWN_SOURCE' as const,span});
+const typed={kind:'THIS_SAVE'} as const;
+function asV3(a:ClarificationEdit,r:Reality):ClarificationEdit{return {...unadopt(a),realityChange:r};}
+export function pickSource<D extends V3PanelDraft>(panel:object,d:D,pos:number):D|undefined{
+  const ui=d.sourceUI,src=formSources.get(panel)?.source;
+  if(!ui||!src||src.content!==ui.content||!ui.writable||!ui.role||!ui.glyphs.some(g=>g.position===pos))return;
+  if(ui.anchor==null)return {...d,sourceUI:{...ui,anchor:pos,selected:undefined}};
+  const q=signedSourceSlice(src.content,ui.anchor,pos,ui.role);
+  if(!q)return {...d,sourceUI:{...ui,anchor:undefined,selected:'未选中完整片段，请重新点选起止。'}};
+  const memo=formSources.get(panel)!;memo.picked??={fields:d.fields,actionRows:d.actionRows,conditionRows:d.conditionRows,answers:d.answers};if(ui.role==='desiredChange')memo.goalQuote=q.text;
+  const r:Reality={...d.answers.realityChange};
+  const switched=!!r.baseline?.ref&&(r.baseline.ref.id!==src.id||r.baseline.recordedAt!==src.recordedAt);
+  const b:Baseline=switched?{}:{...r.baseline},prov={...r.provenance};
+  if(switched){r.baseline=b;for(const key of Object.keys(prov) as (keyof Provenance)[])if(prov[key]?.kind==='PRIOR_OWN_SOURCE')delete prov[key];}let fields=d.fields,actionRows=d.actionRows,answers=d.answers;
+  const k=ui.role;
+  if(['reportClause','windowSpan','contextSpan','eventSpan','valueSpan'].includes(k)){
+    const bk=k as 'reportClause'|'windowSpan'|'contextSpan'|'eventSpan'|'valueSpan';
+    b[bk]=q.span;b.ref={type:'DIALOGUE_MESSAGE',id:src.id};b.recordedAt=src.recordedAt;
+    if(bk==='windowSpan'){b.reportWindow=q.text;prov.reportWindow=prior(q.span);}
+    if(bk==='contextSpan'||bk==='eventSpan'){const name=bk==='contextSpan'?'context':'event';r.definition={...r.definition,[name]:q.text};prov[name]=prior(q.span);}
+    r.baseline=b;
+  }else if(k==='desiredChange'){answers={...answers,observableChange:q.text};}
+  else{
+    const pk=k as keyof Provenance;prov[pk]=prior(q.span);
+    if(pk==='recognizer')r.definition={...r.definition,recognizer:q.text};
+    else if(pk==='originalExpectation')answers={...answers,originalExpectation:q.text};
+    else if(pk==='parentAction'){if(actionRows[0]?.value!==q.text)actionRows=[makeProtectionRow(q.text),...actionRows];}
+    else fields=fields.map(f=>f.key===pk?{...f,value:q.text}:f);
+  }
+  r.provenance=prov;
+  return {...d,fields,actionRows,answers:asV3(answers,r),sourceUI:{...ui,anchor:undefined,selected:q.text,selectedSpan:q.span}};
+}
+type Measurement=NonNullable<Reality['measurement']>;
+export function changeReality<D extends V3PanelDraft>(d:D,key:string,value:string):D|undefined{
+  const r:Reality={...d.answers.realityChange},m={...r.measurement};const prev=stableJson(r);
+  if(key==='who'&&measureChoices.who.some(x=>x[0]===value))r.definition={...r.definition,who:value as NonNullable<NonNullable<Reality['definition']>['who']>};
+  else if(key==='kind'&&measureChoices.kind.some(x=>x[0]===value)){if(value===m.kind)return d;r.measurement={kind:value as NonNullable<Measurement['kind']>};const {value:_,...b}=r.baseline??{};r.baseline=b;r.comparison={};}
+  else if(key==='recognizer'||key==='context'||key==='event'){r.definition={...r.definition,[key]:value};r.provenance={...r.provenance,[key]:typed};}
+  else if(key==='episodeStart'||key==='episodeEnd'){if(m.kind!=='EVENT_COUNT'&&m.kind!=='DURATION')return;r.measurement={...m,[key]:value};}
+  else if(key==='countUnit'&&m.kind==='EVENT_COUNT'&&measureChoices.countUnit.some(x=>x[0]===value))r.measurement={...m,countUnit:value as NonNullable<Measurement['countUnit']>};
+  else if(key==='unit'&&m.kind==='DURATION'&&measureChoices.unit.some(x=>x[0]===value))r.measurement={...m,unit:value as NonNullable<Measurement['unit']>};
+  else if(key==='direction'&&measureChoices.direction.some(x=>x[0]===value)){if(r.comparison?.direction===value)return d;r.comparison={direction:value as NonNullable<NonNullable<Reality['comparison']>['direction']>};}
+  else if(key==='originalExpectation'){if(value===d.answers.originalExpectation)return d;return {...d,answers:{...asV3(d.answers,{...r,provenance:{...r.provenance,originalExpectation:typed}}),originalExpectation:value}};}
+  else if(key==='value'||key==='threshold'||key==='clockOriginMinute'){
+    const time=key==='clockOriginMinute'||m.kind==='TIME_OF_DAY',match=/^([01]\d|2[0-3]):([0-5]\d)$/.exec(value);
+    const number=time?(match?Number(match[1])*60+Number(match[2]):undefined):/^\d+$/.test(value)?Number(value):undefined;
+    const v=key!=='clockOriginMinute'&&m.kind==='OCCURRENCE'?(value==='true'?true:value==='false'?false:undefined):number;
+    if(value!==''&&(v===undefined||typeof v==='number'&&!Number.isSafeInteger(v)))return;
+    if(key==='value'){const {value:_,...b}=r.baseline??{};r.baseline=v===undefined?b:{...b,value:v};}else if(key==='threshold'){const {threshold:_,...c}=r.comparison??{};r.comparison=v===undefined?c:{...c,threshold:v};}else{const {clockOriginMinute:_,...m2}=m;r.measurement=number===undefined?m2:{...m2,clockOriginMinute:number};}
+  }else return;
+  if(stableJson(r)===prev)return d;
+  return {...d,answers:asV3(d.answers,r)};
+}
+
+type EditorHost={data:{draft:V3PanelDraft|null};setData(patch:Record<string,unknown>):void};
+type EditorBinding={transport:Transport;context:UnderstandingGoalContext;locator:CaseLocator;owner?:import('../../transport/lifecycle').RequestOwner;snapshot?:Snapshot;submitting?:boolean};
+import {createRequestOwner} from '../../transport/lifecycle';
+type Gesture=WechatMiniprogram.CustomEvent;
+export function observationMethods(get:(host:object)=>EditorBinding|undefined,key:()=>Promise<string|undefined>){
+  const editable=(h:EditorHost)=>get(h)&&!get(h)?.submitting&&h.data.draft?.stage==='editing'?h.data.draft:null;
+  const lookup=async(h:EditorHost,kind:'PENDING'|'ADOPTED')=>{
+    const binding=get(h),d=editable(h),basis=binding?.snapshot?.draft;
+    if(!binding||!d||basis?.kind!=='revision'||formSources.get(h)?.pending)return;
+    binding.owner?.cancel();const owner=createRequestOwner();binding.owner=owner;const previous=formSources.get(h),clean=leaveSourceEditor(h,d),stamp={};formSources.set(h,stamp);
+    h.setData({draft:{...clean,sourceUI:null,replacement:false},notice:'正在核对这一版的本人记录。'});
+    let lost=false;const row=await readCurrentObservation(binding.transport,binding.context,binding.locator,basis,kind,owner.signal,()=>{lost=true;});
+    if(!owner.active||get(h)!==binding||formSources.get(h)!==stamp||h.data.draft?.stage!=='editing'||binding.snapshot?.draft!==basis)return;
+    if(lost){clearGoalSources(h);delete binding.snapshot;h.setData({view:{kind:'unavailable'},draft:null,reviewing:false,notice:'当前不能查看本案。'});return;}
+    if(row&&previous?.row&&stableJson(row)===stableJson(previous.row)&&stableJson(h.data.draft.fields)===stableJson(clean.fields)&&stableJson(h.data.draft.answers)===stableJson(clean.answers)){
+      formSources.set(h,previous);h.setData({draft:d,notice:'已核对，仍是同一版本、同一条本人记录。'});return;
+    }
+    h.setData({draft:{...h.data.draft,sourceUI:row?installSource(h,{id:row.messageId,content:row.content,recordedAt:row.recordedAt},row.kind,row):null},
+      notice:row?'已读取本人这版的记录；查看不等于选用。':'本次没有可核实的记录，不表示从未记录。'});
+  };
+  const record=async(h:EditorHost,replacing:boolean)=>{
+    const d=editable(h),binding=get(h),basis=binding?.snapshot?.draft,prev=formSources.get(h);
+    if(!d||!binding||basis?.kind!=='revision'||!d.currentNote?.trim()||replacing&&(!d.replacement||prev?.row?.kind!=='PENDING'||prev.row.proof.kind!=='DIRECT'))return;
+    if(prev?.row?.kind==='PENDING'&&!replacing&&!prev.pending)return;
+    binding.submitting=true;binding.owner?.cancel();const owner=createRequestOwner();binding.owner=owner; const origin=prev??{};formSources.set(h,origin);
+    const k=prev?.pending?.key??await key();
+    if(!owner.active||get(h)!==binding||formSources.get(h)!==origin){if(get(h)===binding&&binding.owner===owner)binding.submitting=false;return;}
+    if(!k){binding.submitting=false;h.setData({notice:'暂时不能记录，请重试。'});return;}
+    const cmd=prev?.pending??{basis,text:d.currentNote,key:k,...(replacing&&prev?.row?{replace:prev.row}:{})};
+    const memo={...prev,pending:cmd};formSources.set(h,memo);
+    const result=await recordCurrentObservation(binding.transport,binding.context,binding.locator,cmd,owner.signal);
+    if(!owner.active||get(h)!==binding)return;
+    binding.submitting=false;
+    if(formSources.get(h)!==memo||!h.data.draft)return;
+    const row=result.row;
+    if(row){const clean=leaveSourceEditor(h,h.data.draft);const src=installSource(h,{id:row.messageId,content:row.content,recordedAt:row.recordedAt},row.kind,row);
+      h.setData({draft:{...clean,sourceUI:src,replacement:false,currentNote:''},notice:'已另行读回你刚记录的原话；仍待你选用并保存。'});}
+    else{if(result.status!=='unknown')clearGoalSources(h);
+      h.setData({draft:{...h.data.draft,sourceUI:null,replacement:false},notice:result.status==='unknown'?'暂未核实；重试只会核对本次原提交。':'本版或授权已变化，请重新读取后再决定。'});}
+  };
+  return {
+    lookupPendingObservation(this:EditorHost){return lookup(this,'PENDING');},
+    lookupAdoptedObservation(this:EditorHost){return lookup(this,'ADOPTED');},
+    editCurrentNote(this:EditorHost,e:Gesture){const d=editable(this);if(d&&!formSources.get(this)?.pending&&typeof e.detail?.value==='string'&&e.detail.value.length<=8000)this.setData({draft:{...d,currentNote:e.detail.value,replacement:false}});},
+    recordObservation(this:EditorHost){return record(this,false);},
+    askReplaceObservation(this:EditorHost){const d=editable(this),row=formSources.get(this)?.row;if(d&&row?.kind==='PENDING'&&row.proof.kind==='DIRECT'&&d.currentNote?.trim())this.setData({draft:{...d,replacement:true}});},
+    replaceObservation(this:EditorHost){return record(this,true);},
+    chooseObservation(this:EditorHost,e:Gesture){const d=editable(this),state=formSources.get(this),row=state?.row,a=e.currentTarget.dataset.action;
+      if(!d?.sourceUI||!state||row?.proof.kind!=='DIRECT'||!(row.kind==='PENDING'?['ADOPT_PENDING','CARRY_PENDING','DISCARD_PENDING']:['CARRY_ADOPTED']).includes(a)||state.selection?.action===a)return;
+      let answers=d.answers;
+      if(a==='CARRY_ADOPTED'){
+        const base=v3(d.answers.sourceClarification);if(!base||base.adoption!=='ADOPTED'||measureIdentity(base.realityChange)!==measureIdentity(answers.realityChange))return;
+        answers={...answers,statementVersion:'PERSONAL_GOAL_V3',adoption:'ADOPTED'};
+      }
+      if(a==='CARRY_PENDING')answers=unadopt(answers);
+      if(a==='DISCARD_PENDING'&&answers.sourceClarification?.statementVersion==='PERSONAL_GOAL_V3'&&answers.sourceClarification.adoption==='DRAFT')answers=unadopt(answers);
+      state.selection={item:row,action:a};this.setData({draft:{...d,sourceUI:{...d.sourceUI,action:a},
+        answers},notice:'已选择本次保存方式；现在还没有提交。'});},
+    sourceRole(this:EditorHost,e:Gesture){const d=editable(this),r=e.currentTarget.dataset.role;
+      if(d?.sourceUI?.writable&&quoteChoices.some(c=>c.value===r))this.setData({draft:{...d,sourceUI:{...d.sourceUI,role:r,anchor:null,selected:'',selectedSpan:null}}});},
+    sourcePage(this:EditorHost,e:Gesture){const d=editable(this),src=formSources.get(this)?.source;if(!d?.sourceUI||!src)return;
+      const ui=d.sourceUI,off=Number(e.currentTarget.dataset.step);if(off===1||off===-1)this.setData({draft:{...d,sourceUI:{...ui,...sourceView(src,ui.kind,ui.writable,ui.page+off)}}});},
+    sourcePoint(this:EditorHost,e:Gesture){const d=editable(this);if(!d)return;const next=pickSource(this,d,Number(e.currentTarget.dataset.position));if(next)this.setData({draft:next,notice:''});},
+    realityInput(this:EditorHost,e:Gesture){const d=editable(this),v=e.currentTarget.dataset.choice??e.detail?.value;if(!d||typeof v!=='string')return;
+      const field=e.currentTarget.dataset.field;const extra=field==='value'?{actualValueText:v,boolValue:v}:field==='clockOriginMinute'?{clockOriginText:v}:field==='threshold'?{thresholdText:v}:{};
+      const next=changeReality(d,field,v);if(next)this.setData({draft:{...next,...extra},notice:''});
+      else if(Object.keys(extra).length){const cleared=changeReality(d,field,'')??d;this.setData({draft:{...cleared,...extra},notice:'请核对填写的数值或当地时刻。'});}},
+  };
+}
+
+export function hasReviewedLayout(r:Reality|undefined):boolean{
+  const b=r?.baseline,cl=b?.reportClause;if(!b?.ref||!b.recordedAt||!cl)return false;
+  const spans=[b.windowSpan,b.contextSpan,b.eventSpan,b.valueSpan];if(spans.some(v=>!v))return false;
+  const sorted=(spans as Span[]).slice().sort((a,b)=>a.start-b.start);
+  return sorted.every((v,i)=>Number.isInteger(v.start)&&Number.isInteger(v.end)&&cl.start<=v.start&&v.start<v.end&&v.end<=cl.end&&(!i||sorted[i-1]!.end<=v.start));
+}
+
+// A chapter change clears separately disclosed originals and source-backed copies only.
+// Independent warm inputs, physical protection/action rows and uncertain command identity survive.
+export function leaveSourceEditor<D extends V3PanelDraft & {original?:OriginalBaseline|null;acceptedOriginal?:boolean}>(panel:object,d:D):D {
+  const memo=formSources.get(panel);clearGoalSources(panel);
+  if(!memo?.picked)return {...d,sourceUI:null,original:null,currentNote:'',replacement:false,acceptedOriginal:false};
+  const pre=memo.picked,previous=pre.answers;let answers={...d.answers},r={...answers.realityChange},prov={...r.provenance},fields=d.fields,actionRows=d.actionRows;
+  const old=previous.realityChange;
+  for(const k of Object.keys(prov) as (keyof Provenance)[]){
+    if(prov[k]?.kind!=='PRIOR_OWN_SOURCE')continue;
+    if(k==='context'||k==='event'||k==='recognizer'){
+      const def={...r.definition};delete def[k];const before=old?.definition?.[k];if(before!==undefined)def[k]=before;r.definition=def;
+    }else if(k==='originalExpectation'){
+      delete answers.originalExpectation;if(previous.originalExpectation!==undefined)answers.originalExpectation=previous.originalExpectation;
+    }else if(k==='parentAction'){
+      // Only the first, explicitly quoted action can be a source copy.
+      if(actionRows[0]&&!pre.actionRows.some(row=>row.id===actionRows[0]!.id))actionRows=actionRows.slice(1);
+    }else if(k!=='reportWindow')fields=fields.map(f=>f.key===k?{...f,value:pre.fields.find(p=>p.key===k)?.value??''}:f);
+    delete prov[k];const original=old?.provenance?.[k];if(original)prov[k]=original;
+  }
+  if(memo.goalQuote && answers.observableChange===memo.goalQuote){
+    answers.observableChange=previous.observableChange;
+    fields=fields.map(f=>f.key==='targetDescription'&&f.value===memo.goalQuote?{...f,value:pre.fields.find(p=>p.key==='targetDescription')?.value??''}:f);
+  }
+  delete r.baseline;if(old?.baseline)r.baseline=old.baseline;r.provenance=prov;
+  answers=asV3(answers,r);
+  const output={...d,fields,actionRows,answers,sourceUI:null,original:null,currentNote:'',replacement:false,acceptedOriginal:false};
+  return output;
 }
