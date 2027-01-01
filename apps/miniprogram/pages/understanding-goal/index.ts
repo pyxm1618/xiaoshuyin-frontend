@@ -277,7 +277,7 @@ Component({
     },
     async reviewFirstRealitySource():Promise<void>{
       const binding=bindings.get(this),d=this.data.draft,source=binding?.baseline,basis=binding?.snapshot?.draft;
-      if(!binding||!d||!source||basis?.kind!=='new'||binding.submitting||binding.pendingFirstSave||d.stage==='deferred')return;
+      if(!binding||!d||!source||basis?.kind!=='new'||!basis.saveOffered||binding.context.readOnly||binding.submitting||binding.pendingBaseline||binding.pendingFirstSave||d.sourceReading||d.stage==='deferred'||this.data.baseline.status!=='recorded')return;
       binding.owner?.cancel();binding.lookupOwner?.cancel();const owner=createRequestOwner();binding.lookupOwner=owner;binding.owner=owner;
       const pending=beginGoalSourceRead(this,d);this.setData({draft:pending.draft,notice:'正在核对这条本人记录。'});
       const receipt=await findGoalBaseline(binding.transport,binding.context,binding.locator,basis,owner.signal);

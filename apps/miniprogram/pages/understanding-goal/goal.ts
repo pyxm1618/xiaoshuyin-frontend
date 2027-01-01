@@ -825,7 +825,7 @@ function describeReality(r:Reality|undefined):string[]{
 export type V3PanelDraft=GoalFormDraft&{stage:'editing'|'considering'|'deferred';sourceUI?:EditorSource|null;actualValueText?:string;thresholdText?:string;clockOriginText?:string;boolValue?:string;currentNote?:string;replacement?:boolean;observationPending?:boolean;observationCorrection?:'RECORD'|'REPLACE'|null;sourceReading?:boolean;manualBaselineValue?:boolean;manualBaselineSpans?:{context?:boolean;event?:boolean}};
 type SourceDraft=V3PanelDraft&{original?:OriginalBaseline|null;acceptedOriginal?:boolean};
 type SourceRead={ui:EditorSource|null;original:OriginalBaseline|null;acceptedOriginal:boolean;authorSignature:string;measureSignature:string;adoption:ClarificationEdit['adoption'];authoredVersion:number;measurementVersion:number};
-type SourceMemo={source?:SourceText;row?:CurrentObservation;selection?:SelectedObservation;picked?:GoalFormDraft;fieldBefore?:Partial<Record<PickKey,GoalFormDraft>>;baselineBefore?:GoalFormDraft;switchedBefore?:GoalFormDraft;authoredFields?:string[];goalQuote?:string;targetAuthored?:boolean;quotedActions?:ProtectionRow[];authoredVersion?:number;measurementVersion?:number;reading?:SourceRead};
+type SourceMemo={source?:SourceText;row?:CurrentObservation;selection?:SelectedObservation;picked?:GoalFormDraft;fieldBefore?:Partial<Record<PickKey,GoalFormDraft>>;baselineBefore?:GoalFormDraft;switchedBefore?:GoalFormDraft;authoredFields?:string[];goalQuote?:string;firstTargetQuote?:boolean;targetAuthored?:boolean;quotedActions?:ProtectionRow[];authoredVersion?:number;measurementVersion?:number;reading?:SourceRead};
 export const formSources=new WeakMap<object,SourceMemo>();
 export function clearGoalSources(panel:object){formSources.delete(panel);}
 export function installSource(panel:object,source:SourceText,kind:EditorSource['kind'],row?:CurrentObservation):EditorSource{
@@ -918,14 +918,39 @@ export function pickSource<D extends V3PanelDraft>(panel:object,d:D,pos:number):
   const switched=!!r.baseline?.ref&&(r.baseline.ref.id!==src.id||r.baseline.recordedAt!==src.recordedAt);
   const previousValue=r.baseline?.value;const b:Baseline=switched?(d.manualBaselineValue&&previousValue!==undefined?{value:previousValue}:{}):{...r.baseline},prov={...r.provenance};
   if(switched){r.baseline=b;for(const key of Object.keys(prov) as (keyof Provenance)[])if(prov[key]?.kind==='PRIOR_OWN_SOURCE')delete prov[key];}let fields=d.fields,actionRows=d.actionRows,answers=d.answers;
-  const k=ui.role;
+  const k=ui.role;let copiedCount:number|undefined;
   if(['reportClause','windowSpan','contextSpan','eventSpan','valueSpan'].includes(k)){
     const bk=k as 'reportClause'|'windowSpan'|'contextSpan'|'eventSpan'|'valueSpan';
     b[bk]=q.span;b.ref={type:'DIALOGUE_MESSAGE',id:src.id};b.recordedAt=src.recordedAt;
     if(bk==='windowSpan'){b.reportWindow=q.text;prov.reportWindow=prior(q.span);}
     if(bk==='contextSpan'||bk==='eventSpan'){const name=bk==='contextSpan'?'context':'event';r.definition={...r.definition,[name]:q.text};prov[name]=prior(q.span);}
+    if(bk==='valueSpan'&&ui.kind==='FIRST'&&r.measurement?.kind==='EVENT_COUNT'&&r.measurement.countUnit==='TIMES'&&
+       b.value===undefined&&!d.actualValueText&&b.reportClause?.end===q.span.end&&b.reportClause.start<q.span.start){
+      // This is a copy from the person's explicit complete quote, not an
+      // estimated value/qualification decision. Leave every other form to
+      // the existing editor; never overwrite authored or unfinished input.
+      const match=/^([0-9]{1,9}|[零一二三四五六七八九两])次$/u.exec(q.text);
+      const before=Array.from(src.content).slice(b.reportClause.start,q.span.start).join('').trimEnd();
+      const after=Array.from(src.content).slice(q.span.end).join('').trimStart();
+      if(match&&!/[0-9零一二三四五六七八九十百千万亿两半.,:~～至到、/／点+－-]$/u.test(before)&&
+         !/(约|大概|左右|近|不到|超过|至少|不足|接近|不是|并非|是不是|是否)$/u.test(before)&&
+         !after.match(/^(多|余|左右|上下|以上|以下|以内|之间|出头|吗|[~～至到-])/u)){
+        const token=match[1]!;
+        copiedCount=/^[0-9]+$/u.test(token)?Number(token):token==='两'?2:'零一二三四五六七八九'.indexOf(token);
+        b.value=copiedCount;
+      }
+    }
     r.baseline=b;
-  }else if(k==='desiredChange'){answers={...answers,observableChange:q.text};}
+  }else if(k==='desiredChange'){
+    answers={...answers,observableChange:q.text};
+    if(ui.kind==='FIRST'&&!memo.targetAuthored){
+      const target=fields.find(field=>field.key==='targetDescription');
+      if(target&&(!target.value.trim()||(memo.firstTargetQuote&&target.value===memo.goalQuote))){
+        fields=fields.map(field=>field.key==='targetDescription'?{...field,value:q.text}:field);
+        memo.firstTargetQuote=true;
+      }
+    }
+  }
   else{
     const pk=k as keyof Provenance;prov[pk]=prior(q.span);
     if(pk==='recognizer')r.definition={...r.definition,recognizer:q.text};
@@ -948,7 +973,7 @@ export function pickSource<D extends V3PanelDraft>(panel:object,d:D,pos:number):
   const ownerKey=k==='contextSpan'?'context':k==='eventSpan'?'event':k==='windowSpan'?'reportWindow':k;
   if(!['reportClause','valueSpan'].includes(ownerKey)){memo.fieldBefore??={};memo.fieldBefore[ownerKey as PickKey]??=before;}
   if(k==='desiredChange')memo.goalQuote=q.text;
-  return retireGoalAdoptionSelection(panel,{...d,fields,actionRows,answers:asV3(answers,r),...(switched&&!d.manualBaselineValue?{actualValueText:'',boolValue:''}:{}),sourceUI});
+  return retireGoalAdoptionSelection(panel,{...d,fields,actionRows,answers:asV3(answers,r),...(switched&&!d.manualBaselineValue?{actualValueText:'',boolValue:''}:{}),...(copiedCount!==undefined?{actualValueText:String(copiedCount),boolValue:String(copiedCount),manualBaselineValue:false}:{}),sourceUI});
 }
 type Measurement=NonNullable<Reality['measurement']>;
 export function changeReality<D extends V3PanelDraft>(d:D,key:string,value:string):D|undefined{

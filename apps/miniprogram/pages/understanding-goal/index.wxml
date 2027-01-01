@@ -63,6 +63,8 @@
           <button disabled="{{working}}" bindtap="dismissRecoveredBaseline" class="x-link">取消使用原记录</button>
         </block>
       </block>
+      <button wx:if="{{!draft.revision && view.firstSaveOffered && draft.stage !== 'deferred' && baseline.status === 'recorded' && !firstSavePending}}"
+        disabled="{{working || draft.sourceReading}}" bindtap="reviewFirstRealitySource" class="x-secondary x-space">查看并选出这条本人记录中的实际观察</button>
       <block wx:if="{{draft.stage !== 'deferred'}}">
         <view wx:for="{{draft.fields}}" wx:key="key"
           class="draft-line {{item.key === 'targetDescription' ? 'goal-focus' : ''}}">
@@ -102,7 +104,6 @@
         </block>
         <block wx:if="{{baseline.status === 'recorded'}}">
           <view class="x-kicker x-space">{{baseline.recovered ? '已选择原记录' : '已记录'}} · {{baseline.recordedAt}}</view>
-          <button disabled="{{working || draft.sourceReading}}" bindtap="reviewFirstRealitySource">查看并选出这条本人记录中的实际观察</button>
           <button disabled="{{working || draft.sourceReading}}" bindtap="submitFirstGoal" class="x-primary x-space {{working ? 'x-disabled' : ''}}">{{firstSavePending ? '重试核对第 1 版目标' : (draft.answers.adoption === 'ADOPTED' ? '正式保存第 1 版目标' : '仅保存第 1 版未确认草稿')}}</button>
           <button wx:if="{{baseline.deletion.status === 'available'}}" disabled="{{working}}" bindtap="chooseBaselineDeletion" class="x-link request-delete {{working ? 'x-disabled' : ''}}">申请删除刚记录的这条情况</button>
           <block wx:if="{{baseline.deletion.status === 'confirm'}}">

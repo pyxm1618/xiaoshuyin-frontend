@@ -1,114 +1,17 @@
 {
   "repository": "pyxm1618/xiaoshuyin-frontend",
-  "kind": "multi-slice",
-  "base": "d59c68cf600a5c0a6f0ad370db8f345ceb59d5ed",
-  "binding": "57cd58e7da23c7593df931382a818da96df254e7aeeca2454f894e2076d89832",
-  "slices": {
-    "001-fe-wechat-runtime-transport": {
-      "tasks": {
-        "T025": {
-          "taskDigest": "ecd3981e137067dfee11542c679d537fde04bd356ced2946be888cc6921bec39",
-          "files": [
-            "apps/miniprogram/transport/index.ts",
-            "apps/miniprogram/transport/response-contract.ts",
-            "tests/fe-001/contract.types.ts",
-            "tests/fe-001/transport-contract.test.mjs"
-          ]
-        }
-      }
-    },
-    "002-fe-first-entry-identity-family": {
-      "tasks": {
-        "T108": {
-          "taskDigest": "67945dbad7218434c7716d30cbdf5a50d43d75e9cc6eb841f9528e7ad413b66f",
-          "files": [
-            "apps/miniprogram/pages/child-profile/index.ts",
-            "apps/miniprogram/pages/child-profile/index.wxml",
-            "apps/miniprogram/pages/child-profile/observe-name.ts",
-            "tests/child-profile/component.test.mjs"
-          ]
-        }
-      }
-    },
-    "004-fe-assessment-triage": {
-      "tasks": {
-        "T026": {
-          "taskDigest": "6f45644b1b072c7b90d6d09676886df3d7647aa2563247ef5dbe7b002874867b",
-          "files": [
-            "apps/miniprogram/pages/assessment-recovery/reader.ts",
-            "apps/miniprogram/pages/assessment-response/command.ts",
-            "apps/miniprogram/pages/assessment-response/index.ts",
-            "apps/miniprogram/pages/assessment-response/index.wxml",
-            "apps/miniprogram/pages/assessment-response/prompt.ts",
-            "apps/miniprogram/pages/family-entry/entry-screen.ts",
-            "apps/miniprogram/pages/family-entry/index.ts",
-            "apps/miniprogram/pages/family-entry/index.wxml",
-            "apps/miniprogram/pages/family-entry/journey.ts",
-            "tests/family-entry/assessment-answer.test.mjs",
-            "tests/family-entry/assessment-recovery.test.mjs",
-            "tests/family-entry/assessment-understanding.test.mjs"
-          ]
-        }
-      }
-    },
-    "005-fe-current-understanding": {
-      "tasks": {
-        "T107": {
-          "taskDigest": "e3bae7df0584631b8c71c2c3b98b9a922d8413158356073a19ffc16d1a1795d0",
-          "files": [
-            "apps/miniprogram/pages/understanding-goal/formulation-panel.ts",
-            "apps/miniprogram/pages/understanding-goal/formulation-panel.wxml",
-            "apps/miniprogram/pages/understanding-goal/formulation.ts",
-            "tests/understanding-goal/formulation.test.mjs"
-          ]
-        },
-        "T109": {
-          "taskDigest": "0d9f314f2b311fe1435bc721e3cce1b6afd83dc11488c831d3fa6f9888c0e27b",
-          "files": [
-            "tests/fe-005/current-understanding.test.mjs"
-          ]
-        }
-      }
-    },
-    "006-fe-goal-solution-direction": {
-      "tasks": {
-        "T112": {
-          "taskDigest": "847a4c2a7ef12c02aaa9d3b101ac6cdaf5662c2bc88b1af884f5b390a514304d",
-          "files": [
-            "apps/miniprogram/pages/understanding-goal/first-goal.ts",
-            "apps/miniprogram/pages/understanding-goal/goal-panel.ts",
-            "apps/miniprogram/pages/understanding-goal/goal-panel.wxml",
-            "apps/miniprogram/pages/understanding-goal/goal.ts",
-            "apps/miniprogram/pages/understanding-goal/index.ts",
-            "apps/miniprogram/pages/understanding-goal/index.wxml",
-            "tests/fe-006/existing-goal.test.mjs",
-            "tests/fe-006/first-goal.test.mjs",
-            "tests/understanding-goal/draft.test.mjs",
-            "tests/understanding-goal/goal.test.mjs"
-          ]
-        }
-      }
-    },
-    "007-fe-caregiver-intervention-plan": {
-      "tasks": {
-        "T008": {
-          "taskDigest": "d530c5b0770dd6a18e5094d5a6349f6a5cf25e503c30237dcadda5d5386eeebb",
-          "files": [
-            "tests/action-feedback/plan.test.mjs",
-            "tests/fe-007/caregiver-plan.test.mjs"
-          ]
-        }
-      }
-    },
-    "013-fe-digital-use-independent-review": {
-      "tasks": {
-        "T116": {
-          "taskDigest": "38227edfbf79c13cec8437a34ab2f73612a2717fa163e4206cfb959269a293a9",
-          "files": [
-            "tests/action-feedback/plan-review.test.mjs"
-          ]
-        }
-      }
+  "feature": "006-fe-goal-solution-direction",
+  "base": "12f4982c428c0de6f4c70589dd677e43115f5ec1",
+  "binding": "b036a4fca40f3bd88d64a4cc946dfbb362984c9099034ce4cfc6737a9ad17905",
+  "tasks": {
+    "T113": {
+      "taskDigest": "0cee887b89ea669d1e3f1ffd261ecd8954b9de3b6badb0e77a1f3ed3563f847a",
+      "files": [
+        "apps/miniprogram/pages/understanding-goal/goal.ts",
+        "apps/miniprogram/pages/understanding-goal/index.ts",
+        "apps/miniprogram/pages/understanding-goal/index.wxml",
+        "tests/fe-006/first-goal.test.mjs"
+      ]
     }
   }
 }

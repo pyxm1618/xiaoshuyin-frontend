@@ -1197,3 +1197,60 @@ it('R9b hides actual quoted source while the immutable submitted command survive
  expect(panel.data.baseline.content).toBe('');expect(panel.data.draft.sourceUI).toBeNull();expect(panel.data.draft.fields[5].value).not.toBe(part);
  options.r9auditReceipt=null;await panel.submitFirstGoal();expect(writes()[2]).toEqual(cmd);expect(panel.data.view.goal.version).toBe(1);
 });
+
+// Owner M1-R2: directly pick the existing authorized wording from a blank
+// first draft. Selection and receipt verification are not formal adoption.
+const m1ColdWish='我希望减少睡前争执，并在原定时间入睡';
+const m1ColdSource=count=>`这周睡前争执${count}。${m1ColdWish}。我会先和孩子商量。下周日晚上共同回顾。`;
+const m1Target=p=>p.data.draft.fields.find(f=>f.key==='targetDescription').value;
+function m1Pick(p,role,part) {
+ const raw=p.data.draft.sourceUI.content;
+ const start=[...raw.slice(0,raw.indexOf(part))].length;
+ p.sourceRole({currentTarget:{dataset:{role}}});
+ for(const position of [start,start+[...part].length-1])p.sourcePoint({currentTarget:{dataset:{position}}});
+}
+async function m1ColdPanel(count='三次'){
+ const options={priorBaseline:priorReceipt(m1ColdSource(count))};
+ const m=await mountGoal(options),p=m.panel;p.openDraft();await p.lookupRecordedBaseline();p.adoptRecordedBaseline();
+ return {...m,options};
+}
+it.each(['3次','三次'])('M1-R2 an untouched recovered first draft can directly select its exact wish and complete simple count %s without retyping',async count=>{
+ const {panel:p,writes,calls}=await m1ColdPanel(count);
+ expect(m1Target(p)).toBe('');expect(p.data.draft.stage).toBe('editing');
+ const reads=calls.filter(c=>c.path===receiptPath).length;
+ await p.reviewFirstRealitySource();expect(calls.filter(c=>c.path===receiptPath)).toHaveLength(reads+1);
+ expect(p.data.draft.sourceUI.content).toBe(m1ColdSource(count));expect(m1Target(p)).toBe('');
+ m1Pick(p,'desiredChange',m1ColdWish);
+ expect(m1Target(p)).toBe(m1ColdWish);expect(p.data.draft.answers.observableChange).toBe(m1ColdWish);
+ expect(p.data.draft.answers.adoption).toBe('DRAFT');
+ for(const [field,value] of Object.entries({kind:'EVENT_COUNT',countUnit:'TIMES'}))p.realityInput({currentTarget:{dataset:{field}},detail:{value}});
+ for(const [role,part] of Object.entries({reportClause:'这周睡前争执'+count,windowSpan:'这周',contextSpan:'睡前',eventSpan:'争执',valueSpan:count}))m1Pick(p,role,part);
+ expect(p.data.draft.answers.realityChange.baseline.value).toBe(3);expect(p.data.draft.actualValueText).toBe('3');
+ expect(writes()).toEqual([]);expect(p.data.view.canConfirm).toBe(false);
+ p.deferDraft();p.openDraft();expect(m1Target(p)).toBe('');expect(p.data.draft.actualValueText).toBe('');
+ expect(p.data.draft.answers.realityChange?.baseline?.value).toBeUndefined();expect(writes()).toEqual([]);
+});
+it('M1-R2 source selection never overwrites an independently authored target; cancel preserves authored fields',async()=>{
+ const {panel:p,writes}=await m1ColdPanel();
+ const index=p.data.draft.fields.findIndex(f=>f.key==='targetDescription');
+ p.updateDraft({currentTarget:{dataset:{index}},detail:{value:'我已经另外手写了自己的目标'}});
+ await p.reviewFirstRealitySource();m1Pick(p,'desiredChange',m1ColdWish);
+ expect(m1Target(p)).toBe('我已经另外手写了自己的目标');
+ p.dismissRecoveredBaseline();expect(m1Target(p)).toBe('我已经另外手写了自己的目标');
+ expect(p.data.draft.sourceUI).toBeNull();expect(writes()).toEqual([]);
+});
+it.each(['约三次','3.5次','三次左右'])('M1-R2 a selected ambiguous count is never copied as an exact value: %s',async count=>{
+ const {panel:p,writes}=await m1ColdPanel(count);await p.reviewFirstRealitySource();
+ for(const [field,value] of Object.entries({kind:'EVENT_COUNT',countUnit:'TIMES'}))p.realityInput({currentTarget:{dataset:{field}},detail:{value}});
+ m1Pick(p,'reportClause','这周睡前争执'+count);m1Pick(p,'valueSpan',count.includes('三次')?'三次':'3.5次');
+ expect(p.data.draft.answers.realityChange.baseline.value).toBeUndefined();expect(writes()).toEqual([]);
+});
+it('M1-R2 the blank draft read obeys real-session denial and cannot reveal a cancelled late source',async()=>{
+ const {panel:p,options,writes}=await m1ColdPanel();let release;
+ options.holdReceipt=deliver=>{release=deliver;};const pending=p.reviewFirstRealitySource();
+ await vi.waitFor(()=>expect(release).toBeTypeOf('function'));p.dismissRecoveredBaseline();
+ release();await pending;expect(p.data.draft.sourceUI).toBeNull();expect(p.data.baseline.content).toBe('');expect(writes()).toEqual([]);
+ delete options.holdReceipt;await p.lookupRecordedBaseline();p.adoptRecordedBaseline();
+ options.receiptReply=()=>[403,{code:'FORBIDDEN',message:'withdrawn'},noStore];await p.reviewFirstRealitySource();
+ expect(p.data.view.kind).toBe('unavailable');expect(p.data.draft).toBeNull();expect(writes()).toEqual([]);
+});

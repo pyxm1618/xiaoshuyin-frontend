@@ -1,79 +1,11 @@
 {
   "repository": "pyxm1618/xiaoshuyin-frontend",
-  "kind": "multi-slice",
-  "slices": {
-    "001-fe-wechat-runtime-transport": {
-      "kind": "implementation",
-      "files": {
-        "apps/miniprogram/transport/index.ts": "3ef861aac3dc2b6e9768e12d51a1ac8d675676545eed7ae9df510106d34e7a4a",
-        "apps/miniprogram/transport/response-contract.ts": "9ddde5994e27f244014808048b1624efb41f9ec9d06e08b595815589dcfdc17d",
-        "tests/fe-001/contract.types.ts": "404c0972686e31310737ab167f6b2fe46c370cf078ed3282eb5f0b4e12e1233f",
-        "tests/fe-001/transport-contract.test.mjs": "763197ff56191c1c00d3df1eef5b373d7b3b10665b965bd88e2f857c327ed892"
-      }
-    },
-    "002-fe-first-entry-identity-family": {
-      "kind": "implementation",
-      "files": {
-        "apps/miniprogram/pages/child-profile/index.ts": "89f2f936e498e80ab7989ab75c921baa0fc60b02d307a73d36f42a17d04f0342",
-        "apps/miniprogram/pages/child-profile/index.wxml": "c9550039726c2c8dc6c24e0358baa3e638b445a2a9483e7c5adbef4e0fd2b3b6",
-        "apps/miniprogram/pages/child-profile/observe-name.ts": "e1cd7d20952691d6783d6ae2cf00585c1bb11dea1c643a9a16c881614d5740ca",
-        "tests/child-profile/component.test.mjs": "541ca72932f6c4b9ff477437ca886230f298e00296a6139ebb396fef917b5f1d"
-      }
-    },
-    "004-fe-assessment-triage": {
-      "kind": "implementation",
-      "files": {
-        "apps/miniprogram/pages/assessment-recovery/reader.ts": "0e4d0d26617e6da9aad9fdeb02bb1d909728bb63200a348c8f7b7f4f376b2c2a",
-        "apps/miniprogram/pages/assessment-response/command.ts": "e4a0c8f84fe056e18006a8ab48870edc21f80369002ec982cb2df921a17446ab",
-        "apps/miniprogram/pages/assessment-response/index.ts": "7813871cbf1e75236112288fd56f379f269050b4cfed95a5e11c5c2518bd92b8",
-        "apps/miniprogram/pages/assessment-response/index.wxml": "6d147111401102b95e51c6fcf75685b9b78ffd6c25a0aada8e4586327fbd8583",
-        "apps/miniprogram/pages/assessment-response/prompt.ts": "f218a805e8e99a8812b25b84c163c4016c469631bfe253dc71b1682b5516eaa9",
-        "apps/miniprogram/pages/family-entry/entry-screen.ts": "71756492bc794effa90d52ef1e7c08246b59548ba542f2e4241b0f959ac81d64",
-        "apps/miniprogram/pages/family-entry/index.ts": "289bf1f01f986cb940d41364c2c151883be7523f8f0f173616468e1027499106",
-        "apps/miniprogram/pages/family-entry/index.wxml": "21fe5342b17b216bb9b7668294a6c4b5a8ef1517ec414a7e4dec36607f3694c7",
-        "apps/miniprogram/pages/family-entry/journey.ts": "d68ea12554aad05d56ac74538f0a79ce65f97f6cb516274ac08ca6fa3af2d098",
-        "tests/family-entry/assessment-answer.test.mjs": "79d32fc34dc5bfbd452a3ba1dc4bf14d17b4a097dfb912e3bf27044015811e01",
-        "tests/family-entry/assessment-recovery.test.mjs": "ec6a47fc4ba60507841caeb4abe376686c39c4b17c6aecebc4a7f742b843db29",
-        "tests/family-entry/assessment-understanding.test.mjs": "99f04d481465cd3528d7a1cd8e1593970d4d07069c8bef7913621c26eb9e5a02"
-      }
-    },
-    "005-fe-current-understanding": {
-      "kind": "implementation",
-      "files": {
-        "apps/miniprogram/pages/understanding-goal/formulation-panel.ts": "c21db2be4ff9ffc37d6f3b9118afb533d822861ef1a1a91b7cdbd5f32c50bd1a",
-        "apps/miniprogram/pages/understanding-goal/formulation-panel.wxml": "e6d71a38b336ac7bc8a4b2aad741f7178e7a9724b53b1dbf5b84be1f14b3e568",
-        "apps/miniprogram/pages/understanding-goal/formulation.ts": "dfcea9c09e2f810f6b8c14e1562d3c0b87c4e4b0da1ae504d48a86e3a3d91521",
-        "tests/fe-005/current-understanding.test.mjs": "634470f7c7191dc49d06ce7b5beaa4fc3b524db44e2c053e4b9e04fea498a09d",
-        "tests/understanding-goal/formulation.test.mjs": "3fe496e14643357e863ebae538f8669c7594773a848189552c744045b8806792"
-      }
-    },
-    "006-fe-goal-solution-direction": {
-      "kind": "implementation",
-      "files": {
-        "apps/miniprogram/pages/understanding-goal/first-goal.ts": "f9a69845d56e244460b3288f348ff41043e9a279363c001c491d49ecbe8e51f8",
-        "apps/miniprogram/pages/understanding-goal/goal-panel.ts": "90651fef0a1cc08813a6a899a681528fdae5f12e48038ca92cc9639641361ef2",
-        "apps/miniprogram/pages/understanding-goal/goal-panel.wxml": "3f0c23bfefd13a20e2503ee3dea69fe2c5b5b2e82789388f9157caca1d516964",
-        "apps/miniprogram/pages/understanding-goal/goal.ts": "f7a8b29f512a5b27bce3ee248204dbea5e536552337d638f20ff08a658d72758",
-        "apps/miniprogram/pages/understanding-goal/index.ts": "80ec19fa061d2e77ef67b146d01da76bb4947a2dc2cb9846ce3eb5f2aaefac6f",
-        "apps/miniprogram/pages/understanding-goal/index.wxml": "b0833fa80dbab54b22e51d065acf90b856bc11764a77265292baadd284839ae5",
-        "tests/fe-006/existing-goal.test.mjs": "b172c7b98675851a8075726d0c03f23aa2c53525235264698996521e66ba01ac",
-        "tests/fe-006/first-goal.test.mjs": "98f0144cc3acf4d7543b8173eba83d9014a261fe76994d5f7247e0e3bf6167fb",
-        "tests/understanding-goal/draft.test.mjs": "9321792b3358f86341a41d048aed2f907cc7f308fcd997141e665de632d9314a",
-        "tests/understanding-goal/goal.test.mjs": "5f03a339487f180d2d2d93e07bc84e14a7e71541bc9d65e5296edd734a6d610d"
-      }
-    },
-    "007-fe-caregiver-intervention-plan": {
-      "kind": "implementation",
-      "files": {
-        "tests/action-feedback/plan.test.mjs": "520b236dbd828a9f224a5b9915a761cc78cb573f888d37131a455186b8337850",
-        "tests/fe-007/caregiver-plan.test.mjs": "2b1106696a532c5edfca96065a01d169b1121d4e54c8af49ee20c56e89e1bdfd"
-      }
-    },
-    "013-fe-digital-use-independent-review": {
-      "kind": "implementation",
-      "files": {
-        "tests/action-feedback/plan-review.test.mjs": "2153b6d02ded74a8e88b063b30365ffe44a278dd2d2c271cc60282617e1903b1"
-      }
-    }
+  "kind": "implementation",
+  "feature": "006-fe-goal-solution-direction",
+  "files": {
+    "apps/miniprogram/pages/understanding-goal/goal.ts": "18a06685f9be38b77c6687aa3fc34ad1691e652eec050b9d743dbdf390d7917a",
+    "apps/miniprogram/pages/understanding-goal/index.ts": "bf9334020be69f2bbff139494c3f2bd9aebd2873716385f06238f7080c6dadca",
+    "apps/miniprogram/pages/understanding-goal/index.wxml": "43245543baf14bd5d78d00a72d90fe6b049b1476a6d16b096885965e44357c9b",
+    "tests/fe-006/first-goal.test.mjs": "31d40917674a4b69aa972129abe74b548a87fc4cf20e9f232c87f69b50d2093e"
   }
 }
