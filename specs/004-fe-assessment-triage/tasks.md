@@ -43,3 +43,8 @@ X01–X04 仅是冻结 FR-05～07 和条件分支的交付责任及验收跟踪�
 - [x] T024 删除当前普通首页父卡片肯定资格/开放标签，保留原标题、组件挂载条件；实际父首读无案、子复读已有案/失败时不误导且无开始按钮、零写；按合法真实活动 01005/01006 各给转向说明（01006 不暗示可先在此页学习），保留原 EXIT、真实回执/显式返回及 A1000 RETURN_MAIN/默认无题源停步；不新增动作、自动退出或代确认 （并映射 Spec 的 V1-D02） [REQ:U05] [VERIFY:test:tests/family-entry/assessment-answer.test.mjs]
 
 - [x] T025 仅原明确记录按钮以「开始记录这个问题」呈现，真实 ready 可操作、submitting 原禁用、existing/unknown/denied 不开始，保留原权限、点击、同案读回和禁止重复；不暗示首次使用或整个服务开放 [REQ:U05] [VERIFY:test:tests/first-problem/component.test.mjs]
+
+
+## T027 · M1 旧合同兼容：区分原一般建议后的继续资格
+
+- [ ] T027 真宿主旧 after-advice 正反例、结构窄化与零新增命令；不采用未准 view，保留旧有显示、确认和幂等。 [REQ:U05] [VERIFY:test:tests/family-entry/assessment-answer.test.mjs]

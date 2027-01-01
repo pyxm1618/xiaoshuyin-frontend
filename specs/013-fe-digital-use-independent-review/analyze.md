@@ -69,3 +69,14 @@ Backend Main `f0b21072a33db21baa50d35cdd034a1c9d20dd04` / frontend contract cand
 失败报告：原 `plan-review.test.mjs:514` 等待 canReadPredecessor，得到 false。实际 `replay.request` 未转送 /plans/current-draft，场景仅 mock 普通 /plans/后继ID；新组件在暖 DRAFT 的 readDraft 后要求 `readCurrentOwnDraft` 关联原 receipt，并以真实 decoder 核 locator Case-v ETag/no-store 及CURRENT_DRAFT 严格详情读取。旧 fixture 缺项使正常 fail closed；不是证据证明原历史业务退化。最终应实际复现并补证；若合法 fixture 仍不能恢复同一原用户路径，报告缺陷，不能改生产实现或弱化断言。
 
 `.specify/implementation-ownership.json` 明确该测试唯一 FE-013；已有 Plan ALLOW，旧 T101–112 全完成。governance.mjs 的 isTransportMaintenancePath 只允 transport/*.ts 和 FE-001 指定合同测试，原归属的本文件不在其例外；常规实现必须有本轮新增完成任务及 Change Binding / Task Evidence，不能冒挂旧任务。现有组新增真实 contract operation 并追加单任务，无需改 ownership。冻结五件独立核前不实施；待 U09 官方发布及共享/007 原责任顺序后在实际集成基线重新核定源码、合同、冻结差量、Audit 1 及交付记录，不用私有合成头冒称正式分支证据。
+
+
+## T115 · M1 旧合同兼容：原整案回顾的执行程度只读标签
+
+旧正式 FE 9653537d51b31155a21d0a1ddda4af6a7f9be855（树 980c54bbecdef0a078d84928d081b27f2a6a8b39）、正式源 fb6f8b08b6a924d1ee0dcb32dacca0d26676d9f5。生成合同 JSON b72ccf5c20fb0194fe6ef9bcf3c0135fc8af602e、d.ts e3d5d2e2bd4ea13fdb6bff9640b14e907f59f841。Plan AI 1 明确范围的原件 SHA-256 4d325d2115f4c9ed9a7895a3be3170b5b8b98066bad28ce0f3fdddce81cae556。原产品、适用 Phase 与既有业务语义评估不改。此项不提前切换新合同，旧 pin 真实可接受数据与所有写入资格完全不变。
+
+独立核原产品和测试 blob 86e41758d916ba62dd6ae475b13c61be07ca5996 / 8e006aebacaa8f20d8ab7269d4cd0ed83824c176；参照 T111 原组，范围严格是上述两条路径，保持既有分组操作和 gaps。未合 #529 精确候选 5a230fa62e04678bfcc50056637c0ab009b0dc1d 的私有前向试编原始诊断共18条（004 reader 10、其原 command 消费者 4，013 读回顾 3、014 读反馈 1）；这是类型冲突定位而非旧正式产品出错或未来合同已准入。
+
+对照：用真原 transport/复盘组件覆盖旧五态，至少一组汇总与反馈用不同状态；断言原五个中文字面和各自来源。静态准确定址 executionLabels 的 DECLINED 单键精确字面（不得误验相邻 effect/protection 表）。旧 pin 的未准响应只做真实 decoder 拒绝、无显示观测；不把模拟新值注入读函数当作原 wire 成功。
+
+不改共享 transport、生成件、根 binding/evidence、权威文件或其他已完成任务；开发须等正式规划准入，单独保留真实旧合同测试和独立实施 A2。三 scope 同一非同步交付时，各自仅一个新自动化任务、两条路径精确分区、对应测试证据，按真实基线重新核全范围 freshness，不用共享路径重叠授予写入。

@@ -127,3 +127,14 @@ Mac 独立原实际 source worktree/真普通 PG18.6/vector0.8.7/TCP 单真实�
 
 上节为原缺口对照和当时五件私有冻结记录，不把原始时点当作现势。现已通过实际官方 #205 正常合并及合后验收：FE integration/dot-v1 a381b18508702cc40b74be1c7693b5d6ffbaadd4/treebc2676c50ca06fc1376ec01de0a9dfce030a7c6f，ordered parents [6eccca4c4be5add18a2764fe804d5ed80acfa9ef,7f5178721a147c9c036f7ad4d65e992973bddadb]；真实 own push 52162994303 attempt1 六项 App15368 必须检查均 completed SUCCESS。FE Main 7ecd8c725b4b8d50ab09e8225343107567d91828 未动。当前 BE integration 8f19d50d166c040a61ea98f2eaa48ae98cc02698，相对已准 FE contract-source f8e830b0a089cede767b232676ff7243ba67948f 真实差异仅 .specify/implementation-ownership.json 13行新增，Docs tree 0bdb923353b7011a0d3fb839d04fb244597691d9 与两真实生成 blob JSON d27736e818c9f3f5f8c1b5b569cc39641b67cf45 / d.ts f13e42d362b81b3c5acce284290aadc7402244ba 均未变化，当前 FE 同两生成 blob。无新 contract/Authority 字节改动或提前 pin。
 原 T117 完成及实际 A1/原产品证据保留，原五件规划新附录按原已独审 T118 规范机械迁移，T117 保真实已勾、T118 未勾，ADMISSION 只添 T118。原 T118 单独真 native/ordinary PG A→B→A 与独立 A2 原产品 33d9030a0d0381408fe0fa7f866937ff28b1ad64、原 10/10 定向和 TS0 证据继承，非本次重跑。两原产品 hunk 在实际已完成 T117 的同文件上严格唯一、无冲突，原合成 manifest 对照 WXML SHA256 510bd2895b75464f2a6fcda7ceeb59e3b47c07915ea1355fb315ca0bb01b25dc、history.test SHA256 95bfc38b36f88b5d0ddfa98527416abebb5ced3475e579f8e97749a69883198f，未写入本规划候选。此五件只是正式真实父的独立重签准备，原签未冒认，未改业务/根证据/旧批准/共享 pin、未勾新任务；待原独立签者核此确切 O 及当前门禁后，另行正式 P CI、唯一窗口，再依实际父独审产品及正式六项检查。无真机、真实家庭、生产或新专业判断。
+
+
+## T120 · M1 旧合同兼容：原闭案本人执行历史的只读标签
+
+旧正式 FE 9653537d51b31155a21d0a1ddda4af6a7f9be855（树 980c54bbecdef0a078d84928d081b27f2a6a8b39）、正式源 fb6f8b08b6a924d1ee0dcb32dacca0d26676d9f5。生成合同 JSON b72ccf5c20fb0194fe6ef9bcf3c0135fc8af602e、d.ts e3d5d2e2bd4ea13fdb6bff9640b14e907f59f841。Plan AI 1 明确范围的原件 SHA-256 4d325d2115f4c9ed9a7895a3be3170b5b8b98066bad28ce0f3fdddce81cae556。原产品、适用 Phase 与既有业务语义评估不改。此项不提前切换新合同，旧 pin 真实可接受数据与所有写入资格完全不变。
+
+独立核原产品和测试 blob d36c218df04c611355f3c70a0012f474cf597384 / 6ea91eb3475ee3308aa637cfaf61f960c879970e；参照 T115 原组，范围严格是上述两条路径，保持既有分组操作和 gaps。未合 #529 精确候选 5a230fa62e04678bfcc50056637c0ab009b0dc1d 的私有前向试编原始诊断共18条（004 reader 10、其原 command 消费者 4，013 读回顾 3、014 读反馈 1）；这是类型冲突定位而非旧正式产品出错或未来合同已准入。
+
+对照：用真实原 transport/原历史宿主维持两路合法定位，核本人旧五态正确只读，失权或无 locator 无旧文字、GET-only。仅对 ownFeedbackLabels 中第六键精确中文字面作静态断言；当前 pin 未准数据必须由原严格 decoder 拒绝、不可见，不当成已获得拒答记录或未来行为承诺。
+
+不改共享 transport、生成件、根 binding/evidence、权威文件或其他已完成任务；开发须等正式规划准入，单独保留真实旧合同测试和独立实施 A2。三 scope 同一非同步交付时，各自仅一个新自动化任务、两条路径精确分区、对应测试证据，按真实基线重新核全范围 freshness，不用共享路径重叠授予写入。

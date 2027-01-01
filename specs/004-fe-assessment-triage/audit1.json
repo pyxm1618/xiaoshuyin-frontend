@@ -2,52 +2,61 @@
   "feature": "004-fe-assessment-triage",
   "role": "Plan AI 2",
   "decision": "PASS",
-  "checkedAt": "2027-01-01T03:33:51.187Z",
-  "frontendBase": "afb877f2e6d19102aefdaf62c381c4d44779941f",
-  "frontendBaseTree": "29a3660266665a948adcfbaa9c812d8cc57348ca",
-  "planningHead": "3ca1af8787773b9486fb98c281b9ab9d947b0a54",
-  "planningTree": "5903670c493de5a9726e6db59119c11d1856b85d",
-  "backendHead": "1cbd92bca6a657c62c54e7cc9ac2cb386d3fca50",
-  "backendTree": "1c9bbc023d2d142f7735725e29306aa5741500a6",
+  "checkedAt": "2027-01-01T05:27:42.134Z",
+  "frontendBase": "9653537d51b31155a21d0a1ddda4af6a7f9be855",
+  "frontendBaseTree": "980c54bbecdef0a078d84928d081b27f2a6a8b39",
+  "planningHead": "c24b02d54b3334a8e1ae74a6334c0fe43993f300",
+  "planningTree": "346d2c45180e34fbb0090e5e398304dcb19230b5",
+  "backendHead": "d6f4e6af0b659a47b77624e4fc9dad09e04a8121",
+  "backendTree": "f4e3983fb86d4daa940d496a7f3cfd8f8d796ed7",
   "contractSource": "fb6f8b08b6a924d1ee0dcb32dacca0d26676d9f5",
   "renewedScope": [
-    "T024",
-    "T025"
+    "T027"
   ],
   "priorAudit": {
-    "protectedBase": "afb877f2e6d19102aefdaf62c381c4d44779941f",
-    "blob": "d9e8caad76edf47fa6877bd1db63e14de6c76ef6",
-    "sha256": "c475ce4baed6d243348291fb0932ab4ab9dfba36e2a45601c58e96159286071a",
-    "planningHead": "d632620af5e32e406e3c623f899e284de58e540e",
-    "planningTree": "59c532928ac0016d6249401c02b86b10c3a577d3",
-    "checkedAt": "2026-12-28T17:50:38.816Z",
-    "artifacts": {
-      "spec.md": "87941377d2a119c6f889f605ce1571be6696417563d29d6b0305c2e2355d3246",
-      "plan.md": "7eb97d4087230efaf917d8c814e50be297c911179a2b3ab151f845b0138f0c0d",
-      "checklist.md": "be83f8a0222d0b5cb7bd3b6f9e1fb1f69213593b7e35ff5a5c61dd22b198a415",
-      "tasks.md": "540504aba6ddac861c9a109a317e144710ad62ecf113d0989088537cde2eefc3",
-      "analyze.md": "0a42bef6a0a21b73dd36088833bf0b0bb9ea5a271b70045158ec942d4037ca9c"
+    "protectedBase": "9653537d51b31155a21d0a1ddda4af6a7f9be855",
+    "blob": "9877a7b3fd12986f0f072e3b3dfac4cd7b9a78b2",
+    "sha256": "f7a904441a7a5fa888f20a530cfe5836e5cd13ae673ef5f1bfb7e8bc1b2bc6ed",
+    "oldDecision": "PASS",
+    "oldFormalArtifacts": {
+      "spec.md": "e06d2942c724ab44ccaee306d9cac40a2fcffe8599594e3ea3679840eb1782bf",
+      "plan.md": "cbfc9209b531a44a51df095c3f1c4c6e5c5eef3e46043f8722ba0459494333ac",
+      "checklist.md": "40bc99f2ea274771fb440f3d8e6dc9df890fa1c9d38ff2cb035b7744c5ce6d91",
+      "tasks.md": "d324aed8d8ef2a2ccfc30ec3fe6e29e28d4ad3f983635478138dd0fc0e799d38",
+      "analyze.md": "2dbcce109c266a22713e806c9ba187320c44788a5b46949017ea99bc0af944a4"
     },
-    "disposition": "Unaffected formal historical scope and decision retained; all earlier planning bytes and task checkbox states preserved in the protected base and reproduced in the revised artifact prefixes. No old implementation PASS or new Owner decision inferred."
+    "disposition": "原签留在受保护基线；原完成与未完成任务逐行逐字相同。本次不重签旧实现或新增正式权限。"
+  },
+  "planAI1": {
+    "specifyClarifySha256": "4d325d2115f4c9ed9a7895a3be3170b5b8b98066bad28ce0f3fdddce81cae556",
+    "preimageManifestSha256": "c49774ebee5426fadc1322074d1dc89a279fbd865b66795694633899fc0d73b8",
+    "frozenSpecBlob": "214b5ceb989e438ad8ba12a0417b2940425f484d"
   },
   "artifacts": {
-    "spec.md": "e06d2942c724ab44ccaee306d9cac40a2fcffe8599594e3ea3679840eb1782bf",
-    "plan.md": "cbfc9209b531a44a51df095c3f1c4c6e5c5eef3e46043f8722ba0459494333ac",
-    "checklist.md": "40bc99f2ea274771fb440f3d8e6dc9df890fa1c9d38ff2cb035b7744c5ce6d91",
-    "tasks.md": "d324aed8d8ef2a2ccfc30ec3fe6e29e28d4ad3f983635478138dd0fc0e799d38",
-    "analyze.md": "2dbcce109c266a22713e806c9ba187320c44788a5b46949017ea99bc0af944a4"
+    "spec.md": "73ef819389e6cb21acf390bb89927be5ffc48c85e62d04a9d81656c4b8e1089e",
+    "plan.md": "096aaebb351424f57401eba16e136aa0f6e88abc3964bdd61f53fc057882e334",
+    "checklist.md": "8224cc424f04efb3b4a323a7c1c01128b96c7ca2351d3e47363e4327b47dd9fc",
+    "tasks.md": "d39200faac58cadf226af356c4e3dcd5bbe400a28e80fb881f330262cde061b3",
+    "analyze.md": "abe9b35b7947005f1c8936e153a0a75a2ffe53b25e2cf61943ba7056a6921eb7"
   },
   "artifactBlobs": {
-    "spec.md": "c4079f50cd07a6160ed437acca4c68a5416f015f",
-    "plan.md": "da614fcc3a9a7874503184d27693b2512d681274",
-    "checklist.md": "951f61ef50ddc42139636a1ca08e57100c58beda",
-    "tasks.md": "31f04d63d226d1f3e25291b43619211054209167",
-    "analyze.md": "4c756fadbd50163befb877df1b7ee765b0a3ae3c"
+    "spec.md": "214b5ceb989e438ad8ba12a0417b2940425f484d",
+    "plan.md": "e72f8614211cb45a06dcdc034338288d1ee5ae94",
+    "checklist.md": "e8c3d530e22ee789985a54f982486224437cad96",
+    "tasks.md": "6ff6a645f899a068430359a90745b63c00352106",
+    "analyze.md": "9d6a191c8b2fb7fdffb2bb511c845fcff1535747"
   },
-  "evidence": "Independent limited Plan AI 2 Planning Freeze / Audit 1 renewal on the exact clean five-artifact candidate. The previously rejected two M1 projections are resolved in the explicitly clarified Spec, blob c4079f50cd07a6160ed437acca4c68a5416f015f, independently frozen by Plan AI 1. On the actual official parent code, a real family-entry Page + FirstProblem Component + Transport with controlled isolated responses observed both existing and unknown after the second current-case read, while parent no-current/canStartProblem=true persisted; 2/2 observation checks, two reads and zero writes per case, Node 26.13.0. Source SHA-256 1bf8d42bf694ea9514e183b96d55f6fd61f4713c1c28956adf87423d19c8e9ec, log SHA-256 b6428a3260ba1509d4a3ab6352104d7d3a809f3d22fdeb9ab7f575aed9465135. These are pre-fix observations, not product acceptance. Existing real isolated two-exit and default-unavailable evidence (45,375 B, SHA-256 7e3d95a9f2b4655faed5a52b9278b2514c01695d96f2cf9971eb8d5c0799b073) binds actual FE and BE integration parents, distinct EXIT reasons and return, unavailable node body and default zero POST. Product Authority L1024–1047 and legacy source blob ea9e6866736e736a69f023871e107bd8cfa8e672 support distinct redirection, not a promise to learn content in the present page. Revised planning removes the misleading parent label without replacement and gives truthful differentiated prompts; real eligibility remains existing component ready, explicit button click and server re-verification. T024/T025 are the sole new unchecked tasks in their existing T022/T004 groups; all five paths already registered to FE004, all existing group paths/operations/gaps and frozen permissions preserved. Two WXML shared paths retain prior owners; require FE004 sole implementation writer for this finite change and coordination before writes. The formal generated OpenAPI JSON b72ccf5c20fb0194fe6ef9bcf3c0135fc8af602e and declarations e3d5d2e2bd4ea13fdb6bff9640b14e907f59f841 equal both current BE integration and FE pin. Old Audit 1 artifacts and decision revalidated on protected base; original Audit record remains exact in protected history. Local Spec Governance 18, Authority Integrity 10, Contract Integrity 2 passed; authenticated official integration upstream verification passed. No new contract, unmerged #526 consumption, product code, global permission, clinical judgment or published course. Product verification, fresh implementation Audit 2, formal CI, merge/actual approval by Owner and post-merge verification are separate. This signature records a limited planning decision only.",
+  "artifactRawSha256": {
+    "spec.md": "73ef819389e6cb21acf390bb89927be5ffc48c85e62d04a9d81656c4b8e1089e",
+    "plan.md": "096aaebb351424f57401eba16e136aa0f6e88abc3964bdd61f53fc057882e334",
+    "checklist.md": "8224cc424f04efb3b4a323a7c1c01128b96c7ca2351d3e47363e4327b47dd9fc",
+    "tasks.md": "bde2ff249f436b4caea4434ec18fce36fcd01598874634a71698cd9f7f14de5c",
+    "analyze.md": "abe9b35b7947005f1c8936e153a0a75a2ffe53b25e2cf61943ba7056a6921eb7"
+  },
+  "evidence": "独立有限 Planning Freeze / Audit 1，冻结 004-fe-assessment-triage/T027。根据《01-只执行M1.txt》验收4及执行约定，只维护当前已保护旧合同；核两文件 apps/miniprogram/pages/assessment-recovery/reader.ts 与 tests/family-entry/assessment-answer.test.mjs 的当前正文、验证、路径所有权与 T022 原准入组。原全组的路径、operations、gaps均不变，增加唯一一个可自动化的新任务而不勾完成，测试职责不重叠，既有完成项逐行保全。对实际两个受保护 integration/dot-v1 读回，后端当前树同前端进口的十份 Authority、两件 OpenAPI 全部 blob 一致；前向探针 18 条诊断只作窄改动的因果定位（原日志 SHA256 09bbe28f3a1c89e63501938e338cc8d982545576923b865a125455b241122c02），不消费未合 #529。私有精确五件工件已独立核 SHA256 与 Git blobs，旧档案由自身原签匹配；本次规划不声称任何实现或产品 PASS，后续正式合入、实际旧 pin 定向与全仓静态、实施 A2、最新独立 CI 与 Owner 合并决定均分开。正式 Actions 身份/CI 未在本地模拟。",
   "semanticAssessment": {
     "businessSemantics": "CHANGED",
-    "rationale": "限定家长当前页面真实业务可观察性：删除错误资格暗示，仍由原 FirstProblem 组件真 ready 与本人点击决定操作；区分两种已判定的退出原因而不暗示页面内存在未注册专业学习内容。原 Case 状态、权限、判断、请求、唯一 EXIT/RETURN_MAIN 及原任务语义不变。",
-    "evidence": "原正式父双读两个实际组件反例、现行真实 FE/HTTP/普通 PG 的两类显式退出及默认零写停步与 V1 产品/原稿匹配。五件规划工件将失权、旧版、existing、unknown、只读、无题和显式动作保护列为有限待验，并要求保全既有断言。未使用假目标合同、未扩大工作线、未宣称本次产品通过。"
+    "rationale": "本功能原属于业务语义 CHANGED 的 Slice；该窄增量不改变当前真实合同、当前合法状态的标签/操作、同案本人资格或现有后端许可。原 AVAILABLE 先核旧 offer 结构，不能凭另一个外形相同的结果取得明确继续资格。",
+    "evidence": "原 Plan AI 1 确定需求、现有 apps/miniprogram/pages/assessment-recovery/reader.ts / tests/family-entry/assessment-answer.test.mjs、当前 protected old pin 原生成结构及各自冻结 Spec 和 Source；旧正式 SHA 与远端精确树已核，正反例及非目标逐项列在 checklist/plan。"
   }
 }
