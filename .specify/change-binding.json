@@ -42,9 +42,9 @@
       "files": {
         "apps/miniprogram/pages/understanding-goal/formulation-panel.ts": "c21db2be4ff9ffc37d6f3b9118afb533d822861ef1a1a91b7cdbd5f32c50bd1a",
         "apps/miniprogram/pages/understanding-goal/formulation-panel.wxml": "e6d71a38b336ac7bc8a4b2aad741f7178e7a9724b53b1dbf5b84be1f14b3e568",
-        "apps/miniprogram/pages/understanding-goal/formulation.ts": "2494c48b4c23e0d5cc59775f95c6e3fa7985539c29663a3089ac4a23ed4ce299",
+        "apps/miniprogram/pages/understanding-goal/formulation.ts": "dfcea9c09e2f810f6b8c14e1562d3c0b87c4e4b0da1ae504d48a86e3a3d91521",
         "tests/fe-005/current-understanding.test.mjs": "634470f7c7191dc49d06ce7b5beaa4fc3b524db44e2c053e4b9e04fea498a09d",
-        "tests/understanding-goal/formulation.test.mjs": "07354899090741345baeb67b2612ac6b21333d3a040fac385b277d2e53efa18c"
+        "tests/understanding-goal/formulation.test.mjs": "3fe496e14643357e863ebae538f8669c7594773a848189552c744045b8806792"
       }
     },
     "006-fe-goal-solution-direction": {
