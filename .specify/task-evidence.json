@@ -2,7 +2,7 @@
   "repository": "pyxm1618/xiaoshuyin-frontend",
   "kind": "multi-slice",
   "base": "d59c68cf600a5c0a6f0ad370db8f345ceb59d5ed",
-  "binding": "0cb4bc2480d0263da875af47becad7cba91d0a0f61f3ef2f75f4b46858bc0cc7",
+  "binding": "d362e89fd3811f37646f40ae63f497ad954779924cf89326a8dd594c78884669",
   "slices": {
     "001-fe-wechat-runtime-transport": {
       "tasks": {

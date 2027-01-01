@@ -51,12 +51,12 @@
       "kind": "implementation",
       "files": {
         "apps/miniprogram/pages/understanding-goal/first-goal.ts": "996d76c49dd8e4df2f6b15069c071e97b1478c87ec51e149503e572d8a01ed15",
-        "apps/miniprogram/pages/understanding-goal/goal-panel.ts": "23c9e98bd626f81a4c773170bdf1af14972b3de8034f0182ca02da1cbf10fe72",
+        "apps/miniprogram/pages/understanding-goal/goal-panel.ts": "d976e880de743dcbef264828aa9ab063a3b227c67e6568d054b4e634add9a7a4",
         "apps/miniprogram/pages/understanding-goal/goal-panel.wxml": "e2c7aa024d4be728112aa75b1602c5baeacd82b3fcb7db0406839a9cee194276",
-        "apps/miniprogram/pages/understanding-goal/goal.ts": "0ae61db3c0761111bfdf291759992a54e709bf72d26c6c7e21bca114deadad16",
-        "apps/miniprogram/pages/understanding-goal/index.ts": "406837a2a0eb3f75e817e07d63ea43b271252a0c022f54ab2330453368dca00c",
+        "apps/miniprogram/pages/understanding-goal/goal.ts": "95324164bb3b4674c1613e6d1fe725476f0f1373a9bb773cc9318737090cdf4d",
+        "apps/miniprogram/pages/understanding-goal/index.ts": "69e13a13715159b0a0ecb21ffb62843e351a92a8a701baf8be26865c5374d717",
         "apps/miniprogram/pages/understanding-goal/index.wxml": "0c8d5c37addf87b1277cf14dedd47787faab0bb4788d414a0cd05e0731aeca3f",
-        "tests/fe-006/existing-goal.test.mjs": "6913c711f6dca91f12fef5c55bde2c07b4414462a685e3cec83e987826a3bda1",
+        "tests/fe-006/existing-goal.test.mjs": "2b0c259f0919310b5ea5d6a7cd851bab4bcc11a6a9eba19c00085401bf67cbaa",
         "tests/fe-006/first-goal.test.mjs": "4d97db81075204c8e60bf2f1d90f33f9a411921558f35bb7d2349e4faea309f7",
         "tests/understanding-goal/draft.test.mjs": "9321792b3358f86341a41d048aed2f907cc7f308fcd997141e665de632d9314a",
         "tests/understanding-goal/goal.test.mjs": "5f03a339487f180d2d2d93e07bc84e14a7e71541bc9d65e5296edd734a6d610d"
