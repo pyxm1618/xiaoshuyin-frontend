@@ -2,59 +2,53 @@
   "feature": "006-fe-goal-solution-direction",
   "role": "Plan AI 2",
   "decision": "PASS",
-  "scope": "M1 T112 · pre-implementation planning only",
-  "checkedAt": "2027-01-01T08:17:17.554825+00:00",
-  "reviewer": "m1_fe004005006_plan2_fresh_actual",
-  "frontendBase": "fe508a2d2dd4121259e94534d3af3440d6c4e68f",
-  "frontendBaseTree": "6b23a5b636b9a47fce2fef6fcb837b87ac2672e9",
-  "backendHead": "f0e4c771dbd9624b0e57ed3f3a4de2961771ad3e",
-  "backendTree": "689c253b241b3dbaf41313552c4c2ed79c826394",
+  "scope": "M1-R2 / T113 · pre-implementation planning only; first independent review, zero open findings",
+  "checkedAt": "2027-01-01T14:27:38.790889+00:00",
+  "reviewer": "xiaoshuyin_m1_limited_fe_plan_fresh_a1",
+  "frontendBase": "12f4982c428c0de6f4c70589dd677e43115f5ec1",
+  "frontendBaseTree": "0efdcdcf0d625326ae9c4538559c01020ce90e4a",
   "contractSource": "f0e4c771dbd9624b0e57ed3f3a4de2961771ad3e",
-  "specFreeze": {
-    "commit": "cf3887d274d7a3d75e21a64c71ce0cdf5f4bb3bf",
-    "tree": "2e412595d31513b0f17c555aa14eb49be50d583a",
-    "sourceReceiptSha256": "b4d0156120afdabf6c9000dfa9b637f9d4e30d41117db76476e5f1ad36a27a6b",
-    "frozenSpecBlob": "aa92cbb6f801d2873b56f91d56408a28b79c5a52"
-  },
-  "preAuditArtifactTree": "78e091eafab5e482ef547d7c452551e7e8143540",
+  "preAuditCommit": "93cec01d37d529258fa1c6d82acc7819d2be478e",
+  "preAuditArtifactTree": "eb755fd8f2995fd1dc1faeac3ae2d8b36af3022b",
   "priorAudit": {
-    "protectedBase": "fe508a2d2dd4121259e94534d3af3440d6c4e68f",
-    "blob": "6191cec244144a1c51a977e10724d538a9dc9b97",
-    "sha256": "04658e347ffa8dd2798a52c03ee183b8e6112cc0c0972ffd589654916dcbb501",
+    "protectedBase": "12f4982c428c0de6f4c70589dd677e43115f5ec1",
+    "blob": "9fa300ba9e6732ad4b0321e2cf69cf03469b2472",
+    "sha256": "f7a8929710af936f46629631a2140e019760cf74bd96b45b3baeee65c02e0771",
     "oldFormalArtifacts": {
-      "spec.md": "722f9f0ec3c008692b967d9d5e233c920eccce587ca251d04f7c7e5681843ba1",
-      "plan.md": "f93faf6e17f12af12693515916bbd8da8620a4a1a9059acc364f94fe7468451d",
-      "checklist.md": "36d44fbb43df9e6513fd9a7029feb451cb5e939b22091d3d73a1dd5a8cc0fd26",
-      "tasks.md": "3943f8fecaeccb79e589dd606f9e7c6974f06353c224c8419387565c13dc618f",
-      "analyze.md": "7674d47ba9e98f8e0274073dfa4fc586d2723cfae612c42a89d420ce43943c21"
+      "spec.md": "2ad8b36667142b37c37ab137dd7be07d114ed8c8f3c6d71f1050493c325ceee1",
+      "plan.md": "dd3526cfb7da914da1dc8bfb79b722dde43cc8db686a6e9d7de5b98a42316be2",
+      "checklist.md": "faedd4432f6ba84b9744c3d8bb8f70f639222bf5d1e1e68ef5af1241a3bb90f6",
+      "tasks.md": "8f0f916ad2b7a35cf30db77a5bb7928692380b206e6a8930bb5e89b36a54cb11",
+      "analyze.md": "f4e79fd1fd1b622426fd5ecd161e68c66c2e3ff1263068a2fdecedc695558893"
     },
-    "disposition": "旧签与旧实施证据原封保存在保护父；逐字核旧任务及五件归一化摘要。此次只审本项新增规划，未重签旧产品。"
+    "disposition": "保护父保留原 T112 原票全字节。独立重算五件摘要匹配旧正式签；新票只审 T113，不重签旧产品或扩大既有唯一未验证例外。"
   },
+  "sourceBundleSha256": "21f96059687030a64243456940fd2dbf7d249f4fd650ff32d6ca8a194011556a",
   "artifacts": {
     "spec.md": "2ad8b36667142b37c37ab137dd7be07d114ed8c8f3c6d71f1050493c325ceee1",
-    "plan.md": "dd3526cfb7da914da1dc8bfb79b722dde43cc8db686a6e9d7de5b98a42316be2",
-    "checklist.md": "faedd4432f6ba84b9744c3d8bb8f70f639222bf5d1e1e68ef5af1241a3bb90f6",
-    "tasks.md": "8f0f916ad2b7a35cf30db77a5bb7928692380b206e6a8930bb5e89b36a54cb11",
-    "analyze.md": "f4e79fd1fd1b622426fd5ecd161e68c66c2e3ff1263068a2fdecedc695558893"
+    "plan.md": "be35a17051fd757bcb7287f9dc27c1157c1fc14fc425259300815994885ffb2e",
+    "checklist.md": "441a2ff16fdcd5c9b9ab4404d9b31c05a1bc68bbf92b0b0ac77d08180d0da066",
+    "tasks.md": "e7db7cf3348ea5d9b9148de6c74694f35d18182886df6880a5c93ec316ea7b4a",
+    "analyze.md": "82ba2f6f6c509e4f6f7ea6a0732d31517675200cc29859a7ce74ae20cf78eb7f"
   },
   "artifactRawSha256": {
     "spec.md": "2ad8b36667142b37c37ab137dd7be07d114ed8c8f3c6d71f1050493c325ceee1",
-    "plan.md": "dd3526cfb7da914da1dc8bfb79b722dde43cc8db686a6e9d7de5b98a42316be2",
-    "checklist.md": "faedd4432f6ba84b9744c3d8bb8f70f639222bf5d1e1e68ef5af1241a3bb90f6",
-    "tasks.md": "2f0b6f62b8af9090f4c3652edb8b6f516dd55681fa01848f153482d3c785a45c",
-    "analyze.md": "f4e79fd1fd1b622426fd5ecd161e68c66c2e3ff1263068a2fdecedc695558893"
+    "plan.md": "be35a17051fd757bcb7287f9dc27c1157c1fc14fc425259300815994885ffb2e",
+    "checklist.md": "441a2ff16fdcd5c9b9ab4404d9b31c05a1bc68bbf92b0b0ac77d08180d0da066",
+    "tasks.md": "f52517d635b0333d703f135364ba13c3c6a436fa342547984564322083e2443d",
+    "analyze.md": "82ba2f6f6c509e4f6f7ea6a0732d31517675200cc29859a7ce74ae20cf78eb7f"
   },
   "artifactBlobs": {
     "spec.md": "aa92cbb6f801d2873b56f91d56408a28b79c5a52",
-    "plan.md": "bc263905ffddfdec0f72906470bab32e87e7dfcc",
-    "checklist.md": "0c665e8bdb88abfaf698d0d2026eb2fccbc07a85",
-    "tasks.md": "cf9e9a55665e88231ef58608a176249d7f37059a",
-    "analyze.md": "76b8d6b73fad37e06e842f83e3fda68add25f7f1"
+    "plan.md": "0253be9d97e07a403eb8360d95f020f29b96864d",
+    "checklist.md": "1c219bb5917ec579e8a2a640b74588fa92d716cb",
+    "tasks.md": "111fa12e03c58489d70f422a4a41bedf12e48343",
+    "analyze.md": "8c05379336923ffc8029dc2922f71fbe7a0b3664"
   },
-  "evidence": "我作为与 Plan AI 1 不同的独立 Dot Plan AI 2，复核交接原件、正式规格原票及上述冻结对象，本票仅批准 T112 的规划。旧任务 10 行逐字不变（已完成 10），添加一个未勾任务；1 个原正式组保留，所有原 paths/operations/gaps 均未删减，本项实际写域限既有 10 路径必要子集。首次专用收据、消息、目标GET/POST及确切F、Case/家庭身份等原有16项操作保留，无新增 operation；006只写目标与合体宿主接点，不写004/005。 实核两仓保护头，受保护后端十件导入Authority及两件生成件对应前端快照；三项规格共同28个 operation 及可达引用的哈希和已批准源相符，实际写域13/4/10无重叠。精确前像、原正式开关、非目标以及最小可证的用户名义和失败停点均已检查。Spec Kit prerequisites、checklist/analyze 存在、本地治理18项已通过。该签发凭五件的准确内容，不取代正式规划PR及其CI/Owner合并、实施A2、四案实证或整关独立审；未启动PG、真实业务、部署或M2。",
+  "evidence": "实核交接原包及其42件SHA；01-只修两项、结果/cold.ndjson 与 values.ndjson、现网基线冻结 Spec 原六条裁决、index.wxml 的 considering/recorded 原控件和 index.ts 的 considerDraft、reviewFirstRealitySource 及原选择处理。原 12f4982c 与送审 93cec01d 的四文件 20 增 1 删，原11条已完成行保持字节前缀；唯一追加未勾 T113，原 Admission 的14路径/16操作/0 gap仅追加任务 ID。实际修改域只限三原业务文件与 first-goal.test；不含 R1 内部身份或其他 Slice、Authority、合同。以空目标冷登后已合法选中同版本人原话为起点，核原案、可信来源及本次权限、可圈选核对修改，不手填也能进入；暂缓取消/失权换版/晚到/保手工/旧命令不误写。实施按原包对照 3次与三次及明确值的保真、零额外手填与歧义停步，不建通用数字/词表规则。真实注册控件、HTTP、普通隔离 PG 后续验；SAVE 前0写、独立本人 SAVE/CONFIRM、同案同版冷回。现仅规划入场，保 M1.1/1.2、旧四案和01003单源单撤唯一未证；未实测产品、未做远程CI、未合并、未部署、未进入M2。",
   "semanticAssessment": {
     "businessSemantics": "CHANGED",
-    "rationale": "复验原 Phase 4 目标：首次本人基线与已有目标 opt-in 观察分别获权；真实观察、核对与选用、SAVE未确认稿、本人同版CONFIRM分别验证。家长决定现实变化，不设关键词黑名单。",
-    "evidence": "已核两处WXML和共享宿主、first-goal/goal、正式 CURRENT_GOAL_OBSERVATION 请求字段、现势查询和四种选择、DIRECT 与有限的 RESPONSIBILITY_SUCCESSOR、原059遮蔽不放宽。保原T108/T110暖/冷态、V2历史、四型来源及原六条裁决。正常四案各自必须可到同版PLANNING。"
+    "rationale": "T113 修正明确产品上可见的操作次序：允许空目标时先忠实选取已授权本人的原句，不改变编辑/存稿/最终确认各自含义。",
+    "evidence": "冻结 Spec U07/Phase 4、Owner六条及原包 R2 原始反例一致。原话非自动资格，不能自动替选、覆写家长输入或替其确认；保持 V3 完整条件和权限验证、不同版本及不适用停步。R1后端另线。"
   }
 }
