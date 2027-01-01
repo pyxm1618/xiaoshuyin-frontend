@@ -729,13 +729,64 @@ function describeReality(r:Reality|undefined):string[]{
     ...(m?.clockOriginMinute!==undefined?['一天的界点：'+clock(m.clockOriginMinute)]:[]),
     '之后希望：'+(c?.direction==='TARGET'?'达到 '+quantity(c.threshold):label(measureChoices.direction,c?.direction))];
 }
-export type V3PanelDraft=GoalFormDraft&{stage:'editing'|'considering'|'deferred';sourceUI?:EditorSource|null;actualValueText?:string;thresholdText?:string;clockOriginText?:string;boolValue?:string;currentNote?:string;replacement?:boolean;observationPending?:boolean;observationCorrection?:'RECORD'|'REPLACE'|null};
-export const formSources=new WeakMap<object,{source?:SourceText;row?:CurrentObservation;selection?:SelectedObservation;picked?:GoalFormDraft;goalQuote?:string}>();
+export type V3PanelDraft=GoalFormDraft&{stage:'editing'|'considering'|'deferred';sourceUI?:EditorSource|null;actualValueText?:string;thresholdText?:string;clockOriginText?:string;boolValue?:string;currentNote?:string;replacement?:boolean;observationPending?:boolean;observationCorrection?:'RECORD'|'REPLACE'|null;sourceReading?:boolean};
+type SourceDraft=V3PanelDraft&{original?:OriginalBaseline|null;acceptedOriginal?:boolean};
+type SourceRead={ui:EditorSource|null;original:OriginalBaseline|null;acceptedOriginal:boolean;authorSignature:string;measureSignature:string;adoption:ClarificationEdit['adoption'];valueSignature:string};
+type SourceMemo={source?:SourceText;row?:CurrentObservation;selection?:SelectedObservation;picked?:GoalFormDraft;goalQuote?:string;quotedActions?:ProtectionRow[];reading?:SourceRead};
+export const formSources=new WeakMap<object,SourceMemo>();
 export function clearGoalSources(panel:object){formSources.delete(panel);}
 export function installSource(panel:object,source:SourceText,kind:EditorSource['kind'],row?:CurrentObservation):EditorSource{
   formSources.set(panel,{source,...(row?{row}:{})});return sourceView(source,kind,row?.proof.kind!=='RESPONSIBILITY_SUCCESSOR');
 }
 const measureIdentity=(r:Reality|undefined)=>stableJson([r?.definition,r?.measurement,r?.baseline]);
+// Reading a source is not an edit. Hide the stale disclosure and its controls,
+// but leave the person's current editable draft in place throughout the read.
+// The stamp owns the prior source only until the latest matching response.
+const authorSignature=(d:SourceDraft)=>stableJson([d.fields,d.answers,d.conditionRows,d.actionRows,d.actualValueText,d.boolValue,d.thresholdText,d.clockOriginText]);
+const valueSignature=(d:SourceDraft)=>stableJson([d.answers.realityChange?.baseline?.value,d.actualValueText,d.boolValue]);
+export function beginGoalSourceRead<D extends SourceDraft>(panel:object,d:D):{stamp:SourceMemo;draft:D}{
+  const old=formSources.get(panel);
+  const reading=old?.reading??{ui:d.sourceUI??null,original:d.original??null,acceptedOriginal:!!d.acceptedOriginal,
+    authorSignature:authorSignature(d),measureSignature:measureIdentity(d.answers.realityChange),adoption:d.answers.adoption,valueSignature:valueSignature(d)};
+  const stamp:SourceMemo={...old,reading};formSources.set(panel,stamp);
+  return {stamp,draft:{...d,sourceReading:true,sourceUI:null,original:null,acceptedOriginal:false,replacement:false}};
+}
+function resumeSameSource<D extends SourceDraft>(panel:object,stamp:SourceMemo,d:D):D{
+  const {reading,...memo}=stamp;
+  let ui=reading?.ui??null;
+  // A real change to the evidence or adoption must not reinstate a previously
+  // selected adoption. Review-only gestures never re-adopt the goal.
+  if(memo.selection&&['ADOPT_PENDING','CARRY_ADOPTED'].includes(memo.selection.action)&&
+    (reading?.measureSignature!==measureIdentity(d.answers.realityChange)||reading.adoption!==d.answers.adoption)){
+    delete memo.selection;
+    if(ui){const {action:_,...withoutAction}=ui;ui=withoutAction;}
+  }
+  formSources.set(panel,memo);
+  return {...d,sourceReading:false,sourceUI:ui,replacement:false};
+}
+export function finishNewSourceRead<D extends SourceDraft>(panel:object,stamp:SourceMemo,d:D):D{
+  // A changed/unavailable source revokes its old local source copy/selection,
+  // never the person's free text or newly typed measurement value.
+  const clean=leaveSourceEditor(panel,d);
+  if(stamp.reading?.valueSignature===valueSignature(d)||!stamp.picked)return {...clean,sourceReading:false,currentNote:d.currentNote??'',replacement:false};
+  const r=clean.answers.realityChange;
+  if(!r)return {...clean,sourceReading:false,currentNote:d.currentNote??'',replacement:false};
+  const {value:_,valueSpan:__,...baseline}=r.baseline??{};
+  const value=d.answers.realityChange?.baseline?.value;
+  return {...clean,sourceReading:false,currentNote:d.currentNote??'',replacement:false,actualValueText:d.actualValueText,boolValue:d.boolValue,
+    answers:asV3(clean.answers,{...r,baseline:{...baseline,...(value===undefined?{}:{value})}})};
+}
+export function finishOriginalSourceRead<D extends SourceDraft>(panel:object,stamp:SourceMemo,d:D,source?:OriginalBaseline):D{
+  if(source&&stamp.reading?.original&&stableJson(source)===stableJson(stamp.reading.original)){
+    const next=resumeSameSource(panel,stamp,d);
+    return {...next,original:source,acceptedOriginal:stamp.reading.acceptedOriginal&&authorSignature(d)===stamp.reading.authorSignature};
+  }
+  return {...finishNewSourceRead(panel,stamp,d),original:source??null,acceptedOriginal:false};
+}
+export function finishFirstSourceRead<D extends SourceDraft>(panel:object,stamp:SourceMemo,d:D,source:SourceText):D{
+  const same=stamp.reading?.ui?.kind==='FIRST'&&stamp.source&&stamp.source.id===source.id&&stamp.source.content===source.content&&stamp.source.recordedAt===source.recordedAt;
+  return same?resumeSameSource(panel,stamp,d):{...finishNewSourceRead(panel,stamp,d),sourceUI:installSource(panel,source,'FIRST')};
+}
 const prior=(span:Span)=>({kind:'PRIOR_OWN_SOURCE' as const,span});
 const typed={kind:'THIS_SAVE'} as const;
 function asV3(a:ClarificationEdit,r:Reality):ClarificationEdit{return {...unadopt(a),realityChange:r};}
@@ -762,7 +813,9 @@ export function pickSource<D extends V3PanelDraft>(panel:object,d:D,pos:number):
     const pk=k as keyof Provenance;prov[pk]=prior(q.span);
     if(pk==='recognizer')r.definition={...r.definition,recognizer:q.text};
     else if(pk==='originalExpectation')answers={...answers,originalExpectation:q.text};
-    else if(pk==='parentAction'){if(actionRows[0]?.value!==q.text)actionRows=[makeProtectionRow(q.text),...actionRows];}
+    else if(pk==='parentAction'){
+      if(actionRows[0]?.value!==q.text){const quoted=makeProtectionRow(q.text);actionRows=[quoted,...actionRows];memo.quotedActions=[...(memo.quotedActions??[]),quoted];}
+    }
     else fields=fields.map(f=>f.key===pk?{...f,value:q.text}:f);
   }
   if(Object.keys(prov).length||r.provenance)r.provenance=prov;
@@ -828,21 +881,24 @@ export function observationMethods(get:(host:object)=>EditorBinding|undefined,ke
   const lookup=async(h:EditorHost,kind:'PENDING'|'ADOPTED')=>{
     const binding=get(h),d=editable(h),basis=binding?.snapshot?.draft;
     if(!binding||!d||basis?.kind!=='revision'||binding.pendingObservation)return;
-    binding.owner?.cancel();const owner=createRequestOwner();binding.owner=owner;const previous=formSources.get(h),clean=leaveSourceEditor(h,d),stamp={};formSources.set(h,stamp);
-    h.setData({draft:{...clean,sourceUI:null,replacement:false},notice:'正在核对这一版的本人记录。'});
+    binding.owner?.cancel();const owner=createRequestOwner();binding.owner=owner;
+    const {stamp,draft}=beginGoalSourceRead(h,d);
+    h.setData({draft,notice:'正在核对这一版的本人记录。'});
     let lost=false;const row=await readCurrentObservation(binding.transport,binding.context,binding.locator,basis,kind,owner.signal,()=>{lost=true;});
     if(!owner.active||get(h)!==binding||binding.snapshot?.draft!==basis)return;
     if(lost){invalidateGoalContext(h,binding);return;}
-    if(formSources.get(h)!==stamp||h.data.draft?.stage!=='editing')return;
-    if(row&&previous?.row&&stableJson(row)===stableJson(previous.row)&&stableJson(h.data.draft.fields)===stableJson(clean.fields)&&stableJson(h.data.draft.answers)===stableJson(clean.answers)){
-      formSources.set(h,previous);h.setData({draft:d,notice:'已核对，仍是同一版本、同一条本人记录。'});return;
+    const current=h.data.draft;
+    if(formSources.get(h)!==stamp||current?.stage!=='editing')return;
+    if(row&&stamp.row&&stableJson(row)===stableJson(stamp.row)){
+      h.setData({draft:resumeSameSource(h,stamp,current),notice:'已核对，仍是同一版本、同一条本人记录。'});return;
     }
-    h.setData({draft:{...h.data.draft,sourceUI:row?installSource(h,{id:row.messageId,content:row.content,recordedAt:row.recordedAt},row.kind,row):null},
+    const clean=finishNewSourceRead(h,stamp,current);
+    h.setData({draft:{...clean,sourceUI:row?installSource(h,{id:row.messageId,content:row.content,recordedAt:row.recordedAt},row.kind,row):null},
       notice:row?'已读取本人这版的记录；查看不等于选用。':'本次没有可核实的记录，不表示从未记录。'});
   };
   const record=async(h:EditorHost,replacing:boolean)=>{
     const d=editable(h),binding=get(h),basis=binding?.snapshot?.draft,prev=formSources.get(h);
-    if(!d||!binding||basis?.kind!=='revision')return;
+    if(!d||!binding||d.sourceReading||basis?.kind!=='revision')return;
     const retry=binding.pendingObservation;
     if(retry&&!scopesEqual(retry.basis,basis)){invalidateGoalContext(h,binding,'目标或依据已变化，请重新读取。');return;}
     if(!retry&&(!d.currentNote?.trim()||replacing&&(!d.replacement||prev?.row?.kind!=='PENDING'||prev.row.proof.kind!=='DIRECT')||
@@ -887,7 +943,7 @@ export function observationMethods(get:(host:object)=>EditorBinding|undefined,ke
     lookupAdoptedObservation(this:EditorHost){return lookup(this,'ADOPTED');},
     editCurrentNote(this:EditorHost,e:Gesture){const d=editable(this);if(d&&!get(this)?.pendingObservation&&typeof e.detail?.value==='string'&&e.detail.value.length<=8000)this.setData({draft:{...d,currentNote:e.detail.value,replacement:false}});},
     recordObservation(this:EditorHost){return record(this,false);},
-    askReplaceObservation(this:EditorHost){const d=editable(this),row=formSources.get(this)?.row;if(d&&!get(this)?.pendingObservation&&row?.kind==='PENDING'&&row.proof.kind==='DIRECT'&&d.currentNote?.trim())this.setData({draft:{...d,replacement:true}});},
+    askReplaceObservation(this:EditorHost){const d=editable(this),row=formSources.get(this)?.row;if(d&&!d.sourceReading&&!get(this)?.pendingObservation&&row?.kind==='PENDING'&&row.proof.kind==='DIRECT'&&d.currentNote?.trim())this.setData({draft:{...d,replacement:true}});},
     replaceObservation(this:EditorHost){return record(this,true);},
     chooseObservation(this:EditorHost,e:Gesture){const d=editable(this),state=formSources.get(this),row=state?.row,a=e.currentTarget.dataset.action;
       if(!d?.sourceUI||get(this)?.pendingObservation||!state||row?.proof.kind!=='DIRECT'||!(row.kind==='PENDING'?['ADOPT_PENDING','CARRY_PENDING','DISCARD_PENDING']:['CARRY_ADOPTED']).includes(a)||state.selection?.action===a)return;
@@ -924,9 +980,14 @@ export function hasReviewedLayout(r:Reality|undefined):boolean{
 export function leaveSourceEditor<D extends V3PanelDraft & {original?:OriginalBaseline|null;acceptedOriginal?:boolean}>(panel:object,d:D):D {
   const memo=formSources.get(panel);clearGoalSources(panel);
   const currentNote=d.observationCorrection?d.currentNote??'':'';
-  if(!memo?.picked)return {...d,sourceUI:null,original:null,currentNote,replacement:false,acceptedOriginal:false};
+  if(!memo?.picked)return {...d,...(d.sourceReading?{sourceReading:false}:{}),sourceUI:null,original:null,currentNote,replacement:false,acceptedOriginal:false};
   const pre=memo.picked,previous=pre.answers;let answers={...d.answers},r={...answers.realityChange},prov={...r.provenance},fields=d.fields,actionRows=d.actionRows;
   const old=previous.realityChange;
+  if(memo.quotedActions?.length){
+    // A changed source cannot keep an unchanged copied action as if it were
+    // from the new source. Edits to other rows or to that row itself stay.
+    actionRows=actionRows.filter(row=>!memo.quotedActions?.some(q=>q.id===row.id&&q.value===row.value));
+  }
   for(const k of Object.keys(prov) as (keyof Provenance)[]){
     if(prov[k]?.kind!=='PRIOR_OWN_SOURCE')continue;
     if(k==='context'||k==='event'||k==='recognizer'){
@@ -935,10 +996,11 @@ export function leaveSourceEditor<D extends V3PanelDraft & {original?:OriginalBa
       delete answers.originalExpectation;if(previous.originalExpectation!==undefined)answers.originalExpectation=previous.originalExpectation;
     }else if(k==='parentAction'){
       // Only the first, explicitly quoted action can be a source copy.
-      if(actionRows[0]&&!pre.actionRows.some(row=>row.id===actionRows[0]!.id))actionRows=actionRows.slice(1);
+      if(!memo.quotedActions?.length&&actionRows[0]&&!pre.actionRows.some(row=>row.id===actionRows[0]!.id))actionRows=actionRows.slice(1);
     }else if(k!=='reportWindow')fields=fields.map(f=>f.key===k?{...f,value:pre.fields.find(p=>p.key===k)?.value??''}:f);
     delete prov[k];const original=old?.provenance?.[k];if(original)prov[k]=original;
   }
+  if(actionRows!==d.actionRows)fields=fields.map(f=>f.key==='parentActions'?{...f,value:actionRows.map(row=>row.value).join('\n')}:f);
   if(memo.goalQuote && answers.observableChange===memo.goalQuote){
     answers.observableChange=previous.observableChange;
     fields=fields.map(f=>f.key==='targetDescription'&&f.value===memo.goalQuote?{...f,value:pre.fields.find(p=>p.key==='targetDescription')?.value??''}:f);
@@ -956,6 +1018,6 @@ export function leaveSourceEditor<D extends V3PanelDraft & {original?:OriginalBa
   answers=sameAsBefore?previous:asV3(answers,r);
   const revertedValue=stableJson(r.baseline?.value)!==stableJson(d.answers.realityChange?.baseline?.value);
   const formatter=(v:number|boolean|undefined)=>v===undefined?'':typeof v==='number'&&r.measurement?.kind==='TIME_OF_DAY'?String(Math.floor(v/60)).padStart(2,'0')+':'+String(v%60).padStart(2,'0'):String(v);
-  const output={...d,fields,actionRows,answers,...(revertedValue?{actualValueText:formatter(r.baseline?.value),boolValue:formatter(r.baseline?.value)}:{}),sourceUI:null,original:null,currentNote,replacement:false,acceptedOriginal:false};
+  const output={...d,...(d.sourceReading?{sourceReading:false}:{}),fields,actionRows,answers,...(revertedValue?{actualValueText:formatter(r.baseline?.value),boolValue:formatter(r.baseline?.value)}:{}),sourceUI:null,original:null,currentNote,replacement:false,acceptedOriginal:false};
   return output;
 }

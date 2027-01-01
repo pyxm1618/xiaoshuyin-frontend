@@ -1,4 +1,4 @@
-import {reconcileObservationBinding,invalidateGoalContext,leaveSourceEditor,hasReviewedLayout,observationMethods,formSources,clearGoalSources,installSource,quoteChoices,visibleMeasureChoices as measureChoices,type V3PanelDraft,change, collectGoalDraft, controlChoices, openGoalFormDraft, changeIndependentProtection, changeActionRows, physicalValuesChanged, revisionChangesBaseline,unadopt,type GoalFormDraft} from './goal';
+import {beginGoalSourceRead,finishOriginalSourceRead,reconcileObservationBinding,invalidateGoalContext,leaveSourceEditor,hasReviewedLayout,observationMethods,formSources,clearGoalSources,installSource,quoteChoices,visibleMeasureChoices as measureChoices,type V3PanelDraft,change, collectGoalDraft, controlChoices, openGoalFormDraft, changeIndependentProtection, changeActionRows, physicalValuesChanged, revisionChangesBaseline,unadopt,type GoalFormDraft} from './goal';
 import type { Transport } from '../../transport/index';
 import type { RequestOwner } from '../../transport/lifecycle';
 import { createRequestOwner } from '../../transport/lifecycle';
@@ -77,21 +77,27 @@ Component({
       const binding=bindings.get(this), draft=this.data.draft, basis=binding?.snapshot?.draft;
       if(!binding||binding.submitting||binding.pendingObservation||!draft||draft.stage!=='editing'||basis?.kind!=='revision')return;
       binding.owner?.cancel();const owner=createRequestOwner();binding.owner=owner;
-      this.setData({draft:leaveSourceEditor(this,draft),notice:''});
+      const pending=beginGoalSourceRead(this,draft);this.setData({draft:pending.draft,notice:'正在核对本人原记录。'});
       let lost=false;const source=await readOriginalForCurrentGoal(binding.transport,binding.context,binding.locator,basis,owner.signal,()=>{lost=true;});
       if(!owner.active||bindings.get(this)!==binding||binding.snapshot?.draft!==basis)return;
       if(lost){invalidateGoalContext(this,binding);return;}
-      if(this.data.draft?.stage!=='editing')return;
-      this.setData({draft:{...this.data.draft,...(source?{original:source}:{})},notice:source?'':'当前无法核实本人这条原记录。'});
+      const current=this.data.draft;
+      if(current?.stage!=='editing'||formSources.get(this)!==pending.stamp)return;
+      this.setData({draft:finishOriginalSourceRead(this,pending.stamp,current,source),notice:source?'':'当前无法核实本人这条原记录。'});
     },
     acceptOriginalBaseline():void {
       const draft=this.data.draft;
-      if(draft?.stage==='editing' && !bindings.get(this)?.submitting && !bindings.get(this)?.pendingObservation && draft.original) this.setData({draft:{...draft,acceptedOriginal:true,sourceUI:installSource(this,{id:draft.original.messageId,content:draft.original.content,recordedAt:draft.original.recordedAt},'ORIGINAL')}});
+      if(draft?.stage==='editing' && !draft.sourceReading && !bindings.get(this)?.submitting && !bindings.get(this)?.pendingObservation && draft.original){
+        const same=draft.sourceUI?.kind==='ORIGINAL'&&formSources.get(this)?.source?.id===draft.original.messageId;
+        const sourceUI=same?draft.sourceUI??null:installSource(this,{id:draft.original.messageId,content:draft.original.content,recordedAt:draft.original.recordedAt},'ORIGINAL');
+        this.setData({draft:{...draft,acceptedOriginal:true,sourceUI}});
+      }
     },
     clarifyGoal(event: WechatMiniprogram.CustomEvent): void {
       const draft=this.data.draft; if (!draft || draft.stage!=='editing' || bindings.get(this)?.submitting) return;
       const {field,key}=event.currentTarget.dataset;
       if(field==='adopt'){
+        if(draft.sourceReading)return;
         const v=draft.answers.observableChange,target=draft.fields.find(f=>f.key==='targetDescription');
         const r=draft.answers.realityChange;
         if(!target||!hasReviewedLayout(r)||!r?.definition?.who||!r.measurement?.kind||!r.comparison?.direction){
@@ -148,7 +154,7 @@ Component({
     },
     considerDraft(): void {
       const { draft } = this.data;
-      if (bindings.get(this)?.submitting || bindings.get(this)?.pendingObservation || draft?.stage !== 'editing') return;
+      if (bindings.get(this)?.submitting || bindings.get(this)?.pendingObservation || draft?.sourceReading || draft?.stage !== 'editing') return;
       if (!collectGoalDraft(draft.fields,draft.answers,draft.conditionRows,draft.actionRows)) {
         this.setData({ notice: '请核对草案的必要原字段；已填写的目标说明不会被丢弃。' });
         return;
@@ -165,7 +171,7 @@ Component({
       const previous = binding?.snapshot;
       const { draft } = this.data;
       const retry=binding?.revisionRetry; const basis = retry?.basis??previous?.draft;
-      if (!binding || binding.submitting || binding.pendingObservation || !previous || basis?.kind !== 'revision' || (!retry&&draft?.stage !== 'considering')) return;
+      if (!binding || binding.submitting || binding.pendingObservation || draft?.sourceReading || !previous || basis?.kind !== 'revision' || (!retry&&draft?.stage !== 'considering')) return;
       const fields = retry?.fields??(draft&&collectGoalDraft(draft.fields,draft.answers,draft.conditionRows,draft.actionRows));
       if (!fields) return;
       if(!retry&&draft&&revisionChangesBaseline(basis.source,fields)&&!formSources.get(this)?.selection&&(!draft.acceptedOriginal||!draft.original)){
@@ -189,10 +195,13 @@ Component({
       binding.submitting = false;
       if(result.view.kind==='unavailable'){invalidateGoalContext(this,binding,result.notice);return;}
       binding.snapshot = result;
+      // A SAVE preflight can decline the selected source while the command is
+      // locked. Give back the authored draft, but not an old raw disclosure or token.
+      const retained=result.localDraftUnsubmitted&&draft?{...leaveSourceEditor(this,draft),currentNote:draft.currentNote??'',stage:'editing' as const}:undefined;
       clearGoalSources(this);
       if(result.retryRevision)binding.revisionRetry=command;else delete binding.revisionRetry;
       this.setData({ view: result.view, notice: result.notice,revisionRetry:!!result.retryRevision,
-        ...(result.localDraftUnsubmitted&&draft?{draft:{...draft,stage:'editing',original:null,acceptedOriginal:false}}:{}) });
+        ...(retained?{draft:retained}:{}) });
     },
     reviewConfirmation(): void {
       const binding = bindings.get(this);

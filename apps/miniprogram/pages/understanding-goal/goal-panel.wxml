@@ -4,11 +4,12 @@
 <view wx:if="{{revision && draft.observationPending}}">
 <view role="status">上一条记录尚未核实。请核对同一次原提交，不能另记或替换。</view><button bindtap="recordObservation">重试核对原观察记录</button>
 </view>
+<view wx:if="{{draft.sourceReading}}" role="status">正在核对本人原记录，可以继续填写；核对完成后再选用或提交。</view>
 <view wx:if="{{revision && !draft.observationPending}}">
 <button bindtap="lookupPendingObservation">查看我本版待核的观察</button><button bindtap="lookupAdoptedObservation">查看我本版已采用的观察</button>
 <textarea bindinput="editCurrentNote" value="{{draft.currentNote}}" maxlength="8000" placeholder="写下你实际看到的情况和那段时间"/>
 <view wx:if="{{draft.observationCorrection}}" role="status">上一条观察未记录，可以修改后再主动提交。<text wx:if="{{draft.observationCorrection === 'REPLACE' && draft.sourceUI.kind !== 'PENDING'}}">原有待核记录仍需先查看，再决定是否替换。</text></view>
-<button wx:if="{{draft.sourceUI.kind !== 'PENDING' && draft.observationCorrection !== 'REPLACE'}}" bindtap="recordObservation">只记录我的实际观察</button>
+<button wx:if="{{!draft.sourceReading && draft.sourceUI.kind !== 'PENDING' && draft.observationCorrection !== 'REPLACE'}}" bindtap="recordObservation">只记录我的实际观察</button>
 <button wx:if="{{draft.sourceUI.kind === 'PENDING' && draft.sourceUI.writable}}" bindtap="askReplaceObservation">我想用新记录替换这条待核记录</button>
 <view wx:if="{{draft.replacement}}">替换只改变本版的待核记录，不会删除原话，也不等于采用。<button bindtap="replaceObservation">确认替换待核记录</button></view>
 </view>
@@ -108,7 +109,7 @@
       <view wx:if="{{draft.answers.protections[domain.key].kind === 'UNKNOWN'}}" class="x-note">已记录：还不清楚。</view>
       <view wx:if="{{draft.answers.protections[domain.key].kind === 'CONDITION'}}" class="x-note">旧草稿：请明确填写这一项。以前选过的条目不会直接算成已提供措施。</view>
     </block>
-    <button class="x-secondary" data-field="adopt" bindtap="clarifyGoal">{{draft.answers.adoption === 'ADOPTED' ? '已采用本版填写内容' : '把我填写的具体生活变化作为这版目标'}}</button>
+    <button class="x-secondary" disabled="{{draft.sourceReading}}" data-field="adopt" bindtap="clarifyGoal">{{draft.answers.adoption === 'ADOPTED' ? '已采用本版填写内容' : '把我填写的具体生活变化作为这版目标'}}</button>
     <view class="x-note">采用后，实际变化将用于本版目标；已填内容仍可先存草稿。正式确认还需核对当前版本。</view>
   </view>
 </template>
@@ -162,7 +163,7 @@
           </block>
         </view>
       </block>
-      <block wx:if="{{view.draftMode === 'revision' && draft.stage === 'editing' && !draft.observationPending}}">
+      <block wx:if="{{view.draftMode === 'revision' && draft.stage === 'editing' && !draft.observationPending && !draft.sourceReading}}">
         <button bindtap="reviewOriginalBaseline">查看我当时记录的情况</button>
         <block wx:if="{{draft.original}}"><view>{{draft.original.recordedAt}}</view><text user-select="true">{{draft.original.content}}</text>
           <button bindtap="acceptOriginalBaseline">{{draft.acceptedOriginal ? '已核对这条原记录' : '我确认这条记录仍适用于刚填写的目标'}}</button>
@@ -170,7 +171,7 @@
       </block>
       <template wx:if="{{draft.stage === 'editing'}}" is="goal-reality" data="{{draft: draft, revision: view.draftMode === 'revision', quoteChoices: draft.quoteChoices, measureChoices: draft.measureChoices}}"/>
       <template wx:if="{{draft.stage === 'editing'}}" is="clarify-goal" data="{{draft: draft, choices: draft.choices}}"/>
-      <button wx:if="{{draft.stage === 'editing' && !draft.observationPending}}" bindtap="considerDraft">核对填写内容</button>
+      <button wx:if="{{draft.stage === 'editing' && !draft.observationPending && !draft.sourceReading}}" bindtap="considerDraft">核对填写内容</button>
       <button wx:if="{{draft.stage !== 'editing'}}" bindtap="openDraft">继续填写</button>
       <button wx:if="{{draft.stage === 'considering'}}" bindtap="saveDraftRevision">正式保存新版目标</button>
       <button wx:if="{{draft.stage !== 'deferred'}}" bindtap="deferDraft">稍后再看</button>

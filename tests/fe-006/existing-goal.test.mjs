@@ -46,7 +46,8 @@ function server(options = {}) {
       primary: true, version, phase, createdAt: date, updatedAt: date }] }];
     else if(request.method==='GET'&&query.has('observationKind')&&options.observationError)reply=[options.observationError,{code:'CASE_NOT_FOUND',message:'isolated'}];
     else if (request.method === 'GET') reply = [200, { caseId, caseVersion: version, currentFormulation: { ...binding, status: 'CONFIRMED', reviewState: 'CURRENT' },
-      ...(options.flow&&query.has('observationKind')?{ownCurrentObservation:(query.get('observationKind')==='ADOPTED'?adopted:pending)??{state:'UNAVAILABLE'}}:{}),
+      ...(options.flow&&query.has('observationKind')?{ownCurrentObservation:(query.get('observationKind')==='ADOPTED'?(options.nextAdopted??adopted):(options.nextPending??pending))??{state:'UNAVAILABLE'}}:{}),
+      ...(query.has('baselineForGoalId')?{ownOriginalBaseline:options.original??{state:'UNAVAILABLE'}}:{}),
       goal, save: options.lockSave ? { decision: 'BLOCKED' } : { decision: 'ALLOWED', basis: { caseVersion: version, formulationId, formulationVersion: 3 } },
       confirm: options.lockConfirm || phase === 'PLANNING' ? { decision: 'BLOCKED' }
         : { decision: 'ALLOWED', basis: { caseVersion: version, goalId, goalVersion: goal.goalVersion ?? 2 } } }];
@@ -90,7 +91,8 @@ function server(options = {}) {
       if (!options.timeout) reply = [200, { operation: 'CONFIRM', goalId, goalVersion: goal.goalVersion, caseVersion: version,
         phase, confirmationState: 'CONFIRMED', confirmedBy: personId, confirmedAt: date }];
     }
-    queueMicrotask(() => reply
+    const dispatch=options.holdSource&&(query.has('observationKind')||query.has('baselineForGoalId'))?options.holdSource:queueMicrotask;
+    dispatch(() => reply
       ? request.success({ statusCode: reply[0], data: JSON.stringify(reply[1]), header: { 'content-type': 'application/json', ...(options.flow&&path.endsWith('/messages')&&reply[0]===201?{'Cache-Control':'no-store'}:{}), ...(request.method==='GET' && new URL(request.url).pathname.endsWith('/goals/current') && reply[0]===200 ? {'Cache-Control':'no-store'} : {}) } })
       : request.fail({ errMsg: 'request:fail timeout' }));
     return { abort() {} };
@@ -482,4 +484,118 @@ it.each(['index','goal-panel'])('A2-r2 C7 %s malformed non-contract 422 does not
  expect(panel.data.draft.observationPending).toBe(false);expect(panel.data.draft.currentNote).toBe(original);
  panel.editCurrentNote(event({},'正确的实际观察'));await panel.recordObservation();expect(posts()).toHaveLength(3);
  expect(posts()[2].header['Idempotency-Key']).not.toBe(posts()[1].header['Idempotency-Key']);expect(options.acceptedMessages).toBe(1);
+});
+
+const priorAdopted={state:'AVAILABLE',kind:'ADOPTED',caseId,caseVersion:2,goalId,goalVersion:2,formulationId,formulationVersion:3,messageId:evidenceId,content:'本周睡前争执三次',recordedAt:date,proof:{kind:'DIRECT',selectionToken:id(8)}};
+async function holdSource(options,call){
+ let release;options.holdSource=deliver=>{release=deliver;};
+ const reading=call();await vi.waitFor(()=>expect(release).toBeTypeOf('function'));
+ delete options.holdSource;return {reading,release};
+}
+it.each(['index','goal-panel'])('A2-r3 C6/C7 %s asynchronous same-PENDING re-read cannot overwrite the corrected rejected note or restore replacement confirmation',async page=>{
+ const options={goal:saved,validationReject:true};const {panel,event,posts}=await editingCurrent(page,options);panel.openDraft();
+ panel.editCurrentNote(event({},'原来待核的观察'));await panel.recordObservation();
+ const bad='更正'+String.fromCharCode(0)+'观察';panel.editCurrentNote(event({},bad));panel.askReplaceObservation();await panel.replaceObservation();
+ expect(panel.data.draft.currentNote).toBe(bad);const prior=panel.data.draft.sourceUI.content;
+ const {reading,release}=await holdSource(options,()=>panel.lookupPendingObservation());
+ panel.editCurrentNote(event({},'我真正改好的观察'));const current=panel.data.draft.currentNote;
+ release();await reading;
+ expect(panel.data.draft.currentNote).toBe(current);expect(panel.data.draft.replacement).toBe(false);expect(panel.data.draft.sourceUI.content).toBe(prior);
+ panel.askReplaceObservation();await panel.replaceObservation();
+ expect(posts()).toHaveLength(3);expect(posts()[2].body.content).toBe(current);
+ expect(posts()[2].body.selection).toEqual(posts()[1].body.selection);expect(posts()[2].header['Idempotency-Key']).not.toBe(posts()[1].header['Idempotency-Key']);
+});
+it.each(['index','goal-panel'])('A2-r3 C6 %s same ADOPTED source read preserves all current independently editable state and does not re-adopt a real edit',async page=>{
+ const options={goal:saved,adopted:priorAdopted};const {panel,event,posts}=await editingCurrent(page,options);panel.openDraft();
+ await panel.lookupAdoptedObservation();panel.chooseObservation(event({action:'CARRY_ADOPTED'}));
+ panel.editCurrentNote(event({},'点查看前写下的笔记'));const {reading,release}=await holdSource(options,()=>panel.lookupAdoptedObservation());
+ expect(panel.data.draft.currentNote).toBe('点查看前写下的笔记');
+ panel.editCurrentNote(event({},'等待时的新笔记'));panel.updateDraft(event({index:5},'下个星期天自己复盘'));
+ panel.realityInput(event({field:'originalExpectation'},'本人完整原诉求😀\n不代替我确认'));
+ panel.addProtectionRow();const pRow=panel.data.draft.conditionRows.at(-1).id;panel.updateProtectionRow(event({id:pRow},'家长保持安全休息\n下一行'));
+ panel.addActionRow();const aRow=panel.data.draft.actionRows.at(-1).id;panel.updateActionRow(event({id:aRow},'自己准备再聊'));
+ panel.realityInput(event({field:'kind'},'TIME_OF_DAY'));panel.realityInput(event({field:'value'},'22:30'));
+ const expected=structuredClone(panel.data.draft);release();await reading;
+ for(const k of ['fields','answers','conditionRows','actionRows','actualValueText','boolValue','thresholdText','clockOriginText','currentNote'])expect(panel.data.draft[k]).toEqual(expected[k]);
+ expect(panel.data.draft.answers.adoption).toBe('DRAFT');expect(panel.data.draft.sourceUI.content).toBe(priorAdopted.content);
+ expect(posts()).toHaveLength(0);
+});
+it.each(['index','goal-panel'])('A2-r3 C6 %s source-only read does not clear unsent currentNote even if the real pending source differs',async page=>{
+ const options={goal:saved};const {panel,event,posts}=await editingCurrent(page,options);panel.openDraft();
+ panel.editCurrentNote(event({},'旧观察记录'));await panel.recordObservation();
+ const oldNote='查看前的独立未提交观察';panel.editCurrentNote(event({},oldNote));panel.askReplaceObservation();
+ const newer={...priorAdopted,kind:'PENDING',messageId:id(9),content:'另一会话实际更新后的待核',proof:{kind:'DIRECT',selectionToken:id(7)}};
+ options.nextPending=newer;
+ await panel.lookupPendingObservation();
+ expect(panel.data.draft.currentNote).toBe(oldNote);expect(panel.data.draft.replacement).toBe(false);
+ expect(panel.data.draft.sourceUI).toMatchObject({content:newer.content,kind:'PENDING'});
+ expect(panel.data.draft.sourceUI.action).toBeUndefined();await panel.replaceObservation();expect(posts()).toHaveLength(1);
+});
+it.each(['index','goal-panel'])('A2-r3 C6 %s same source read without substantive changes preserves exact selected evidence and ADOPTED, not a replacement request',async page=>{
+ const options={goal:saved,adopted:priorAdopted};const {panel,event,posts}=await editingCurrent(page,options);panel.openDraft();
+ await panel.lookupAdoptedObservation();panel.chooseObservation(event({action:'CARRY_ADOPTED'}));
+ panel.sourceRole(event({role:'contextSpan'}));panel.sourcePoint(event({position:2}));panel.sourcePoint(event({position:3}));
+ const before=structuredClone(panel.data.draft);const {reading,release}=await holdSource(options,()=>panel.lookupAdoptedObservation());release();await reading;
+ expect(panel.data.draft.answers).toEqual(before.answers);expect(panel.data.draft.sourceUI).toEqual(before.sourceUI);expect(posts()).toHaveLength(0);
+});
+it.each(['index','goal-panel'])('A2-r3 C2 %s late source response cannot override a newer source lookup, defer/reopen, or loss of authority',async page=>{
+ const options={goal:saved,adopted:priorAdopted};const {panel,event,posts}=await editingCurrent(page,options);panel.openDraft();
+ panel.editCurrentNote(event({},'原先合法观察'));await panel.recordObservation();
+ const pending=panel.data.draft.sourceUI.content;
+ let old=await holdSource(options,()=>panel.lookupPendingObservation());
+ await panel.lookupAdoptedObservation();old.release();await old.reading;expect(panel.data.draft.sourceUI.kind).toBe('ADOPTED');
+ old=await holdSource(options,()=>panel.lookupPendingObservation());panel.deferDraft();panel.openDraft();old.release();await old.reading;
+ expect(panel.data.draft.sourceUI).toBeNull();
+ options.observationError=404;old=await holdSource(options,()=>panel.lookupPendingObservation());
+ panel.editCurrentNote(event({},'刚刚本地编辑但当前已失权'));old.release();await old.reading;
+ expect(panel.data.view).toEqual({kind:'unavailable'});expect(panel.data.draft).toBeNull();expect(posts()).toHaveLength(1);
+});
+it.each(['index','goal-panel'])('A2-r3 C2 %s exact ORIGINAL re-read merges independent authored fields and cannot reinstate old acceptance after edits',async page=>{
+ const original={state:'AVAILABLE',caseId,caseVersion:2,goalId,goalVersion:2,formulationId,formulationVersion:3,messageId:evidenceId,content:'本周睡前争执三次',recordedAt:date};
+ const options={goal:saved,original};const {panel,event,posts}=await editingCurrent(page,options);panel.openDraft();
+ await panel.reviewOriginalBaseline();panel.acceptOriginalBaseline();expect(panel.data.draft.acceptedOriginal).toBe(true);
+ const {reading,release}=await holdSource(options,()=>panel.reviewOriginalBaseline());
+ panel.editCurrentNote(event({},'本人新观察未记录'));panel.updateDraft(event({index:1},'本人重新填写观察法'));
+ const expected=structuredClone(panel.data.draft);release();await reading;
+ expect(panel.data.draft.fields).toEqual(expected.fields);expect(panel.data.draft.currentNote).toEqual(expected.currentNote);
+ expect(panel.data.draft.acceptedOriginal).toBe(false);expect(panel.data.draft.original).toEqual(original);expect(posts()).toHaveLength(0);
+});
+it.each(['index','goal-panel'])('A2-r3 C7 %s same pending read retracts old replacement confirmation even after the same text is restored',async page=>{
+ const options={goal:saved};const {panel,event,posts}=await editingCurrent(page,options);panel.openDraft();
+ panel.editCurrentNote(event({},'原观察'));await panel.recordObservation();
+ panel.editCurrentNote(event({},'拟更换但未确认'));panel.askReplaceObservation();expect(panel.data.draft.replacement).toBe(true);
+ const {reading,release}=await holdSource(options,()=>panel.lookupPendingObservation());
+ expect(panel.data.draft.replacement).toBe(false);
+ panel.editCurrentNote(event({},'先改文字'));panel.editCurrentNote(event({},'拟更换但未确认'));
+ release();await reading;expect(panel.data.draft.currentNote).toBe('拟更换但未确认');expect(panel.data.draft.replacement).toBe(false);
+ await panel.replaceObservation();expect(posts()).toHaveLength(1);panel.askReplaceObservation();await panel.replaceObservation();
+ expect(posts()).toHaveLength(2);expect(posts()[1].body.content).toBe('拟更换但未确认');
+});
+it.each(['index','goal-panel'])('A2-r3 C2/C6 %s changed evidence revokes old selected source/action but preserves newly authored rows, independent measurements and note',async page=>{
+ const options={goal:saved,adopted:priorAdopted};const {panel,event,posts}=await editingCurrent(page,options);panel.openDraft();
+ panel.editCurrentNote(event({},'我本次观察到的新措辞'));await panel.recordObservation();
+ const part=panel.data.draft.sourceUI.content;panel.sourceRole(event({role:'parentAction'}));panel.sourcePoint(event({position:0}));panel.sourcePoint(event({position:[...part].length-1}));
+ const quotedId=panel.data.draft.actionRows[0].id;panel.chooseObservation(event({action:'CARRY_PENDING'}));
+ const future={...priorAdopted,kind:'PENDING',messageId:id(9),content:'另一份新来源',proof:{kind:'DIRECT',selectionToken:id(7)}};
+ options.nextPending=future;
+ const {reading,release}=await holdSource(options,()=>panel.lookupPendingObservation());
+ panel.editCurrentNote(event({},'当前本人独立笔记'));panel.addActionRow();const idNew=panel.data.draft.actionRows.at(-1).id;panel.updateActionRow(event({id:idNew},'我新明确的行动'));
+ panel.realityInput(event({field:'kind'},'TIME_OF_DAY'));panel.realityInput(event({field:'value'},'22:30'));
+ release();await reading;
+ expect(panel.data.draft.sourceUI).toMatchObject({content:future.content,kind:'PENDING'});
+ expect(panel.data.draft.sourceUI.action).toBeUndefined();expect(panel.data.draft.currentNote).toBe('当前本人独立笔记');
+ expect(panel.data.draft.actionRows.some(r=>r.id===quotedId)).toBe(false);
+ expect(panel.data.draft.actionRows.find(r=>r.id===idNew)?.value).toBe('我新明确的行动');
+ expect(panel.data.draft.actualValueText).toBe('22:30');expect(panel.data.draft.answers.realityChange.baseline.value).toBe(1350);
+ expect(panel.data.draft.answers.realityChange.baseline.valueSpan).toBeUndefined();expect(panel.data.draft.answers.adoption).toBe('DRAFT');expect(posts()).toHaveLength(1);
+});
+it.each(['index','goal-panel'])('A2-r3 C2 %s rejected SAVE source preflight returns current authored draft without the old raw disclosure or token',async page=>{
+ const options={goal:saved};const {panel,event,posts}=await editingCurrent(page,options);panel.openDraft();
+ panel.editCurrentNote(event({},'原待核记录'));await panel.recordObservation();
+ panel.chooseObservation(event({action:'CARRY_PENDING'}));panel.updateDraft(event({index:5},'本人新指定回顾点'));
+ options.nextPending={...priorAdopted,kind:'PENDING',messageId:id(9),content:'另一份真实待核记录',proof:{kind:'DIRECT',selectionToken:id(7)}};
+ panel.considerDraft();await panel.saveDraftRevision();expect(posts()).toHaveLength(1);
+ expect(panel.data.draft?.stage).toBe('editing');expect(panel.data.draft?.sourceUI).toBeNull();
+ expect(panel.data.draft.fields.find(x=>x.key==='reviewPoint').value).toBe('本人新指定回顾点');
+ await panel.lookupPendingObservation();expect(panel.data.draft.sourceUI.content).toBe('另一份真实待核记录');expect(posts()).toHaveLength(1);
 });

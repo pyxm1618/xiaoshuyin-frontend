@@ -923,3 +923,16 @@ it('RR5 first goal can save an explicitly empty contemporary draft without fabri
  expect(panel.data.notice).toContain('不能正式确认');expect(panel.data.view.canConfirm).toBe(false);
  panel.reviewConfirmation();await panel.submitConfirmation();expect(writes()).toHaveLength(2);
 });
+
+it('A2-r3 FIRST source re-read keeps current edits while opening the exact authorized raw receipt',async()=>{
+ const options={};const {panel,writes}=await mountGoal(options);fillGoal(panel);await panel.submitBaseline();
+ let release;options.holdReceipt=deliver=>{release=deliver;};const reading=panel.reviewFirstRealitySource();
+ await vi.waitFor(()=>expect(release).toBeTypeOf('function'));panel.openDraft();
+ panel.updateDraft({currentTarget:{dataset:{index:1}},detail:{value:'等待期间真实填写新的观察方式'}});
+ panel.realityInput({currentTarget:{dataset:{field:'originalExpectation'}},detail:{value:'本人新的完整原话😀'}});
+ panel.addActionRow();const id=panel.data.draft.actionRows.at(-1).id;
+ panel.updateActionRow({currentTarget:{dataset:{id}},detail:{value:'本人在等待时加了一项行动'}});
+ const before=structuredClone(panel.data.draft);delete options.holdReceipt;release();await reading;
+ expect(panel.data.draft.fields).toEqual(before.fields);expect(panel.data.draft.answers).toEqual(before.answers);expect(panel.data.draft.actionRows).toEqual(before.actionRows);
+ expect(panel.data.draft.sourceUI?.content).toBe(observation);expect(writes()).toHaveLength(1);
+});
