@@ -7,6 +7,9 @@
     <view class="entry-row">
       <button class="x-option" bindtap="openOwnObservedNames">查看我记下的称呼</button>
     </view>
+    <view class="entry-row">
+      <button class="x-option" bindtap="openOwnCreatedUnnamed">找回我创建但还没填称呼的资料</button>
+    </view>
   </block>
   <view class="x-stack x-section" wx:elif="{{stage !== 'own-names'}}">
     <view class="x-row">
@@ -108,35 +111,41 @@
     <button class="x-link" wx:if="{{stage !== 'submitting'}}" bindtap="closeProfile">返回家庭资料</button>
   </view>
   <view class="x-stack x-section" wx:else>
-    <view class="x-title">我记下的称呼</view>
-    <text class="x-note">这里只显示你以前录入、目前仍能核实的称呼，不是家庭成员名单。</text>
-    <text wx:if="{{ownNamesStage === 'loading'}}" class="x-note">正在核实称呼。</text>
+    <view class="x-title">{{ownCreatedMode ? (ownNamesStage === 'complete' ? '称呼核对' : '找回我创建的资料') : '我记下的称呼'}}</view>
+    <text class="x-note" wx:if="{{ownCreatedMode && ownNamesStage !== 'complete'}}">请按真实创建时间辨认你原来创建的资料。分不清是哪份，就先不要填写。这里不是家庭成员名单。</text>
+    <text class="x-note" wx:elif="{{!ownCreatedMode}}">这里只显示你以前录入、目前仍能核实的称呼，不是家庭成员名单。</text>
+    <text wx:if="{{ownNamesStage === 'loading'}}" class="x-note">{{ownCreatedMode ? '正在核对原创建资料。' : '正在核实称呼。'}}</text>
     <block wx:if="{{ownNamesStage === 'unavailable'}}">
-      <text class="x-inset x-body">暂时无法核实你记下的称呼。</text>
+      <text class="x-inset x-body">{{ownCreatedMode ? '现在无法核对这类资料。' : '暂时无法核实你记下的称呼。'}}</text>
       <button class="x-secondary" bindtap="reloadOwnObservedNames">重新核实</button>
     </block>
     <block wx:if="{{ownNamesStage === 'ready'}}">
       <view class="x-inset" wx:for="{{ownNames}}" wx:key="displayIndex">
         <view class="x-strong">{{item.displayName}}</view>
-        <view class="x-note">记录时间（UTC） {{item.recordedAt}}</view>
-        <button class="x-secondary" wx:if="{{item.canEdit && ownNameEditStage === 'closed'}}" data-index="{{index}}" data-generation="{{ownNamesGeneration}}" bindtap="chooseOwnObservedName">修改这个称呼</button>
-        <text class="x-note" wx:if="{{!item.canEdit && !ownNamesMore}}">这条称呼暂时无法准确区分，不能修改。</text>
+        <view class="x-note">{{ownCreatedMode ? '创建时间（UTC）' : '记录时间（UTC）'}} {{item.recordedAt}}</view>
+        <button class="x-secondary" wx:if="{{item.canEdit && ownNameEditStage === 'closed'}}" data-index="{{index}}" data-generation="{{ownNamesGeneration}}" bindtap="chooseOwnObservedName">{{ownCreatedMode ? '我认得这份创建资料' : '修改这个称呼'}}</button>
+        <text class="x-note" wx:if="{{!item.canEdit && !ownNamesMore}}">{{ownCreatedMode ? '这份资料暂时无法准确区分，先不填写。' : '这条称呼暂时无法准确区分，不能修改。'}}</text>
       </view>
       <button class="x-secondary" wx:if="{{ownNamesMore && ownNameEditStage === 'closed'}}" bindtap="loadMoreOwnObservedNames">继续查看</button>
-      <text class="x-note" wx:if="{{ownNamesMore}}">请查看剩余可核实的称呼后再选择修改。</text>
-      <text class="x-note" wx:elif="{{!ownNameCanEdit}}">当前称呼无法准确区分，暂不提供修改。</text>
+      <text class="x-note" wx:if="{{ownNamesMore}}">{{ownCreatedMode ? '请查看剩余可核实的资料后再选择。' : '请查看剩余可核实的称呼后再选择修改。'}}</text>
+      <text class="x-note" wx:elif="{{!ownNameCanEdit}}">{{ownCreatedMode ? '当前资料无法准确区分，暂不提供填写。' : '当前称呼无法准确区分，暂不提供修改。'}}</text>
     </block>
     <block wx:if="{{ownNameEditStage === 'editing' && ownNameSelection}}">
-      <view class="x-inset"><text>本次修改：{{ownNameSelection.displayName}}</text><view class="x-note">记录时间 {{ownNameSelection.recordedAt}}</view></view>
+      <view class="x-inset"><text>{{ownCreatedMode ? '我选中的资料：' : '本次修改：'}}{{ownNameSelection.displayName}}</text><view class="x-note">{{ownCreatedMode ? '创建时间（UTC）' : '记录时间'}} {{ownNameSelection.recordedAt}}</view></view>
       <input class="x-field" maxlength="{{observedNameLimit}}" value="{{ownNameDraft}}" bindinput="editOwnObservedName" placeholder="输入新的称呼" />
       <button class="x-primary" disabled="{{!ownNameDraft}}" bindtap="saveOwnObservedName">确认保存称呼</button>
-      <button class="x-link" bindtap="cancelOwnObservedName">取消修改</button>
+      <button class="x-link" bindtap="cancelOwnObservedName">{{ownCreatedMode ? '取消填写' : '取消修改'}}</button>
     </block>
     <text class="x-note" wx:if="{{ownNameEditStage === 'saving'}}">正在核实本次保存。</text>
     <block wx:if="{{ownNameEditStage === 'unknown'}}">
       <text class="x-inset x-body">暂时无法确认刚才的提交是否已经保存。可以核实同一次提交；离开不会撤回已经发出的请求。</text>
       <button class="x-secondary" bindtap="retryOwnObservedName">核实这次提交</button>
     </block>
+    <view class="x-inset" wx:if="{{ownVerifiedName}}">
+      <text class="x-strong">{{ownVerifiedName.displayName}}</text>
+      <view class="x-note">原记录时间（UTC） {{ownVerifiedName.recordedAt}}</view>
+    </view>
+    <button class="x-secondary" wx:if="{{ownReadbackReady}}" bindtap="recheckCreatedName">再核对这个称呼</button>
     <text wx:if="{{ownNameFeedback}}" class="x-note">{{ownNameFeedback}}</text>
     <button class="x-link" bindtap="closeProfile">返回家庭资料</button>
   </view>
