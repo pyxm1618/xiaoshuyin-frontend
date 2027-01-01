@@ -30,7 +30,7 @@ function server(options = {}) {
   const calls = [];
   let version = locator.version;
   let phase = 'GOALS';
-  let goal = options.goal ?? saved;let pending,adopted=options.adopted;let sequence=10;const nextToken=()=> 'f0000000-0000-4000-8000-'+String(++sequence).padStart(12,'0');
+  let goal = options.goal ?? saved;let pending,adopted=options.adopted;const messageReplies=new Map();let sequence=10;const nextToken=()=> 'f0000000-0000-4000-8000-'+String(++sequence).padStart(12,'0');
   const transport = createTransport({ baseUrl: 'https://fixture.invalid', platform: { request(request) {
     const path = new URL(request.url).pathname;
     const body = request.data && JSON.parse(request.data);
@@ -44,16 +44,21 @@ function server(options = {}) {
     }];
     else if (path === '/api/v1/cases') reply = [200, { items: [{ id: caseId, status: options.hold ? 'SAFETY_HOLD' : 'OPEN',
       primary: true, version, phase, createdAt: date, updatedAt: date }] }];
+    else if(request.method==='GET'&&query.has('observationKind')&&options.observationError)reply=[options.observationError,{code:'CASE_NOT_FOUND',message:'isolated'}];
     else if (request.method === 'GET') reply = [200, { caseId, caseVersion: version, currentFormulation: { ...binding, status: 'CONFIRMED', reviewState: 'CURRENT' },
       ...(options.flow&&query.has('observationKind')?{ownCurrentObservation:(query.get('observationKind')==='ADOPTED'?adopted:pending)??{state:'UNAVAILABLE'}}:{}),
       goal, save: options.lockSave ? { decision: 'BLOCKED' } : { decision: 'ALLOWED', basis: { caseVersion: version, formulationId, formulationVersion: 3 } },
       confirm: options.lockConfirm || phase === 'PLANNING' ? { decision: 'BLOCKED' }
         : { decision: 'ALLOWED', basis: { caseVersion: version, goalId, goalVersion: goal.goalVersion ?? 2 } } }];
+    else if(options.denyMessage&&path.endsWith('/messages'))reply=[404,{code:'CASE_NOT_FOUND',message:'isolated'}];
+    else if(options.unknownMessage&&path.endsWith('/messages')){}
     else if(options.flow&&path.endsWith('/messages')){
-      const replacing=body.selection.action==='REPLACE_PENDING';
-      if(replacing?pending?.proof?.selectionToken!==body.selection.expectedSelectionToken:!!pending)reply=[409,{code:'STALE_CASE_VERSION',message:'stale'}];
+      const replacing=body.selection.action==='REPLACE_PENDING',k=request.header['Idempotency-Key'],replay=messageReplies.get(k);
+      if(replay){expect(body).toEqual(replay.body);reply=replay.reply;}
+      else if(replacing?pending?.proof?.selectionToken!==body.selection.expectedSelectionToken:!!pending)reply=[409,{code:'STALE_CASE_VERSION',message:'stale'}];
       else{pending={state:'AVAILABLE',kind:'PENDING',caseId,caseVersion:version,goalId,goalVersion:goal.goalVersion,formulationId,formulationVersion:3,messageId:nextToken(),recordedAt:date,content:body.content,proof:{kind:'DIRECT',selectionToken:nextToken()}};
-      reply=[201,{id:pending.messageId,caseId,recordedAt:date}];}
+      reply=[201,{id:pending.messageId,caseId,recordedAt:date}];messageReplies.set(k,{body,reply});
+      if(options.loseMessageReceipt){options.loseMessageReceipt=false;reply=undefined;}}
     }
     else if (options.deny) reply = [404, { code: 'CASE_NOT_FOUND', message: 'isolated' }];
     else if (options.conflict) reply = [409, { code: 'STALE_CASE_VERSION', message: 'isolated' }];
@@ -222,11 +227,12 @@ async function editingCurrent(page,options={}) {
   else await import('../../apps/miniprogram/pages/understanding-goal/goal-panel');
   const seed=structuredClone(saved);
   seed.content.value.clarification={statementVersion:'PERSONAL_GOAL_V3',adoption:'DRAFT',originalExpectation:'要他听话，两小时以内',reduction:'NO',protections:contents.clarification.protections};
-  const {transport,calls}=server({goal:seed,flow:true,...options});
+  Object.assign(options,{goal:options.goal??seed,flow:true});
+  const {transport,calls}=server(options);
   const panel={...registration.methods,data:registration.data,setData(patch,done){this.data={...this.data,...patch};done?.();},selectComponent(){return undefined;}};
   panel.configure(transport,context,locator);if(page==='index')await panel.loadGoalOnly();else await panel.loadGoal();
   const event=(dataset,value)=>({currentTarget:{dataset},detail:{value}});
-  return {panel,event,calls,posts:()=>calls.filter(r=>r.method==='POST')};
+  return {panel,event,calls,transport,posts:()=>calls.filter(r=>r.method==='POST')};
 }
 it.each(['index','goal-panel'])('T112 %s binds actual current recording, explicit replacement and V3 adoption to exact versions and separate confirmation',async page=>{
   const {panel,event,calls,posts}=await editingCurrent(page);
@@ -318,4 +324,108 @@ it('T112 both native entry templates accept the full contracted original wish, a
  const {panel,event,posts}=await editingCurrent('index');panel.openDraft();panel.realityInput(event({field:'originalExpectation'},wish));panel.considerDraft();await panel.saveDraftRevision();
  expect(posts()).toHaveLength(1);expect(posts()[0].body.clarification.originalExpectation).toBe(wish);
  panel.openDraft();expect(panel.data.draft.answers.originalExpectation).toBe(wish);
+});
+
+it.each(['index','goal-panel'])('A2 C1/C2 %s known denial after display removes all prior goal and draft text and opportunities to submit',async page=>{
+ const options={goal:saved}; const {panel,event,calls,posts}=await editingCurrent(page,options);
+ panel.openDraft();panel.editCurrentNote(event({},'isolated temporary note'));
+ options.caseError=403;await panel.recordObservation();
+ expect(posts()).toHaveLength(0);expect(calls.at(-1).path).toBe('/api/v1/cases');
+ expect(panel.data.view).toEqual({kind:'unavailable'});expect(panel.data.draft).toBeNull();
+ expect(JSON.stringify(panel.data)).not.toContain('隔离目标');expect(JSON.stringify(panel.data)).not.toContain('原家长行动');
+ const count=calls.length;
+ panel.openDraft();panel.editCurrentNote(event({},'attempt to reuse prior draft'));await panel.recordObservation();
+ panel.considerDraft();await panel.saveDraftRevision();panel.reviewConfirmation();await panel.submitConfirmation();
+ expect(calls).toHaveLength(count);expect(panel.data.draft).toBeNull();
+});
+it.each(['index','goal-panel'])('A2 C7 %s timeout and defer/resume preserves one original observation command and its idempotency key',async page=>{
+ const options={goal:saved,unknownMessage:true}; const {panel,event,posts}=await editingCurrent(page,options);
+ panel.openDraft();panel.editCurrentNote(event({},'a single past observation'));await panel.recordObservation();
+ const first=posts()[0];expect(first).toBeDefined();
+ panel.deferDraft();panel.openDraft();panel.editCurrentNote(event({},'a single past observation'));await panel.recordObservation();
+ expect(posts()).toHaveLength(2);expect(posts()[1].body).toEqual(first.body);
+ expect(posts()[1].header).toEqual(first.header);
+});
+it.each(['index','goal-panel'])('A2 C6 %s same exact previously selected ADOPTED span does not change adoption or write',async page=>{
+ const src={state:'AVAILABLE',kind:'ADOPTED',caseId,caseVersion:2,goalId,goalVersion:2,formulationId,formulationVersion:3,messageId:evidenceId,content:'本周睡前争执三次',recordedAt:date,proof:{kind:'DIRECT',selectionToken:id(8)}};
+ const {panel,event,posts}=await editingCurrent(page,{goal:saved,adopted:src});
+ panel.openDraft();await panel.lookupAdoptedObservation();const before=structuredClone(panel.data.draft.answers.realityChange);
+ panel.sourceRole(event({role:'contextSpan'}));panel.sourcePoint(event({position:2}));panel.sourcePoint(event({position:3}));
+ expect(panel.data.draft.answers.realityChange).toEqual(before);expect(panel.data.draft.answers.adoption).toBe('ADOPTED');
+ panel.considerDraft();await panel.saveDraftRevision();expect(posts()).toHaveLength(0);
+});
+it.each(['index','goal-panel'])('A2 C5 %s count to clock changes displayed and serialized measure together',async page=>{
+ const {panel,event}=await editingCurrent(page,{goal:saved});panel.openDraft();
+ expect(panel.data.draft.actualValueText).toBe('3');panel.realityInput(event({field:'kind'},'TIME_OF_DAY'));
+ expect(panel.data.draft.answers.realityChange.baseline.value).toBeUndefined();expect(panel.data.draft.actualValueText).toBe('');
+});
+
+it.each(['index','goal-panel'])('A2 C1 %s explicit private POST 404 clears old text',async page=>{
+ const {panel,event,posts}=await editingCurrent(page,{goal:saved,denyMessage:true});
+ panel.openDraft();panel.editCurrentNote(event({},'private old text'));await panel.recordObservation();
+ expect(posts()).toHaveLength(1);expect(panel.data.view).toEqual({kind:'unavailable'});expect(panel.data.draft).toBeNull();
+});
+it.each(['index','goal-panel'])('A2 C2 %s 201 followed by exact PENDING 404 does not disclose or reuse old goal',async page=>{
+ const {panel,event,posts,calls}=await editingCurrent(page,{goal:saved,observationError:404});
+ panel.openDraft();panel.editCurrentNote(event({},'private note recorded'));await panel.recordObservation();
+ expect(posts()).toHaveLength(1);expect(calls.at(-1).query.observationKind).toBe('PENDING');
+ expect(panel.data.view).toEqual({kind:'unavailable'});expect(panel.data.draft).toBeNull();
+ expect(JSON.stringify(panel.data)).not.toContain('private note recorded');
+});
+it.each(['index','goal-panel'])('A2 C1/C7 %s transient preflight failure has no POST, keeps an unresolved command distinct from explicit revocation',async page=>{
+ const options={goal:saved};const {panel,event,posts}=await editingCurrent(page,options);panel.openDraft();
+ panel.editCurrentNote(event({},'真正观察'));options.caseError=500;await panel.recordObservation();expect(posts()).toHaveLength(0);
+ expect(panel.data.view.kind).toBe('available');expect(panel.data.draft.observationPending).toBe(true);
+ panel.editCurrentNote(event({},'不能换内容'));panel.considerDraft();await panel.saveDraftRevision();panel.discardDraft();
+ expect(panel.data.draft.stage).toBe('editing');expect(posts()).toHaveLength(0);
+ options.caseError=undefined;await panel.recordObservation();expect(posts()).toHaveLength(1);
+ expect(posts()[0].body.content).toBe('真正观察');expect(panel.data.draft.observationPending).toBe(false);
+ expect(panel.data.draft.sourceUI.content).toBe('真正观察');
+});
+it.each(['index','goal-panel'])('A2 C7 %s timed-out replacement reuses exact original selection token, body and key through defer and fresh view read',async page=>{
+ const options={goal:saved};const {panel,event,posts}=await editingCurrent(page,options);panel.openDraft();
+ panel.editCurrentNote(event({},'最初待核'));await panel.recordObservation();panel.editCurrentNote(event({},'新的待核观察'));
+ panel.askReplaceObservation();options.loseMessageReceipt=true;await panel.replaceObservation();
+ expect(panel.data.draft.observationPending).toBe(true);expect(panel.data.draft.sourceUI).toBeNull();
+ const original=posts()[1];expect(original.body.selection.action).toBe('REPLACE_PENDING');
+ panel.deferDraft();if(page==='index')await panel.refreshGoal();else await panel.loadGoal();panel.openDraft();
+ expect(panel.data.draft.observationPending).toBe(true);
+ panel.editCurrentNote(event({},'错误的新正文'));panel.askReplaceObservation();await panel.lookupPendingObservation();await panel.recordObservation();
+ expect(posts()).toHaveLength(3);expect(posts()[2]).toEqual(original);
+ expect(panel.data.draft.observationPending).toBe(false);expect(panel.data.draft.sourceUI.content).toBe('新的待核观察');
+});
+it.each(['index','goal-panel'])('A2 C7 %s cold binding has no local private command; previously committed observation is separately read without rewriting',async page=>{
+ const options={goal:saved,loseMessageReceipt:true};const {panel,event,posts,transport}=await editingCurrent(page,options);panel.openDraft();
+ panel.editCurrentNote(event({},'旧页收到前断线但已记'));await panel.recordObservation();
+ expect(posts()).toHaveLength(1);expect(panel.data.draft.observationPending).toBe(true);
+ panel.clear();panel.configure(transport,{...context,bearerToken:'isolated-cold-session'},locator);
+ if(page==='index')await panel.loadGoalOnly();else await panel.loadGoal();panel.openDraft();
+ expect(JSON.stringify(panel.data)).not.toContain('旧页收到前断线但已记');expect(panel.data.draft.observationPending).toBe(false);
+ await panel.lookupPendingObservation();expect(panel.data.draft.sourceUI.content).toBe('旧页收到前断线但已记');
+ expect(posts()).toHaveLength(1);
+});
+it.each(['index','goal-panel'])('A2 C5 %s old numerical/boolean/clock/threshold representations clear with new dimensions and direction',async page=>{
+ const {panel,event}=await editingCurrent(page,{goal:saved});panel.openDraft();
+ const input=(field,value)=>panel.realityInput(event({field},value));
+ const empty=(name,field)=>{expect(panel.data.draft[name]).toBe('');expect(field()).toBeUndefined();};
+ const r=()=>panel.data.draft.answers.realityChange;
+ input('direction','TARGET');input('threshold','4');input('countUnit','DAYS');
+ empty('actualValueText',()=>r().baseline.value);empty('thresholdText',()=>r().comparison.threshold);
+ input('kind','TIME_OF_DAY');input('clockOriginMinute','00:00');input('value','22:30');input('direction','TARGET');input('threshold','19:10');
+ expect(r().measurement.clockOriginMinute).toBe(0);expect(r().baseline.value).toBe(1350);expect(panel.data.draft.actualValueText).toBe('22:30');
+ input('direction','EARLIER');empty('thresholdText',()=>r().comparison.threshold);
+ input('kind','OCCURRENCE');empty('actualValueText',()=>r().baseline.value);empty('clockOriginText',()=>r().measurement.clockOriginMinute);
+ input('value','false');expect(r().baseline.value).toBe(false);expect(panel.data.draft.boolValue).toBe('false');
+ input('kind','DURATION');expect(panel.data.draft.boolValue).toBe('');input('unit','SECOND');input('value','0');expect(r().baseline.value).toBe(0);expect(panel.data.draft.actualValueText).toBe('0');
+ input('unit','MINUTE');empty('actualValueText',()=>r().baseline.value);
+ input('kind','EVENT_COUNT');input('countUnit','ITEMS');input('value','0');expect(r().baseline.value).toBe(0);expect(panel.data.draft.actualValueText).toBe('0');
+});
+it.each(['index','goal-panel'])('A2 C6 %s actual different occurrence invalidates adoption, exact repeated click does not',async page=>{
+ const src={state:'AVAILABLE',kind:'ADOPTED',caseId,caseVersion:2,goalId,goalVersion:2,formulationId,formulationVersion:3,messageId:evidenceId,content:'本周睡前争执三次；另一次睡前',recordedAt:date,proof:{kind:'DIRECT',selectionToken:id(8)}};
+ const {panel,event,posts}=await editingCurrent(page,{goal:saved,adopted:src});
+ panel.openDraft();await panel.lookupAdoptedObservation();panel.sourceRole(event({role:'contextSpan'}));panel.sourcePoint(event({position:2}));panel.sourcePoint(event({position:3}));panel.deferDraft();panel.openDraft();
+ expect(panel.data.draft.answers.adoption).toBe('ADOPTED');await panel.lookupAdoptedObservation();const start=Array.from(src.content).lastIndexOf('睡');
+ panel.sourceRole(event({role:'contextSpan'}));panel.sourcePoint(event({position:start}));panel.sourcePoint(event({position:start+1}));
+ expect(panel.data.draft.answers.adoption).toBe('DRAFT');expect(panel.data.draft.answers.realityChange.baseline.contextSpan).toEqual({start,end:start+2});
+ expect(posts()).toHaveLength(0);
 });

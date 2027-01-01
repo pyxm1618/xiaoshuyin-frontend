@@ -76,7 +76,7 @@
           </block>
         </view>
       </block>
-      <block wx:if="{{view.draftMode === 'revision' && draft.stage === 'editing'}}">
+      <block wx:if="{{view.draftMode === 'revision' && draft.stage === 'editing' && !draft.observationPending}}">
         <button bindtap="reviewOriginalBaseline">查看我当时记录的情况</button>
         <block wx:if="{{draft.original}}"><view>{{draft.original.recordedAt}}</view><text user-select="true">{{draft.original.content}}</text>
           <button bindtap="acceptOriginalBaseline">{{draft.acceptedOriginal ? '已核对这条原记录' : '我确认这条记录仍适用于刚填写的目标'}}</button>
@@ -122,12 +122,12 @@
           <view wx:if="{{baseline.deletion.status === 'unavailable'}}" role="status" class="x-inset">当前无法提交这条记录的删除申请。</view>
         </block>
       </block>
-      <button wx:if="{{draft.stage === 'editing'}}" disabled="{{working}}" bindtap="considerDraft" class="x-primary x-space">核对填写内容</button>
+      <button wx:if="{{draft.stage === 'editing' && !draft.observationPending}}" disabled="{{working}}" bindtap="considerDraft" class="x-primary x-space">核对填写内容</button>
       <button wx:if="{{draft.stage !== 'editing' && !firstSavePending}}" disabled="{{working}}" bindtap="openDraft" class="x-secondary x-space {{working ? 'x-disabled' : ''}}">继续填写</button>
       <button wx:if="{{draft.stage === 'considering' && draft.revision}}" bindtap="saveDraftRevision" class="x-primary x-space">正式保存新版目标</button>
       <view class="x-wrap draft-exit">
         <button wx:if="{{draft.stage !== 'deferred'}}" disabled="{{working}}" bindtap="deferDraft" class="x-link">稍后再看</button>
-        <button wx:if="{{baseline.status !== 'unknown' && !firstSavePending}}" disabled="{{working}}" bindtap="discardDraft" class="x-link discard {{working ? 'x-disabled' : ''}}">放弃本次修改</button>
+        <button wx:if="{{baseline.status !== 'unknown' && !firstSavePending && !draft.observationPending}}" disabled="{{working}}" bindtap="discardDraft" class="x-link discard {{working ? 'x-disabled' : ''}}">放弃本次修改</button>
       </view>
     </view>
     <button wx:if="{{view.canConfirm && !reviewing && !draft}}" bindtap="reviewConfirmation" class="x-primary x-space">核对这一版目标</button>

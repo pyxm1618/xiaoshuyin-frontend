@@ -1,4 +1,4 @@
-import {leaveSourceEditor,hasReviewedLayout,observationMethods,formSources,clearGoalSources,installSource,quoteChoices,visibleMeasureChoices as measureChoices,type V3PanelDraft,change, collectGoalDraft, controlChoices, openGoalFormDraft, changeIndependentProtection, changeActionRows, physicalValuesChanged, revisionChangesBaseline,unadopt,type GoalFormDraft} from './goal';
+import {reconcileObservationBinding,invalidateGoalContext,leaveSourceEditor,hasReviewedLayout,observationMethods,formSources,clearGoalSources,installSource,quoteChoices,visibleMeasureChoices as measureChoices,type V3PanelDraft,change, collectGoalDraft, controlChoices, openGoalFormDraft, changeIndependentProtection, changeActionRows, physicalValuesChanged, revisionChangesBaseline,unadopt,type GoalFormDraft} from './goal';
 import type { Transport } from '../../transport/index';
 import type { RequestOwner } from '../../transport/lifecycle';
 import { createRequestOwner } from '../../transport/lifecycle';
@@ -16,6 +16,7 @@ type Binding = {
   snapshot?: Snapshot;
   reviewing?: boolean;
   revisionRetry?: import('./goal').RevisionRetry;
+  pendingObservation?:import('./goal').ObservationCommand;
   confirmRetry?: {caseVersion:number;goalId:string;goalVersion:number;key:string};
   submitting?: boolean;
 };
@@ -57,8 +58,9 @@ Component({
       const snapshot = await readUnderstandingGoal(binding.transport, binding.context, binding.locator, owner.signal);
       if (!owner.active) return;
       clearGoalSources(this);
+      reconcileObservationBinding(binding,snapshot);
       binding.snapshot = snapshot;
-      this.setData({ view: snapshot.view });
+      this.setData({ view: binding.pendingObservation&&snapshot.view.kind==='available'?{...snapshot.view,canConfirm:false}:snapshot.view });
     },
     openDraft(): void {
       const binding = bindings.get(this);
@@ -68,22 +70,23 @@ Component({
       const pending = this.data.draft;
       const form=openGoalFormDraft(offer.source);
       if (binding) binding.reviewing = false;
-      this.setData({ draft: pending ? { ...pending, stage: 'editing' } : { stage: 'editing', choices:controlChoices, quoteChoices,measureChoices, ...form },
+      this.setData({ draft: pending ? { ...pending, stage: 'editing',observationPending:!!binding?.pendingObservation } : { stage: 'editing',observationPending:!!binding?.pendingObservation, choices:controlChoices, quoteChoices,measureChoices, ...form },
         reviewing: false, notice: '' });
     },
     async reviewOriginalBaseline():Promise<void> {
       const binding=bindings.get(this), draft=this.data.draft, basis=binding?.snapshot?.draft;
-      if(!binding||binding.submitting||!draft||draft.stage!=='editing'||basis?.kind!=='revision')return;
+      if(!binding||binding.submitting||binding.pendingObservation||!draft||draft.stage!=='editing'||basis?.kind!=='revision')return;
       binding.owner?.cancel();const owner=createRequestOwner();binding.owner=owner;
       this.setData({draft:leaveSourceEditor(this,draft),notice:''});
       let lost=false;const source=await readOriginalForCurrentGoal(binding.transport,binding.context,binding.locator,basis,owner.signal,()=>{lost=true;});
-      if(!owner.active||bindings.get(this)!==binding||this.data.draft?.stage!=='editing'||binding.snapshot?.draft!==basis)return;
-      if(lost){delete binding.snapshot;this.setData({draft:null,view:{kind:'unavailable'},reviewing:false,notice:'当前不能查看本案。'});return;}
+      if(!owner.active||bindings.get(this)!==binding||binding.snapshot?.draft!==basis)return;
+      if(lost){invalidateGoalContext(this,binding);return;}
+      if(this.data.draft?.stage!=='editing')return;
       this.setData({draft:{...this.data.draft,...(source?{original:source}:{})},notice:source?'':'当前无法核实本人这条原记录。'});
     },
     acceptOriginalBaseline():void {
       const draft=this.data.draft;
-      if(draft?.stage==='editing' && draft.original) this.setData({draft:{...draft,acceptedOriginal:true,sourceUI:installSource(this,{id:draft.original.messageId,content:draft.original.content,recordedAt:draft.original.recordedAt},'ORIGINAL')}});
+      if(draft?.stage==='editing' && !bindings.get(this)?.submitting && !bindings.get(this)?.pendingObservation && draft.original) this.setData({draft:{...draft,acceptedOriginal:true,sourceUI:installSource(this,{id:draft.original.messageId,content:draft.original.content,recordedAt:draft.original.recordedAt},'ORIGINAL')}});
     },
     clarifyGoal(event: WechatMiniprogram.CustomEvent): void {
       const draft=this.data.draft; if (!draft || draft.stage!=='editing' || bindings.get(this)?.submitting) return;
@@ -145,7 +148,7 @@ Component({
     },
     considerDraft(): void {
       const { draft } = this.data;
-      if (draft?.stage !== 'editing') return;
+      if (bindings.get(this)?.submitting || bindings.get(this)?.pendingObservation || draft?.stage !== 'editing') return;
       if (!collectGoalDraft(draft.fields,draft.answers,draft.conditionRows,draft.actionRows)) {
         this.setData({ notice: '请核对草案的必要原字段；已填写的目标说明不会被丢弃。' });
         return;
@@ -154,15 +157,15 @@ Component({
     },
     deferDraft(): void {
       const { draft } = this.data;
-      if (draft) this.setData({ draft: { ...leaveSourceEditor(this,draft), stage: 'deferred' }, notice: '' });
+      if (draft&&!bindings.get(this)?.submitting) this.setData({ draft: { ...leaveSourceEditor(this,draft), stage: 'deferred' }, notice: '' });
     },
-    discardDraft(): void { clearGoalSources(this);this.setData({ draft: null, notice: '' }); },
+    discardDraft(): void { if(bindings.get(this)?.submitting||bindings.get(this)?.pendingObservation)return;clearGoalSources(this);this.setData({ draft: null, notice: '' }); },
     async saveDraftRevision(): Promise<void> {
       const binding = bindings.get(this);
       const previous = binding?.snapshot;
       const { draft } = this.data;
       const retry=binding?.revisionRetry; const basis = retry?.basis??previous?.draft;
-      if (!binding || binding.submitting || !previous || basis?.kind !== 'revision' || (!retry&&draft?.stage !== 'considering')) return;
+      if (!binding || binding.submitting || binding.pendingObservation || !previous || basis?.kind !== 'revision' || (!retry&&draft?.stage !== 'considering')) return;
       const fields = retry?.fields??(draft&&collectGoalDraft(draft.fields,draft.answers,draft.conditionRows,draft.actionRows));
       if (!fields) return;
       if(!retry&&draft&&revisionChangesBaseline(basis.source,fields)&&!formSources.get(this)?.selection&&(!draft.acceptedOriginal||!draft.original)){
@@ -184,6 +187,7 @@ Component({
       const result = await saveRevisedGoal(binding.transport, binding.context, binding.locator, basis, fields, key, owner.signal,command.original,command.selection);
       if (!owner.active) return;
       binding.submitting = false;
+      if(result.view.kind==='unavailable'){invalidateGoalContext(this,binding,result.notice);return;}
       binding.snapshot = result;
       clearGoalSources(this);
       if(result.retryRevision)binding.revisionRetry=command;else delete binding.revisionRetry;
@@ -192,7 +196,7 @@ Component({
     },
     reviewConfirmation(): void {
       const binding = bindings.get(this);
-      if (!binding || binding.submitting || !binding.snapshot?.confirmation) return;
+      if (!binding || binding.submitting || binding.pendingObservation || !binding.snapshot?.confirmation) return;
       binding.reviewing = true;
       this.setData({ reviewing: true, notice: '' });
     },
@@ -205,7 +209,7 @@ Component({
     async submitConfirmation(): Promise<void> {
       const binding = bindings.get(this);
       const snapshot = binding?.snapshot;
-      if (!binding || !snapshot?.confirmation || !binding.reviewing || binding.submitting) return;
+      if (!binding || !snapshot?.confirmation || !binding.reviewing || binding.submitting || binding.pendingObservation) return;
       binding.submitting = true;
       binding.reviewing = false;
       delete binding.snapshot;
@@ -223,6 +227,7 @@ Component({
         : { ...snapshot, notice: '暂时无法提交确认，请稍后再试。' };
       if (!owner.active) return;
       binding.submitting = false;
+      if(result.view.kind==='unavailable'){invalidateGoalContext(this,binding,result.notice);return;}
       binding.snapshot = result;
       clearGoalSources(this);
       this.setData({ view: result.view, notice: result.notice });
