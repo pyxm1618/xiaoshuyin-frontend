@@ -599,3 +599,34 @@ it.each(['index','goal-panel'])('A2-r3 C2 %s rejected SAVE source preflight retu
  expect(panel.data.draft.fields.find(x=>x.key==='reviewPoint').value).toBe('本人新指定回顾点');
  await panel.lookupPendingObservation();expect(panel.data.draft.sourceUI.content).toBe('另一份真实待核记录');expect(posts()).toHaveLength(1);
 });
+
+// R4: source ownership is changed by actual person edits, not string/value equality or read timing.
+const ownershipCases=[['EVENT_COUNT','countUnit','TIMES','9',9],['DURATION','unit','MINUTE','0',0],['OCCURRENCE',null,null,'false',false],['TIME_OF_DAY',null,null,'22:30',1350]];
+for(const page of ['index','goal-panel'])for(const [kind,unitField,unit,value,physical] of ownershipCases){
+ it(`A2-r4 ${page} ${kind} actual authored value survives source withdrawal before a read without reviving adopted history`,async()=>{
+  const options={goal:saved};const {panel,event,posts}=await editingCurrent(page,options);panel.openDraft();
+  panel.editCurrentNote(event({},'我会和孩子一起商量'));await panel.recordObservation();
+  panel.sourceRole(event({role:'parentAction'}));panel.sourcePoint(event({position:0}));panel.sourcePoint(event({position:8}));
+  const quote=panel.data.draft.actionRows[0].id;panel.realityInput(event({field:'kind'},kind));if(unitField)panel.realityInput(event({field:unitField},unit));panel.realityInput(event({field:'value'},value));
+  expect(panel.data.draft.answers.realityChange.baseline.value).toBe(physical);await panel.lookupAdoptedObservation();
+  const actual=panel.data.draft;expect(actual.actualValueText).toBe(value);expect(actual.answers.realityChange.baseline.value).toBe(physical);expect(actual.answers.realityChange.baseline.valueSpan).toBeUndefined();expect(actual.answers.adoption).toBe('DRAFT');expect(actual.sourceUI).toBeNull();expect(actual.actionRows.some(r=>r.id===quote)).toBe(false);expect(posts()).toHaveLength(1);
+ });
+}
+it.each(['index','goal-panel'])('A2-r4 %s explicit reauthoring the same action and desire disowns obsolete source copies',async page=>{
+ const options={goal:saved};const {panel,event,posts}=await editingCurrent(page,options);panel.openDraft();const text='我会和孩子商量';panel.editCurrentNote(event({},text));await panel.recordObservation();
+ const point=(role)=>{panel.sourceRole(event({role}));panel.sourcePoint(event({position:0}));panel.sourcePoint(event({position:[...text].length-1}));};point('parentAction');const own=panel.data.draft.actionRows[0].id;panel.updateActionRow(event({id:own},'先听孩子的意见'));panel.updateActionRow(event({id:own},text));point('desiredChange');panel.clarifyGoal(event({field:'observableChange'},'希望夜晚更安稳'));panel.clarifyGoal(event({field:'observableChange'},text));await panel.lookupAdoptedObservation();
+ const actual=panel.data.draft;expect(actual.actionRows.find(r=>r.id===own)?.value).toBe(text);expect(actual.answers.realityChange.provenance.parentAction.kind).toBe('THIS_SAVE');expect(actual.answers.observableChange).toBe(text);expect(actual.answers.adoption).toBe('DRAFT');expect(posts()).toHaveLength(1);
+});
+it.each(['index','goal-panel'])('A2-r4 %s clear, defer, and positive real source replacement preserve independently edited or cleared values without returning old adoption',async page=>{
+ const options={goal:saved,adopted:priorAdopted};const {panel,event,posts}=await editingCurrent(page,options);panel.openDraft();await panel.lookupAdoptedObservation();panel.sourceRole(event({role:'parentAction'}));panel.sourcePoint(event({position:0}));panel.sourcePoint(event({position:7}));
+ panel.realityInput(event({field:'value'},'9'));panel.realityInput(event({field:'value'},''));panel.deferDraft();panel.openDraft();expect(panel.data.draft.actualValueText).toBe('');expect(panel.data.draft.answers.realityChange.baseline?.value).toBeUndefined();expect(panel.data.draft.answers.adoption).toBe('DRAFT');
+ await panel.lookupAdoptedObservation();panel.sourceRole(event({role:'parentAction'}));panel.sourcePoint(event({position:0}));panel.sourcePoint(event({position:7}));panel.realityInput(event({field:'value'},'9'));panel.editCurrentNote(event({},'另一份真正来自本人的记录'));await panel.recordObservation();expect(panel.data.draft.actualValueText).toBe('9');expect(panel.data.draft.answers.realityChange.baseline.value).toBe(9);expect(panel.data.draft.answers.adoption).toBe('DRAFT');expect(panel.data.draft.sourceUI.kind).toBe('PENDING');expect(posts()).toHaveLength(1);
+});
+it.each(['index','goal-panel'])('A2-r4 %s a new-source quote does not overwrite lawful historical proof, and reselecting a source after personal edits rolls back only to the latest authored value',async page=>{
+ const options={goal:saved};const {panel,event,posts}=await editingCurrent(page,options);panel.openDraft();panel.editCurrentNote(event({},'本人来源原句甲；另一原句乙'));await panel.recordObservation();
+ const quote=(role,start,end)=>{panel.sourceRole(event({role}));panel.sourcePoint(event({position:start}));panel.sourcePoint(event({position:end}));};quote('desiredChange',0,5);panel.clarifyGoal(event({field:'observableChange'},'这是我新亲自说明的生活变化'));quote('desiredChange',8,12);await panel.lookupAdoptedObservation();
+ const d=panel.data.draft;expect(d.answers.observableChange).toBe('这是我新亲自说明的生活变化');expect(d.answers.realityChange.baseline).toEqual(contents.clarification.realityChange.baseline);expect(d.answers.realityChange.provenance.context).toEqual(contents.clarification.realityChange.provenance.context);expect(d.answers.adoption).toBe('DRAFT');expect(posts()).toHaveLength(1);
+});
+it.each(['index','goal-panel'])('A2-r4 %s a user directly changing the stored context/measurement without picking a source cannot retain the obsolete value or context span',async page=>{
+ const options={goal:saved,adopted:priorAdopted};const {panel,event,posts}=await editingCurrent(page,options);panel.openDraft();await panel.lookupAdoptedObservation();panel.realityInput(event({field:'context'},'晚饭后'));panel.realityInput(event({field:'value'},'9'));await panel.lookupPendingObservation();const r=panel.data.draft.answers.realityChange;expect(r.definition.context).toBe('晚饭后');expect(r.baseline.value).toBe(9);expect(r.baseline.valueSpan).toBeUndefined();expect(r.baseline.contextSpan).toBeUndefined();expect(r.provenance.context).toEqual({kind:'THIS_SAVE'});expect(panel.data.draft.answers.adoption).toBe('DRAFT');expect(posts()).toHaveLength(0);
+});

@@ -1,4 +1,4 @@
-import {beginGoalSourceRead,finishOriginalSourceRead,finishFirstSourceRead,finishNewSourceRead,reconcileObservationBinding,invalidateGoalContext,leaveSourceEditor,hasReviewedLayout,observationMethods,formSources,clearGoalSources,installSource,quoteChoices,visibleMeasureChoices as measureChoices,type V3PanelDraft,change, collectGoalDraft, controlChoices, openGoalFormDraft, changeIndependentProtection, changeActionRows, physicalValuesChanged, revisionChangesBaseline,unadopt,type GoalFormDraft} from './goal';
+import {beginGoalSourceRead,finishOriginalSourceRead,finishFirstSourceRead,finishNewSourceRead,reconcileObservationBinding,invalidateGoalContext,leaveSourceEditor,markGoalSourceAuthored,hasReviewedLayout,observationMethods,formSources,clearGoalSources,installSource,quoteChoices,visibleMeasureChoices as measureChoices,type V3PanelDraft,change, collectGoalDraft, controlChoices, openGoalFormDraft, changeIndependentProtection, changeActionRows, physicalValuesChanged, revisionChangesBaseline,unadopt,type GoalFormDraft} from './goal';
 import type { Transport } from '../../transport/index';
 import type { RequestOwner } from '../../transport/lifecycle';
 import { createRequestOwner } from '../../transport/lifecycle';
@@ -183,6 +183,7 @@ Component({
       }
       const answers=change(draft.answers,field,key,String(event.detail?.value??''),draft.conditionRows);
       if(answers===draft.answers)return;
+      markGoalSourceAuthored(this,field);
       this.setData({draft:{...draft,acceptedOriginal:false,answers},notice:''});
     },
     updateDraft(event: WechatMiniprogram.CustomEvent): void {
@@ -192,7 +193,7 @@ Component({
       if (bindings.get(this)?.submitting || draft?.stage !== 'editing' || typeof value !== 'string' || typeof index !== 'number'
         || !draft.fields[index] || draft.fields[index].locked) return;
       if(draft.fields[index].key==='protectiveConditions'||draft.fields[index].key==='parentActions'||value===draft.fields[index].value)return;
-      const field=draft.fields[index].key;const a=unadopt(draft.answers);
+      const field=draft.fields[index].key;markGoalSourceAuthored(this,field);const a=unadopt(draft.answers);
       const prov=field==='observationMethod'||field==='observationWindow'||field==='reviewPoint'?{[field]:{kind:'THIS_SAVE' as const}}:{};
       this.setData({draft:{...draft,acceptedOriginal:false,answers:{...a,realityChange:{...a.realityChange,provenance:{...a.realityChange?.provenance,...prov}}},
         fields:draft.fields.map((f,pos)=>pos===index?{...f,value}:f)},notice:''});
@@ -210,6 +211,7 @@ Component({
       const state={answers:draft.answers,conditionRows:draft.conditionRows};
       const next=changeIndependentProtection(state,mode,rowId,value);
       if(next===state)return;
+      if(next.answers!==state.answers)markGoalSourceAuthored(this);
       this.setData({draft:{...draft,...next,...(next.answers!==state.answers?{acceptedOriginal:false}:{}),
         fields:draft.fields.map(f=>f.key==='protectiveConditions'?{...f,value:next.conditionRows.map(row=>row.value).join('\n')}:f)},notice:''});
     },
@@ -222,7 +224,9 @@ Component({
       const rows=changeActionRows(draft.actionRows,mode,rowId,value);
       if(rows===draft.actionRows)return;
       const actualChange=physicalValuesChanged(draft.actionRows,rows);
-      this.setData({draft:{...draft,actionRows:rows,...(actualChange?{answers:{...unadopt(draft.answers),realityChange:{...draft.answers.realityChange,provenance:{...draft.answers.realityChange?.provenance,parentAction:{kind:'THIS_SAVE' as const}}}},acceptedOriginal:false}:{}),
+      const before=draft.actionRows.find(r=>r.value.trim()),after=rows.find(r=>r.value.trim()),firstChanged=before?.id!==after?.id||before?.value!==after?.value;
+      if(actualChange)markGoalSourceAuthored(this,firstChanged?'parentAction':undefined,rowId);
+      this.setData({draft:{...draft,actionRows:rows,...(actualChange?{answers:{...unadopt(draft.answers),...(firstChanged?{realityChange:{...draft.answers.realityChange,provenance:{...draft.answers.realityChange?.provenance,parentAction:{kind:'THIS_SAVE' as const}}}}:{})},acceptedOriginal:false}:{}),
         fields:draft.fields.map(f=>f.key==='parentActions'?{...f,value:rows.map(row=>row.value).join('\n')}:f)},notice:''});
     },
     considerDraft(): void {
