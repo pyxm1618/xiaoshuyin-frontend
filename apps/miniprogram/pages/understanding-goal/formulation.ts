@@ -1,8 +1,9 @@
 import type { components, operations } from '../../../../packages/generated/openapi';
-import { createJourney } from '../family-entry/journey';
-import type { CaseLocator, PresentedUnderstanding } from '../family-entry/journey';
+import { createJourney,currentReadIssue,isUnverifiedCurrentRead } from '../family-entry/journey';
+import type { CaseLocator, PresentedUnderstanding, CurrentReadIssue } from '../family-entry/journey';
 import type { Transport, TransportSignal } from '../../transport/index';
 import type { UnderstandingGoalContext } from './goal';
+import { goalMutationDisposition } from './goal';
 
 type Formulation = components['schemas']['ProblemFormulation'];
 type ResponseBasis = { id: string; version: number; caseVersion: number };
@@ -450,40 +451,34 @@ function projectMaterial(wire:RecheckWire):RecheckMaterial|undefined {
   return { mode:wire.manualReview==='AUTOMATIC_ONLY'?'本次按现在的自动线索核对。'
     :wire.manualReview==='PRESERVABLE_APPEND'?'先前补充的原话与现在线索分开展示。':'先前材料需要单独核对，不会自动合到新理解里。', items,limited };
 }
-function observeRead(transport:Transport) {
-  let temporary=false;
-  return { transport:{request:new Proxy(transport.request,{
-    async apply(target,_receiver,args:Parameters<Transport['request']>) {
-      const r=await target.apply(transport,args);
-      temporary=r.kind==='network'||r.kind==='timeout'||r.kind==='http'&&r.status>=500&&r.status<600;
-      return r;
-    },
-  })}, temporary:()=>temporary };
-}
 export async function readRecheckFormulation(transport:Transport,context:FormulationContext,locator:CaseLocator,
   signal:TransportSignal, exactVersion=true):Promise<RecheckRead> {
   if(context.readOnly||signal.cancelled) return {snapshot:hidden};
-  const observed=observeRead(transport);
-  const fail=():RecheckRead=>({snapshot:hidden,temporary:!signal.cancelled&&observed.temporary()});
-  const current=await createJourney(observed.transport).readAuthorisedCurrent(context,signal,true);
+  let issue:CurrentReadIssue|undefined;
+  const fail=(reason?:CurrentReadIssue):RecheckRead=>({snapshot:hidden,temporary:!signal.cancelled&&isUnverifiedCurrentRead(reason)});
+  const current=await createJourney(transport).readAuthorisedCurrent(context,signal,true,value=>{issue=value;});
+  if(current.kind==='unknown')return fail(issue??'uncertain');
   if(signal.cancelled||current.kind!=='current'||current.caseId!==locator.caseId||current.version<locator.version
     ||exactVersion&&current.version!==locator.version||current.status!=='OPEN'
     ||!(current.phase==='PROBLEM_FORMULATION'||current.phase==='GOALS'))return fail();
   const v=current.version, inGoals=current.phase==='GOALS';
-  const options={bearerToken:context.bearerToken,signal,pathParams:{id:locator.caseId}};
-  const original=await observed.transport.request('/api/v1/cases/{id}/problem-formulations/current','get',options);
-  if(signal.cancelled||original.kind!=='data'||original.data.caseVersion!==v)return fail();
+  const options={bearerToken:context.bearerToken,signal,pathParams:{id:locator.caseId},classifyReadFailure:true as const};
+  const original=await transport.request('/api/v1/cases/{id}/problem-formulations/current','get',options);
+  if(original.kind!=='data')return fail(currentReadIssue(original));
+  if(signal.cancelled||original.data.caseVersion!==v)return fail();
   const f=original.data.current;
   if(f&&f.caseId!==locator.caseId)return fail();
-  const normal=await observed.transport.request('/api/v1/cases/{id}/scene','get',options);
-  if(signal.cancelled||normal.kind!=='data'||normal.data.caseId!==locator.caseId||normal.data.caseVersion!==v
+  const normal=await transport.request('/api/v1/cases/{id}/scene','get',options);
+  if(normal.kind!=='data')return fail(currentReadIssue(normal));
+  if(signal.cancelled||normal.data.caseId!==locator.caseId||normal.data.caseVersion!==v
     ||normal.data.scenePackageVersion!=='v1') return fail();
   const scene=normal.data;
   const nodes=scene.nodes.filter(n=>n.nodeCode==='01003');
   const sourceNode=nodes[0];
   if(nodes.length!==1||sourceNode?.sourceNodeCode!=='01003') return fail();
-  const reply=await observed.transport.request('/api/v1/cases/{id}/scene','get',{...options,query:{view:'PROBLEM_FORMULATION_RECHECK'}});
-  if(signal.cancelled||reply.kind!=='data'||reply.status!==200) return fail();
+  const reply=await transport.request('/api/v1/cases/{id}/scene','get',{...options,query:{view:'PROBLEM_FORMULATION_RECHECK'}});
+  if(reply.kind!=='data')return fail(currentReadIssue(reply));
+  if(signal.cancelled||reply.status!==200) return fail();
   const w=reply.data;
   if(w.status==='UNAVAILABLE'||w.caseId!==locator.caseId||w.caseVersion!==v||w.targetPersonId!==scene.targetPersonId
     ||w.scenePackageVersion!==scene.scenePackageVersion||w.nodeRevision!==sourceNode.revision
@@ -521,18 +516,27 @@ export function sameRecheckOffer(left:RecheckOffer,right:RecheckOffer):boolean {
     });
 }
 export async function submitRecheckFormulation(transport:Transport,context:FormulationContext,locator:CaseLocator,offer:RecheckOffer,
-  key:string,signal:TransportSignal):Promise<RecheckRead & {notice:string;pending?:true}> {
+  key:string,signal:TransportSignal,alreadyDispatched=false):Promise<RecheckRead & {notice:string;pending?:true}> {
   if(signal.cancelled||context.readOnly||!/^[a-f0-9]{32}$/.test(key))return {snapshot:hidden,notice:''};
   const before=await readRecheckFormulation(transport,context,locator,signal,false);
-  if(!before.offer||!sameRecheckOffer(offer,before.offer)||signal.cancelled) return {...before,notice:'当前资料或版本已变化，请重新核对。'};
+  if(signal.cancelled)return {snapshot:hidden,notice:''};
+  if(before.temporary)return {...before,...(alreadyDispatched?{pending:true as const}:{}),
+    notice:alreadyDispatched?'暂时无法核实当前依据，本次没有再次发送，原提交仍待核实。':'暂时无法核实当前依据，本次没有发送，请重新读取后由你核对。'};
+  if(!before.offer||!sameRecheckOffer(offer,before.offer))return {...before,notice:before.alreadyConfirmed?'当前版本已经确认。'
+    :before.presented?'已读取当前待核对的新版理解。这不是确认。':'当前资料或版本已变化，请重新核对。'};
   const w=offer.wire;
+  let dispatched=false;
   const result=await transport.request('/api/v1/cases/{id}/scene/nodes/{nodeCode}/responses','post',{
-    bearerToken:context.bearerToken,signal,pathParams:{id:locator.caseId,nodeCode:'01003'},header:{'Idempotency-Key':key},
+    bearerToken:context.bearerToken,signal,pathParams:{id:locator.caseId,nodeCode:'01003'},header:{'Idempotency-Key':key},onWriteDispatch:()=>{dispatched=true;},
     body:{targetPersonId:w.targetPersonId,expectedCaseVersion:w.caseVersion,expectedNodeRevision:w.nodeRevision,
       expectedScenePackageVersion:w.scenePackageVersion,response:{action:'RECHECK_PROBLEM_FORMULATION',
       expectedFormulationId:w.formulationId,expectedFormulationVersion:w.formulationVersion,
       manualReviewAction:w.manualReview==='SEPARATE_REVIEW_REQUIRED'?'REVIEW_SEPARATELY':'RECHECK_CURRENT_BASIS'}}});
-  if(signal.cancelled||result.kind==='http'&&[401,403,404].includes(result.status)) return {snapshot:hidden,notice:''};
+  if(signal.cancelled)return {snapshot:hidden,notice:''};
+  const disposition=goalMutationDisposition(result,dispatched,200);
+  if(disposition==='denied')return {snapshot:hidden,notice:''};
+  if(disposition==='unsubmitted')return {...before,...(alreadyDispatched?{pending:true as const}:{}),
+    notice:alreadyDispatched?'本次没有再次发送，原提交仍待核实。':'本次没有发送，请重新核对。'};
   const read=await readRecheckFormulation(transport,context,locator,signal,false);
   if(signal.cancelled)return {snapshot:hidden,notice:''};
   const accepted=result.kind==='data'&&result.status===200&&result.data.caseId===locator.caseId&&result.data.targetPersonId===w.targetPersonId
@@ -543,8 +547,11 @@ export async function submitRecheckFormulation(transport:Transport,context:Formu
       :accepted&&result.data.caseVersion===read.presented.caseVersion?'已按现在的情况生成新版理解。请另行核对，再决定是否确认。'
       :'已读取当前待核对的新版理解。这不是确认。'};
   }
-  const uncertain=result.kind==='invalid'||result.kind==='network'||result.kind==='timeout'||result.kind==='http'&&result.status>=500;
+  // Even a decoded positive status alone is not a settled command; the
+  // exact current successor must be independently verified. A definite
+  // rejection or actual scope change never reuses the previous command.
+  const uncertain=disposition==='unknown'||disposition==='recorded';
   if(uncertain&&read.temporary)return {...read,pending:true,notice:'未能核实原提交。请先重新读取。'};
   if(uncertain&&read.offer&&sameRecheckOffer(offer,read.offer)) return {...read,pending:true,notice:'还不能确定是否提交成功。可以核对同一次提交，不必重复填写。'};
-  return {...read,notice:'尚未核实这次重核的结果，请查看原案当前进展。'};
+  return {...read,notice:disposition==='rejected'||disposition==='changed'?'这次提交未获接受，请重新核对当前依据。':'尚未核实这次重核的结果，请查看原案当前进展。'};
 }

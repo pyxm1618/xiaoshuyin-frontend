@@ -17,6 +17,8 @@ type Binding = {
 };
 const bindings = new WeakMap<object, Binding>();
 type ExactBasis={id:string;version:number;caseVersion:number};
+const pendingView=(view:FormulationView,pending:boolean):FormulationView=>
+  pending&&view.kind==='recheck'?{...view,actionLabel:'核对同一次提交'}:view;
 const sameResponseBasis=(a:ExactBasis,b:ExactBasis)=>a.id===b.id&&a.version===b.version&&a.caseVersion===b.caseVersion;
 
 Component({
@@ -44,17 +46,18 @@ Component({
       const previous=b.snapshot;
       delete b.offer; delete b.snapshot;
       this.setData({view:{kind:'submitting'},notice:'',goalsReady:false});
-      const key=b.pending&&sameRecheckOffer(b.pending.offer,offer)?b.pending.key:await createKey();
+      const pending=b.pending&&sameRecheckOffer(b.pending.offer,offer)?b.pending:undefined;
+      const key=pending?pending.key:await createKey();
       if(!b.owner.active||bindings.get(this)!==b)return;
       if(!key) {
         b.offer=offer;if(previous)b.snapshot=previous;
         this.setData({view:previous?.view??{kind:'unavailable'},notice:'暂时无法提交，请重试。'});return;
       }
-      const result=await submitRecheckFormulation(b.transport,b.context,b.locator,offer,key,b.owner.signal);
+      const result=await submitRecheckFormulation(b.transport,b.context,b.locator,pending?.offer??offer,key,b.owner.signal,!!pending);
       if(!b.owner.active||bindings.get(this)!==b)return;
       b.snapshot=result.snapshot;if(result.offer)b.offer=result.offer;else delete b.offer;
-      if(result.pending)b.pending={key,offer};else delete b.pending;
-      this.setData({view:result.temporary?{kind:'temporary'}:result.snapshot.view,notice:result.notice,goalsReady:result.alreadyConfirmed===true});
+      if(result.pending)b.pending=pending??{key,offer};else delete b.pending;
+      this.setData({view:result.temporary?{kind:'temporary'}:pendingView(result.snapshot.view,!!b.pending),notice:result.notice,goalsReady:result.alreadyConfirmed===true});
     },
     pauseRecheck():void {
       if(this.data.view.kind==='recheck'&&bindings.get(this)?.offer)this.setData({deferred:true});
@@ -74,13 +77,17 @@ Component({
       if (!binding || this.data.view.kind !== (retry ? 'temporary' : 'hidden')) return;
       const { transport, context, locator, owner, presented } = binding;
       delete binding.snapshot;
-      this.setData({ view: { kind: 'loading' }, notice: '' });
+      this.setData({ view: { kind: 'loading' }, notice: '',goalsReady:false });
       if(binding.recheck) {
         delete binding.offer;
-        const result=await readRecheckFormulation(transport,context,locator,owner.signal,!retry);
+        const result=await readRecheckFormulation(transport,context,locator,owner.signal,!retry&&!binding.pending);
         if(!owner.active||bindings.get(this)!==binding)return;
+        const wasPending=!!binding.pending;
         binding.snapshot=result.snapshot;if(result.offer)binding.offer=result.offer;
-        this.setData({view:result.temporary?{kind:'temporary'}:result.snapshot.view,notice:result.snapshot.notice??'',goalsReady:result.alreadyConfirmed===true});
+        if(binding.pending&&!result.temporary&&(!result.offer||!sameRecheckOffer(binding.pending.offer,result.offer)))delete binding.pending;
+        const notice=binding.pending?result.temporary?'暂时无法核实原提交，请重新读取。':'当前依据已重新核实，可以核对同一次提交。'
+          :wasPending&&result.presented?result.alreadyConfirmed?'当前版本已经确认。':'已读取当前待核对的新版理解。这不是确认。':result.snapshot.notice??'';
+        this.setData({view:result.temporary?{kind:'temporary'}:pendingView(result.snapshot.view,!!binding.pending),notice,goalsReady:result.alreadyConfirmed===true});
         return;
       }
       const { snapshot, temporary } = await readPanelFormulation(transport, context, locator, owner.signal, presented, retry);

@@ -595,12 +595,21 @@ function recheckServer(manualReview='AUTOMATIC_ONLY', options={}) {
       if(options.failRead?.()){queueMicrotask(()=>request.fail({errMsg:'request:fail timeout'}));return {abort(){}};}
     }else if(path.endsWith('/scene'))data=scene();
     else if(path.endsWith('/responses')){
+      headers['Cache-Control']='private, no-store';
       if(options.lost?.()){queueMicrotask(()=>request.fail({errMsg:'request:fail timeout'}));return {abort(){}};}
+      const reply=options.writeReceipt?.();
+      if(reply){queueMicrotask(()=>request.success({statusCode:reply[0],data:JSON.stringify(reply[1]),header:headers}));return {abort(){}};}
       status='PRESENTED_RECHECK';phase='PROBLEM_FORMULATION';ver++;
       f={...presented,id:'cc000000-0000-4000-8000-000000000045',version:presented.version+1,supersedesVersion:presented.version};data=scene();
     }else if(path.endsWith('/confirm')){
       f={...f,status:'CONFIRMED',confirmedBy:person,confirmedAt:date,userResponse:{kind:'CONFIRM',actorPersonId:person,respondedAt:date}};ver++;phase='GOALS';data={caseVersion:ver,current:f};
     }else throw new Error('Unexpected fixture request: '+path);
+    const step=path==='/api/v1/me'?'me':path==='/api/v1/families/current'?'family':path==='/api/v1/cases'?'case'
+      :path.endsWith('/problem-formulations/current')?'formulation':path.endsWith('/scene')?(url.search?'special':'scene'):undefined;
+    const fault=request.method==='GET'&&options.readFault?.(step);
+    if(fault==='timeout'){queueMicrotask(()=>request.fail({errMsg:'request:fail timeout'}));return {abort(){}};}
+    if(fault==='bad200')data={};
+    if([401,403,404,409,500,503].includes(fault)){code=fault;data={code:fault===500?'INTERNAL_ERROR':fault===401?'UNAUTHORIZED':fault===403?'FORBIDDEN':fault===404?'CASE_NOT_FOUND':fault===409?'STALE_CASE_VERSION':'INTERNAL_ERROR',message:'synthetic'};}
     queueMicrotask(()=>request.success({statusCode:code,data:JSON.stringify(data),header:headers}));return {abort(){}};
   }}});
   return {transport,network,target};
@@ -647,7 +656,9 @@ it.each(['target','node','f','available-source','wrong-mode','not-manager'])('do
   const {transport,network}=recheckServer('AUTOMATIC_ONLY',{manager:change!=='not-manager',override:()=>({
     target:{targetPersonId:person},node:{nodeRevision:8},f:{formulationVersion:8},
     'available-source':{items:[{kind:'REMOVED'}]},'wrong-mode':{manualReview:'PRESERVABLE_APPEND',items:[{kind:'SEPARATE_REVIEW',text:'旧话',attribution:'SELF',originalRecordedAt:date}]},
-  }[change])});const panel=await recheckPanel(transport);await panel.submitRecheck();expect(panel.data.view.kind).toBe('unavailable');expect(network.filter(x=>x.method==='POST')).toHaveLength(0);
+  }[change])});const panel=await recheckPanel(transport);await panel.submitRecheck();expect(panel.data.view.kind).toBe(change==='available-source'?'temporary':'unavailable');
+  if(change==='available-source'){await panel.retryRead();expect(panel.data.view).toEqual({kind:'temporary'});await panel.submitRecheck();}
+  expect(network.filter(x=>x.method==='POST')).toHaveLength(0);
 });
 
 it('never reconstructs masked whole text; shows only the surviving specialised items, without confirmation',async()=>{
@@ -673,4 +684,87 @@ it('a retired specialised read never reappears after the component is cleared',a
   const pending=panel.loadRecheck(delayed,context,locator);
   await vi.waitFor(()=>expect(release).toBeTypeOf('function'));panel.clear();release();await pending;
   expect(panel.data.view).toEqual({kind:'hidden'});expect(JSON.stringify(panel.data)).not.toContain('玄关');
+});
+
+
+const m1ReviewModes=['AUTOMATIC_ONLY','PRESERVABLE_APPEND','SEPARATE_REVIEW_REQUIRED'];
+const m1ReadSteps=['me','family','case','formulation','scene','special'];
+it.each(m1ReviewModes.flatMap(manual=>m1ReadSteps.flatMap(step=>['timeout',500,503,'bad200'].flatMap(fault=>[false,true].map(prior=>[manual,step,fault,prior])))))(
+  'keeps exactly authorised recheck intent through %s %s %s (previously dispatched=%s)',async(manual,step,fault,prior)=>{
+  let lost=prior, unavailable=false;
+  const {transport,network}=recheckServer(manual,{lost:()=>lost,readFault:p=>unavailable&&step===p?fault:undefined});
+  const panel=await recheckPanel(transport),writes=()=>network.filter(x=>x.method==='POST');
+  if(prior){await panel.submitRecheck();expect(panel.data.view.actionLabel).toBe('核对同一次提交');}
+  const original=writes()[0];lost=false;unavailable=true;
+  await panel.submitRecheck();
+  expect(writes()).toHaveLength(prior?1:0);expect(panel.data.view).toEqual({kind:'temporary'});
+  expect(JSON.stringify(panel.data)).not.toContain('玄关');
+  expect(panel.data.notice).not.toContain('已变化');
+  expect(panel.data.notice).toContain(prior?'没有再次发送':'没有发送');
+  // Another failed verification still cannot expose old material or write.
+  await panel.retryRead();expect(panel.data.view.kind).toBe('temporary');expect(writes()).toHaveLength(prior?1:0);
+  unavailable=false;await panel.retryRead();
+  expect(panel.data.view.kind).toBe('recheck');expect(writes()).toHaveLength(prior?1:0);
+  expect(panel.data.view.actionLabel==='核对同一次提交').toBe(prior);
+  await panel.submitRecheck();expect(panel.data.view).toMatchObject({kind:'present',canConfirm:true});
+  expect(writes()).toHaveLength(prior?2:1);if(prior)expect(writes()[1]).toEqual(original);
+  expect(panel.data.goalsReady).toBe(false);
+});
+it.each(m1ReviewModes.flatMap(manual=>[401,403,404,409,'UNAVAILABLE','changed'].map(fault=>[manual,fault])))(
+ 'retires old command on the true %s %s authority/version boundary',async(manual,fault)=>{
+  let lost=true,stale=false;const {transport,network}=recheckServer(manual,{
+    lost:()=>lost,readFault:step=>stale&&step==='special'&&typeof fault==='number'?fault:undefined,
+    view:()=>stale&&fault==='UNAVAILABLE'?{status:'UNAVAILABLE'}:undefined,
+    problem:()=>stale&&fault==='changed'?'确实新的现实线索':'原来的现实线索'});
+  const p=await recheckPanel(transport),writes=()=>network.filter(x=>x.method==='POST');
+  await p.submitRecheck();const old=writes()[0];stale=true;lost=false;await p.submitRecheck();
+  expect(writes()).toHaveLength(1);expect(p.data.goalsReady).toBe(false);
+  if(fault==='changed'){
+    expect(p.data.view).toMatchObject({kind:'recheck',primary:'确实新的现实线索'});
+    expect(p.data.view.actionLabel).not.toBe('核对同一次提交');
+    await p.submitRecheck();expect(writes()).toHaveLength(2);expect(writes()[1].key).not.toBe(old.key);
+  }else{
+    expect(p.data.view.kind).toBe('unavailable');expect(JSON.stringify(p.data)).not.toContain('玄关');
+    stale=false;await p.retryRead();await p.submitRecheck();expect(writes()).toHaveLength(1);
+  }
+});
+it.each([['bad-success',[200,{}]],['bad-gateway',[502,{}]],['definite-input',[422,{code:'VALIDATION_ERROR',message:'synthetic'}]],['definite-conflict',[409,{code:'STALE_CASE_VERSION',message:'synthetic'}]]])(
+ 'distinguishes malformed and declared rejected recheck receipts: %s',async(kind,receipt)=>{
+  let first=true;const {transport,network}=recheckServer('PRESERVABLE_APPEND',{writeReceipt:()=>first?receipt:undefined});
+  const p=await recheckPanel(transport),writes=()=>network.filter(x=>x.method==='POST');
+  await p.submitRecheck();expect(writes()).toHaveLength(1);expect(p.data.view.kind).toBe('recheck');
+  const pending=kind.startsWith('bad-');expect(p.data.view.actionLabel==='核对同一次提交').toBe(pending);
+  first=false;await p.submitRecheck();expect(writes()).toHaveLength(2);
+  expect(writes()[0].key===writes()[1].key).toBe(pending);
+  expect(writes()[0].body).toEqual(writes()[1].body);
+});
+it.each([false,true])('never treats a local non-dispatched write as an unknown new command (previous=%s)',async prior=>{
+ let lost=prior,local=false;const {transport,network}=recheckServer('PRESERVABLE_APPEND',{lost:()=>lost});
+ const wrapper={request:(path,method,options)=>local&&method==='post'?Promise.resolve({kind:'invalid'}):transport.request(path,method,options)};
+ const p=await recheckPanel(wrapper),writes=()=>network.filter(x=>x.method==='POST');
+ if(prior)await p.submitRecheck();const old=writes()[0];local=true;lost=false;await p.submitRecheck();
+ expect(writes()).toHaveLength(prior?1:0);expect(p.data.view.actionLabel==='核对同一次提交').toBe(prior);
+ local=false;await p.submitRecheck();expect(writes()).toHaveLength(prior?2:1);
+ if(prior)expect(writes()[1]).toEqual(old);
+});
+it('a real accepted successor after unknown receives no automatic or duplicate write',async()=>{
+ let sent=false,fault=false;
+ const {transport,network}=recheckServer('PRESERVABLE_APPEND',{readFault:step=>sent&&fault&&step==='special'?'bad200':undefined});
+ const wrapper={request:async(path,method,options)=>{
+   const r=await transport.request(path,method,options);
+   if(method==='post'){sent=true;return {kind:'invalid'};}return r;
+ }};
+ const p=await recheckPanel(wrapper);fault=true;await p.submitRecheck();
+ expect(p.data.view.kind).toBe('temporary');expect(network.filter(x=>x.method==='POST')).toHaveLength(1);
+ await p.retryRead();expect(p.data.view.kind).toBe('temporary');
+ fault=false;await p.retryRead();expect(p.data.view).toMatchObject({kind:'present',canConfirm:true});
+ expect(p.data.goalsReady).toBe(false);expect(p.data.notice).toContain('这不是确认');
+ await p.submitRecheck();expect(network.filter(x=>x.method==='POST')).toHaveLength(1);
+});
+it('deferring a previously sent recheck retains the same command only after fresh authorization',async()=>{
+ let lost=true;const {transport,network}=recheckServer('PRESERVABLE_APPEND',{lost:()=>lost});
+ const p=await recheckPanel(transport),writes=()=>network.filter(x=>x.method==='POST');
+ await p.submitRecheck();p.pauseRecheck();await p.resumeRecheck();
+ expect(writes()).toHaveLength(1);expect(p.data.view.actionLabel).toBe('核对同一次提交');
+ lost=false;await p.submitRecheck();expect(writes()[1]).toEqual(writes()[0]);
 });
