@@ -60,10 +60,11 @@ export type ReturnDetail = {
 // Optional read classification for a not-yet-dispatched goal SAVE. Usual
 // journey public states stay unchanged for other callers.
 export type CurrentReadIssue='temporary'|'denied'|'conflict'|'uncertain';
-export function currentReadIssue(result:{kind:string;status?:number}):CurrentReadIssue{
- if(result.kind==='http'&&[401,403,404].includes(result.status??0))return 'denied';
- if(result.kind==='http'&&result.status===409)return 'conflict';
- if(result.kind==='network'||result.kind==='timeout'||result.kind==='http'&&(result.status??0)>=500)return 'temporary';
+export function currentReadIssue(result:{kind:string;status?:number;readFailureStatus?:number}):CurrentReadIssue{
+ const status=result.kind==='invalid'?result.readFailureStatus:result.kind==='http'?result.status:undefined;
+ if([401,403,404].includes(status??0))return 'denied';
+ if(status===409)return 'conflict';
+ if(result.kind==='network'||result.kind==='timeout'||(status??0)>=500)return 'temporary';
  return 'uncertain';
 }
 const unknown = { kind: 'unknown' } as const;
@@ -81,7 +82,7 @@ export function createJourney(transport: Transport) {
   }
 
   async function readAdultSession(context: AuthorisedReadContext, signal?: TransportSignal,onIssue?:(issue:CurrentReadIssue)=>void) {
-    const options = { bearerToken: context.bearerToken, ...(signal ? { signal } : {}) };
+    const options = { bearerToken: context.bearerToken, ...(signal ? { signal } : {}),...(onIssue?{classifyReadFailure:true as const}:{}) };
     const me = await transport.request('/api/v1/me', 'get', options);
     if (me.kind !== 'data') {onIssue?.(currentReadIssue(me));return me.kind === 'http' && me.status === 401 ? sessionUnavailable : unknown;}
     if (me.data.account.status !== 'ACTIVE' || me.data.account.id !== context.accountId
@@ -90,7 +91,7 @@ export function createJourney(transport: Transport) {
     return { kind: 'active' as const, options };
   }
 
-  async function checkCurrentFamily(context: AuthorisedReadContext, options: { bearerToken: string; signal?: TransportSignal },onIssue?:(issue:CurrentReadIssue)=>void) {
+  async function checkCurrentFamily(context: AuthorisedReadContext, options: { bearerToken: string; signal?: TransportSignal;classifyReadFailure?:true },onIssue?:(issue:CurrentReadIssue)=>void) {
     const family = await transport.request('/api/v1/families/current', 'get', options);
     if(family.kind!=='data')onIssue?.(currentReadIssue(family));
     if (family.kind === 'http' && family.status === 404 && family.error.code === 'CURRENT_FAMILY_NOT_FOUND') {

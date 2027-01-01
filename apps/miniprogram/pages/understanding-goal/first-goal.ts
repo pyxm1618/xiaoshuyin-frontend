@@ -1,13 +1,14 @@
 import type { Transport, TransportSignal } from '../../transport/index';
-import type { CaseLocator } from '../family-entry/journey';
+import { currentReadIssue } from '../family-entry/journey';
+import type { CaseLocator, CurrentReadIssue } from '../family-entry/journey';
 import { matchesSavedGoalContent, readUnderstandingGoal } from './goal';
 import type { DraftFields, GoalDraft, SaveRequest, UnderstandingGoalContext } from './goal';
 
-type FirstDraft = Extract<GoalDraft, { kind: 'new' }>;
+export type FirstDraft = Extract<GoalDraft, { kind: 'new' }>;
 type Dependency = SaveRequest['dependencyRefs'][number];
 type Snapshot = Awaited<ReturnType<typeof readUnderstandingGoal>>;
 export type BaselineSubmission = { basis: FirstDraft; content: string; key: string };
-type BaselineSource = { basis: FirstDraft; content: string; id: string; caseId: string; recordedAt: string };
+export type BaselineSource = { basis: FirstDraft; content: string; id: string; caseId: string; recordedAt: string };
 export type RecordedBaseline = BaselineSource & { origin: 'recorded'; key: string };
 export type RecoveredBaseline = BaselineSource & { origin: 'recovered' };
 export type BaselineReceipt = RecordedBaseline | RecoveredBaseline;
@@ -17,7 +18,7 @@ type BaselineOutcome = { kind: 'recorded'; receipt: RecordedBaseline }
   | { kind: 'unavailable' | 'changed' | 'unknown' | 'denied' | 'session' };
 type ReceiptOutcome = { kind: 'available'; source: RecoveredBaseline }
   | { kind: 'unavailable' | 'failed' | 'denied' | 'session' };
-type FirstSaveOutcome = { snapshot: Snapshot; notice: string; retry?: FirstSaveSubmission; hideBaseline?: true; sessionExpired?: true };
+type FirstSaveOutcome = { snapshot: Snapshot; notice: string; retry?: FirstSaveSubmission; hideBaseline?: true; sessionExpired?: true; temporaryPreflight?: true };
 const unknownSave = '暂时无法核实本次目标提交，重试会使用同一次提交。';
 
 export function firstDraftFieldsValid(fields: DraftFields): boolean {
@@ -36,16 +37,16 @@ function sameDraft(latest: GoalDraft | undefined, displayed: FirstDraft): latest
 
 async function readFirstGoalBasis(
   transport: Transport, context: UnderstandingGoalContext, locator: CaseLocator,
-  displayed: FirstDraft, signal: TransportSignal,
-): Promise<{ snapshot: Snapshot; dependencies?: Dependency[]; readFailed?: true; sessionExpired?: true }> {
-  const snapshot = await readUnderstandingGoal(transport, context, locator, signal, true);
+  displayed: FirstDraft, signal: TransportSignal, readSnapshot?: Snapshot,
+): Promise<{ snapshot: Snapshot; dependencies?: Dependency[]; issue?: CurrentReadIssue; sessionExpired?: true }> {
+  const snapshot = readSnapshot ?? await readUnderstandingGoal(transport, context, locator, signal, true);
   if (signal.cancelled || !sameDraft(snapshot.draft, displayed)) return { snapshot };
   const result = await transport.request('/api/v1/cases/{id}/problem-formulations/current', 'get', {
-    bearerToken: context.bearerToken, pathParams: { id: locator.caseId }, signal,
+    bearerToken: context.bearerToken, pathParams: { id: locator.caseId }, signal,classifyReadFailure:true,
   });
-  if (result.kind === 'http' && [401, 403, 404].includes(result.status)) return { snapshot: { view: { kind: 'unavailable' } },
-    ...(result.status === 401 ? { sessionExpired: true as const } : {}) };
-  if (result.kind !== 'data') return { snapshot, readFailed: true };
+  if (currentReadIssue(result)==='denied') return { snapshot: { view: { kind: 'unavailable' } },
+    ...((result.kind==='http'?result.status:result.kind==='invalid'?result.readFailureStatus:undefined) === 401 ? { sessionExpired: true as const } : {}) };
+  if (result.kind !== 'data') return { snapshot, issue: currentReadIssue(result) };
   if (signal.cancelled || result.status !== 200
     || result.data.caseVersion !== displayed.caseVersion) return { snapshot };
   const row = result.data.current;
@@ -69,12 +70,11 @@ async function readBaselineReceipt(
   basis: FirstDraft, signal: TransportSignal,
 ): Promise<ReceiptOutcome> {
   const result = await transport.request('/api/v1/cases/{id}/messages/first-goal-baseline-receipt', 'get', {
-    bearerToken: context.bearerToken, pathParams: { id: locator.caseId }, signal,
+    bearerToken: context.bearerToken, pathParams: { id: locator.caseId }, signal,classifyReadFailure:true,
   });
   if (signal.cancelled) return { kind: 'unavailable' };
-  if (result.kind === 'http' && result.status === 401) return { kind: 'session' };
-  if (result.kind === 'http' && [403, 404].includes(result.status)) return { kind: 'denied' };
-  if (result.kind !== 'data' || result.status !== 200) return { kind: 'failed' };
+  if (currentReadIssue(result)==='denied') return {kind:(result.kind==='http'?result.status:result.kind==='invalid'?result.readFailureStatus:undefined)===401?'session':'denied'};
+  if (result.kind !== 'data' || result.status !== 200) return { kind: currentReadIssue(result) === 'temporary' ? 'failed' : 'unavailable' };
   const row = result.data;
   if (row.state !== 'AVAILABLE' || row.caseId !== locator.caseId || row.caseVersion !== basis.caseVersion
     || row.formulationId !== basis.formulationId || row.formulationVersion !== basis.formulationVersion) return { kind: 'unavailable' };
@@ -92,7 +92,7 @@ export async function findGoalBaseline(
     if (signal.cancelled) return 'unavailable' as const;
     if (result.sessionExpired) return 'session' as const;
     if (result.snapshot.view.kind === 'unavailable') return 'denied' as const;
-    if (result.readFailed || result.snapshot.view.kind === 'failed') return 'failed' as const;
+    if (result.issue === 'temporary' || result.snapshot.readIssue === 'temporary') return 'failed' as const;
     return result.dependencies ? 'available' as const : 'unavailable' as const;
   };
   const first = await check();
@@ -103,9 +103,39 @@ export async function findGoalBaseline(
   return current === 'available' ? receipt : { kind: current };
 }
 
-function sameBaseline(source: RecoveredBaseline, baseline: BaselineReceipt): boolean {
+function sameBaseline(source: RecoveredBaseline, baseline: BaselineSource): boolean {
   return source.id === baseline.id && source.caseId === baseline.caseId && source.content === baseline.content
     && source.recordedAt === baseline.recordedAt && sameDraft(source.basis, baseline.basis);
+}
+
+// The recovery's private exact source comparator has no old idempotency key
+// and never projects the previous raw receipt. Only a freshly read receipt
+// under a current, authorized, still-empty goal can satisfy it.
+export type FirstSourceProof = (fresh: RecoveredBaseline)=>boolean;
+export function firstSourceProof(baseline: BaselineSource): FirstSourceProof {
+  const {basis, id, caseId, content, recordedAt}=baseline;
+  return fresh=>sameBaseline(fresh,{basis,id,caseId,content,recordedAt});
+}
+function temporarySnapshot(): Snapshot {return {view:{kind:'failed'},readIssue:'temporary'};}
+function firstPreflightTemporary(result: Awaited<ReturnType<typeof readFirstGoalBasis>>):boolean {
+  return result.issue==='temporary'||result.snapshot.readIssue==='temporary';
+}
+async function checkFirstSource(transport:Transport,context:UnderstandingGoalContext,locator:CaseLocator,
+  basis:FirstDraft,proof:FirstSourceProof,signal:TransportSignal,read:Awaited<ReturnType<typeof readFirstGoalBasis>>):
+  Promise<{snapshot:Snapshot;exact:boolean;sessionExpired?:true}>{
+  const {snapshot,dependencies,sessionExpired}=read;
+  if(sessionExpired)return {snapshot,exact:false,sessionExpired:true};
+  if(firstPreflightTemporary(read))return {snapshot:temporarySnapshot(),exact:false};
+  if(!dependencies||signal.cancelled)return {snapshot,exact:false};
+  const receipt=await readBaselineReceipt(transport,context,locator,basis,signal);
+  if(receipt.kind==='failed')return {snapshot:temporarySnapshot(),exact:false};
+  if(receipt.kind==='session'||receipt.kind==='denied')return {snapshot:{view:{kind:'unavailable'}},exact:false,
+    ...(receipt.kind==='session'?{sessionExpired:true as const}:{})};
+  return {snapshot,exact:receipt.kind==='available'&&proof(receipt.source)};
+}
+export async function verifyFirstDraftRecovery(transport:Transport,context:UnderstandingGoalContext,locator:CaseLocator,
+  basis:FirstDraft,proof:FirstSourceProof,signal:TransportSignal,snapshot:Snapshot){
+  return checkFirstSource(transport,context,locator,basis,proof,signal,await readFirstGoalBasis(transport,context,locator,basis,signal,snapshot));
 }
 
 export async function recordGoalBaseline(
@@ -143,37 +173,23 @@ export async function saveFirstGoal(
 ): Promise<FirstSaveOutcome> {
   const { baseline, fields, key } = submission;
   const { basis } = baseline;
-  const { snapshot, dependencies, readFailed, sessionExpired } = await readFirstGoalBasis(transport, context, locator, basis, signal);
+  const read = await readFirstGoalBasis(transport, context, locator, basis, signal);
+  const {snapshot,dependencies,sessionExpired}=read;
   if (signal.cancelled || !/^[a-f0-9]{32}$/.test(key) || (baseline.origin === 'recorded' && key === baseline.key) || baseline.caseId !== locator.caseId
     || !firstDraftFieldsValid(fields)) return { snapshot, notice: '目标内容或当前问题无法核对。' };
-  if (sessionExpired) return { snapshot, notice: '当前会话已失效，请重新登录。', sessionExpired: true };
-  if (!dependencies) {
-    if (submission.request && sameFirstGoal(snapshot, basis, submission.request)) {
-      return { snapshot, notice: '当前已读到相同的第 1 版待确认目标，本次提交的回执暂无法核实。' };
-    }
-    if (readFailed || snapshot.view.kind === 'failed') {
-      if (baseline.origin === 'recovered' && !submission.request) return { snapshot,
-        notice: '暂时无法核对原记录和保存条件，目标尚未提交。请重新查看。' };
-      const notice = submission.request ? unknownSave
-        : '你描述的情况已记录。暂时无法核对保存条件，目标尚未提交。请重试。';
-      return { snapshot, notice, retry: submission, ...(baseline.origin === 'recovered' ? { hideBaseline: true as const } : {}) };
-    }
-    return { snapshot, notice: withRecordedBaseline(snapshot, submission.request
-      ? '问题或理解版本已变化，仍无法核实原目标提交。' : '问题或理解版本已变化，暂未提交目标。') };
-  }
-
-  // A previously seen receipt is not current authority to SAVE. Re-read the
-  // exact sole source before either kind of first-goal SAVE.
-  const receipt = await readBaselineReceipt(transport, context, locator, basis, signal);
-  if (receipt.kind === 'session') return { snapshot: { view: { kind: 'unavailable' } },
-    notice: '当前会话已失效，请重新登录。', sessionExpired: true };
-  if (receipt.kind === 'failed') return submission.request ? { snapshot, notice: unknownSave, retry: submission, hideBaseline: true }
-    : { snapshot, notice: '暂时无法核对这条原记录，目标尚未提交。请重新查看。' };
-  if (receipt.kind !== 'available' || !sameBaseline(receipt.source, baseline)) return {
-    snapshot: receipt.kind === 'denied' ? { view: { kind: 'unavailable' } } : snapshot,
-    notice: submission.request ? '当前无法核对原记录及原目标提交，请重新查看。'
-      : '当前无法核对原记录，暂未提交目标。请重新查看。',
-  };
+  if(sessionExpired)return {snapshot,notice:'当前会话已失效，请重新登录。',sessionExpired:true};
+  if(!dependencies&&submission.request&&sameFirstGoal(snapshot,basis,submission.request))
+    return {snapshot,notice:'当前已读到相同的第 1 版待确认目标，本次提交的回执暂无法核实。'};
+  // Use the same exact preflight proof for initial SAVE and restoring a
+  // temporarily concealed draft. A former receipt never authorizes SAVE.
+  const verified=await checkFirstSource(transport,context,locator,basis,firstSourceProof(baseline),signal,read);
+  if(verified.sessionExpired)return {snapshot:verified.snapshot,notice:'当前会话已失效，请重新登录。',sessionExpired:true};
+  if(verified.snapshot.readIssue==='temporary')return submission.request
+    ? {snapshot,notice:unknownSave,retry:submission,hideBaseline:true}
+    : {snapshot:verified.snapshot,notice:'暂时未能读取保存前的当前版本或本人记录；本次没有发送保存。请重新读取后继续填写。',temporaryPreflight:true};
+  if(!verified.exact||!dependencies)return {snapshot:verified.snapshot,notice:withRecordedBaseline(verified.snapshot,submission.request
+    ? '当前无法核对原记录及原目标提交，请重新查看。'
+    : !dependencies?'问题或理解版本已变化，暂未提交目标。':'当前无法核对原记录，暂未提交目标。请重新查看。')};
   const evidence = { type: 'DIALOGUE_MESSAGE', id: baseline.id } as const;
   const body: SaveRequest = submission.request ?? {
     operation: 'SAVE', problemFormulationId: basis.formulationId, problemFormulationVersion: basis.formulationVersion,

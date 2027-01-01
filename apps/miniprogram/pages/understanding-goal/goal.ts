@@ -154,10 +154,10 @@ export async function readUnderstandingGoal(
   if (signal.cancelled || current.kind !== 'current' || current.caseId !== locator.caseId
     || current.version < locator.version || current.status === 'SAFETY_HOLD') return { view: unavailable };
   const result = await transport.request('/api/v1/cases/{id}/goals/current', 'get', {
-    bearerToken: context.bearerToken, pathParams: { id: current.caseId }, signal,
+    bearerToken: context.bearerToken, pathParams: { id: current.caseId }, signal,classifyReadFailure:true,
   });
   if (!signal.cancelled && result.kind !== 'data'
-    && !(result.kind === 'http' && [401, 403, 404].includes(result.status))) return { view: { kind: 'failed' },readIssue:currentReadIssue(result) };
+    && currentReadIssue(result)!=='denied') return { view: { kind: 'failed' },readIssue:currentReadIssue(result) };
   if (signal.cancelled || result.kind !== 'data' || result.data.caseId !== current.caseId || result.data.caseVersion !== current.version) {
     return { view: unavailable };
   }
@@ -169,7 +169,7 @@ export async function readOriginalForCurrentGoal(transport:Transport,context:Und
   let issue:CurrentReadIssue|undefined;const current=await createJourney(transport).readAuthorisedCurrent(context,signal,true,value=>{issue=value;onIssue?.(value);});
   if(signal.cancelled)return;if(current.kind==='unknown'){if(issue==='denied')lost?.();return;}if(current.kind!=='current'||current.status!=='OPEN'||current.phase!=='GOALS'||current.caseId!==locator.caseId||current.version!==basis.caseVersion){lost?.();return;}
   const result=await transport.request('/api/v1/cases/{id}/goals/current','get',{bearerToken:context.bearerToken,signal,
-    pathParams:{id:current.caseId},query:{baselineForGoalId:basis.goalId,baselineForGoalVersion:basis.goalVersion}});
+    pathParams:{id:current.caseId},classifyReadFailure:true,query:{baselineForGoalId:basis.goalId,baselineForGoalVersion:basis.goalVersion}});
   if(signal.cancelled)return;if(result.kind!=='data'){const issue=currentReadIssue(result);onIssue?.(issue);if(issue==='denied')lost?.();return;}if(result.data.caseId!==current.caseId||result.data.caseVersion!==basis.caseVersion){lost?.();return;}
   const projection=project(result.data,context,true,false), draft=projection.draft, src=result.data.ownOriginalBaseline;
   if(draft?.kind!=='revision'||draft.caseVersion!==basis.caseVersion||draft.formulationId!==basis.formulationId||draft.formulationVersion!==basis.formulationVersion||draft.goalId!==basis.goalId||draft.goalVersion!==basis.goalVersion||
@@ -652,7 +652,7 @@ export async function readCurrentObservation(transport:Transport,context:Underst
   if(context.readOnly||signal.cancelled)return;
   let issue:CurrentReadIssue|undefined;const current=await createJourney(transport).readAuthorisedCurrent(context,signal,true,value=>{issue=value;onIssue?.(value);});
   if(signal.cancelled)return;if(current.kind==='unknown'){if(issue==='denied')lost?.();return;}if(current.kind!=='current'||current.status!=='OPEN'||current.phase!=='GOALS'||current.caseId!==locator.caseId||current.version!==basis.caseVersion){lost?.();return;}
-  const res=await transport.request('/api/v1/cases/{id}/goals/current','get',{bearerToken:context.bearerToken,signal,pathParams:{id:locator.caseId},
+  const res=await transport.request('/api/v1/cases/{id}/goals/current','get',{bearerToken:context.bearerToken,signal,pathParams:{id:locator.caseId},classifyReadFailure:true,
     query:{observationForGoalId:basis.goalId,observationForGoalVersion:basis.goalVersion,observationKind:which}});
   if(signal.cancelled)return;if(res.kind!=='data'){const issue=currentReadIssue(res);onIssue?.(issue);if(issue==='denied')lost?.();return;}if(res.data.caseId!==locator.caseId||res.data.caseVersion!==basis.caseVersion){lost?.();return;}
   const exact=project(res.data,context,true,false).draft, row=res.data.ownCurrentObservation;
@@ -1103,15 +1103,25 @@ export function leaveSourceEditor<D extends SourceDraft>(panel:object,d:D,transi
 
 export function deferGoalDraft<D extends SourceDraft>(panel:object,d:D):D {return {...leaveSourceEditor(panel,d,'warm'),stage:'deferred'};}
 
-export type RevisionDraftRecovery<D extends SourceDraft>={basis:Revision;draft:D};
-export function holdRevisionDraft<D extends SourceDraft>(panel:object,basis:Revision,draft:D):RevisionDraftRecovery<D>{
- const selected=adoptingAction(formSources.get(panel)?.selection?.action);const clean=deferGoalDraft(panel,draft);
+// An unpublished draft may be retained only in its live component binding.
+// Both first and revised goals use the same authored-field retirement and
+// temporary/changed/denied recovery policy; their exact read proofs differ.
+export type GoalDraftRecovery<D extends SourceDraft,B extends GoalDraft=GoalDraft>={basis:B;draft:D};
+export type RevisionDraftRecovery<D extends SourceDraft>=GoalDraftRecovery<D,Revision>;
+export function holdGoalDraft<D extends SourceDraft,B extends GoalDraft>(panel:object,basis:B,draft:D):GoalDraftRecovery<D,B>{
+ const selected=basis.kind==='new'||adoptingAction(formSources.get(panel)?.selection?.action);
+ const clean=deferGoalDraft(panel,draft);
  return {basis,draft:selected?{...clean,answers:unadopt(clean.answers)}:clean};
+}
+export function holdRevisionDraft<D extends SourceDraft>(panel:object,basis:Revision,draft:D):RevisionDraftRecovery<D>{return holdGoalDraft(panel,basis,draft);}
+export function restoreGoalDraft<D extends SourceDraft>(recovery:GoalDraftRecovery<D>,snapshot:Snapshot,exact:boolean):{keep?:true;draft?:D;notice:string}{
+ if(snapshot.view.kind==='failed'&&snapshot.readIssue==='temporary')return {keep:true,notice:'暂时未能重新核实当前版本；本次没有发送保存，草稿暂留本页。'};
+ if(exact)return {draft:recovery.draft,notice:'已重新核实同一版目标，可以继续填写；未发送保存。'};
+ return {notice:snapshot.view.kind==='available'||snapshot.readIssue==='conflict'?'目标或基线已变化，请重新核对；原草稿不再用于其他版本。':'当前不能核实查看权限或目标，原草稿不再回显。'};
 }
 export function restoreRevisionDraft<D extends SourceDraft>(binding:{revisionRecovery?:RevisionDraftRecovery<D>},snapshot:Snapshot):{draft?:D;notice?:string}{
  const recovery=binding.revisionRecovery;if(!recovery)return {};
- if(snapshot.view.kind==='failed'&&snapshot.readIssue==='temporary')return {notice:'暂时未能重新核实当前版本；本次没有发送保存，草稿暂留本页。'};
- delete binding.revisionRecovery;
- if(snapshot.draft?.kind==='revision'&&scopesEqual(snapshot.draft,recovery.basis))return {draft:recovery.draft,notice:'已重新核实同一版目标，可以继续填写；未发送保存。'};
- return {notice:snapshot.view.kind==='available'||snapshot.readIssue==='conflict'?'目标或基线已变化，请重新核对；原草稿不再用于其他版本。':'当前不能核实查看权限或目标，原草稿不再回显。'};
+ const {keep,...result}=restoreGoalDraft(recovery,snapshot,snapshot.draft?.kind==='revision'&&scopesEqual(snapshot.draft,recovery.basis));
+ if(!keep)delete binding.revisionRecovery;
+ return result;
 }

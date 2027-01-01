@@ -1336,3 +1336,20 @@ describe('T025 request-bound projections on the actual platform adapter', () => 
     expect(calls.map(x=>x.url)).toEqual([rq,aq].map(x=>'https://api.test.invalid/api/v1/cases/'+id+'/scene?view='+x.view));
   });
 });
+
+test('opted-in GET failure status retains no invalid body or authorization and does not alter default transport results',async()=>{
+ const {createTransport}=await import('../../apps/miniprogram/transport/index');
+ const statusCases=[500,502,503,401,403,404,409,200];
+ for(const status of statusCases){
+   let sent;
+   const transport=createTransport({baseUrl:'https://api.test.invalid',platform:{request(init){
+     sent=init;queueMicrotask(()=>init.success({statusCode:status,data:'not a valid route response',header:{'Content-Type':'text/html'}}));return {abort(){}};
+   }}});
+   const path='/api/v1/cases/{id}/messages/first-goal-baseline-receipt',params={pathParams:{id:'00000000-0000-4000-8000-000000000001'},bearerToken:'isolated'};
+   expect(await transport.request(path,'get',params)).toEqual({kind:'invalid'});
+   const result=await transport.request(path,'get',{...params,classifyReadFailure:true});
+   expect(result).toEqual(status>=400?{kind:'invalid',readFailureStatus:status}:{kind:'invalid'});
+   expect(sent.url).toBe('https://api.test.invalid/api/v1/cases/00000000-0000-4000-8000-000000000001/messages/first-goal-baseline-receipt');
+   expect(sent.data).toBeUndefined();expect(sent.header.classifyReadFailure).toBeUndefined();
+ }
+});

@@ -43,8 +43,8 @@ function server(options = {}) {
       delete options.preflightFailure;
       queueMicrotask(() => kind === 'timeout'
         ? request.fail({ errMsg: 'request:fail timeout' })
-        : request.success({ statusCode: 500, data: JSON.stringify({
-          code: 'INTERNAL_ERROR', message: 'isolated preflight read failure',
+        : request.success({ statusCode: Number(kind), data: JSON.stringify({
+          code: kind==='401'?'UNAUTHENTICATED':kind==='403'?'FORBIDDEN':kind==='404'?'CASE_NOT_FOUND':kind==='409'?'STALE_CASE_VERSION':'INTERNAL_ERROR', message: 'isolated preflight read failure',
         }), header: { 'content-type': 'application/json' } }));
       return { abort() {} };
     }
@@ -153,7 +153,7 @@ async function mountGoal(options) {
   vi.stubGlobal('wx', { getRandomValues({ success }) { success({ randomValues: new Uint8Array(16).fill(++random).buffer }); } });
   await import('../../apps/miniprogram/pages/understanding-goal/index');
   const { transport, writes, calls } = server(options);
-  const panel = { ...registered.methods, data: registered.data, setData(patch) { this.data = { ...this.data, ...patch }; } };
+  const panel = { ...registered.methods, data: registered.data, setData(patch, done) { this.data = { ...this.data, ...patch }; done?.(); } };
   panel.configure(transport, testReadContext, locator);
   await panel.loadGoal();
   return { panel, writes, calls, hide: () => registered.pageLifetimes.hide.call(panel) };
@@ -392,18 +392,27 @@ it.each([
   const baseline = structuredClone(panel.data.baseline);
   options.preflightFailure = { endpoint, kind };
   await panel.submitFirstGoal();
-  expect(panel.data.draft).toEqual(draft);
-  const { deletion, ...recorded } = baseline;
-  expect(deletion).toEqual({ status: 'available' });
-  expect(panel.data.baseline).toEqual(recorded);
-  expect(panel.data.firstSavePending).toBe(true);
-  expect(panel.data.notice).toContain('目标尚未提交');
+  // A never-dispatched SAVE is not an unknown command. Conceal the
+  // disclosure, reread and keep exactly the personally entered fields.
+  expect(panel.data.draft).toBeNull();
+  expect(baseline.deletion).toEqual({ status: 'available' });
+  expect(panel.data.baseline).toEqual({content:'',status:'editing'});
+  expect(panel.data.firstSavePending).toBe(false);
+  expect(panel.data.notice).toContain('没有发送保存');
   expect(writes().map(call => call.path)).toEqual([casePath + '/messages']);
-
-  await panel.submitFirstGoal();
+  await panel.loadGoal();
+  expect(panel.data.draft.fields).toEqual(draft.fields);
+  expect(panel.data.draft.actionRows).toEqual(draft.actionRows);
+  expect(panel.data.draft.conditionRows).toEqual(draft.conditionRows);
+  expect(panel.data.draft.stage).toBe('deferred');
+  expect(panel.data.baseline.content).toBe('');
+  await panel.submitFirstGoal();expect(writes()).toHaveLength(1);
+  panel.openDraft();await panel.lookupRecordedBaseline();
+  expect(panel.data.baseline.recovery.content).toBe(observation);
+  panel.adoptRecordedBaseline();panel.considerDraft();await panel.submitFirstGoal();
   expect(panel.data.notice).toBe('已保存第 1 版目标，仍待你另行确认。');
   expect(writes()).toHaveLength(2);
-  expect(writes()[1]).toMatchObject({ path: casePath + '/goals', key: '02'.repeat(16),
+  expect(writes()[1]).toMatchObject({ path: casePath + '/goals', key: '03'.repeat(16),
     body: { operation: 'SAVE', baselineRefs: [evidence], targetDescription: values[0],
       observationMethod: values[1], observationWindow: values[2], parentActions: [values[3]],
       protectiveConditions: actualProtections, reviewPoint: values[5] } });
@@ -416,15 +425,15 @@ it.each([{ noManager: true }, { otherCase: 'f0000000-0000-4000-8000-000000000010
     await panel.submitBaseline();
     options.preflightFailure = { endpoint: '/goals/current', kind: '500' };
     await panel.submitFirstGoal();
-    expect(panel.data.firstSavePending).toBe(true);
+    expect(panel.data.firstSavePending).toBe(false);
     Object.assign(options, change);
+    await panel.loadGoal();
     await panel.submitFirstGoal();
     expect(panel.data.draft).toBeNull();
     expect(panel.data.baseline.content).toBe('');
     expect(panel.data.firstSavePending).toBe(false);
     expect(writes().map(call => call.path)).toEqual([casePath + '/messages']);
-    if (change.changedVersion) expect(panel.data.notice).toContain('情况已记录');
-    else expect(panel.data.notice).not.toContain('情况已记录');
+    expect(panel.data.notice).not.toContain('情况已记录');
   },
 );
 
@@ -472,8 +481,8 @@ it.each(['discard', 'leave', 'identity-change', 'case-change', 'save-preflight-f
     if (event === 'save-preflight-failure') {
       options.preflightFailure = { endpoint: '/goals/current', kind: '500' };
       await panel.submitFirstGoal();
-      expect(panel.data.firstSavePending).toBe(true);
-      expect(panel.data.baseline).toMatchObject({ status: 'recorded', content: observation });
+      expect(panel.data.firstSavePending).toBe(false);
+      expect(panel.data.baseline).toEqual({ status: 'editing', content: '' });
     }
     await panel.submitBaselineDeletion();
     expect(writes().map(call => call.path)).toEqual([casePath + '/messages']);
@@ -935,4 +944,120 @@ it('A2-r3 FIRST source re-read keeps current edits while opening the exact autho
  const before=structuredClone(panel.data.draft);delete options.holdReceipt;release();await reading;
  expect(panel.data.draft.fields).toEqual(before.fields);expect(panel.data.draft.answers).toEqual(before.answers);expect(panel.data.draft.actionRows).toEqual(before.actionRows);
  expect(panel.data.draft.sourceUI?.content).toBe(observation);expect(writes()).toHaveLength(1);
+});
+
+// First and revised goals share the unpublished-draft recovery rule, across
+// every read required to authorize a first SAVE, for both warm and cold source.
+const r7Wish='我想先听完再关屏。\n不替孩子说话🙂';
+const r7Review='下周日一起回看实际发生的事';
+const r7Endpoints=['/api/v1/me','/api/v1/families/current','/api/v1/cases','/goals/current','/problem-formulations/current','/first-goal-baseline-receipt'];
+async function prepareR7(source,extra={}) {
+  const options={...extra,...(source==='recovered'?{priorBaseline:priorReceipt()}: {})};
+  const mounted=await mountGoal(options),{panel}=mounted;
+  fillGoal(panel);panel.openDraft();
+  panel.realityInput({currentTarget:{dataset:{field:'originalExpectation'}},detail:{value:r7Wish}});
+  panel.updateDraft({currentTarget:{dataset:{index:5}},detail:{value:r7Review}});
+  panel.considerDraft();
+  if(source==='warm'){panel.updateBaseline({detail:{value:observation}});await panel.submitBaseline();}
+  else{await panel.lookupRecordedBaseline();panel.adoptRecordedBaseline();}
+  expect(panel.data.baseline.content).toBe(observation);
+  return {...mounted,options};
+}
+function assertR7TemporarilyHidden(panel) {
+  expect(panel.data.view.kind).toBe('failed');expect(panel.data.draft).toBeNull();
+  expect(panel.data.baseline).toEqual({content:'',status:'editing'});
+  expect(panel.data.firstSavePending).toBe(false);expect(panel.data.working).toBe(false);
+  expect(panel.data.notice).toContain('没有发送保存');expect(panel.data.notice).not.toContain('已变化');
+}
+function assertR7Recovered(panel) {
+  expect(panel.data.view.kind).toBe('available');expect(panel.data.draft?.stage).toBe('deferred');
+  expect(panel.data.draft.answers.originalExpectation).toBe(r7Wish);
+  expect(panel.data.draft.fields[5].value).toBe(r7Review);
+  expect(panel.data.draft.sourceUI).toBeNull();expect(panel.data.draft.original).toBeNull();
+  expect(panel.data.baseline).toEqual({content:'',status:'editing'});
+  expect(panel.data.firstSavePending).toBe(false);
+}
+for(const source of ['warm','recovered'])for(const endpoint of r7Endpoints)for(const kind of ['500','timeout'])
+it('R7 unpublished '+source+' '+endpoint+' '+kind,async()=>{
+  const {panel,writes,options}=await prepareR7(source);const old=writes().length;
+  const own=structuredClone(panel.data.draft);
+  options.preflightFailure={endpoint,kind};await panel.submitFirstGoal();
+  assertR7TemporarilyHidden(panel);expect(writes()).toHaveLength(old);
+  // An additional failure while recovering never presents an unverified draft.
+  options.preflightFailure={endpoint,kind};await panel.loadGoal();
+  assertR7TemporarilyHidden(panel);expect(writes()).toHaveLength(old);
+  await panel.loadGoal();assertR7Recovered(panel);
+  expect(panel.data.draft.fields).toEqual(own.fields);
+  expect(panel.data.draft.actionRows).toEqual(own.actionRows);
+  expect(panel.data.draft.conditionRows).toEqual(own.conditionRows);
+  expect(writes()).toHaveLength(old);
+  panel.openDraft();panel.considerDraft();await panel.submitFirstGoal();expect(writes()).toHaveLength(old);
+  panel.openDraft();await panel.lookupRecordedBaseline();panel.adoptRecordedBaseline();panel.considerDraft();
+  await panel.submitFirstGoal();
+  expect(writes()).toHaveLength(old+1);
+  expect(writes().at(-1).body).toMatchObject({operation:'SAVE',reviewPoint:r7Review,clarification:{originalExpectation:r7Wish}});
+  expect(panel.data.view.goal.status).toBe('待确认');
+});
+
+for(const source of ['warm','recovered'])for(const change of ['401','403','404','409','caseVersion','identity','familyManager','sourceId','sourceContent','sourceTime','leave','hide','presented'])
+it('R7 recovery refuses changed/denied binding '+source+' '+change,async()=>{
+  const {panel,writes,options,hide}=await prepareR7(source);const old=writes().length;
+  options.preflightFailure={endpoint:'/first-goal-baseline-receipt',kind:'500'};await panel.submitFirstGoal();
+  assertR7TemporarilyHidden(panel);
+  if(/^[0-9]+$/.test(change))options.receiptReply=()=>[Number(change),{code:change==='409'?'STALE_CASE_VERSION':'DENIED',message:'isolated'},noStore];
+  else if(change==='caseVersion')options.changedVersion=true;
+  else if(change==='identity')options.otherAccount='f0000000-0000-4000-8000-000000000090';
+  else if(change==='familyManager')options.noManager=true;
+  else if(change==='sourceId')options.priorBaseline={...priorReceipt(),messageId:'f0000000-0000-4000-8000-000000000091'};
+  else if(change==='sourceContent')options.priorBaseline=priorReceipt('不同的本人记录');
+  else if(change==='sourceTime')options.priorBaseline={...priorReceipt(),recordedAt:new Date(Date.parse(date)+1000).toISOString()};
+  else if(change==='hide'){hide();return expect(panel.data.draft).toBeNull();}
+  else if(change==='leave')panel.leaveGoalChapter();
+  else if(change==='presented')await panel.loadPresentedUnderstanding({});
+  await panel.loadGoal();expect(panel.data.draft).toBeNull();expect(panel.data.baseline.content).toBe('');
+  delete options.receiptReply;delete options.noManager;delete options.otherAccount;
+  if(change.startsWith('source'))options.priorBaseline=priorReceipt();
+  await panel.loadGoal();panel.openDraft();expect(panel.data.draft?.answers.originalExpectation).not.toBe(r7Wish);
+  expect(writes()).toHaveLength(old);
+});
+
+for(const source of ['warm','recovered'])for(const endpoint of r7Endpoints)
+it('R7 already dispatched '+source+' '+endpoint+' retries immutable original body and key',async()=>{
+  const {panel,writes,options}=await prepareR7(source,{saveLostBeforeWrite:true});
+  await panel.submitFirstGoal();expect(panel.data.firstSavePending).toBe(true);
+  const sent=structuredClone(writes().at(-1)),old=writes().length;
+  options.preflightFailure={endpoint,kind:'500'};await panel.submitFirstGoal();
+  expect(writes()).toHaveLength(old);expect(panel.data.firstSavePending).toBe(true);
+  expect(panel.data.notice).toContain('同一次提交');
+  await panel.submitFirstGoal();expect(writes()).toHaveLength(old+1);expect(writes().at(-1)).toEqual(sent);
+  expect(panel.data.view.goal.status).toBe('待确认');
+});
+
+for(const source of ['warm','recovered'])it('R7 source retirement preserves independent rows but discards unedited source-derived text '+source,async()=>{
+ const {panel,writes,options}=await prepareR7(source);const old=writes().length;
+ await useActualObservation(panel);
+ expect(panel.data.draft.stage).toBe('considering');expect(panel.data.draft.answers.adoption).toBe('ADOPTED');
+ panel.openDraft();
+ const raw=panel.data.draft.sourceUI.content,part='睡前关屏以后',start=Array.from(raw.slice(0,raw.indexOf(part))).length;
+ panel.sourceRole({currentTarget:{dataset:{role:'reviewPoint'}}});
+ panel.sourcePoint({currentTarget:{dataset:{position:start}}});
+ panel.sourcePoint({currentTarget:{dataset:{position:start+[...part].length-1}}});
+ expect(panel.data.draft.fields[5].value).toBe(part);
+ panel.considerDraft();options.preflightFailure={endpoint:'/first-goal-baseline-receipt',kind:'500'};
+ await panel.submitFirstGoal();assertR7TemporarilyHidden(panel);
+ await panel.loadGoal();assertR7Recovered(panel);
+ expect(panel.data.draft.answers.adoption).toBe('DRAFT');
+ expect(JSON.stringify(panel.data.draft)).not.toContain(messageId);
+ expect(panel.data.draft.answers.realityChange.baseline?.ref).toBeUndefined();
+ expect(writes()).toHaveLength(old);
+});
+
+for(const source of ['warm','recovered'])for(const endpoint of r7Endpoints)for(const status of [401,403,404,409])
+it('R7 actual refusal never creates a temporary recoverable draft '+source+' '+endpoint+' '+status,async()=>{
+ const {panel,writes,options}=await prepareR7(source);const old=writes().length;
+ options.preflightFailure={endpoint,kind:String(status)};
+ await panel.submitFirstGoal();expect(panel.data.draft).toBeNull();
+ expect(panel.data.firstSavePending).toBe(false);expect(panel.data.baseline.content).toBe('');
+ await panel.loadGoal();panel.openDraft();expect(panel.data.draft?.answers.originalExpectation).not.toBe(r7Wish);
+ expect(writes()).toHaveLength(old);
 });

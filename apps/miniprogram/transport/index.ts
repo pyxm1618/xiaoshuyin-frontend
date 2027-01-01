@@ -121,6 +121,8 @@ export type RequestOptions<Path extends keyof paths, Method extends OperationMet
   bearerToken?: string;
   signal?: TransportSignal;
   timeoutMs?: number;
+  // Optional local failure classification for GET only; no acceptance of an invalid body.
+  classifyReadFailure?: Method extends 'get' ? true : never;
 } & (Path extends typeof mePath
   ? Omit<ContractOptions<OperationFor<Path, Method>>, 'query'> & { query?: MeExportHistoryQuery | MeReceiptQuery | MeSourceQuery | { view?: never; cursor?: never; caseId?: never; scopeKind?: never } }
   : Path extends typeof staffDataRequestListPath
@@ -160,7 +162,7 @@ type RawTransportResult<Path extends keyof paths, Method extends OperationMethod
   | { kind: 'network' }
   | { kind: 'timeout' }
   | { kind: 'cancelled' }
-  | { kind: 'invalid' };
+  | { kind: 'invalid'; readFailureStatus?: number };
 
 type StaffDataRequestListRoute = typeof staffDataRequestListPath;
 type StaffWorkRead = RawTransportResult<StaffDataRequestListRoute,'get'>;
@@ -500,6 +502,7 @@ export interface TransportConfig {
 }
 
 interface RuntimeOptions {
+  classifyReadFailure?: true;
   originalAttachment?: boolean;
   exportVersion?: boolean;
   query?: Record<string, unknown>;
@@ -583,7 +586,7 @@ function buildInit(
   return init;
 }
 
-type DispatchResult = ReturnType<typeof decodeResponse> | (Extract<ReturnType<typeof decodeResponse>,{kind:'data'}> & {originalBytes:ArrayBuffer}) | { kind: 'timeout' } | { kind: 'cancelled' } | { kind: 'network' };
+type DispatchResult = ReturnType<typeof decodeResponse> | {kind:'invalid';readFailureStatus?:number} | (Extract<ReturnType<typeof decodeResponse>,{kind:'data'}> & {originalBytes:ArrayBuffer}) | { kind: 'timeout' } | { kind: 'cancelled' } | { kind: 'network' };
 
 function classifyFailure(errMsg: string): DispatchResult {
   const reason = errMsg.replace(/^request:fail\s*/i, '').trim().toLowerCase();
@@ -626,6 +629,7 @@ function dispatch(
   method: string,
   exportVersion: boolean,
   ownObservedMemberName: boolean,
+  classifyReadFailure: boolean,
 ): Promise<DispatchResult> {
   return new Promise((resolve) => {
     let settled = false;
@@ -658,10 +662,18 @@ function dispatch(
       task = platform.request({
         ...init,
         success: ({ statusCode, data, header }) => {
-          settle(() => init.responseType === 'arraybuffer' ? decodeReturnFile(statusCode,data,header,init.url)
-            : ((path === memberPatchPath && method === 'patch') || (path === ownObservedMemberNamesPath && method === 'get'))
-              ? decodeOwnObservedMemberResponse(path, method, statusCode, data, header, init, ownObservedMemberName)
-              : decodeResponse(path, method, statusCode, data, header, init.url, init.data, exportVersion, init.header['If-Match']));
+          settle(() => {
+            const decoded=init.responseType === 'arraybuffer' ? decodeReturnFile(statusCode,data,header,init.url)
+              : ((path === memberPatchPath && method === 'patch') || (path === ownObservedMemberNamesPath && method === 'get'))
+                ? decodeOwnObservedMemberResponse(path, method, statusCode, data, header, init, ownObservedMemberName)
+                : decodeResponse(path, method, statusCode, data, header, init.url, init.data, exportVersion, init.header['If-Match']);
+            // A gateway 5xx (or a denied/conflicting read) can lack the
+            // route's formal error schema or no-store header. Never decode
+            // it as valid data; expose only the opted-in failure status to
+            // the local editor, so it can withhold its own draft and retry.
+            return classifyReadFailure&&decoded.kind==='invalid'&&Number.isInteger(statusCode)&&statusCode>=400&&statusCode<=599
+              ? {kind:'invalid',readFailureStatus:statusCode} : decoded;
+          });
         },
         fail: ({ errMsg }) => {
           settle(() => classifyFailure(errMsg));
@@ -839,7 +851,7 @@ export function createTransport(config: TransportConfig): Transport {
       const result = await runOwnedRequest({
         owner,
         timeoutMs,
-        execute: (signal) => dispatch(platform, init, signal, path, method, runtime?.exportVersion === true, ownObservedMemberName),
+        execute: (signal) => dispatch(platform, init, signal, path, method, runtime?.exportVersion === true, ownObservedMemberName, method==='get'&&runtime?.classifyReadFailure===true),
       });
       diagnose?.(result.kind);
       return result;

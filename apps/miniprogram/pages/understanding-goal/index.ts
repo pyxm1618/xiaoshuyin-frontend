@@ -1,4 +1,4 @@
-import {beginGoalSourceRead,finishOriginalSourceRead,finishFirstSourceRead,finishNewSourceRead,reconcileObservationBinding,invalidateGoalContext,leaveSourceEditor,deferGoalDraft,holdRevisionDraft,restoreRevisionDraft,applyAuthoredGoalEdit,hasAdoptableReality,observationMethods,formSources,clearGoalSources,installSource,quoteChoices,visibleMeasureChoices as measureChoices,type V3PanelDraft,change, collectGoalDraft, controlChoices, openGoalFormDraft, changeIndependentProtection, changeActionRows, physicalValuesChanged, revisionChangesBaseline,unadopt,type GoalFormDraft} from './goal';
+import {beginGoalSourceRead,finishOriginalSourceRead,finishFirstSourceRead,finishNewSourceRead,reconcileObservationBinding,invalidateGoalContext,leaveSourceEditor,deferGoalDraft,holdRevisionDraft,restoreRevisionDraft,holdGoalDraft,restoreGoalDraft,applyAuthoredGoalEdit,hasAdoptableReality,observationMethods,formSources,clearGoalSources,installSource,quoteChoices,visibleMeasureChoices as measureChoices,type V3PanelDraft,change, collectGoalDraft, controlChoices, openGoalFormDraft, changeIndependentProtection, changeActionRows, physicalValuesChanged, revisionChangesBaseline,unadopt,type GoalFormDraft} from './goal';
 import type { Transport } from '../../transport/index';
 import type { RequestOwner } from '../../transport/lifecycle';
 import { createRequestOwner } from '../../transport/lifecycle';
@@ -7,8 +7,8 @@ import { createOwnMessageDeletion } from '../parent-data-rights/own-message-dele
 import type { OwnMessageDeletionView } from '../parent-data-rights/own-message-deletion';
 import type { DraftFields, GoalView, UnderstandingGoalContext } from './goal';
 import { confirmDisplayedGoal, readOriginalForCurrentGoal, readUnderstandingGoal, saveRevisedGoal } from './goal';
-import { findGoalBaseline, firstDraftFieldsValid, recordGoalBaseline, saveFirstGoal } from './first-goal';
-import type { BaselineReceipt, BaselineSubmission, FirstSaveSubmission, RecoveredBaseline } from './first-goal';
+import { findGoalBaseline, firstDraftFieldsValid, recordGoalBaseline, saveFirstGoal,firstSourceProof,verifyFirstDraftRecovery } from './first-goal';
+import type { BaselineReceipt, BaselineSubmission, FirstSaveSubmission, RecoveredBaseline, FirstDraft, FirstSourceProof } from './first-goal';
 
 type Panel = { kind: 'hidden' | 'ready' | 'loading' | 'submitting' | 'formulation-only' | 'session-unavailable' } | GoalView;
 type FormulationPanel = {
@@ -29,6 +29,7 @@ type Binding = {
   reviewing?: boolean;
   revisionRetry?: import('./goal').RevisionRetry;
   revisionRecovery?:import('./goal').RevisionDraftRecovery<DraftPanel>;
+  firstRecovery?:import('./goal').GoalDraftRecovery<DraftPanel,FirstDraft>&{source:FirstSourceProof};
   pendingObservation?:import('./goal').ObservationCommand;
   confirmRetry?: {caseVersion:number;goalId:string;goalVersion:number;key:string};
   submitting?: boolean;
@@ -94,7 +95,7 @@ Component({
     async loadPresentedUnderstanding(presented: PresentedUnderstanding): Promise<void> {
       const binding = bindings.get(this);
       if (!binding) return;
-      if(binding.revisionRecovery||formSources.has(this)||this.data.draft?.original||this.data.draft?.sourceUI)this.leaveGoalChapter();
+      if(binding.revisionRecovery||binding.firstRecovery||formSources.has(this)||this.data.draft?.original||this.data.draft?.sourceUI)this.leaveGoalChapter();
       const epoch=binding.chapterEpoch;
       await new Promise<void>(rendered => this.setData({ view: { kind: 'formulation-only' } }, rendered));
       if (bindings.get(this) !== binding||binding.chapterEpoch!==epoch) return;
@@ -128,13 +129,26 @@ Component({
       binding.baselineDeletion.clear();
       this.setData({ view: { kind: 'loading' }, reviewing: false, notice: '', draft: null,
         baseline: emptyBaseline, firstSavePending: false });
-      const snapshot = await readUnderstandingGoal(binding.transport, binding.context, binding.locator, owner.signal, true);
+      let snapshot = await readUnderstandingGoal(binding.transport, binding.context, binding.locator, owner.signal, true);
       if (!owner.active||bindings.get(this)!==binding||binding.chapterEpoch!==chapter) return;
+      let recoveredFirst:{draft?:DraftPanel;notice?:string}={};
+      const first=binding.firstRecovery;
+      if(first){
+        const checked=await verifyFirstDraftRecovery(binding.transport,binding.context,binding.locator,first.basis,first.source,owner.signal,snapshot);
+        if(!owner.active||bindings.get(this)!==binding||binding.chapterEpoch!==chapter||binding.firstRecovery!==first)return;
+        snapshot=checked.snapshot;
+        if(checked.sessionExpired){
+          this.clear();this.setData({view:{kind:'session-unavailable'},notice:'当前会话已失效，请重新登录。'});return;
+        }
+        const {keep,...result}=restoreGoalDraft(first,snapshot,checked.exact);
+        if(!keep)delete binding.firstRecovery;
+        recoveredFirst=result;
+      }
       clearGoalSources(this);
       reconcileObservationBinding(binding,snapshot);
       binding.snapshot = snapshot;
       const recovered=restoreRevisionDraft(binding,snapshot);
-      this.setData({ view: binding.pendingObservation&&snapshot.view.kind==='available'?{...snapshot.view,canConfirm:false}:snapshot.view,...recovered });
+      this.setData({ view: binding.pendingObservation&&snapshot.view.kind==='available'?{...snapshot.view,canConfirm:false}:snapshot.view,...recovered,...recoveredFirst });
     },
     openDraft(): void {
       const binding = bindings.get(this);
@@ -255,7 +269,7 @@ Component({
     discardDraft(): void {
       const binding = bindings.get(this);
       if (!binding || binding.submitting || binding.pendingObservation || binding.pendingBaseline || binding.pendingFirstSave) return;
-      delete binding.revisionRecovery;
+      delete binding.revisionRecovery;delete binding.firstRecovery;
       const recorded = binding.baseline?.origin === 'recorded';
       delete binding.baseline;
       delete binding.recoveredCandidate;
@@ -349,7 +363,7 @@ Component({
       const binding = bindings.get(this);
       if (!binding) return;
       binding.chapterEpoch=(binding.chapterEpoch??0)+1;
-      if(binding.revisionRecovery){delete binding.revisionRecovery;if(!binding.submitting)binding.owner?.cancel();this.setData({notice:''});}
+      if(binding.revisionRecovery||binding.firstRecovery){delete binding.revisionRecovery;delete binding.firstRecovery;if(!binding.submitting)binding.owner?.cancel();this.setData({notice:''});}
       this.formulationPanel()?.clear();
       if(formSources.has(this)||this.data.draft?.original||this.data.draft?.sourceUI){
         if(!binding.submitting) binding.owner?.cancel();
@@ -468,7 +482,7 @@ Component({
       binding.baselineDeletion.clear();
       binding.owner?.cancel();
       const owner = createRequestOwner();
-      binding.owner = owner;
+      binding.owner = owner;const chapter=binding.chapterEpoch;
       this.setData({ working: true, notice: '' });
       const coldSave = baseline.origin === 'recovered'
         ? { owner, dispatched: !!binding.pendingFirstSave?.request } : undefined;
@@ -492,6 +506,18 @@ Component({
         this.setData({ view: { kind: 'session-unavailable' }, notice: outcome.notice });
         return;
       }
+      if(outcome.temporaryPreflight){
+        // No SAVE has reached the server. Retain only the authored form and
+        // a private exact source comparator; the old receipt/key/choice are
+        // not reusable. Reread the complete first-goal proof before showing
+        // the draft again. The person must reopen and select a fresh source.
+        if(binding.chapterEpoch===chapter)binding.firstRecovery={...holdGoalDraft(this,baseline.basis,draft),source:firstSourceProof(baseline)};
+        clearGoalSources(this);
+        binding.snapshot=outcome.snapshot;
+        delete binding.pendingFirstSave;delete binding.baseline;delete binding.recoveredCandidate;
+        this.setData({view:outcome.snapshot.view,draft:null,baseline:emptyBaseline,firstSavePending:false,working:false,notice:outcome.notice});return;
+      }
+      delete binding.firstRecovery;
       if (outcome.retry) {
         binding.pendingFirstSave = outcome.retry;
         if (outcome.hideBaseline) {
@@ -502,6 +528,8 @@ Component({
         this.setData({ firstSavePending: true, working: false, notice: outcome.notice });
         return;
       }
+      if(outcome.snapshot.view.kind==='unavailable'){this.clear();this.setData({view:outcome.snapshot.view,notice:outcome.notice});return;}
+      clearGoalSources(this);
       binding.snapshot = outcome.snapshot;
       delete binding.pendingFirstSave;
       delete binding.baseline;
