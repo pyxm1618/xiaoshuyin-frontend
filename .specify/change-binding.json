@@ -1,10 +1,12 @@
 {
   "repository": "pyxm1618/xiaoshuyin-frontend",
-  "feature": "001-fe-wechat-runtime-transport",
+  "feature": "004-fe-assessment-triage",
   "kind": "implementation",
   "files": {
-    "apps/miniprogram/transport/index.ts": "d785fc6ba51ee56933ae82ac82b7f7598f813ba273197aac23b8c13dbda775f1",
-    "apps/miniprogram/transport/lifecycle.ts": "e2df356f99025e405388c9d2d021e3547c84c98c7cc2ffe4ab6b867b5e95ba14",
-    "tests/fe-001/lifecycle.test.mjs": "200764fec50576e5d857c23ddd25f536cc5c1aa9e772fddc288395fb0f36c5ae"
+    "apps/miniprogram/pages/assessment-response/prompt.ts": "bdfb0434c7af3f6bdc7606b8ad13e070c31965aba5e1765c6ef32c49ad6cbd47",
+    "apps/miniprogram/pages/family-entry/index.wxml": "c3b06e3545d99c672d13c7b7d020551fc5def8f341283f942be6996c0e1da0ff",
+    "tests/family-entry/assessment-answer.test.mjs": "6b1badc5eaf892c7a58035309708515c25669e8477c232a4d41f5760d42f51de",
+    "apps/miniprogram/pages/first-problem/index.wxml": "997e3779210c381c5315769bdd03fff231ba1b5612611736c18b7eac58061516",
+    "tests/first-problem/component.test.mjs": "b69cbd64a07e6d69f8d319cea54b506a98c93fd820f0012e3d6f90c1db0ad7fe"
   }
 }
