@@ -1,4 +1,4 @@
-import type { components } from '../../../../packages/generated/openapi';
+import type { components, operations } from '../../../../packages/generated/openapi';
 import { createJourney } from '../family-entry/journey';
 import type { CaseLocator, PresentedUnderstanding } from '../family-entry/journey';
 import type { Transport, TransportSignal } from '../../transport/index';
@@ -53,6 +53,7 @@ function carryUnchanged(
 }
 
 const correctionLabels = {
+  primaryProblem: '主要问题', keyFactors: '关键因素',
   alternativeExplanations: '可能的解释', sceneFit: '适用情况',
   reassessmentConditions: '何时重新评估', exitConditions: '何时结束',
 } as const;
@@ -65,12 +66,18 @@ function correctionItems(formulation: Formulation): CorrectionItem[] {
     ...(['alternativeExplanations', 'reassessmentConditions', 'exitConditions'] as const).flatMap(field =>
       formulation[field].map(({ text }, index) => ({ field, index, text }))),
     ...(formulation.sceneFit.trim() ? [{ field: 'sceneFit' as const, index: 0, text: formulation.sceneFit }] : []),
+    {field:'primaryProblem',index:0,text:formulation.primaryProblem.text},
+    ...formulation.keyFactors.map((factor,index)=>({field:'keyFactors' as const,index,text:factor.text})),
   ];
 }
 type Field = { key: number; label: string; text: string; aiGenerated?: boolean };
-export type FormulationView = { kind: 'unavailable' } | {
-  kind: 'present'; version: number; status: string; needsReview: boolean;
-  primaryProblem: string; primaryAiGenerated: boolean; evidenceTypes: string; fields: Field[]; canDispute: boolean; canConfirm: boolean; correctableItems: { position: number; label: string; text: string }[];
+type ReviewItem = { label:string; text:string; recordedAt:string };
+export type RecheckMaterial = { mode:string; items:ReviewItem[]; limited:boolean };
+export type FormulationView = { kind: 'unavailable' } | { kind:'recheck-readonly'; recheckMaterial:RecheckMaterial } | {
+  kind:'recheck'; version:number; primary:string; alternatives:string[]; material:RecheckMaterial; actionLabel:string;
+} | {
+  kind: 'present'; recheckMaterial?:RecheckMaterial; version: number; status: string; needsReview: boolean;
+  primaryProblem: string; primaryAiGenerated: boolean; evidenceTypes: string; fields: Field[]; canDispute: boolean; canConfirm: boolean; canAddFactor:boolean; correctableItems: { position: number; label: string; text: string }[];
 };
 type Snapshot = { view: FormulationView; notice?: string; basis?: ResponseBasis; correction?: CorrectionBasis };
 type Readback = Snapshot & { notice: string; goalsReady?: true };
@@ -91,6 +98,19 @@ const unknownLabels: Record<Formulation['unknowns'][number]['state'], string> = 
   DECLINED: '此前未提供',
   NOT_APPLICABLE: '不适用',
 };
+const fieldLabels: Readonly<Record<string,string>> = {
+  DIGITAL_USE:'孩子的数字使用','01002.emotion':'孩子的情绪','01003.family_relationship':'亲子关系',
+  'a1001.devices':'使用的设备','a1001.reported_age_years':'所报告的年龄',
+  'a2003.expected_duration':'期望的使用时长','a2003.reason':'提出这个期望的原因','a2003.prior_methods':'先前试过的做法',
+  'a2003.observed_effect':'已经观察到的效果','a2003.difficulties':'遇到的困难',
+  'a1001.impact.sleep':'睡眠受到的影响','a1001.impact.study_or_necessary_affairs':'学习或必要事务受到的影响',
+  'a1001.impact.real_world_activity_displacement':'现实活动受到的影响',
+  'a1001.duration.learning_research_homework':'学习使用时长','a1001.duration.necessary_contact':'必要联系时长',
+  'a1001.duration.entertainment_gaming_video_social_non_learning':'娱乐使用时长',
+  'a1001.duration.total_auxiliary':'总使用时长','a1001.duration.historical_band_auxiliary':'之前的使用时长',
+};
+function familyTopic(text:string):string { return Object.prototype.hasOwnProperty.call(fieldLabels,text)?fieldLabels[text]!:(/^(?:a[0-9]{4}|[0-9]{5})\.[a-z0-9_.]+$/.test(text)?'一项待核对的材料':text); }
+function familyText(text:string):string { return Object.prototype.hasOwnProperty.call(fieldLabels,text) ? fieldLabels[text]! : text; }
 const evidenceLabels = { DIALOGUE_MESSAGE: '对话记录', ASSERTION: '陈述记录', OBSERVATION: '观察记录' };
 
 async function readExact(
@@ -135,11 +155,11 @@ function projectFormulation(context: FormulationContext, formulation: Formulatio
     && provenance[`alternative.${index}`] !== 'LABEL_REQUIRED' ? [{ index, text: item.text }] : []);
   const fields = [
     ...visibleFactors,
-    { label: '适用情况', text: formulation.sceneFit },
-    ...formulation.unknowns.map(item => ({ label: '资料状态', text: item.topic + '：' + unknownLabels[item.state] })),
+    { label: '适用情况', text: familyText(formulation.sceneFit) },
+    ...formulation.unknowns.map(item => ({ label: '资料状态', text: familyTopic(item.topic) + '：' + unknownLabels[item.state] })),
     ...formulation.conflicts.flatMap(item => item && typeof item === 'object'
       && 'topic' in item && typeof item.topic === 'string'
-      ? [{ label: '资料不一致', text: item.topic }] : []),
+      ? [{ label: '资料不一致', text: familyTopic(item.topic) }] : []),
     ...corrections.map(item => ({ label: '其他可能的解释', text: item.text,
       aiGenerated: provenance[`alternative.${item.index}`] === 'AI_GENERATED' })),
     ...formulation.reassessmentConditions.map(item => ({ label: '何时重新评估', text: item.text })),
@@ -152,8 +172,11 @@ function projectFormulation(context: FormulationContext, formulation: Formulatio
   const mayRespond = mayReview && formulation.status === 'PRESENTED';
   const correctableItems = mayReview
     && (formulation.status === 'PRESENTED' || formulation.status === 'DISPUTED')
-    ? correctionItems(formulation).filter(item => item.field !== 'alternativeExplanations'
-      || provenance[`alternative.${item.index}`] !== 'LABEL_REQUIRED') : [];
+    ? correctionItems(formulation).filter(item => {
+      if(item.field === 'primaryProblem') return primaryReadable;
+      if(item.field === 'keyFactors') return provenance[`factor.${item.index}`] !== 'LABEL_REQUIRED' && !!item.text.trim();
+      return item.field !== 'alternativeExplanations' || provenance[`alternative.${item.index}`] !== 'LABEL_REQUIRED';
+    }) : [];
   const responseBasis = { id: formulation.id, version: formulation.version, caseVersion };
   const canDispute = mayRespond;
   const canConfirm = mayRespond && coreReadable;
@@ -163,8 +186,8 @@ function projectFormulation(context: FormulationContext, formulation: Formulatio
       needsReview: formulation.reviewState === 'NEEDS_REVIEW', primaryProblem: primaryReadable ? formulation.primaryProblem.text : '',
       primaryAiGenerated: provenance.primary === 'AI_GENERATED',
       evidenceTypes: [...new Set(evidenceRefs.map(ref => evidenceLabels[ref.type]))].join('、'),
-      fields, canDispute, canConfirm,
-      correctableItems: correctableItems.map(({ field, text }, position) => ({ position, label: correctionLabels[field], text })),
+      fields, canDispute, canConfirm, canAddFactor:mayReview && coreReadable && (formulation.status==='PRESENTED'||formulation.status==='DISPUTED'),
+      correctableItems: correctableItems.map(({ field, text }, position) => ({ position, label: correctionLabels[field], text:field === 'sceneFit' ? familyText(text) : text })),
     },
     ...(canDispute || canConfirm ? { basis: responseBasis } : {}),
     ...(correctableItems.length ? { correction: { ...responseBasis, items: correctableItems } } : {}),
@@ -262,7 +285,7 @@ export function disputeDisplayedFormulation(
 
 export async function correctDisplayedField(
   transport: Transport, context: FormulationContext, locator: CaseLocator, displayed: CorrectionBasis,
-  selected: number, replacement: string, key: string, signal: TransportSignal,
+  selected: number, replacement: string, key: string, signal: TransportSignal, sameSourcesConfirmed = false,
 ): Promise<Readback> {
   if (context.readOnly === true || !/^[a-f0-9]{32}$/.test(key)) {
     return { ...hidden, notice: '暂时无法查看或提交这版理解。' };
@@ -280,11 +303,20 @@ export async function correctDisplayedField(
   if (!Number.isInteger(selected) || !original || !text || original.text.trim() === text) {
     return { ...before, notice: '请填写与原文字不同的内容。' };
   }
+  const keyed = original.field === 'primaryProblem' || original.field === 'keyFactors';
+  if (keyed && !sameSourcesConfirmed) return { ...before, notice: '请先核对：只是更正表述，原材料仍适用。如材料本身不符，可以提出异议。' };
+  if (original.field === 'sceneFit' && familyText(original.text) === text) return { ...before, notice: '请填写与原文字不同的内容。' };
   const corrected = correctionItems(originalFormulation).map(item =>
     item.field === original.field && item.index === original.index ? { ...item, text } : item);
-  const changes: components['schemas']['ProblemFormulationContentChanges'] = original.field === 'sceneFit'
-    ? { sceneFit: text }
-    : { [original.field]: corrected.filter(item => item.field === original.field).map(({ text }) => ({ text })) };
+  let changes: components['schemas']['ProblemFormulationContentChanges'];
+  if (original.field === 'primaryProblem') changes = {primaryProblem:{...originalFormulation.primaryProblem,text}};
+  else if (original.field === 'keyFactors') changes = {keyFactors:originalFormulation.keyFactors.map((v,i)=>i===original.index?{...v,text}:v)};
+  else if (original.field === 'sceneFit') changes = {sceneFit:text};
+  else changes = { [original.field]: corrected.filter(item => item.field === original.field).map(({ text }) => ({ text })) };
+  const sameCoreSources = (row:Formulation) => sameEvidenceText(
+    changes.primaryProblem ?? originalFormulation.primaryProblem, row.primaryProblem
+  ) && row.keyFactors.length === originalFormulation.keyFactors.length &&
+    (changes.keyFactors ?? originalFormulation.keyFactors).every((v,i)=>sameEvidenceText(v,row.keyFactors[i]));
   const updated = await transport.request('/api/v1/cases/{id}/problem-formulations/{version}/corrections', 'post', {
     bearerToken: context.bearerToken, signal, pathParams: { id: locator.caseId, version: current.version },
     header: { 'If-Match': `"case-v${current.caseVersion}"`, 'Idempotency-Key': key },
@@ -306,7 +338,9 @@ export async function correctDisplayedField(
       && row.supersedesVersion === current.version && row.status === 'PRESENTED'
       && row.userResponse?.kind === 'CORRECTION' && row.userResponse.actorPersonId === context.personId
       && row.userResponse.respondedAt === saved.userResponse?.respondedAt
-      && sameCorrectionItems(correctionItems(row), corrected))) {
+      && (!keyed || sameCoreSources(row)) && sameCorrectionItems(
+        correctionItems(row).filter(item=>keyed||item.field!=='keyFactors'&&item.field!=='primaryProblem'),
+        corrected.filter(item=>keyed||item.field!=='keyFactors'&&item.field!=='primaryProblem')))) {
     pendingCorrectionSource.delete(context);
     carryUnchanged(context, originalFormulation, current.caseVersion, saved, verified, updated.data.caseVersion,
       original.field === 'alternativeExplanations' ? original.index : -1);
@@ -331,4 +365,186 @@ export async function correctDisplayedField(
 function sameCorrectionItems(left: CorrectionItem[], right: CorrectionItem[]): boolean {
   return left.length === right.length && left.every((item, index) =>
     item.field === right[index]?.field && item.index === right[index]?.index && item.text === right[index]?.text);
+}
+
+// A message receipt is scoped to this live panel and exact authorised Case/F.
+// A confirmed source is never inferred from a timeout, a user-supplied id or a previous login.
+type OwnFactorReceipt={caseId:string; personId:string; accountId:string; familyId:string;
+  basis:ResponseBasis; text:string; id:string; recordedAt:string};
+const factorReceipts=new WeakMap<OwnFactorReceipt,FormulationContext>();
+function sameBasis(a:ResponseBasis|undefined,b:ResponseBasis):boolean {
+  return !!a && a.caseVersion===b.caseVersion && a.id===b.id && a.version===b.version;
+}
+export async function recordOwnFactorSource(transport:Transport,context:FormulationContext,locator:CaseLocator,
+  displayed:ResponseBasis,raw:string,key:string,signal:TransportSignal):Promise<Readback & {receipt?:OwnFactorReceipt; retryKey?:true}> {
+  const text=raw.trim();
+  if (signal.cancelled || context.readOnly || !text || text.length>2000 || !/^[a-f0-9]{32}$/.test(key)) return {...hidden,notice:'此时不能记录这条陈述。'};
+  const original=await readExact(transport,context,locator,signal);
+  if(original.snapshot.view.kind!=='present'||!original.snapshot.view.canAddFactor||!sameBasis(original.snapshot.correction,displayed)||signal.cancelled)
+    return {...original.snapshot,notice:'当前版本或查看资格已变化，未提交陈述。'};
+  const result=await transport.request('/api/v1/cases/{id}/messages','post',{
+    bearerToken:context.bearerToken,pathParams:{id:locator.caseId},header:{'Idempotency-Key':key},body:{content:text},signal});
+  if(signal.cancelled) return {...hidden,notice:''};
+  if(result.kind!=='data'||result.status!==201||!('id' in result.data)||!('recordedAt' in result.data)||result.data.caseId!==locator.caseId)
+    return result.kind==='http'&&result.status<500 ? {...hidden,notice:'这次陈述没有得到可核实的记录。'}
+      : {...original.snapshot,retryKey:true,notice:'未核实是否已记录。可以用同一次请求再核对，不要重复填写。'};
+  const receipt=Object.freeze({caseId:locator.caseId,personId:context.personId,accountId:context.accountId,familyId:context.familyId,
+    basis:Object.freeze({id:displayed.id,version:displayed.version,caseVersion:displayed.caseVersion}),text,id:result.data.id,recordedAt:result.data.recordedAt});
+  const reread=await readExact(transport,context,locator,signal);
+  if(signal.cancelled||reread.snapshot.view.kind!=='present'||!reread.snapshot.view.canAddFactor||!sameBasis(reread.snapshot.correction,displayed))
+    return {...reread.snapshot,notice:'陈述已记录；当前理解或可用范围已变化，未加入因素。'};
+  factorReceipts.set(receipt,context);
+  return {...reread.snapshot,receipt,notice:'陈述已记录，还没有改动这版理解。'};
+}
+export async function adoptOwnFactor(transport:Transport,context:FormulationContext,locator:CaseLocator,receipt:OwnFactorReceipt,
+  key:string,signal:TransportSignal):Promise<Readback> {
+  if(signal.cancelled||context.readOnly||factorReceipts.get(receipt)!==context||receipt.caseId!==locator.caseId||
+    receipt.personId!==context.personId||receipt.familyId!==context.familyId||receipt.accountId!==context.accountId||!/^[a-f0-9]{32}$/.test(key))
+    return {...hidden,notice:'此时不能采用这条材料。'};
+  const r=await readExact(transport,context,locator,signal), b=r.snapshot.correction, f=r.formulation;
+  if(!b||!f||signal.cancelled||r.snapshot.view.kind!=='present'||!r.snapshot.view.canAddFactor||!sameBasis(b,receipt.basis))
+    return {...r.snapshot,notice:'这版理解已变化，陈述未被加入新版。'};
+  const ref={type:'DIALOGUE_MESSAGE' as const,id:receipt.id};
+  if(f.evidenceRefs.some(x=>x.id===ref.id && x.type===ref.type)) return {...r.snapshot,notice:'这个来源已在当前版本，请重新核对。'};
+  const factor={text:'本人陈述（待核）：'+receipt.text,evidenceRefs:[ref]};
+  const changes={keyFactors:[...f.keyFactors,factor],evidenceRefs:[...f.evidenceRefs,ref],
+    dependencyRefs:[...f.dependencyRefs,{type:'EVIDENCE' as const,evidence:ref}]};
+  const updated=await transport.request('/api/v1/cases/{id}/problem-formulations/{version}/corrections','post',{
+    bearerToken:context.bearerToken,pathParams:{id:locator.caseId,version:b.version},
+    header:{'If-Match':'"case-v'+b.caseVersion+'"','Idempotency-Key':key},body:{changes},signal});
+  if(signal.cancelled||updated.kind==='http'&&[401,404].includes(updated.status))return {...hidden,notice:''};
+  const saved=updated.kind==='data' && updated.status===201 && updated.data.caseVersion===b.caseVersion+1 ? updated.data.current:null;
+  const after=await readExact(transport,context,locator,signal), v=after.formulation;
+  const exact=(x:Formulation)=>x.caseId===locator.caseId&&x.status==='PRESENTED'&&x.version===b.version+1&&x.supersedesVersion===b.version&&
+    x.userResponse?.kind==='CORRECTION'&&x.userResponse.actorPersonId===context.personId&&x.keyFactors.length===changes.keyFactors.length&&
+    changes.keyFactors.every((it,i)=>sameEvidenceText(it,x.keyFactors[i]))&&x.evidenceRefs.some(it=>it.id===ref.id&&it.type===ref.type)&&
+    x.dependencyRefs.some(it=>it.type==='EVIDENCE'&&it.evidence.id===ref.id&&it.evidence.type===ref.type);
+  if(!signal.cancelled&&saved&&v&&saved.id!==f.id&&saved.id===v.id&&after.caseVersion===b.caseVersion+1&&exact(saved)&&exact(v)){
+    factorReceipts.delete(receipt);pendingCorrectionSource.delete(context);
+    carryUnchanged(context,f,b.caseVersion,saved,v,after.caseVersion,-1);
+    return {...projectFormulation(context,v,after.caseVersion,after.mayReview===true),notice:'已将本人的这条材料加入新版理解，仍待你核对。'};
+  }
+  if(Object.keys(fragments(context,f,b.caseVersion)).length){
+    pendingCorrectionSource.set(context,{caseId:locator.caseId,id:b.id,version:b.version,caseVersion:b.caseVersion});
+    if(v&&after.caseVersion!==undefined) return {...projectFormulation(context,v,after.caseVersion,after.mayReview===true),notice:'陈述已记录，但尚未核实新版理解。'};
+  }
+  return {...after.snapshot,notice:'陈述已记录，但尚未核实新版理解。'};
+}
+
+// The specialised response is private and authoritative only for this request. Never manufacture it from the ordinary scene.
+type RecheckWire = Extract<operations['getDigitalUseScene']['responses'][200]['content']['application/json'],
+  { status:'AVAILABLE'|'PRESENTED_RECHECK'; formulationId:string }>;
+export type RecheckOffer = { wire:Extract<RecheckWire,{status:'AVAILABLE'}>; selectionRevision:number };
+type RecheckRead = { snapshot:Snapshot; offer?:RecheckOffer; temporary?:boolean; presented?:(ResponseBasis & { supersedesVersion:number|null }); alreadyConfirmed?:boolean };
+function projectMaterial(wire:RecheckWire):RecheckMaterial|undefined {
+  if (wire.manualReview==='AUTOMATIC_ONLY' && wire.items.length!==0) return;
+  const items:ReviewItem[]=[];
+  let limited=false;
+  for (const item of wire.items) {
+    if (item.kind==='REMOVED'||item.kind==='UNAVAILABLE') { limited=true; continue; }
+    if (item.attribution!=='SELF'||!item.text.trim()||!Number.isFinite(Date.parse(item.originalRecordedAt))) return;
+    if (wire.manualReview==='PRESERVABLE_APPEND' && item.kind!=='RETAINED_APPEND') return;
+    items.push({label:item.kind==='RETAINED_APPEND'?'本人先前补充的原话':'需单独核对的本人原话',
+      text:item.text,recordedAt:item.originalRecordedAt});
+  }
+  return { mode:wire.manualReview==='AUTOMATIC_ONLY'?'本次按现在的自动线索核对。'
+    :wire.manualReview==='PRESERVABLE_APPEND'?'先前补充的原话与现在线索分开展示。':'先前材料需要单独核对，不会自动合到新理解里。', items,limited };
+}
+function observeRead(transport:Transport) {
+  let temporary=false;
+  return { transport:{request:new Proxy(transport.request,{
+    async apply(target,_receiver,args:Parameters<Transport['request']>) {
+      const r=await target.apply(transport,args);
+      temporary=r.kind==='network'||r.kind==='timeout'||r.kind==='http'&&r.status>=500&&r.status<600;
+      return r;
+    },
+  })}, temporary:()=>temporary };
+}
+export async function readRecheckFormulation(transport:Transport,context:FormulationContext,locator:CaseLocator,
+  signal:TransportSignal, exactVersion=true):Promise<RecheckRead> {
+  if(context.readOnly||signal.cancelled) return {snapshot:hidden};
+  const observed=observeRead(transport);
+  const fail=():RecheckRead=>({snapshot:hidden,temporary:!signal.cancelled&&observed.temporary()});
+  const current=await createJourney(observed.transport).readAuthorisedCurrent(context,signal,true);
+  if(signal.cancelled||current.kind!=='current'||current.caseId!==locator.caseId||current.version<locator.version
+    ||exactVersion&&current.version!==locator.version||current.status!=='OPEN'
+    ||!(current.phase==='PROBLEM_FORMULATION'||current.phase==='GOALS'))return fail();
+  const v=current.version, inGoals=current.phase==='GOALS';
+  const options={bearerToken:context.bearerToken,signal,pathParams:{id:locator.caseId}};
+  const original=await observed.transport.request('/api/v1/cases/{id}/problem-formulations/current','get',options);
+  if(signal.cancelled||original.kind!=='data'||original.data.caseVersion!==v)return fail();
+  const f=original.data.current;
+  if(f&&f.caseId!==locator.caseId)return fail();
+  const normal=await observed.transport.request('/api/v1/cases/{id}/scene','get',options);
+  if(signal.cancelled||normal.kind!=='data'||normal.data.caseId!==locator.caseId||normal.data.caseVersion!==v
+    ||normal.data.scenePackageVersion!=='v1') return fail();
+  const scene=normal.data;
+  const nodes=scene.nodes.filter(n=>n.nodeCode==='01003');
+  const sourceNode=nodes[0];
+  if(nodes.length!==1||sourceNode?.sourceNodeCode!=='01003') return fail();
+  const reply=await observed.transport.request('/api/v1/cases/{id}/scene','get',{...options,query:{view:'PROBLEM_FORMULATION_RECHECK'}});
+  if(signal.cancelled||reply.kind!=='data'||reply.status!==200) return fail();
+  const w=reply.data;
+  if(w.status==='UNAVAILABLE'||w.caseId!==locator.caseId||w.caseVersion!==v||w.targetPersonId!==scene.targetPersonId
+    ||w.scenePackageVersion!==scene.scenePackageVersion||w.nodeRevision!==sourceNode.revision
+    ||f&&(w.formulationId!==f.id||w.formulationVersion!==f.version)) return fail();
+  const material=projectMaterial(w);
+  if(!material)return fail();
+  if(w.status==='AVAILABLE'){
+    if(!inGoals||f&&(f.status!=='CONFIRMED'||f.reviewState!=='NEEDS_REVIEW')||w.allowedActions.length!==1
+      ||w.allowedActions[0]!=='RECHECK_PROBLEM_FORMULATION'||!w.currentBasis.primaryProblem.trim()) return fail();
+    return {snapshot:{view:{kind:'recheck',version:w.formulationVersion,primary:w.currentBasis.primaryProblem,
+      alternatives:w.currentBasis.alternativeExplanations,material,
+      actionLabel:w.manualReview==='SEPARATE_REVIEW_REQUIRED'?'分别核对，查看新版理解':'按现在的依据重新核对'}},
+      offer:{wire:w,selectionRevision:scene.targetSelectionRevision}};
+  }
+  // A withdrawn old source can mask the full formulation while its separate view
+  // may still lawfully return surviving original materials. Never reconstruct a masked F.
+  if(!f)return {snapshot:{view:{kind:'recheck-readonly',recheckMaterial:material}}};
+  if(f.reviewState!=='CURRENT'||!(inGoals?f.status==='CONFIRMED':f.status==='PRESENTED'))return fail();
+  const snapshot=projectFormulation(context,f,v,!inGoals);
+  if(snapshot.view.kind!=='present')return fail();
+  return {snapshot:{...snapshot,view:{...snapshot.view,recheckMaterial:material}},
+    presented:{id:f.id,version:f.version,caseVersion:v,supersedesVersion:f.supersedesVersion},alreadyConfirmed:f.status==='CONFIRMED'};
+}
+export function sameRecheckOffer(left:RecheckOffer,right:RecheckOffer):boolean {
+  const a=left.wire,b=right.wire;
+  return left.selectionRevision===right.selectionRevision && a.caseId===b.caseId&&a.targetPersonId===b.targetPersonId
+    &&a.caseVersion===b.caseVersion&&a.formulationId===b.formulationId&&a.formulationVersion===b.formulationVersion
+    &&a.nodeRevision===b.nodeRevision&&a.scenePackageVersion===b.scenePackageVersion&&a.manualReview===b.manualReview
+    && a.currentBasis.primaryProblem===b.currentBasis.primaryProblem
+    &&JSON.stringify(a.currentBasis.alternativeExplanations)===JSON.stringify(b.currentBasis.alternativeExplanations)
+    &&a.items.length===b.items.length&&a.items.every((item,i)=>{
+      const other=b.items[i];
+      return item.kind===other?.kind&&(!('text' in item)||'text' in other&&item.text===other.text
+        &&item.attribution===other.attribution&&item.originalRecordedAt===other.originalRecordedAt);
+    });
+}
+export async function submitRecheckFormulation(transport:Transport,context:FormulationContext,locator:CaseLocator,offer:RecheckOffer,
+  key:string,signal:TransportSignal):Promise<RecheckRead & {notice:string;pending?:true}> {
+  if(signal.cancelled||context.readOnly||!/^[a-f0-9]{32}$/.test(key))return {snapshot:hidden,notice:''};
+  const before=await readRecheckFormulation(transport,context,locator,signal,false);
+  if(!before.offer||!sameRecheckOffer(offer,before.offer)||signal.cancelled) return {...before,notice:'当前资料或版本已变化，请重新核对。'};
+  const w=offer.wire;
+  const result=await transport.request('/api/v1/cases/{id}/scene/nodes/{nodeCode}/responses','post',{
+    bearerToken:context.bearerToken,signal,pathParams:{id:locator.caseId,nodeCode:'01003'},header:{'Idempotency-Key':key},
+    body:{targetPersonId:w.targetPersonId,expectedCaseVersion:w.caseVersion,expectedNodeRevision:w.nodeRevision,
+      expectedScenePackageVersion:w.scenePackageVersion,response:{action:'RECHECK_PROBLEM_FORMULATION',
+      expectedFormulationId:w.formulationId,expectedFormulationVersion:w.formulationVersion,
+      manualReviewAction:w.manualReview==='SEPARATE_REVIEW_REQUIRED'?'REVIEW_SEPARATELY':'RECHECK_CURRENT_BASIS'}}});
+  if(signal.cancelled||result.kind==='http'&&[401,403,404].includes(result.status)) return {snapshot:hidden,notice:''};
+  const read=await readRecheckFormulation(transport,context,locator,signal,false);
+  if(signal.cancelled)return {snapshot:hidden,notice:''};
+  const accepted=result.kind==='data'&&result.status===200&&result.data.caseId===locator.caseId&&result.data.targetPersonId===w.targetPersonId
+    &&result.data.scenePackageVersion===w.scenePackageVersion&&result.data.targetSelectionRevision===offer.selectionRevision;
+  if(read.presented&&read.presented.id!==w.formulationId&&read.presented.version===w.formulationVersion+1 && read.presented.supersedesVersion===w.formulationVersion
+    &&read.presented.caseVersion>w.caseVersion) {
+    return {...read,notice:read.alreadyConfirmed?'当前版本已经确认。'
+      :accepted&&result.data.caseVersion===read.presented.caseVersion?'已按现在的情况生成新版理解。请另行核对，再决定是否确认。'
+      :'已读取当前待核对的新版理解。这不是确认。'};
+  }
+  const uncertain=result.kind==='invalid'||result.kind==='network'||result.kind==='timeout'||result.kind==='http'&&result.status>=500;
+  if(uncertain&&read.temporary)return {...read,pending:true,notice:'未能核实原提交。请先重新读取。'};
+  if(uncertain&&read.offer&&sameRecheckOffer(offer,read.offer)) return {...read,pending:true,notice:'还不能确定是否提交成功。可以核对同一次提交，不必重复填写。'};
+  return {...read,notice:'尚未核实这次重核的结果，请查看原案当前进展。'};
 }

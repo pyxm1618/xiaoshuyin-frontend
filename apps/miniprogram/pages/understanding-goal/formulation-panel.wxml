@@ -8,6 +8,29 @@
     <button bindtap="retryRead" class="x-secondary x-space">重新读取</button>
   </block>
   <view wx:if="{{view.kind === 'unavailable'}}" class="x-note x-tight">当前暂无可展示的问题理解。</view>
+  <block wx:if="{{view.kind === 'recheck' && deferred}}">
+    <view class="x-note">已暂缓核对。你的原案和记录仍保留。</view>
+    <button bindtap="resumeRecheck" class="x-secondary">重新查看当前依据</button>
+  </block>
+  <block wx:if="{{view.kind === 'recheck' && !deferred}}">
+    <view class="x-title">第 {{view.version}} 版原来已确认，现在需要重新核对</view>
+    <view class="x-kicker">根据现在的资料形成的线索，尚未由你确认</view>
+    <text user-select="true" class="x-body">{{view.primary}}</text>
+    <view wx:for="{{view.alternatives}}" wx:key="*this" class="x-note">{{item}}</view>
+  </block>
+  <view wx:if="{{view.kind === 'recheck-readonly'}}" class="x-note">只能查看当前获准展示的材料，不能据此确认问题理解。</view>
+  <view wx:if="{{!deferred && (view.kind === 'recheck' || view.recheckMaterial)}}" class="x-card">
+    <view class="x-body">{{view.kind === 'recheck' ? view.material.mode : view.recheckMaterial.mode}}</view>
+    <view wx:for="{{view.kind === 'recheck' ? view.material.items : view.recheckMaterial.items}}" wx:key="index">
+      <view class="x-kicker">{{item.label}} · 原记录时间 {{item.recordedAt}}</view>
+      <text user-select="true" class="x-body">{{item.text}}</text>
+    </view>
+    <view wx:if="{{view.kind === 'recheck' ? view.material.limited : view.recheckMaterial.limited}}" class="x-note">仅显示当前可查看的材料。</view>
+  </view>
+  <block wx:if="{{view.kind === 'recheck' && !deferred}}">
+    <button bindtap="submitRecheck" class="x-primary">{{view.actionLabel}}</button>
+    <button bindtap="pauseRecheck" class="x-secondary">稍后再核对</button>
+  </block>
   <block wx:if="{{view.kind === 'present' && deferred}}">
     <view class="x-strong x-tight">第 {{view.version}} 版理解仍待你核对。</view>
     <button bindtap="resumeConfirmation" class="x-secondary x-space">继续核对这版理解</button>
@@ -42,16 +65,36 @@
         </button>
       </view>
     </block>
+    <button wx:if="{{view.canAddFactor && !reviewing}}" bindtap="beginOwnFactor" class="x-secondary x-space">补一条我亲自观察到的情况</button>
+    <view wx:if="{{reviewing === 'factorRecord' || reviewing === 'factorAdopt'}}" class="x-card">
+      <view wx:if="{{reviewing === 'factorRecord'}}">
+        <view class="x-title">先记下你的原话</view>
+        <textarea value="{{note}}" maxlength="2000" bindinput="updateNote" placeholder="你实际看见或听见了什么？" class="x-area x-space"/>
+        <view class="x-note">只记录在本案，不会自动改动问题理解。</view>
+      </view>
+      <block wx:else>
+        <view class="x-title">是否作为待核的因素加入第 {{view.version}} 版理解？</view>
+        <text user-select="true" class="reading-copy">{{note}}</text>
+        <view class="x-note">这是你的陈述，不是专业结论。</view>
+      </block>
+      <view class="x-row x-space">
+        <button bindtap="cancelResponse" class="x-secondary">{{reviewing === 'factorAdopt' ? '只保留陈述' : '取消'}}</button>
+        <button bindtap="submitFactorStep" disabled="{{!note}}" class="x-primary">{{reviewing === 'factorRecord' ? '记录这条陈述' : '采用材料，生成待核新版'}}</button>
+      </view>
+    </view>
     <view wx:if="{{reviewing === 'correction'}}" class="x-section">
       <view class="x-title">更正第 {{view.version}} 版的所选内容</view>
       <view class="x-body x-space reading-copy">原文：{{original}}</view>
       <view class="x-card">
+        <button wx:if="{{sameSourcesRequired}}" class="x-secondary" bindtap="toggleSameSources" aria-role="checkbox"
+          aria-checked="{{sameSources}}">{{sameSources ? '已确认：' : '请核对：'}}只更正表述，所依据的原材料仍适用</button>
+        <view wx:if="{{sameSourcesRequired}}" class="x-body">如果原材料也不对，请取消并提出异议。</view>
         <view class="x-strong">更正为</view>
         <textarea value="{{note}}" maxlength="-1" placeholder="写下你认为更合适的内容" bindinput="updateNote" class="x-area x-space response-area"/>
         <view class="x-note x-space">提交后将生成新版理解，请再核对。</view>
         <view class="x-row x-space">
           <button bindtap="cancelResponse" class="x-secondary short-action">取消</button>
-          <button disabled="{{!note || note === original}}" bindtap="submitCorrection" class="x-primary x-grow {{!note || note === original ? 'x-disabled' : ''}}">提交这项更正</button>
+          <button disabled="{{!note || note === original || (sameSourcesRequired && !sameSources)}}" bindtap="submitCorrection" class="x-primary x-grow {{!note || note === original || (sameSourcesRequired && !sameSources) ? 'x-disabled' : ''}}">提交这项更正</button>
         </view>
       </view>
     </view>

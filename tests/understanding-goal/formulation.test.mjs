@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { createTransport } from '../../apps/miniprogram/transport/index';
 import { createRequestOwner } from '../../apps/miniprogram/transport/lifecycle';
-import { correctDisplayedField, disputeDisplayedFormulation, readProblemFormulation, respondToDisplayedFormulation } from '../../apps/miniprogram/pages/understanding-goal/formulation';
+import { recordOwnFactorSource,adoptOwnFactor,correctDisplayedField, disputeDisplayedFormulation, readProblemFormulation, respondToDisplayedFormulation } from '../../apps/miniprogram/pages/understanding-goal/formulation';
 import { caseId, date, family, overview, person, scenario, testReadContext } from '../family-entry/fixtures.mjs';
 
 const locator = { caseId, version: overview.version };
@@ -31,7 +31,7 @@ function replay(initial = presented, overrides = {}) {
   const network = createTransport({ baseUrl: 'https://fixture.invalid', platform: {
     request(request) {
       requests.push(request);
-      const reply = request.method === 'GET' ? [200, { caseVersion, current }] : overrides.post?.(update) ?? [
+      const reply = request.method === 'GET' ? [200, { caseVersion, current }] : overrides.post?.(update,request) ?? [
         200, update({
           ...presented, status: 'DISPUTED',
           userResponse: { kind: 'DISPUTE', actorPersonId: person, respondedAt: date, note: '合成异议' },
@@ -43,7 +43,7 @@ function replay(initial = presented, overrides = {}) {
   } });
   return { requests, transport: {
     request(path, method, options) {
-      if (path.includes('/problem-formulations')) return network.request(path, method, options);
+      if (path.includes('/problem-formulations')||path.endsWith('/messages')) return network.request(path, method, options);
       const record = { ...overview, version: caseVersion, status: 'OPEN', phase };
       return scenario({ '/api/v1/cases': [200, { items: [record] }], ...overrides.identity }).transport.request(path, method, options);
     },
@@ -486,4 +486,191 @@ it('does not convert a command readback failure into initial load recovery', asy
   paths.length = 0;
   await panel.retryRead();
   expect(paths).toEqual([]);
+});
+
+it.each([['primaryProblem','主要问题'],['keyFactors','关键因素']])('corrects %s with explicit same-source acknowledgment, not new attribution', async (field,label) => {
+  const text='本人核对原材料后的新表述'; const item={text,evidenceRefs:[ref]};
+  const resultVersion={...presented,id:corrected.id,version:4,supersedesVersion:3,userResponse:corrected.userResponse,
+    [field]:field==='primaryProblem'?item:[item]};
+  const {transport,requests}=replay(presented,{post:update=>[201,update(resultVersion)]});
+  const signal=createRequestOwner().signal;
+  const snap=await readProblemFormulation(transport,context,locator,signal);
+  const target=snap.view.correctableItems.find(item=>item.label===label);
+  expect(target).toBeDefined();
+  await correctDisplayedField(transport,context,locator,snap.correction,target.position,text,correctionKey,signal);
+  expect(requests.some(req=>req.method==='POST')).toBe(false);
+  const result=await correctDisplayedField(transport,context,locator,snap.correction,target.position,text,correctionKey,signal,true);
+  expect(result.notice).toContain('已记录');
+  expect(JSON.parse(requests.find(req=>req.method==='POST').data).changes).toEqual({[field]:resultVersion[field]});
+});
+
+it('renders scene and known source keys in family language without changing arbitrary family text', async () => {
+  const {transport}=replay({...presented,sceneFit:'DIGITAL_USE',
+    unknowns:[{topic:'a1001.impact.sleep',state:'UNKNOWN',evidenceRefs:[]}],
+    conflicts:[{topic:'家庭原话质疑睡眠',conflictGroupId:'d0000000-0000-4000-8000-000000000005',evidenceRefs:[ref]}]});
+  const {view}=await readProblemFormulation(transport,context,locator,createRequestOwner().signal);
+  expect(JSON.stringify(view)).not.toMatch(/DIGITAL_USE|a1001\.impact\.sleep/);
+  expect(view.fields).toEqual(expect.arrayContaining([expect.objectContaining({text:'睡眠受到的影响：情况不明'}),expect.objectContaining({text:'家庭原话质疑睡眠'})]));
+});
+
+it('records a plain own statement only, then applies it only on a separate action with the genuine receipt and unchanged F',async()=>{
+  const text='晚饭时我看到计时器还在走。',id='bb000000-0000-4000-8000-000000000088',k='b'.repeat(32),sig=createRequestOwner().signal;
+  const {transport,requests}=replay(presented,{post(update,req){
+    const input=JSON.parse(req.data);
+    if(req.url.endsWith('/messages')){expect(input).toEqual({content:text});return [201,{id,caseId,recordedAt:date}];}
+    const {changes}=input;return [201,update({...presented,...changes,id:'dc000000-0000-4000-8000-000000000088',version:4,supersedesVersion:3,
+      userResponse:{kind:'CORRECTION',actorPersonId:person,respondedAt:date}})];
+  }});
+  const snap=await readProblemFormulation(transport,context,locator,sig);
+  const recorded=await recordOwnFactorSource(transport,context,locator,snap.correction,text,k,sig);
+  expect(recorded.receipt?.id).toBe(id);expect(Object.isFrozen(recorded.receipt)).toBe(true);expect(Object.isFrozen(recorded.receipt.basis)).toBe(true);expect(requests.filter(r=>r.method==='POST')).toHaveLength(1);
+  await adoptOwnFactor(transport,{...context},locator,recorded.receipt,k,sig);
+  await adoptOwnFactor(transport,context,locator,{...recorded.receipt},k,sig);
+  expect(requests.filter(r=>r.method==='POST')).toHaveLength(1);
+  const done=await adoptOwnFactor(transport,context,locator,recorded.receipt,'c'.repeat(32),sig);
+  expect(done.view).toMatchObject({kind:'present',version:4,status:'待家长查看'});
+  const calls=requests.filter(r=>r.method==='POST');expect(calls).toHaveLength(2);
+  const edits=JSON.parse(calls[1].data).changes;
+  expect(edits.evidenceRefs).toContainEqual({id,type:'DIALOGUE_MESSAGE'});
+  expect(edits.keyFactors.at(-1)).toEqual({text:'本人陈述（待核）：'+text,evidenceRefs:[{id,type:'DIALOGUE_MESSAGE'}]});
+  expect(edits.dependencyRefs).toContainEqual({type:'EVIDENCE',evidence:{id,type:'DIALOGUE_MESSAGE'}});
+});
+
+it('the family panel makes recording and adoption separate, preserves the same request key on uncertain recording, and never turns cancellation into correction',async()=>{
+  vi.resetModules();let registration;
+  vi.stubGlobal('Component',cfg=>registration=cfg);let serial=0;
+  vi.stubGlobal('wx',{getRandomValues:({success})=>success({randomValues:new Uint8Array(16).fill(++serial).buffer})});
+  await import('../../apps/miniprogram/pages/understanding-goal/formulation-panel');
+  const panel={...registration.methods,data:{...registration.data},setData(data){Object.assign(this.data,data);}};
+  const id='f0000000-0000-4000-b000-000000000031';
+  let posts=0;
+  const {transport,requests}=replay(presented,{post(_,request){
+    expect(request.url.endsWith('/messages')).toBe(true);
+    return (++posts===1)?[503,{code:'INTERNAL_ERROR',message:'Uncertain'}]:[201,{id,caseId,recordedAt:date}];
+  }});
+  await panel.load(transport,context,locator);panel.beginOwnFactor();
+  panel.updateNote({detail:{value:'本人合成原话'}});await panel.submitFactorStep();
+  expect(panel.data.reviewing).toBe('factorRecord');await panel.submitFactorStep();
+  expect(panel.data.reviewing).toBe('factorAdopt');
+  const writes=requests.filter(r=>r.method==='POST');expect(writes).toHaveLength(2);
+  expect(writes[0].header['Idempotency-Key']).toBe(writes[1].header['Idempotency-Key']);
+  panel.cancelResponse();await panel.submitFactorStep();
+  expect(requests.filter(r=>r.method==='POST')).toHaveLength(2);expect(panel.data.note).toBe('');
+});
+
+it('admits the explicit native recheck reader independently from the ordinary presented reader', async () => {
+  const { readRecheckFormulation } = await import('../../apps/miniprogram/pages/understanding-goal/formulation');
+  expect(typeof readRecheckFormulation).toBe('function');
+  const source = await import('node:fs/promises');
+  const template = await source.readFile('apps/miniprogram/pages/understanding-goal/formulation-panel.wxml','utf8');
+  expect(template).toContain('bindtap="submitRecheck"');
+});
+
+import { assessmentScene } from '../family-entry/assessment-fixtures.mjs';
+import { readRecheckFormulation, submitRecheckFormulation } from '../../apps/miniprogram/pages/understanding-goal/formulation';
+
+function recheckServer(manualReview='AUTOMATIC_ONLY', options={}) {
+  let f={...presented,status:'CONFIRMED',reviewState:'NEEDS_REVIEW'}, ver=locator.version, phase='GOALS';
+  let status='AVAILABLE';
+  const network=[],target='bb000000-0000-4000-8000-000000000045';
+  const row={...assessmentScene.nodes[0],nodeCode:'01003',sourceNodeCode:'01003',revision:4,status:'COMPLETED'};
+  const manual=()=>manualReview==='AUTOMATIC_ONLY'?[]:[
+    {kind:manualReview==='PRESERVABLE_APPEND'?'RETAINED_APPEND':'SEPARATE_REVIEW',attribution:'SELF',text:'我当时看见孩子把手机放在玄关。',originalRecordedAt:date},
+    {kind:'UNAVAILABLE'},{kind:'REMOVED'}];
+  const scene=()=>({...assessmentScene,nodes:[row],currentNode:null,activeNodes:[],targetPersonId:target,caseVersion:ver});
+  const special=()=>options.view?.()??({status,caseId,caseVersion:ver,targetPersonId:target,scenePackageVersion:'v1',
+    nodeRevision:4,formulationId:f.id,formulationVersion:f.version,manualReview,items:manual(),...(status==='AVAILABLE'?{
+      currentBasis:{primaryProblem:options.problem?.()??'新的睡前情况',alternativeExplanations:['需要再询问']},allowedActions:['RECHECK_PROBLEM_FORMULATION']}:{}),...options.override?.()});
+  const transport=createTransport({baseUrl:'https://fixture.invalid',platform:{request(request){
+    const url=new URL(request.url);const path=url.pathname;
+    network.push({path,query:url.search,method:request.method,body:request.data&&JSON.parse(request.data),key:request.header['Idempotency-Key']});
+    let code=200, data, headers={'content-type':'application/json'};
+    const record={...overview,status:'OPEN',phase,version:ver};
+    if(path==='/api/v1/me')data={account:{id:context.accountId,createdAt:date,status:'ACTIVE'},person:{id:person,createdAt:date,profile:{ageBand:'ADULT',minorMode:false,verifiedSource:'SELF_STATEMENT'}}};
+    else if(path==='/api/v1/families/current')data={id:family,createdAt:date,isManager:options.manager!==false};
+    else if(path==='/api/v1/cases')data={items:[record]};
+    else if(path.endsWith('/problem-formulations/current'))data={caseVersion:ver,current:options.hiddenF?.()?null:f};
+    else if(path.endsWith('/scene')&&url.search) {
+      headers['Cache-Control']='private, no-store'; data=special();
+      if(options.failRead?.()){queueMicrotask(()=>request.fail({errMsg:'request:fail timeout'}));return {abort(){}};}
+    }else if(path.endsWith('/scene'))data=scene();
+    else if(path.endsWith('/responses')){
+      if(options.lost?.()){queueMicrotask(()=>request.fail({errMsg:'request:fail timeout'}));return {abort(){}};}
+      status='PRESENTED_RECHECK';phase='PROBLEM_FORMULATION';ver++;
+      f={...presented,id:'cc000000-0000-4000-8000-000000000045',version:presented.version+1,supersedesVersion:presented.version};data=scene();
+    }else if(path.endsWith('/confirm')){
+      f={...f,status:'CONFIRMED',confirmedBy:person,confirmedAt:date,userResponse:{kind:'CONFIRM',actorPersonId:person,respondedAt:date}};ver++;phase='GOALS';data={caseVersion:ver,current:f};
+    }else throw new Error('Unexpected fixture request: '+path);
+    queueMicrotask(()=>request.success({statusCode:code,data:JSON.stringify(data),header:headers}));return {abort(){}};
+  }}});
+  return {transport,network,target};
+}
+async function recheckPanel(transport) {
+  vi.resetModules();let registration;let n=0;
+  vi.stubGlobal('Component',component=>registration=component);
+  vi.stubGlobal('wx',{getRandomValues({success}){success({randomValues:new Uint8Array(16).fill(++n).buffer});}});
+  await import('../../apps/miniprogram/pages/understanding-goal/formulation-panel');
+  const panel={...registration.methods,data:{...registration.data},setData(fields){Object.assign(this.data,fields);}};
+  await panel.loadRecheck(transport,context,locator);return panel;
+}
+it.each(['AUTOMATIC_ONLY','PRESERVABLE_APPEND','SEPARATE_REVIEW_REQUIRED'])('reflects actual %s materials; opens, pauses, rechecks and separately confirms',async mode=>{
+  const {transport,network,target}=recheckServer(mode);const panel=await recheckPanel(transport);
+  expect(panel.data.view).toMatchObject({kind:'recheck',version:3,primary:'新的睡前情况'});
+  expect(panel.data.view.material.items).toHaveLength(mode==='AUTOMATIC_ONLY'?0:1);
+  if(mode!=='AUTOMATIC_ONLY') expect(panel.data.view.material).toMatchObject({limited:true,items:[{text:'我当时看见孩子把手机放在玄关。',recordedAt:date}]});
+  const writes=()=>network.filter(x=>x.method==='POST');
+  expect(writes()).toHaveLength(0); panel.pauseRecheck(); await panel.submitRecheck(); expect(writes()).toHaveLength(0);await panel.resumeRecheck();
+  await Promise.all([panel.submitRecheck(),panel.submitRecheck()]);
+  expect(writes()).toHaveLength(1);expect(writes()[0].body).toEqual({targetPersonId:target,expectedCaseVersion:2,expectedNodeRevision:4,
+    expectedScenePackageVersion:'v1',response:{action:'RECHECK_PROBLEM_FORMULATION',expectedFormulationId:formulationId,
+    expectedFormulationVersion:3,manualReviewAction:mode==='SEPARATE_REVIEW_REQUIRED'?'REVIEW_SEPARATELY':'RECHECK_CURRENT_BASIS'}});
+  expect(panel.data.view).toMatchObject({kind:'present',version:4,canConfirm:true,needsReview:false});expect(panel.data.goalsReady).toBe(false);
+  await panel.submitRecheck();expect(writes()).toHaveLength(1);
+  panel.reviewConfirmation();await panel.submitConfirmation();expect(writes()).toHaveLength(2);expect(panel.data.goalsReady).toBe(true);
+  expect(writes()[1].key).not.toBe(writes()[0].key);
+});
+it('holds changed cues or unavailable authority, never treating them as a recheck write/confirmation',async()=>{
+  let wording='最初线索',nowUnavailable=false;
+  const {transport,network}=recheckServer('PRESERVABLE_APPEND',{problem:()=>wording,view:()=>nowUnavailable?{status:'UNAVAILABLE'}:undefined});
+  const panel=await recheckPanel(transport);wording='本人需要重新核对的新线索';
+  await panel.submitRecheck();expect(panel.data.view.primary).toBe(wording);expect(network.filter(x=>x.method==='POST')).toHaveLength(0);
+  nowUnavailable=true;await panel.submitRecheck();expect(panel.data.view).toEqual({kind:'unavailable'});expect(panel.data.notice).not.toContain('原话');
+  expect(JSON.stringify(panel.data)).not.toContain('玄关');expect(network.filter(x=>x.method==='POST')).toHaveLength(0);
+});
+it('keeps the exact key after a lost reply and never retries until the person asks',async()=>{
+  let lost=true;const {transport,network}=recheckServer('AUTOMATIC_ONLY',{lost:()=>lost});
+  const panel=await recheckPanel(transport);await panel.submitRecheck();const first=network.filter(x=>x.method==='POST');
+  expect(first).toHaveLength(1);expect(panel.data.view.kind).toBe('recheck');lost=false;
+  await panel.submitRecheck();expect(network.filter(x=>x.method==='POST')[1]).toEqual(first[0]);expect(panel.data.view.canConfirm).toBe(true);
+});
+it.each(['target','node','f','available-source','wrong-mode','not-manager'])('does not offer a write for inconsistent evidence: %s',async change=>{
+  const {transport,network}=recheckServer('AUTOMATIC_ONLY',{manager:change!=='not-manager',override:()=>({
+    target:{targetPersonId:person},node:{nodeRevision:8},f:{formulationVersion:8},
+    'available-source':{items:[{kind:'REMOVED'}]},'wrong-mode':{manualReview:'PRESERVABLE_APPEND',items:[{kind:'SEPARATE_REVIEW',text:'旧话',attribution:'SELF',originalRecordedAt:date}]},
+  }[change])});const panel=await recheckPanel(transport);await panel.submitRecheck();expect(panel.data.view.kind).toBe('unavailable');expect(network.filter(x=>x.method==='POST')).toHaveLength(0);
+});
+
+it('never reconstructs masked whole text; shows only the surviving specialised items, without confirmation',async()=>{
+  let masked=false;const {transport,network}=recheckServer('SEPARATE_REVIEW_REQUIRED',{hiddenF:()=>masked});
+  const panel=await recheckPanel(transport);masked=true;await panel.submitRecheck();
+  expect(panel.data.view).toMatchObject({kind:'recheck-readonly',recheckMaterial:{items:[{text:'我当时看见孩子把手机放在玄关。'}]}});
+  expect(JSON.stringify(panel.data)).not.toContain(presented.primaryProblem.text);
+  panel.reviewConfirmation();await panel.submitConfirmation();expect(network.filter(x=>x.method==='POST')).toHaveLength(1);
+});
+it('requires the specialised material still to be readable before the independent new-F confirmation',async()=>{
+  let withheld=false;const {transport,network}=recheckServer('PRESERVABLE_APPEND',{view:()=>withheld?{status:'UNAVAILABLE'}:undefined});
+  const panel=await recheckPanel(transport);await panel.submitRecheck();panel.reviewConfirmation();withheld=true;await panel.submitConfirmation();
+  expect(panel.data.view.kind).toBe('unavailable');expect(panel.data.goalsReady).toBe(false);
+  expect(network.filter(x=>x.method==='POST')).toHaveLength(1);expect(JSON.stringify(panel.data)).not.toContain('玄关');
+});
+it('a retired specialised read never reappears after the component is cleared',async()=>{
+  const {transport}=recheckServer('PRESERVABLE_APPEND');const panel=await recheckPanel(transport);
+  let release;const delayed={request:async(path,method,opts)=>{
+    const answer=await transport.request(path,method,opts);
+    if(opts.query?.view==='PROBLEM_FORMULATION_RECHECK')await new Promise(resolve=>release=resolve);
+    return answer;
+  }};
+  const pending=panel.loadRecheck(delayed,context,locator);
+  await vi.waitFor(()=>expect(release).toBeTypeOf('function'));panel.clear();release();await pending;
+  expect(panel.data.view).toEqual({kind:'hidden'});expect(JSON.stringify(panel.data)).not.toContain('玄关');
 });
