@@ -50,14 +50,14 @@
     "006-fe-goal-solution-direction": {
       "kind": "implementation",
       "files": {
-        "apps/miniprogram/pages/understanding-goal/first-goal.ts": "b33007cec8c170c10e9f025b9a463bdf4dc5a4590f9d94d9e2ece98a4d9f8827",
-        "apps/miniprogram/pages/understanding-goal/goal-panel.ts": "48f7fb3c258ad6ffd68f8c217bca5e92c1267e9e2bacd841fca8e61f35b54a44",
-        "apps/miniprogram/pages/understanding-goal/goal-panel.wxml": "e2c7aa024d4be728112aa75b1602c5baeacd82b3fcb7db0406839a9cee194276",
-        "apps/miniprogram/pages/understanding-goal/goal.ts": "88175a275c89bb5fc0eb4da496635c671b5afdb9a34c782c82e0c40f40976a05",
-        "apps/miniprogram/pages/understanding-goal/index.ts": "31e137c67f7a8cf0eac372ac13d5ab3f33febc949d51e067312be2f7677da01c",
-        "apps/miniprogram/pages/understanding-goal/index.wxml": "9fe79e4fec8864b95b32da78263b7be8bcaf723e56826a81e866c94e73ab3f7e",
-        "tests/fe-006/existing-goal.test.mjs": "2b4caf7d38614d5b8d1c60939d7ab2f723581831e525aeacc2b9af559f1037be",
-        "tests/fe-006/first-goal.test.mjs": "89ad7760bb1f173ec3245adebd323b367cae152515bd810d7d0233f8c95a13ef",
+        "apps/miniprogram/pages/understanding-goal/first-goal.ts": "7c73d0f791c13f530d43aa1a9173e042f1673ad2a1b56e0c091a2789958cdced",
+        "apps/miniprogram/pages/understanding-goal/goal-panel.ts": "90651fef0a1cc08813a6a899a681528fdae5f12e48038ca92cc9639641361ef2",
+        "apps/miniprogram/pages/understanding-goal/goal-panel.wxml": "3f0c23bfefd13a20e2503ee3dea69fe2c5b5b2e82789388f9157caca1d516964",
+        "apps/miniprogram/pages/understanding-goal/goal.ts": "26182e96d82eb9071f8813ca4c8792f41a85235a62b1cf7c49759b4a2ca73410",
+        "apps/miniprogram/pages/understanding-goal/index.ts": "82fd59aeed06a6fa1c17fef1da6ffd89ee264ce5dc467cc99bf368b354a8881d",
+        "apps/miniprogram/pages/understanding-goal/index.wxml": "b0833fa80dbab54b22e51d065acf90b856bc11764a77265292baadd284839ae5",
+        "tests/fe-006/existing-goal.test.mjs": "7d220a0e3be9fd8bcbd5cc26f810d8c125d24af1cdd597856cf8ce5f2461286b",
+        "tests/fe-006/first-goal.test.mjs": "2ddcb13c2e0266e94547bd0936dc9c2cefe711825668bd9b32de76e6af630ee4",
         "tests/understanding-goal/draft.test.mjs": "9321792b3358f86341a41d048aed2f907cc7f308fcd997141e665de632d9314a",
         "tests/understanding-goal/goal.test.mjs": "5f03a339487f180d2d2d93e07bc84e14a7e71541bc9d65e5296edd734a6d610d"
       }
