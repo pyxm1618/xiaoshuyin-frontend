@@ -844,6 +844,47 @@ it('finds the ordinary closed own plan through the new explicit locator only, re
  ]);
 });
 
+const originalOwnFeedbackExecutionLabels = [
+  ['UNKNOWN', '暂不确定'], ['IN_PROGRESS', '正在做'], ['PARTIAL', '完成一部分'],
+  ['COMPLETED', '已完成'], ['NOT_EXECUTED', '未执行'],
+];
+
+it('retains the exact five own closed feedback labels and predeclares only the dormant refusal label', () => {
+  const text = readFileSync(new URL('../../apps/miniprogram/pages/case-history/reader.ts', import.meta.url), 'utf8');
+  const dictionary = text.match(/const ownFeedbackLabels\b[^=]*=\s*\{([^}]+)\}/);
+  expect(dictionary).not.toBeNull();
+  expect(Object.fromEntries([...dictionary[1].matchAll(/\b([A-Z_]+):\s*'([^']+)'/g)].map(([, key, value]) => [key, value])))
+    .toEqual(Object.fromEntries([...originalOwnFeedbackExecutionLabels, ['DECLINED', '不愿回答']]));
+});
+
+it.each(originalOwnFeedbackExecutionLabels.flatMap(([state, label]) =>
+  ['VOLUNTARY_PAUSE', ownClosedReferenceView].map(view => [state, label, view])
+))('preserves own closed feedback %s (%s) via the original authorized locator %s', async (executionState, label, view) => {
+  const tasks = { ...feedbackTasks, checkins: [{ ...feedbackReport, executionState }] };
+  const options = view === ownClosedReferenceView ? { locator: noPause, reference: [200, ownClosedRef] } : {};
+  const { page, queries, calls, referenceCalls } = await ownFeedbackScenario({ ...options, tasks });
+  await page.openOwnExecutionFeedback();
+  expect(page.data.view.executionFeedback).toEqual({ ...feedbackView, records: [{ ...feedbackView.records[0], stateLabel: label }] });
+  expect(queries.map(q => q.query)).toEqual(view === ownClosedReferenceView
+    ? [{ view: 'VOLUNTARY_PAUSE' }, { view }, { planVersionId: feedbackPlanId }, { view }]
+    : [{ view }, { planVersionId: feedbackPlanId }, { view }]);
+  expect(queries.every(q => q.method === 'get' && q.id === closed.id)).toBe(true);
+  expect(calls.every(call => call[1] === 'GET')).toBe(true);
+  expect(referenceCalls.every(([, method]) => method === 'GET')).toBe(true);
+});
+
+it.each(['VOLUNTARY_PAUSE', ownClosedReferenceView])('does not display unrecognized states in either own closed feedback locator %s', async view => {
+  const tasks = { ...feedbackTasks, checkins: [{ ...feedbackReport, executionState: 'UNRECOGNIZED_EXECUTION_STATE' }] };
+  const options = view === ownClosedReferenceView ? { locator: noPause, reference: [200, ownClosedRef] } : {};
+  const { page, queries, calls, referenceCalls } = await ownFeedbackScenario({ ...options, tasks });
+  await page.openOwnExecutionFeedback();
+  expect(page.data.view.executionFeedback.kind).not.toBe('available');
+  expect(JSON.stringify(page.data.view.executionFeedback)).not.toContain(feedbackReport.barriers[0]);
+  expect(queries.every(q => q.method === 'get' && q.id === closed.id)).toBe(true);
+  expect(calls.every(call => call[1] === 'GET')).toBe(true);
+  expect(referenceCalls.every(([, method]) => method === 'GET')).toBe(true);
+});
+
 it.each([noClosedRef,{...ownClosedRef,view:'CURRENT_CAREGIVER_PLAN'},{...ownClosedRef,items:[]}])(
  'does not invent a plan ID from absent or wrong-shaped ordinary reference (%j)',async ref=>{
  const {page,queries}=await ownFeedbackScenario({locator:noPause,reference:[200,ref]});

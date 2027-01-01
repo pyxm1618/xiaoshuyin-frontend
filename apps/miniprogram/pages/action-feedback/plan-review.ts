@@ -24,7 +24,8 @@ export const reviewActionLabels = {
 type Plan = components['schemas']['CaregiverPlanVersion'];
 const executionLabels = {
   UNKNOWN: '暂不确定', IN_PROGRESS: '正在做', PARTIAL: '完成一部分', COMPLETED: '已完成', NOT_EXECUTED: '未执行',
-} satisfies Record<HistoryItem['executionState'], string>;
+  DECLINED: '不愿回答',
+} satisfies Record<HistoryItem['executionState'] | 'DECLINED', string>;
 const baselineLabels = {
   ASSERTION: '陈述记录', OBSERVATION: '观察记录', DIALOGUE_MESSAGE: '交流记录', CHECKIN: '行动反馈',
 } satisfies Record<HistoryItem['goal']['baselineRefs'][number]['type'], string>;

@@ -28,4 +28,4 @@
 
 ## T115 · M1 旧合同兼容：原整案回顾的执行程度只读标签
 
-- [ ] T115 核原回顾汇总和明细的原五个只读状态、休眠拒答字面、原 decoder 边界，无新增流程或请求。 [REQ:U15] [VERIFY:test:tests/action-feedback/plan-review.test.mjs]
+- [x] T115 核原回顾汇总和明细的原五个只读状态、休眠拒答字面、原 decoder 边界，无新增流程或请求。 [REQ:U15] [VERIFY:test:tests/action-feedback/plan-review.test.mjs]

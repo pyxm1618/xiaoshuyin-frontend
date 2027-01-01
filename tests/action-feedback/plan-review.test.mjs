@@ -239,6 +239,53 @@ it('shows caregiver observations as their own feedback and preserves unknown exe
   expect(calls.every(call => call.method === 'GET')).toBe(true);
 });
 
+const oldReviewExecutionLabels = [
+  ['UNKNOWN', '暂不确定'], ['IN_PROGRESS', '正在做'], ['PARTIAL', '完成一部分'],
+  ['COMPLETED', '已完成'], ['NOT_EXECUTED', '未执行'],
+];
+
+it('retains the exact five review labels and predeclares only the dormant refusal label', () => {
+  const text = readFileSync(new URL('../../apps/miniprogram/pages/action-feedback/plan-review.ts', import.meta.url), 'utf8');
+  const dictionary = text.match(/const executionLabels\s*=\s*\{([^}]+)\}/);
+  expect(dictionary).not.toBeNull();
+  expect(Object.fromEntries([...dictionary[1].matchAll(/\b([A-Z_]+):\s*'([^']+)'/g)].map(([, key, value]) => [key, value])))
+    .toEqual(Object.fromEntries([...oldReviewExecutionLabels, ['DECLINED', '不愿回答']]));
+});
+
+it.each(oldReviewExecutionLabels)('keeps the existing review summary and own feedback display distinct for %s', async (executionState, label) => {
+  const index = oldReviewExecutionLabels.findIndex(([state]) => state === executionState);
+  const [feedbackState, feedbackLabel] = oldReviewExecutionLabels[(index + 1) % oldReviewExecutionLabels.length];
+  const report = {
+    id: uid(1), clientSubmissionId: uid(2), caseId, planVersionId: receipt.id,
+    taskId: null, submittedByPersonId: person, submittedAt: date, executionState: feedbackState,
+    barriers: ['实际困难'], observedChanges: ['实际观察'], newConcerns: ['实际担忧'], sourceRefs: [],
+  };
+  const item = { ...openReview, executionState, executionSnapshot: { ...openReview.executionSnapshot, checkins: [report] } };
+  const { transport, calls } = replay({ items: [item] });
+  const result = await readPlanReview(transport, context, locator, receipt, signal());
+  expect(result.view).toMatchObject({ kind: 'history', items: [{ state: label, feedbackCount: 1,
+    feedback: [{ state: feedbackLabel, barriers: report.barriers, observedChanges: report.observedChanges, newConcerns: report.newConcerns }],
+  }] });
+  expect(calls.every(call => call.method === 'GET')).toBe(true);
+});
+
+it.each(['summary', 'feedback'])('rejects an unrecognized execution state in review %s through the original decoder', async field => {
+  const unsupported = 'UNRECOGNIZED_EXECUTION_STATE';
+  const report = {
+    id: uid(1), clientSubmissionId: uid(2), caseId, planVersionId: receipt.id,
+    taskId: null, submittedByPersonId: person, submittedAt: date,
+    executionState: field === 'feedback' ? unsupported : 'PARTIAL',
+    barriers: ['不应显示'], observedChanges: ['不应显示'], newConcerns: [], sourceRefs: [],
+  };
+  const item = { ...openReview, executionState: field === 'summary' ? unsupported : 'UNKNOWN',
+    executionSnapshot: { ...openReview.executionSnapshot, checkins: [report] } };
+  const { transport, calls } = replay({ items: [item] });
+  const result = await readPlanReview(transport, context, locator, receipt, signal());
+  expect(result.view.kind).not.toBe('history');
+  expect(JSON.stringify(result.view)).not.toContain('不应显示');
+  expect(calls.every(call => call.method === 'GET')).toBe(true);
+});
+
 it('never creates a review of a plan confirmed by a different person', async () => {
   const { transport, calls } = replay({ plan: { confirmation: { ...confirmation, actorPersonId: uid(9) } } });
   expect((await openPlanReview(transport, context, locator, receipt, locator.version, key, signal())).view)

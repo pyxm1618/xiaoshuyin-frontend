@@ -35,4 +35,4 @@
 
 ## T120 · M1 旧合同兼容：原闭案本人执行历史的只读标签
 
-- [ ] T120 核已结束原案两类合法定位与原五态，对正确只读字典复核休眠键；保持重检、失权清屏及零业务写。 [REQ:U16] [VERIFY:test:tests/case-history/history.test.mjs]
+- [x] T120 核已结束原案两类合法定位与原五态，对正确只读字典复核休眠键；保持重检、失权清屏及零业务写。 [REQ:U16] [VERIFY:test:tests/case-history/history.test.mjs]
