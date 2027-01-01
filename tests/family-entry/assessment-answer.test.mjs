@@ -1628,3 +1628,41 @@ it.each([
   expect(component.triggerEvent).toHaveBeenCalledWith('assessmenthome');
   expect(calls.map(call => call.method)).toEqual(['POST', 'GET']);
 });
+
+import { intakeFixture } from './assessment-fixtures.mjs';
+import { returnSummary as m1Summary } from './fixtures.mjs';
+it.each(['B','UNKNOWN','DECLINED'])('opens the seen 01003 from the actual case page, selects and explicitly posts %s without rechecking F',async choice=>{
+  let pageDef,panelDef;
+  vi.stubGlobal('Page',def=>pageDef=def);vi.stubGlobal('Component',def=>panelDef=def);
+  vi.stubGlobal('wx',{getRandomValues({success}){success({randomValues:new Uint8Array(16).fill(91).buffer});}});
+  await import('../../apps/miniprogram/pages/family-entry/index');
+  await import('../../apps/miniprogram/pages/assessment-response/index');
+  const f=intakeFixture(readFileSync('Docs/V1产品需求.md','utf8'),'01003'), initial=f.commit('A2003'), response=[],caseUrl='/api/v1/cases/'+caseId;
+  initial.reachableNodes.push(f.scene.reachableNodes[0]);
+  const record={...openAssessment,phase:'GOALS'};
+  Object.assign(f.responses,{ '/api/v1/cases':[200,{items:[record]}],[caseUrl]:[200,record],[caseUrl+'/return-summary']:[200,m1Summary(record)] });
+  const {transport:original}=scenario(f.responses);
+  const transport={request(path,method,args,...rest){
+    if(method==='post'){
+      response.push(args);const saved={...initial.nodes[0],revision:3,branchReasonCodes:['SERVICE_DECISION']};
+      const after={...initial,nodes:[saved,initial.currentNode]};f.responses[f.path]=[200,after];
+      f.responses[f.url]=[200,{...f.responses[f.url][1],node:saved}];f.responses[f.url+'/responses']=[200,after];
+    }
+    return original.request(path,method,args,...rest);
+  }};
+  const panel={...panelDef.methods,data:{...panelDef.data},setData(change){Object.assign(this.data,change);},triggerEvent:vi.fn()};
+  const page={...pageDef,data:{...pageDef.data},selectComponent(selector){return this.data.entry?.hasPrompt&&selector==='#assessment-response'?panel:null;},
+    setData(change,rendered){Object.assign(this.data,change);rendered?.();}};
+  page.connectJourney(transport,context);await vi.waitFor(()=>expect(page.data.entry.kind).toBe('current'));page.openCurrent();
+  await vi.waitFor(()=>expect(page.data.entry.canLocatePrevious).toBe(true));
+  const familyWxml=readFileSync('apps/miniprogram/pages/family-entry/index.wxml','utf8');
+  const action=familyWxml.match(/wx:if="{{entry.canLocatePrevious}}" bindtap="(\w+)"/)[1];page[action]();
+  await vi.waitFor(()=>expect(panel.data.view.kind).toBe('intake'));expect(panel.data.view.correcting).toBe(true);
+  expect(panel.data.view.options.every(item=>!item.selected)).toBe(true);expect(response).toHaveLength(0);
+  panel.toggleIntake({currentTarget:{dataset:{index:panel.data.view.options.findIndex(item=>item.value===choice)}}});
+  expect(response).toHaveLength(0);await Promise.all([panel.submit(),panel.submit()]);
+  expect(response).toHaveLength(1);expect(response[0].body).toEqual({targetPersonId:f.scene.targetPersonId,expectedCaseVersion:record.version,
+    expectedNodeRevision:2,expectedScenePackageVersion:'v1',expectedIntakePublicationRef:f.detail.content.intakePublicationRef,
+    response:choice==='B'?{state:'KNOWN',selection:'B'}:{state:choice}});
+  expect(panel.data.view.kind).toBe('recorded');panel.reopen();expect(panel.triggerEvent).toHaveBeenCalledWith('assessmentprogress');
+});

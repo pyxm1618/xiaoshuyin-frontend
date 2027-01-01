@@ -128,9 +128,9 @@ export function createJourney(transport: Transport) {
   async function openAuthorisedCurrent(
     context: AuthorisedReadContext,
     locator: CaseLocator,
-    signal?: TransportSignal,
+    signal?: TransportSignal, requireManager = false,
   ): Promise<CurrentProblem> {
-    const current = await readAuthorisedCurrent(context, signal);
+    const current = await readAuthorisedCurrent(context, signal, requireManager);
     if (current.kind === 'session-unavailable') return current;
     if (current.kind !== 'current' || current.caseId !== locator.caseId || current.version !== locator.version) return unknown;
     const detail = await transport.request('/api/v1/cases/{id}', 'get', {
@@ -205,7 +205,7 @@ export function createJourney(transport: Transport) {
         && summary.scene.state === 'AVAILABLE'
         && (record.phase === 'ASSESSMENT'
           || (record.phase === 'PROBLEM_FORMULATION' || record.phase === 'GOALS')
-            && (summary.scene.value.currentNodeCode === '01004'
+            && (summary.scene.value.currentNodeCode === '01004' || summary.scene.value.currentNodeCode === '01003'
               || isPreparationStep(summary.scene.value.currentNodeCode ?? ''))),
       initialStatementAllowed,
     };
@@ -229,12 +229,14 @@ export function createJourney(transport: Transport) {
     context: AuthorisedReadContext,
     locator: CaseLocator,
     signal?: TransportSignal,
-    correction?: string,
+    correction?: string, previousRelationship = false,
   ): Promise<Assessment & { presentedUnderstanding?: PresentedUnderstanding }> {
-    const current = await openAuthorisedCurrent(context, locator, signal);
+    if(previousRelationship && context.readOnly)return unknown;
+    const current = await openAuthorisedCurrent(context, locator, signal, previousRelationship);
     if (current.kind === 'session-unavailable') return current;
     if (current.kind !== 'current' || current.status !== 'OPEN' || (current.phase !== 'ASSESSMENT' && current.phase !== 'PROBLEM_FORMULATION' && current.phase !== 'GOALS')) return unknown;
-    const assessment = await readAssessmentScene(transport, context, current, signal, correction);
+    const assessment = await readAssessmentScene(transport, context, current, signal, correction, previousRelationship);
+    if (previousRelationship) return assessment;
     if (assessment.kind !== 'assessment' || current.phase !== 'PROBLEM_FORMULATION') return assessment;
     const presentedUnderstanding = await readPresentedUnderstanding(context, current, signal);
     if (presentedUnderstanding?.kind === 'session-unavailable') return presentedUnderstanding;

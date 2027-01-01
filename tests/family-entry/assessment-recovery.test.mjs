@@ -1,4 +1,4 @@
-import { afterEach, expect, it, vi } from 'vitest';
+import { describe, afterEach, expect, it, vi } from 'vitest';
 import { caseId, scenario, testReadContext } from './fixtures.mjs';
 import { assessmentNode, assessmentResponses, assessmentScene } from './assessment-fixtures.mjs';
 import { createEntryScreen } from '../../apps/miniprogram/pages/family-entry/entry-screen.ts';
@@ -436,4 +436,44 @@ it('does not extend published A1000 body rules to other nodes', async () => {
   await screen.openAssessmentCorrection();
   expect(views.at(-1)).toMatchObject({ kind: 'assessment-recovery', opening: 'unavailable-content', body: null });
   expect(calls.every(([, method]) => method === 'GET')).toBe(true);
+});
+
+describe('M1 explicit previous relationship answer', () => {
+  function history() {
+    const f = intakeFixture(authority, '01003');
+    const old = f.commit('A2003');
+    old.reachableNodes.push(f.scene.reachableNodes[0]);
+    return { f, old, run: () => scenario(f.responses).journey.readAuthorisedAssessment(context, locator, undefined, undefined, true) };
+  }
+  it.each(['COMPLETED','BLOCKED'])('opens only the separately selected actual %s original publication without writing', async status => {
+    const { f, old, run } = history();
+    old.nodes[0].status = status;
+    const view = await run();
+    expect(view).toMatchObject({ kind:'assessment', prompt:{kind:'intake',nodeCode:'01003',previousRelationship:true,
+      selectionRevision:old.targetSelectionRevision,publication:f.detail.content.intakePublicationRef} });
+  });
+  it.each(['none','wrong target','duplicate','wrong source','unreachable','not answered','changed detail','retired'])('does not invent a previous answer: %s', async mutation => {
+    const { f, old, run } = history();
+    if(mutation==='none') old.nodes.shift();
+    if(mutation==='wrong target') f.responses[f.url][1].targetPersonId=caseId;
+    if(mutation==='duplicate') old.nodes.push(old.nodes[0]);
+    if(mutation==='wrong source') old.nodes[0].sourceNodeCode='01002';
+    if(mutation==='unreachable') old.reachableNodes.pop();
+    if(mutation==='not answered') old.nodes[0].outputRefs=[];
+    if(mutation==='changed detail') f.responses[f.url][1].node={...old.nodes[0],revision:99};
+    if(mutation==='retired') f.responses[f.url]=[503,{code:'DEPENDENCY_UNAVAILABLE',message:'unavailable'}];
+    expect((await run()).prompt).toBeUndefined();
+  });
+});
+
+it.each(['UNKNOWN','DECLINED'])('reopens an actual held %s answer only through its separate missing-requirement route',async state=>{
+  const f=intakeFixture(authority,'01003');const reasonCode='01003_MISSING_FAMILY';
+  const missing={reasonCode,correctionTargetNodeCode:'01003',missingRequirements:[{nodeCode:'01003',reasonCode,
+    evidenceCode:'01003.family_relationship',evidenceFamily:'FAMILY_RELATIONSHIP',missingState:state}]};
+  f.commit(null,'IN_PROGRESS',missing);
+  const {journey,calls}=scenario(f.responses);const held=await journey.readAuthorisedAssessment(context,locator,undefined,undefined,true);
+  expect(held.kind).toBe('assessment-recovery');expect(held.requirements[0].state).toBe(state==='UNKNOWN'?'情况不清楚':'此前选择不提供');
+  const opened=await journey.readAuthorisedAssessment(context,locator,undefined,held.correction);
+  expect(opened.prompt).toMatchObject({kind:'intake',nodeCode:'01003',correction:held.correction});expect(opened.prompt.previousRelationship).toBeUndefined();
+  expect(calls.every(call=>call[1]==='GET')).toBe(true);
 });

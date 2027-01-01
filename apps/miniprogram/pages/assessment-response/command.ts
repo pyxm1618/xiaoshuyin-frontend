@@ -10,7 +10,7 @@ import type { Transport, TransportSignal } from '../../transport/index';
 import { createJourney } from '../family-entry/journey';
 import type { AuthorisedReadContext } from '../family-entry/journey';
 
-export type AnswerOutcome = { kind: 'recorded'; hasNext: boolean; returnsHome?: true; document?: SummaryDocument } | { kind: 'changed' | 'denied' | 'uncertain' | 'conflict' | 'incomplete' | 'timeline-required' };
+export type AnswerOutcome = { kind: 'recorded'; hasNext: boolean; returnsHome?: true; document?: SummaryDocument } | { kind: 'changed' | 'denied' | 'uncertain' | 'conflict' | 'incomplete' | 'timeline-required' | 'recorded-source-unavailable' };
 
 export type AfterAdviceOutcome = { kind: 'recorded' | 'changed' | 'denied' | 'uncertain' | 'session-unavailable' };
 function sameHandoffNode(a: Scene['nodes'][number] | undefined, b: Scene['nodes'][number]): boolean {
@@ -161,20 +161,21 @@ export async function answerAssessment(
   const journey = createJourney(transport);
   const correctingFacts = prompt.kind === 'facts' && prompt.recoveryCorrection;
   const current = prompt.kind === 'intake' || correctingFacts
-    ? await journey.openAuthorisedCurrent(context, { caseId: prompt.caseId, version: prompt.caseVersion }, signal)
+    ? await journey.openAuthorisedCurrent(context, { caseId: prompt.caseId, version: prompt.caseVersion }, signal,
+      prompt.kind === 'intake' && prompt.previousRelationship === true)
     : await journey.readAuthorisedCurrent(context, signal);
   if (signal.cancelled || current.kind !== 'current' || current.caseId !== prompt.caseId || current.status !== 'OPEN') {
     return { kind: 'denied' };
   }
   const preparing = isPreparationStep(prompt.nodeCode);
   const phaseAllowed = prompt.nodeCode === 'A2010' ? current.phase === 'GOALS' : preparing ? current.phase === 'PROBLEM_FORMULATION' || current.phase === 'GOALS'
-    : current.phase === 'ASSESSMENT' || (prompt.nodeCode === '01004' || prompt.kind === 'intake' && !!prompt.correction)
+    : current.phase === 'ASSESSMENT' || (prompt.nodeCode === '01004' || prompt.kind === 'intake' && (!!prompt.correction || prompt.previousRelationship))
       && (current.phase === 'PROBLEM_FORMULATION' || current.phase === 'GOALS');
   if (current.version !== prompt.caseVersion || !phaseAllowed) return { kind: 'changed' };
 
   const options = { bearerToken: context.bearerToken, signal };
   if (prompt.kind === 'intake') {
-    const fresh = await readAssessmentScene(transport, context, current, signal, prompt.correction);
+    const fresh = await readAssessmentScene(transport, context, current, signal, prompt.correction, prompt.previousRelationship);
     if (signal.cancelled || fresh.kind === 'session-unavailable') return { kind: 'denied' };
     if (fresh.kind !== 'assessment' || fresh.prompt?.kind !== 'intake'
       || !sameIntake(prompt, fresh.prompt)) return { kind: 'changed' };
@@ -279,7 +280,7 @@ function sameIntake(original: IntakePrompt, fresh: IntakePrompt): boolean {
     && original.caseId === fresh.caseId && original.caseVersion === fresh.caseVersion
     && original.targetPersonId === fresh.targetPersonId && original.selectionRevision === fresh.selectionRevision
     && original.scenePackageVersion === fresh.scenePackageVersion && original.nodeRevision === fresh.nodeRevision
-    && original.contentVersion === fresh.contentVersion && original.correction === fresh.correction;
+    && original.previousRelationship === fresh.previousRelationship && original.contentVersion === fresh.contentVersion && original.correction === fresh.correction;
 }
 
 async function verifyIntake(transport: Transport, context: AuthorisedReadContext, prompt: IntakePrompt,
@@ -301,9 +302,18 @@ async function verifyIntake(transport: Transport, context: AuthorisedReadContext
   if (JSON.stringify(verified) !== JSON.stringify(node)
     || JSON.stringify(current.currentNode) !== JSON.stringify(receipt.currentNode)
     || JSON.stringify(current.recovery) !== JSON.stringify(receipt.recovery)) return uncertain;
+  if (current.caseId !== receipt.caseId || current.caseVersion !== receipt.caseVersion || current.targetPersonId !== receipt.targetPersonId
+    || current.targetSelectionRevision !== receipt.targetSelectionRevision || current.scenePackageVersion !== receipt.scenePackageVersion) return uncertain;
   const detail = await transport.request('/api/v1/cases/{id}/scene/nodes/{nodeCode}', 'get', {
     ...options, pathParams: { id: prompt.caseId, nodeCode: prompt.nodeCode },
   });
+  if (!signal.cancelled && prompt.previousRelationship && (detail.kind === 'http' && detail.status === 503
+    || detail.kind === 'data' && detail.data.caseId === receipt.caseId && detail.data.caseVersion === receipt.caseVersion
+    && detail.data.targetPersonId === receipt.targetPersonId && detail.data.targetSelectionRevision === receipt.targetSelectionRevision
+    && detail.data.scenePackageVersion === receipt.scenePackageVersion && JSON.stringify(detail.data.node) === JSON.stringify(node)
+    && detail.data.content.nodeCode === node.nodeCode && detail.data.content.availability === 'UNAVAILABLE')) {
+    return { kind:'recorded-source-unavailable' };
+  }
   if (signal.cancelled || detail.kind !== 'data' || JSON.stringify(detail.data.node) !== JSON.stringify(node)
     || detail.data.content.nodeCode !== node.nodeCode || detail.data.content.missing.length
     || JSON.stringify(detail.data.recovery) !== JSON.stringify(current.recovery)

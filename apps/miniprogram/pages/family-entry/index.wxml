@@ -206,6 +206,8 @@
               <button class="x-primary x-grow" wx:if="{{entry.canReadAssessment}}" bindtap="readAssessment">核对当前评估</button>
               <button class="x-primary x-grow" wx:else data-chapter="goal" bindtap="showChapter">理解与目标</button>
             </view>
+            <button class="x-link x-space" wx:if="{{entry.canLocatePrevious}}" bindtap="openPreviousRelationship">查看可更正的家庭关系原答</button>
+            <button class="x-secondary x-space" wx:if="{{entry.canCheckRecheck}}" bindtap="openRecheckUnderstanding">核对现在的情况</button>
             <button class="x-link x-space" wx:if="{{entry.canCheckAfterAdvice}}" bindtap="readAfterAdvice">核对是否可以继续解决</button>
             <view class="lane-heading">
               <view class="x-title">{{contractVisible ? '两条并行路径' : '行动与准备'}}</view>
@@ -376,6 +378,7 @@
         <view wx:if="{{entry.body}}" class="x-body x-tight">{{entry.body}}</view>
         <view wx:elif="{{entry.stopMessage}}" class="x-card x-body">{{entry.stopMessage}}</view>
         <view wx:elif="{{!entry.hasPrompt}}" class="x-card x-body">当前没有可展示的评估内容。</view>
+        <button class="x-link x-space" bindtap="assessmentProgress">返回原案进展</button>
         <button class="x-primary x-space" wx:if="{{entry.canOpenUnderstanding}}" bindtap="openAssessmentUnderstanding">核对当前问题理解</button>
         <a2001-first-answer wx:if="{{entry.firstAnswer}}" id="a2001-first-answer" bind:checkassessment="continueAssessment"></a2001-first-answer>
         <assessment-response wx:if="{{entry.hasPrompt}}" id="assessment-response"

@@ -26,7 +26,7 @@ export type EntryView =
   | { kind: 'current'; statusLabel: string; phaseLabel: string }
   | {
     kind: 'detail'; statusLabel: string; phaseLabel: string;
-    focusUnderstanding?: true; canCheckSummary?: true; understandingLabel: string; caseChanges: string; supportText?: string;
+    focusUnderstanding?: true; focusRecheck?: true; canLocatePrevious?: true; canCheckRecheck?: true; canCheckSummary?: true; understandingLabel: string; caseChanges: string; supportText?: string;
     canReadAssessment: boolean; canCheckAfterAdvice?: true; canCheckPriorAssessment: boolean; canWriteInitialStatement: boolean;
   };
 
@@ -85,7 +85,7 @@ export function createEntryScreen(
     pendingAfterAdvice = undefined;
   }
 
-  function project(facts: Exclude<ReadResult, { kind: 'session-unavailable' }>, focusUnderstanding?: PresentedUnderstanding) {
+  function project(facts: Exclude<ReadResult, { kind: 'session-unavailable' }>, focusUnderstanding?: PresentedUnderstanding, focusRecheck = false) {
     if (facts.kind === 'unavailable') updateNavigation(false);
     if (facts.kind === 'current' || facts.kind === 'return-detail' || facts.kind === 'safety'
       || facts.kind === 'no-current' || facts.kind === 'assessment' || facts.kind === 'assessment-recovery' || facts.kind === 'mine') {
@@ -116,7 +116,7 @@ export function createEntryScreen(
     }
     if (facts.kind === 'return-detail') {
       const { record } = facts;
-      route = focusUnderstanding ? 'understanding' : 'detail';
+      route = focusUnderstanding || focusRecheck ? 'understanding' : 'detail';
       locator = { caseId: record.caseId, version: record.version };
       canReadAssessment = facts.canReadAssessment;
       canCheckAfterAdvice = Boolean(afterAdvice && !authorisation?.readOnly && !focusUnderstanding && record.status === 'OPEN' && record.phase === 'ASSESSMENT');
@@ -129,7 +129,14 @@ export function createEntryScreen(
         : '';
       render({
         kind: 'detail', statusLabel: statusLabels[record.status], phaseLabel: phaseLabels[record.phase],
-        ...(focusUnderstanding ? { focusUnderstanding: true } : {}),
+        ...(focusUnderstanding || focusRecheck ? { focusUnderstanding: true } : {}),
+        ...(focusRecheck ? { focusRecheck:true } : {}),
+        ...(!authorisation?.readOnly && record.status === 'OPEN' && !focusUnderstanding && !focusRecheck
+          && ['ASSESSMENT','PROBLEM_FORMULATION','GOALS'].includes(record.phase)
+          ? { canLocatePrevious:true } : {}),
+        ...(!authorisation?.readOnly && !focusUnderstanding && !focusRecheck && record.status === 'OPEN'
+          && (record.phase === 'GOALS' || record.phase === 'PROBLEM_FORMULATION')
+          ? { canCheckRecheck:true } : {}),
         ...(!focusUnderstanding && record.status === 'OPEN'
           && ['GOALS', 'PLANNING', 'EXECUTION', 'REVIEW', 'MAINTENANCE'].includes(record.phase)
           ? { canCheckSummary: true } : {}),
@@ -284,6 +291,28 @@ export function createEntryScreen(
     else renderAfterAdvice('unavailable', '当前无法核实本次选择，请返回重新查看进展。');
   }
 
+  async function openPreviousRelationship(): Promise<void> {
+    if (!journey || !authorisation || authorisation.readOnly || !locator || route !== 'detail') return;
+    const selected = locator, context = authorisation;
+    await load(signal => journey.readAuthorisedAssessment(context, selected, signal, undefined, true), selected);
+  }
+  async function openRecheckUnderstanding(): Promise<void> {
+    if (!journey || !authorisation || authorisation.readOnly || !locator || route !== 'detail' || !owner?.active || checkingUnderstanding) return;
+    const request = owner, selected = locator;
+    checkingUnderstanding = true;
+    try {
+      const detail = await journey.readAuthorisedReturn(authorisation, selected, request.signal);
+      if (!request.active) return;
+      if (detail.kind === 'session-unavailable') { await load(async () => detail); return; }
+      if (detail.kind !== 'return-detail' || detail.record.status !== 'OPEN'
+        || !(detail.record.phase === 'GOALS' || detail.record.phase === 'PROBLEM_FORMULATION')) {
+        await open(selected); return;
+      }
+      cancelRequest();
+      project(detail, undefined, true);
+    } finally { if (request.active) checkingUnderstanding = false; }
+  }
+
   async function openAssessmentCorrection(): Promise<void> {
     if (!journey || !authorisation || authorisation.readOnly || !locator || route !== 'assessment' || !assessmentCorrection) return;
     const selected = locator;
@@ -384,5 +413,5 @@ export function createEntryScreen(
     render({ kind: 'loading' });
   }
 
-  return { refresh, open, readAssessment, readAfterAdvice, chooseAfterAdvice, confirmAfterAdvice, openAssessmentCorrection, continueAssessment, openAssessmentUnderstanding, readSavedSummary, returnToProgress, select, back, clear };
+  return { refresh, open, readAssessment, readAfterAdvice, chooseAfterAdvice, confirmAfterAdvice, openPreviousRelationship, openRecheckUnderstanding, openAssessmentCorrection, continueAssessment, openAssessmentUnderstanding, readSavedSummary, returnToProgress, select, back, clear };
 }
