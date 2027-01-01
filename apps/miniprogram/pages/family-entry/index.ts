@@ -604,7 +604,7 @@ Page({
     this.pendingPlan = undefined;
     this.closedRecord = undefined;
     this.setData({ closureNotice: '' });
-    this.screen?.clear();
+    this.screen?.dispose();
     const journey = transport && createJourney(transport);
     const afterAdviceEntry = this.runtimeEntry;
 

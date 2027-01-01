@@ -1666,3 +1666,27 @@ it.each(['B','UNKNOWN','DECLINED'])('opens the seen 01003 from the actual case p
     response:choice==='B'?{state:'KNOWN',selection:'B'}:{state:choice}});
   expect(panel.data.view.kind).toBe('recorded');panel.reopen();expect(panel.triggerEvent).toHaveBeenCalledWith('assessmentprogress');
 });
+
+it('replaces the family-entry screen with one render, cancelling old authorised work before new loading',async()=>{
+  vi.resetModules();let definition;vi.stubGlobal('Page',value=>definition=value);
+  await import('../../apps/miniprogram/pages/family-entry/index');
+  const {transport,calls}=scenario({...assessmentResponses,'/api/v1/cases':[200,{items:[openAssessment]}]});
+  const rendered=[];const page={...definition,data:structuredClone(definition.data),selectComponent(){return null;},
+    setData(change,done){if(change.entry)rendered.push(change.entry.kind);Object.assign(this.data,change);done?.();}};
+  page.connectJourney(transport,context);await vi.waitFor(()=>expect(page.data.entry.kind).toBe('current'));
+  const old=page.screen,offset=rendered.length;
+  page.connectJourney(transport,{...context});await vi.waitFor(()=>expect(page.data.entry.kind).toBe('current'));
+  expect(rendered.slice(offset)).toEqual(['loading','current']);expect(page.screen).not.toBe(old);
+  expect(calls.every(c=>c[1]==='GET')).toBe(true);
+});
+
+it('disposes a replaced entry screen without a second repaint, cancels a late read and does not resurrect it; normal clear still renders',async()=>{
+  let resume,signal,reads=0;const views=[],nav=[];
+  const journey={readAuthorisedCurrent(_context,cancel){reads++;signal=cancel;return new Promise(resolve=>{resume=resolve;});}};
+  const screen=createEntryScreen(journey,view=>views.push(view.kind),context,(_section,visible)=>nav.push(visible));
+  const pending=screen.refresh();expect(views).toEqual(['loading']);
+  screen.dispose();expect(signal.cancelled).toBe(true);expect(nav).toEqual([false]);expect(views).toEqual(['loading']);
+  resume({kind:'no-current'});await pending;await screen.refresh();expect(reads).toBe(1);expect(views).toEqual(['loading']);
+  const ordinary=createEntryScreen(journey,view=>views.push(view.kind),context);
+  ordinary.clear();expect(views).toEqual(['loading','loading']);
+});

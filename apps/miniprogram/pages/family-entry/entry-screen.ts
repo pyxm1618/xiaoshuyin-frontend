@@ -52,6 +52,7 @@ export function createEntryScreen(
   afterAdvice?: { transport: Transport; expireSession(): void },
 ) {
   let owner: RequestOwner | undefined;
+  let disposed = false;
   let locator: CaseLocator | undefined;
   let route: 'current' | 'understanding' | 'detail' | 'assessment' | 'after-advice' | undefined;
   let section: ParentSection = 'home';
@@ -164,6 +165,7 @@ export function createEntryScreen(
     read: (signal: CancellationSignal) => Promise<ReadResult>,
     assessmentLocator?: CaseLocator | (() => CaseLocator),
   ): Promise<void> {
+    if (disposed) return;
     cancelRequest();
     const requestOwner = createRequestOwner();
     owner = requestOwner;
@@ -186,6 +188,7 @@ export function createEntryScreen(
   }
 
   async function refresh(): Promise<void> {
+    if (disposed) return;
     if (!journey) {
       render({ kind: 'unconfigured' });
       return;
@@ -393,6 +396,7 @@ export function createEntryScreen(
   }
 
   async function select(next: ParentSection): Promise<void> {
+    if (disposed) return;
     if (!authorisation || !navigationVisible) return;
     section = next;
     updateNavigation(true);
@@ -400,6 +404,7 @@ export function createEntryScreen(
   }
 
   async function back(): Promise<void> {
+    if (disposed) return;
     if (route === 'after-advice') { await refresh(); return; }
 
     if (route === 'understanding') await returnToProgress();
@@ -408,10 +413,21 @@ export function createEntryScreen(
   }
 
   function clear(): void {
+    if (disposed) return;
     cancelRequest();
     updateNavigation(false);
     render({ kind: 'loading' });
   }
 
-  return { refresh, open, readAssessment, readAfterAdvice, chooseAfterAdvice, confirmAfterAdvice, openPreviousRelationship, openRecheckUnderstanding, openAssessmentCorrection, continueAssessment, openAssessmentUnderstanding, readSavedSummary, returnToProgress, select, back, clear };
+  // The replacing screen owns the next loading render. Discard this screen's
+  // requests, capabilities and navigation without a second structural repaint.
+  function dispose(): void {
+    if (disposed) return;
+    disposed = true;
+    cancelRequest();
+    authorisation = undefined;
+    updateNavigation(false);
+  }
+
+  return { refresh, open, readAssessment, readAfterAdvice, chooseAfterAdvice, confirmAfterAdvice, openPreviousRelationship, openRecheckUnderstanding, openAssessmentCorrection, continueAssessment, openAssessmentUnderstanding, readSavedSummary, returnToProgress, select, back, clear, dispose };
 }
