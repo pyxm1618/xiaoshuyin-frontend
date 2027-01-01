@@ -409,7 +409,7 @@ export function validStaffCurrentHoldRequest(path:string, params:unknown, query:
 
 export const memberPatchPath = '/api/v1/families/{id}/members/{personId}';
 export const ownObservedMemberNamesPath = '/api/v1/families/{id}/own-observed-member-names';
-const strongProfileValueTag = /^"ppv-[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}"(?![\s\S])/;
+const strongProfileValueTag = /^"(?:ppv|created)-[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}"(?![\s\S])/;
 type MemberRequestContext = {url: string; header: Record<string,string>; data?: string};
 
 function exactKeys(value: unknown, keys: readonly string[]): value is Record<string,unknown> {
@@ -429,15 +429,52 @@ function validColdMemberHeaders(headers: unknown): boolean {
   return tags.length === 1 && typeof tags[0] === 'string' && strongProfileValueTag.test(tags[0])
     && keys.length === 1 && typeof keys[0] === 'string' && keys[0].length >= 8 && keys[0].length <= 128;
 }
-function ownObservedResource(url: string, patch: boolean): {id:string; personId?:string; after?:string} | false {
-  const origin = /^https?:\/\/[^/?#\s]+/i.exec(url)?.[0];
-  const relative = origin ? url.slice(origin.length) : url;
-  const match = (patch
-    ? /^\/api\/v1\/families\/([^/?#]+)\/members\/([^/?#]+)$/
-    : /^\/api\/v1\/families\/([^/?#]+)\/own-observed-member-names(?:\?after=([^/?#&]+))?$/
-  ).exec(relative);
-  if (!match || !UUID.test(match[1] ?? '') || (match[2] !== undefined && !UUID.test(match[2]))) return false;
-  return {id: match[1]!, ...(match[2] === undefined ? {} : patch ? {personId:match[2]} : {after:match[2]})};
+// Strictly bind each selector to the outgoing URL and to the raw object. The
+// platform has no guaranteed URLSearchParams, and buildUrl can drop nulls.
+function resourceAt(url:string|undefined, template:string):{params:Record<string,string>;q:ReadQuery}|false {
+  if (!url) return false;
+  const relative=url.replace(/^https?:\/\/[^/?#\\\s]+/i,'');
+  if (relative.includes('#')) return false;
+  const [pathname,query,...rest]=relative.split('?');
+  if (!pathname || rest.length || query==='') return false;
+  const segments=pathname.split('/'),expected=template.split('/');
+  if (segments.length!==expected.length) return false;
+  const params:Record<string,string>=Object.create(null),q:ReadQuery=Object.create(null);
+  for (let i=0;i<segments.length;i++) {
+    const field=expected[i]!,part=segments[i]!;
+    if (field.startsWith('{')) { if (!part || part.includes('%')) return false; params[field.slice(1,-1)]=part; }
+    else if (field!==part) return false;
+  }
+  if (query) for (const pair of query.split('&')) {
+    const [k,v,...more]=pair.split('=');
+    if (!k || !v || more.length || hasOwn(q,k)) return false;
+    q[k]=v;
+  }
+  return {params,q};
+}
+function ownObservedResource(url:string,patch:boolean) {
+  const parsed=resourceAt(url,patch?memberPatchPath:ownObservedMemberNamesPath);
+  if (!parsed) return false;
+  const {params:{id,personId},q}=parsed;
+  if (!id || !UUID.test(id) || (patch && (!personId || !UUID.test(personId))) ||
+    !Object.keys(q).every(k=>!patch && (k==='view'||k==='after')) ||
+    (q.view!==undefined && q.view!=='OWN_CREATED_UNNAMED') || (q.after!==undefined && !UUID.test(q.after))) return false;
+  return {id,personId,q};
+}
+function plainKeys(value:unknown,keys:readonly string[]):value is Record<string,unknown> {
+  return exactKeys(value,keys) && keys.every(key=>{
+    const d=Object.getOwnPropertyDescriptor(value,key);
+    return !!d && d.enumerable && hasOwn(d,'value');
+  });
+}
+function sameRawQuery(raw:unknown,q:ReadQuery):boolean {
+  return raw===undefined ? Object.keys(q).length===0 :
+    plainKeys(raw,Object.keys(q)) && Object.entries(q).every(([k,v])=>raw[k]===v ||
+      (typeof raw[k]==='number' && baselineVersion(raw[k]) && String(raw[k])===v));
+}
+function sameHeader(raw:unknown,sent:Record<string,string>,name:string):boolean {
+  const a=actualHeaderValues(raw,name),b=actualHeaderValues(sent,name);
+  return a.length===b.length && a.every((v,i)=>b[i]===v);
 }
 function validMemberSingleton(body: unknown): boolean {
   if (!exactKeys(body,['values']) || !Array.isArray(body.values) || body.values.length !== 1
@@ -471,11 +508,9 @@ export function validOwnObservedMemberRequest(path: string, method: string, para
   const resource = ownObservedResource(init.url,patch);
   if (!resource || !exactKeys(params,patch ? ['id','personId'] : ['id']) || params.id !== resource.id) return false;
   if (patch) return params.personId === resource.personId && query === undefined && validColdMemberHeaders(rawHeaders)
-    && validMemberSingleton(body);
-  if (body !== undefined) return false;
-  if (query === undefined || exactKeys(query,[])) return resource.after === undefined;
-  return exactKeys(query,['after']) && typeof query.after === 'string' && UUID.test(query.after)
-    && query.after === resource.after;
+    && validMemberSingleton(body) && equalJson(body,baselineSentBody(init.data))
+    && sameHeader(rawHeaders,init.header,'if-match') && sameHeader(rawHeaders,init.header,'idempotency-key');
+  return body===undefined && sameRawQuery(query,resource.q);
 }
 
 // Raw schema traversal deliberately has no call-mode context. Actual dispatch
@@ -487,7 +522,17 @@ export function decodeOwnObservedMemberResponse(path: string, method: string, st
   if ((!patch && !read) || (read && cold) || !validSerializedMemberRequest(request,cold,patch)) return {kind:'invalid'};
   if ((patch && (cold ? status === 200 : status === 204 || status === 503))
     || ((read || (cold && (status === 204 || status === 503))) && !exactPrivateNoStore(headers))) return {kind:'invalid'};
-  return decodeResponse(path,method,status,body,headers,request.url,request.data);
+  const result=decodeResponse(path,method,status,body,headers,request.url,request.data);
+  if (read && result.kind==='data') {
+    const resource=ownObservedResource(request.url,false), page=result.data;
+    if (!resource || !isObject(page)) return {kind:'invalid'};
+    if (page.state==='UNAVAILABLE') return result;
+    const created=resource.q.view==='OWN_CREATED_UNNAMED';
+    if (page.state!==(created?'OWN_CREATED_UNNAMED':'AVAILABLE') || !Array.isArray(page.items)) return {kind:'invalid'};
+    const last:unknown=page.items[page.items.length-1];
+    if (page.nextAfter!==null && (!isObject(last) || page.nextAfter!==last[created?'creationRef':'personId'])) return {kind:'invalid'};
+  }
+  return result;
 }
 
 export const currentDraftLocatorPath = '/api/v1/cases/{id}/plans/current-draft';
@@ -736,7 +781,8 @@ export function selectedRead(path: string, url?: string): ReadQuery | false | un
     && (q.cursor===undefined || (q.view===verifiedProcessingView ? validVerifiedProcessingCursor(q.cursor) : q.cursor.length<=128)) ? q : false;
   if (path===referralRead) return !keys.length
     || (only('view') && (q.view==='CONTACT_SELECTION' || q.view==='OUTCOME_SELECTION')) ? q : false;
-  const view = path===sceneRead ? 'A2001_AFTER_ADVICE' : path===primaryRead ? 'HISTORICAL_PRIMARY' : 'CONTACT_SELECTION';
+  if (path===sceneRead) return !keys.length || (only('view') && (q.view==='A2001_AFTER_ADVICE' || q.view===recheckView)) ? q : false;
+  const view = path===primaryRead ? 'HISTORICAL_PRIMARY' : 'CONTACT_SELECTION';
   return !keys.length || (only('view') && q.view===view) ? q : false;
 }
 
@@ -974,6 +1020,102 @@ export function validFirstGoalBaselineRequest(path:string,method:string,params:u
     && baselineBody(body) && baselineBody(sent) && baselineFields.every(key=>body[key]===sent[key]);
 }
 
+const goalsRead='/api/v1/cases/{id}/goals/current';
+const sceneResponse='/api/v1/cases/{id}/scene/nodes/{nodeCode}/responses';
+const recheckView='PROBLEM_FORMULATION_RECHECK', recheckAction='RECHECK_PROBLEM_FORMULATION';
+const currentObservation='CURRENT_GOAL_OBSERVATION';
+function canonicalUuid(value:unknown):value is string { return typeof value==='string' && baselineUuid.test(value); }
+function sameId(a:unknown,b:unknown):boolean {
+  return typeof a==='string' && typeof b==='string' && UUID.test(a) && a.toLowerCase()===b.toLowerCase();
+}
+function goalBranch(q:ReadQuery):'default'|'baseline'|'observation'|false {
+  const keys=(names:string[])=>exactKeys(q,names);
+  if (keys([])) return 'default';
+  const version=(v:string|undefined)=>!!v && /^[1-9]\d{0,9}$/.test(v) && baselineVersion(Number(v));
+  if (keys(['baselineForGoalId','baselineForGoalVersion']) && canonicalUuid(q.baselineForGoalId)
+    && version(q.baselineForGoalVersion)) return 'baseline';
+  if (keys(['observationForGoalId','observationForGoalVersion','observationKind']) && canonicalUuid(q.observationForGoalId)
+    && version(q.observationForGoalVersion) && (q.observationKind==='PENDING'||q.observationKind==='ADOPTED')) return 'observation';
+  return false;
+}
+function goalMatches(data:unknown,id:string,q:ReadQuery):boolean {
+  if (!isObject(data) || !sameId(data.caseId,id)) return false;
+  const branch=goalBranch(q);
+  if (!branch || hasOwn(data,'ownOriginalBaseline')!==(branch==='baseline')
+    || hasOwn(data,'ownCurrentObservation')!==(branch==='observation')) return false;
+  if (branch==='default') return true;
+  const own=branch==='baseline'?data.ownOriginalBaseline:data.ownCurrentObservation;
+  if (!isObject(own)) return false;
+  if (own.state==='UNAVAILABLE') return exactKeys(own,['state']);
+  const form=data.currentFormulation,goal=data.goal;
+  if (own.state!=='AVAILABLE' || !isObject(goal) || goal.state!=='PRESENT' || !isObject(form) || form.state!=='AVAILABLE'
+    || !sameId(own.caseId,id) || data.caseVersion!==own.caseVersion || !sameId(form.formulationId,own.formulationId)
+    || form.formulationVersion!==own.formulationVersion || !sameId(goal.goalId,own.goalId) || goal.goalVersion!==own.goalVersion
+    || !isObject(goal.boundFormulation) || goal.boundFormulation.state!=='AVAILABLE'
+    || !sameId(goal.boundFormulation.formulationId,own.formulationId) || goal.boundFormulation.formulationVersion!==own.formulationVersion) return false;
+  if (branch==='baseline') return sameId(own.goalId,q.baselineForGoalId) && own.goalVersion===Number(q.baselineForGoalVersion);
+  return sameId(own.goalId,q.observationForGoalId) && own.goalVersion===Number(q.observationForGoalVersion)
+    && own.kind===q.observationKind && isObject(own.proof)
+    && (own.proof.kind==='DIRECT' || (own.kind==='ADOPTED' && own.proof.kind==='RESPONSIBILITY_SUCCESSOR'
+      && own.proof.adoptedGoalVersion===Number(own.goalVersion)-1));
+}
+function currentBody(v:unknown):v is Record<string,unknown> {
+  return plainKeys(v,[...baselineFields,'goalId','goalVersion','selection']) && v.mode===currentObservation
+    && baselineVersion(v.expectedCaseVersion) && canonicalUuid(v.formulationId) && baselineVersion(v.formulationVersion)
+    && canonicalUuid(v.goalId) && baselineVersion(v.goalVersion) && baselineContent(v.content)
+    && (plainKeys(v.selection,['action']) && v.selection.action==='RECORD_IF_NONE'
+      || plainKeys(v.selection,['action','expectedSelectionToken']) && v.selection.action==='REPLACE_PENDING'
+      && canonicalUuid(v.selection.expectedSelectionToken));
+}
+const reservedRecheck=['expectedFormulationId','expectedFormulationVersion','manualReviewAction'] as const;
+function recheckIntent(b:unknown):boolean {
+  if (!isObject(b) || !isObject(b.response)) return false;
+  return b.response.action===recheckAction || reservedRecheck.some(k=>k in (b.response as Record<string,unknown>));
+}
+function recheckBody(b:unknown):b is Record<string,unknown> {
+  return plainKeys(b,['targetPersonId','expectedCaseVersion','expectedNodeRevision','expectedScenePackageVersion','response'])
+    && canonicalUuid(b.targetPersonId) && baselineVersion(b.expectedCaseVersion) && (b.expectedNodeRevision===0||baselineVersion(b.expectedNodeRevision))
+    && b.expectedScenePackageVersion==='v1' && plainKeys(b.response,['action',...reservedRecheck]) && b.response.action===recheckAction
+    && canonicalUuid(b.response.expectedFormulationId) && baselineVersion(b.response.expectedFormulationVersion)
+    && (b.response.manualReviewAction==='RECHECK_CURRENT_BASIS'||b.response.manualReviewAction==='REVIEW_SEPARATELY');
+}
+function commandHeaders(raw:unknown,sent:Record<string,string>) {
+  const keys=actualHeaderValues(sent,'idempotency-key');
+  return sameHeader(raw,sent,'idempotency-key') && keys.length===1 && typeof keys[0]==='string' && keys[0].length>=8 && keys[0].length<=128
+    && isJsonMediaType(sent);
+}
+export function validBoundRequest(path:string,method:string,params:unknown,query:unknown,body:unknown,
+  rawHeaders:unknown,init:MemberRequestContext,current:boolean):boolean {
+  if ((path===sceneRead || path===goalsRead) && method==='get') {
+    const r=resourceAt(init.url,path);
+    if (!r || !plainKeys(params,['id']) || params.id!==r.params.id || typeof params.id!=='string'
+      || !(path===sceneRead ? UUID.test(params.id) : canonicalUuid(params.id)) ||
+      !sameRawQuery(query,r.q) || body!==undefined || init.data!==undefined || actualHeaderValues(init.header,'transfer-encoding').length) return false;
+    const lengths=actualHeaderValues(init.header,'content-length');
+    if (lengths.length && !(lengths.length===1 && lengths[0]==='0')) return false;
+    if (path===sceneRead) return selectedRead(path,init.url)!==false;
+    const branch=goalBranch(r.q);
+    return !!branch && (branch==='default' || (isObject(query) &&
+      baselineVersion(query[branch==='observation'?'observationForGoalVersion':'baselineForGoalVersion'])));
+  }
+  if (path===sceneResponse && method==='post') {
+    const sent=baselineSentBody(init.data), recheck=recheckIntent(body)||recheckIntent(sent);
+    const r=resourceAt(init.url,path);
+    if (!recheck) return !(r && r.params.nodeCode==='01003' && [body,sent].some(b=>isObject(b)&&isObject(b.response)&&'action' in b.response));
+    return !!r && plainKeys(params,['id','nodeCode']) && typeof params.id==='string' && UUID.test(params.id) && params.id===r.params.id &&
+      params.nodeCode==='01003' && r.params.nodeCode==='01003' && query===undefined && exactKeys(r.q,[])
+      && commandHeaders(rawHeaders,init.header) && recheckBody(body) && recheckBody(sent) && equalJson(body,sent);
+  }
+  if (path!==caseMessagesPath || method!=='post') return !current;
+  const sent=baselineSentBody(init.data);
+  if (!current) return !(isObject(sent)&&sent.mode===currentObservation) && !(isObject(body)&&body.mode===currentObservation);
+  const tag=actualHeaderValues(init.header,'if-match');
+  return plainKeys(params,['id']) && canonicalUuid(params.id) && baselineResource(path,init.url)===params.id && query===undefined
+    && commandHeaders(rawHeaders,init.header) && sameHeader(rawHeaders,init.header,'if-match')
+    && currentBody(body) && currentBody(sent) && equalJson(body,sent)
+    && tag.length===1 && tag[0]==='"case-v'+sent.expectedCaseVersion+'"';
+}
+
 export function decodeResponse(
   path: string,
   method: string,
@@ -997,6 +1139,21 @@ export function decodeResponse(
       if (!isJsonMediaType(headers)) return { kind: 'invalid' };
       payload = typeof body === 'string' ? JSON.parse(body) : body;
       if (!matchesSchema(payload, schema)) return { kind: 'invalid' };
+      if (path===goalsRead && method==='get' && status===200) {
+        const r=resourceAt(requestUrl,path);
+        if (!r || !r.params.id || !outcomeNoStore(headers) || !goalMatches(payload,r.params.id,r.q)) return {kind:'invalid'};
+      }
+      if (path===sceneResponse && method==='post' && requestBody!==undefined) {
+        const sent=baselineSentBody(requestBody);
+        if (recheckIntent(sent)) {
+          const r=resourceAt(requestUrl,path);
+          // Authentication can fail before the handler classifies a submission.
+          if (!r || r.params.nodeCode!=='01003' || !recheckBody(sent) ||
+            ((status!==401 || baselineHeader(headers,'cache-control')) && !exactPrivateNoStore(headers))) return {kind:'invalid'};
+          if (status===200 && (!isObject(payload) || !sameId(payload.caseId,r.params.id)
+            || !sameId(payload.targetPersonId,sent.targetPersonId) || Number(payload.caseVersion)<Number(sent.expectedCaseVersion))) return {kind:'invalid'};
+        }
+      }
       if (path===firstGoalBaselineReceiptPath && method==='get') {
         const id=baselineResource(path,requestUrl);
         if (!id || requestBody!==undefined || !baselineNoStore(headers)) return {kind:'invalid'};
@@ -1011,9 +1168,9 @@ export function decodeResponse(
       }
       if (path===caseMessagesPath && method==='post' && status===201 && requestBody!==undefined) {
         const sent=baselineSentBody(requestBody);
-        if (isObject(sent) && sent.mode===firstGoalBaselineMode) {
+        if (isObject(sent) && (sent.mode===firstGoalBaselineMode || sent.mode===currentObservation)) {
           const id=baselineResource(path,requestUrl);
-          if (!id || id.length!==36 || !UUID.test(id) || !baselineBody(sent)
+          if (!id || id.length!==36 || !UUID.test(id) || !(sent.mode===currentObservation?currentBody(sent):baselineBody(sent))
             || !exactOutcomeKeys(payload,['id','caseId','recordedAt']) || typeof payload.caseId!=='string'
             || payload.caseId.toLowerCase()!==id.toLowerCase() || !baselineNoStore(headers)
             || baselineHeader(headers,'location')) return {kind:'invalid'};
@@ -1098,7 +1255,8 @@ export function decodeResponse(
     if (q === false) return {kind:'invalid'};
     if (q) {
       const scoped=q.scopeKind===exportScope;
-      const secret = scoped || q.view==='A2001_AFTER_ADVICE'
+      if (path===sceneRead && q.view && !exactPrivateNoStore(headers)) return {kind:'invalid'};
+      const secret = scoped || q.view===recheckView || q.view==='A2001_AFTER_ADVICE'
         || (status === 200 && q.view==='HISTORICAL_PRIMARY');
       const noStore = secret || q.view==='CONTACT_SELECTION' || (status===200 && q.view==='CURRENT_RESUMED_RETURN');
       if (noStore && !cacheProtected(headers, secret)) return {kind:'invalid'};
@@ -1118,8 +1276,12 @@ export function decodeResponse(
           const ordinary=path===sceneRead ? payload.sceneCode==='DIGITAL_USE' && Array.isArray(payload.nodes)
             : hasOwn(payload,'caseVersion') && hasOwn(payload,'current');
           if (Boolean(q.view)===ordinary) return {kind:'invalid'};
-          if (q.view==='A2001_AFTER_ADVICE' && payload.status==='AVAILABLE'
-             && !resource?.toLowerCase().endsWith('/cases/'+String(payload.caseId).toLowerCase()+'/scene')) return {kind:'invalid'};
+          if (path===sceneRead) {
+            const r=resourceAt(requestUrl,path);
+            if (!r || (payload.status!=='UNAVAILABLE' && !sameId(payload.caseId,r.params.id))) return {kind:'invalid'};
+            if (q.view && payload.status!=='UNAVAILABLE' &&
+              (q.view==='A2001_AFTER_ADVICE' ? !hasOwn(payload,'allowedChoices') : !hasOwn(payload,'manualReview'))) return {kind:'invalid'};
+          }
         } else if (path===referralRead) {
           if (q.view==='OUTCOME_SELECTION') {
             if (!outcomeCase || !matchesOutcomeSelection(payload,outcomeCase)) return {kind:'invalid'};

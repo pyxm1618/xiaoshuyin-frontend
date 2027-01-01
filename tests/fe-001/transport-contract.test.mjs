@@ -1169,3 +1169,170 @@ describe('staff current registered safety hold exact read', () => {
     }
   });
 });
+
+describe('T025 request-bound projections on the actual platform adapter', () => {
+  const id='12111111-1111-4111-8111-111111111111', person='22111111-1111-4111-8111-111111111111',
+    form='32111111-1111-4111-8111-111111111111', goal='42111111-1111-4111-8111-111111111111',
+    msg='52111111-1111-4111-8111-111111111111', at='2026-12-30T22:00:00Z';
+  const members='/api/v1/families/{id}/own-observed-member-names',member='/api/v1/families/{id}/members/{personId}',
+    scene='/api/v1/cases/{id}/scene',node=scene+'/nodes/{nodeCode}/responses',
+    goals='/api/v1/cases/{id}/goals/current',messages='/api/v1/cases/{id}/messages';
+  const bare={'content-type':'application/json'},priv={...bare,'cache-control':'private, no-store'},nostore={...bare,'cache-control':'no-store'};
+  const params={pathParams:{id}}, key={'Idempotency-Key':'test-independent-key'};
+  const nope={state:'UNAVAILABLE'}, opaque={status:'UNAVAILABLE'};
+  async function perform(path,method,opt,data,header=priv,status=200,local) {
+    const {createTransport}=await import('../../apps/miniprogram/transport/index');
+    const calls=[];
+    const transport=createTransport({baseUrl:'https://api.test.invalid',platform:{request(init){
+      calls.push(init);init.success({statusCode:status,data:data===undefined?'':JSON.stringify(data),header});return {abort(){}};
+    }}});
+    const result=await transport.request(path,method,opt,...(local?[local]:[]));
+    return {result,calls};
+  }
+  const get=(route,query,data,header=priv,status=200)=>perform(route,'get',{...params,...(query===undefined?{}:{query})},data,header,status);
+  const state=async(call,kind,dispatched=true)=>{
+    const {result,calls}=await call;expect(result).toMatchObject({kind});expect(calls).toHaveLength(dispatched?1:0);
+  };
+  test('default and created member pages keep branch-specific records and continuation, including identical unavailable',async()=>{
+    const obs={state:'AVAILABLE',items:[{personId:person,valueId:msg,displayName:'我的称呼',source:'GUARDIAN_OBSERVATION',recordedAt:at}],nextAfter:person};
+    const created={state:'OWN_CREATED_UNNAMED',items:[{personId:person,creationRef:msg,createdAt:at,ageBand:'MINOR_14_17'}],nextAfter:msg};
+    const q={view:'OWN_CREATED_UNNAMED',after:form};
+    for(const [query,good,wrong] of [[{after:form},obs,created],[q,created,obs]]){
+      await state(get(members,query,good),'data');await state(get(members,query,nope),'data');
+      await state(get(members,query,wrong),'invalid');
+      await state(get(members,query,{...good,nextAfter:goal}),'invalid');
+      await state(get(members,query,nope,nostore),'invalid');
+    }
+    for(const query of [{view:null},{view:['OWN_CREATED_UNNAMED']},{after:['x']},{view:'OWN_CREATED_UNNAMED',other:undefined}])
+      await state(get(members,query,nope),'invalid',false);
+  });
+  test('cold created PATCH stays out of warm 200 and requires one exact strong tag',async()=>{
+    const opt={pathParams:{id,personId:person},header:{...key,'If-Match':'"created-'+msg+'"'},body:{values:[{attribute:'DISPLAY_NAME',value:'小禾',source:'GUARDIAN_OBSERVATION'}]}};
+    const mode={ownObservedMemberName:true};
+    await state(perform(member,'patch',opt,undefined,priv,204,mode),'data');
+    await state(perform(member,'patch',opt,undefined,priv,204),'invalid',false);
+    for(const tag of ['W/"created-'+msg+'"','*','"created-'+msg+'", "ppv-'+form+'"'])
+      await state(perform(member,'patch',{...opt,header:{...key,'If-Match':tag}},undefined,priv,204,mode),'invalid',false);
+  });
+  const advice={status:'AVAILABLE',caseId:id,targetPersonId:person,caseVersion:5,scenePackageVersion:'v1',a2001NodeRevision:2,a1000NodeRevision:3,allowedChoices:['CONTINUE_DIGITAL_USE']};
+  const shared={caseId:id,targetPersonId:person,caseVersion:5,scenePackageVersion:'v1',nodeRevision:0,formulationId:form,formulationVersion:2,manualReview:'AUTOMATIC_ONLY',items:[]};
+  const recheck={...shared,status:'AVAILABLE',allowedActions:['RECHECK_PROBLEM_FORMULATION'],currentBasis:{primaryProblem:'合成',alternativeExplanations:['其它可能']}},
+    presented={...shared,status:'PRESENTED_RECHECK'};
+  const rq={view:'PROBLEM_FORMULATION_RECHECK'},aq={view:'A2001_AFTER_ADVICE'};
+  test('scene projections with shared AVAILABLE or UNAVAILABLE never switch read owners',async()=>{
+    for(const [query,ok,bad] of [[rq,recheck,advice],[rq,presented,advice],[aq,advice,recheck]]){
+      await state(get(scene,query,ok),'data');await state(get(scene,query,bad),'invalid');
+      await state(get(scene,query,opaque),'data');await state(get(scene,undefined,ok),'invalid');
+      await state(get(scene,query,{...ok,caseId:msg}),'invalid');await state(get(scene,query,opaque,nostore),'invalid');
+      await state(get(scene,query,{code:'UNAUTHENTICATED',message:'test'},priv,401),'http');
+      await state(get(scene,query,{code:'UNAUTHENTICATED',message:'test'},bare,401),'invalid');
+    }
+    for(const payload of [{...presented,currentBasis:recheck.currentBasis},{...recheck,items:[{kind:'REMOVED'}]},
+      {...recheck,manualReview:'SEPARATE_REVIEW_REQUIRED',items:[{kind:'REMOVED',text:'secret'}]}]) await state(get(scene,rq,payload),'invalid');
+    for(const query of [{view:[rq.view]},{...rq,other:undefined},{view:null}]) await state(get(scene,query,opaque),'invalid',false);
+  });
+  const action={targetPersonId:person,expectedCaseVersion:5,expectedNodeRevision:0,expectedScenePackageVersion:'v1',
+    response:{action:'RECHECK_PROBLEM_FORMULATION',expectedFormulationId:form,expectedFormulationVersion:2,manualReviewAction:'RECHECK_CURRENT_BASIS'}};
+  test('01003 alone admits the exact recheck action; reserved fields and wrong actions never become ordinary answers',async()=>{
+    const send=(code,body,h=priv)=>perform(node,'post',{pathParams:{id,nodeCode:code},header:key,body},{code:'UNAUTHENTICATED',message:'test'},h,401);
+    await state(send('01003',action),'http');await state(send('01003',action,bare),'http'); // auth may precede private parse
+    for(const [code,body] of [['01002',action],['01003',{...action,expectedIntakePublicationRef:'challenge'}],
+      ['01003',{...action,response:{...action.response,answer:'yes'}}],['01003',{...action,response:{...action.response,action:'different'}}],
+      ['01003',{...action,response:{action:'different'}}],['01001',{...action,response:{manualReviewAction:'REVIEW_SEPARATELY'}}]])
+      await state(send(code,body),'invalid',false);
+    await state(send('01003',{...action,response:{answers:['A']}} ,bare),'http');
+  });
+  const goalBase={caseId:id,caseVersion:5,currentFormulation:nope,goal:{state:'ABSENT'},save:{decision:'BLOCKED'},confirm:{decision:'BLOCKED'}};
+  const bq={baselineForGoalId:goal,baselineForGoalVersion:4},oq={observationForGoalId:goal,observationForGoalVersion:4,observationKind:'PENDING'};
+  test('default goal, baseline and observation projections require their own block and only single no-store',async()=>{
+    for(const [query,body] of [[undefined,goalBase],[bq,{...goalBase,ownOriginalBaseline:nope}],[oq,{...goalBase,ownCurrentObservation:nope}]]){
+      await state(get(goals,query,body,nostore),'data');await state(get(goals,query,body,priv),'invalid');
+      await state(get(goals,query,{...body,caseId:person},nostore),'invalid');
+      await state(get(goals,query,{...body,ownOriginalBaseline:nope,ownCurrentObservation:nope},nostore),'invalid');
+      if(query) await state(get(goals,query,goalBase,nostore),'invalid');
+    }
+    for(const q of [{...oq,...bq},{observationForGoalId:goal},{...oq,observationKind:['PENDING']},{...bq,baselineForGoalVersion:'4'},
+      {...bq,extra:undefined},{...bq,baselineForGoalVersion:2147483648}]) await state(get(goals,q,goalBase,nostore),'invalid',false);
+  });
+  const marked={mode:'CURRENT_GOAL_OBSERVATION',content:'本人填写的现况',expectedCaseVersion:5,formulationId:form,formulationVersion:2,
+    goalId:goal,goalVersion:4,selection:{action:'RECORD_IF_NONE'}};
+  const receipt={id:msg,caseId:id,recordedAt:at},local={currentGoalObservation:true},tag={...key,'If-Match':'"case-v5"'};
+  test('dedicated current-observation local mode and strong version keep selection and no-Location receipt separate from FIRST and dialogue',async()=>{
+    const send=(body,header=tag,mode=local,data=receipt,h=nostore)=>perform(messages,'post',{...params,header,body},data,h,201,mode);
+    for(const selection of [marked.selection,{action:'REPLACE_PENDING',expectedSelectionToken:msg}]){
+      const {result,calls}=await send({...marked,selection});expect(result).toMatchObject({kind:'data',data:receipt});
+      expect(JSON.parse(calls[0].data)).toEqual({...marked,selection});expect(calls[0].url).toBe('https://api.test.invalid/api/v1/cases/'+id+'/messages');
+    }
+    for(const [body,header,mode] of [[marked,tag,null],[marked,tag,{firstGoalBaseline:true}],[marked,key,local],[marked,{...key,'If-Match':'"case-v4"'},local],
+      [{...marked,selection:{action:'REPLACE_PENDING'}},tag,local],[{...marked,selection:{action:'RECORD_IF_NONE',expectedSelectionToken:msg}},tag,local],
+      [{mode:'DIALOGUE',content:'合成'},tag,local]]) await state(send(body,header,mode),'invalid',false);
+    for(const [body,h] of [[{...receipt,caseId:person},nostore],[receipt,priv],[receipt,{...nostore,location:'/api/v1/ai-runs/'+form}],
+      [{message_id:msg,run_id:form,persisted:true,state:'FAILED',error_code:'DIALOGUE_RUNTIME_UNAVAILABLE'},nostore]])
+      await state(send(marked,tag,local,body,h),'invalid');
+  });
+  test('ordinary scene envelope, both manual recheck classes and exact node receipt remain distinct',async()=>{
+    const normal={targetPersonId:person,caseId:id,caseVersion:6,sceneCode:'DIGITAL_USE',scenePackageVersion:'v1',
+      currentNode:null,activeNodes:[],reachableNodes:[],nodes:[],artifacts:[],targetSelectionRevision:0,targets:[],
+      routeReasonCode:null,recovery:null,downstream:{routeIntent:null,available:false,reasonCode:null}};
+    await state(get(scene,undefined,normal,bare),'data');await state(get(scene,rq,normal),'invalid');
+    for(const [manualReview,items] of [['PRESERVABLE_APPEND',[{kind:'RETAINED_APPEND',text:'保留本人补充',originalRecordedAt:at,attribution:'SELF'}]],
+      ['SEPARATE_REVIEW_REQUIRED',[{kind:'SEPARATE_REVIEW',text:'另行核对',originalRecordedAt:at,attribution:'SELF'},{kind:'REMOVED'},{kind:'UNAVAILABLE'}]]]){
+      await state(get(scene,rq,{...recheck,manualReview,items}),'data');
+      await state(get(scene,rq,{...presented,manualReview,items}),'data');
+    }
+    const opt={pathParams:{id,nodeCode:'01003'},header:key,body:action};
+    await state(perform(node,'post',opt,normal),'data');
+    for(const data of [recheck,presented,{...normal,targetPersonId:form},{...normal,caseId:goal},{...normal,caseVersion:4}]) await state(perform(node,'post',opt,data),'invalid');
+    await state(perform(node,'post',opt,normal,bare),'invalid');
+    const err={code:'CASE_PHASE_CONFLICT',message:'test'};
+    await state(perform(node,'post',opt,err,priv,409),'http');
+    await state(perform(node,'post',opt,err,bare,409),'invalid');
+  });
+  test('available private goal blocks join the actual case, goal, and formulation; a successor is the preceding adopted version only',async()=>{
+    const binding={state:'AVAILABLE',formulationId:form,formulationVersion:2};
+    const full={...goalBase,currentFormulation:{...binding,status:'CONFIRMED',reviewState:'CURRENT'},
+      goal:{state:'PRESENT',goalId:goal,goalVersion:4,lifecycleStatus:'ACTIVE',confirmationState:'UNCONFIRMED',reviewState:'CURRENT',
+        boundFormulation:binding,confirmation:{state:'UNAVAILABLE'},content:{state:'AVAILABLE',value:{
+          targetDescription:'合成描述',observationMethod:'写下观察',observationWindow:'一周',reviewPoint:'周末',
+          protectiveConditions:['保留休息'],parentActions:['家长主动记录'],
+          baselineRefs:{state:'AVAILABLE',value:[{type:'DIALOGUE_MESSAGE',id:msg}]},dependencyRefs:{state:'AVAILABLE',value:[{type:'EVIDENCE',evidence:{type:'DIALOGUE_MESSAGE',id:msg}}]},
+          participantResponsibilities:{state:'AVAILABLE',value:[]}}}},
+      save:{decision:'ALLOWED',basis:{caseVersion:5,formulationId:form,formulationVersion:2}}};
+    const src={...binding,caseId:id,caseVersion:5,goalId:goal,goalVersion:4,messageId:msg,recordedAt:at,content:'昨日亲自记录'};
+    const direct={kind:'DIRECT',selectionToken:msg},succ={kind:'RESPONSIBILITY_SUCCESSOR',adoptedGoalVersion:3};
+    const obs=(kind,proof,over={})=>({...full,ownCurrentObservation:{...src,kind,proof,...over}});
+    const ad={...oq,observationKind:'ADOPTED'};
+    await state(get(goals,bq,{...full,ownOriginalBaseline:src},nostore),'data');
+    await state(get(goals,oq,obs('PENDING',direct),nostore),'data');
+    for(const proof of [direct,succ]) await state(get(goals,ad,obs('ADOPTED',proof),nostore),'data');
+    for(const over of [{caseId:person},{caseVersion:6},{goalId:person},{goalVersion:3},{formulationId:person},{formulationVersion:1}])
+      await state(get(goals,oq,obs('PENDING',direct,over),nostore),'invalid');
+    for(const [q,body] of [[oq,obs('PENDING',succ)],[oq,obs('ADOPTED',direct)],[ad,obs('ADOPTED',{...succ,adoptedGoalVersion:4})],
+      [ad,obs('ADOPTED',{...succ,selectionToken:msg})],[ad,obs('ADOPTED',{...direct,adoptedGoalVersion:3})],
+      [ad,{...obs('ADOPTED',succ),goal:{...full.goal,boundFormulation:{...binding,formulationVersion:1}}}],
+      [oq,{...obs('PENDING',direct),currentFormulation:nope}],[bq,obs('PENDING',direct)],[oq,{...full,ownOriginalBaseline:src}]])
+      await state(get(goals,q,body,nostore),'invalid');
+  });
+  test('raw selector and actual wire cannot disagree; sent requests, conditional headers and late private response remain owner-bound',async()=>{
+    const {createTransport}=await import('../../apps/miniprogram/transport/index');
+    const {createRequestOwner}=await import('../../apps/miniprogram/transport/lifecycle');
+    const trap={get view(){return 'PROBLEM_FORMULATION_RECHECK';}};
+    await state(get(scene,trap,opaque),'invalid',false);
+    for(const opt of [
+      {...params,header:{...tag,'if-match':'"case-v5"'},body:marked},
+      {...params,header:{...tag,'idempotency-key':'another-key'},body:marked},
+      {...params,header:tag,body:{...marked,selection:{toJSON:()=>({action:'RECORD_IF_NONE'}),action:'RECORD_IF_NONE'}}},
+      {...params,header:tag,body:{...marked,selection:{get action(){return 'RECORD_IF_NONE';}}}},
+      {...params,header:tag,body:marked,currentGoalObservation:true}])
+      await state(perform(messages,'post',opt,receipt,nostore,201,local),'invalid',false);
+    const calls=[];
+    const client=createTransport({baseUrl:'https://api.test.invalid',platform:{request(init){calls.push(init);return {abort(){}};}}});
+    const old=createRequestOwner(),fresh=createRequestOwner();
+    const p=client.request(scene,'get',{...params,query:rq,signal:old.signal});
+    const p2=client.request(scene,'get',{...params,query:aq,signal:fresh.signal});
+    old.cancel();calls[1].success({statusCode:200,data:JSON.stringify(advice),header:priv});
+    calls[0].success({statusCode:200,data:JSON.stringify(recheck),header:priv});
+    expect(await p).toEqual({kind:'cancelled'});expect(await p2).toMatchObject({kind:'data',data:advice});
+    expect(calls.map(x=>x.url)).toEqual([rq,aq].map(x=>'https://api.test.invalid/api/v1/cases/'+id+'/scene?view='+x.view));
+  });
+});
