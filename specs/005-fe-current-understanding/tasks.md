@@ -13,8 +13,8 @@
 
 ## M1 · T107：重新核对已受影响的当前理解
 
-- [ ] T107 原已确认理解后真实答题更正的合法同案，呈现确切当前新自动线索与有权历史原语，按真实模式本人主动重核后原public current的真实新呈现、当版本人明确确认/更正/异议/暂缓及冷登，原权限/来源/旧历史和实际A2010/目标接缝保护 [REQ:U06] [VERIFY:test:tests/understanding-goal/formulation.test.mjs]
+- [x] T107 原已确认理解后真实答题更正的合法同案，呈现确切当前新自动线索与有权历史原语，按真实模式本人主动重核后原public current的真实新呈现、当版本人明确确认/更正/异议/暂缓及冷登，原权限/来源/旧历史和实际A2010/目标接缝保护 [REQ:U06] [VERIFY:test:tests/understanding-goal/formulation.test.mjs]
 
 ## M1 / T109 · 既有目标读取合成响应兼容
 
-- [ ] T109 只校正原模拟服务当前目标 GET 成功 200 单一 no-store，原业务身份、断言、真实反例与顺序不变。不得更改运行时代码或扩建后续功能。 [REQ:U06] [VERIFY:test:tests/fe-005/current-understanding.test.mjs]
+- [x] T109 只校正原模拟服务当前目标 GET 成功 200 单一 no-store，原业务身份、断言、真实反例与顺序不变。不得更改运行时代码或扩建后续功能。 [REQ:U06] [VERIFY:test:tests/fe-005/current-understanding.test.mjs]

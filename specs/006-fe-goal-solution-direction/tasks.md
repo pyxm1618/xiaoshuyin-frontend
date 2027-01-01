@@ -16,4 +16,4 @@ T101–T105 的完成证据保留在原交付。原十一项任务仍保留在 `
 
 ## M1 · T112：家长核对来源、保存和确认当版目标
 
-- [ ] T112 两个真实入口按本人现权区分首次基线及已有未确认稿的观察、核对并选用同源原句，保 V3 完整或待澄清草稿与原保护行；分别实际 SAVE 和当版本人 CONFIRM 后回读同案同版及 PLANNING，验证旧版、遮蔽、重试与冷回访。 [REQ:U07] [VERIFY:test:tests/fe-006/existing-goal.test.mjs]
+- [x] T112 两个真实入口按本人现权区分首次基线及已有未确认稿的观察、核对并选用同源原句，保 V3 完整或待澄清草稿与原保护行；分别实际 SAVE 和当版本人 CONFIRM 后回读同案同版及 PLANNING，验证旧版、遮蔽、重试与冷回访。 [REQ:U07] [VERIFY:test:tests/fe-006/existing-goal.test.mjs]
