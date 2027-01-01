@@ -2,23 +2,14 @@
   "repository": "pyxm1618/xiaoshuyin-frontend",
   "snapshots": {
     "contract": {
-      "previous": "04b4af594ba0073754edb9f2f00291a0971ffc1a",
-      "next": "fb6f8b08b6a924d1ee0dcb32dacca0d26676d9f5",
+      "previous": "fb6f8b08b6a924d1ee0dcb32dacca0d26676d9f5",
+      "next": "f0e4c771dbd9624b0e57ed3f3a4de2961771ad3e",
       "files": [
         "packages/generated/openapi.json",
         "packages/generated/openapi.d.ts"
       ],
-      "rationale": "PRIVATE actual merge source rebind only, NOT officially accepted: BE #519 actual merge fb6f8b08b6a924d1ee0dcb32dacca0d26676d9f5/tree46906becf368dcad591ca930abc9ad3f6e21e2a9 ordered [04b4af594ba0073754edb9f2f00291a0971ffc1a,1688cc25bef6f12be7084285555431a03a6ff891], same exact previously tested05d6 tree, own52357357091 and Spec52357357181 pending at preparation. Official full tree double generated b72ccf5c20fb0194fe6ef9bcf3c0135fc8af602e / e3d5d2e2bd4ea13fdb6bff9640b14e907f59f841 and ten Authority exact prior audited values. Accepted FE 709f597e7c2800afadc3d1f07ee3112c9fe11da2/tree1c975dec6e3ee791e323a78d39461e5cb5169fd9 own52355608080 success. Prior private e361190 6 nonmetadata raw exact previously reviewed combined 3721024, only two source metadata updated. 96 paths/102 methods/609 JSON/2 contentless/210 schemas. One exact SH01 read over accepted 017; all current product/plan files unchanged. Await actual BE own both runs success, fresh independent limited source identity A2 and master sole formal S window. No formal pin/PR/production.",
-      "changedSpecArtifacts": [],
-      "maintenance": {
-        "feature": "001-fe-wechat-runtime-transport",
-        "rationale": "Previously independently reviewed 017+SH01 private combined implementation; current accepted 017 unchanged and only SH01 new exact read with its existing frozen contract. Three maintenance file hashes unchanged from exact reviewed combination.",
-        "files": {
-          "apps/miniprogram/transport/index.ts": "7d6345512eac5143d68ed9cbd0059774a0305ac38ce66e1ac599085005c7df1c",
-          "apps/miniprogram/transport/response-contract.ts": "1c8b0f2da9b072f8ce833426d2906f968c65aa66faee106d034bc58f644e1737",
-          "tests/fe-001/transport-contract.test.mjs": "517cd28d8a915eb15f7aa97f107c50c1cce552784c7678834763dfe9fa538616"
-        }
-      }
+      "rationale": "Actual authorized BE #529 integration merge with exact matching independently reviewed tree and formal required CI. Only official generated contract synchronization and generator-derived index, old-pin compatibility prerequisites already actually merged, no page/transport behavior, governance or authority modification. FE001 T025 and FE002/004/005/006 require distinct later scope freeze and actual true product validation. Source withdrawal B remains NOT VERIFIED per Owner. No M2 or deployment.",
+      "changedSpecArtifacts": []
     }
   }
 }
