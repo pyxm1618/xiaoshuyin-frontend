@@ -36,7 +36,8 @@ function server(options = {}) {
     const body = request.data && JSON.parse(request.data);
     const query=new URL(request.url).searchParams;calls.push({ path, query:Object.fromEntries(query),method: request.method, body, header: request.header });
     let reply;
-    if (path === '/api/v1/me') reply = [200, { account: { id: accountId, status: 'ACTIVE', createdAt: date },
+    if(options.preflightFailure&&request.method==='GET'&&path.endsWith('/goals/current')&&!query.has('observationKind')&&!query.has('baselineForGoalId')){const failure=options.preflightFailure;reply=failure==='timeout'?undefined:[Number(failure),{code:failure==='500'?'INTERNAL_ERROR':failure==='409'?'STALE_CASE_VERSION':failure==='401'?'UNAUTHENTICATED':'CASE_NOT_FOUND',message:'isolated'}];}
+    else if (path === '/api/v1/me') reply = [200, { account: { id: accountId, status: 'ACTIVE', createdAt: date },
       person: { id: personId, createdAt: date, profile: { ageBand: 'ADULT', minorMode: false, verifiedSource: 'SELF_STATEMENT' } } }];
     else if (path === '/api/v1/families/current') reply = [200, { id: familyId, createdAt: date, isManager: !options.noManager }];
     else if (path === '/api/v1/cases' && options.caseError) reply = [options.caseError, {
@@ -44,11 +45,11 @@ function server(options = {}) {
     }];
     else if (path === '/api/v1/cases') reply = [200, { items: [{ id: caseId, status: options.hold ? 'SAFETY_HOLD' : 'OPEN',
       primary: true, version, phase, createdAt: date, updatedAt: date }] }];
-    else if(request.method==='GET'&&query.has('observationKind')&&options.observationError)reply=[options.observationError,{code:'CASE_NOT_FOUND',message:'isolated'}];
+    else if(request.method==='GET'&&query.has('observationKind')&&options.observationError)reply=[options.observationError,{code:options.observationError===500?'INTERNAL_ERROR':'CASE_NOT_FOUND',message:'isolated'}];
     else if (request.method === 'GET') reply = [200, { caseId, caseVersion: version, currentFormulation: { ...binding, status: 'CONFIRMED', reviewState: 'CURRENT' },
       ...(options.flow&&query.has('observationKind')?{ownCurrentObservation:(query.get('observationKind')==='ADOPTED'?(options.nextAdopted??adopted):(options.nextPending??pending))??{state:'UNAVAILABLE'}}:{}),
       ...(query.has('baselineForGoalId')?{ownOriginalBaseline:options.original??{state:'UNAVAILABLE'}}:{}),
-      goal, save: options.lockSave ? { decision: 'BLOCKED' } : { decision: 'ALLOWED', basis: { caseVersion: version, formulationId, formulationVersion: 3 } },
+      goal:options.nextGoalRead??goal, save: options.lockSave ? { decision: 'BLOCKED' } : { decision: 'ALLOWED', basis: { caseVersion: version, formulationId, formulationVersion: 3 } },
       confirm: options.lockConfirm || phase === 'PLANNING' ? { decision: 'BLOCKED' }
         : { decision: 'ALLOWED', basis: { caseVersion: version, goalId, goalVersion: goal.goalVersion ?? 2 } } }];
     else if(options.denyMessage&&path.endsWith('/messages'))reply=[404,{code:'CASE_NOT_FOUND',message:'isolated'}];
@@ -688,4 +689,43 @@ for(const page of ['index','goal-panel'])for(const order of ['edit-first','selec
 it.each(['index','goal-panel'])('A2-r5 %s a stale carry is removed by actual editing even if a delayed same read tries to restore it; completing requires fresh explicit choice',async page=>{
  const options={goal:saved,adopted:priorAdopted};const {panel,event,posts}=await editingCurrent(page,options);panel.openDraft();await panel.lookupAdoptedObservation();panel.chooseObservation(event({action:'CARRY_ADOPTED'}));const old=await holdSource(options,()=>panel.lookupAdoptedObservation());panel.realityInput(event({field:'direction'},'TARGET'));panel.realityInput(event({field:'threshold'},'9.'));old.release();await old.reading;
  expect(panel.data.draft.sourceUI.action).toBeUndefined();expect(panel.data.draft.answers.adoption).toBe('DRAFT');panel.realityInput(event({field:'threshold'},'2'));expect(panel.data.draft.sourceUI.action).toBeUndefined();expect(panel.data.draft.answers.adoption).toBe('DRAFT');panel.chooseObservation(event({action:'CARRY_ADOPTED'}));expect(panel.data.draft.sourceUI.action).toBe('CARRY_ADOPTED');expect(panel.data.draft.answers.adoption).toBe('ADOPTED');expect(posts()).toHaveLength(0);
+});
+
+// R6: a zero-dispatch temporary read is distinct from both a genuinely
+// changed scope and an already-dispatched unknown SAVE.
+const ownWarmWish='我原来只盼他听话。\n我想等自己记录完再说。😀';const ownWarmReview='下周日我们一起核对，先不要求他保证。';
+function typeR6Draft(panel,event){panel.realityInput(event({field:'originalExpectation'},ownWarmWish));const pos=panel.data.draft.fields.findIndex(f=>f.key==='reviewPoint');panel.updateDraft(event({index:pos},ownWarmReview));panel.considerDraft();}
+for(const page of ['index','goal-panel'])for(const failure of ['timeout','500']){
+ it(`A2-r6 ${page} zero-dispatch ${failure} hides pending draft until exact authorized reread, then restores and deliberately saves`,async()=>{
+  const options={goal:saved};const {panel,event,posts}=await editingCurrent(page,options);panel.openDraft();typeR6Draft(panel,event);options.preflightFailure=failure;await panel.saveDraftRevision();
+  expect(posts()).toHaveLength(0);expect(panel.data.view.kind).toBe('failed');expect(panel.data.draft).toBeNull();expect(panel.data.revisionRetry).toBe(false);expect(panel.data.notice).not.toContain('变化');expect(panel.data.notice).toContain('重新读取');
+  await panel.loadGoal();expect(panel.data.draft).toBeNull();expect(posts()).toHaveLength(0);options.preflightFailure=null;await panel.loadGoal();panel.openDraft();expect(panel.data.draft.answers.originalExpectation).toBe(ownWarmWish);expect(panel.data.draft.fields.find(f=>f.key==='reviewPoint').value).toBe(ownWarmReview);expect(panel.data.draft.sourceUI).toBeNull();expect(posts()).toHaveLength(0);
+  panel.considerDraft();await panel.saveDraftRevision();expect(posts()).toHaveLength(1);expect(posts()[0].body.clarification.originalExpectation).toBe(ownWarmWish);expect(posts()[0].body.reviewPoint).toBe(ownWarmReview);
+ });
+}
+for(const page of ['index','goal-panel'])for(const failure of ['401','403','404','409','changed-on-retry']){
+ it(`A2-r6 ${page} actual loss, conflict or new version must never restore old private draft (${failure})`,async()=>{
+  const options={goal:saved};const {panel,event,posts}=await editingCurrent(page,options);panel.openDraft();typeR6Draft(panel,event);options.preflightFailure=failure==='changed-on-retry'?'500':failure;await panel.saveDraftRevision();expect(posts()).toHaveLength(0);expect(panel.data.draft).toBeNull();options.preflightFailure=null;
+  if(failure==='changed-on-retry')options.nextGoalRead={...saved,goalVersion:3};await panel.loadGoal();panel.openDraft();expect(panel.data.draft?.answers.originalExpectation).not.toBe(ownWarmWish);expect(panel.data.draft?.fields.find(f=>f.key==='reviewPoint').value).not.toBe(ownWarmReview);expect(posts()).toHaveLength(0);
+ });
+}
+it.each(['index','goal-panel'])('A2-r6 %s once sent unknown SAVE is retried only with original exact body and key even if its next preflight times out',async page=>{
+ const options={goal:saved,loseSave:true};const {panel,event,posts}=await editingCurrent(page,options);panel.openDraft();typeR6Draft(panel,event);await panel.saveDraftRevision();expect(posts()).toHaveLength(1);expect(panel.data.revisionRetry).toBe(true);const original=posts()[0];options.preflightFailure='timeout';await panel.saveDraftRevision();expect(posts()).toHaveLength(1);expect(panel.data.revisionRetry).toBe(true);options.preflightFailure=null;await panel.saveDraftRevision();expect(posts()).toHaveLength(2);expect(posts()[1].body).toEqual(original.body);expect(posts()[1].header['Idempotency-Key']).toBe(original.header['Idempotency-Key']);
+});
+it('A2-r6 leaving the integrated goal chapter drops the hidden not-sent recovery before a late reread',async()=>{
+ const options={goal:saved};const {panel,event,posts}=await editingCurrent('index',options);panel.openDraft();typeR6Draft(panel,event);options.preflightFailure='500';await panel.saveDraftRevision();panel.leaveGoalChapter();options.preflightFailure=null;await panel.loadGoal();panel.openDraft();expect(panel.data.draft.answers.originalExpectation).not.toBe(ownWarmWish);expect(posts()).toHaveLength(0);
+});
+it.each(['index','goal-panel'])('A2-r6 %s actual CONFIRM and fresh reread distinguish adopted observation from confirmed current goal',async page=>{
+ const {panel,posts}=await editingCurrent(page,{goal:saved});panel.openDraft();panel.discardDraft();const field=()=>panel.data.view.goal.fields.find(f=>f.label==='本人对这版目标的说明').value;expect(field()).toContain('尚需单独确认目标');panel.reviewConfirmation();await panel.submitConfirmation();expect(panel.data.view.goal.status).toBe('已确认');expect(field()).not.toContain('尚需单独确认目标');expect(field()).toContain('这一版目标已确认');await panel.loadGoal();expect(panel.data.view.goal.status).toBe('已确认');expect(field()).not.toContain('尚需单独确认目标');expect(posts()).toHaveLength(1);expect(posts()[0].body.operation).toBe('CONFIRM');
+});
+it('A2-r6 a historical confirmed goal does not present a current confirmed goal; unconfirmed draft never says confirmed',async()=>{
+ const historical=server({lockSave:true,lockConfirm:true,goal:{...saved,reviewState:'NEEDS_REVIEW',confirmationState:'CONFIRMED',confirmation:{state:'AVAILABLE',confirmedBy:personId,confirmedAt:date}}});const h=await readUnderstandingGoal(historical.transport,context,locator,signal());expect(h.view.kind).toBe('available');expect(h.view.goal.status).not.toBe('已确认');expect(h.view.goal.fields.find(f=>f.label==='本人对这版目标的说明').value).toContain('该版曾确认');expect(h.view.canConfirm).toBe(false);
+ const d=server({goal:{...saved,content:{state:'AVAILABLE',value:{...contents,clarification:{...contents.clarification,adoption:'DRAFT'}}}}});const draft=await readUnderstandingGoal(d.transport,context,locator,signal());expect(draft.view.goal.status).toBe('待确认');expect(draft.view.goal.fields.find(f=>f.label==='本人对这版目标的说明').value).not.toContain('这一版目标已确认');expect(draft.view.canConfirm).toBe(false);
+});
+it.each(['index','goal-panel'])('A2-r6 %s temporary read of selected source hides old adopting choice and recoverable authored draft, then requires fresh explicit selection',async page=>{
+ const options={goal:saved,adopted:priorAdopted};const {panel,event,posts}=await editingCurrent(page,options);panel.openDraft();await panel.lookupAdoptedObservation();panel.realityInput(event({field:'direction'},'TARGET'));panel.realityInput(event({field:'threshold'},'2'));panel.chooseObservation(event({action:'CARRY_ADOPTED'}));expect(panel.data.draft.answers.adoption).toBe('ADOPTED');
+ options.observationError=500;panel.considerDraft();await panel.saveDraftRevision();expect(panel.data.view.kind).toBe('failed');expect(panel.data.draft).toBeNull();expect(posts()).toHaveLength(0);options.observationError=null;await panel.loadGoal();panel.openDraft();expect(panel.data.draft.sourceUI).toBeNull();expect(panel.data.draft.thresholdText).toBe('2');expect(panel.data.draft.answers.adoption).toBe('DRAFT');await panel.lookupAdoptedObservation();panel.chooseObservation(event({action:'CARRY_ADOPTED'}));expect(panel.data.draft.answers.adoption).toBe('ADOPTED');panel.considerDraft();await panel.saveDraftRevision();expect(posts()).toHaveLength(1);expect(posts()[0].body.currentObservationSelection.action).toBe('CARRY_ADOPTED');
+});
+it.each(['index','goal-panel'])('A2-r6 %s temporary authority list read is recoverable only after rechecking current case; explicit authority failure clears raw draft',async page=>{
+ const options={goal:saved};const {panel,event,posts}=await editingCurrent(page,options);panel.openDraft();typeR6Draft(panel,event);options.caseError=500;await panel.saveDraftRevision();expect(panel.data.draft).toBeNull();expect(posts()).toHaveLength(0);options.caseError=null;await panel.loadGoal();panel.openDraft();expect(panel.data.draft.answers.originalExpectation).toBe(ownWarmWish);typeR6Draft(panel,event);options.caseError=403;await panel.saveDraftRevision();expect(panel.data.view.kind).toBe('unavailable');options.caseError=null;await panel.loadGoal();panel.openDraft();expect(panel.data.draft.answers.originalExpectation).not.toBe(ownWarmWish);expect(posts()).toHaveLength(0);
 });

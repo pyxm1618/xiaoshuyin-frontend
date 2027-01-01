@@ -1,7 +1,7 @@
 import type { components, operations } from '../../../../packages/generated/openapi';
 import type { Transport, TransportSignal } from '../../transport/index';
-import { createJourney } from '../family-entry/journey';
-import type { AuthorisedReadContext, CaseLocator } from '../family-entry/journey';
+import { createJourney,currentReadIssue } from '../family-entry/journey';
+import type { AuthorisedReadContext, CaseLocator, CurrentReadIssue } from '../family-entry/journey';
 
 export type UnderstandingGoalContext = AuthorisedReadContext & { understandingGoalRead?: true };
 type CurrentGoal = components['schemas']['CurrentGoalResponse'];
@@ -37,7 +37,7 @@ export type GoalView = {
 
 const unavailable = { kind: 'unavailable' } as const;
 export type OriginalBaseline = Extract<NonNullable<CurrentGoal['ownOriginalBaseline']>,{state:'AVAILABLE'}>;
-type Snapshot = { view: GoalView; confirmation?: Confirmation; confirmedGoal?: Pick<Goal, 'goalId' | 'goalVersion' | 'confirmation'>; draft?: GoalDraft; savedGoal?: Goal; caseVersion?: number; phase?: string };
+type Snapshot = { view: GoalView; confirmation?: Confirmation; confirmedGoal?: Pick<Goal, 'goalId' | 'goalVersion' | 'confirmation'>; draft?: GoalDraft; savedGoal?: Goal; caseVersion?: number; phase?: string; readIssue?: CurrentReadIssue };
 
 function sameFormulation(formulation: CurrentGoal['currentFormulation'], goal: Goal): boolean {
   const binding = goal.boundFormulation;
@@ -87,6 +87,8 @@ function project(snapshot: CurrentGoal, context: UnderstandingGoalContext, canPr
     goalMessage: goal.state === 'ABSENT' ? '当前还没有目标。' : '当前目标对本会话不可见。',
   } };
 
+  const currentConfirmed=goal.confirmationState==='CONFIRMED'&&goal.lifecycleStatus==='ACTIVE'&&goal.reviewState==='CURRENT'&&sameFormulation(current,goal)&&current.state==='AVAILABLE'&&current.status==='CONFIRMED'&&current.reviewState==='CURRENT';
+  const confirmationLabel=goal.confirmationState==='CONFIRMED'?(currentConfirmed?'current':'previous'):'unconfirmed';
   const fields: { label: string; value: string }[] = [];
   let canReviewFullGoal = false;
   if (goal.content.state === 'AVAILABLE') {
@@ -104,7 +106,7 @@ function project(snapshot: CurrentGoal, context: UnderstandingGoalContext, canPr
       { label: '家长的行动', value: content.parentActions.join('\n') },
       { label: '复盘节点', value: content.reviewPoint },
     );
-    if (content.clarification || goal.confirmationState==='UNCONFIRMED') fields.push({label:'本人对这版目标的说明',value:describeClarification(content.clarification,content.protectiveConditions)});
+    if (content.clarification || goal.confirmationState==='UNCONFIRMED') fields.push({label:'本人对这版目标的说明',value:describeClarification(content.clarification,content.protectiveConditions,confirmationLabel)});
     if (ownResponsibilities.length) fields.push({
       label: '我的责任', value: ownResponsibilities.map(row => row.responsibility).join('\n'),
     });
@@ -130,14 +132,14 @@ function project(snapshot: CurrentGoal, context: UnderstandingGoalContext, canPr
         version: goal.goalVersion,
         binding: goal.boundFormulation.state === 'UNAVAILABLE' ? '本会话无法查看目标所绑定的理解。'
           : `目标依据第 ${goal.boundFormulation.formulationVersion} 版问题理解。`,
-        status: goal.confirmationState === 'CONFIRMED' ? '已确认' : '待确认',
+        status: confirmationLabel==='current'?'已确认':confirmationLabel==='previous'?'曾确认，需核对当前版本':'待确认',
         needsReview: goal.reviewState === 'NEEDS_REVIEW', fields,
       },
       goalMessage: goal.content.state === 'MASKED' ? '本会话可查看目标版本和状态。' : '',
       canConfirm: allowed,
     },
     ...(allowed ? { confirmation: confirm.basis } : {}),
-    ...(goal.confirmationState === 'CONFIRMED' ? { confirmedGoal: { goalId: goal.goalId, goalVersion: goal.goalVersion, confirmation: goal.confirmation } } : {}),
+    ...(currentConfirmed ? { confirmedGoal: { goalId: goal.goalId, goalVersion: goal.goalVersion, confirmation: goal.confirmation } } : {}),
   };
 }
 
@@ -146,28 +148,29 @@ export async function readUnderstandingGoal(
   includeFirstDraft = false,
 ): Promise<Snapshot> {
   if (signal.cancelled) return { view: unavailable };
-  const current = await createJourney(transport).readAuthorisedCurrent(context, signal, context.readOnly !== true);
-  if (!signal.cancelled && current.kind === 'unknown') return { view: { kind: 'failed' } };
+  let authorityIssue:CurrentReadIssue|undefined;
+  const current = await createJourney(transport).readAuthorisedCurrent(context, signal, context.readOnly !== true,issue=>{authorityIssue=issue;});
+  if (!signal.cancelled && current.kind === 'unknown') return authorityIssue==='denied'?{view:unavailable}:{ view: { kind: 'failed' },readIssue:authorityIssue??'uncertain' };
   if (signal.cancelled || current.kind !== 'current' || current.caseId !== locator.caseId
     || current.version < locator.version || current.status === 'SAFETY_HOLD') return { view: unavailable };
   const result = await transport.request('/api/v1/cases/{id}/goals/current', 'get', {
     bearerToken: context.bearerToken, pathParams: { id: current.caseId }, signal,
   });
   if (!signal.cancelled && result.kind !== 'data'
-    && !(result.kind === 'http' && [401, 403, 404].includes(result.status))) return { view: { kind: 'failed' } };
+    && !(result.kind === 'http' && [401, 403, 404].includes(result.status))) return { view: { kind: 'failed' },readIssue:currentReadIssue(result) };
   if (signal.cancelled || result.kind !== 'data' || result.data.caseId !== current.caseId || result.data.caseVersion !== current.version) {
     return { view: unavailable };
   }
   return {...project(result.data, context, current.status === 'OPEN' && current.phase === 'GOALS', includeFirstDraft),phase:current.phase};
 }
 
-export async function readOriginalForCurrentGoal(transport:Transport,context:UnderstandingGoalContext,locator:CaseLocator,basis:Extract<GoalDraft,{kind:'revision'}>,signal:TransportSignal,lost?:()=>void):Promise<OriginalBaseline|undefined>{
+export async function readOriginalForCurrentGoal(transport:Transport,context:UnderstandingGoalContext,locator:CaseLocator,basis:Extract<GoalDraft,{kind:'revision'}>,signal:TransportSignal,lost?:()=>void,onIssue?:(issue:CurrentReadIssue)=>void):Promise<OriginalBaseline|undefined>{
   if(context.readOnly || signal.cancelled)return;
-  const current=await createJourney(transport).readAuthorisedCurrent(context,signal,true);
-  if(signal.cancelled||current.kind==='unknown')return;if(current.kind!=='current'||current.status!=='OPEN'||current.phase!=='GOALS'||current.caseId!==locator.caseId||current.version!==basis.caseVersion){lost?.();return;}
+  let issue:CurrentReadIssue|undefined;const current=await createJourney(transport).readAuthorisedCurrent(context,signal,true,value=>{issue=value;onIssue?.(value);});
+  if(signal.cancelled)return;if(current.kind==='unknown'){if(issue==='denied')lost?.();return;}if(current.kind!=='current'||current.status!=='OPEN'||current.phase!=='GOALS'||current.caseId!==locator.caseId||current.version!==basis.caseVersion){lost?.();return;}
   const result=await transport.request('/api/v1/cases/{id}/goals/current','get',{bearerToken:context.bearerToken,signal,
     pathParams:{id:current.caseId},query:{baselineForGoalId:basis.goalId,baselineForGoalVersion:basis.goalVersion}});
-  if(signal.cancelled)return;if(result.kind!=='data'){if(result.kind==='http'&&[401,403,404].includes(result.status))lost?.();return;}if(result.data.caseId!==current.caseId||result.data.caseVersion!==basis.caseVersion){lost?.();return;}
+  if(signal.cancelled)return;if(result.kind!=='data'){const issue=currentReadIssue(result);onIssue?.(issue);if(issue==='denied')lost?.();return;}if(result.data.caseId!==current.caseId||result.data.caseVersion!==basis.caseVersion){lost?.();return;}
   const projection=project(result.data,context,true,false), draft=projection.draft, src=result.data.ownOriginalBaseline;
   if(draft?.kind!=='revision'||draft.caseVersion!==basis.caseVersion||draft.formulationId!==basis.formulationId||draft.formulationVersion!==basis.formulationVersion||draft.goalId!==basis.goalId||draft.goalVersion!==basis.goalVersion||
     contractFingerprint(draft.source)!==contractFingerprint(basis.source)){lost?.();return;}
@@ -223,22 +226,21 @@ export async function confirmDisplayedGoal(
 export async function saveRevisedGoal(
   transport: Transport, context: UnderstandingGoalContext, locator: CaseLocator,
   displayed: Extract<GoalDraft, { kind: 'revision' }>, fields: DraftFields, key: string, signal: TransportSignal, reviewedOriginal?:OriginalBaseline, selection?:SelectedObservation,
-): Promise<Snapshot & { notice: string; localDraftUnsubmitted?:true; retryRevision?:true }> {
+): Promise<Snapshot & { notice: string; localDraftUnsubmitted?:true; retryRevision?:true; temporaryPreflight?:true }> {
   if (context.readOnly === true || !/^[a-f0-9]{32}$/.test(key)) {
     return { view: unavailable, notice: '暂时无法保存目标。' };
   }
   const latest = await readUnderstandingGoal(transport, context, locator, signal);
   const next = latest.draft;
-  if (signal.cancelled || next?.kind !== 'revision' || next.caseVersion !== displayed.caseVersion
-    || next.goalId !== displayed.goalId || next.goalVersion !== displayed.goalVersion
-    || contractFingerprint(next.source) !== contractFingerprint(displayed.source)) {
-    return { ...latest, notice: '目标或基线已变化，请重新核对。' };
-  }
+  if(signal.cancelled||latest.view.kind==='unavailable')return {view:unavailable,notice:'当前不能查看或保存目标。'};
+  const temporary=()=>({view:{kind:'failed' as const},readIssue:'temporary' as const,temporaryPreflight:true as const,notice:'暂时未能读取保存前的当前版本；本次没有发送保存。请重新读取后继续填写。'});
+  if(latest.view.kind==='failed')return latest.readIssue==='temporary'?temporary():{...latest,notice:latest.readIssue==='conflict'?'目标或基线已变化，请重新核对。':'暂时无法核实当前目标；本次没有发送保存。请重新读取。'};
+  if (next?.kind !== 'revision' || !scopesEqual(next,displayed))return { ...latest, notice: '目标或基线已变化，请重新核对。' };
   const source = next.source;
   if (!fields.targetDescription.trim() || fields.targetDescription.length>4000 || fields.observationMethod.length>4000 || fields.observationWindow.length>2000 || fields.reviewPoint.length>2000 || fields.parentActions.some(t=>!t.trim()||t.length>2000)) return {...latest,notice:'请补全草稿。'};
   if(selection){
-    let lost=false;const observed=await readCurrentObservation(transport,context,locator,next,selection.item.kind,signal,()=>{lost=true;});
-    if(lost||signal.cancelled)return {view:unavailable,notice:'当前不能查看本案。'};
+    let lost=false,issue:CurrentReadIssue|undefined;const observed=await readCurrentObservation(transport,context,locator,next,selection.item.kind,signal,()=>{lost=true;},value=>{issue=value;});
+    if(lost||signal.cancelled)return {view:unavailable,notice:'当前不能查看本案。'};if(issue==='temporary')return temporary();
     if(!observed||observed.proof.kind!=='DIRECT'||selection.item.proof.kind!=='DIRECT'||stableJson(observed)!==stableJson(selection.item))
       return {...latest,localDraftUnsubmitted:true,notice:'本版观察依据已变化，请重新查看。'};
     if(selection.action==='CARRY_ADOPTED'&&(v3(fields.clarification)?.adoption!=='ADOPTED'||!canCarryAdoptedReality(source.clarification,v3(fields.clarification)?.realityChange)))
@@ -248,8 +250,8 @@ export async function saveRevisedGoal(
   }
   if(revisionChangesBaseline(source,fields)&&!selection){
     if(!reviewedOriginal) return {...latest,localDraftUnsubmitted:true,notice:'请先查看本人当时的记录，草稿仍保留在本页、未保存。'};
-    let lost=false;const fresh=await readOriginalForCurrentGoal(transport,context,locator,next,signal,()=>{lost=true;});
-    if(lost||signal.cancelled)return {view:unavailable,notice:'当前不能查看本案。'};
+    let lost=false,issue:CurrentReadIssue|undefined;const fresh=await readOriginalForCurrentGoal(transport,context,locator,next,signal,()=>{lost=true;},value=>{issue=value;});
+    if(lost||signal.cancelled)return {view:unavailable,notice:'当前不能查看本案。'};if(issue==='temporary')return temporary();
     if(!fresh||fresh.messageId!==reviewedOriginal.messageId||fresh.content!==reviewedOriginal.content||fresh.recordedAt!==reviewedOriginal.recordedAt)
       return {...latest,localDraftUnsubmitted:true,notice:'当前不能核实这版目标的本人基线，草稿仍保留在本页、未保存。'};
   }
@@ -610,7 +612,7 @@ export function collectClarification(c:ClarificationEdit, rows:ProtectionRow[]):
 function canShowConfirmation(c:Value|undefined,target:string):boolean {
   return c?.statementVersion==='PERSONAL_GOAL_V3' && c.adoption==='ADOPTED' && !!c.realityChange?.baseline?.ref && !!target.trim();
 }
-export function describeClarification(c:Value|undefined,conditions:string[]):string {
+export function describeClarification(c:Value|undefined,conditions:string[],confirmation:'unconfirmed'|'current'|'previous'='unconfirmed'):string {
   if(!c)return '尚未填写，可以另存一版补充。';
   const protections=domains.map(d=>{
     const p=c.protections?.[d.key];
@@ -623,7 +625,7 @@ export function describeClarification(c:Value|undefined,conditions:string[]):str
     ...(c.originalExpectation!==undefined?['原期待：'+c.originalExpectation]:[]),
     c.intent?intents[c.intent]:'尚未选定目标原意',c.observableChange??'尚未说明具体生活变化',
     '是否以减少时长为目标：'+(c.reduction?reductions[c.reduction]:'尚未作答'),
-    v3(c)?.adoption==='ADOPTED'?'本人已核对采用这版本人观察；尚需单独确认目标':c.statementVersion==='PERSONAL_GOAL_V2'?'历史版本的目标说明':'本人尚未采用为正式目标',
+    v3(c)?.adoption==='ADOPTED'?'本人已核对采用这版本人观察；'+(confirmation==='current'?'这一版目标已确认。':confirmation==='previous'?'该版曾确认，需核对当前版本。':'尚需单独确认目标'):c.statementVersion==='PERSONAL_GOAL_V2'?'历史版本的目标说明':'本人尚未采用为正式目标',
     ...describeReality(v3(c)?.realityChange),
     ...protections].join('\n');
 }
@@ -646,13 +648,13 @@ const scopesEqual=(a:Revision|undefined,b:Revision)=>!!a&&a.caseVersion===b.case
   &&a.formulationVersion===b.formulationVersion&&a.goalId===b.goalId&&a.goalVersion===b.goalVersion
   &&contractFingerprint(a.source)===contractFingerprint(b.source);
 export async function readCurrentObservation(transport:Transport,context:UnderstandingGoalContext,locator:CaseLocator,basis:Revision,
-  which:'PENDING'|'ADOPTED',signal:TransportSignal,lost?:()=>void):Promise<CurrentObservation|undefined>{
+  which:'PENDING'|'ADOPTED',signal:TransportSignal,lost?:()=>void,onIssue?:(issue:CurrentReadIssue)=>void):Promise<CurrentObservation|undefined>{
   if(context.readOnly||signal.cancelled)return;
-  const current=await createJourney(transport).readAuthorisedCurrent(context,signal,true);
-  if(signal.cancelled||current.kind==='unknown')return;if(current.kind!=='current'||current.status!=='OPEN'||current.phase!=='GOALS'||current.caseId!==locator.caseId||current.version!==basis.caseVersion){lost?.();return;}
+  let issue:CurrentReadIssue|undefined;const current=await createJourney(transport).readAuthorisedCurrent(context,signal,true,value=>{issue=value;onIssue?.(value);});
+  if(signal.cancelled)return;if(current.kind==='unknown'){if(issue==='denied')lost?.();return;}if(current.kind!=='current'||current.status!=='OPEN'||current.phase!=='GOALS'||current.caseId!==locator.caseId||current.version!==basis.caseVersion){lost?.();return;}
   const res=await transport.request('/api/v1/cases/{id}/goals/current','get',{bearerToken:context.bearerToken,signal,pathParams:{id:locator.caseId},
     query:{observationForGoalId:basis.goalId,observationForGoalVersion:basis.goalVersion,observationKind:which}});
-  if(signal.cancelled)return;if(res.kind!=='data'){if(res.kind==='http'&&[401,403,404].includes(res.status))lost?.();return;}if(res.data.caseId!==locator.caseId||res.data.caseVersion!==basis.caseVersion){lost?.();return;}
+  if(signal.cancelled)return;if(res.kind!=='data'){const issue=currentReadIssue(res);onIssue?.(issue);if(issue==='denied')lost?.();return;}if(res.data.caseId!==locator.caseId||res.data.caseVersion!==basis.caseVersion){lost?.();return;}
   const exact=project(res.data,context,true,false).draft, row=res.data.ownCurrentObservation;
   if(exact?.kind!=='revision'||!scopesEqual(exact,basis)){lost?.();return;}
   if(row?.state!=='AVAILABLE'||row.kind!==which||row.caseId!==locator.caseId||
@@ -890,7 +892,7 @@ export function changeReality<D extends V3PanelDraft>(d:D,key:string,value:strin
 }
 
 type EditorHost={data:{draft:V3PanelDraft|null};setData(patch:Record<string,unknown>):void};
-type EditorBinding={transport:Transport;context:UnderstandingGoalContext;locator:CaseLocator;owner?:import('../../transport/lifecycle').RequestOwner;snapshot?:Snapshot;submitting?:boolean;reviewing?:boolean;pendingObservation?:ObservationCommand;revisionRetry?:RevisionRetry;confirmRetry?:Confirmation&{key:string}};
+type EditorBinding={transport:Transport;context:UnderstandingGoalContext;locator:CaseLocator;owner?:import('../../transport/lifecycle').RequestOwner;snapshot?:Snapshot;submitting?:boolean;reviewing?:boolean;pendingObservation?:ObservationCommand;revisionRetry?:RevisionRetry;revisionRecovery?:RevisionDraftRecovery<SourceDraft>;confirmRetry?:Confirmation&{key:string}};
 // Only an active component binding retains the original in-flight command. The
 // source view can be closed without losing its key; a logout/hide drops the binding.
 export function reconcileObservationBinding(binding:EditorBinding,snapshot:Snapshot):void{
@@ -900,7 +902,7 @@ export function reconcileObservationBinding(binding:EditorBinding,snapshot:Snaps
 }
 export function invalidateGoalContext(h:EditorHost,binding:EditorBinding,notice='当前不能查看本案。'):void{
   binding.owner?.cancel();clearGoalSources(h);delete binding.snapshot;delete binding.pendingObservation;
-  delete binding.revisionRetry;delete binding.confirmRetry;binding.reviewing=false;binding.submitting=false;
+  delete binding.revisionRetry;delete binding.revisionRecovery;delete binding.confirmRetry;binding.reviewing=false;binding.submitting=false;
   h.setData({view:unavailable,draft:null,reviewing:false,revisionRetry:false,notice});
 }
 import {createRequestOwner} from '../../transport/lifecycle';
@@ -1100,3 +1102,16 @@ export function leaveSourceEditor<D extends SourceDraft>(panel:object,d:D,transi
 }
 
 export function deferGoalDraft<D extends SourceDraft>(panel:object,d:D):D {return {...leaveSourceEditor(panel,d,'warm'),stage:'deferred'};}
+
+export type RevisionDraftRecovery<D extends SourceDraft>={basis:Revision;draft:D};
+export function holdRevisionDraft<D extends SourceDraft>(panel:object,basis:Revision,draft:D):RevisionDraftRecovery<D>{
+ const selected=adoptingAction(formSources.get(panel)?.selection?.action);const clean=deferGoalDraft(panel,draft);
+ return {basis,draft:selected?{...clean,answers:unadopt(clean.answers)}:clean};
+}
+export function restoreRevisionDraft<D extends SourceDraft>(binding:{revisionRecovery?:RevisionDraftRecovery<D>},snapshot:Snapshot):{draft?:D;notice?:string}{
+ const recovery=binding.revisionRecovery;if(!recovery)return {};
+ if(snapshot.view.kind==='failed'&&snapshot.readIssue==='temporary')return {notice:'暂时未能重新核实当前版本；本次没有发送保存，草稿暂留本页。'};
+ delete binding.revisionRecovery;
+ if(snapshot.draft?.kind==='revision'&&scopesEqual(snapshot.draft,recovery.basis))return {draft:recovery.draft,notice:'已重新核实同一版目标，可以继续填写；未发送保存。'};
+ return {notice:snapshot.view.kind==='available'||snapshot.readIssue==='conflict'?'目标或基线已变化，请重新核对；原草稿不再用于其他版本。':'当前不能核实查看权限或目标，原草稿不再回显。'};
+}

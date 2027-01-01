@@ -57,6 +57,15 @@ export type ReturnDetail = {
   support: { label: string; contact: string }[];
 } | { kind: 'unknown' } | SessionUnavailable;
 
+// Optional read classification for a not-yet-dispatched goal SAVE. Usual
+// journey public states stay unchanged for other callers.
+export type CurrentReadIssue='temporary'|'denied'|'conflict'|'uncertain';
+export function currentReadIssue(result:{kind:string;status?:number}):CurrentReadIssue{
+ if(result.kind==='http'&&[401,403,404].includes(result.status??0))return 'denied';
+ if(result.kind==='http'&&result.status===409)return 'conflict';
+ if(result.kind==='network'||result.kind==='timeout'||result.kind==='http'&&(result.status??0)>=500)return 'temporary';
+ return 'uncertain';
+}
 const unknown = { kind: 'unknown' } as const;
 const sessionUnavailable = { kind: 'session-unavailable' } as const;
 
@@ -71,18 +80,19 @@ export function createJourney(transport: Transport) {
     return { kind: 'unavailable', serviceScope: result.data.serviceScope, aiDisclosure: result.data.aiDisclosure };
   }
 
-  async function readAdultSession(context: AuthorisedReadContext, signal?: TransportSignal) {
+  async function readAdultSession(context: AuthorisedReadContext, signal?: TransportSignal,onIssue?:(issue:CurrentReadIssue)=>void) {
     const options = { bearerToken: context.bearerToken, ...(signal ? { signal } : {}) };
     const me = await transport.request('/api/v1/me', 'get', options);
-    if (me.kind !== 'data') return me.kind === 'http' && me.status === 401 ? sessionUnavailable : unknown;
+    if (me.kind !== 'data') {onIssue?.(currentReadIssue(me));return me.kind === 'http' && me.status === 401 ? sessionUnavailable : unknown;}
     if (me.data.account.status !== 'ACTIVE' || me.data.account.id !== context.accountId
       || me.data.person.id !== context.personId || me.data.person.profile?.ageBand !== 'ADULT'
       || me.data.person.profile.minorMode) return sessionUnavailable;
     return { kind: 'active' as const, options };
   }
 
-  async function checkCurrentFamily(context: AuthorisedReadContext, options: { bearerToken: string; signal?: TransportSignal }) {
+  async function checkCurrentFamily(context: AuthorisedReadContext, options: { bearerToken: string; signal?: TransportSignal },onIssue?:(issue:CurrentReadIssue)=>void) {
     const family = await transport.request('/api/v1/families/current', 'get', options);
+    if(family.kind!=='data')onIssue?.(currentReadIssue(family));
     if (family.kind === 'http' && family.status === 404 && family.error.code === 'CURRENT_FAMILY_NOT_FOUND') {
       return { kind: 'session-unavailable', reason: 'no-family' } satisfies SessionUnavailable;
     }
@@ -109,14 +119,15 @@ export function createJourney(transport: Transport) {
     return { kind: 'mine', profileConfirmed: profile.kind === 'data' };
   }
 
-  async function readAuthorisedCurrent(context: AuthorisedReadContext, signal?: TransportSignal, requireManager = false): Promise<CurrentProblem> {
-    const session = await readAdultSession(context, signal);
+  async function readAuthorisedCurrent(context: AuthorisedReadContext, signal?: TransportSignal, requireManager = false,onIssue?:(issue:CurrentReadIssue)=>void): Promise<CurrentProblem> {
+    const session = await readAdultSession(context, signal,onIssue);
     if (session.kind !== 'active') return session;
     const { options } = session;
-    const family = await checkCurrentFamily(context, options);
+    const family = await checkCurrentFamily(context, options,onIssue);
     if (family.kind !== 'matched') return family;
     if (requireManager && !family.isManager) return sessionUnavailable;
     const list = await transport.request('/api/v1/cases', 'get', options);
+    if(list.kind!=='data')onIssue?.(currentReadIssue(list));
     if (list.kind === 'http' && (list.status === 401 || list.status === 403)) return sessionUnavailable;
     if (list.kind !== 'data' || list.status !== 200) return unknown;
     const current = list.data.items.filter(record => record.primary);

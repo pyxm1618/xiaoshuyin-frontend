@@ -1,4 +1,4 @@
-import {beginGoalSourceRead,finishOriginalSourceRead,finishFirstSourceRead,finishNewSourceRead,reconcileObservationBinding,invalidateGoalContext,leaveSourceEditor,deferGoalDraft,applyAuthoredGoalEdit,hasAdoptableReality,observationMethods,formSources,clearGoalSources,installSource,quoteChoices,visibleMeasureChoices as measureChoices,type V3PanelDraft,change, collectGoalDraft, controlChoices, openGoalFormDraft, changeIndependentProtection, changeActionRows, physicalValuesChanged, revisionChangesBaseline,unadopt,type GoalFormDraft} from './goal';
+import {beginGoalSourceRead,finishOriginalSourceRead,finishFirstSourceRead,finishNewSourceRead,reconcileObservationBinding,invalidateGoalContext,leaveSourceEditor,deferGoalDraft,holdRevisionDraft,restoreRevisionDraft,applyAuthoredGoalEdit,hasAdoptableReality,observationMethods,formSources,clearGoalSources,installSource,quoteChoices,visibleMeasureChoices as measureChoices,type V3PanelDraft,change, collectGoalDraft, controlChoices, openGoalFormDraft, changeIndependentProtection, changeActionRows, physicalValuesChanged, revisionChangesBaseline,unadopt,type GoalFormDraft} from './goal';
 import type { Transport } from '../../transport/index';
 import type { RequestOwner } from '../../transport/lifecycle';
 import { createRequestOwner } from '../../transport/lifecycle';
@@ -28,6 +28,7 @@ type Binding = {
   snapshot?: Snapshot;
   reviewing?: boolean;
   revisionRetry?: import('./goal').RevisionRetry;
+  revisionRecovery?:import('./goal').RevisionDraftRecovery<DraftPanel>;
   pendingObservation?:import('./goal').ObservationCommand;
   confirmRetry?: {caseVersion:number;goalId:string;goalVersion:number;key:string};
   submitting?: boolean;
@@ -93,7 +94,7 @@ Component({
     async loadPresentedUnderstanding(presented: PresentedUnderstanding): Promise<void> {
       const binding = bindings.get(this);
       if (!binding) return;
-      if(formSources.has(this)||this.data.draft?.original||this.data.draft?.sourceUI)this.leaveGoalChapter();
+      if(binding.revisionRecovery||formSources.has(this)||this.data.draft?.original||this.data.draft?.sourceUI)this.leaveGoalChapter();
       const epoch=binding.chapterEpoch;
       await new Promise<void>(rendered => this.setData({ view: { kind: 'formulation-only' } }, rendered));
       if (bindings.get(this) !== binding||binding.chapterEpoch!==epoch) return;
@@ -132,7 +133,8 @@ Component({
       clearGoalSources(this);
       reconcileObservationBinding(binding,snapshot);
       binding.snapshot = snapshot;
-      this.setData({ view: binding.pendingObservation&&snapshot.view.kind==='available'?{...snapshot.view,canConfirm:false}:snapshot.view });
+      const recovered=restoreRevisionDraft(binding,snapshot);
+      this.setData({ view: binding.pendingObservation&&snapshot.view.kind==='available'?{...snapshot.view,canConfirm:false}:snapshot.view,...recovered });
     },
     openDraft(): void {
       const binding = bindings.get(this);
@@ -253,6 +255,7 @@ Component({
     discardDraft(): void {
       const binding = bindings.get(this);
       if (!binding || binding.submitting || binding.pendingObservation || binding.pendingBaseline || binding.pendingFirstSave) return;
+      delete binding.revisionRecovery;
       const recorded = binding.baseline?.origin === 'recorded';
       delete binding.baseline;
       delete binding.recoveredCandidate;
@@ -346,6 +349,7 @@ Component({
       const binding = bindings.get(this);
       if (!binding) return;
       binding.chapterEpoch=(binding.chapterEpoch??0)+1;
+      if(binding.revisionRecovery){delete binding.revisionRecovery;if(!binding.submitting)binding.owner?.cancel();this.setData({notice:''});}
       this.formulationPanel()?.clear();
       if(formSources.has(this)||this.data.draft?.original||this.data.draft?.sourceUI){
         if(!binding.submitting) binding.owner?.cancel();
@@ -519,7 +523,7 @@ Component({
       binding.submitting = true;
       binding.owner?.cancel();
       const owner = createRequestOwner();
-      binding.owner = owner;
+      binding.owner = owner;const chapter=binding.chapterEpoch;
       this.setData({ view: { kind: 'submitting' }, notice: '', draft: null });
       const key = retry?.key??await createConfirmationKey();
       if (!owner.active) return;
@@ -534,6 +538,15 @@ Component({
       binding.submitting = false;
       if(result.view.kind==='unavailable'){invalidateGoalContext(this,binding,result.notice);return;}
       binding.snapshot = result;
+      if(result.temporaryPreflight){
+        // Nothing was dispatched this time. If an older SAVE was dispatched,
+        // its unknown-result idempotency command remains the unchanged command.
+        if(retry)binding.revisionRetry=retry;
+        else if(draft&&binding.chapterEpoch===chapter)binding.revisionRecovery=holdRevisionDraft(this,basis,draft);
+        clearGoalSources(this);
+        this.setData({view:result.view,draft:null,revisionRetry:!!retry,notice:retry?'暂时无法重新核实先前的提交；这次没有再次发送，请核对原提交。':result.notice});return;
+      }
+      delete binding.revisionRecovery;
       // A SAVE preflight can decline the selected source while the command is
       // locked. Give back the authored draft, but not an old raw disclosure or token.
       const retained=result.localDraftUnsubmitted&&draft?{...leaveSourceEditor(this,draft,'warm'),stage:'editing' as const}:undefined;
