@@ -180,7 +180,11 @@ function projectExit(detail: NodeDetail, nodeCode: '01005' | '01006' | 'A1000'):
     || content.nodeCode !== nodeCode) return undefined;
   return {
     kind: 'choice', nodeCode, caseId, caseVersion, targetPersonId, scenePackageVersion, nodeRevision: node.revision,
-    question: nodeCode === 'A1000' ? '' : '你可以结束当前评估分支并返回首页。',
+    question: {
+      '01005': '先关注孩子的情绪。你可以结束这次评估，返回首页。',
+      '01006': '这次先关注如何缓和亲子冲突。你可以结束这次评估，返回首页。',
+      'A1000': '',
+    }[nodeCode],
     options: [{ value: nodeCode === 'A1000' ? 'RETURN_MAIN' : 'EXIT', label: '结束这个分支，返回首页' }],
   };
 }

@@ -1,15 +1,22 @@
 {
   "repository": "pyxm1618/xiaoshuyin-frontend",
-  "feature": "001-fe-wechat-runtime-transport",
-  "base": "13036b3c7c95671c54b97f524a5fa59365ea9904",
-  "binding": "0a93eeec6193a9740a20c1f3157605baed42cc46fb03eb0ab838dffe1dda681e",
+  "feature": "004-fe-assessment-triage",
+  "base": "bc5ffe5abe0970999aa4a18db4cbb02f34b29103",
+  "binding": "6cc1cf124c0103df64185ce51a04ea6836efc67070adae483aaf0d786e2ff0b4",
   "tasks": {
-    "T026": {
-      "taskDigest": "6351436bd81e96420e783195cbfc3533b863d0783d41dc06f125a27f4719e134",
+    "T024": {
+      "taskDigest": "0296058f9ccc4c3f047c3a571bf3f9d5203928e163d6b6ceedb778142932aca2",
       "files": [
-        "apps/miniprogram/transport/index.ts",
-        "apps/miniprogram/transport/lifecycle.ts",
-        "tests/fe-001/lifecycle.test.mjs"
+        "apps/miniprogram/pages/assessment-response/prompt.ts",
+        "apps/miniprogram/pages/family-entry/index.wxml",
+        "tests/family-entry/assessment-answer.test.mjs"
+      ]
+    },
+    "T025": {
+      "taskDigest": "b888262d8aa3f6a15970487cb666a5bf2545c2c33273ffe340d221450885df53",
+      "files": [
+        "apps/miniprogram/pages/first-problem/index.wxml",
+        "tests/first-problem/component.test.mjs"
       ]
     }
   }
