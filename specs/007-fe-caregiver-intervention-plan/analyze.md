@@ -60,3 +60,7 @@ BE实际源 libfile_ec1eff5b3a3c8191bb51b5f3152622f5 596905B SHA36483f3289aa26b4
 ## 实际 #196 同源正式父重绑（新增本次事实，待独立签）
 
 实际 GitHub FE integration/dot-v1 569f106cad942dff56df1bfc3092f86af42579dc/tree ff78862976012678ae8cdc5a4806ab01ea631024，#196 普通合并 ordered[b7530c7b0c7db5fed356eafdba7b724c16b3af67,60e60f2e1a8d4e29c330dc771b65832db348bfe3]，自身实际 push 52122928056 attempt1，App15368 六检查均 SUCCESS，Main 7ecd8c725b4b8d50ab09e8225343107567d91828 未改。真实 BE 现势 b5a21d669208e7367303701595fbdfc0ad91a6cd/tree e026e3c0651b26235877ca92e68b6425726540df，正式#510同审完整树，own CI 52117122292 + Spec 52117122318 均 SUCCESS、双G1/Full Integration 真绿。FE #196实际两生成 JSON9d7b7252e87989b034d2935d8d091021babde36c/d.ts18e8d8f9c64c630397cca37b49874576bd34f1ff 与原受审私有9209d精确相等，整树相较9209d仅正式 .specify/contract-source.json 与 .specify/sync-impact.json 两记录不同，原既属源码、治理、测试、原Docs、任务、归属、共享实现无变化。本次复用原四feature五task 21 原审产品字节及原共同规划，原全部已完成项与旧审记录保留；未发布/未替签，实际 P 应独立 A1 绑定当前真实父及五份规范，后正式六门禁与合后六绿，方采用原产品与此真实产品父的新绑定/A2。上方此前历史时间的私有或未受理状态由此真实受理事实更新，不冒签、不重做已验PG、无生产/真机。
+
+## M1 / T008 · 独立差异核查
+
+保持原来两套方案回归里的无适用、同版目标/保护/发布理由、草稿重试/冲突/失权/换会话和零写；不实现方案功能。真实固定前后端及 T025 的前像、被动诊断：本域 14 条原测试、16 次准确成功读完整 schema/案/分支成立但头数为零。后端原路径 apps/server/api/src/routes/goals.ts 实际先设 no-store 再回 200。这里是夹具与已批准合同不一致，不是为让失败消失而改业务期望。本域 2 路径现有唯一所有权；原组仅追加任务，原任务 、原 operations / paths / gaps 及冻结实现边界不变。原新增本身未实施或测试，历史验收不充当新通过。

@@ -18,3 +18,10 @@
 - [ ] CHK007-1 普通PG/TCP同案真CAN_EXECUTE而未确认，重登不带旧ID、明确新入口、严格两读原同版PENDING_CONFIRMATION/CURRENT与原反馈、零业务写；另显式原确认按原受权及真实回执启用原同版，失败不推断成功。
 - [ ] CHK007-2 新两读同案强Case ETag/no-store、caseId/id/version/hash/CaseVersion/owner、PENDING_CONFIRMATION/CURRENT、同版CAN_EXECUTE/READY_TO_CONFIRM反馈、无确认/随访，UNAVAILABLE不等ABSENT、重读同回执仍严格、不fallback或自动探另一状态，无来源无旧文及确认。
 - [ ] CHK007-3 真实401只清原当前受控会话，晚401、403/404/409/503、换人/家/案和取消不误退；保原首次拟定、DRAFT/ACTIVE/历史/回顾、原确认幂等，完整相邻测试和verify-all及fresh A2；官方合前后6，不称真机或生产。
+
+## M1 / T008 · 定向准入与执行核验
+
+- [ ] 核真实固定 BE 路由响应（不是从测试期望反推），与已冻结 T025 有效分支及原生缺头拒绝对照。
+- [ ] 必核 tests/fe-007/caregiver-plan.test.mjs、必核 tests/action-feedback/plan.test.mjs；仅在实际的当前目标 GET 成功 200 旧合成响应补一个 Cache-Control: no-store。按原请求方法、精确案路径、成功状态及原合法模拟分支定位；不得成为所有 mock、错误、其他方法、其他路径或显式错误头/缺头构造的默认值。
+- [ ] 保留原用例注册及顺序、完整 matcher/参数、调用计数/先后、业务数据及期望、失权/错版/冲突等负例；T025 缺头、错头、混合或重复头的拒绝仍按实际合同检查，不宽松解码。
+- [ ] 实施后完整运行本项旧文件，并按稳定 ID 核原 14 条；全量联合验收另报，若仍有失败先记录实际原因，不扩大到业务。

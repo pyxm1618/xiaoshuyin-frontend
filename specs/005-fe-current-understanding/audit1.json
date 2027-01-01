@@ -2,59 +2,50 @@
   "feature": "005-fe-current-understanding",
   "role": "Plan AI 2",
   "decision": "PASS",
-  "scope": "M1 T107 · pre-implementation planning only",
-  "checkedAt": "2027-01-01T08:17:17.554686+00:00",
-  "reviewer": "m1_fe004005006_plan2_fresh_actual",
-  "frontendBase": "fe508a2d2dd4121259e94534d3af3440d6c4e68f",
-  "frontendBaseTree": "6b23a5b636b9a47fce2fef6fcb837b87ac2672e9",
+  "reviewer": "m1_t025_legacy_fixture_plan2_fresh",
+  "scope": "T109 / existing test fixtures only; pre-implementation Audit 1",
+  "checkedAt": "2027-01-01T08:50:51.266154+00:00",
+  "frontendBase": "d90ea7ae83e4c98506eb2abb16164b9b01b9365e",
+  "frontendBaseTree": "7b483e6403a3fcd0e49d7b948bcdb4fab835686b",
+  "specFreeze": "fd997c7ed4e902a964a19fae73561e07afc2b2af",
+  "specFreezeTree": "61a8580fd71530aae9f61b411816d001dea224fa",
+  "frozenSpecBlob": "e9b482e0e6d6caa323a8ed8daf95d7a9e744c9c7",
   "backendHead": "f0e4c771dbd9624b0e57ed3f3a4de2961771ad3e",
   "backendTree": "689c253b241b3dbaf41313552c4c2ed79c826394",
-  "contractSource": "f0e4c771dbd9624b0e57ed3f3a4de2961771ad3e",
-  "specFreeze": {
-    "commit": "cf3887d274d7a3d75e21a64c71ce0cdf5f4bb3bf",
-    "tree": "2e412595d31513b0f17c555aa14eb49be50d583a",
-    "sourceReceiptSha256": "b4d0156120afdabf6c9000dfa9b637f9d4e30d41117db76476e5f1ad36a27a6b",
-    "frozenSpecBlob": "3585dbdbddce0518e622c56187d7620789e3459a"
+  "backendRouteBlob": "be6616bb86d2fd66fb7d07deac26ffcd864690bf",
+  "transportCandidate": "9c41b049ab41b37f3ebe8795c1be320a71543b7d",
+  "previousAudit": {
+    "preservedAt": "d90ea7ae83e4c98506eb2abb16164b9b01b9365e:specs/005-fe-current-understanding/audit1.json",
+    "sha256": "463ad06369410cad7bc0ac980e728fa7c2a7d07013eb61d7b1073b1b8fe987bc",
+    "artifacts": {
+      "spec.md": "2cd3426457ebef8a50de2bf84acda4ac5cc252feae67e152cd7b71f5e9e959ef",
+      "plan.md": "74fc1fa3ab051ad4e12bf9689c8959ebfd578d2c595d4ae1ec12516b1974b583",
+      "checklist.md": "5594eeba1d675138543ca5eb2961307b27bf6c1d8be4099057ff982845af3436",
+      "tasks.md": "18a09f754aca759c4f458df29d202e12a0c95306846c1fce7857a63d87dc8c9f",
+      "analyze.md": "d20f59f8b9c1a4222e8e0b6e6f5a706ef263be9900f2cfc383d4949adb2b8b3b"
+    }
   },
-  "preAuditArtifactTree": "78e091eafab5e482ef547d7c452551e7e8143540",
-  "priorAudit": {
-    "protectedBase": "fe508a2d2dd4121259e94534d3af3440d6c4e68f",
-    "blob": "be61c0940cca4f3aa83de2976a5cc4ddfcce5616",
-    "sha256": "e5116743373279f0a2742f180789910a3de43e57bea247e6e27883a066186f8c",
-    "oldFormalArtifacts": {
-      "spec.md": "1875ad63348bbbebfeb0e21388c10a641b5cda3e45230096392bd0f35dc2ca06",
-      "plan.md": "d9fd10dae47d3c4d5708ce85751e5aef1feeabb2f2ff8eb34fb9141ba560a189",
-      "checklist.md": "20496ae3dc0b4c26934fac939c40c318dce90bdbc206aeb6058932c3596fd477",
-      "tasks.md": "3c371307e7b8beea5e03011d397c5572b9111601f1130ba196b347efbef82249",
-      "analyze.md": "ac7c70b655aee69f434110bb5a33a2c7f933fab984470353b5ad91fb6a1f278e"
-    },
-    "disposition": "旧签与旧实施证据原封保存在保护父；逐字核旧任务及五件归一化摘要。此次只审本项新增规划，未重签旧产品。"
+  "scopePaths": [
+    "tests/fe-005/current-understanding.test.mjs"
+  ],
+  "sourceEvidence": {
+    "verify-all.log": "b4a9396fa720ed1293edf1dbf21d513b1372add7ad9986c8389dc4a12e063191",
+    "83-test-identities.tsv": "d9a3c7ef8b5b318e524cefa51effbeaa59fef288eeae5f3c38faa39e82f698a9",
+    "passive-trace.log": "524049bc100a7f50c923e0fa855b9e3d2ef67fdb0cf86a5e46afa8df67cd4f50"
   },
-  "artifacts": {
-    "spec.md": "2cd3426457ebef8a50de2bf84acda4ac5cc252feae67e152cd7b71f5e9e959ef",
-    "plan.md": "74fc1fa3ab051ad4e12bf9689c8959ebfd578d2c595d4ae1ec12516b1974b583",
-    "checklist.md": "5594eeba1d675138543ca5eb2961307b27bf6c1d8be4099057ff982845af3436",
-    "tasks.md": "18a09f754aca759c4f458df29d202e12a0c95306846c1fce7857a63d87dc8c9f",
-    "analyze.md": "d20f59f8b9c1a4222e8e0b6e6f5a706ef263be9900f2cfc383d4949adb2b8b3b"
-  },
-  "artifactRawSha256": {
-    "spec.md": "2cd3426457ebef8a50de2bf84acda4ac5cc252feae67e152cd7b71f5e9e959ef",
-    "plan.md": "74fc1fa3ab051ad4e12bf9689c8959ebfd578d2c595d4ae1ec12516b1974b583",
-    "checklist.md": "5594eeba1d675138543ca5eb2961307b27bf6c1d8be4099057ff982845af3436",
-    "tasks.md": "18fb551c1e027ceab8dbf3c7a4f236f127571238c18ce5034ffe8e5fbb8996cc",
-    "analyze.md": "d20f59f8b9c1a4222e8e0b6e6f5a706ef263be9900f2cfc383d4949adb2b8b3b"
-  },
-  "artifactBlobs": {
-    "spec.md": "3585dbdbddce0518e622c56187d7620789e3459a",
-    "plan.md": "641fb0ca5704e6052735c5008c7f213cb6f7764e",
-    "checklist.md": "37a14cf52f35dfa1f0e64db589adeef2118d55f4",
-    "tasks.md": "9751470046ec2e71ba0ddd0de16a7492e70b2e6e",
-    "analyze.md": "6a6c20229556c65d4f92178ee2bbe4a19c6ae6b7"
-  },
-  "evidence": "我作为与 Plan AI 1 不同的独立 Dot Plan AI 2，复核交接原件、正式规格原票及上述冻结对象，本票仅批准 T107 的规划。旧任务 5 行逐字不变（已完成 5），添加一个未勾任务；1 个原正式组保留，所有原 paths/operations/gaps 均未删减，本项实际写域限既有 4 路径必要子集。在原唯一组准确追加 scene GET（专用查询）、01003 responses POST（主动重核）、messages POST（本人新增原话）。原五任务及八项操作保留。 实核两仓保护头，受保护后端十件导入Authority及两件生成件对应前端快照；三项规格共同28个 operation 及可达引用的哈希和已批准源相符，实际写域13/4/10无重叠。精确前像、原正式开关、非目标以及最小可证的用户名义和失败停点均已检查。Spec Kit prerequisites、checklist/analyze 存在、本地治理18项已通过。该签发凭五件的准确内容，不取代正式规划PR及其CI/Owner合并、实施A2、四案实证或整关独立审；未启动PG、真实业务、部署或M2。",
+  "blockedTests": 1,
+  "observedSuccessfulGoalReads": 1,
   "semanticAssessment": {
     "businessSemantics": "CHANGED",
-    "rationale": "新增 Phase 2 的专门同案回访与重核。家长看到可披露的当前自动依据、本人原话及原时刻；不可读的项不展示正文或推断原因。重核、再次看呈现、本人明确确认、更正、异议与暂缓各是不同事实。",
-    "evidence": "readExact→readAuthorisedCurrent 的实际三项身份/案请求不扩大为任意历史；组合宿主窄显示与清除交006。分别验 AUTOMATIC_ONLY、纯追加、需分开、仅kind、真实幸存和共同/必要授权撤回。只将裁决所指旧01003单源独立撤销留 NOT VERIFIED，并非其他项的免责。"
+    "rationale": "继承整份原业务 Slice 的分类。该单项没有产品语义变化，仅校正已有测试模拟的 HTTP 回包。",
+    "evidence": "原明确确认替代理解后，由独立目标读交接 ABSENT，不把合法响应当作协议失败。 只准原四夹具中本责任组准确的成功响应，既有消费者、来源及资格均不变。"
+  },
+  "evidence": "独立核 Plan AI 1 三份精确增量、现行正式后端路由 blob、原完整失败与稳定身份相符。确认基线既有单写所有权、[ALLOW] 以及同一原组 goal GET，无新 operation 或共同前提。旧五件原 SHA 及旧任务逐字保留按实际父继承；三原证 SHA 可核。仅签本项增量规划；不是夹具已修、产品已过或整 M1 审核。",
+  "artifacts": {
+    "spec.md": "55783e4464dd113bbac9d1ce2e348fa0fe270d4f17b8436a2775a7f30e95e5f1",
+    "plan.md": "e3a9cefec6884554ea6719aa3898a26d2cb81822ac603329b844d6143ae01562",
+    "checklist.md": "cf5e11026ac32b2600d250bd7c802a8cb6aac859aaf28ee5cc0be727b9f3f8fa",
+    "tasks.md": "b78dfebb271ba0de3d0a61a4985d0e96a8c8ed80dcee2dcee0b50ae4b23e580e",
+    "analyze.md": "b702fb193b9ce750de16042ffe466f5734d27607ca0952efa2209701d738e70d"
   }
 }

@@ -33,7 +33,7 @@
 [FORBID] apps/miniprogram/transport/
 [FORBID] packages/generated/
 [FORBID] .github/
-[ADMISSION] {"tasks":["T101","T102","T103","T104","T105","T107"],"paths":["apps/miniprogram/pages/understanding-goal/formulation.ts","apps/miniprogram/pages/understanding-goal/formulation-panel.json","apps/miniprogram/pages/understanding-goal/formulation-panel.ts","apps/miniprogram/pages/understanding-goal/formulation-panel.wxml","tests/fe-005/current-understanding.test.mjs","tests/understanding-goal/formulation.test.mjs"],"operations":["GET /api/v1/me","GET /api/v1/families/current","GET /api/v1/cases","GET /api/v1/cases/{id}/problem-formulations/current","POST /api/v1/cases/{id}/problem-formulations/{version}/corrections","POST /api/v1/cases/{id}/problem-formulations/{version}/confirm","POST /api/v1/cases/{id}/problem-formulations/{version}/dispute","GET /api/v1/cases/{id}/goals/current","GET /api/v1/cases/{id}/scene","POST /api/v1/cases/{id}/scene/nodes/{nodeCode}/responses","POST /api/v1/cases/{id}/messages"],"gaps":[]}
+[ADMISSION] {"tasks":["T101","T102","T103","T104","T105","T107","T109"],"paths":["apps/miniprogram/pages/understanding-goal/formulation.ts","apps/miniprogram/pages/understanding-goal/formulation-panel.json","apps/miniprogram/pages/understanding-goal/formulation-panel.ts","apps/miniprogram/pages/understanding-goal/formulation-panel.wxml","tests/fe-005/current-understanding.test.mjs","tests/understanding-goal/formulation.test.mjs"],"operations":["GET /api/v1/me","GET /api/v1/families/current","GET /api/v1/cases","GET /api/v1/cases/{id}/problem-formulations/current","POST /api/v1/cases/{id}/problem-formulations/{version}/corrections","POST /api/v1/cases/{id}/problem-formulations/{version}/confirm","POST /api/v1/cases/{id}/problem-formulations/{version}/dispute","GET /api/v1/cases/{id}/goals/current","GET /api/v1/cases/{id}/scene","POST /api/v1/cases/{id}/scene/nodes/{nodeCode}/responses","POST /api/v1/cases/{id}/messages"],"gaps":[]}
 
 ## Verification Plan
 
@@ -74,3 +74,8 @@
 **整案与证据列。** 四个隔离家庭分别直接 B、已确认 A→B、A→不知道→B、A→暂不回答→B。组内同家庭同人同案；未知≠拒答，保留 01002 与原更正历史；每组都经真实 A2003、实际适用的意愿与后续节点、A2007、A2010，再独立 SAVE 与本人明确 ConfirmGoal、同版 CONFIRMED/PLANNING，退出旧会话失效再登录核同案同版。合成身份/题源逐项标注，另验默认拒绝、真实风险或无需干预的出口，不造状态、不夹新案。留 WXML 可见手势、真实业务 HTTP、普通角色隔离 PG 及当前版/事件对应的脱敏证据；不是脚本直呼、真机/上架或真实家庭。 每一步对照本人可见控件/中文、身份代称·案·F·Goal版本、HTTP分支与幂等标签、独立PG回读与写次数、下一入口。合成环境不留真凭据或私文日志。
 
 **停止条件。** 原权或准确版本/正式来源不足按服务停步；共享能力未就绪交唯一写人，不改治理、生成合同、他组产品或临床规则。
+
+
+## M1 / T109 · 旧夹具准确目标响应头
+
+本项由本 Slice 单写，实施净差仅 必核 tests/fe-005/current-understanding.test.mjs。仅在实际的当前目标 GET 成功 200 旧合成响应补一个 Cache-Control: no-store。按原请求方法、精确案路径、成功状态及原合法模拟分支定位；不得成为所有 mock、错误、其他方法、其他路径或显式错误头/缺头构造的默认值。保留原用例注册及顺序、完整 matcher/参数、调用计数/先后、业务数据及期望、失权/错版/冲突等负例；T025 缺头、错头、混合或重复头的拒绝仍按实际合同检查，不宽松解码。验原失败 1 条（1 次相符读取）、这几份完整原测试及受影响组合全量门禁；不代真正后端或家庭联调。没有新增 operation、路由、权限、产品源码或 A1 实现许可之外的路径。

@@ -105,3 +105,10 @@ U09：本人已报告可执行、同版真实反馈 READY_TO_CONFIRM 且尚未�
 [CONTRACT] GET /api/v1/cases/{id}/plans/current-pending-confirmation
 
 上述新合同现已依真实正式 BE #510 integration b5a21d669208e7367303701595fbdfc0ad91a6cd 与 FE001 #196 integration 569f106cad942dff56df1bfc3092f86af42579dc 的同源 OpenAPI 受理（两者合后正式六项成功，生成原件与原独审私有9209d399完全一致）。本规划仍待实际父独立 A1 重签与正式规划受理，不得以新合同已同步冒产品批准。
+
+
+## M1 / T008 · 原已冻结方案回归读取现行目标的真实 HTTP 回包夹具保全
+
+《01-只执行M1.txt》关键验收第4项仅要求继承已冻结后续业务兼容回归，不扩建后续执行功能。真实受保护后端 BE#529 merge `f0e4c771dbd9624b0e57ed3f3a4de2961771ad3e`、前端正式合同同步及五组规划 merge `d90ea7ae83e4c98506eb2abb16164b9b01b9365e` 生效。FE001/T025 的真实本地候选 `9c41b049ab41b37f3ebe8795c1be320a71543b7d` 已按已冻结合同核 `GET /api/v1/cases/{id}/goals/current` 三类 200 唯一 `Cache-Control: no-store`，不修改生成合同和旧业务语义。其直接运行原 `verify-all` 中，tests/fe-007/caregiver-plan.test.mjs、tests/action-feedback/plan.test.mjs 有 14 条旧测试首阻；按原 Vitest 完整名称与稳定身份逐项只读诊断 16 次实际目标 GET 200 均完整生成 schema、案和请求分支匹配，但缺该唯一响应头。实际源为固定 BE 路由 `goals.ts` 的真实 200 缓存策略，不接受放宽 decoder 或扩展业务。
+
+本项仅补原合成夹具中该准确目标 GET 200 的真实单一响应头；不能给全部请求/非200/错误/其他路由统一补头，不能覆盖显式无头/错头反例，不能改任何原断言、调用次数/顺序、用例身份或数据、业务源码、生成件、传输层、其他测试和历史勾选。实际需要时可追加小型只读夹具验证但不替换原断言。验证该责任线全部原文件、原失败身份、T025 独立缺头/错头反例及最终跨组全量实际验证。任何非该缺头原因的新失败单列证据，不自动扩范围；本项非产品能力，不把合成测试、技术兼容或原后续计划通过当成M1完整体验或M2启动。

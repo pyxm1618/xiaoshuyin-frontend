@@ -41,3 +41,7 @@ CHK105–107 对应 U06 的一项新增任务。四个涉及文件均在原允�
 原 formulation.ts:readExact 实际委托 createJourney().readAuthorisedCurrent（GET me、families/current、cases）后再取同案 current；当版已确认/需重核不满足 mayReview，不能靠松动旧判断开放。专用场景三读形状中，旧 ordinary/after-advice 仅消费旧语义，PROBLEM_FORMULATION_RECHECK 单独解码：当前材料与历史原语、无权和网络未知分别呈现。真实重核后读回新呈现，不将旧确认移交。原同案更正、确认、异议及目标交接的组内操作保留。新登记 GET scene（查询）、POST scene/nodes/{nodeCode}/responses（本人重核）、POST messages（仅本人主动补写事实），覆盖实际已知调用，不把整个共享文件的其他导出误报成本任务所需。若实现引入额外请求，先核真实传递依赖再准入。目前宿主 index.wxml 将读理解面板包在目标状态之外层条件中，目标未知不能吞掉合法理解；FE006 唯一写宿主，005 单写面板。原 RR9 私有 T106 不复用编号、结论或旧父。
 
 四份上位文档、冻结 IA §8 与交互 §22、FE 工程三规范、各自 Spec 和受保护源优先。2027-01-01 10:46 的 M1 总授权不代 Owner 合并。按产品第 5321–5327 行保中央 Case 回退阀，A3000/A4001 两线原有条件并行，不以里程碑制造运行时门禁。
+
+## M1 / T109 · 独立差异核查
+
+原明确确认替代理解后，由独立目标读交接 ABSENT，不把合法响应当作协议失败。真实固定前后端及 T025 的前像、被动诊断：本域 1 条原测试、1 次准确成功读完整 schema/案/分支成立但头数为零。后端原路径 apps/server/api/src/routes/goals.ts 实际先设 no-store 再回 200。这里是夹具与已批准合同不一致，不是为让失败消失而改业务期望。本域 1 路径现有唯一所有权；原组仅追加任务，原任务 T107 保持未勾选，、原 operations / paths / gaps 及冻结实现边界不变。原新增本身未实施或测试，历史验收不充当新通过。
