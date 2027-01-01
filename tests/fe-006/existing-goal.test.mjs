@@ -630,3 +630,29 @@ it.each(['index','goal-panel'])('A2-r4 %s a new-source quote does not overwrite 
 it.each(['index','goal-panel'])('A2-r4 %s a user directly changing the stored context/measurement without picking a source cannot retain the obsolete value or context span',async page=>{
  const options={goal:saved,adopted:priorAdopted};const {panel,event,posts}=await editingCurrent(page,options);panel.openDraft();await panel.lookupAdoptedObservation();panel.realityInput(event({field:'context'},'晚饭后'));panel.realityInput(event({field:'value'},'9'));await panel.lookupPendingObservation();const r=panel.data.draft.answers.realityChange;expect(r.definition.context).toBe('晚饭后');expect(r.baseline.value).toBe(9);expect(r.baseline.valueSpan).toBeUndefined();expect(r.baseline.contextSpan).toBeUndefined();expect(r.provenance.context).toEqual({kind:'THIS_SAVE'});expect(panel.data.draft.answers.adoption).toBe('DRAFT');expect(posts()).toHaveLength(0);
 });
+
+// R4 same-review return: a native textbox edit owns its current text even
+// while parsing yields no quantity yet. Same displayed valid values remain no-op.
+const unfinishedCases=[['9.','absent'],['三','different'],['-','defer'],['  ','absent'],['1e','same'],['9007199254740992','different'],['','defer']];
+for(const page of ['index','goal-panel'])for(const [text,outcome] of unfinishedCases){
+ it(`A2-r4-recheck ${page} preserves unfinished or explicit empty count across ${outcome} (${JSON.stringify(text)})`,async()=>{
+  const options={goal:saved};const {panel,event,posts}=await editingCurrent(page,options);panel.openDraft();panel.editCurrentNote(event({},'上周早餐谈话三次'));await panel.recordObservation();
+  panel.sourceRole(event({role:'parentAction'}));panel.sourcePoint(event({position:0}));panel.sourcePoint(event({position:3}));expect(panel.data.draft.actualValueText).toBe('');expect(panel.data.draft.answers.realityChange.baseline?.value).toBeUndefined();
+  panel.realityInput(event({field:'value'},text));expect(panel.data.draft.actualValueText).toBe(text);expect(panel.data.draft.answers.realityChange.baseline?.value).toBeUndefined();
+  if(outcome==='different'){options.nextPending={...priorAdopted,kind:'PENDING',messageId:id(9),content:'另外一份真实观察',proof:{kind:'DIRECT',selectionToken:id(7)}};await panel.lookupPendingObservation();}
+  else if(outcome==='same')await panel.lookupPendingObservation();else if(outcome==='defer'){panel.deferDraft();panel.openDraft();}else await panel.lookupAdoptedObservation();
+  const current=panel.data.draft;expect(current.manualBaselineValue).toBe(true);expect(current.actualValueText).toBe(text);expect(current.answers.realityChange.baseline?.value).toBeUndefined();expect(current.answers.adoption).toBe('DRAFT');expect(posts()).toHaveLength(1);
+ });
+}
+it.each(['index','goal-panel'])('A2-r4-recheck %s incomplete count, duration, time and threshold stay DRAFT; valid same displayed value is unchanged and explicit completion can be used',async page=>{
+ const options={goal:saved,adopted:priorAdopted};const {panel,event,posts}=await editingCurrent(page,options);panel.openDraft();await panel.lookupAdoptedObservation();
+ panel.realityInput(event({field:'value'},'3'));expect(panel.data.draft.answers.adoption).toBe('ADOPTED');expect(panel.data.draft.manualBaselineValue).toBeUndefined();
+ panel.realityInput(event({field:'value'},'3.'));panel.clarifyGoal(event({field:'adopt'}));expect(panel.data.draft.answers.adoption).toBe('DRAFT');expect(panel.data.draft.answers.realityChange.baseline?.value).toBeUndefined();
+ panel.realityInput(event({field:'value'},'3'));panel.clarifyGoal(event({field:'adopt'}));expect(panel.data.draft.answers.adoption).toBe('ADOPTED');
+ panel.realityInput(event({field:'kind'},'DURATION'));panel.realityInput(event({field:'unit'},'MINUTE'));panel.realityInput(event({field:'value'},'2.'));await panel.lookupPendingObservation();expect(panel.data.draft.actualValueText).toBe('2.');expect(panel.data.draft.answers.realityChange.baseline?.value).toBeUndefined();
+ panel.realityInput(event({field:'kind'},'TIME_OF_DAY'));panel.realityInput(event({field:'clockOriginMinute'},'06:'));panel.realityInput(event({field:'value'},'22:'));panel.realityInput(event({field:'direction'},'TARGET'));panel.realityInput(event({field:'threshold'},'19:'));await panel.lookupAdoptedObservation();
+ const r=panel.data.draft;expect(r.actualValueText).toBe('22:');expect(r.clockOriginText).toBe('06:');expect(r.thresholdText).toBe('19:');expect(r.answers.realityChange.baseline?.value).toBeUndefined();expect(r.answers.realityChange.measurement.clockOriginMinute).toBeUndefined();expect(r.answers.realityChange.comparison.threshold).toBeUndefined();expect(r.answers.adoption).toBe('DRAFT');expect(posts()).toHaveLength(0);
+});
+it.each(['index','goal-panel'])('A2-r4-recheck %s numeric equal representation is personally entered text, whereas truly unchanged saved value is not an edit',async page=>{
+ const options={goal:saved,adopted:priorAdopted};const {panel,event,posts}=await editingCurrent(page,options);panel.openDraft();await panel.lookupAdoptedObservation();panel.realityInput(event({field:'value'},'03'));const now=panel.data.draft;expect(now.manualBaselineValue).toBe(true);expect(now.actualValueText).toBe('03');expect(now.answers.realityChange.baseline.value).toBe(3);expect(now.answers.adoption).toBe('DRAFT');await panel.lookupPendingObservation();expect(panel.data.draft.actualValueText).toBe('03');expect(panel.data.draft.answers.realityChange.baseline.value).toBe(3);expect(panel.data.draft.answers.adoption).toBe('DRAFT');expect(posts()).toHaveLength(0);
+});

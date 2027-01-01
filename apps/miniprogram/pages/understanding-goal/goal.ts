@@ -976,11 +976,26 @@ export function observationMethods(get:(host:object)=>EditorBinding|undefined,ke
     sourcePoint(this:EditorHost,e:Gesture){const d=editable(this);if(!d)return;const next=pickSource(this,d,Number(e.currentTarget.dataset.position));if(next)this.setData({draft:next,notice:''});},
     realityInput(this:EditorHost,e:Gesture){const d=editable(this),v=e.currentTarget.dataset.choice??e.detail?.value;if(!d||typeof v!=='string')return;
       const field=e.currentTarget.dataset.field;const extra=field==='value'?{actualValueText:v,boolValue:v}:field==='clockOriginMinute'?{clockOriginText:v}:field==='threshold'?{thresholdText:v}:{};
-      const next=changeReality(d,field,v);if(next){if(next!==d){markGoalSourceAuthored(this,['recognizer','context','event','originalExpectation'].includes(field)?field:'measurement');}this.setData({draft:{...next,...extra},notice:''});}
-      else if(Object.keys(extra).length){const cleared=changeReality(d,field,'')??d;this.setData({draft:{...cleared,...extra},notice:'请核对填写的数值或当地时刻。'});}},
+      const parsed=changeReality(d,field,v),numeric=Object.keys(extra).length>0;
+      if(!parsed&&!numeric)return;
+      // Native text editing owns its current text, even if parsing fails or
+      // the model already lacks a quantity. An explicit clear also owns the
+      // empty field. A truly unchanged, valid displayed value is still no-op.
+      const shownChanged=numeric&&Object.entries(extra).some(([k,value])=>d[k as keyof typeof extra]!==value);
+      const authored=!!(parsed&&parsed!==d)||numeric&&(shownChanged||v===''||!parsed);
+      const next=parsed??changeReality(d,field,'')??d;
+      if(authored)markGoalSourceAuthored(this,['recognizer','context','event','originalExpectation'].includes(field)?field:'measurement');
+      this.setData({draft:{...next,...extra,...(authored?{answers:unadopt(next.answers),...(field==='value'?{manualBaselineValue:true}:{})}:{})},
+        notice:parsed?'':'请核对填写的数值或当地时刻。'});},
   };
 }
 
+// A picked layout only identifies the source; an unfinished/cleared value is
+// not a quantity to adopt. Detailed eligibility remains the backend's contract.
+export function hasReviewedRealityNumbers(r:Reality|undefined):boolean{
+ return r?.baseline?.value!==undefined&&(r.measurement?.kind!=='TIME_OF_DAY'||r.measurement.clockOriginMinute!==undefined)&&
+  (r.comparison?.direction!=='TARGET'||r.comparison.threshold!==undefined);
+}
 export function hasReviewedLayout(r:Reality|undefined):boolean{
   const b=r?.baseline,cl=b?.reportClause;if(!b?.ref||!b.recordedAt||!cl)return false;
   const spans=[b.windowSpan,b.contextSpan,b.eventSpan,b.valueSpan];if(spans.some(v=>!v))return false;

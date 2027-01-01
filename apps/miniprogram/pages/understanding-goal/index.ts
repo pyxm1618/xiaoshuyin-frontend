@@ -1,4 +1,4 @@
-import {beginGoalSourceRead,finishOriginalSourceRead,finishFirstSourceRead,finishNewSourceRead,reconcileObservationBinding,invalidateGoalContext,leaveSourceEditor,markGoalSourceAuthored,hasReviewedLayout,observationMethods,formSources,clearGoalSources,installSource,quoteChoices,visibleMeasureChoices as measureChoices,type V3PanelDraft,change, collectGoalDraft, controlChoices, openGoalFormDraft, changeIndependentProtection, changeActionRows, physicalValuesChanged, revisionChangesBaseline,unadopt,type GoalFormDraft} from './goal';
+import {beginGoalSourceRead,finishOriginalSourceRead,finishFirstSourceRead,finishNewSourceRead,reconcileObservationBinding,invalidateGoalContext,leaveSourceEditor,markGoalSourceAuthored,hasReviewedLayout,hasReviewedRealityNumbers,observationMethods,formSources,clearGoalSources,installSource,quoteChoices,visibleMeasureChoices as measureChoices,type V3PanelDraft,change, collectGoalDraft, controlChoices, openGoalFormDraft, changeIndependentProtection, changeActionRows, physicalValuesChanged, revisionChangesBaseline,unadopt,type GoalFormDraft} from './goal';
 import type { Transport } from '../../transport/index';
 import type { RequestOwner } from '../../transport/lifecycle';
 import { createRequestOwner } from '../../transport/lifecycle';
@@ -173,7 +173,7 @@ Component({
         if(draft.sourceReading)return;
         const v=draft.answers.observableChange,target=draft.fields.find(f=>f.key==='targetDescription');
         const r=draft.answers.realityChange;
-        if(!target||!hasReviewedLayout(r)||!r?.definition?.who||!r.measurement?.kind||!r.comparison?.direction){
+        if(!target||!hasReviewedLayout(r)||!hasReviewedRealityNumbers(r)||!r?.definition?.who||!r.measurement?.kind||!r.comparison?.direction){
           this.setData({notice:'还可以先存草稿。核对采用前，请选出本人实际观察的原句，并说明要观察什么、怎样比较。'});return;
         }
         if(draft.answers.adoption==='ADOPTED')return;
