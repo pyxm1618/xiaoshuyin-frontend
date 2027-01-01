@@ -116,19 +116,23 @@ const evidenceLabels = { DIALOGUE_MESSAGE: '对话记录', ASSERTION: '陈述记
 
 async function readExact(
   transport: Transport, context: FormulationContext, locator: CaseLocator, signal: TransportSignal,
-  presented?: PresentedUnderstanding, requireSameVersion = false,
-): Promise<{ snapshot: Snapshot; formulation?: Formulation; caseVersion?: number; mayReview?: boolean; inGoals?: boolean }> {
+  presented?: PresentedUnderstanding, requireSameVersion = false, classifyFailure = false,
+): Promise<{ snapshot: Snapshot; formulation?: Formulation; caseVersion?: number; mayReview?: boolean; inGoals?: boolean; readIssue?:CurrentReadIssue }> {
   if (signal.cancelled) return { snapshot: hidden };
-  const current = await createJourney(transport).readAuthorisedCurrent(context, signal, context.readOnly !== true);
+  let readIssue:CurrentReadIssue|undefined;
+  const current = await createJourney(transport).readAuthorisedCurrent(context, signal, context.readOnly !== true,
+    classifyFailure?issue=>{readIssue=issue;}:undefined);
+  if(classifyFailure&&current.kind==='unknown')return {snapshot:hidden,readIssue:readIssue??'uncertain'};
   if (current.kind !== 'current' || current.caseId !== locator.caseId || current.version < locator.version
     || (requireSameVersion && current.version !== locator.version)
     || current.status === 'SAFETY_HOLD' || signal.cancelled) return { snapshot: hidden };
   if (presented && (current.version !== locator.version || current.status !== 'OPEN'
     || current.phase !== 'PROBLEM_FORMULATION')) return { snapshot: hidden };
   const response = await transport.request('/api/v1/cases/{id}/problem-formulations/current', 'get', {
-    bearerToken: context.bearerToken, pathParams: { id: current.caseId }, signal,
+    bearerToken: context.bearerToken, pathParams: { id: current.caseId }, signal,...(classifyFailure?{classifyReadFailure:true as const}:{}),
   });
-  if (response.kind !== 'data' || response.data.caseVersion !== current.version || signal.cancelled) return { snapshot: hidden };
+  if (response.kind !== 'data')return {snapshot:hidden,...(classifyFailure?{readIssue:currentReadIssue(response)}:{})};
+  if (response.data.caseVersion !== current.version || signal.cancelled) return { snapshot: hidden };
   const formulation = response.data.current;
   if (!formulation || formulation.caseId !== current.caseId
     || formulation.status === 'DRAFT' || formulation.status === 'SUPERSEDED') return { snapshot: hidden };
@@ -368,68 +372,164 @@ function sameCorrectionItems(left: CorrectionItem[], right: CorrectionItem[]): b
     item.field === right[index]?.field && item.index === right[index]?.index && item.text === right[index]?.text);
 }
 
-// A message receipt is scoped to this live panel and exact authorised Case/F.
-// A confirmed source is never inferred from a timeout, a user-supplied id or a previous login.
+// A message receipt is scoped to this live authorised Case/F. The command,
+ // actual receipt and adoption are different states. A read cannot establish
+ // that a previously dispatched command was never sent, or mint a receipt.
 type OwnFactorReceipt={caseId:string; personId:string; accountId:string; familyId:string;
   basis:ResponseBasis; text:string; id:string; recordedAt:string};
+type OwnFactorCommand=Readonly<{basis:ResponseBasis;text:string;key:string}>;
+export type OwnFactorRecording=Readonly<{kind:'draft'|'unknown';command:OwnFactorCommand}
+  |{kind:'recorded';command:OwnFactorCommand;receipt:OwnFactorReceipt}>;
+type FactorRecordRead=Readback & {receipt?:OwnFactorReceipt;recording?:OwnFactorRecording;temporary?:true};
+type FactorChanges=components['schemas']['ProblemFormulationContentChanges'];
+export type OwnFactorAdoption=Readonly<{receipt:OwnFactorReceipt;key:string;changes:FactorChanges}>;
+type FactorAdoptionRead=Readback & {temporary?:true;retainReceipt?:true;adoption?:OwnFactorAdoption};
 const factorReceipts=new WeakMap<OwnFactorReceipt,FormulationContext>();
 function sameBasis(a:ResponseBasis|undefined,b:ResponseBasis):boolean {
   return !!a && a.caseVersion===b.caseVersion && a.id===b.id && a.version===b.version;
 }
+function ownFactorReceiptMatches(receipt:OwnFactorReceipt,context:FormulationContext,locator:CaseLocator):boolean{
+  return factorReceipts.get(receipt)===context&&receipt.caseId===locator.caseId&&receipt.personId===context.personId
+    &&receipt.familyId===context.familyId&&receipt.accountId===context.accountId;
+}
+const factorBasis=(r:Awaited<ReturnType<typeof readExact>>,basis:ResponseBasis)=>
+  r.snapshot.view.kind==='present'&&r.snapshot.view.canAddFactor&&sameBasis(r.snapshot.correction,basis);
+function factorReadNotice(state:OwnFactorRecording,unverified:boolean):string{
+  if(state.kind==='recorded')return unverified?'陈述已记录，暂时无法核实当前理解。请重新读取，不要重复记录。':'陈述已记录，还没有改动这版理解。';
+  if(state.kind==='unknown')return unverified?'暂时无法核实当前理解，原提交仍待核实，本次没有再次发送。':'未核实是否已记录。可以用同一次请求再核对，不要重复填写。';
+  return unverified?'暂时无法核实当前理解，本次没有发送陈述。请重新读取后继续填写。':'本次尚未记录，请核对后由你选择提交。';
+}
+function factorStopped(state:OwnFactorRecording):string{
+  return state.kind==='recorded'?'陈述已记录；当前理解或可用范围已变化，未加入因素。'
+    :state.kind==='unknown'?'当前理解或可用范围已变化；不再重试原提交，其结果尚未核实。'
+    :'当前版本或查看资格已变化，未提交陈述。';
+}
+function factorRecordRead(r:Awaited<ReturnType<typeof readExact>>,state:OwnFactorRecording,signal:TransportSignal,afterDispatch=false):FactorRecordRead{
+  if(signal.cancelled)return {...hidden,notice:''};
+  if(isUnverifiedCurrentRead(r.readIssue))return {...hidden,recording:state,temporary:true,notice:afterDispatch&&state.kind==='unknown'?'这次已发送，暂时无法核实是否已记录。请重新读取。':factorReadNotice(state,true)};
+  if(!factorBasis(r,state.command.basis))return {...r.snapshot,notice:factorStopped(state)};
+  return {...r.snapshot,recording:state,...(state.kind==='recorded'?{receipt:state.receipt}:{}),notice:factorReadNotice(state,false)};
+}
+export async function recoverOwnFactorSource(transport:Transport,context:FormulationContext,locator:CaseLocator,state:OwnFactorRecording,
+  signal:TransportSignal):Promise<FactorRecordRead>{
+  if(signal.cancelled||context.readOnly||state.kind==='recorded'&&!ownFactorReceiptMatches(state.receipt,context,locator))return {...hidden,notice:''};
+  // Read recovery never creates a message or automatically adopts a receipt.
+  return factorRecordRead(await readExact(transport,context,locator,signal,undefined,false,true),state,signal);
+}
 export async function recordOwnFactorSource(transport:Transport,context:FormulationContext,locator:CaseLocator,
-  displayed:ResponseBasis,raw:string,key:string,signal:TransportSignal):Promise<Readback & {receipt?:OwnFactorReceipt; retryKey?:true}> {
+  displayed:ResponseBasis,raw:string,key:string,signal:TransportSignal,prior?:OwnFactorRecording):Promise<FactorRecordRead> {
   const text=raw.trim();
-  if (signal.cancelled || context.readOnly || !text || text.length>2000 || !/^[a-f0-9]{32}$/.test(key)) return {...hidden,notice:'此时不能记录这条陈述。'};
-  const original=await readExact(transport,context,locator,signal);
-  if(original.snapshot.view.kind!=='present'||!original.snapshot.view.canAddFactor||!sameBasis(original.snapshot.correction,displayed)||signal.cancelled)
-    return {...original.snapshot,notice:'当前版本或查看资格已变化，未提交陈述。'};
+  if(signal.cancelled||context.readOnly||!text||text.length>2000||!/^[a-f0-9]{32}$/.test(key))return {...hidden,notice:'此时不能记录这条陈述。'};
+  if(prior&&(!sameBasis(prior.command.basis,displayed)||prior.command.key!==key||prior.command.text!==text))
+    return {...hidden,notice:'原陈述不能改用不同内容重试。'};
+  if(prior?.kind==='recorded')return recoverOwnFactorSource(transport,context,locator,prior,signal);
+  const command=prior?.command??Object.freeze({basis:Object.freeze({id:displayed.id,version:displayed.version,caseVersion:displayed.caseVersion}),text,key});
+  const state:OwnFactorRecording=prior??{kind:'draft',command};
+  const original=await readExact(transport,context,locator,signal,undefined,false,true);
+  const preflight=factorRecordRead(original,state,signal);
+  if(signal.cancelled||preflight.temporary||!preflight.recording)return preflight;
+  let dispatched=false;
   const result=await transport.request('/api/v1/cases/{id}/messages','post',{
-    bearerToken:context.bearerToken,pathParams:{id:locator.caseId},header:{'Idempotency-Key':key},body:{content:text},signal});
-  if(signal.cancelled) return {...hidden,notice:''};
-  if(result.kind!=='data'||result.status!==201||!('id' in result.data)||!('recordedAt' in result.data)||result.data.caseId!==locator.caseId)
-    return result.kind==='http'&&result.status<500 ? {...hidden,notice:'这次陈述没有得到可核实的记录。'}
-      : {...original.snapshot,retryKey:true,notice:'未核实是否已记录。可以用同一次请求再核对，不要重复填写。'};
-  const receipt=Object.freeze({caseId:locator.caseId,personId:context.personId,accountId:context.accountId,familyId:context.familyId,
-    basis:Object.freeze({id:displayed.id,version:displayed.version,caseVersion:displayed.caseVersion}),text,id:result.data.id,recordedAt:result.data.recordedAt});
-  const reread=await readExact(transport,context,locator,signal);
-  if(signal.cancelled||reread.snapshot.view.kind!=='present'||!reread.snapshot.view.canAddFactor||!sameBasis(reread.snapshot.correction,displayed))
-    return {...reread.snapshot,notice:'陈述已记录；当前理解或可用范围已变化，未加入因素。'};
-  factorReceipts.set(receipt,context);
-  return {...reread.snapshot,receipt,notice:'陈述已记录，还没有改动这版理解。'};
+    bearerToken:context.bearerToken,pathParams:{id:locator.caseId},header:{'Idempotency-Key':command.key},
+    body:{content:command.text},signal,onWriteDispatch:()=>{dispatched=true;}});
+  if(signal.cancelled)return {...hidden,notice:''};
+  const disposition=goalMutationDisposition(result,dispatched,201);
+  if(disposition==='denied')return {...hidden,notice:state.kind==='unknown'?'当前不能核实原提交。':'当前不能记录陈述。'};
+  if(disposition==='unsubmitted')return {...preflight,notice:factorReadNotice(state,false)};
+  if(result.kind==='data'&&disposition==='recorded'&&'id'in result.data&&'recordedAt'in result.data
+    &&result.data.caseId===locator.caseId&&Number.isFinite(Date.parse(result.data.recordedAt))){
+    const receipt=Object.freeze({caseId:locator.caseId,personId:context.personId,accountId:context.accountId,familyId:context.familyId,
+      basis:command.basis,text:command.text,id:result.data.id,recordedAt:result.data.recordedAt});
+    // Actual receipt remains private even if its next authorisation read fails.
+    factorReceipts.set(receipt,context);
+    return recoverOwnFactorSource(transport,context,locator,{kind:'recorded',command,receipt},signal);
+  }
+  const reread=await readExact(transport,context,locator,signal,undefined,false,true);
+  if(disposition==='rejected'||disposition==='changed'){
+    const rejected=factorRecordRead(reread,{kind:'draft',command},signal);
+    return {...rejected,notice:rejected.recording?'这次陈述的提交已被明确拒绝；请重新核对后决定。':'当前理解或查看资格已变化，不能继续这次提交。'};
+  }
+  return factorRecordRead(reread,{kind:'unknown',command},signal,true);
+}
+function sameFactorChanges(left:FactorChanges,right:FactorChanges):boolean{
+  // Each command is generated from the same immutable F and exact receipt.
+  // Key order of decoded server fields must not influence a retry.
+  const canonical=(x:unknown):unknown=>Array.isArray(x)?x.map(canonical):x&&typeof x==='object'
+    ?Object.fromEntries(Object.entries(x).sort(([a],[b])=>a.localeCompare(b)).map(([k,v])=>[k,canonical(v)])):x;
+  return JSON.stringify(canonical(left))===JSON.stringify(canonical(right));
+}
+function observedFactorAdoption(r:Awaited<ReturnType<typeof readExact>>,receipt:OwnFactorReceipt,changes:FactorChanges):boolean{
+  const x=r.formulation,b=receipt.basis;
+  const ref={type:'DIALOGUE_MESSAGE' as const,id:receipt.id};
+  return !!x&&r.snapshot.view.kind==='present'&&r.caseVersion===b.caseVersion+1&&x.id!==b.id&&x.caseId===receipt.caseId
+    &&x.status==='PRESENTED'&&x.version===b.version+1&&x.supersedesVersion===b.version&&x.userResponse?.kind==='CORRECTION'
+    &&x.userResponse.actorPersonId===receipt.personId&&x.keyFactors.length===changes.keyFactors?.length
+    &&(changes.keyFactors??[]).every((it,i)=>sameEvidenceText(it,x.keyFactors[i]))
+    &&x.evidenceRefs.some(it=>it.id===ref.id&&it.type===ref.type)&&x.dependencyRefs.some(it=>it.type==='EVIDENCE'&&it.evidence.id===ref.id&&it.evidence.type===ref.type);
+}
+function unresolvedAdoption(r:Awaited<ReturnType<typeof readExact>>,receipt:OwnFactorReceipt,prior:OwnFactorAdoption|undefined,signal:TransportSignal):FactorAdoptionRead{
+  if(signal.cancelled)return {...hidden,notice:''};
+  if(isUnverifiedCurrentRead(r.readIssue))return {...hidden,temporary:true,retainReceipt:true,...(prior?{adoption:prior}:{}),
+    notice:prior?'陈述已记录，尚未核实采用结果，请重新读取。':'陈述已记录，暂时无法核实当前理解，未发送采用。请重新读取。'};
+  if(prior&&observedFactorAdoption(r,receipt,prior.changes)){
+    factorReceipts.delete(receipt);
+    return {...r.snapshot,notice:'已读取含本人这条陈述的新版理解，仍待你核对。'};
+  }
+  if(factorBasis(r,receipt.basis))return {...r.snapshot,retainReceipt:true,...(prior?{adoption:prior}:{}),
+    notice:prior?'陈述已记录，尚未核实采用结果。可以核对同一次采用。':'陈述已记录，仍由你决定是否采用。'};
+  factorReceipts.delete(receipt);
+  return {...r.snapshot,notice:'陈述已记录；当前理解或可用范围已变化，不能继续采用。'};
+}
+export async function recoverOwnFactorAdoption(transport:Transport,context:FormulationContext,locator:CaseLocator,receipt:OwnFactorReceipt,
+  prior:OwnFactorAdoption|undefined,signal:TransportSignal):Promise<FactorAdoptionRead>{
+  if(signal.cancelled||context.readOnly||!ownFactorReceiptMatches(receipt,context,locator)||prior&&prior.receipt!==receipt)return {...hidden,notice:''};
+  return unresolvedAdoption(await readExact(transport,context,locator,signal,undefined,false,true),receipt,prior,signal);
 }
 export async function adoptOwnFactor(transport:Transport,context:FormulationContext,locator:CaseLocator,receipt:OwnFactorReceipt,
-  key:string,signal:TransportSignal):Promise<Readback> {
-  if(signal.cancelled||context.readOnly||factorReceipts.get(receipt)!==context||receipt.caseId!==locator.caseId||
-    receipt.personId!==context.personId||receipt.familyId!==context.familyId||receipt.accountId!==context.accountId||!/^[a-f0-9]{32}$/.test(key))
-    return {...hidden,notice:'此时不能采用这条材料。'};
-  const r=await readExact(transport,context,locator,signal), b=r.snapshot.correction, f=r.formulation;
-  if(!b||!f||signal.cancelled||r.snapshot.view.kind!=='present'||!r.snapshot.view.canAddFactor||!sameBasis(b,receipt.basis))
-    return {...r.snapshot,notice:'这版理解已变化，陈述未被加入新版。'};
+  key:string,signal:TransportSignal,prior?:OwnFactorAdoption):Promise<FactorAdoptionRead> {
+  if(signal.cancelled||context.readOnly||!ownFactorReceiptMatches(receipt,context,locator)||!/^[a-f0-9]{32}$/.test(key)
+    ||prior&&(prior.receipt!==receipt||prior.key!==key))return {...hidden,notice:'此时不能采用这条材料。'};
+  const r=await readExact(transport,context,locator,signal,undefined,false,true), b=r.snapshot.correction, f=r.formulation;
+  const preflight=unresolvedAdoption(r,receipt,prior,signal);
+  if(!preflight.retainReceipt||preflight.temporary||!b||!f)return preflight;
   const ref={type:'DIALOGUE_MESSAGE' as const,id:receipt.id};
-  if(f.evidenceRefs.some(x=>x.id===ref.id && x.type===ref.type)) return {...r.snapshot,notice:'这个来源已在当前版本，请重新核对。'};
+  if(f.evidenceRefs.some(x=>x.id===ref.id && x.type===ref.type)) {
+    factorReceipts.delete(receipt);return {...r.snapshot,notice:'这个来源已在当前版本，请重新核对。'};
+  }
   const factor={text:'本人陈述（待核）：'+receipt.text,evidenceRefs:[ref]};
   const changes={keyFactors:[...f.keyFactors,factor],evidenceRefs:[...f.evidenceRefs,ref],
     dependencyRefs:[...f.dependencyRefs,{type:'EVIDENCE' as const,evidence:ref}]};
+  if(prior&&!sameFactorChanges(prior.changes,changes))return {...r.snapshot,notice:'原采用的依据已变化，不能改用不同内容重试。'};
+  const cmd=prior??{receipt,key,changes};
+  let dispatched=false;
   const updated=await transport.request('/api/v1/cases/{id}/problem-formulations/{version}/corrections','post',{
     bearerToken:context.bearerToken,pathParams:{id:locator.caseId,version:b.version},
-    header:{'If-Match':'"case-v'+b.caseVersion+'"','Idempotency-Key':key},body:{changes},signal});
-  if(signal.cancelled||updated.kind==='http'&&[401,404].includes(updated.status))return {...hidden,notice:''};
+    header:{'If-Match':'"case-v'+b.caseVersion+'"','Idempotency-Key':cmd.key},body:{changes:cmd.changes},signal,onWriteDispatch:()=>{dispatched=true;}});
+  if(signal.cancelled)return {...hidden,notice:''};
+  const disposition=goalMutationDisposition(updated,dispatched,201);
+  if(disposition==='denied'){factorReceipts.delete(receipt);return {...hidden,notice:''};}
+  if(disposition==='unsubmitted')return {...preflight,notice:prior?'本次没有再次发送采用，原提交仍待核实。':'陈述已记录，本次未发送采用。'};
   const saved=updated.kind==='data' && updated.status===201 && updated.data.caseVersion===b.caseVersion+1 ? updated.data.current:null;
-  const after=await readExact(transport,context,locator,signal), v=after.formulation;
-  const exact=(x:Formulation)=>x.caseId===locator.caseId&&x.status==='PRESENTED'&&x.version===b.version+1&&x.supersedesVersion===b.version&&
-    x.userResponse?.kind==='CORRECTION'&&x.userResponse.actorPersonId===context.personId&&x.keyFactors.length===changes.keyFactors.length&&
-    changes.keyFactors.every((it,i)=>sameEvidenceText(it,x.keyFactors[i]))&&x.evidenceRefs.some(it=>it.id===ref.id&&it.type===ref.type)&&
-    x.dependencyRefs.some(it=>it.type==='EVIDENCE'&&it.evidence.id===ref.id&&it.evidence.type===ref.type);
-  if(!signal.cancelled&&saved&&v&&saved.id!==f.id&&saved.id===v.id&&after.caseVersion===b.caseVersion+1&&exact(saved)&&exact(v)){
+  const after=await readExact(transport,context,locator,signal,undefined,false,true), v=after.formulation;
+  if(signal.cancelled)return {...hidden,notice:''};
+  const verified=observedFactorAdoption(after,receipt,cmd.changes);
+  if(saved&&v&&saved.id===v.id&&verified&&observedFactorAdoption({...after,formulation:saved},receipt,cmd.changes)
+    &&saved.userResponse?.respondedAt===v.userResponse?.respondedAt){
     factorReceipts.delete(receipt);pendingCorrectionSource.delete(context);
-    carryUnchanged(context,f,b.caseVersion,saved,v,after.caseVersion,-1);
-    return {...projectFormulation(context,v,after.caseVersion,after.mayReview===true),notice:'已将本人的这条材料加入新版理解，仍待你核对。'};
+    carryUnchanged(context,f,b.caseVersion,saved,v,after.caseVersion!, -1);
+    return {...projectFormulation(context,v,after.caseVersion!,after.mayReview===true),notice:'已将本人的这条材料加入新版理解，仍待你核对。'};
   }
-  if(Object.keys(fragments(context,f,b.caseVersion)).length){
+  // Carry disclosure labels only from a verified receipt/successor pair. If
+  // unresolved, keep the previous privacy guard; never infer provenance.
+  if(Object.keys(fragments(context,f,b.caseVersion)).length&&!factorBasis(after,receipt.basis)){
     pendingCorrectionSource.set(context,{caseId:locator.caseId,id:b.id,version:b.version,caseVersion:b.caseVersion});
-    if(v&&after.caseVersion!==undefined) return {...projectFormulation(context,v,after.caseVersion,after.mayReview===true),notice:'陈述已记录，但尚未核实新版理解。'};
+    if(v&&after.caseVersion!==undefined)after.snapshot=projectFormulation(context,v,after.caseVersion,after.mayReview===true);
   }
-  return {...after.snapshot,notice:'陈述已记录，但尚未核实新版理解。'};
+  if(disposition==='changed'||disposition==='rejected'){
+    const rejected=unresolvedAdoption(after,receipt,undefined,signal);
+    return {...rejected,notice:rejected.retainReceipt?'这次采用已被明确拒绝；陈述已记录，请重新核对。':rejected.notice};
+  }
+  return unresolvedAdoption(after,receipt,cmd,signal);
 }
 
 // The specialised response is private and authoritative only for this request. Never manufacture it from the ordinary scene.

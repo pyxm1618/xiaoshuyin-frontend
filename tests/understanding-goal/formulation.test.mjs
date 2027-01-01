@@ -768,3 +768,126 @@ it('deferring a previously sent recheck retains the same command only after fres
  expect(writes()).toHaveLength(1);expect(p.data.view.actionLabel).toBe('核对同一次提交');
  lost=false;await p.submitRecheck();expect(writes()[1]).toEqual(writes()[0]);
 });
+
+const factorText='家长本人观察：昨晚放下书后再拿起。';
+const factorID='bb000000-0000-4000-8000-000000000098';
+const factorReadPaths=['/api/v1/me','/api/v1/families/current','/api/v1/cases','/api/v1/cases/{id}/problem-formulations/current'];
+async function factorPanelFixture(){
+ vi.resetModules();let registered,serial=0,number=0,failRead,replaceRead,postFault,correctionFault,localReject,denied=false;
+ vi.stubGlobal('Component',cfg=>registered=cfg);
+ vi.stubGlobal('wx',{getRandomValues:({success})=>success({randomValues:new Uint8Array(16).fill(++serial).buffer})});
+ await import('../../apps/miniprogram/pages/understanding-goal/formulation-panel');
+ const {transport,requests}=replay(presented,{post(update,request){
+  const input=JSON.parse(request.data);
+  if(request.url.endsWith('/messages')){
+   const fault=postFault;postFault=undefined;
+   if(fault)return fault;
+   return [201,{id:factorID,caseId,recordedAt:date}];
+  }
+  const fault=correctionFault;correctionFault=undefined;
+  if(fault)return fault;
+  return [201,update({...presented,...input.changes,id:'dc000000-0000-4000-8000-000000000098',version:4,supersedesVersion:3,userResponse:{kind:'CORRECTION',actorPersonId:person,respondedAt:date}})];
+ }});
+ const wire={request(path,method,options){
+   if(method==='get'){
+     if(replaceRead?.path===path)return Promise.resolve(replaceRead.result);
+     const fault=failRead?.(path);
+     if(fault)return Promise.resolve(fault);
+   }else if(localReject){return Promise.resolve({kind:'invalid'});}
+   return transport.request(path,method,options);
+ }};
+ const panel={...registered.methods,data:{...registered.data},setData(fields){Object.assign(this.data,fields);}};
+ const writes=(suffix='/messages')=>requests.filter(r=>r.method==='POST'&&r.url.endsWith(suffix));
+ await panel.load(wire,context,locator);
+ const enter=async()=>{await panel.beginOwnFactor();panel.updateNote({detail:{value:factorText}});};
+ return {panel,wire,writes,enter,setRead:x=>failRead=x,setReadResult:x=>replaceRead=x,setPost:x=>postFault=x,setCorrection:x=>correctionFault=x,localReject:x=>localReject=x};
+}
+const factorFaults=[{kind:'timeout'},{kind:'network'},{kind:'http',status:500},{kind:'invalid',readFailureStatus:503},{kind:'invalid'}];
+it.each(factorReadPaths.flatMap(path=>factorFaults.flatMap(fault=>['never-dispatched','unknown-dispatched','actual-201','adoption-preflight'].map(mode=>[path,fault,mode]))))(
+  'retains the exact owned recording through %s %j %s',async(path,fault,mode)=>{
+ const f=await factorPanelFixture(),p=f.panel;await f.enter();
+ if(mode==='unknown-dispatched'){f.setPost([502,{}]);await p.submitFactorStep();expect(p.data.factorPending).toBe(true);}
+ if(mode==='adoption-preflight'){await p.submitFactorStep();expect(p.data.reviewing).toBe('factorAdopt');}
+ const first=f.writes()[0];f.setRead(x=>x===path&&(mode!=='actual-201'||f.writes().length===1)?fault:undefined);
+ await p.submitFactorStep();
+ expect(f.writes()).toHaveLength(mode==='never-dispatched'?0:1);expect(p.data.view).toEqual({kind:'temporary'});expect(p.data.note).toBe('');
+ expect(JSON.stringify(p.data)).not.toContain(factorText);
+ expect(p.data.notice).not.toContain('已变化');
+ expect(p.data.notice).toContain(mode==='never-dispatched'?'没有发送':mode==='unknown-dispatched'?'没有再次发送':'陈述已记录');
+ await p.retryRead();expect(p.data.view.kind).toBe('temporary');expect(f.writes()).toHaveLength(mode==='never-dispatched'?0:1);
+ f.setRead(undefined);await p.retryRead();expect(p.data.view.kind).toBe('present');expect(p.data.note).toBe(factorText);
+ if(mode==='actual-201'||mode==='adoption-preflight'){expect(p.data.reviewing).toBe('factorAdopt');}
+ else{
+  expect(p.data.reviewing).toBe('factorRecord');expect(p.data.factorPending).toBe(mode==='unknown-dispatched');
+  if(mode==='unknown-dispatched'){p.updateNote({detail:{value:'不能更换旧命令的正文'}});expect(p.data.note).toBe(factorText);}
+  await p.submitFactorStep();expect(p.data.reviewing).toBe('factorAdopt');
+ }
+ const rows=f.writes();expect(rows).toHaveLength(mode==='unknown-dispatched'?2:1);
+ if(mode==='unknown-dispatched'){expect(rows[1].header['Idempotency-Key']).toBe(first.header['Idempotency-Key']);expect(rows[1].data).toBe(first.data);}
+ expect(f.writes('/corrections')).toHaveLength(0);await p.submitFactorStep();
+ expect(f.writes('/corrections')).toHaveLength(1);
+ expect(JSON.parse(f.writes('/corrections')[0].data).changes.evidenceRefs).toContainEqual({type:'DIALOGUE_MESSAGE',id:factorID});
+ expect(f.writes()).toHaveLength(rows.length);
+});
+it.each(['draft','unknown','recorded','adoption-pending'].flatMap(mode=>[401,403,404,409,'masked','changed'].map(fault=>[mode,fault])))(
+ 'never releases old private source across definitive %s %s boundary',async(mode,fault)=>{
+ const f=await factorPanelFixture(),p=f.panel;await f.enter();
+ if(mode==='unknown')f.setPost([502,{}]);
+ if(mode!=='draft')await p.submitFactorStep();
+ if(mode==='adoption-pending'){f.setCorrection([502,{}]);await p.submitFactorStep();}
+ const before=f.writes().length,adoptBefore=f.writes('/corrections').length;
+ f.setReadResult({path:factorReadPaths[3],result:typeof fault==='number'?{kind:'invalid',readFailureStatus:fault}
+  :{kind:'data',status:200,data:{caseVersion:locator.version,current:fault==='masked'?null:{...presented,id:'dd000000-0000-4000-8000-000000000098',version:4}}}});
+ await p.submitFactorStep();
+ expect(p.data.factorPending).toBe(false);expect(p.data.factorAdoptionPending).toBe(false);expect(p.data.reviewing).toBe('');expect(p.data.note).toBe('');
+ expect(JSON.stringify(p.data)).not.toContain(factorText);
+ expect(f.writes()).toHaveLength(before);expect(f.writes('/corrections')).toHaveLength(adoptBefore);
+});
+it.each([[201,{}],[502,{}],[201,{id:factorID,caseId:'dd000000-0000-4000-8000-000000000099',recordedAt:date}]])(
+ 'never adopts an unverified 201/transport receipt %s %j',async(status,data)=>{
+ const f=await factorPanelFixture(),p=f.panel;await f.enter();f.setPost([status,data]);await p.submitFactorStep();
+ expect(p.data.reviewing).toBe('factorRecord');expect(p.data.factorPending).toBe(true);
+ await p.submitFactorStep();expect(p.data.reviewing).toBe('factorAdopt');expect(f.writes()).toHaveLength(2);
+ expect(f.writes()[0].data).toBe(f.writes()[1].data);expect(f.writes()[0].header['Idempotency-Key']).toBe(f.writes()[1].header['Idempotency-Key']);expect(f.writes('/corrections')).toHaveLength(0);
+});
+it('explicitly keeping a genuinely recorded source is not a global prose deduplicator for a new independent observation',async()=>{
+ const f=await factorPanelFixture(),p=f.panel;await f.enter();await Promise.all([p.submitFactorStep(),p.submitFactorStep()]);
+ expect(f.writes()).toHaveLength(1);expect(p.data.reviewing).toBe('factorAdopt');
+ p.cancelResponse();await f.enter();await p.submitFactorStep();expect(f.writes()).toHaveLength(2);
+ expect(f.writes()[0].header['Idempotency-Key']).not.toBe(f.writes()[1].header['Idempotency-Key']);
+ expect(f.writes()[0].data).toBe(f.writes()[1].data);expect(f.writes('/corrections')).toHaveLength(0);
+});
+it('a paused unknown recording resumes the same immutable pending operation, not a second draft',async()=>{
+ const f=await factorPanelFixture(),p=f.panel;await f.enter();f.setPost([502,{}]);await p.submitFactorStep();
+ p.cancelResponse();expect(p.data.note).toBe('');expect(p.data.reviewing).toBe('');expect(p.data.factorPending).toBe(true);
+ await p.beginOwnFactor();expect(p.data.note).toBe(factorText);expect(p.data.factorPending).toBe(true);
+ await p.submitFactorStep();expect(p.data.reviewing).toBe('factorAdopt');expect(f.writes()).toHaveLength(2);
+ expect(f.writes()[1].header['Idempotency-Key']).toBe(f.writes()[0].header['Idempotency-Key']);expect(f.writes()[1].data).toBe(f.writes()[0].data);
+});
+it('a locally rejected adapter request never becomes an unknown recording and remains editable',async()=>{
+ const f=await factorPanelFixture(),p=f.panel;await f.enter();f.localReject(true);await p.submitFactorStep();
+ expect(p.data.reviewing).toBe('factorRecord');expect(p.data.factorPending).toBe(false);expect(f.writes()).toHaveLength(0);
+ p.updateNote({detail:{value:'修订本人实际记录'}});f.localReject(false);await p.submitFactorStep();
+ expect(JSON.parse(f.writes()[0].data).content).toBe('修订本人实际记录');expect(p.data.reviewing).toBe('factorAdopt');
+});
+it.each([false,true])('preserves the actual source and same pending adoption command across a read failure (unknown=%s)',async unknown=>{
+ const f=await factorPanelFixture(),p=f.panel;await f.enter();await p.submitFactorStep();
+ if(unknown){f.setCorrection([502,{}]);await p.submitFactorStep();expect(p.data.factorAdoptionPending).toBe(true);}
+ const old=f.writes('/corrections')[0];
+ f.setRead(x=>x===factorReadPaths[3]?{kind:'timeout'}:undefined);await p.submitFactorStep();
+ expect(p.data.view.kind).toBe('temporary');expect(p.data.note).toBe('');expect(f.writes()).toHaveLength(1);
+ expect(f.writes('/corrections')).toHaveLength(unknown?1:0);
+ f.setRead(undefined);await p.retryRead();expect(p.data.reviewing).toBe('factorAdopt');expect(p.data.factorAdoptionPending).toBe(unknown);
+ await p.submitFactorStep();expect(p.data.view.version).toBe(4);expect(f.writes()).toHaveLength(1);
+ const rows=f.writes('/corrections');expect(rows).toHaveLength(unknown?2:1);
+ if(unknown){expect(rows[1].header['Idempotency-Key']).toBe(old.header['Idempotency-Key']);expect(rows[1].data).toBe(old.data);}
+});
+it('late factor read recovery cannot repopulate a retired owner or write another observation',async()=>{
+ const f=await factorPanelFixture(),p=f.panel;await f.enter();f.setPost([502,{}]);await p.submitFactorStep();
+ f.setRead(x=>x===factorReadPaths[3]?{kind:'timeout'}:undefined);await p.submitFactorStep();
+ expect(p.data.view.kind).toBe('temporary');
+ let release;const prior=f.wire.request;f.setRead(undefined);
+ f.wire.request=async(path,method,opts)=>{if(path===factorReadPaths[3])await new Promise(r=>release=r);return prior(path,method,opts);};
+ const pending=p.retryRead();await vi.waitFor(()=>expect(release).toBeTypeOf('function'));p.clear();release();await pending;
+ expect(p.data.view).toEqual({kind:'hidden'});expect(p.data.note).toBe('');expect(p.data.factorPending).toBe(false);expect(f.writes()).toHaveLength(1);
+});

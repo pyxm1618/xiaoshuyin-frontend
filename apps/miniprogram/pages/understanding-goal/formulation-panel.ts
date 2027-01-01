@@ -4,15 +4,15 @@ import type { RequestOwner } from '../../transport/lifecycle';
 import type { CaseLocator, PresentedUnderstanding } from '../family-entry/journey';
 import { createKey } from '../action-feedback/command-key';
 import type { UnderstandingGoalContext } from './goal';
-import { readRecheckFormulation, submitRecheckFormulation, sameRecheckOffer, recordOwnFactorSource, adoptOwnFactor, correctDisplayedField, respondToDisplayedFormulation, readPanelFormulation } from './formulation';
-import type { FormulationView, RecheckOffer } from './formulation';
+import { readRecheckFormulation, submitRecheckFormulation, sameRecheckOffer, recordOwnFactorSource, recoverOwnFactorSource, adoptOwnFactor, recoverOwnFactorAdoption, correctDisplayedField, respondToDisplayedFormulation, readPanelFormulation } from './formulation';
+import type { FormulationView, RecheckOffer, OwnFactorRecording, OwnFactorAdoption } from './formulation';
 
 type Panel = FormulationView | { kind: 'hidden' | 'temporary' | 'loading' | 'submitting' };
 type Binding = {
   transport: Transport; context: UnderstandingGoalContext; locator: CaseLocator;
   recheck?:true; offer?:RecheckOffer; pending?:{key:string;offer:RecheckOffer};
   owner: RequestOwner; presented: PresentedUnderstanding | undefined;
-  factor?:Awaited<ReturnType<typeof recordOwnFactorSource>>['receipt']; factorKey?:string; factorKeyText?:string;
+  factorRecording?:OwnFactorRecording; factorAdoption?:OwnFactorAdoption;
   snapshot?: Awaited<ReturnType<typeof readPanelFormulation>>['snapshot'];
 };
 const bindings = new WeakMap<object, Binding>();
@@ -23,7 +23,7 @@ const sameResponseBasis=(a:ExactBasis,b:ExactBasis)=>a.id===b.id&&a.version===b.
 
 Component({
   data: { view: { kind: 'hidden' } as Panel, reviewing: '' as '' | 'confirm' | 'dispute' | 'correction' | 'factorRecord' | 'factorAdopt', note: '', notice: '', deferred: false,
-    original: '', selectedExplanation: -1, sameSourcesRequired: false, sameSources: false, goalsReady: false },
+    original: '', selectedExplanation: -1, sameSourcesRequired: false, sameSources: false, goalsReady: false, factorPending:false, factorAdoptionPending:false },
 
   methods: {
     async load(transport: Transport, context: UnderstandingGoalContext, locator: CaseLocator, presented?: PresentedUnderstanding): Promise<void> {
@@ -69,6 +69,10 @@ Component({
       await this.readPanel(false);
     },
     async retryRead(): Promise<void> {
+      const b=bindings.get(this);
+      if(b?.factorRecording&&this.data.view.kind==='temporary'){
+        await this.recoverFactor(b);return;
+      }
       await this.readPanel(true);
     },
 
@@ -96,33 +100,63 @@ Component({
       this.setData({ view: temporary ? { kind: 'temporary' } : snapshot.view, notice: snapshot.notice ?? '' });
     },
 
-    beginOwnFactor():void {
+    async beginOwnFactor():Promise<void> {
       const b=bindings.get(this);
       if(!b?.snapshot?.correction||this.data.view.kind!=='present'||!this.data.view.canAddFactor||this.data.reviewing) return;
-      this.setData({reviewing:'factorRecord',note:'',notice:''});
+      if(b.factorRecording){await this.recoverFactor(b);return;}
+      this.setData({reviewing:'factorRecord',note:'',notice:'',factorPending:false,factorAdoptionPending:false});
+    },
+    showFactorRecording(b:Binding,result:Awaited<ReturnType<typeof recordOwnFactorSource>>):void{
+      if(!b.owner.active||bindings.get(this)!==b)return;
+      b.snapshot=result;if(result.recording)b.factorRecording=result.recording;else delete b.factorRecording;delete b.factorAdoption;
+      // Neither the previous displayed materials nor the family's local
+      // source/receipt are put in setData while current rights are unverified.
+      const state=result.recording;
+      this.setData({view:result.temporary?{kind:'temporary'}:result.view,notice:result.notice,
+        reviewing:result.temporary||!state?'':state.kind==='recorded'?'factorAdopt':'factorRecord',
+        note:result.temporary?'':state?.command.text??'',factorPending:state?.kind==='unknown',factorAdoptionPending:false});
+    },
+    showFactorAdoption(b:Binding,result:Awaited<ReturnType<typeof adoptOwnFactor>>):void{
+      if(!b.owner.active||bindings.get(this)!==b)return;
+      b.snapshot=result;
+      if(!result.retainReceipt){delete b.factorRecording;delete b.factorAdoption;}
+      else if(result.adoption)b.factorAdoption=result.adoption;else delete b.factorAdoption;
+      this.setData({view:result.temporary?{kind:'temporary'}:result.view,notice:result.notice,
+        reviewing:result.temporary||!b.factorRecording?'':'factorAdopt',note:result.temporary?'':b.factorRecording?.command.text??'',
+        factorPending:false,factorAdoptionPending:!!b.factorAdoption});
+    },
+    async recoverFactor(b:Binding):Promise<void>{
+      const state=b.factorRecording;
+      if(!state||!b.owner.active||bindings.get(this)!==b)return;
+      delete b.snapshot;
+      this.setData({view:{kind:'loading'},reviewing:'',note:'',notice:'',goalsReady:false});
+      if(state.kind==='recorded'&&b.factorAdoption){
+        const result=await recoverOwnFactorAdoption(b.transport,b.context,b.locator,state.receipt,b.factorAdoption,b.owner.signal);
+        this.showFactorAdoption(b,result);return;
+      }
+      const result=await recoverOwnFactorSource(b.transport,b.context,b.locator,state,b.owner.signal);
+      this.showFactorRecording(b,result);
     },
     async submitFactorStep():Promise<void> {
-      const b=bindings.get(this),step=this.data.reviewing, source=b?.snapshot?.correction;
+      const b=bindings.get(this),step=this.data.reviewing,source=b?.snapshot?.correction;
       if(!b||!source||this.data.view.kind!=='present'||!this.data.view.canAddFactor||(step!=='factorRecord'&&step!=='factorAdopt'))return;
-      const text=this.data.note.trim(),isRecord=step==='factorRecord',known=b.factor;
-      if(!text||text.length>2000||(!isRecord&&(!known||known.text!==text)))return;
-      this.setData({view:{kind:'submitting'},notice:''});
-      const key=isRecord&&b.factorKeyText===text&&b.factorKey?b.factorKey:await createKey();
-      if(!b.owner.active)return;
-      if(!key){this.setData({view:b.snapshot!.view,notice:'暂时无法提交，请重试。'});return;}
+      const state=b.factorRecording,isRecord=step==='factorRecord';
+      const prior=isRecord&&state?.kind==='unknown'?state:undefined;
+      if(isRecord&&state?.kind==='recorded'||!isRecord&&state?.kind!=='recorded')return;
+      const text=prior?.command.text??(isRecord?this.data.note.trim():state?.command.text);
+      if(!text||text.length>2000)return;
+      const previous=b.snapshot;
+      this.setData({view:{kind:'submitting'},notice:'',goalsReady:false});
+      const key=isRecord?prior?.command.key??await createKey():b.factorAdoption?.key??await createKey();
+      if(!b.owner.active||bindings.get(this)!==b)return;
+      if(!key){this.setData({view:previous!.view,notice:'暂时无法提交，请重试。'});return;}
       const args=[b.transport,b.context,b.locator] as const;
       if(isRecord){
-        b.factorKey=key; b.factorKeyText=text;
-        const result=await recordOwnFactorSource(...args,source,text,key,b.owner.signal);
-        if(!b.owner.active)return;
-        b.factor=result.receipt; b.snapshot=result;
-        if(!result.retryKey){delete b.factorKey;delete b.factorKeyText;}
-        this.setData({view:result.view,notice:result.notice,reviewing:result.receipt?'factorAdopt':result.retryKey?'factorRecord':'',note:result.receipt||result.retryKey?text:''});
-      } else {
-        const result=await adoptOwnFactor(...args,known!,key,b.owner.signal);
-        if(!b.owner.active)return;
-        delete b.factor; b.snapshot=result;
-        this.setData({view:result.view,notice:result.notice,reviewing:'',note:''});
+        const result=await recordOwnFactorSource(...args,prior?.command.basis??source,text,key,b.owner.signal,prior);
+        this.showFactorRecording(b,result);
+      }else if(state?.kind==='recorded'){
+        const result=await adoptOwnFactor(...args,state.receipt,key,b.owner.signal,b.factorAdoption);
+        this.showFactorAdoption(b,result);
       }
     },
 
@@ -153,7 +187,7 @@ Component({
 
     updateNote(event: WechatMiniprogram.CustomEvent): void {
       const note: unknown = event.detail?.value;
-      if ((this.data.reviewing === 'dispute' || this.data.reviewing === 'correction' || this.data.reviewing === 'factorRecord') && typeof note === 'string') this.setData({ note });
+      if (this.data.view.kind==='present' && (this.data.reviewing === 'dispute' || this.data.reviewing === 'correction' || this.data.reviewing === 'factorRecord' && !this.data.factorPending) && typeof note === 'string') this.setData({ note });
     },
 
     deferConfirmation(): void {
@@ -167,8 +201,13 @@ Component({
     },
 
     cancelResponse(): void {
-      const b=bindings.get(this); if(b)delete b.factor;
-      this.setData({ reviewing: '', original: '', selectedExplanation: -1, note: '' });
+      const b=bindings.get(this);
+      if(this.data.view.kind==='submitting'||this.data.view.kind==='loading'||this.data.view.kind==='temporary')return;
+      // A pause is not abandonment of an already dispatched command. A
+      // recorded, settled source may instead be explicitly kept without use.
+      if(b&&b.factorRecording?.kind!=='unknown'&&!b.factorAdoption){delete b.factorRecording;delete b.factorAdoption;}
+      this.setData({reviewing:'',original:'',selectedExplanation:-1,note:'',factorPending:b?.factorRecording?.kind==='unknown',factorAdoptionPending:!!b?.factorAdoption});
+
     },
 
     async submitDispute(): Promise<void> {
@@ -232,7 +271,7 @@ Component({
     clear(): void {
       bindings.get(this)?.owner.cancel();
       bindings.delete(this);
-      this.setData({ view: { kind: 'hidden' }, reviewing: '', deferred: false, note: '', original: '', selectedExplanation: -1, sameSourcesRequired:false,sameSources:false, notice: '', goalsReady: false });
+      this.setData({ view: { kind: 'hidden' }, reviewing: '', deferred: false, note: '', original: '', selectedExplanation: -1, sameSourcesRequired:false,sameSources:false, notice: '', goalsReady: false, factorPending:false,factorAdoptionPending:false });
     },
   },
 

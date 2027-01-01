@@ -65,11 +65,12 @@
         </button>
       </view>
     </block>
-    <button wx:if="{{view.canAddFactor && !reviewing}}" bindtap="beginOwnFactor" class="x-secondary x-space">补一条我亲自观察到的情况</button>
+    <button wx:if="{{view.canAddFactor && !reviewing}}" bindtap="beginOwnFactor" class="x-secondary x-space">{{factorPending || factorAdoptionPending ? '继续核对之前的陈述' : '补一条我亲自观察到的情况'}}</button>
     <view wx:if="{{reviewing === 'factorRecord' || reviewing === 'factorAdopt'}}" class="x-card">
       <view wx:if="{{reviewing === 'factorRecord'}}">
-        <view class="x-title">先记下你的原话</view>
-        <textarea value="{{note}}" maxlength="2000" bindinput="updateNote" placeholder="你实际看见或听见了什么？" class="x-area x-space"/>
+        <view class="x-title">{{factorPending ? '这次记录仍待核实' : '先记下你的原话'}}</view>
+        <text wx:if="{{factorPending}}" user-select="true" class="reading-copy">{{note}}</text>
+        <textarea wx:else value="{{note}}" maxlength="2000" bindinput="updateNote" placeholder="你实际看见或听见了什么？" class="x-area x-space"/>
         <view class="x-note">只记录在本案，不会自动改动问题理解。</view>
       </view>
       <block wx:else>
@@ -78,8 +79,8 @@
         <view class="x-note">这是你的陈述，不是专业结论。</view>
       </block>
       <view class="x-row x-space">
-        <button bindtap="cancelResponse" class="x-secondary">{{reviewing === 'factorAdopt' ? '只保留陈述' : '取消'}}</button>
-        <button bindtap="submitFactorStep" disabled="{{!note}}" class="x-primary">{{reviewing === 'factorRecord' ? '记录这条陈述' : '采用材料，生成待核新版'}}</button>
+        <button bindtap="cancelResponse" class="x-secondary">{{factorPending || factorAdoptionPending ? '稍后再核对' : (reviewing === 'factorAdopt' ? '只保留陈述' : '取消')}}</button>
+        <button bindtap="submitFactorStep" disabled="{{!note}}" class="x-primary">{{reviewing === 'factorRecord' ? (factorPending ? '核对同一次记录' : '记录这条陈述') : (factorAdoptionPending ? '核对同一次采用' : '采用材料，生成待核新版')}}</button>
       </view>
     </view>
     <view wx:if="{{reviewing === 'correction'}}" class="x-section">
