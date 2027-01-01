@@ -76,3 +76,24 @@ Plan AI 1 本轮冻结 U06。普通家长核对当前理解，或评估已呈现
 重读须核对原会话、本人、家庭、同案及案版。已有确切呈现引用时还须匹配原理解 ID、版本和当前呈现资格。无可展示版、权限撤回、版本变化或会话切换均撤去旧内容和操作。成功沿用当前来源、AI 标识、未知、异议、更正、暂缓和确认规则。提交结果核对及其他业务流程不在本次增量内。
 
 技术基线为前端 da5a5236361b43b293fabe94689bfe73767030b8，引用其已同步的 db4c6570f97744f6470b7c321443456fa28fd14e 生成件和上列四个只读操作。前文旧来源保留为历史证据。
+
+## M1 · T107｜旧理解受影响时，回到同一案重新核对
+
+本增量是既有 Non-goals 的一个有界例外：Digital Use 当前主案、已确认理解后 01003 实质更正时，家长能看懂哪些自动依据更新了、哪段只是自己的旧补充，并能自己重核、再决定。保留 T101–105；普通当前版的阅读/更正/异议/确认仍按原条件。不是通用历史查看、全文检索、任意版重判或独立新增自由文本服务。仅本人愿补真实新事实时沿当前合法消息及原结构化更正分两次操作。
+
+[AUTH:V1-PRODUCT] V1-C02
+[AUTH:V1-PRODUCT] V1-C03
+[AUTH:V1-PRODUCT] V1-C04
+[AUTH:V1-PRODUCT] V1-C22
+[AUTH:V1-PRODUCT] V1-C32
+[CONTRACT] GET /api/v1/cases/{id}/scene
+[CONTRACT] POST /api/v1/cases/{id}/scene/nodes/{nodeCode}/responses
+[CONTRACT] POST /api/v1/cases/{id}/messages
+
+1. **打开当前案，不等于重核。** 家长主动打开同案核对，使用当前合法身份与案、目标及版次，专查 scene?view=PROBLEM_FORMULATION_RECHECK。默认 scene、A2001_AFTER_ADVICE 和新专用 view 分开读取、解码；相同的 AVAILABLE 不能互当。读不写，受权专用结果不缓存。UNAVAILABLE 只有状态，不能泄露原有资料、曾经存在或原因，也不能盖住直接 B 等正常普通入口；网络失败/5xx 是「暂未取得」，不是「没有」。切换身份、撤权、切案、离开章节/页面或请求迟到，不得复露旧内容。
+2. **分清新线索和本人旧话。** AVAILABLE 中的 currentBasis 只显示现在自动形成的 primaryProblem 和 alternativeExplanations，不冒充当前已经确认的正文或专业核验。AUTOMATIC_ONLY 的 items 为空；PRESERVABLE_APPEND 可将本人适用的 RETAINED_APPEND 原话和 originalRecordedAt 单列；SEPARATE_REVIEW_REQUIRED 将服务披露的 SEPARATE_REVIEW 等旧补充分栏，不与新线索合并。只对返回 attribution=SELF、text、原记录时间的实际项归因；REMOVED/UNAVAILABLE 只有 kind，不展示原文、时间、身份、数量推断或猜停用原因。不能把“有一项材料”说成看过正文。关联原记录而非重录、拷入新理解或代替本人采用。
+3. **明确重核，再看新呈现。** AVAILABLE、真实合法本人、同案与目标、精确 caseVersion、scenePackageVersion、nodeRevision、旧 formulationId/version、唯一 allowedActions 均成立；写前重核，依据有变化先还给本人看。本人另点重核，才向 01003 原 responses 路由以独立键提交 RECHECK_PROBLEM_FORMULATION：精确 expectedFormulationId/version 和明示 manualReviewAction，前两模式用 RECHECK_CURRENT_BASIS，须单独核对用 REVIEW_SEPARATELY。与普通原答严格分体，不夹带旧 answer、题源 ref、历史正文、指定后继/阶段。真实 200 是普通 scene，不是新理解已确认。重新独立读同案普通 current 和专用视图。PRESENTED_RECHECK 无 allowedActions/currentBasis；只有可读的实际新 F(PRESENTED/CURRENT) 和准确 OPEN/PROBLEM_FORMULATION 方可核对/响应，不再次提交重核。合法已确认后继可显示实际确认事实，不归因为此次刚点重核。
+4. **本人再决定。** 确认是对准确已读新版本另一个真实手势/命令；回执、同一 F、版本和 GOALS 相符方称本次确认。保留原已展示字段的结构化更正和不动条目的真实引用；若本人希望新增实际见闻，先主动记录新原话，真实 201/时刻与案、主体核实，再明确采用其确实匹配的来源，不用输入字符串或材料类别假造来源。异议以原 dispute 的实际回读为准，「稍后再看」/返回无写且不是异议或关闭。普通 GOALS、A2010、目标 SAVE、ConfirmGoal 各自不同。
+5. **验收边界。** 四个独立家庭的原案真实小程序控件→生产请求→隔离普通 PG，三条更正须能触发/读回真实新理解再确认、旧页可合法返回；直接 B 的普通路径不多一笔写。核自动、纯追加、须分开、隐去项、幸存项、实际可达撤回、共同及必要授权撤回、双击/重试/过期/冷重登，按真实合法去向。Owner 于 2027-01-01 12:53:52 明确「同意，本关保留该项未验证」：仅旧 01003 结构化来源无独立撤销入口的一项保留未验证，不扩建 Data Rights，也不得替代或免掉其余撤权核验。此前技术证据不是本次 UI 通过。
+
+本组独写 understanding-goal/formulation.ts、formulation-panel.ts/.wxml 及既有该组测试。FE004 管原答和家庭入口，FE006 单写 understanding-goal/index.ts/.wxml，确保目标不可读不遮合法理解、离开章节清私密显示。交接只取可核定位，不传私文，不重复登记宿主写路径。
