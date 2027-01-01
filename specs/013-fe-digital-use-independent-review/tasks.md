@@ -29,3 +29,7 @@
 ## T115 · M1 旧合同兼容：原整案回顾的执行程度只读标签
 
 - [x] T115 核原回顾汇总和明细的原五个只读状态、休眠拒答字面、原 decoder 边界，无新增流程或请求。 [REQ:U15] [VERIFY:test:tests/action-feedback/plan-review.test.mjs]
+
+## M1 / T116 · 既有目标读取合成响应兼容
+
+- [ ] T116 只校正原模拟服务当前目标 GET 成功 200 单一 no-store，原业务身份、断言、真实反例与顺序不变。不得更改运行时代码或扩建后续功能。 [REQ:U15] [VERIFY:test:tests/action-feedback/plan-review.test.mjs]

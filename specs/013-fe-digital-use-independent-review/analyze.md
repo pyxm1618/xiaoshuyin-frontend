@@ -80,3 +80,7 @@ Backend Main `f0b21072a33db21baa50d35cdd034a1c9d20dd04` / frontend contract cand
 对照：用真原 transport/复盘组件覆盖旧五态，至少一组汇总与反馈用不同状态；断言原五个中文字面和各自来源。静态准确定址 executionLabels 的 DECLINED 单键精确字面（不得误验相邻 effect/protection 表）。旧 pin 的未准响应只做真实 decoder 拒绝、无显示观测；不把模拟新值注入读函数当作原 wire 成功。
 
 不改共享 transport、生成件、根 binding/evidence、权威文件或其他已完成任务；开发须等正式规划准入，单独保留真实旧合同测试和独立实施 A2。三 scope 同一非同步交付时，各自仅一个新自动化任务、两条路径精确分区、对应测试证据，按真实基线重新核全范围 freshness，不用共享路径重叠授予写入。
+
+## M1 / T116 · 独立差异核查
+
+保留原暂停复盘、已确认目标与当前发布形成后继方案的原仿真断言，不扩展任何复盘/后继创建。真实固定前后端及 T025 的前像、被动诊断：本域 1 条原测试、1 次准确成功读完整 schema/案/分支成立但头数为零。后端原路径 apps/server/api/src/routes/goals.ts 实际先设 no-store 再回 200。这里是夹具与已批准合同不一致，不是为让失败消失而改业务期望。本域 1 路径现有唯一所有权；原组仅追加任务，原任务 、原 operations / paths / gaps 及冻结实现边界不变。原新增本身未实施或测试，历史验收不充当新通过。
