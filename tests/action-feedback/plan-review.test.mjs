@@ -508,7 +508,7 @@ const intent = { caseVersion: successorLocator.version, goal: goal.goal, option:
 function adjustReplay({ routes, ...overrides } = {}) {
   return replay({ items: [readyReview, completedReview('ADJUST_PLAN')], phase: 'PLANNING',
     version: successorLocator.version, plan: { status: 'PAUSED', reviewState: 'NEEDS_REVIEW' },
-    routes: { ['GET ' + casePath + '/goals/current']: [200, currentGoal],
+    routes: { ['GET ' + casePath + '/goals/current']: [200, currentGoal, { 'Cache-Control': 'no-store' }],
       ['GET ' + casePath + '/interventions']: [200, catalog], ['POST ' + proposalPath]: [201, nextDraft],
       ...routes }, ...overrides,
   });
@@ -530,7 +530,7 @@ it('uses the paused review lineage, exact confirmed goal and current release to 
 
 it('blocks successor writes on a changed goal, stale lineage, withdrawn catalog release or read-only scope', async () => {
   for (const [overrides, actor] of [
-    [{ routes: { ['GET ' + casePath + '/goals/current']: [200, { ...currentGoal, goal: { ...currentGoal.goal, goalVersion: 3 } }] } }, context],
+    [{ routes: { ['GET ' + casePath + '/goals/current']: [200, { ...currentGoal, goal: { ...currentGoal.goal, goalVersion: 3 } }, { 'Cache-Control': 'no-store' }] } }, context],
     [{ version: successorLocator.version + 1 }, context],
     [{ routes: { ['GET ' + casePath + '/interventions']: [200, { ...catalog,
       options: [{ ...adjustOption, definitionVersion: 3 }] }] } }, context],

@@ -51,7 +51,7 @@ function server(overrides = {}) {
     'GET /api/v1/families/current': [200, { id: family, createdAt: date, isManager: true }],
     'GET /api/v1/cases': [200, { items: [planningCase] }],
     ['GET ' + base]: [200, planningCase],
-    ['GET ' + base + '/goals/current']: [200, goalRead],
+    ['GET ' + base + '/goals/current']: [200, goalRead, { 'Cache-Control': 'no-store' }],
     ['GET ' + base + '/interventions']: [200, { caseId, caseVersion: locator.version, goal,
       options: [option], availability: 'AVAILABLE', reasonCode: null }],
     ['POST ' + base + '/interventions/ISOLATED/select']: [201, selection],
@@ -344,7 +344,7 @@ it('can edit a local adjustment after an exact NEEDS_ADJUSTMENT readback without
 
 it('stops before the catalog when the goal’s underlying formulation is unavailable or superseded', async () => {
   for (const currentFormulation of [{ state: 'UNAVAILABLE' }, { ...goalRead.currentFormulation, formulationVersion: 2 }]) {
-    const { transport, calls } = server({ ['GET ' + base + '/goals/current']: [200, { ...goalRead, currentFormulation }] });
+    const { transport, calls } = server({ ['GET ' + base + '/goals/current']: [200, { ...goalRead, currentFormulation }, { 'Cache-Control': 'no-store' }] });
     expect(await readPlanning(transport, context, locator)).toMatchObject({ kind: 'goal', status: 'review',
       catalog: { kind: 'unavailable' } });
     expect(calls.some(call => call.path.endsWith('/interventions'))).toBe(false);
