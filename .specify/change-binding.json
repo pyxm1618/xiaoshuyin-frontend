@@ -51,13 +51,13 @@
       "kind": "implementation",
       "files": {
         "apps/miniprogram/pages/understanding-goal/first-goal.ts": "996d76c49dd8e4df2f6b15069c071e97b1478c87ec51e149503e572d8a01ed15",
-        "apps/miniprogram/pages/understanding-goal/goal-panel.ts": "33645bb12407a608aeff70d33164242229e93d0707ebc82f8f68f16ee221497a",
-        "apps/miniprogram/pages/understanding-goal/goal-panel.wxml": "3d89f3f7027587d0eee96779dd64b06e906fdc5cbd773a78002f02ae58d926a6",
-        "apps/miniprogram/pages/understanding-goal/goal.ts": "f9bda89fc5448306d604ff7e3407ddfbed1a0921770bbae7ea84524c6fe15194",
-        "apps/miniprogram/pages/understanding-goal/index.ts": "797de2a770c8dd68f4b228800d3cf04907636684fc12b017ef243e6e5a5cfafd",
-        "apps/miniprogram/pages/understanding-goal/index.wxml": "20ec119dcd3dcf9f0651400d670bdd68382eb13462752d3111c7b362a64d63b4",
-        "tests/fe-006/existing-goal.test.mjs": "bee77a3ee30d33844056706dbc8b7e8de043acc103bd090f5b44aabf31ff8fed",
-        "tests/fe-006/first-goal.test.mjs": "9dad1867d5637df675ab119edf518e0eddcd3262ac4b0425354c18963e436b94",
+        "apps/miniprogram/pages/understanding-goal/goal-panel.ts": "23c9e98bd626f81a4c773170bdf1af14972b3de8034f0182ca02da1cbf10fe72",
+        "apps/miniprogram/pages/understanding-goal/goal-panel.wxml": "e2c7aa024d4be728112aa75b1602c5baeacd82b3fcb7db0406839a9cee194276",
+        "apps/miniprogram/pages/understanding-goal/goal.ts": "0ae61db3c0761111bfdf291759992a54e709bf72d26c6c7e21bca114deadad16",
+        "apps/miniprogram/pages/understanding-goal/index.ts": "406837a2a0eb3f75e817e07d63ea43b271252a0c022f54ab2330453368dca00c",
+        "apps/miniprogram/pages/understanding-goal/index.wxml": "0c8d5c37addf87b1277cf14dedd47787faab0bb4788d414a0cd05e0731aeca3f",
+        "tests/fe-006/existing-goal.test.mjs": "6913c711f6dca91f12fef5c55bde2c07b4414462a685e3cec83e987826a3bda1",
+        "tests/fe-006/first-goal.test.mjs": "4d97db81075204c8e60bf2f1d90f33f9a411921558f35bb7d2349e4faea309f7",
         "tests/understanding-goal/draft.test.mjs": "9321792b3358f86341a41d048aed2f907cc7f308fcd997141e665de632d9314a",
         "tests/understanding-goal/goal.test.mjs": "5f03a339487f180d2d2d93e07bc84e14a7e71541bc9d65e5296edd734a6d610d"
       }
