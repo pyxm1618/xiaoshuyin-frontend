@@ -5,10 +5,10 @@
     "001-fe-wechat-runtime-transport": {
       "kind": "implementation",
       "files": {
-        "apps/miniprogram/transport/index.ts": "fc343b1b3a3dca5d116c17dc22448221b7c01abab7beeba25287074b82f0cb56",
+        "apps/miniprogram/transport/index.ts": "82f10a8295ba3f8576ed7c693307dabf42a5d6589e035e6e42a8ec7e309f08b7",
         "apps/miniprogram/transport/response-contract.ts": "9ddde5994e27f244014808048b1624efb41f9ec9d06e08b595815589dcfdc17d",
         "tests/fe-001/contract.types.ts": "404c0972686e31310737ab167f6b2fe46c370cf078ed3282eb5f0b4e12e1233f",
-        "tests/fe-001/transport-contract.test.mjs": "11adc0a50a444e1b345b60161a9b75cb490c1d99fa8706563eec74c1ce43aeee"
+        "tests/fe-001/transport-contract.test.mjs": "e8d39b3b56b7f7c911a79bf4d204761ecceb89a6aec37944c5bc85bab5680e1c"
       }
     },
     "002-fe-first-entry-identity-family": {
@@ -31,7 +31,7 @@
         "apps/miniprogram/pages/family-entry/entry-screen.ts": "71756492bc794effa90d52ef1e7c08246b59548ba542f2e4241b0f959ac81d64",
         "apps/miniprogram/pages/family-entry/index.ts": "289bf1f01f986cb940d41364c2c151883be7523f8f0f173616468e1027499106",
         "apps/miniprogram/pages/family-entry/index.wxml": "21fe5342b17b216bb9b7668294a6c4b5a8ef1517ec414a7e4dec36607f3694c7",
-        "apps/miniprogram/pages/family-entry/journey.ts": "f64b61b6739ec9ec8b4f43b6d26a72bc410e264b4b480494fb13fd52fd49f81d",
+        "apps/miniprogram/pages/family-entry/journey.ts": "4c263b9574df8e5cd702c273912819b734acd052a852f697fd5ce0257901ab89",
         "tests/family-entry/assessment-answer.test.mjs": "79d32fc34dc5bfbd452a3ba1dc4bf14d17b4a097dfb912e3bf27044015811e01",
         "tests/family-entry/assessment-recovery.test.mjs": "ec6a47fc4ba60507841caeb4abe376686c39c4b17c6aecebc4a7f742b843db29",
         "tests/family-entry/assessment-understanding.test.mjs": "99f04d481465cd3528d7a1cd8e1593970d4d07069c8bef7913621c26eb9e5a02"
@@ -50,14 +50,14 @@
     "006-fe-goal-solution-direction": {
       "kind": "implementation",
       "files": {
-        "apps/miniprogram/pages/understanding-goal/first-goal.ts": "996d76c49dd8e4df2f6b15069c071e97b1478c87ec51e149503e572d8a01ed15",
+        "apps/miniprogram/pages/understanding-goal/first-goal.ts": "0e7d87b602a51fca3f482deecad25cd2e7e564b1c1f95f788230d08afd624565",
         "apps/miniprogram/pages/understanding-goal/goal-panel.ts": "cb43c96878746fa98f6064ca2c10a26d113ae307f19c0f642c51386045bfdadf",
         "apps/miniprogram/pages/understanding-goal/goal-panel.wxml": "e2c7aa024d4be728112aa75b1602c5baeacd82b3fcb7db0406839a9cee194276",
-        "apps/miniprogram/pages/understanding-goal/goal.ts": "b9febc0101041b6aced6dfddd3bee3b38d8a04b46277ea149974ac5e0cd02632",
-        "apps/miniprogram/pages/understanding-goal/index.ts": "32a819fdde115b49335014799328cf2b736b38afd45fb254f1f39c04045e9411",
+        "apps/miniprogram/pages/understanding-goal/goal.ts": "d5b4baf20c582691b467015cd7300d7a32248199666be1a9d1c41bb4635f2050",
+        "apps/miniprogram/pages/understanding-goal/index.ts": "86289952a45d15f924223bb6c3645bfeb1b5fb20b9b34e638ed5a8adde4c1b5b",
         "apps/miniprogram/pages/understanding-goal/index.wxml": "0c8d5c37addf87b1277cf14dedd47787faab0bb4788d414a0cd05e0731aeca3f",
         "tests/fe-006/existing-goal.test.mjs": "116505c6f616d2ee82c143c475e6c3bfaab71bba88dbb556120cb5595d5eb114",
-        "tests/fe-006/first-goal.test.mjs": "4d97db81075204c8e60bf2f1d90f33f9a411921558f35bb7d2349e4faea309f7",
+        "tests/fe-006/first-goal.test.mjs": "0327f6250a712e09d8950a50231dc7c94d1713fd0b27c9651269b869955c84c5",
         "tests/understanding-goal/draft.test.mjs": "9321792b3358f86341a41d048aed2f907cc7f308fcd997141e665de632d9314a",
         "tests/understanding-goal/goal.test.mjs": "5f03a339487f180d2d2d93e07bc84e14a7e71541bc9d65e5296edd734a6d610d"
       }
