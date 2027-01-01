@@ -310,3 +310,12 @@ it('T112 a different own source cannot inherit four supposedly reviewed pieces f
  d=pickSource(h,d,6);d=pickSource(h,d,7);expect(d.answers.realityChange.baseline).toEqual({ref:{type:'DIALOGUE_MESSAGE',id:id(9)},recordedAt:date,valueSpan:{start:6,end:8}});
  expect(d.answers.realityChange.provenance.context).toBeUndefined();expect(d.answers.realityChange.provenance.recognizer).toEqual({kind:'THIS_SAVE'});
 });
+it('T112 both native entry templates accept the full contracted original wish, and SAVE returns its exact text unchanged',async()=>{
+ const fs=await import('node:fs/promises');
+ const markup=await fs.readFile(new URL('../../apps/miniprogram/pages/understanding-goal/goal-panel.wxml',import.meta.url),'utf8');
+ expect(markup).toMatch(/<textarea\b[^>]*data-field="originalExpectation"[^>]*maxlength="4000"/u);
+ const wish='我希望孩子听话，仍想保留这段原话。\n'+'现实里发生的变化。'.repeat(361)+'😀e\u0301';expect(wish.length).toBeGreaterThan(3000);expect(wish.length).toBeLessThanOrEqual(4000);
+ const {panel,event,posts}=await editingCurrent('index');panel.openDraft();panel.realityInput(event({field:'originalExpectation'},wish));panel.considerDraft();await panel.saveDraftRevision();
+ expect(posts()).toHaveLength(1);expect(posts()[0].body.clarification.originalExpectation).toBe(wish);
+ panel.openDraft();expect(panel.data.draft.answers.originalExpectation).toBe(wish);
+});

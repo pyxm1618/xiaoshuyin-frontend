@@ -23,7 +23,7 @@
 <view wx:if="{{draft.sourceUI.action}}" role="status">{{draft.sourceUI.action === 'ADOPT_PENDING' ? '本次保存将采用这条观察' : draft.sourceUI.action === 'CARRY_PENDING' ? '本次保存仅保留待核' : draft.sourceUI.action === 'DISCARD_PENDING' ? '本次保存将舍弃待核，原记录保留' : '本次保存将沿用同一条观察'}}</view>
 <button wx:if="{{draft.sourceUI.kind === 'ADOPTED'}}" bindtap="chooseObservation" data-action="CARRY_ADOPTED">继续使用同一观察及原计算方法</button>
 </view></view>
-<view><view>最初希望什么？按你的原话保留</view><textarea data-field="originalExpectation" bindinput="realityInput" value="{{draft.answers.originalExpectation}}" maxlength="2000" aria-label="最初希望什么？按你的原话保留"/></view>
+<view><view>最初希望什么？按你的原话保留</view><textarea data-field="originalExpectation" bindinput="realityInput" value="{{draft.answers.originalExpectation}}" maxlength="4000" aria-label="最初希望什么？按你的原话保留"/></view>
     <view><view class="x-strong">要观察谁的变化？</view>
       <radio-group data-field="who" bindchange="realityInput"><label wx:for="{{measureChoices.who}}" wx:key="value"><radio value="{{item.value}}" checked="{{draft.answers.realityChange.definition.who === item.value}}"/>{{item.label}}</label></radio-group></view>
     <view><view>在什么情境？可点选上面的原话</view><textarea data-field="context" bindinput="realityInput" value="{{draft.answers.realityChange.definition.context}}" maxlength="2000" aria-label="在什么情境？可点选上面的原话"/></view>
