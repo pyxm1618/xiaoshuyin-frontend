@@ -5,7 +5,7 @@
   "files": {
     "apps/miniprogram/pages/phone-contract-preparation/index.ts": "f5ca71ddb00e0d1e02a1a0ee335fe3ed9d19a60f6814c4b9dcbb46d0a209c863",
     "apps/miniprogram/pages/phone-contract-preparation/index.wxml": "cf332025bef15eeae6b0b76365dc5740c46f53b2b0ee50619aac7e0de7b74b8d",
-    "apps/miniprogram/pages/phone-contract-preparation/roleplay.ts": "2af2d221f421cca5df98e8d52326a90ab681c9dad3e68ddef89cc66e87357334",
-    "tests/phone-contract-preparation/roleplay.test.mjs": "9da486150d899953c8b8957ad064646828a601985f8ae59cca53db5a45398489"
+    "apps/miniprogram/pages/phone-contract-preparation/roleplay.ts": "89bcdbe1c4a49626957868920cc6dadfa16c166427b3e5f677b0fd7ba3e3f9f6",
+    "tests/phone-contract-preparation/roleplay.test.mjs": "0500388ad332780961a7c780b63c16feae834d540b4f12d647ed78f28483e0a8"
   }
 }

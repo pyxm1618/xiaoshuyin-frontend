@@ -1580,3 +1580,64 @@ it('F06/F07 a genuinely higher consistent current corrected reference remains re
     corrected=true;await panel.refreshPractice();expect(panel.data.practice).toEqual({kind:'saved-reference',round:1,version:professionalContentVersion});expect(actual.calls).toHaveLength(5);
   }finally{vi.unstubAllGlobals();}
 });
+
+// F07-R1: verified selected-turn provenance is a private fact of this
+// authorized mounting, independent of whether a reference can be shown now.
+const f07r1Failures = ['missing-artifact','unlinked-artifact','wrong-artifact-revision',
+  'duplicate-artifact','mismatched-node-revision','mismatched-node-status',
+  'entry-500','entry-timeout','entry-invalid-header','entry-invalid-body'];
+it.each(['received','drop'].flatMap(outcome=>f07r1Failures.map(failure=>[outcome,failure])))(
+  'F07-R1 %s retains only verified selected provenance through repeated %s before recovering correct history',async(outcome,failure)=>{
+    try{
+      let mode='normal';
+      const actual=fixture({initialRevision:7,selectOutcome:outcome,nodeOverride:p=>{
+        if(!p.artifacts.length)return p;
+        if(mode==='failure'){
+          if(failure==='missing-artifact')return {...p,artifacts:[]};
+          if(failure==='unlinked-artifact')return {...p,node:{...p.node,outputRefs:[]}};
+          if(failure==='wrong-artifact-revision')return {...p,artifacts:p.artifacts.map(a=>({...a,revision:a.revision+1}))};
+          if(failure==='duplicate-artifact')return {...p,artifacts:[...p.artifacts,...p.artifacts]};
+          if(failure==='mismatched-node-status')return {...p,node:{...p.node,status:'IN_PROGRESS'}};
+        }
+        return {...p,artifacts:p.artifacts.map(a=>({...a,data:{...a.data,
+          modelRef:mode==='wrong-model'?'other-model':mode==='absent'?null:'synthetic-model',
+          promptVersionRef:mode==='wrong-prompt'?'other-prompt':mode==='absent'?null:'synthetic-prompt'}}))};
+      },entryOverride:o=>{
+        if(o.payload.kind!=='HISTORY'||mode!=='failure')return o;
+        if(failure==='mismatched-node-revision')return {...o,payload:{...o.payload,nodeRevision:o.payload.nodeRevision+1}};
+        if(failure==='entry-500')return {statusCode:500,payload:{code:'INTERNAL_ERROR',message:'synthetic read outage'}};
+        if(failure==='entry-timeout')return {...o,failure:'request:fail timeout'};
+        if(failure==='entry-invalid-header')return {...o,header:{'content-type':'application/json'}};
+        if(failure==='entry-invalid-body')return {...o,payload:{}};
+        return o;
+      }});
+      const panel=await f02SecondRated(actual);f02Select(panel);
+      await vi.waitFor(()=>expect(panel.data.practice.kind).toBe(outcome==='received'?'saved':'saved-reference'));
+      const writes=actual.calls.length;
+      for(const next of ['failure','failure','wrong-model','wrong-prompt','failure','wrong-model']){
+        mode=next;await panel.openRoleplay();
+        expect(['unavailable','read-pending']).toContain(panel.data.practice.kind);
+        expect(panel.data.practice.selected).toBeUndefined();expect(panel.data.practice.turns).toBeUndefined();
+        expect(panel.data.practiceInput).toBe('');
+        await panel.retryPractice();expect(actual.calls).toHaveLength(writes);
+      }
+      // Historical absent/null sources make no conflicting assertion; they
+      // also cannot erase the already verified source on a later hot read.
+      mode='absent';await panel.openRoleplay();expect(panel.data.practice.kind).toBe('saved-reference');
+      mode='wrong-prompt';await panel.openRoleplay();expect(panel.data.practice.kind).toBe('read-pending');
+      mode='normal';await panel.openRoleplay();expect(panel.data.practice).toEqual({kind:'saved-reference',version:professionalContentVersion,round:2});
+      expect(actual.calls).toHaveLength(writes);
+    }finally{vi.unstubAllGlobals();}
+  });
+it.each(['received','drop'])('F07-R1 %s actual explicit denial discards the retained source even while the panel remains mounted',async(outcome)=>{
+  try{
+    let mode='normal';const actual=fixture({selectOutcome:outcome,entryOverride:o=>mode==='denied'&&o.payload.kind==='HISTORY'
+      ?{statusCode:403,payload:{code:'FORBIDDEN',message:'synthetic definite denial'}}:o,
+      nodeOverride:p=>({...p,artifacts:p.artifacts.map(a=>({...a,data:{...a.data,modelRef:mode==='new-read'?'historical-no-local-proof':'synthetic-model'}}))})});
+    const panel=await f02SecondRated(actual);f02Select(panel);
+    await vi.waitFor(()=>expect(panel.data.practice.kind).toBe(outcome==='received'?'saved':'saved-reference'));
+    mode='denied';await panel.openRoleplay();expect(panel.data.practice).toEqual({kind:'unavailable'});
+    mode='new-read';await panel.openRoleplay();expect(panel.data.practice).toEqual({kind:'saved-reference',version:professionalContentVersion,round:2});
+    expect(actual.calls).toHaveLength(5);
+  }finally{vi.unstubAllGlobals();}
+});

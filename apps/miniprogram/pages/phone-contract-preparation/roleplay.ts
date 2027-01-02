@@ -41,6 +41,7 @@ export function createRoleplay(transport: Transport, context: PhoneContractConte
   let startVersion: string | undefined;
   let state: RoleplayState['kind'] = 'unavailable';
   let readDenied = false;
+  let readScopeLost = false;
   let selectionCheck: SelectionCheck | undefined;
   // This evidence belongs only to this controller's authenticated binding.
   // NODE and ENTRY agreeing with each other are insufficient if both lag a
@@ -61,10 +62,15 @@ export function createRoleplay(transport: Transport, context: PhoneContractConte
     if (!signal.cancelled) { state = view.kind; render(view); }
   }
   function unavailable(forgetReference = false): void {
-    // Technical revision evidence can remain within its mounting. On an
-    // explicitly ended/denied authority discard the reference identity too.
-    if ((forgetReference || readDenied || !sameBinding()) && verifiedNode) delete verifiedNode.historyKey;
-    session = undefined; turns = []; held = undefined; startVersion = undefined; selectionCheck = undefined; selectionSource = undefined;
+    // A reference that is temporarily unverifiable must not be shown, and
+    // private practice content must be discarded. Its already verified minimal
+    // provenance and versioned identity, however, belong to this read binding,
+    // not the current display. Forget both only when that scope actually ends.
+    if (forgetReference || readScopeLost || !sameBinding()) {
+      if (verifiedNode) delete verifiedNode.historyKey;
+      selectionSource = undefined;
+    }
+    session = undefined; turns = []; held = undefined; startVersion = undefined; selectionCheck = undefined;
     show({ kind: 'unavailable' });
   }
   // A read that returned no authoritative result is not a changed authority.
@@ -80,17 +86,24 @@ export function createRoleplay(transport: Transport, context: PhoneContractConte
     return issue === 'denied' || issue === 'conflict'
       || (result.kind === 'http' ? result.status : result.readFailureStatus) === 422;
   }
+  // Definite scope loss discards reference evidence. A structurally
+  // inconsistent read can deny an active operation without ending its reader.
+  function denyReadScope(): void {
+    readDenied = true;
+    readScopeLost = true;
+  }
   async function recheckNode() {
     readDenied = false;
-    if (!sameBinding()) { readDenied = true; return undefined; }
+    readScopeLost = false;
+    if (!sameBinding()) { denyReadScope(); return undefined; }
     let sawReadFailure = false;
     const current = await createJourney(transport).readAuthorisedCurrent(context, signal, false, issue => {
       sawReadFailure = true;
-      if (issue === 'denied' || issue === 'conflict') readDenied = true;
+      if (issue === 'denied' || issue === 'conflict') denyReadScope();
     });
     if (!sameBinding() || current.kind !== 'current' || current.status !== 'OPEN' || current.caseId !== binding.caseId
       || current.version !== binding.version) {
-      if (!sameBinding() || current.kind !== 'unknown' || !sawReadFailure) readDenied = true;
+      if (!sameBinding() || current.kind !== 'unknown' || !sawReadFailure) denyReadScope();
       return undefined;
     }
     const response = await transport.request(nodePath, 'get', {
@@ -99,7 +112,7 @@ export function createRoleplay(transport: Transport, context: PhoneContractConte
     if (sameBinding() && response.kind === 'data' && response.status === 200 && response.data.caseId === binding.caseId
       && response.data.caseVersion === binding.version && response.data.scenePackageVersion === 'v1'
       && response.data.node.nodeCode === 'A4003' && response.data.node.sourceNodeCode === 'A4003') return response.data;
-    if (response.kind === 'data' || deniedRead(response)) readDenied = true;
+    if (response.kind === 'data' || deniedRead(response)) denyReadScope();
     return undefined;
   }
   type Node = NonNullable<Awaited<ReturnType<typeof recheckNode>>>;
@@ -123,7 +136,7 @@ export function createRoleplay(transport: Transport, context: PhoneContractConte
     // This boundary is read-only, even if the platform unexpectedly rejects
     // rather than returning its ordinary typed failure. No command was sent here.
     try { return await readEntry(active); }
-    catch { if (!sameBinding()) readDenied = true; return undefined; }
+    catch { if (!sameBinding()) denyReadScope(); return undefined; }
   }
   async function readEntry(active: Session | undefined): Promise<{ entry: Entry; node: Node } | undefined> {
     const node = await recheckNode();
@@ -131,14 +144,20 @@ export function createRoleplay(transport: Transport, context: PhoneContractConte
     const result = await transport.request(entryPath, 'get', { bearerToken: binding.bearerToken, signal, classifyReadFailure: true,
       pathParams: { id: binding.caseId }, ...(active ? { query: { sessionId: active.id } } : {}) });
     if (!sameBinding() || result.kind !== 'data' || result.status !== 200) {
-      if (!sameBinding() || deniedRead(result)) readDenied = true;
+      if (!sameBinding() || deniedRead(result)) denyReadScope();
       return undefined;
     }
     const entry = result.data;
     if (entry.caseId !== binding.caseId || entry.caseVersion !== binding.version || entry.nodeCode !== 'A4003'
-      || entry.scenePackageVersion !== 'v1' || entry.nodeRevision !== node.node.revision
-      || !Number.isSafeInteger(entry.nodeRevision) || entry.nodeRevision < 1
-      || (entry.kind === 'HISTORY' ? node.node.status !== 'COMPLETED' : !isAvailable(node))) { readDenied = true; return undefined; }
+      || entry.scenePackageVersion !== 'v1') { denyReadScope(); return undefined; }
+    if (entry.nodeRevision !== node.node.revision || !Number.isSafeInteger(entry.nodeRevision) || entry.nodeRevision < 1
+      || (entry.kind === 'HISTORY' ? node.node.status !== 'COMPLETED' : !isAvailable(node))) {
+      // Do not authorize a pending action or settle an unverified selection
+      // from an inconsistent pair. Already verified reference evidence in
+      // this exact scope must still survive such an untrustworthy snapshot.
+      readDenied = true;
+      return undefined;
+    }
     // A stale or contradictory snapshot is not a revoked binding. Keep any
     // retained intent/progress private while the user checks again, and do not
     // send a command or raise the floor from this read.
