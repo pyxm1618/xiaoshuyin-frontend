@@ -586,3 +586,37 @@ it('T117 bounded host diagnostic: ordinary top Back during preflight must cancel
   expect(calls.filter(c=>c.method==='POST')).toHaveLength(0);
  }finally{vi.unstubAllGlobals();}
 });
+
+it.each(['before-dispatch','after-dispatch'])('T117 panel Back %s: fresh choices, no late repaint, no repeat, only actual saved history on re-entry',async when=>{
+  const {panel}=await createPanel();withRandomKey();
+  try {
+    const path='A5002', other='A5001', fixture=writeFixture();
+    let block=false,notify,release; const reached=new Promise(resolve=>{notify=resolve;});
+    const {transport,calls}=await currentScenario((url,opts)=>{
+      // A completed adapter-side write precedes its delayed callback; an aborted callback is not an undo.
+      const responded=fixture.handler(url,opts);
+      if(block&&url===(when==='before-dispatch'?entryUrl(path):endpoint(path)+'/responses')){
+        block=false;notify();return new Promise(resolve=>{release=()=>resolve(responded);});
+      }
+      return responded;
+    });
+    panel.configure(transport,context,locator);await panel.loadHistory(path);
+    tapField(panel,'choice','UNCERTAIN','SINGLE_CHOICE');tapField(panel,'note','abandoned-input','TEXT');
+    block=true;const inflight=confirm(panel);await reached;panel.returnToReviewChoices();
+    expect(panel.data).toMatchObject({path:'',view:{kind:'ready'}});
+    // Rapid return to the same topic must not let the first generation reappear.
+    await panel.loadHistory(path);const current=structuredClone(panel.data);
+    release();await inflight;
+    expect(panel.data).toEqual(current);
+    expect(JSON.stringify(panel.data)).not.toMatch(/abandoned-input|合成私密答复/);
+    expect(panel.data.view.form).toMatchObject({state:'editing',canSubmit:false});
+    expect(fixture.saved.has(other)).toBe(false);
+    expect(calls.filter(r=>r.method==='POST')).toHaveLength(when==='before-dispatch'?0:1);
+    const expected=when==='after-dispatch'?fixture.saved.get(path).artifacts.map(a=>({id:a.id,revision:a.revision})):[];
+    // A separate ordinary component instance re-reads service facts; no draft, no automatic resubmission.
+    const {panel:cold}=await createPanel();cold.configure(transport,context,locator);await cold.loadHistory(path);
+    expect((cold.data.view.records??[]).map(r=>({id:r.id,revision:r.revision}))).toEqual(expected);
+    expect(cold.data.view.form).toMatchObject({state:'editing',canSubmit:false});
+    expect(calls.filter(r=>r.method==='POST')).toHaveLength(when==='before-dispatch'?0:1);
+  }finally{vi.unstubAllGlobals();}
+});
