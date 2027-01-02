@@ -116,12 +116,12 @@
     </block>
   </block>
   <block wx:elif="{{view.kind === 'roleplay'}}">
-    <view class="prep-roles" wx:if="{{practice.kind !== 'unavailable' && practice.kind !== 'loading'}}">
+    <view class="prep-roles" wx:if="{{practice.kind !== 'unavailable' && practice.kind !== 'loading' && practice.kind !== 'read-pending'}}">
       <image class="x-actor" src="/art/parent-06.png" mode="aspectFit" aria-hidden="true"/>
       <image class="x-actor" src="/art/sprout-06.png" mode="aspectFit" aria-hidden="true"/>
     </view>
     <view class="x-title">换个角色练习沟通</view>
-    <view class="x-inset" wx:if="{{practice.kind !== 'unavailable' && practice.kind !== 'loading'}}">沟通模拟练习。你扮演孩子，AI 模拟家长。练习内容只供参考。</view>
+    <view class="x-inset" wx:if="{{practice.kind !== 'unavailable' && practice.kind !== 'loading' && practice.kind !== 'read-pending'}}">沟通模拟练习。你扮演孩子，AI 模拟家长。练习内容只供参考。</view>
     <button class="x-primary x-space" wx:if="{{practice.kind === 'ready'}}" bindtap="startPractice">开始练习</button>
     <view class="x-note x-tight" wx:elif="{{practice.kind === 'loading'}}">正在核对练习状态。</view>
     <block wx:elif="{{practice.kind === 'hold'}}">
@@ -140,8 +140,13 @@
         <text class="prep-bubble prep-mine contract-preparation-text">你的模拟表达：{{practice.pending}}</text>
         <view class="x-note x-tight">这一轮尚未获核实，AI 模拟未回复。只有你点“再试一次”才会重新核对当前条件并续交同一轮。</view>
       </view>
+      <view class="x-note x-tight" wx:if="{{practice.pendingLabel}}">{{practice.pendingLabel}}</view>
       <button class="x-secondary x-space" wx:if="{{practice.canResume}}" bindtap="retryPractice">再试一次</button>
       <button class="x-secondary x-space" wx:else bindtap="refreshPractice">重新查看练习状态</button>
+    </block>
+    <block wx:elif="{{practice.kind === 'read-pending'}}">
+      <view class="x-error x-space">暂时无法核对练习状态，本次没有发出新的练习操作。重新核对后再继续。</view>
+      <button class="x-secondary x-space" bindtap="refreshPractice">重新查看练习状态</button>
     </block>
     <view class="x-error x-space" wx:elif="{{practice.kind === 'unavailable'}}">当前无法开始练习，可以继续查看模板或示范。</view>
     <view class="x-error x-space" wx:elif="{{practice.kind === 'unconfirmed'}}">本次操作暂未核实。你可以退出练习。</view>
@@ -153,7 +158,14 @@
         <text class="prep-bubble prep-ai contract-preparation-text">AI 模拟回复：{{turn.simulatedParentOutput}}</text>
         <view class="x-kicker x-space" wx:if="{{turn.userRating}}">你的评分 {{turn.userRating}} 分</view>
       </view>
-      <button class="x-primary x-space" bindtap="resumePractice">继续这一练习</button>
+      <view class="prep-turn" wx:if="{{practice.pending}}">
+        <view class="x-strong">第 {{practice.turns.length + 1}} 轮 · 本次待重试表达（尚未核实）</view>
+        <text class="prep-bubble prep-mine contract-preparation-text">你的模拟表达：{{practice.pending}}</text>
+        <view class="x-note x-tight">已重新核对当前条件。只有你点“再试一次”才会重新核对并续交这一操作。</view>
+      </view>
+      <view class="x-note x-tight" wx:if="{{practice.pendingLabel}}">{{practice.pendingLabel}}</view>
+      <button class="x-primary x-space" wx:if="{{practice.canRetry}}" bindtap="retryPractice">再试一次</button>
+      <button class="x-primary x-space" wx:else bindtap="resumePractice">继续这一练习</button>
     </block>
     <block wx:elif="{{practice.kind === 'open'}}">
       <view class="x-note x-tight">练习内容版本 {{practice.version}}</view>

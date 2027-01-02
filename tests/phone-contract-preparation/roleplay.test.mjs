@@ -18,7 +18,7 @@ const session = { id: sessionId, caseId, familyId: family, actorPersonId: person
   compliancePolicyRef: 'synthetic', adapterRef: 'synthetic', selectedTurnId: null, revision: 1,
   createdAt: date, completedAt: null };
 
-function fixture({ approved = true, hold = false, turnResults = [], roleplayContext, entryOverride, actorOverrides = {} } = {}) {
+function fixture({ approved = true, hold = false, turnResults = [], roleplayContext, entryOverride, actorOverrides = {}, readFault } = {}) {
   const { transport: actor } = scenario({ '/api/v1/cases': [200, { items: [{ ...overview, status: 'OPEN' }] }], ...actorOverrides });
   let nodeStatus = 'IN_PROGRESS';
   let nodeRevision = 1;
@@ -32,6 +32,7 @@ function fixture({ approved = true, hold = false, turnResults = [], roleplayCont
       const path = new URL(options.url).pathname;
       let statusCode = 200;
       let payload;
+      let responseHeaders;
       if (options.method === 'GET') {
         const completed = nodeStatus === 'COMPLETED';
         if (path === basePath + '/entry') {
@@ -44,7 +45,14 @@ function fixture({ approved = true, hold = false, turnResults = [], roleplayCont
           else if (!approved) payload = { ...common, kind: 'HOLD', reasonCode: 'PROFESSIONAL_CONTENT_UNAVAILABLE' };
           else payload = knownSession ? { ...common, kind: 'READY', mode: 'RESUME', professionalContentVersion, session: { id: knownSession, revision: 1 } }
             : { ...common, kind: 'READY', mode: 'START', professionalContentVersion };
-          if (entryOverride) ({ statusCode, payload } = entryOverride({ statusCode, payload, knownSession, reads: entryReads.length, writes: calls.length }));
+          if (entryOverride) {
+            const override = entryOverride({ statusCode, payload, knownSession, reads: entryReads.length, writes: calls.length });
+            ({ statusCode, payload, header: responseHeaders } = override);
+            if (override.failure) {
+              queueMicrotask(() => options.fail({ errMsg: override.failure }));
+              return { abort() {} };
+            }
+          }
         } else payload = { ...assessmentNode, node: { ...assessmentNode.node, nodeCode: 'A4003', sourceNodeCode: 'A4003',
           status: nodeStatus, revision: nodeRevision, outputRefs: completed ? [{ type: 'SCENE_ARTIFACT', id: referenceId }] : [] }, artifacts: completed ? [{
           id: referenceId, type: 'PHONE_USE_ROLEPLAY_SELECTION', schemaVersion: 'v1', sourceNodeCode: 'A4003',
@@ -88,11 +96,20 @@ function fixture({ approved = true, hold = false, turnResults = [], roleplayCont
         }
       }
       queueMicrotask(() => options.success({ statusCode, data: JSON.stringify(payload),
-        header: { 'content-type': 'application/json', ...(path === basePath + '/entry' ? { 'Cache-Control': 'private, no-store' } : {}) } }));
+        header: responseHeaders ?? { 'content-type': 'application/json', ...(path === basePath + '/entry' ? { 'Cache-Control': 'private, no-store' } : {}) } }));
       return { abort() {} };
     },
   } });
+  const readRequests = [];
   const transport = { request(path, method, options) {
+    if (method === 'get') {
+      readRequests.push([path, options.query?.sessionId ?? null]);
+      const fault = readFault?.(path, options);
+      if (fault) return createTransport({ baseUrl:'https://fixture.invalid', platform:{ request(native) {
+        queueMicrotask(() => fault.failure ? native.fail({errMsg:fault.failure}) : native.success({statusCode:fault.statusCode,data:JSON.stringify(fault.payload),header:fault.header??{'content-type':'application/json','Cache-Control':'private, no-store'}}));
+        return {abort(){}};
+      }}}).request(path, method, options);
+    }
     return (path.includes('/scene/nodes/') || path.includes('/digital-use/roleplays') ? roleplay : actor)
       .request(path, method, options);
   } };
@@ -100,7 +117,7 @@ function fixture({ approved = true, hold = false, turnResults = [], roleplayCont
   const current = roleplayContext ?? (approved ? context : { ...testReadContext, phoneContractRead: true });
   const build = requestOwner => createRoleplay(transport, current, locator, view => views.push(view),
     async () => 'synthetic-key-' + calls.length, requestOwner.signal);
-  return { actions: build(owner), reopen: () => build(createRequestOwner()).open(), calls, views, owner, transport, entryReads };
+  return { actions: build(owner), reopen: () => build(createRequestOwner()).open(), calls, views, owner, transport, entryReads, readRequests };
 }
 
 it('starts, sends two simulated turns, rates a server reply and saves the selected simulation', async () => {
@@ -126,7 +143,7 @@ it('shows a recoverable service HOLD and does not create sessions of its own wit
   const ready = fixture({ hold: true });
   await ready.actions.open();
   await ready.actions.act({ kind: 'start' });
-  expect(ready.views.at(-1)).toEqual({ kind: 'hold', reason: 'DOWNSTREAM_AI_UNAVAILABLE', canResume: true });
+  expect(ready.views.at(-1)).toEqual({ kind: 'hold', reason: 'DOWNSTREAM_AI_UNAVAILABLE', canResume: true, pendingLabel:'待重试：开始本次模拟练习。' });
   await ready.actions.retry();
   expect(ready.views.at(-1)).toMatchObject({ kind: 'open', turns: [] });
   ready.owner.cancel();
@@ -500,4 +517,167 @@ it.each([
     const cold=await mountPanel(actual.transport,ordinaryContext);await cold.openRoleplay();
     expect(cold.data.practice.kind).toBe('unavailable');cold.startPractice();await cold.retryPractice();expect(actual.calls).toHaveLength(5);
   } finally{vi.unstubAllGlobals();}
+});
+
+// Audit 2: a preflight that never dispatched a write is distinct from an
+// explicit service HOLD and from an uncertain outcome after a write.
+const readFailure500 = {statusCode:500,payload:{code:'INTERNAL_ERROR',message:'synthetic transient read only'}};
+const readFailureTimeout = {failure:'request:fail timeout'};
+const entryRoute = '/api/v1/cases/{id}/digital-use/roleplays/entry';
+async function auditFirstRound(actual, panelContext = ordinaryContext) {
+  const panel = await mountPanel(actual.transport,panelContext);
+  await panel.openRoleplay();panel.startPractice();await vi.waitFor(()=>expect(panel.data.practice.kind).toBe('open'));
+  panel.updatePracticeInput({detail:{value:'第一轮合成'}});await panel.submitPracticeTurn();
+  expect(panel.data.practice.turns).toMatchObject([{id:firstTurnId,roundNumber:1,provenance:'SIMULATION'}]);
+  return panel;
+}
+function auditUnverifiedRead(panel, actual, expectedInput, writeCount) {
+  expect(panel.data.practice).toEqual({kind:'read-pending'});
+  expect(panel.data.practiceInput).toBe(expectedInput);
+  expect(actual.calls).toHaveLength(writeCount);
+}
+it('A2-01 HOT_READ_500 preserves the precise hot session and unsent second expression across a read-only refresh',async()=>{
+  try {
+    let fail=false;
+    const actual=fixture({entryOverride:o=>{if(fail&&o.knownSession){fail=false;return readFailure500;}return o;}});
+    const panel=await auditFirstRound(actual);panel.updatePracticeInput({detail:{value:'合成待输入二'}});
+    fail=true;await panel.refreshPractice();auditUnverifiedRead(panel,actual,'合成待输入二',2);
+    await panel.openRoleplay();expect(actual.entryReads.at(-1).sessionId).toBe(sessionId);
+    expect(panel.data.practice).toMatchObject({kind:'resume',turns:[{id:firstTurnId,roundNumber:1}]});
+    expect(panel.data.practiceInput).toBe('合成待输入二');expect(actual.calls).toHaveLength(2);
+    await panel.resumePractice();expect(panel.data.practice.kind).toBe('open');expect(actual.calls).toHaveLength(2);
+    await panel.submitPracticeTurn();expect(panel.data.practice.turns.map(t=>t.roundNumber)).toEqual([1,2]);expect(panel.data.practiceInput).toBe('');
+  } finally{vi.unstubAllGlobals();}
+});
+it('A2-02 HOLD_EXPLICIT_VIEW rechecks the changed formal reason without dispatch, and recovered permission needs explicit retry',async()=>{
+  try {
+    let changed=false;
+    const actual=fixture({turnResults:['ok','hold','ok'],entryOverride:o=>{
+      if(!changed||!o.knownSession)return o;
+      const {session,kind,mode,professionalContentVersion,...common}=o.payload;
+      return {statusCode:200,payload:{...common,kind:'HOLD',reasonCode:'PROFESSIONAL_CONTENT_UNAVAILABLE'}};
+    }});
+    const panel=await auditFirstRound(actual);panel.updatePracticeInput({detail:{value:'第二轮已获明确等待'}});await panel.submitPracticeTurn();
+    const reads=actual.entryReads.length;changed=true;await panel.openRoleplay();
+    expect(actual.entryReads).toHaveLength(reads+1);expect(actual.entryReads.at(-1).sessionId).toBe(sessionId);expect(actual.calls).toHaveLength(3);
+    expect(panel.data.practice).toMatchObject({kind:'hold',reason:'PROFESSIONAL_CONTENT_UNAVAILABLE',pending:'第二轮已获明确等待',turns:[{id:firstTurnId}],canResume:true});
+    changed=false;await panel.openRoleplay();
+    expect(panel.data.practice).toMatchObject({kind:'resume',pending:'第二轮已获明确等待',canRetry:true,turns:[{id:firstTurnId}]});expect(actual.calls).toHaveLength(3);
+    await panel.retryPractice();expect(actual.calls).toHaveLength(4);expect(panel.data.practice.turns.map(t=>t.roundNumber)).toEqual([1,2]);expect(panel.data.practiceInput).toBe('');
+  }finally{vi.unstubAllGlobals();}
+});
+it('A2-01 HELD_RETRY_PREFLIGHT_500 preserves the pending expression and verified round, without repeating POST on mere read',async()=>{
+  try{
+    let fail=false;const actual=fixture({turnResults:['ok','hold','ok'],entryOverride:o=>{if(fail&&o.knownSession){fail=false;return readFailure500;}return o;}});
+    const panel=await auditFirstRound(actual);panel.updatePracticeInput({detail:{value:'第二轮已获明确等待'}});await panel.submitPracticeTurn();
+    expect(panel.data.practice.kind).toBe('hold');fail=true;await panel.retryPractice();auditUnverifiedRead(panel,actual,'第二轮已获明确等待',3);
+    await panel.retryPractice();expect(actual.calls).toHaveLength(3);
+    await panel.openRoleplay();expect(actual.entryReads.at(-1).sessionId).toBe(sessionId);
+    expect(panel.data.practice).toMatchObject({kind:'resume',pending:'第二轮已获明确等待',canRetry:true,turns:[{id:firstTurnId}]});expect(actual.calls).toHaveLength(3);
+    await panel.retryPractice();expect(actual.calls).toHaveLength(4);expect(panel.data.practice.turns.map(t=>t.roundNumber)).toEqual([1,2]);
+  }finally{vi.unstubAllGlobals();}
+});
+
+it.each([
+  ['/api/v1/me',readFailure500], ['/api/v1/families/current',readFailureTimeout], ['/api/v1/cases',readFailure500],
+  ['/api/v1/cases/{id}/scene/nodes/{nodeCode}',readFailureTimeout], ['/api/v1/cases/{id}/scene/nodes/{nodeCode}',{statusCode:200,payload:{}}], [entryRoute,readFailure500], [entryRoute,readFailureTimeout],
+])('A2 scope: same-session pre-dispatch failure at %s preserves a private unsent round but never releases it before recheck',async(path,failure)=>{
+  try{
+    let armed=false;const actual=fixture({readFault:route=>{if(armed&&route===path){armed=false;return failure;}}});
+    const panel=await auditFirstRound(actual);panel.updatePracticeInput({detail:{value:'本人未发送的第二轮'}});
+    armed=true;await panel.submitPracticeTurn();auditUnverifiedRead(panel,actual,'本人未发送的第二轮',2);
+    await panel.refreshPractice();expect(actual.entryReads.at(-1).sessionId).toBe(sessionId);
+    expect(panel.data.practice).toMatchObject({kind:'resume',canRetry:true,pending:'本人未发送的第二轮',turns:[{id:firstTurnId}]});
+    expect(actual.calls).toHaveLength(2);await panel.retryPractice();expect(actual.calls).toHaveLength(3);
+    expect(panel.data.practice.turns.map(t=>t.roundNumber)).toEqual([1,2]);expect(panel.data.practiceInput).toBe('');
+  }finally{vi.unstubAllGlobals();}
+});
+it.each(['refresh','open','resume','held-retry'])('A2 scope: actual invalid private response header during %s hides old private text and preserves the original recovery pointer',async(action)=>{
+  try{
+    let armed=false;const actual=fixture({turnResults:action==='held-retry'?['ok','hold','ok']:['ok','ok'],entryOverride:o=>{
+      if(armed&&o.knownSession){armed=false;return {...o,header:{'content-type':'application/json'}};}return o;
+    }});
+    const panel=await auditFirstRound(actual);panel.updatePracticeInput({detail:{value:'保存原有表达'}});
+    if(action==='resume')await panel.refreshPractice();
+    if(action==='held-retry')await panel.submitPracticeTurn();
+    const before=actual.calls.length;armed=true;
+    if(action==='resume')await panel.resumePractice();else if(action==='open')await panel.openRoleplay();else if(action==='held-retry')await panel.retryPractice();else await panel.refreshPractice();
+    auditUnverifiedRead(panel,actual,'保存原有表达',before);
+    await panel.refreshPractice();expect(actual.entryReads.at(-1).sessionId).toBe(sessionId);expect(panel.data.practice).toMatchObject({kind:'resume',turns:[{id:firstTurnId}]});expect(actual.calls).toHaveLength(before);
+    if(action==='held-retry'){expect(panel.data.practice.pending).toBe('保存原有表达');await panel.retryPractice();}
+    else {await panel.resumePractice();expect(panel.data.practiceInput).toBe('保存原有表达');await panel.submitPracticeTurn();}
+    expect(actual.calls).toHaveLength(before+1);expect(panel.data.practice.turns).toHaveLength(2);
+  }finally{vi.unstubAllGlobals();}
+});
+it.each([[401,'UNAUTHENTICATED'],[403,'FORBIDDEN'],[404,'CASE_NOT_FOUND'],[409,'STALE_CASE_VERSION'],[422,'VALIDATION_ERROR']])('A2 scope: genuine same-session HTTP %i rejection clears data instead of deferring an unauthorized retry',async(statusCode,code)=>{
+  try{
+    let armed=false;const actual=fixture({readFault:route=>armed&&route===entryRoute?{statusCode,payload:{code,message:'synthetic denial'}}:undefined});
+    const panel=await auditFirstRound(actual);panel.updatePracticeInput({detail:{value:'不再允许的旧表达'}});armed=true;
+    await panel.submitPracticeTurn();expect(panel.data.practice).toEqual({kind:'unavailable'});expect(panel.data.practiceInput).toBe('');expect(actual.calls).toHaveLength(2);
+    armed=false;await panel.openRoleplay();expect(actual.entryReads.at(-1).sessionId).toBe(null);expect(panel.data.practice.kind).toBe('ready');expect(actual.calls).toHaveLength(2);
+  }finally{vi.unstubAllGlobals();}
+});
+it.each([
+  ['/api/v1/me',{statusCode:200,payload:{account:{id:testReadContext.accountId,createdAt:date,status:'ACTIVE'},person:{id:family,createdAt:date,profile:{ageBand:'ADULT',minorMode:false,verifiedSource:'SELF_STATEMENT'}}}}],
+  ['/api/v1/families/current',{statusCode:200,payload:{id:person,createdAt:date,isManager:true}}],
+  ['/api/v1/cases',{statusCode:200,payload:{items:[{...overview,status:'OPEN',version:locator.version+1}]}}],
+  ['/api/v1/cases',{statusCode:200,payload:{items:[{...overview,status:'OPEN'},{...overview,id:family,status:'OPEN'}]}}],
+])('A2 scope: authoritative mismatched or ambiguous subject at %s cannot retain old private progress',async(path,fault)=>{
+  try{
+    let armed=false;const actual=fixture({readFault:route=>armed&&route===path?fault:undefined});
+    const panel=await auditFirstRound(actual);panel.updatePracticeInput({detail:{value:'旧人旧案私有输入'}});armed=true;
+    await panel.refreshPractice();expect(panel.data.practice).toEqual({kind:'unavailable'});expect(panel.data.practiceInput).toBe('');expect(actual.calls).toHaveLength(2);
+    armed=false;await panel.openRoleplay();expect(actual.entryReads.at(-1).sessionId).toBe(null);expect(panel.data.practice.kind).toBe('ready');expect(actual.calls).toHaveLength(2);
+  }finally{vi.unstubAllGlobals();}
+});
+it.each(['callback','throw'])('A2 scope: local key generation %s failure before dispatch, recovers exactly the retained session by read and explicit retry',async(failure)=>{
+  try{
+    const actual=fixture();const panel=await auditFirstRound(actual);panel.updatePracticeInput({detail:{value:'尚未发送的原表达'}});
+    let fail=true;vi.stubGlobal('wx',{getRandomValues:o=>{if(fail){if(failure==='throw')throw Error('synthetic local generator unavailable');o.fail();}else o.success({randomValues:new Uint8Array(16).buffer});}});
+    await panel.submitPracticeTurn();auditUnverifiedRead(panel,actual,'尚未发送的原表达',2);
+    fail=false;await panel.refreshPractice();expect(actual.entryReads.at(-1).sessionId).toBe(sessionId);expect(panel.data.practice).toMatchObject({kind:'resume',canRetry:true,pending:'尚未发送的原表达'});expect(actual.calls).toHaveLength(2);
+    await panel.retryPractice();expect(actual.calls).toHaveLength(3);expect(panel.data.practiceInput).toBe('');
+  }finally{vi.unstubAllGlobals();}
+});
+it('A2 scope: start command read failure before any session can only be restored to an explicitly available start',async()=>{
+  try{
+    let armed=false;const actual=fixture({entryOverride:o=>armed?readFailure500:o});const panel=await mountPanel(actual.transport,ordinaryContext);
+    await panel.openRoleplay();expect(panel.data.practice.kind).toBe('ready');armed=true;panel.startPractice();await vi.waitFor(()=>expect(panel.data.practice.kind).toBe('read-pending'));expect(actual.calls).toHaveLength(0);
+    armed=false;await panel.refreshPractice();expect(panel.data.practice.kind).toBe('ready');expect(actual.calls).toHaveLength(0);panel.startPractice();await vi.waitFor(()=>expect(panel.data.practice.kind).toBe('open'));expect(actual.calls).toHaveLength(1);
+  }finally{vi.unstubAllGlobals();}
+});
+it.each(['rate','select'])('A2 scope: before %s, read failure retains known rounds and never dispatches that action without explicit retry',async(which)=>{
+  try{
+    let armed=false;const actual=fixture({entryOverride:o=>armed?readFailure500:o});const panel=await auditFirstRound(actual);
+    panel.updatePracticeInput({detail:{value:'第二轮合成'}});await panel.submitPracticeTurn();
+    if(which==='select'){panel.ratePractice({currentTarget:{dataset:{turnId:firstTurnId,rating:4}}});await vi.waitFor(()=>expect(panel.data.practice.turns[0].userRating).toBe(4));}
+    const before=actual.calls.length;armed=true;
+    if(which==='select')panel.selectPractice({currentTarget:{dataset:{turnId:firstTurnId}}});else panel.ratePractice({currentTarget:{dataset:{turnId:firstTurnId,rating:4}}});
+    await vi.waitFor(()=>expect(panel.data.practice.kind).toBe('read-pending'));expect(actual.calls).toHaveLength(before);
+    armed=false;await panel.refreshPractice();expect(panel.data.practice).toMatchObject({kind:'resume',canRetry:true,turns:[{id:firstTurnId},{id:secondTurnId}],pendingLabel:which==='select'?'待重试：保存第 1 轮作为模拟参考。':'待重试：第 1 轮评分 4 分。'});expect(actual.calls).toHaveLength(before);
+    await panel.retryPractice();expect(actual.calls).toHaveLength(before+1);expect(actual.calls.at(-1)[0].split('/').at(-1)).toBe(which);expect(panel.data.practice.kind).toBe(which==='select'?'saved':'open');
+  }finally{vi.unstubAllGlobals();}
+});
+it('A2 scope: after a dispatched uncertain turn, even a failed read and recovery cannot resurrect a retry',async()=>{
+  try{
+    const actual=fixture({turnResults:['ok','network'],entryOverride:o=>o.writes===3?readFailure500:o});const panel=await auditFirstRound(actual);
+    panel.updatePracticeInput({detail:{value:'写后不确定的表达'}});await panel.submitPracticeTurn();
+    expect(panel.data.practice).toEqual({kind:'unconfirmed'});expect(panel.data.practiceInput).toBe('写后不确定的表达');const count=actual.calls.length;
+    await panel.openRoleplay();await panel.refreshPractice();await panel.retryPractice();await panel.resumePractice();expect(actual.calls).toHaveLength(count);expect(panel.data.practice).toEqual({kind:'unconfirmed'});
+  }finally{vi.unstubAllGlobals();}
+});
+it('A2 scope: switching local authority while preflight is suspended clears draft and never replays its old session',async()=>{
+  try{
+    const mutable={...ordinaryContext};let armed=false;const actual=fixture({readFault:route=>armed&&route===entryRoute?readFailure500:undefined});const panel=await auditFirstRound(actual,mutable);panel.updatePracticeInput({detail:{value:'旧范围草稿'}});
+    armed=true;await panel.refreshPractice();auditUnverifiedRead(panel,actual,'旧范围草稿',2);mutable.personId=family;armed=false;
+    await panel.openRoleplay();expect(panel.data.practice).toEqual({kind:'unavailable'});expect(panel.data.practiceInput).toBe('');expect(actual.calls).toHaveLength(2);
+  }finally{vi.unstubAllGlobals();}
+});
+
+
+it('A2 scope: losing write capability on a still-readable mounted binding clears the previous live private practice',async()=>{
+  try{
+    const mutable={...ordinaryContext,phoneContractRead:true};const actual=fixture();const panel=await auditFirstRound(actual,mutable);panel.updatePracticeInput({detail:{value:'本人原有私有草稿'}});mutable.readOnly=true;
+    await panel.openRoleplay();expect(panel.data.practice).toEqual({kind:'unavailable'});expect(panel.data.practiceInput).toBe('');expect(actual.calls).toHaveLength(2);
+  }finally{vi.unstubAllGlobals();}
 });

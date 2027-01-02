@@ -13,10 +13,11 @@ type Hold = components['schemas']['PhoneUseRoleplayHoldResponse']['reasonCode'];
 type Action = { kind: 'start' } | { kind: 'turn'; text: string }
   | { kind: 'rate'; turnId: string; rating: number } | { kind: 'select'; turnId: string };
 export type RoleplayState =
-  | { kind: 'ready' | 'loading' | 'unavailable' | 'unconfirmed' }
+  | { kind: 'ready' | 'loading' | 'unavailable' | 'unconfirmed' | 'read-pending' }
   | { kind: 'hold'; reason: Hold; canResume: boolean;
-      version?: string; turns?: Turn[]; pending?: string }
-  | { kind: 'resume' | 'open'; version: string; turns: Turn[] }
+      version?: string; turns?: Turn[]; pending?: string; pendingLabel?: string }
+  | { kind: 'resume'; version: string; turns: Turn[]; pending?: string; pendingLabel?: string; canRetry?: true }
+  | { kind: 'open'; version: string; turns: Turn[] }
   | { kind: 'saved-reference'; version: string; round: number }
   | { kind: 'saved'; version: string; selected: Turn };
 
@@ -48,15 +49,30 @@ export function createRoleplay(transport: Transport, context: PhoneContractConte
     session = undefined; turns = []; held = undefined; startVersion = undefined;
     show({ kind: 'unavailable' });
   }
+  // A read that returned no authoritative result is not a changed authority.
+  // Never expose retained private progress while this binding is unverified.
+  // A real changed/denied scope, on the other hand, discards it immediately.
+  function readPending(action = held): void {
+    if (readDenied || !sameBinding() || !writable() || (!session && !startVersion && !action)) { unavailable(); return; }
+    held = action;
+    show({ kind: 'read-pending' });
+  }
+  function deniedRead(result: { kind: string; status?: number; readFailureStatus?: number }): boolean {
+    const issue = currentReadIssue(result);
+    return issue === 'denied' || issue === 'conflict'
+      || (result.kind === 'http' ? result.status : result.readFailureStatus) === 422;
+  }
   async function recheckNode() {
     readDenied = false;
     if (!sameBinding()) { readDenied = true; return undefined; }
+    let sawReadFailure = false;
     const current = await createJourney(transport).readAuthorisedCurrent(context, signal, false, issue => {
+      sawReadFailure = true;
       if (issue === 'denied' || issue === 'conflict') readDenied = true;
     });
     if (!sameBinding() || current.kind !== 'current' || current.status !== 'OPEN' || current.caseId !== binding.caseId
       || current.version !== binding.version) {
-      if (!sameBinding() || current.kind !== 'unknown') readDenied = true;
+      if (!sameBinding() || current.kind !== 'unknown' || !sawReadFailure) readDenied = true;
       return undefined;
     }
     const response = await transport.request(nodePath, 'get', {
@@ -65,19 +81,25 @@ export function createRoleplay(transport: Transport, context: PhoneContractConte
     if (sameBinding() && response.kind === 'data' && response.status === 200 && response.data.caseId === binding.caseId
       && response.data.caseVersion === binding.version && response.data.scenePackageVersion === 'v1'
       && response.data.node.nodeCode === 'A4003' && response.data.node.sourceNodeCode === 'A4003') return response.data;
-    if (response.kind === 'data' || ['denied', 'conflict'].includes(currentReadIssue(response))) readDenied = true;
+    if (response.kind === 'data' || deniedRead(response)) readDenied = true;
     return undefined;
   }
   type Node = NonNullable<Awaited<ReturnType<typeof recheckNode>>>;
   const isAvailable = (node: Node) => node.node.status === 'AVAILABLE' || node.node.status === 'IN_PROGRESS';
 
   async function currentEntry(active = session): Promise<{ entry: Entry; node: Node } | undefined> {
+    // This boundary is read-only, even if the platform unexpectedly rejects
+    // rather than returning its ordinary typed failure. No command was sent here.
+    try { return await readEntry(active); }
+    catch { if (!sameBinding()) readDenied = true; return undefined; }
+  }
+  async function readEntry(active: Session | undefined): Promise<{ entry: Entry; node: Node } | undefined> {
     const node = await recheckNode();
     if (!node || !sameBinding()) return undefined;
     const result = await transport.request(entryPath, 'get', { bearerToken: binding.bearerToken, signal, classifyReadFailure: true,
       pathParams: { id: binding.caseId }, ...(active ? { query: { sessionId: active.id } } : {}) });
     if (!sameBinding() || result.kind !== 'data' || result.status !== 200) {
-      if (!sameBinding() || ['denied', 'conflict'].includes(currentReadIssue(result))) readDenied = true;
+      if (!sameBinding() || deniedRead(result)) readDenied = true;
       return undefined;
     }
     const entry = result.data;
@@ -112,44 +134,69 @@ export function createRoleplay(transport: Transport, context: PhoneContractConte
       && data.simulationRole === 'ADULT_PLAYS_CHILD_AI_SIMULATES_PARENT'
       && Number.isSafeInteger(data.revision) && data.revision > 0;
   }
+  // An explicit retry for a rating or selection also names the retained
+  // command, rather than letting a generic button silently choose a result.
+  function pendingLabel(action?: Action): string | undefined {
+    if (!action || action.kind === 'turn') return undefined;
+    if (action.kind === 'start') return '待重试：开始本次模拟练习。';
+    const round = turns.find(turn => turn.id === action.turnId)?.roundNumber;
+    if (!round) return undefined;
+    return action.kind === 'rate' ? `待重试：第 ${round} 轮评分 ${action.rating} 分。` : `待重试：保存第 ${round} 轮作为模拟参考。`;
+  }
   function waiting(reason: Hold, action?: Action): void {
     held = action;
     const version = session?.professionalContentVersion;
+    const label = pendingLabel(action);
     show({ kind: 'hold', reason, canResume: !!action,
       ...(version ? { version, turns: [...turns] } : {}),
-      ...(action?.kind === 'turn' && version ? { pending: action.text.trim() } : {}) });
+      ...(action?.kind === 'turn' && version ? { pending: action.text.trim() } : {}),
+      ...(label ? { pendingLabel: label } : {}) });
   }
   async function open(): Promise<void> {
-    if (busy || signal.cancelled || state === 'unconfirmed') return;
-    // A pending HOLD is retried only by the explicit retry action, not by a read.
-    if (held) return;
+    if (busy || signal.cancelled) return;
+    if (!sameBinding() || ((session || startVersion || held) && !writable())) { unavailable(); return; }
+    if (state === 'unconfirmed') return;
+    // Reopening always reads the actual current conditions, including with a
+    // pending expression; it never dispatches that retained action.
     busy = true;
     show({ kind: 'loading' });
     try {
       const current = await currentEntry();
-      if (!current) { unavailable(); return; }
+      if (!current) { readPending(); return; }
+      if ((session || startVersion || held) && !writable()) { unavailable(); return; }
       const { entry, node } = current;
       if (entry.kind === 'HISTORY') {
         if (!history(node, entry.reference)) { unavailable(); return; }
         const { professionalContentVersion, roundNumber } = entry.reference;
-        session = undefined; turns = []; startVersion = undefined;
+        session = undefined; turns = []; startVersion = undefined; held = undefined;
         show({ kind: 'saved-reference', version: professionalContentVersion, round: roundNumber });
-      } else if (entry.kind === 'HOLD') waiting(entry.reasonCode);
+      } else if (entry.kind === 'HOLD') waiting(entry.reasonCode, held);
       else if (!writable()) unavailable();
-      else if (session && matchesResume(entry, session)) show({ kind: 'resume', version: session.professionalContentVersion, turns: [...turns] });
-      else if (!session && entry.mode === 'START') { startVersion = entry.professionalContentVersion; show({ kind: 'ready' }); }
+      else if (session && matchesResume(entry, session)) {
+        const label = pendingLabel(held);
+        show({ kind: 'resume', version: session.professionalContentVersion, turns: [...turns],
+          ...(held ? { canRetry: true } : {}), ...(held?.kind === 'turn' ? { pending: held.text.trim() } : {}),
+          ...(label ? { pendingLabel: label } : {}) });
+      }
+      else if (!session && entry.mode === 'START' && (!startVersion || entry.professionalContentVersion === startVersion)) {
+        startVersion = entry.professionalContentVersion; held = undefined; show({ kind: 'ready' });
+      }
       else unavailable();
     } finally { busy = false; }
   }
   async function resume(): Promise<void> {
-    if (busy || state !== 'resume' || !session || !writable()) return;
+    if (busy || signal.cancelled) return;
+    if (!writable()) { unavailable(); return; }
+    if (state !== 'resume' || !session || held) return;
     busy = true;
     const active = session;
     show({ kind: 'loading' });
     try {
       const current = await currentEntry(active);
-      if (current?.entry.kind === 'HOLD') waiting(current.entry.reasonCode);
-      else if (current && matchesResume(current.entry, active)) show({ kind: 'open', version: active.professionalContentVersion, turns: [...turns] });
+      if (!current) { readPending(); return; }
+      if (!writable()) { unavailable(); return; }
+      if (current.entry.kind === 'HOLD') waiting(current.entry.reasonCode);
+      else if (matchesResume(current.entry, active)) show({ kind: 'open', version: active.professionalContentVersion, turns: [...turns] });
       else unavailable();
     } finally { busy = false; }
   }
@@ -168,8 +215,10 @@ export function createRoleplay(transport: Transport, context: PhoneContractConte
       && turn.provenance === 'SIMULATION' && turn.modelRef === chosen.modelRef && turn.promptVersionRef === chosen.promptVersionRef;
   }
   async function act(action: Action, retry = false): Promise<string | undefined> {
-    if (busy || !writable() || (retry ? state !== 'hold' || held !== action
-      : action.kind === 'start' ? state !== 'ready' : state !== 'open')) return;
+    if (busy || signal.cancelled) return;
+    if (!writable()) { unavailable(); return; }
+    if (retry ? (state !== 'hold' && state !== 'resume') || held !== action
+      : action.kind === 'start' ? state !== 'ready' : state !== 'open') return;
     const active = session;
     const version = active?.professionalContentVersion ?? startVersion;
     if (!version || (action.kind === 'start' ? !!active : !active)) return;
@@ -182,14 +231,16 @@ export function createRoleplay(transport: Transport, context: PhoneContractConte
     let verifiedTurnText: string | undefined;
     try {
       const current = await currentEntry(active);
-      if (!current || !writable()) { unavailable(); return; }
+      if (!current) { readPending(action); return; }
+      if (!writable()) { unavailable(); return; }
       const { entry } = current;
       if (entry.kind === 'HOLD') { waiting(entry.reasonCode, action); return; }
       if (action.kind === 'start' ? entry.kind !== 'READY' || entry.mode !== 'START' || entry.professionalContentVersion !== version
         : !active || !matchesResume(entry, active)) { unavailable(); return; }
-      const key = await makeKey();
+      let key: string | undefined;
+      try { key = await makeKey(); } catch { /* This action has not reached the transport. */ }
       if (!writable()) { unavailable(); return; }
-      if (!key) { unavailable(); return; }
+      if (!key) { readPending(action); return; }
       const options = { bearerToken: binding.bearerToken, signal, header: { 'Idempotency-Key': key } };
       const expectedCaseVersion = binding.version;
       const denied = (result: {kind: string; status?: number}) => result.kind === 'http' && [401, 403, 404, 409, 422].includes(result.status ?? 0);

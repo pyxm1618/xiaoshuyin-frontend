@@ -3,9 +3,9 @@
   "kind": "implementation",
   "feature": "011-fe-phone-contract-preparation",
   "files": {
-    "apps/miniprogram/pages/phone-contract-preparation/index.ts": "ede2c6cd101ed5aa575f90e2b4cd180ad0b6df372352a3afc3b057240a302e3b",
-    "apps/miniprogram/pages/phone-contract-preparation/index.wxml": "7c68d30d1ec907959c12eb9a7ec6a90da3a715aed7c112330a8e2eada4269c29",
-    "apps/miniprogram/pages/phone-contract-preparation/roleplay.ts": "ce59e5f4d91457a33962bea08d1537caea4312ab6b67501ab5471b023defae38",
-    "tests/phone-contract-preparation/roleplay.test.mjs": "92f84bc1639aebd75a5b745af62aaa109fc050fd71748f5086818475bb3a1bb6"
+    "apps/miniprogram/pages/phone-contract-preparation/index.ts": "2fe98283dbbfa7fe2789713b6e871e5a987d9f447f5e3122f1cb614e1d3f8747",
+    "apps/miniprogram/pages/phone-contract-preparation/index.wxml": "3dfc3d44880373747f914e6f8a93b324ec05a3a394207da12dadf849049233c0",
+    "apps/miniprogram/pages/phone-contract-preparation/roleplay.ts": "a8e3dacb113ff5241023e53e06b31ef4aebc6dbd13914e3cf8070d99be620d93",
+    "tests/phone-contract-preparation/roleplay.test.mjs": "503bec0c599bb88e6258162115193112b12bdf0d076743f9a554204026d3db13"
   }
 }
