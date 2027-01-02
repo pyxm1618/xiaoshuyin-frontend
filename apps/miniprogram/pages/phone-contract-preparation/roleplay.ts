@@ -9,7 +9,8 @@ type Session = components['schemas']['PhoneUseRoleplaySessionDto'];
 type Turn = components['schemas']['PhoneUseRoleplayTurnDto'];
 type Entry = components['schemas']['PhoneUseRoleplayEntryResponse'];
 type Reference = Extract<Entry, {kind: 'HISTORY'}>['reference'];
-type Hold = components['schemas']['PhoneUseRoleplayHoldResponse']['reasonCode'];
+type CommandHold = components['schemas']['PhoneUseRoleplayHoldResponse'];
+type Hold = CommandHold['reasonCode'];
 // Only a SELECT that reached the command boundary has this distinct evidence.
 // A known turn and a current artifact can confirm the reference, not invent a
 // missing command receipt or give permission to repeat that command.
@@ -140,6 +141,45 @@ export function createRoleplay(transport: Transport, context: PhoneContractConte
       && data.simulationRole === 'ADULT_PLAYS_CHILD_AI_SIMULATES_PARENT'
       && Number.isSafeInteger(data.revision) && data.revision > 0;
   }
+  // Only for already persisted success receipts. Migration 017's actual text
+  // storage counts Unicode scalars, not JS UTF16 units; PostgreSQL UTF8 cannot
+  // store NUL or lone surrogates. This is not a frontend request/eligibility
+  // rule, nor a guess about model identifiers or private authority values.
+  function storedReceiptText(value: string, maximum?: number): boolean {
+    let length = 0;
+    for (const character of value) {
+      const point = character.codePointAt(0);
+      if (point === undefined || point === 0 || (point >= 0xd800 && point <= 0xdfff)) return false;
+      length++;
+      if (maximum !== undefined && length > maximum) return false;
+    }
+    return length > 0;
+  }
+  function storedTurnText(value: string, maximum: number): boolean {
+    // The existing database btrim check trims ASCII spaces (not general JS
+    // whitespace). Preserve original text and do not normalize a receipt.
+    return storedReceiptText(value, maximum) && !value.startsWith(' ') && !value.endsWith(' ');
+  }
+  function currentTurnSource(ref: string | null): boolean {
+    return ref !== null && !!ref.trim() && storedReceiptText(ref);
+  }
+  function matchesNewSession(data: Session, version: string): boolean {
+    // INSERT creates the initial OPEN row. A general positive revision is not
+    // proof of a new session; only selection may advance its revision.
+    return matchesSession(data, version) && data.revision === 1 && data.status === 'OPEN'
+      && data.selectedTurnId === null && data.completedAt === null
+      && storedReceiptText(data.compliancePolicyRef, 256) && storedReceiptText(data.adapterRef, 256);
+  }
+  function matchesNewTurn(turn: Turn, active: Session, text: string): boolean {
+    // The fresh TURN command uses approved model/prompt identity and inserts
+    // that exact provenance. A nullable historical DTO does not make missing
+    // provenance a valid new generated-turn receipt. Do not guess its values.
+    return turn.sessionId === active.id && turn.simulatedChildInput === text.trim()
+      && storedTurnText(turn.simulatedChildInput, 8000) && storedTurnText(turn.simulatedParentOutput, 16000)
+      && !!turn.simulatedParentOutput.trim() && turn.roundNumber === turns.length + 1
+      && !turns.some(previous => previous.id === turn.id) && turn.provenance === 'SIMULATION'
+      && turn.userRating === null && currentTurnSource(turn.modelRef) && currentTurnSource(turn.promptVersionRef);
+  }
   // An explicit retry for a rating or selection also names the retained
   // command, rather than letting a generic button silently choose a result.
   function pendingLabel(action?: Action): string | undefined {
@@ -157,6 +197,18 @@ export function createRoleplay(transport: Transport, context: PhoneContractConte
       ...(version ? { version, turns: [...turns] } : {}),
       ...(action?.kind === 'turn' && version ? { pending: action.text.trim() } : {}),
       ...(label ? { pendingLabel: label } : {}) });
+  }
+  async function acceptCommandHold(receipt: CommandHold, action: Extract<Action, { kind: 'start' | 'turn' | 'select' }>,
+    before: number, active?: Session): Promise<void> {
+    // A write HOLD records one node CAS, unlike a read-only HOLD. CREATE and
+    // TURN do not send expectedNodeRevision: concurrent legitimate progress
+    // may have advanced the node before this transaction. SELECT binds that
+    // exact revision, so only it requires precisely one increment.
+    if (!Number.isSafeInteger(receipt.nodeRevision) || receipt.nodeRevision <= before
+      || (action.kind === 'select' && receipt.nodeRevision !== before + 1)) {
+      await uncertain(active); return;
+    }
+    waiting(receipt.reasonCode, action);
   }
   async function open(): Promise<void> {
     if (busy || signal.cancelled) return;
@@ -253,7 +305,8 @@ export function createRoleplay(transport: Transport, context: PhoneContractConte
   function ownTurn(turn: Turn, chosen: Turn): boolean {
     return turn.id === chosen.id && turn.sessionId === chosen.sessionId && turn.roundNumber === chosen.roundNumber
       && turn.simulatedChildInput === chosen.simulatedChildInput && turn.simulatedParentOutput === chosen.simulatedParentOutput
-      && turn.provenance === 'SIMULATION' && turn.modelRef === chosen.modelRef && turn.promptVersionRef === chosen.promptVersionRef;
+      && turn.provenance === 'SIMULATION' && turn.modelRef === chosen.modelRef && turn.promptVersionRef === chosen.promptVersionRef
+      && turn.createdAt === chosen.createdAt;
   }
   async function act(action: Action, retry = false): Promise<string | undefined> {
     if (busy || signal.cancelled) return;
@@ -290,9 +343,8 @@ export function createRoleplay(transport: Transport, context: PhoneContractConte
           ...options, pathParams: { id: binding.caseId }, body: { expectedCaseVersion, professionalContentVersion: version },
         });
         if (!writable() || denied(result)) { unavailable(); return; }
-        if (result.kind === 'data' && result.status === 200) { waiting(result.data.reasonCode, action); return; }
-        if (result.kind !== 'data' || result.status !== 201 || !matchesSession(result.data, version)
-          || result.data.status !== 'OPEN' || result.data.selectedTurnId !== null || result.data.completedAt !== null) { await uncertain(active); return; }
+        if (result.kind === 'data' && result.status === 200) { await acceptCommandHold(result.data, action, entry.nodeRevision, active); return; }
+        if (result.kind !== 'data' || result.status !== 201 || !matchesNewSession(result.data, version)) { await uncertain(active); return; }
         session = result.data;
       } else if (active) {
         const pathParams = { id: binding.caseId, sessionId: active.id };
@@ -302,11 +354,8 @@ export function createRoleplay(transport: Transport, context: PhoneContractConte
               simulatedChildInput: action.text.trim() },
           });
           if (!writable() || denied(result)) { unavailable(); return; }
-          if (result.kind === 'data' && result.status === 200) { waiting(result.data.reasonCode, action); return; }
-          if (result.kind !== 'data' || result.status !== 201 || result.data.sessionId !== active.id
-            || result.data.simulatedChildInput !== action.text.trim() || !result.data.simulatedParentOutput.trim()
-            || result.data.roundNumber !== turns.length + 1 || turns.some(turn => turn.id === result.data.id)
-            || result.data.provenance !== 'SIMULATION' || result.data.userRating !== null) { await uncertain(active); return; }
+          if (result.kind === 'data' && result.status === 200) { await acceptCommandHold(result.data, action, entry.nodeRevision, active); return; }
+          if (result.kind !== 'data' || result.status !== 201 || !matchesNewTurn(result.data, active, action.text)) { await uncertain(active); return; }
           turns = [...turns, result.data];
           verifiedTurnText = result.data.simulatedChildInput;
         } else if (action.kind === 'rate') {
@@ -345,16 +394,13 @@ export function createRoleplay(transport: Transport, context: PhoneContractConte
           }
           if (result.status !== 200) { await uncertain(active); return; }
           const receipt = result.data;
-          if ('kind' in receipt) {
-            if (receipt.nodeRevision !== entry.nodeRevision + 1) { await uncertain(active); return; }
-            waiting(receipt.reasonCode, action); return;
-          }
+          if ('kind' in receipt) { await acceptCommandHold(receipt, action, entry.nodeRevision, active); return; }
           const { session: completed, selectedTurn } = receipt;
           if (!matchesSession(completed, version) || completed.id !== active.id || completed.status !== 'COMPLETED'
             || completed.selectedTurnId !== action.turnId || completed.revision !== active.revision + 1 || !completed.completedAt
             || completed.createdAt !== active.createdAt || completed.adapterRef !== active.adapterRef
             || completed.compliancePolicyRef !== active.compliancePolicyRef || !chosen || !ownTurn(selectedTurn, chosen)
-            || selectedTurn.createdAt !== chosen.createdAt || selectedTurn.userRating !== chosen.userRating) { await uncertain(active); return; }
+            || selectedTurn.userRating !== chosen.userRating) { await uncertain(active); return; }
           selectionCheck = { session: completed, turn: selectedTurn, beforeNodeRevision: entry.nodeRevision, received: true };
           await checkSelection(true);
           return;

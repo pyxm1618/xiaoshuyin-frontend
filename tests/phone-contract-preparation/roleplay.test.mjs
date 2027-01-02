@@ -18,10 +18,10 @@ const session = { id: sessionId, caseId, familyId: family, actorPersonId: person
   compliancePolicyRef: 'synthetic', adapterRef: 'synthetic', selectedTurnId: null, revision: 1,
   createdAt: date, completedAt: null };
 
-function fixture({ approved = true, hold = false, turnResults = [], roleplayContext, entryOverride, actorOverrides = {}, readFault, selectOutcome, nodeOverride, selectReceiptOverride, writeFault, selectWire, selectNativeFailure, selectPending, selectNativeThrow, localSelectFailure, independentHistoryAfterLocalReject, selectNoCommit, otherWriteWire } = {}) {
+function fixture({ approved = true, hold = false, turnResults = [], roleplayContext, entryOverride, actorOverrides = {}, readFault, selectOutcome, nodeOverride, selectReceiptOverride, writeFault, selectWire, selectNativeFailure, selectPending, selectNativeThrow, localSelectFailure, independentHistoryAfterLocalReject, selectNoCommit, otherWriteWire, afterBusiness, commits=[], initialRevision=1, concurrentProgress } = {}) {
   const { transport: actor } = scenario({ '/api/v1/cases': [200, { items: [{ ...overview, status: 'OPEN' }] }], ...actorOverrides });
   let nodeStatus = 'IN_PROGRESS';
-  let nodeRevision = 1;
+  let nodeRevision = initialRevision;
   const calls = [];
   const selections = [];
   let selected;
@@ -67,6 +67,7 @@ function fixture({ approved = true, hold = false, turnResults = [], roleplayCont
         if (path !== basePath + '/entry' && nodeOverride) payload = nodeOverride(payload);
       } else {
         const body = JSON.parse(options.data);
+        if(concurrentProgress?.(path,body)) nodeRevision++;
         calls.push([path, body, options.header['Idempotency-Key']]);
         const wire = otherWriteWire?.(path, body);
         if(wire){queueMicrotask(()=>options.success(wire));return{abort(){}};}
@@ -138,6 +139,11 @@ function fixture({ approved = true, hold = false, turnResults = [], roleplayCont
             return {abort(){selectAborts++;}};
           }
         }
+      }
+      if (options.method === 'POST') {
+        commits.push({path:path.split('/').at(-1),statusCode,round:payload?.roundNumber,branch:payload?.kind??payload?.status??null,nodeRevision});
+        const override=afterBusiness?.({path:path.split('/').at(-1),statusCode,payload,nodeRevision,commit:commits.length});
+        if(override){queueMicrotask(()=>options.success(override));return{abort(){}};}
       }
       queueMicrotask(() => options.success({ statusCode, data: JSON.stringify(payload),
         header: responseHeaders ?? { 'content-type': 'application/json', ...(path === basePath + '/entry' ? { 'Cache-Control': 'private, no-store' } : {}) } }));
@@ -1119,5 +1125,218 @@ it('F02 lost authority while actual selection response is pending prevents recov
     mutable.accountId=family;actual.releaseSelect();await vi.waitFor(()=>expect(panel.data.practice.kind).toBe('unavailable'));
     expect(actual.selections).toEqual([{controllerObserver:true,handoff:1,native:1,kind:'invalid',status:undefined}]);
     expect(panel.data.practiceInput).toBe('');expect(actual.calls).toHaveLength(5);
+  }finally{vi.unstubAllGlobals();}
+});
+
+// F03-F05 unified command receipt contract: actual HTTP decoder, original
+// registered component, source-aware distinction from ordinary read HOLD.
+const f03Response=(statusCode,payload)=>({statusCode,data:JSON.stringify(payload),header:{'content-type':'application/json'}});
+const f03Hold=nodeRevision=>f03Response(200,{kind:'HOLD',nodeCode:'A4003',status:'IN_PROGRESS',nodeRevision,reasonCode:'DOWNSTREAM_AI_UNAVAILABLE'});
+it.each([['roleplays',7],['roleplays',6],['turns',7],['turns',6]])('F03 credible-looking %s nonadvancing HOLD revision %s cannot authorize repeat write',async(op,revision)=>{
+  try{
+    let once=true;const commits=[];
+    const actual=fixture({initialRevision:7,commits,afterBusiness:o=>once&&o.path===op?(once=false,f03Hold(revision)):undefined});
+    const panel=await mountPanel(actual.transport,ordinaryContext);await panel.openRoleplay();panel.startPractice();
+    if(op==='turns'){await vi.waitFor(()=>expect(panel.data.practice.kind).toBe('open'));panel.updatePracticeInput({detail:{value:'同一段受控模拟'}});await panel.submitPracticeTurn();}
+    await vi.waitFor(()=>expect(panel.data.practice).toEqual({kind:'unconfirmed'}));
+    await panel.openRoleplay();await panel.retryPractice();await panel.resumePractice();
+    expect(panel.data.practice).toEqual({kind:'unconfirmed'});expect(commits.filter(x=>x.path===op)).toHaveLength(1);
+    expect(commits.filter(x=>x.path===op)[0].statusCode).toBe(201);
+  }finally{vi.unstubAllGlobals();}
+});
+it('F04 fresh CREATE 201 cannot open a misleading editor if its OPEN revision contradicts INSERT',async()=>{
+  try{
+    const actual=fixture({afterBusiness:o=>o.path==='roleplays'?f03Response(o.statusCode,{...o.payload,revision:2}):undefined});
+    const panel=await mountPanel(actual.transport,ordinaryContext);await panel.openRoleplay();panel.startPractice();
+    await vi.waitFor(()=>expect(panel.data.practice).toEqual({kind:'unconfirmed'}));
+    panel.updatePracticeInput({detail:{value:'不得开放假性输入'}});await panel.submitPracticeTurn();await panel.openRoleplay();panel.startPractice();
+    expect(panel.data.practiceInput).toBe('');expect(actual.calls).toHaveLength(1);
+  }finally{vi.unstubAllGlobals();}
+});
+it('F05 rating receipt cannot replace immutable turn creation time or enable a selection',async()=>{
+  try{
+    const actual=fixture({afterBusiness:o=>o.path==='rate'?f03Response(200,{...o.payload,createdAt:'2027-01-03T00:00:00.000Z'}):undefined});
+    const panel=await auditFirstRound(actual);panel.updatePracticeInput({detail:{value:'第二轮模拟'}});await panel.submitPracticeTurn();
+    panel.ratePractice({currentTarget:{dataset:{turnId:secondTurnId,rating:4}}});await vi.waitFor(()=>expect(panel.data.practice).toEqual({kind:'unconfirmed'}));
+    panel.selectPractice({currentTarget:{dataset:{turnId:secondTurnId}}});await panel.openRoleplay();await panel.retryPractice();
+    expect(actual.calls.filter(x=>x[0].endsWith('/rate'))).toHaveLength(1);expect(actual.calls.filter(x=>x[0].endsWith('/select'))).toHaveLength(0);
+  }finally{vi.unstubAllGlobals();}
+});
+it.each([['roleplays',false],['roleplays',true],['turns',false],['turns',true]])('F03 legitimate %s write HOLD with concurrent progress %s advances safely and requires explicit recovery',async(op,concurrent)=>{
+  try{
+    const commits=[];let once=true;
+    const actual=fixture({initialRevision:7,commits,...(op==='roleplays'?{hold:true}:{turnResults:['hold','ok']}),
+      concurrentProgress:path=>concurrent&&once&&path.split('/').at(-1)===op?(once=false,true):false});
+    const panel=await mountPanel(actual.transport,ordinaryContext);await panel.openRoleplay();panel.startPractice();
+    if(op==='turns'){await vi.waitFor(()=>expect(panel.data.practice.kind).toBe('open'));panel.updatePracticeInput({detail:{value:'保留这轮真实待表达'}});await panel.submitPracticeTurn();}
+    await vi.waitFor(()=>expect(panel.data.practice.kind).toBe('hold'));
+    expect(commits.find(c=>c.branch==='HOLD').nodeRevision).toBe(concurrent?9:8);
+    const n=actual.calls.length;
+    if(op==='turns'){expect(panel.data.practice.pending).toBe('保留这轮真实待表达');expect(panel.data.practiceInput).toBe('保留这轮真实待表达');}
+    await panel.openRoleplay();expect(actual.calls).toHaveLength(n);
+    if(op==='roleplays'){expect(panel.data.practice.kind).toBe('ready');panel.startPractice();await vi.waitFor(()=>expect(panel.data.practice.kind).toBe('open'));}
+    else{expect(panel.data.practice).toMatchObject({kind:'resume',canRetry:true});await panel.retryPractice();expect(panel.data.practice.kind).toBe('open');}
+    expect(actual.calls).toHaveLength(n+1);
+  }finally{vi.unstubAllGlobals();}
+});
+it.each([0,-1,2147483648,Number.MAX_SAFE_INTEGER+1,7.5])('F03 decoder-invalid or impossible HOLD nodeRevision %s never becomes a recoverable command',async(revision)=>{
+  try{
+    const actual=fixture({initialRevision:7,afterBusiness:o=>o.path==='turns'?f03Hold(revision):undefined});
+    const panel=await mountPanel(actual.transport,ordinaryContext);await panel.openRoleplay();panel.startPractice();await vi.waitFor(()=>expect(panel.data.practice.kind).toBe('open'));
+    panel.updatePracticeInput({detail:{value:'本次正式表达'}});await panel.submitPracticeTurn();
+    expect(panel.data.practice).toEqual({kind:'unconfirmed'});await panel.retryPractice();expect(actual.calls).toHaveLength(2);
+  }finally{vi.unstubAllGlobals();}
+});
+it.each([7,6,9])('F03 SELECT alone binds expectedNodeRevision; typed HOLD %s cannot be accepted relative to 7 unless +1',async(revision)=>{
+  try{
+    const actual=fixture({initialRevision:7,selectReceiptOverride:()=>({kind:'HOLD',nodeCode:'A4003',status:'IN_PROGRESS',nodeRevision:revision,reasonCode:'DOWNSTREAM_AI_UNAVAILABLE'})});
+    const panel=await f02SecondRated(actual);f02Select(panel);await vi.waitFor(()=>expect(panel.data.practice).toEqual({kind:'unconfirmed'}));
+    await panel.retryPractice();expect(actual.calls).toHaveLength(5);
+  }finally{vi.unstubAllGlobals();}
+});
+it('F03 true SELECT 7→8 HOLD still uses same selection and explicit retry',async()=>{
+  try{
+    const actual=fixture({initialRevision:7,selectOutcome:'hold'}),panel=await f02SecondRated(actual);
+    f02Select(panel);await vi.waitFor(()=>expect(panel.data.practice).toMatchObject({kind:'hold',canResume:true,pendingLabel:'待重试：保存第 2 轮作为模拟参考。'}));
+    const n=actual.calls.length;await panel.openRoleplay();expect(actual.calls).toHaveLength(n);
+    await panel.retryPractice();expect(panel.data.practice).toMatchObject({kind:'saved',selected:{id:secondTurnId}});expect(actual.calls).toHaveLength(n+1);
+  }finally{vi.unstubAllGlobals();}
+});
+it('F03 unchanged same-revision read-only HOLD remains a genuine read and cannot consume a write',async()=>{
+  try{
+    const actual=fixture({approved:false,initialRevision:7}),panel=await mountPanel(actual.transport,ordinaryContext);
+    await panel.openRoleplay();expect(panel.data.practice).toMatchObject({kind:'hold',canResume:false});
+    await panel.refreshPractice();expect(panel.data.practice).toMatchObject({kind:'hold',canResume:false});expect(actual.calls).toHaveLength(0);
+  }finally{vi.unstubAllGlobals();}
+});
+it.each([
+ ['wrong family',p=>({...p,familyId:person})],
+ ['wrong case',p=>({...p,caseId:family})],
+ ['wrong actor',p=>({...p,actorPersonId:family})],
+ ['wrong scene',p=>({...p,scenePackageVersion:'v2'})],
+ ['wrong source version',p=>({...p,professionalContentVersion:'synthetic-v2'})],
+ ['completed rather than fresh OPEN',p=>({...p,status:'COMPLETED',selectedTurnId:firstTurnId,completedAt:date})],
+ ['OPEN with selected reference',p=>({...p,selectedTurnId:firstTurnId})],
+ ['OPEN with completedAt',p=>({...p,completedAt:date})],
+ ['empty compliance provenance',p=>({...p,compliancePolicyRef:''})],
+ ['empty adapter provenance',p=>({...p,adapterRef:''})],
+])('F04 fresh CREATE receipt %s cannot open the editing surface',async(_name,change)=>{
+  try{
+    const actual=fixture({afterBusiness:o=>o.path==='roleplays'?f03Response(201,change(o.payload)):undefined});
+    const panel=await mountPanel(actual.transport,ordinaryContext);await panel.openRoleplay();panel.startPractice();await vi.waitFor(()=>expect(panel.data.practice).toEqual({kind:'unconfirmed'}));
+    panel.updatePracticeInput({detail:{value:'不能被接受的输入'}});await panel.submitPracticeTurn();await panel.openRoleplay();
+    expect(actual.calls).toHaveLength(1);expect(panel.data.practiceInput).toBe('');
+  }finally{vi.unstubAllGlobals();}
+});
+it('F04 fresh rev1 supports nonempty supplied technical refs without guessing their specific values',async()=>{
+  try{
+    const actual=fixture({afterBusiness:o=>o.path==='roleplays'?f03Response(201,{...o.payload,adapterRef:'  合法合成🧩  ',compliancePolicyRef:'合成-责任:01'}):undefined});
+    const panel=await auditFirstRound(actual);expect(panel.data.practice.kind).toBe('open');expect(actual.calls).toHaveLength(2);
+  }finally{vi.unstubAllGlobals();}
+});
+it.each([
+ ['different session',p=>({...p,sessionId:referenceId})],
+ ['wrong next round',p=>({...p,roundNumber:p.roundNumber+1})],
+ ['wrong actual input',p=>({...p,simulatedChildInput:'not-the-entered-text'})],
+ ['empty response',p=>({...p,simulatedParentOutput:' '})],
+ ['premature rating',p=>({...p,userRating:4})],
+ ['null model reference',p=>({...p,modelRef:null})],
+ ['empty model reference',p=>({...p,modelRef:' '})],
+ ['null prompt version',p=>({...p,promptVersionRef:null})],
+ ['empty prompt version',p=>({...p,promptVersionRef:' '})],
+])('F04/F05 uniform fresh TURN receipt provenance: %s cannot be counted as a verified round',async(_name,change)=>{
+  try{
+    const actual=fixture({afterBusiness:o=>o.path==='turns'?f03Response(201,change(o.payload)):undefined});
+    const panel=await mountPanel(actual.transport,ordinaryContext);await panel.openRoleplay();panel.startPractice();await vi.waitFor(()=>expect(panel.data.practice.kind).toBe('open'));
+    panel.updatePracticeInput({detail:{value:'真实输入待核'}});await panel.submitPracticeTurn();
+    expect(panel.data.practice).toEqual({kind:'unconfirmed'});expect(panel.data.practiceInput).toBe('真实输入待核');await panel.retryPractice();expect(actual.calls).toHaveLength(2);
+  }finally{vi.unstubAllGlobals();}
+});
+it('F04/F05 current TURN can have new nonempty model/prompt identifiers; no guessed equality across separately created rounds',async()=>{
+  try{
+    const actual=fixture({afterBusiness:o=>o.path==='turns'?f03Response(201,{...o.payload,modelRef:'合成模型-'+o.payload.roundNumber,promptVersionRef:'合法版本-'+o.payload.roundNumber}):undefined});
+    const panel=await auditFirstRound(actual);panel.updatePracticeInput({detail:{value:'真实第二轮'}});await panel.submitPracticeTurn();
+    expect(panel.data.practice.kind).toBe('open');expect(panel.data.practice.turns.map(t=>t.modelRef)).toEqual(['合成模型-1','合成模型-2']);expect(actual.calls).toHaveLength(3);
+  }finally{vi.unstubAllGlobals();}
+});
+const immutableTurnChanges=[
+ ['id',p=>({...p,id:referenceId})],['sessionId',p=>({...p,sessionId:referenceId})],['roundNumber',p=>({...p,roundNumber:p.roundNumber+1})],
+ ['simulatedChildInput',p=>({...p,simulatedChildInput:p.simulatedChildInput+'x'})],['simulatedParentOutput',p=>({...p,simulatedParentOutput:p.simulatedParentOutput+'x'})],
+ ['modelRef',p=>({...p,modelRef:'other-synthetic-model'})],['promptVersionRef',p=>({...p,promptVersionRef:'other-synthetic-prompt'})],
+ ['createdAt',p=>({...p,createdAt:new Date(Date.parse(p.createdAt)+86400000).toISOString()})],
+ ['rating itself',p=>({...p,userRating:3})]
+];
+it.each(immutableTurnChanges)('F05 RATE rejects changed owned %s instead of authorizing a subsequent SELECT',async(_name,change)=>{
+  try{
+    const actual=fixture({afterBusiness:o=>o.path==='rate'?f03Response(200,change(o.payload)):undefined});
+    const panel=await auditFirstRound(actual);panel.updatePracticeInput({detail:{value:'合成第二轮'}});await panel.submitPracticeTurn();
+    panel.ratePractice({currentTarget:{dataset:{turnId:secondTurnId,rating:5}}});await vi.waitFor(()=>expect(panel.data.practice).toEqual({kind:'unconfirmed'}));
+    f02Select(panel);await panel.openRoleplay();await panel.retryPractice();expect(actual.calls).toHaveLength(4);expect(actual.selections).toHaveLength(0);
+  }finally{vi.unstubAllGlobals();}
+});
+it.each(immutableTurnChanges)('F05 SELECT uses the same owned turn comparator for %s; does not conceal a credible contradiction behind a correct HISTORY',async(_name,change)=>{
+  try{
+    const actual=fixture({selectReceiptOverride:p=>({...p,selectedTurn:change(p.selectedTurn)})});
+    const panel=await f02SecondRated(actual);f02Select(panel);await vi.waitFor(()=>expect(panel.data.practice).toEqual({kind:'unconfirmed'}));
+    await panel.refreshPractice();await panel.openRoleplay();expect(panel.data.practice.kind).toBe('unconfirmed');expect(actual.calls).toHaveLength(5);
+  }finally{vi.unstubAllGlobals();}
+});
+it('F05 if SELECT decoder cannot trust provenance and actual handoff occurred, F02 only allows exact authorized reference, not the malformed receipt',async()=>{
+  try{
+    const actual=fixture({selectReceiptOverride:p=>({...p,selectedTurn:{...p.selectedTurn,provenance:'SELF_STATEMENT'}})}),panel=await f02SecondRated(actual);
+    f02Select(panel);await vi.waitFor(()=>expect(panel.data.practice).toEqual({kind:'saved-reference',version:professionalContentVersion,round:2}));
+    expect(actual.selections).toEqual([{controllerObserver:true,handoff:1,native:1,kind:'invalid',status:undefined}]);expect(actual.calls).toHaveLength(5);
+  }finally{vi.unstubAllGlobals();}
+});
+it('F05 rating updates only the selected owned score, preserves every other public field, and real selection returns the unchanged rated turn',async()=>{
+  try{
+    const actual=fixture(),panel=await auditFirstRound(actual);
+    panel.updatePracticeInput({detail:{value:'合成第二轮'}});await panel.submitPracticeTurn();const before=structuredClone(panel.data.practice.turns);
+    panel.ratePractice({currentTarget:{dataset:{turnId:secondTurnId,rating:5}}});await vi.waitFor(()=>expect(panel.data.practice.turns[1].userRating).toBe(5));
+    expect(panel.data.practice.turns).toEqual([before[0],{...before[1],userRating:5}]);
+    f02Select(panel);await vi.waitFor(()=>expect(panel.data.practice).toEqual({kind:'saved',version:professionalContentVersion,selected:{...before[1],userRating:5}}));expect(actual.calls).toHaveLength(5);
+  }finally{vi.unstubAllGlobals();}
+});
+// Source-017: only verify the shape of a *returned persisted row*. Existing
+// storage constraints are not new frontend request/eligibility restrictions.
+it.each([
+ ['adapter over 256 code points',p=>({...p,adapterRef:'适'.repeat(257)})],
+ ['compliance over 256 code points',p=>({...p,compliancePolicyRef:'合'.repeat(257)})],
+ ['adapter NUL',p=>({...p,adapterRef:'synthetic\u0000adapter'})],
+ ['compliance unpaired surrogate',p=>({...p,compliancePolicyRef:'synthetic\ud800'})],
+])('F03-05 persisted CREATE shape %s does not give a fake editor',async(_name,change)=>{
+  try{
+    const actual=fixture({afterBusiness:o=>o.path==='roleplays'?f03Response(201,change(o.payload)):undefined});
+    const panel=await mountPanel(actual.transport,ordinaryContext);await panel.openRoleplay();panel.startPractice();
+    await vi.waitFor(()=>expect(panel.data.practice).toEqual({kind:'unconfirmed'}));expect(actual.calls).toHaveLength(1);
+  }finally{vi.unstubAllGlobals();}
+});
+it.each([
+ ['output beyond stored range',p=>({...p,simulatedParentOutput:'🧩'.repeat(16001)})],
+ ['ASCII space outside stored output',p=>({...p,simulatedParentOutput:' '+p.simulatedParentOutput})],
+ ['stored output NUL',p=>({...p,simulatedParentOutput:p.simulatedParentOutput+'\u0000'})],
+ ['model identity unpaired surrogate',p=>({...p,modelRef:'synthetic\ud800'})],
+ ['prompt identity NUL',p=>({...p,promptVersionRef:'synthetic\u0000'})]
+])('F03-05 persisted new TURN shape %s cannot be counted as an actual confirmed turn',async(_name,change)=>{
+  try{
+    const actual=fixture({afterBusiness:o=>o.path==='turns'?f03Response(201,change(o.payload)):undefined});
+    const panel=await mountPanel(actual.transport,ordinaryContext);await panel.openRoleplay();panel.startPractice();await vi.waitFor(()=>expect(panel.data.practice.kind).toBe('open'));
+    panel.updatePracticeInput({detail:{value:'合成实际表达'}});await panel.submitPracticeTurn();
+    expect(panel.data.practice).toEqual({kind:'unconfirmed'});expect(actual.calls).toHaveLength(2);
+  }finally{vi.unstubAllGlobals();}
+});
+it('F03-05 source017 real Unicode scalar bounds preserve valid new rows and do not invent model identifier caps',async()=>{
+  try{
+    const actual=fixture({afterBusiness:o=>o.path==='roleplays'?f03Response(201,{...o.payload,adapterRef:'🧩'.repeat(256),compliancePolicyRef:'合'.repeat(256)}):
+      o.path==='turns'?f03Response(201,{...o.payload,simulatedParentOutput:'🧩'.repeat(16000),modelRef:'合'.repeat(300),promptVersionRef:'合法版本'}):undefined});
+    const panel=await auditFirstRound(actual);expect(Array.from(panel.data.practice.turns[0].simulatedParentOutput)).toHaveLength(16000);
+    expect(panel.data.practice.turns[0].modelRef).toBe('合'.repeat(300));expect(actual.calls).toHaveLength(2);
+  }finally{vi.unstubAllGlobals();}
+});
+it('F03-05 impossible persisted returned input is not reclassified as a new frontend input rule or confirmed round',async()=>{
+  try{
+    const actual=fixture(),panel=await mountPanel(actual.transport,ordinaryContext);await panel.openRoleplay();panel.startPractice();await vi.waitFor(()=>expect(panel.data.practice.kind).toBe('open'));
+    panel.updatePracticeInput({detail:{value:'合成\u0000表达'}});await panel.submitPracticeTurn();
+    expect(actual.calls).toHaveLength(2);expect(actual.calls[1][1].simulatedChildInput).toBe('合成\u0000表达');expect(panel.data.practice).toEqual({kind:'unconfirmed'});
   }finally{vi.unstubAllGlobals();}
 });
