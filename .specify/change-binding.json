@@ -2,9 +2,9 @@
   "repository": "pyxm1618/xiaoshuyin-frontend",
   "kind": "transport-maintenance",
   "feature": "001-fe-wechat-runtime-transport",
-  "rationale": "M2 #531 两个已同步的正式 A4003 / A5001–A5002 当前准入 GET 的所有已登记响应均要求 Cache-Control: private, no-store。修复通用生成体解码原来忽略这两路必需响应头的实际差额；仅复用现有 exactPrivateNoStore，不改变原约定的合法语法、任何生成合同、其它操作、业务资格或原任务。原生平台测试保留既有全部测试/断言并新增实际响应头、各状态及旧相邻操作对照。",
+  "rationale": "M2 #531 两个已同步的正式 A4003 / A5001–A5002 当前准入 GET 的所有已登记响应均要求 Cache-Control: private, no-store。修复通用生成体解码原来忽略这两路必需响应头的实际差额；仅复用现有 exactPrivateNoStore，不改变原约定的合法语法、任何生成合同、其它操作、业务资格或原任务。扩充现有真实 decoder 测试的逐状态、合法语法、拒绝响应头和旧相邻操作对照，原全部测试、计数和 AST 保持。开发另实跑相同四行实现的实际原生 platform/Transport 29项（含网络、超时、分类状态）及红绿；不为扩充测试修改治理。",
   "files": {
     "apps/miniprogram/transport/response-contract.ts": "28723fa77b9007818688c25cac833a01884e6a020ea507765cc1d093dafc6e7d",
-    "tests/fe-001/contract.test.mjs": "71ee5c6093992473f097feb15b2fe392b652a1a9f8ab9383372191ad5d7e8b16"
+    "tests/fe-001/transport-contract.test.mjs": "dc934471eecf13e93f44d93a6e2421404d108873a30282e9c634bbb518be2bce"
   }
 }
