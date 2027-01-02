@@ -103,7 +103,8 @@ export function createRoleplay(transport: Transport, context: PhoneContractConte
     });
     if (!sameBinding() || current.kind !== 'current' || current.status !== 'OPEN' || current.caseId !== binding.caseId
       || current.version !== binding.version) {
-      if (!sameBinding() || current.kind !== 'unknown' || !sawReadFailure) denyReadScope();
+      if (!sameBinding() || current.kind !== 'unknown') denyReadScope();
+      else if (!sawReadFailure) readDenied = true;
       return undefined;
     }
     const response = await transport.request(nodePath, 'get', {
@@ -112,7 +113,8 @@ export function createRoleplay(transport: Transport, context: PhoneContractConte
     if (sameBinding() && response.kind === 'data' && response.status === 200 && response.data.caseId === binding.caseId
       && response.data.caseVersion === binding.version && response.data.scenePackageVersion === 'v1'
       && response.data.node.nodeCode === 'A4003' && response.data.node.sourceNodeCode === 'A4003') return response.data;
-    if (response.kind === 'data' || deniedRead(response)) denyReadScope();
+    if (!sameBinding() || deniedRead(response)) denyReadScope();
+    else if (response.kind === 'data') readDenied = true;
     return undefined;
   }
   type Node = NonNullable<Awaited<ReturnType<typeof recheckNode>>>;
@@ -149,12 +151,14 @@ export function createRoleplay(transport: Transport, context: PhoneContractConte
     }
     const entry = result.data;
     if (entry.caseId !== binding.caseId || entry.caseVersion !== binding.version || entry.nodeCode !== 'A4003'
-      || entry.scenePackageVersion !== 'v1') { denyReadScope(); return undefined; }
-    if (entry.nodeRevision !== node.node.revision || !Number.isSafeInteger(entry.nodeRevision) || entry.nodeRevision < 1
+      || entry.scenePackageVersion !== 'v1' || entry.nodeRevision !== node.node.revision
+      || !Number.isSafeInteger(entry.nodeRevision) || entry.nodeRevision < 1
       || (entry.kind === 'HISTORY' ? node.node.status !== 'COMPLETED' : !isAvailable(node))) {
       // Do not authorize a pending action or settle an unverified selection
-      // from an inconsistent pair. Already verified reference evidence in
-      // this exact scope must still survive such an untrustworthy snapshot.
+      // from an inconsistent pair (including the response's scope claims).
+      // An untrusted DTO is not a confirmed change of the authenticated
+      // reader/current Case. Preserve only the already verified reference
+      // evidence; the existing denied-read path clears private practice state.
       readDenied = true;
       return undefined;
     }

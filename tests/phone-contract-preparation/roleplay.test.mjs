@@ -1585,14 +1585,20 @@ it('F06/F07 a genuinely higher consistent current corrected reference remains re
 // authorized mounting, independent of whether a reference can be shown now.
 const f07r1Failures = ['missing-artifact','unlinked-artifact','wrong-artifact-revision',
   'duplicate-artifact','mismatched-node-revision','mismatched-node-status',
-  'entry-500','entry-timeout','entry-invalid-header','entry-invalid-body'];
+  'entry-500','entry-timeout','entry-invalid-header','entry-invalid-body',
+  'node-wrong-case','node-wrong-case-version','node-wrong-source','entry-wrong-case','entry-wrong-case-version','ambiguous-current'];
 it.each(['received','drop'].flatMap(outcome=>f07r1Failures.map(failure=>[outcome,failure])))(
   'F07-R1 %s retains only verified selected provenance through repeated %s before recovering correct history',async(outcome,failure)=>{
     try{
       let mode='normal';
-      const actual=fixture({initialRevision:7,selectOutcome:outcome,nodeOverride:p=>{
+      const alternateCase='f0000000-0000-4000-8000-000000000099';
+      const actual=fixture({initialRevision:7,selectOutcome:outcome,readFault:path=>mode==='failure'&&failure==='ambiguous-current'&&path==='/api/v1/cases'
+        ?{statusCode:200,payload:{items:[{...overview,status:'OPEN'},{...overview,id:alternateCase,status:'OPEN'}]}}:undefined,nodeOverride:p=>{
         if(!p.artifacts.length)return p;
         if(mode==='failure'){
+          if(failure==='node-wrong-case')return {...p,caseId:alternateCase};
+          if(failure==='node-wrong-case-version')return {...p,caseVersion:p.caseVersion+1};
+          if(failure==='node-wrong-source')return {...p,node:{...p.node,sourceNodeCode:'A4004'}};
           if(failure==='missing-artifact')return {...p,artifacts:[]};
           if(failure==='unlinked-artifact')return {...p,node:{...p.node,outputRefs:[]}};
           if(failure==='wrong-artifact-revision')return {...p,artifacts:p.artifacts.map(a=>({...a,revision:a.revision+1}))};
@@ -1604,6 +1610,8 @@ it.each(['received','drop'].flatMap(outcome=>f07r1Failures.map(failure=>[outcome
           promptVersionRef:mode==='wrong-prompt'?'other-prompt':mode==='absent'?null:'synthetic-prompt'}}))};
       },entryOverride:o=>{
         if(o.payload.kind!=='HISTORY'||mode!=='failure')return o;
+        if(failure==='entry-wrong-case')return {...o,payload:{...o.payload,caseId:alternateCase}};
+        if(failure==='entry-wrong-case-version')return {...o,payload:{...o.payload,caseVersion:o.payload.caseVersion+1}};
         if(failure==='mismatched-node-revision')return {...o,payload:{...o.payload,nodeRevision:o.payload.nodeRevision+1}};
         if(failure==='entry-500')return {statusCode:500,payload:{code:'INTERNAL_ERROR',message:'synthetic read outage'}};
         if(failure==='entry-timeout')return {...o,failure:'request:fail timeout'};
@@ -1629,14 +1637,17 @@ it.each(['received','drop'].flatMap(outcome=>f07r1Failures.map(failure=>[outcome
       expect(actual.calls).toHaveLength(writes);
     }finally{vi.unstubAllGlobals();}
   });
-it.each(['received','drop'])('F07-R1 %s actual explicit denial discards the retained source even while the panel remains mounted',async(outcome)=>{
+it.each(['received','drop'].flatMap(outcome=>['denied','changed-current'].map(boundary=>[outcome,boundary])))(
+  'F07-R1 %s actual %s discards retained source even while the panel remains mounted',async(outcome,boundary)=>{
   try{
-    let mode='normal';const actual=fixture({selectOutcome:outcome,entryOverride:o=>mode==='denied'&&o.payload.kind==='HISTORY'
+    let mode='normal';const actual=fixture({selectOutcome:outcome,readFault:path=>mode==='changed-current'&&path==='/api/v1/cases'
+      ?{statusCode:200,payload:{items:[{...overview,id:'f0000000-0000-4000-8000-000000000099',status:'OPEN'}]}}:undefined,
+      entryOverride:o=>mode==='denied'&&o.payload.kind==='HISTORY'
       ?{statusCode:403,payload:{code:'FORBIDDEN',message:'synthetic definite denial'}}:o,
       nodeOverride:p=>({...p,artifacts:p.artifacts.map(a=>({...a,data:{...a.data,modelRef:mode==='new-read'?'historical-no-local-proof':'synthetic-model'}}))})});
     const panel=await f02SecondRated(actual);f02Select(panel);
     await vi.waitFor(()=>expect(panel.data.practice.kind).toBe(outcome==='received'?'saved':'saved-reference'));
-    mode='denied';await panel.openRoleplay();expect(panel.data.practice).toEqual({kind:'unavailable'});
+    mode=boundary;await panel.openRoleplay();expect(panel.data.practice).toEqual({kind:'unavailable'});
     mode='new-read';await panel.openRoleplay();expect(panel.data.practice).toEqual({kind:'saved-reference',version:professionalContentVersion,round:2});
     expect(actual.calls).toHaveLength(5);
   }finally{vi.unstubAllGlobals();}
