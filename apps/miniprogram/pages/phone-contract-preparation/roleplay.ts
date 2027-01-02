@@ -38,7 +38,7 @@ export type RoleplayState =
   | { kind: 'hold'; reason: Hold; canResume: boolean;
       version?: string; turns?: Turn[]; pending?: string; pendingLabel?: string }
   | { kind: 'resume'; version: string; turns: Turn[]; pending?: string; pendingLabel?: string; canRetry?: true }
-  | { kind: 'open'; version: string; turns: Turn[] }
+  | { kind: 'open'; version: string; turns: Turn[]; canSelect?: true }
   | { kind: 'saved-reference'; version: string; round: number }
   | { kind: 'saved'; version: string; selected: Turn };
 
@@ -550,13 +550,43 @@ export function createRoleplay(transport: Transport, context: PhoneContractConte
       && data.selectedTurnId === null && data.completedAt === null
       && storedReceiptText(data.compliancePolicyRef, 256) && storedReceiptText(data.adapterRef, 256);
   }
+  function highestKnownRound(active: SessionPointer): number {
+    // Storage assigns MAX(round_number)+1 for this session, independent of
+    // the number of rows this page has received. Only real previously
+    // verified identities establish a lower bound; do not fill gaps.
+    let highest = 0;
+    const include = (slot: TurnSlot) => {
+      if (sameStoredUuid(slot.sessionId, active.id)) highest = Math.max(highest, slot.round);
+    };
+    for (const known of knownPracticeSources.values()) include(sourceSlot(known));
+    for (const artifact of observedArtifacts.values()) include(artifact);
+    if (selectionSource) include(sourceSlot(selectionSource));
+    if (selectionCheck) include(sourceSlot(selectionCheck.source));
+    return highest;
+  }
+  function hasOtherKnownPracticeRound(active: SessionPointer, chosen: Turn): boolean {
+    // A high allocated number does not disclose another eligible turn. Use
+    // only previously received, verified SIMULATION source rows for this
+    // exact session, as evidence for offering the explicit selection command.
+    return [...knownPracticeSources.values()].some(known =>
+      sameStoredUuid(known.sessionId, active.id) && known.professionalContentVersion === active.professionalContentVersion
+      && !sameStoredUuid(known.id, chosen.id) && known.roundNumber !== chosen.roundNumber
+      && currentTurnSource(known.modelRef) && currentTurnSource(known.promptVersionRef));
+  }
+  function showOpenPractice(active: Session): void {
+    show({ kind: 'open', version: active.professionalContentVersion, turns: [...turns],
+      ...(turns.some(turn => hasOtherKnownPracticeRound(active, turn)) ? { canSelect: true as const } : {}) });
+  }
   function matchesNewTurn(turn: Turn, active: Session, text: string): boolean {
     // The fresh TURN command uses approved model/prompt identity and inserts
     // that exact provenance. A nullable historical DTO does not make missing
     // provenance a valid new generated-turn receipt. Do not guess its values.
     return sameStoredUuid(turn.sessionId, active.id) && turn.simulatedChildInput === text.trim()
       && storedTurnText(turn.simulatedChildInput, 8000) && storedTurnText(turn.simulatedParentOutput, 16000)
-      && !!turn.simulatedParentOutput.trim() && turn.roundNumber === turns.length + 1
+      // Migration 017 persists round_number as a positive PostgreSQL integer;
+      // the real 201 is a new stored row, not a predicted local next index.
+      && !!turn.simulatedParentOutput.trim() && Number.isSafeInteger(turn.roundNumber) && turn.roundNumber <= 2147483647
+      && turn.roundNumber > highestKnownRound(active)
       && !turns.some(previous => sameStoredUuid(previous.id, turn.id))
       && unusedTurnSlot({ sessionId: turn.sessionId, turnId: turn.id, round: turn.roundNumber })
       && turn.provenance === 'SIMULATION'
@@ -666,7 +696,7 @@ export function createRoleplay(transport: Transport, context: PhoneContractConte
       if (!writable()) { unavailable(); return; }
       if (consumeCurrentHistory(current)) return;
       if (current.entry.kind === 'HOLD') waiting(current.entry.reasonCode);
-      else if (matchesResume(current.entry, active)) show({ kind: 'open', version: active.professionalContentVersion, turns: [...turns] });
+      else if (matchesResume(current.entry, active)) showOpenPractice(active);
       else unavailable();
     } finally { busy = false; }
   }
@@ -745,7 +775,7 @@ export function createRoleplay(transport: Transport, context: PhoneContractConte
     if (!version || (action.kind === 'start' ? !!active : !active)) return;
     const chosen = action.kind === 'rate' || action.kind === 'select' ? turns.find(turn => sameStoredUuid(turn.id, action.turnId)) : undefined;
     if (action.kind === 'rate' && (!chosen || !validRating(action.rating))) return;
-    if (action.kind === 'select' && (!chosen || !validRating(chosen.userRating) || turns.length < 2)) return;
+    if (action.kind === 'select' && (!active || !chosen || !validRating(chosen.userRating) || !hasOtherKnownPracticeRound(active, chosen))) return;
     if (action.kind === 'turn' && (!action.text.trim() || action.text.length > 8000)) return;
     busy = true; held = undefined;
     show({ kind: 'loading' });
@@ -777,11 +807,14 @@ export function createRoleplay(transport: Transport, context: PhoneContractConte
       } else if (active) {
         const pathParams = { id: binding.caseId, sessionId: active.id };
         if (action.kind === 'turn') {
+          let dispatched = false;
           const result = await transport.request('/api/v1/cases/{id}/digital-use/roleplays/{sessionId}/turns', 'post', {
-            ...options, pathParams, body: { expectedCaseVersion, expectedSessionRevision: active.revision,
+            ...options, pathParams, onWriteDispatch: () => { dispatched = true; },
+            body: { expectedCaseVersion, expectedSessionRevision: active.revision,
               simulatedChildInput: action.text.trim() },
           });
           if (!writable() || denied(result)) { unavailable(true); return; }
+          if (!dispatched) { await uncertain(active); return; }
           if (result.kind === 'data' && result.status === 200) { await acceptCommandHold(result.data, action, entry.nodeRevision, active); return; }
           if (result.kind !== 'data' || result.status !== 201 || !matchesNewTurn(result.data, active, action.text)) { await uncertain(active); return; }
           rememberPracticeSource(active, result.data);
@@ -842,7 +875,7 @@ export function createRoleplay(transport: Transport, context: PhoneContractConte
           return;
         }
       }
-      show({ kind: 'open', version, turns: [...turns] });
+      if (session) showOpenPractice(session);
       return verifiedTurnText;
     } finally { busy = false; }
   }

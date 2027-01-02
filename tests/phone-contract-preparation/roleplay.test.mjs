@@ -1238,7 +1238,7 @@ it('F04 fresh rev1 supports nonempty supplied technical refs without guessing th
 });
 it.each([
  ['different session',p=>({...p,sessionId:referenceId})],
- ['wrong next round',p=>({...p,roundNumber:p.roundNumber+1})],
+ ['outside stored integer round range',p=>({...p,roundNumber:2147483648})],
  ['wrong actual input',p=>({...p,simulatedChildInput:'not-the-entered-text'})],
  ['empty response',p=>({...p,simulatedParentOutput:' '})],
  ['premature rating',p=>({...p,userRating:4})],
@@ -2492,5 +2492,87 @@ it('C-UUID-01 actual CREATE/TURN/RATE/SELECT typed response identity is equal wi
     expect(p.data.practice.selected.id).toBe(secondTurnId);
     await p.openRoleplay();expect(p.data.practice).toEqual({kind:'saved-reference',version:professionalContentVersion,round:2});
     expect(actual.calls.length).toBe(5);
+  }finally{vi.unstubAllGlobals();}
+});
+
+// F-ROUND-GAP-01: actual TURN is allocated under the server session lock,
+// not a client expected round. The page may know only some stored rounds.
+const gapIds=[firstTurnId,secondTurnId,'f0000000-0000-4000-8000-000000000091','f0000000-0000-4000-8000-000000000092','f0000000-0000-4000-8000-000000000093'];
+async function gapStart(actual){
+  const p=await mountPanel(actual.transport,ordinaryContext);await p.openRoleplay();p.startPractice();
+  await vi.waitFor(()=>expect(p.data.practice.kind).toBe('open'));return p;
+}
+async function sendGap(p,text){p.updatePracticeInput({detail:{value:text}});await p.submitPracticeTurn();}
+it.each(['peer-first','peer-between','two-gaps','explicit-hold-retry'])
+('F-ROUND-GAP-01 real same-session peer TURN advances server sequence while only true local receipts are displayed: %s',async(mode)=>{
+  try{
+    const actual=fixture({initialRevision:8,turnIdForRound:n=>gapIds[n-1],...(mode==='explicit-hold-retry'?{turnResults:['ok','ok','hold','ok']}:{})});
+    const p=await gapStart(actual);
+    if(mode!=='peer-first')await sendGap(p,'A真实第一轮');
+    const r=await f13PeerCommand(actual,'turns',{expectedSessionRevision:1,simulatedChildInput:'B本页未观察的合法表达'});
+    expect(r.data.roundNumber).toBe(mode==='peer-first'?1:2);
+    await sendGap(p,'A真实新表达');
+    if(mode==='explicit-hold-retry'){
+      expect(p.data.practice).toMatchObject({kind:'hold',pending:'A真实新表达',turns:[{roundNumber:1}]});
+      const n=actual.calls.length;await p.openRoleplay();expect(p.data.practice.kind).toBe('resume');expect(actual.calls.length).toBe(n);
+      await p.retryPractice();expect(actual.calls.length).toBe(n+1);
+    }
+    const rounds=mode==='peer-first'?[2]:[1,3];
+    expect(p.data.practice.kind).toBe('open');expect(p.data.practice.turns.map(t=>t.roundNumber)).toEqual(rounds);
+    expect(p.data.practice.turns.some(t=>t.simulatedChildInput==='B本页未观察的合法表达')).toBe(false);
+    expect(p.data.practiceInput).toBe('');
+    if(mode==='two-gaps'){
+      const again=await f13PeerCommand(actual,'turns',{expectedSessionRevision:1,simulatedChildInput:'B另条合法表达'});
+      expect(again.data.roundNumber).toBe(4);await sendGap(p,'A随后第5轮');
+      expect(p.data.practice.turns.map(t=>t.roundNumber)).toEqual([1,3,5]);
+    }
+    const own=p.data.practice.turns.at(-1);
+    p.ratePractice({currentTarget:{dataset:{turnId:own.id,rating:4}}});await vi.waitFor(()=>expect(p.data.practice.turns.at(-1).userRating).toBe(4));
+    const n=actual.calls.length;
+    p.selectPractice({currentTarget:{dataset:{turnId:own.id}}});
+    if(mode==='peer-first'){
+      await vi.waitFor(()=>expect(p.data.practice.kind).toBe('open'));expect(actual.calls.length).toBe(n);
+      // A real additional local row, not the numeric gap, establishes another known source.
+      await sendGap(p,'A本页另一已核轮');expect(p.data.practice.turns.map(t=>t.roundNumber)).toEqual([2,3]);
+      p.selectPractice({currentTarget:{dataset:{turnId:own.id}}});
+    }
+    await vi.waitFor(()=>expect(p.data.practice.kind).toBe('saved'));
+    expect(p.data.practice.selected.roundNumber).toBe(own.roundNumber);
+    await p.openRoleplay();expect(p.data.practice).toEqual({kind:'saved-reference',version:professionalContentVersion,round:own.roundNumber});
+  }finally{vi.unstubAllGlobals();}
+});
+it.each(['lower-unseen-slot','same-slot','old-global-id','outside-pg-integer','zero','wrong-echo','wrong-source','wrong-session'])
+('F-ROUND-GAP-01 actual write but %s does not establish a new verified round or allow resending',async(mode)=>{
+  try{
+    let corrupt=false;
+    const actual=fixture({initialRevision:8,turnIdForRound:n=>gapIds[n-1],
+      afterBusiness:o=>{
+        if(o.path!=='turns'||!corrupt)return;
+        const t=o.payload;
+        return f03Response(201,{...t,...(mode==='lower-unseen-slot'?{roundNumber:2}:mode==='same-slot'?{roundNumber:3}:
+          mode==='old-global-id'?{id:firstTurnId.toUpperCase()}:mode==='outside-pg-integer'?{roundNumber:2147483648}:mode==='zero'?{roundNumber:0}:
+          mode==='wrong-echo'?{simulatedChildInput:'不是这次表达'}:mode==='wrong-source'?{promptVersionRef:null}:{sessionId:referenceId})});
+      }});
+    const p=await gapStart(actual);await sendGap(p,'本人第一轮');
+    await f13PeerCommand(actual,'turns',{expectedSessionRevision:1,simulatedChildInput:'未观察第二轮'});
+    await sendGap(p,'本人第三轮');expect(p.data.practice.turns.map(t=>t.roundNumber)).toEqual([1,3]);
+    corrupt=true;await sendGap(p,'本人第四轮');expect(p.data.practice).toEqual({kind:'unconfirmed'});
+    const n=actual.calls.length;await p.openRoleplay();await p.retryPractice();
+    expect(p.data.practice.kind).toBe('unconfirmed');expect(actual.calls.length).toBe(n);
+  }finally{vi.unstubAllGlobals();}
+});
+it('F-ROUND-GAP-01 an actual peer 201 is not this local action receipt without actual local dispatch',async()=>{
+  try{
+    const actual=fixture({initialRevision:8,turnIdForRound:n=>gapIds[n-1]});
+    const p=await gapStart(actual);await sendGap(p,'本人真实第一轮');
+    const peer=await f13PeerCommand(actual,'turns',{expectedSessionRevision:1,simulatedChildInput:'相同文字但另一真实操作'});
+    const raw=actual.transport.request.bind(actual.transport);let replaced=false;
+    actual.transport.request=async(path,method,options)=>{
+      if(!replaced&&method==='post'&&path.endsWith('/turns')){replaced=true;return peer;}
+      return raw(path,method,options);
+    };
+    const n=actual.calls.length;await sendGap(p,'相同文字但另一真实操作');
+    expect(p.data.practice).toEqual({kind:'unconfirmed'});expect(actual.calls.length).toBe(n);
+    await p.openRoleplay();await p.retryPractice();expect(actual.calls.length).toBe(n);
   }finally{vi.unstubAllGlobals();}
 });

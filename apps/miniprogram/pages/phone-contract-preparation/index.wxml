@@ -136,9 +136,9 @@
         </view>
       </block>
       <view class="prep-turn" wx:if="{{practice.pending}}">
-        <view class="x-strong">第 {{practice.turns.length + 1}} 轮 · 本次待重试表达（尚未核实）</view>
+        <view class="x-strong">本次待重试表达（尚未核实）</view>
         <text class="prep-bubble prep-mine contract-preparation-text">你的模拟表达：{{practice.pending}}</text>
-        <view class="x-note x-tight">这一轮尚未获核实，AI 模拟未回复。只有你点“再试一次”才会重新核对当前条件并续交同一轮。</view>
+        <view class="x-note x-tight">这条表达尚未获核实，AI 模拟未回复。只有你点“再试一次”才会重新核对当前条件并续交同一表达。</view>
       </view>
       <view class="x-note x-tight" wx:if="{{practice.pendingLabel}}">{{practice.pendingLabel}}</view>
       <button class="x-secondary x-space" wx:if="{{practice.canResume}}" bindtap="retryPractice">再试一次</button>
@@ -163,7 +163,7 @@
         <view class="x-kicker x-space" wx:if="{{turn.userRating}}">你的评分 {{turn.userRating}} 分</view>
       </view>
       <view class="prep-turn" wx:if="{{practice.pending}}">
-        <view class="x-strong">第 {{practice.turns.length + 1}} 轮 · 本次待重试表达（尚未核实）</view>
+        <view class="x-strong">本次待重试表达（尚未核实）</view>
         <text class="prep-bubble prep-mine contract-preparation-text">你的模拟表达：{{practice.pending}}</text>
         <view class="x-note x-tight">已重新核对当前条件。只有你点“再试一次”才会重新核对并续交这一操作。</view>
       </view>
@@ -182,7 +182,7 @@
           <button class="x-option x-grow prep-rate {{turn.userRating === rating ? 'x-selected' : ''}}" wx:for="{{[1,2,3,4,5]}}" wx:key="*this" wx:for-item="rating"
             data-rating="{{rating}}" data-turn-id="{{turn.id}}" bindtap="ratePractice">评分 {{rating}}</button>
         </view>
-        <button class="x-secondary x-space" wx:if="{{turn.userRating && practice.turns.length >= 2}}" data-turn-id="{{turn.id}}"
+        <button class="x-secondary x-space" wx:if="{{turn.userRating && practice.canSelect}}" data-turn-id="{{turn.id}}"
           bindtap="selectPractice">保存这轮作为参考</button>
       </view>
       <textarea class="x-area x-space" bindinput="updatePracticeInput" value="{{practiceInput}}" maxlength="8000"
