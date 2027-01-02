@@ -145,6 +145,37 @@ export function createRoleplay(transport: Transport, context: PhoneContractConte
   type Node = NonNullable<Awaited<ReturnType<typeof recheckNode>>>;
   const isAvailable = (node: Node) => node.node.status === 'AVAILABLE' || node.node.status === 'IN_PROGRESS';
 
+  // NODE and ENTRY are independent requests. A legitimate HOLD or completion
+  // can advance the first snapshot before the second. Only an already known,
+  // still-bound, not-dispatched intent may survive such an unpaired read.
+  // This is permission to *retain privately for rechecking*, never to render,
+  // advance either revision floor, adopt a session or send any command.
+  function canRecheckUnissuedPair(active: SessionPointer | undefined, node: Node, entry: Entry): boolean {
+    if (!writable() || selectionCheck || blockedAfterUncertainCommand || verifiedArtifact) return false;
+    const first = node.node.revision, second = entry.nodeRevision;
+    if (!Number.isSafeInteger(first) || first < 1 || !Number.isSafeInteger(second) || second < 1 || first === second) return false;
+    const nodeCompleted = node.node.status === 'COMPLETED', entryCompleted = entry.kind === 'HISTORY';
+    if (!nodeCompleted && !isAvailable(node)) return false;
+    // Across the two versioned snapshots, active can reach COMPLETED, not
+    // the reverse in this same binding. Either response may be a stale view;
+    // do not treat even a plausible ordering as a verified paired result.
+    if (nodeCompleted !== entryCompleted && (nodeCompleted ? first <= second : second <= first)) return false;
+    if (session) {
+      if (!active || session.status !== 'OPEN' || active.status !== 'OPEN' || active.id !== session.id
+        || active.revision !== session.revision || active.professionalContentVersion !== session.professionalContentVersion) return false;
+      if (entry.kind === 'READY') return matchesResume(entry, active);
+      // Read-only HOLD is scoped by the exact sessionId query. A completion
+      // pointer is not evidence of its stored artifact until the next paired
+      // NODE/ENTRY verifies the actual session, source and reference.
+      if (entry.kind === 'HOLD') return true;
+      return entry.reference.professionalContentVersion === active.professionalContentVersion
+        && Number.isSafeInteger(entry.reference.revision) && entry.reference.revision > 0
+        && Number.isSafeInteger(entry.reference.roundNumber) && entry.reference.roundNumber > 0;
+    }
+    if (active || !startVersion) return false;
+    return entry.kind === 'HOLD' || matchesStart(entry);
+  }
+
   function credibleNodeRevision(revision: number, status: string, historyKey?: string): boolean {
     return Number.isSafeInteger(revision) && revision > 0 && (!verifiedNode
       || revision > verifiedNode.revision
@@ -177,15 +208,19 @@ export function createRoleplay(transport: Transport, context: PhoneContractConte
     }
     const entry = result.data;
     if (entry.caseId !== binding.caseId || entry.caseVersion !== binding.version || entry.nodeCode !== 'A4003'
-      || entry.scenePackageVersion !== 'v1' || entry.nodeRevision !== node.node.revision
-      || !Number.isSafeInteger(entry.nodeRevision) || entry.nodeRevision < 1
-      || (entry.kind === 'HISTORY' ? node.node.status !== 'COMPLETED' : !isAvailable(node))) {
-      // Do not authorize a pending action or settle an unverified selection
-      // from an inconsistent pair (including the response's scope claims).
-      // An untrusted DTO is not a confirmed change of the authenticated
-      // reader/current Case. Preserve only the already verified reference
-      // evidence; the existing denied-read path clears private practice state.
+      || entry.scenePackageVersion !== 'v1'
+      || !Number.isSafeInteger(entry.nodeRevision) || entry.nodeRevision < 1) {
+      // A contradictory scope claim must never release old private practice
+      // content; only existing minimal verified reference evidence survives.
       readDenied = true;
+      return undefined;
+    }
+    if (entry.nodeRevision !== node.node.revision
+      || (entry.kind === 'HISTORY' ? node.node.status !== 'COMPLETED' : !isAvailable(node))) {
+      // No action is authorized by an unpaired result. Distinguish a
+      // plausible versioned transition for an existing local unissued
+      // session/intent from a false identity or impossible scoped state.
+      if (!canRecheckUnissuedPair(active, node, entry)) readDenied = true;
       return undefined;
     }
     // A stale or contradictory snapshot is not a revoked binding. Keep any

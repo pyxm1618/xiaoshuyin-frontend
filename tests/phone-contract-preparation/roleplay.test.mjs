@@ -77,7 +77,7 @@ function fixture({ approved = true, hold = false, turnResults = [], roleplayCont
           queueMicrotask(() => options.fail({ errMsg: fault }));
           return { abort() {} };
         }
-        if (path === basePath && hold && calls.length === 1) {
+        if (path === basePath && (typeof hold === 'function' ? hold() : hold && calls.length === 1)) {
           payload = { kind: 'HOLD', nodeCode: 'A4003', status: 'IN_PROGRESS', nodeRevision: ++nodeRevision, reasonCode: 'DOWNSTREAM_AI_UNAVAILABLE' };
         } else if (path === basePath) {
           statusCode = 201;
@@ -1947,3 +1947,109 @@ it.each(['received','drop','cold'].flatMap(origin=>['model','prompt','same-round
       expect(actual.calls).toHaveLength(n);
     }finally{vi.unstubAllGlobals();}
   });
+
+// F11: each successful GET is an independent snapshot. A real peer HOLD
+// between them is neither lost authority nor permission to send our draft.
+it.each(['view','send','resume','rate','select','retry','start'])('F11 actual same-adult peer CREATE/HOLD during %s preserves only legitimate local pending progress',async(intent)=>{
+  try{
+    let holdNow=false;const actual=fixture({hold:()=>holdNow,initialRevision:8,...(intent==='retry'?{turnResults:['ok','hold','ok']}:{})});
+    const p=await mountPanel(actual.transport,ordinaryContext);await p.openRoleplay();
+    if(intent!=='start'){
+      p.startPractice();await vi.waitFor(()=>expect(p.data.practice.kind).toBe('open'));
+      p.updatePracticeInput({detail:{value:'已核热态轮'}});await p.submitPracticeTurn();
+      if(intent==='rate'||intent==='select'){
+        p.updatePracticeInput({detail:{value:'第二轮热态'}});await p.submitPracticeTurn();
+        if(intent==='select'){p.ratePractice({currentTarget:{dataset:{turnId:secondTurnId,rating:5}}});await vi.waitFor(()=>expect(p.data.practice.turns[1].userRating).toBe(5));}
+      }
+      p.updatePracticeInput({detail:{value:'未派热草稿'}});
+      if(intent==='retry'){await p.submitPracticeTurn();expect(p.data.practice.kind).toBe('hold');}
+      if(intent==='resume'){await p.refreshPractice();expect(p.data.practice.kind).toBe('resume');}
+    }
+    const peer=await mountPanel(actual.transport,ordinaryContext);await peer.openRoleplay();expect(peer.data.practice.kind).toBe('ready');
+    let armed=true;const before=actual.calls.length,request=actual.transport.request.bind(actual.transport);
+    actual.transport.request=async(path,method,options)=>{
+      if(armed&&method==='get'&&path.endsWith('/roleplays/entry')&&(intent==='start'||options.query?.sessionId)){
+        armed=false;holdNow=true;peer.startPractice();await vi.waitFor(()=>expect(peer.data.practice.kind).toBe('hold'));holdNow=false;
+      }
+      return request(path,method,options);
+    };
+    if(intent==='view')await p.refreshPractice();
+    else if(intent==='send')await p.submitPracticeTurn();
+    else if(intent==='resume')await p.resumePractice();
+    else if(intent==='rate'){p.ratePractice({currentTarget:{dataset:{turnId:secondTurnId,rating:4}}});}
+    else if(intent==='select')f02Select(p);
+    else if(intent==='retry')await p.retryPractice();
+    else p.startPractice();
+    await vi.waitFor(()=>expect(p.data.practice.kind).toBe('read-pending'));
+    expect(p.data.practice.turns).toBeUndefined();expect(actual.calls.length).toBe(before+1);
+    if(intent!=='start')expect(p.data.practiceInput).toBe('未派热草稿');
+    await p.openRoleplay();
+    expect(p.data.practice.kind).toBe(intent==='start'?'ready':'resume');
+    if(intent!=='start'){
+      expect(actual.entryReads.at(-1).sessionId).toBe(sessionId);
+      expect(p.data.practice.turns).toHaveLength(['rate','select'].includes(intent)?2:1);
+      expect(p.data.practiceInput).toBe('未派热草稿');
+    }
+    expect(actual.calls.length).toBe(before+1);
+    if(intent==='view'||intent==='resume')await p.resumePractice();
+    else if(intent==='start'){p.startPractice();await vi.waitFor(()=>expect(p.data.practice.kind).toBe('open'));}
+    else await p.retryPractice();
+    expect(actual.calls.length).toBe(before+(['view','resume'].includes(intent)?1:2));
+    expect(p.data.practice.kind).toBe(intent==='select'?'saved':'open');
+  }finally{vi.unstubAllGlobals();}
+});
+const f11PairCases=['gap-ready','gap-hold','gap-older','gap-high-unproven','gap-wrong-session','gap-wrong-session-rev',
+  'gap-wrong-professional','gap-wrong-case','gap-wrong-node','same-rev-impossible-status','completed-and-later-ready',
+  'same-session-newer-revision-paired','current-revision-403','current-case-changed'];
+it.each(f11PairCases)('F11 %s distinguishes a potentially valid unpaired read from an invalid pointer',async(branch)=>{
+  try{
+    let phase='normal';const actual=fixture({initialRevision:8,nodeOverride:p=>{
+      if(phase!=='test')return p;
+      if(branch==='gap-wrong-node')return {...p,node:{...p.node,sourceNodeCode:'A4004'}};
+      if(['same-rev-impossible-status','completed-and-later-ready'].includes(branch))return {...p,node:{...p.node,status:'COMPLETED'}};
+      if(['gap-older','same-session-newer-revision-paired'].includes(branch))return {...p,node:{...p.node,revision:9}};
+      return p;
+    },entryOverride:o=>{
+      if(phase!=='test'||!o.knownSession)return o;
+      if(branch==='current-revision-403')return {statusCode:403,payload:{code:'FORBIDDEN',message:'synthetic refusal'}};
+      if(['same-rev-impossible-status','gap-older','gap-wrong-node'].includes(branch))return o;
+      if(branch==='gap-hold'){const {mode,professionalContentVersion,session,...p}=o.payload;return {...o,payload:{...p,kind:'HOLD',nodeRevision:9,reasonCode:'DOWNSTREAM_AI_UNAVAILABLE'}};}
+      const p={...o.payload,nodeRevision:branch==='gap-high-unproven'?99:9};
+      if(branch==='gap-wrong-session')p.session={...p.session,id:referenceId};
+      if(['gap-wrong-session-rev','same-session-newer-revision-paired'].includes(branch))p.session={...p.session,revision:p.session.revision+1};
+      if(branch==='gap-wrong-professional')p.professionalContentVersion='other-synthetic-version';
+      if(branch==='gap-wrong-case')p.caseId=referenceId;
+      return {...o,payload:p};
+    },readFault:path=>phase==='test'&&branch==='current-case-changed'&&path==='/api/v1/cases'?{statusCode:200,payload:{items:[]}}:undefined});
+    const p=await auditFirstRound(actual);p.updatePracticeInput({detail:{value:'未派热草稿'}});
+    const n=actual.calls.length;phase='test';await p.submitPracticeTurn();
+    const retain=['gap-ready','gap-hold','gap-older','gap-high-unproven'].includes(branch);
+    expect(p.data.practice.kind).toBe(retain?'read-pending':'unavailable');expect(p.data.practice.turns).toBeUndefined();expect(actual.calls.length).toBe(n);
+    phase='normal';await p.openRoleplay();expect(p.data.practice.kind).toBe(retain?'resume':'ready');
+    expect(p.data.practiceInput).toBe(retain?'未派热草稿':'');expect(actual.entryReads.at(-1).sessionId).toBe(retain?sessionId:null);
+    if(retain)expect(p.data.practice.turns).toHaveLength(1);
+    expect(actual.calls.length).toBe(n);
+  }finally{vi.unstubAllGlobals();}
+});
+it.each(['view','send'])('F11 actual independent completed selection during %s ends old draft only from a consistent same-session HISTORY',async(intent)=>{
+  try{
+    const actual=fixture({initialRevision:8}),p=await f02SecondRated(actual);
+    p.updatePracticeInput({detail:{value:'完成前本人待交原稿'}});
+    const n=actual.calls.length;let fired=false;const request=actual.transport.request.bind(actual.transport);
+    actual.transport.request=async(path,method,options)=>{
+      if(!fired&&method==='get'&&path.endsWith('/roleplays/entry')&&options.query?.sessionId){
+        fired=true;
+        const r=await request('/api/v1/cases/{id}/digital-use/roleplays/{sessionId}/select','post',{
+          bearerToken:options.bearerToken,pathParams:{id:locator.caseId,sessionId:options.query.sessionId},
+          header:{'Idempotency-Key':'11111111-1111-4111-8111-111111111111'},body:{expectedCaseVersion:locator.version,expectedSessionRevision:1,expectedNodeRevision:8,turnId:secondTurnId}});
+        expect(r.kind).toBe('data');expect(r.status).toBe(200);
+      }
+      return request(path,method,options);
+    };
+    if(intent==='view')await p.refreshPractice();else await p.submitPracticeTurn();
+    expect(p.data.practice.kind).toBe('read-pending');expect(p.data.practiceInput).toBe('完成前本人待交原稿');expect(p.data.practice.turns).toBeUndefined();
+    await p.openRoleplay();expect(actual.entryReads.at(-1).sessionId).toBe(sessionId);
+    expect(p.data.practice).toEqual({kind:'saved-reference',version:professionalContentVersion,round:2});
+    expect(p.data.practiceInput).toBe('');expect(actual.calls.length).toBe(n+1);
+  }finally{vi.unstubAllGlobals();}
+});
