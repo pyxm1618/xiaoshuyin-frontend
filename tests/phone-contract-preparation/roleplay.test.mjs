@@ -18,7 +18,7 @@ const session = { id: sessionId, caseId, familyId: family, actorPersonId: person
   compliancePolicyRef: 'synthetic', adapterRef: 'synthetic', selectedTurnId: null, revision: 1,
   createdAt: date, completedAt: null };
 
-function fixture({ approved = true, hold = false, turnResults = [], roleplayContext, entryOverride, actorOverrides = {}, readFault } = {}) {
+function fixture({ approved = true, hold = false, turnResults = [], roleplayContext, entryOverride, actorOverrides = {}, readFault, selectOutcome, nodeOverride, selectReceiptOverride, writeFault } = {}) {
   const { transport: actor } = scenario({ '/api/v1/cases': [200, { items: [{ ...overview, status: 'OPEN' }] }], ...actorOverrides });
   let nodeStatus = 'IN_PROGRESS';
   let nodeRevision = 1;
@@ -60,9 +60,15 @@ function fixture({ approved = true, hold = false, turnResults = [], roleplayCont
             roleplaySessionId: sessionId, selectedTurnId: firstTurnId, roundNumber: 1 },
           sourceRefs: [], createdAt: date,
         }] : [] };
+        if (path !== basePath + '/entry' && nodeOverride) payload = nodeOverride(payload);
       } else {
         const body = JSON.parse(options.data);
         calls.push([path, body, options.header['Idempotency-Key']]);
+        const fault = writeFault?.(path, body);
+        if (fault) {
+          queueMicrotask(() => options.fail({ errMsg: fault }));
+          return { abort() {} };
+        }
         if (path === basePath && hold && calls.length === 1) {
           payload = { kind: 'HOLD', nodeCode: 'A4003', status: 'IN_PROGRESS', nodeRevision: ++nodeRevision, reasonCode: 'DOWNSTREAM_AI_UNAVAILABLE' };
         } else if (path === basePath) {
@@ -90,9 +96,26 @@ function fixture({ approved = true, hold = false, turnResults = [], roleplayCont
           turns[0] = { ...turns[0], userRating: body.rating };
           payload = turns[0];
         } else {
+          if (selectOutcome === 'drop-uncommitted') {
+            queueMicrotask(() => options.fail({ errMsg: 'request:fail synthetic response drop' }));
+            return { abort() {} };
+          }
+          if (selectOutcome === 'hold' && calls.filter(call=>call[0].endsWith('/select')).length===1) {
+            payload = {kind:'HOLD',nodeCode:'A4003',status:'IN_PROGRESS',nodeRevision:++nodeRevision,reasonCode:'DOWNSTREAM_AI_UNAVAILABLE'};
+            queueMicrotask(() => options.success({statusCode:200,data:JSON.stringify(payload),header:{'content-type':'application/json'}}));
+            return {abort(){}};
+          }
           nodeStatus = 'COMPLETED'; nodeRevision++;
           payload = { session: { ...session, status: 'COMPLETED', completedAt: date, selectedTurnId: firstTurnId,
             revision: 2 }, selectedTurn: turns[0] };
+          if (selectReceiptOverride) payload = selectReceiptOverride(payload);
+          if (selectOutcome === 'server-error') {
+            statusCode=500;payload={code:'INTERNAL_ERROR',message:'synthetic response error'};
+          }
+          if (selectOutcome === 'drop') {
+            queueMicrotask(() => options.fail({ errMsg: 'request:fail synthetic response drop' }));
+            return { abort() {} };
+          }
         }
       }
       queueMicrotask(() => options.success({ statusCode, data: JSON.stringify(payload),
@@ -679,5 +702,188 @@ it('A2 scope: losing write capability on a still-readable mounted binding clears
   try{
     const mutable={...ordinaryContext,phoneContractRead:true};const actual=fixture();const panel=await auditFirstRound(actual,mutable);panel.updatePracticeInput({detail:{value:'本人原有私有草稿'}});mutable.readOnly=true;
     await panel.openRoleplay();expect(panel.data.practice).toEqual({kind:'unavailable'});expect(panel.data.practiceInput).toBe('');expect(actual.calls).toHaveLength(2);
+  }finally{vi.unstubAllGlobals();}
+});
+
+// F01: an actual SELECT and a lost acknowledgement are not the same
+// receipt. Exact, presently lawful HISTORY may settle this reference only.
+async function f01Rated(actual, panelContext = ordinaryContext) {
+  const panel = await auditFirstRound(actual, panelContext);
+  panel.updatePracticeInput({detail:{value:'第二轮合成'}});await panel.submitPracticeTurn();
+  panel.ratePractice({currentTarget:{dataset:{turnId:firstTurnId,rating:4}}});
+  await vi.waitFor(()=>expect(panel.data.practice.turns[0].userRating).toBe(4));
+  return panel;
+}
+function f01Select(panel) { panel.selectPractice({currentTarget:{dataset:{turnId:firstTurnId}}}); }
+it('F01 received SELECT is confirmed by the exact second HISTORY read after first eligibility read fails',async()=>{
+  try{
+    let historyAttempts=0;
+    const actual=fixture({entryOverride:o=>o.payload.kind==='HISTORY'&&++historyAttempts===1?readFailure500:o});
+    const panel=await f01Rated(actual);
+    f01Select(panel);await vi.waitFor(()=>expect(panel.data.practice.kind).toBe('saved'));
+    expect(panel.data.practice.selected.id).toBe(firstTurnId);expect(historyAttempts).toBe(2);
+    expect(actual.calls).toHaveLength(5);await panel.openRoleplay();expect(panel.data.practice).toEqual({kind:'saved-reference',version:professionalContentVersion,round:1});
+    expect(actual.calls).toHaveLength(5);
+  }finally{vi.unstubAllGlobals();}
+});
+it('F01 lost SELECT response can settle ONLY the exact independently readable HISTORY reference',async()=>{
+  try{
+    const actual=fixture({selectOutcome:'drop'}),panel=await f01Rated(actual);
+    f01Select(panel);await vi.waitFor(()=>expect(panel.data.practice).toEqual({kind:'saved-reference',version:professionalContentVersion,round:1}));
+    expect(actual.entryReads.at(-1).sessionId).toBe(sessionId);
+    expect(actual.calls).toHaveLength(5);
+  }finally{vi.unstubAllGlobals();}
+});
+it.each([['received','saved'],['drop','saved-reference']])('F01 %s SELECT needs actual same-panel read after history remains temporarily unavailable',async(outcome,expected)=>{
+  try{
+    let fault=true;
+    const actual=fixture({selectOutcome:outcome,entryOverride:o=>fault&&o.payload.kind==='HISTORY'?readFailure500:o});
+    const panel=await f01Rated(actual);panel.updatePracticeInput({detail:{value:'不应显示的旧草稿'}});
+    f01Select(panel);await vi.waitFor(()=>expect(panel.data.practice).toEqual({kind:'unconfirmed',canCheckSelection:true}));
+    const count=actual.entryReads.length;await panel.refreshPractice();expect(actual.entryReads.length).toBe(count+1);expect(panel.data.practice).toEqual({kind:'unconfirmed',canCheckSelection:true});
+    fault=false;await panel.refreshPractice();expect(panel.data.practice.kind).toBe(expected);
+    expect(actual.entryReads.at(-1).sessionId).toBe(sessionId);expect(panel.data.practiceInput).toBe('');
+    expect(actual.calls).toHaveLength(5);
+  }finally{vi.unstubAllGlobals();}
+});
+
+it.each([
+  ['wrong selected session',a=>({...a,data:{...a.data,roleplaySessionId:referenceId}})],
+  ['wrong selected turn',a=>({...a,data:{...a.data,selectedTurnId:secondTurnId}})],
+  ['wrong actor',a=>({...a,data:{...a.data,actorPersonId:family}})],
+  ['wrong provenance',a=>({...a,data:{...a.data,provenance:'SELF_STATEMENT'}})],
+  ['wrong artifact revision',a=>({...a,revision:a.revision+1})],
+  ['wrong round',a=>({...a,data:{...a.data,roundNumber:2}})],
+  ['wrong professional version',a=>({...a,data:{...a.data,professionalContentVersion:'authorized-synthetic-v2'}})],
+])('F01 %s in current authoritative node cannot settle a lost selection receipt',async(_label,wrong)=>{
+  try{
+    let corrupt=true;
+    const actual=fixture({selectOutcome:'drop',nodeOverride:p=>corrupt&&p.artifacts.length?{...p,artifacts:p.artifacts.map(wrong)}:p});
+    const panel=await f01Rated(actual);f01Select(panel);await vi.waitFor(()=>expect(panel.data.practice).toEqual({kind:'unconfirmed',canCheckSelection:true}));
+    const reads=actual.entryReads.length;
+    await panel.refreshPractice();expect(actual.entryReads.length).toBe(reads+1);expect(panel.data.practice).toEqual({kind:'unconfirmed',canCheckSelection:true});
+    expect(actual.calls).toHaveLength(5);
+    corrupt=false;await panel.refreshPractice();expect(panel.data.practice).toEqual({kind:'saved-reference',version:professionalContentVersion,round:1});
+    expect(actual.calls).toHaveLength(5);
+  }finally{vi.unstubAllGlobals();}
+});
+it.each([-1,1])('F01 different completion node revision (delta %s) cannot establish the earlier selection, even with matched reference',async(delta)=>{
+  try{
+    const actual=fixture({selectOutcome:'drop',
+      nodeOverride:p=>p.artifacts.length?{...p,node:{...p.node,revision:p.node.revision+delta}}:p,
+      entryOverride:o=>o.payload.kind==='HISTORY'?{...o,payload:{...o.payload,nodeRevision:o.payload.nodeRevision+delta}}:o});
+    const panel=await f01Rated(actual);f01Select(panel);await vi.waitFor(()=>expect(panel.data.practice.kind).toBe('unconfirmed'));
+    await panel.openRoleplay();expect(panel.data.practice.kind).toBe('unconfirmed');expect(actual.calls).toHaveLength(5);
+  }finally{vi.unstubAllGlobals();}
+});
+it.each([
+ ['wrong selected turn',p=>({...p,session:{...p.session,selectedTurnId:secondTurnId}})],
+ ['wrong receipt session',p=>({...p,session:{...p.session,id:referenceId}})],
+ ['wrong receipt version',p=>({...p,session:{...p.session,professionalContentVersion:'authorized-synthetic-v2'}})],
+ ['wrong receipt revision',p=>({...p,session:{...p.session,revision:p.session.revision+1}})],
+ ['wrong receipt actor',p=>({...p,session:{...p.session,actorPersonId:family}})],
+ ['wrong receipt score',p=>({...p,selectedTurn:{...p.selectedTurn,userRating:2}})],
+ ['wrong receipt adapter',p=>({...p,session:{...p.session,adapterRef:'other-adapter'}})],
+])('F01 %s is not disregarded even when an independently readable history exists',async(_label,wrong)=>{
+  try{
+    const actual=fixture({selectReceiptOverride:wrong}),panel=await f01Rated(actual);
+    f01Select(panel);await vi.waitFor(()=>expect(panel.data.practice).toEqual({kind:'unconfirmed'}));
+    const reads=actual.entryReads.length;await panel.openRoleplay();await panel.refreshPractice();await panel.retryPractice();
+    expect(panel.data.practice).toEqual({kind:'unconfirmed'});expect(actual.entryReads.length).toBe(reads);expect(actual.calls).toHaveLength(5);
+  }finally{vi.unstubAllGlobals();}
+});
+it('F01 lost uncommitted SELECT with genuine READY never becomes saved or actionable',async()=>{
+  try{
+    const actual=fixture({selectOutcome:'drop-uncommitted'}),panel=await f01Rated(actual);
+    f01Select(panel);await vi.waitFor(()=>expect(panel.data.practice).toEqual({kind:'unconfirmed',canCheckSelection:true}));
+    const reads=actual.entryReads.length;await panel.refreshPractice();expect(actual.entryReads.length).toBe(reads+1);
+    expect(actual.entryReads.at(-1).sessionId).toBe(sessionId);expect(panel.data.practice).toEqual({kind:'unconfirmed',canCheckSelection:true});
+    panel.startPractice();await panel.resumePractice();await panel.retryPractice();f01Select(panel);expect(actual.calls).toHaveLength(5);
+  }finally{vi.unstubAllGlobals();}
+});
+it.each(['401','403','404','409','422','identity','family','token','read-only'])('F01 loses retained selector evidence on definite %s at explicit recheck',async(which)=>{
+  try{
+    let fail=true;let denied=false;const mutable={...ordinaryContext};const status=Number(which);
+    const codes={401:'UNAUTHORIZED',403:'FORBIDDEN',404:'NOT_FOUND',409:'PHONE_USE_CONTRACT_STALE_REVISION',422:'VALIDATION_ERROR'};
+    const actual=fixture({selectOutcome:'drop',entryOverride:o=>o.payload.kind==='HISTORY'&&fail?readFailure500:
+      denied&&Number.isInteger(status)?{statusCode:status,payload:{code:codes[status],message:'synthetic denied'}}:o});
+    const panel=await f01Rated(actual,mutable);panel.updatePracticeInput({detail:{value:'旧私有草稿'}});
+    f01Select(panel);await vi.waitFor(()=>expect(panel.data.practice).toEqual({kind:'unconfirmed',canCheckSelection:true}));
+    fail=false;denied=true;
+    if(which==='identity')mutable.personId=family;
+    if(which==='family')mutable.familyId=person;
+    if(which==='token')mutable.bearerToken='changed-synthetic-binding';
+    if(which==='read-only')mutable.readOnly=true;
+    await panel.refreshPractice();expect(panel.data.practice.kind).toBe('unavailable');expect(panel.data.practiceInput).toBe('');
+    await panel.retryPractice();await panel.resumePractice();expect(actual.calls).toHaveLength(5);
+  }finally{vi.unstubAllGlobals();}
+});
+it('F01 late HISTORY after the component exits never restores old practice or dispatches another SELECT',async()=>{
+  try{
+    let fail=true,wait=false,release,started;
+    const suspended=new Promise(resolve=>{started=resolve;});
+    const actual=fixture({selectOutcome:'drop',entryOverride:o=>o.payload.kind==='HISTORY'&&fail?readFailure500:o});
+    const wrapped={request:async(...args)=>{
+      const value=await actual.transport.request(...args);
+      if(wait&&args[0]===entryRoute){started();await new Promise(resolve=>{release=resolve;});}
+      return value;
+    }};
+    const panel=await f01Rated({...actual,transport:wrapped});
+    f01Select(panel);await vi.waitFor(()=>expect(panel.data.practice.kind).toBe('unconfirmed'));
+    fail=false;wait=true;const pending=panel.refreshPractice();await suspended;panel.closePreparation();release();await pending;
+    expect(panel.data.view.kind).not.toBe('roleplay');expect(panel.data.practice.kind).toBe('unavailable');expect(actual.calls).toHaveLength(5);
+  }finally{vi.unstubAllGlobals();}
+});
+it.each(['start','rate'])('F01 unrelated %s outcome unknown has no selection-history recovery or automatic write',async(action)=>{
+  try{
+    let fail=false;
+    const actual=fixture({writeFault:path=>fail&&(action==='start'?path===basePath:path.endsWith('/rate'))?'request:fail synthetic disconnect':undefined});
+    const panel=action==='start'?await mountPanel(actual.transport,ordinaryContext):await auditFirstRound(actual);
+    if(action==='start')await panel.openRoleplay();
+    fail=true;
+    if(action==='start')panel.startPractice();else panel.ratePractice({currentTarget:{dataset:{turnId:firstTurnId,rating:4}}});
+    await vi.waitFor(()=>expect(panel.data.practice).toEqual({kind:'unconfirmed'}));
+    const reads=actual.entryReads.length,calls=actual.calls.length;await panel.openRoleplay();await panel.refreshPractice();await panel.retryPractice();
+    expect(actual.entryReads.length).toBe(reads);expect(actual.calls).toHaveLength(calls);expect(panel.data.practice).toEqual({kind:'unconfirmed'});
+  }finally{vi.unstubAllGlobals();}
+});
+
+it.each(['wrong case','wrong current node revision','wrong current scene package'])('F01 valid but mismatched %s on eligibility read clears selector authority',async(which)=>{
+  try{
+    const actual=fixture({selectOutcome:'drop',entryOverride:o=>o.payload.kind==='HISTORY'?{...o,payload:{...o.payload,
+      ...(which==='wrong case'?{caseId:family}:which==='wrong current node revision'?{nodeRevision:o.payload.nodeRevision+1}:{scenePackageVersion:'v2'})}}:o});
+    const panel=await f01Rated(actual);f01Select(panel);
+    if(which==='wrong current scene package'){
+      // An invalid decoder result is an untrusted read, not a different valid scope.
+      await vi.waitFor(()=>expect(panel.data.practice.kind).toBe('unconfirmed'));
+    }else{
+      await vi.waitFor(()=>expect(panel.data.practice.kind).toBe('unavailable'));
+    }
+    await panel.retryPractice();await panel.resumePractice();expect(actual.calls).toHaveLength(5);
+  }finally{vi.unstubAllGlobals();}
+});
+it('F01 invalid private eligibility header after selection is not evidence; only newly trusted same session HISTORY settles it',async()=>{
+  try{
+    let bad=true;
+    const actual=fixture({selectOutcome:'drop',entryOverride:o=>bad&&o.payload.kind==='HISTORY'?{...o,header:{'content-type':'application/json','Cache-Control':'public'}}:o});
+    const panel=await f01Rated(actual);f01Select(panel);
+    await vi.waitFor(()=>expect(panel.data.practice).toEqual({kind:'unconfirmed',canCheckSelection:true}));
+    await panel.refreshPractice();expect(panel.data.practice.kind).toBe('unconfirmed');bad=false;
+    await panel.refreshPractice();expect(panel.data.practice).toEqual({kind:'saved-reference',version:professionalContentVersion,round:1});expect(actual.calls).toHaveLength(5);
+  }finally{vi.unstubAllGlobals();}
+});
+it('F01 after actual SELECT 500, exact current same-session history confirms reference but not missing receipt',async()=>{
+  try{
+    const actual=fixture({selectOutcome:'server-error'}),panel=await f01Rated(actual);
+    f01Select(panel);await vi.waitFor(()=>expect(panel.data.practice).toEqual({kind:'saved-reference',version:professionalContentVersion,round:1}));expect(actual.calls).toHaveLength(5);
+  }finally{vi.unstubAllGlobals();}
+});
+it('F01 actual explicit SELECT HOLD stays ordinarily recoverable, never conflated with lost write settlement',async()=>{
+  try{
+    const actual=fixture({selectOutcome:'hold'}),panel=await f01Rated(actual);
+    f01Select(panel);await vi.waitFor(()=>expect(panel.data.practice).toMatchObject({kind:'hold',canResume:true,pendingLabel:'待重试：保存第 1 轮作为模拟参考。'}));
+    expect(actual.calls).toHaveLength(5);await panel.openRoleplay();
+    expect(panel.data.practice).toMatchObject({kind:'resume',canRetry:true,pendingLabel:'待重试：保存第 1 轮作为模拟参考。'});expect(actual.calls).toHaveLength(5);
+    await panel.retryPractice();expect(panel.data.practice.kind).toBe('saved');expect(actual.calls).toHaveLength(6);
   }finally{vi.unstubAllGlobals();}
 });

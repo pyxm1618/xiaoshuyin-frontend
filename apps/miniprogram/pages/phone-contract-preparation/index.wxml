@@ -149,7 +149,11 @@
       <button class="x-secondary x-space" bindtap="refreshPractice">重新查看练习状态</button>
     </block>
     <view class="x-error x-space" wx:elif="{{practice.kind === 'unavailable'}}">当前无法开始练习，可以继续查看模板或示范。</view>
-    <view class="x-error x-space" wx:elif="{{practice.kind === 'unconfirmed'}}">本次操作暂未核实。你可以退出练习。</view>
+    <block wx:elif="{{practice.kind === 'unconfirmed'}}">
+      <view class="x-error x-space" wx:if="{{practice.canCheckSelection}}">本次选择暂未核实。你可以重新核对已保存的参考，不会再次提交选择。</view>
+      <view class="x-error x-space" wx:else>本次操作暂未核实。你可以退出练习。</view>
+      <button class="x-secondary x-space" wx:if="{{practice.canCheckSelection}}" bindtap="refreshPractice">重新核对已保存的参考</button>
+    </block>
     <block wx:elif="{{practice.kind === 'resume'}}">
       <view class="x-note x-tight">练习内容版本 {{practice.version}}。继续本人这一练习，已核实 {{practice.turns.length}} 轮。</view>
       <view class="prep-turn" wx:for="{{practice.turns}}" wx:key="id" wx:for-item="turn">

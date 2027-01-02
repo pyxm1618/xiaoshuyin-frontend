@@ -10,10 +10,15 @@ type Turn = components['schemas']['PhoneUseRoleplayTurnDto'];
 type Entry = components['schemas']['PhoneUseRoleplayEntryResponse'];
 type Reference = Extract<Entry, {kind: 'HISTORY'}>['reference'];
 type Hold = components['schemas']['PhoneUseRoleplayHoldResponse']['reasonCode'];
+// Only a SELECT that reached the command boundary has this distinct evidence.
+// A known turn and a current artifact can confirm the reference, not invent a
+// missing command receipt or give permission to repeat that command.
+type SelectionCheck = { session: Session; turn: Turn; beforeNodeRevision: number; received: boolean };
 type Action = { kind: 'start' } | { kind: 'turn'; text: string }
   | { kind: 'rate'; turnId: string; rating: number } | { kind: 'select'; turnId: string };
 export type RoleplayState =
-  | { kind: 'ready' | 'loading' | 'unavailable' | 'unconfirmed' | 'read-pending' }
+  | { kind: 'ready' | 'loading' | 'unavailable' | 'read-pending' }
+  | { kind: 'unconfirmed'; canCheckSelection?: true }
   | { kind: 'hold'; reason: Hold; canResume: boolean;
       version?: string; turns?: Turn[]; pending?: string; pendingLabel?: string }
   | { kind: 'resume'; version: string; turns: Turn[]; pending?: string; pendingLabel?: string; canRetry?: true }
@@ -33,6 +38,7 @@ export function createRoleplay(transport: Transport, context: PhoneContractConte
   let startVersion: string | undefined;
   let state: RoleplayState['kind'] = 'unavailable';
   let readDenied = false;
+  let selectionCheck: SelectionCheck | undefined;
   // A mounted practice is scoped to the original ordinary authority, never an injected content version.
   const binding = { accountId: context.accountId, personId: context.personId, familyId: context.familyId,
     bearerToken: context.bearerToken, caseId: locator.caseId, version: locator.version };
@@ -46,7 +52,7 @@ export function createRoleplay(transport: Transport, context: PhoneContractConte
     if (!signal.cancelled) { state = view.kind; render(view); }
   }
   function unavailable(): void {
-    session = undefined; turns = []; held = undefined; startVersion = undefined;
+    session = undefined; turns = []; held = undefined; startVersion = undefined; selectionCheck = undefined;
     show({ kind: 'unavailable' });
   }
   // A read that returned no authoritative result is not a changed authority.
@@ -155,7 +161,12 @@ export function createRoleplay(transport: Transport, context: PhoneContractConte
   async function open(): Promise<void> {
     if (busy || signal.cancelled) return;
     if (!sameBinding() || ((session || startVersion || held) && !writable())) { unavailable(); return; }
-    if (state === 'unconfirmed') return;
+    if (state === 'unconfirmed' && !selectionCheck) return;
+    if (selectionCheck) {
+      busy = true; show({ kind: 'loading' });
+      try { await checkSelection(); } finally { busy = false; }
+      return;
+    }
     // Reopening always reads the actual current conditions, including with a
     // pending expression; it never dispatches that retained action.
     busy = true;
@@ -201,13 +212,43 @@ export function createRoleplay(transport: Transport, context: PhoneContractConte
     } finally { busy = false; }
   }
   async function uncertain(active?: Session): Promise<void> {
-    held = undefined;
+    held = undefined; selectionCheck = undefined;
     // No result or subsequent READY pointer is a receipt for a missing write.
     // Re-check the authority, never dispatch another command from this state.
     const current = await currentEntry(active);
     if (!sameBinding() || !writable() || readDenied) { unavailable(); return; }
     if (current && current.entry.kind === 'READY' && active && !matchesResume(current.entry, active)) { unavailable(); return; }
     show({ kind: 'unconfirmed' });
+  }
+  // This is always read-only recovery of the single earlier selection.
+  // The authorized first selection's CAS advances the A4003 node revision by
+  // exactly one. A later correction or an older artifact must not be presented
+  // as that earlier selection, even if the same round number appears.
+  async function checkSelection(recheckOnce = false): Promise<void> {
+    const check = selectionCheck;
+    if (!check) return;
+    let current = await currentEntry(check.session);
+    if (recheckOnce && !current && !readDenied && writable()) current = await currentEntry(check.session);
+    if (!sameBinding() || !writable() || readDenied) { unavailable(); return; }
+    if (current?.entry.kind === 'READY' && !matchesResume(current.entry, check.session)) { unavailable(); return; }
+    if (current?.entry.kind === 'HISTORY' && current.entry.nodeRevision === check.beforeNodeRevision + 1
+      && history(current.node, current.entry.reference, { session: check.session, turn: check.turn })) {
+      const { professionalContentVersion: version, roundNumber: round } = current.entry.reference;
+      selectionCheck = undefined; held = undefined; startVersion = undefined; turns = [];
+      if (check.received) {
+        session = check.session;
+        show({ kind: 'saved', version, selected: check.turn });
+      } else {
+        // A missing receipt is never synthesized. The now-verifiable, officially
+        // disclosed reference is sufficient; no local transcript is displayed.
+        session = undefined;
+        show({ kind: 'saved-reference', version, round });
+      }
+      return;
+    }
+    // A missing or conflicting history never becomes permission to write, nor
+    // evidence that the original command succeeded. Another click is read-only.
+    show({ kind: 'unconfirmed', canCheckSelection: true });
   }
   function ownTurn(turn: Turn, chosen: Turn): boolean {
     return turn.id === chosen.id && turn.sessionId === chosen.sessionId && turn.roundNumber === chosen.roundNumber
@@ -283,18 +324,27 @@ export function createRoleplay(transport: Transport, context: PhoneContractConte
               expectedNodeRevision: entry.nodeRevision, turnId: action.turnId },
           });
           if (!writable() || denied(result)) { unavailable(); return; }
-          if (result.kind !== 'data' || result.status !== 200) { await uncertain(active); return; }
+          if (result.kind !== 'data' || result.status !== 200) {
+            // Transport cannot prove the disposition of this dispatched request.
+            // Only a subsequently exact authorized HISTORY can tell us that the
+            // chosen reference is saved. A contradictory receipt is not ignored.
+            if (chosen && (result.kind === 'network' || result.kind === 'timeout'
+              || (result.kind === 'http' && result.status >= 500))) {
+              selectionCheck = { session: active, turn: chosen, beforeNodeRevision: entry.nodeRevision, received: false };
+              await checkSelection();
+            } else await uncertain(active);
+            return;
+          }
           const receipt = result.data;
           if ('kind' in receipt) { waiting(receipt.reasonCode, action); return; }
           const { session: completed, selectedTurn } = receipt;
           if (!matchesSession(completed, version) || completed.id !== active.id || completed.status !== 'COMPLETED'
-            || completed.selectedTurnId !== action.turnId || completed.revision <= active.revision || !completed.completedAt
-            || !chosen || !ownTurn(selectedTurn, chosen) || selectedTurn.userRating !== chosen.userRating) { await uncertain(active); return; }
-          const after = await currentEntry(completed);
-          if (!writable() || !after || after.entry.kind !== 'HISTORY'
-            || !history(after.node, after.entry.reference, { session: completed, turn: selectedTurn })) { await uncertain(active); return; }
-          session = completed;
-          show({ kind: 'saved', version, selected: selectedTurn });
+            || completed.selectedTurnId !== action.turnId || completed.revision !== active.revision + 1 || !completed.completedAt
+            || completed.createdAt !== active.createdAt || completed.adapterRef !== active.adapterRef
+            || completed.compliancePolicyRef !== active.compliancePolicyRef || !chosen || !ownTurn(selectedTurn, chosen)
+            || selectedTurn.createdAt !== chosen.createdAt || selectedTurn.userRating !== chosen.userRating) { await uncertain(active); return; }
+          selectionCheck = { session: completed, turn: selectedTurn, beforeNodeRevision: entry.nodeRevision, received: true };
+          await checkSelection(true);
           return;
         }
       }

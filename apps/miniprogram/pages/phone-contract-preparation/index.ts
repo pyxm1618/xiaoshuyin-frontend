@@ -221,7 +221,8 @@ Component({
     async refreshPractice(): Promise<void> {
       const binding = bindings.get(this);
       if (this.data.view.kind !== 'roleplay' || !binding?.owner?.active
-        || !['hold', 'open', 'read-pending'].includes(this.data.practice.kind)) return;
+        || (!['hold', 'open', 'read-pending'].includes(this.data.practice.kind)
+          && !(this.data.practice.kind === 'unconfirmed' && this.data.practice.canCheckSelection))) return;
       await binding.roleplay?.open();
     },
 
