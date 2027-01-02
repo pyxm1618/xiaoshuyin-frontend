@@ -612,7 +612,8 @@ export function createRoleplay(transport: Transport, context: PhoneContractConte
     if (current && current.entry.kind === 'READY' && active && !matchesResume(current.entry, active)) { unavailable(); return; }
     show({ kind: 'unconfirmed' });
   }
-  function beginSelectionCheck(owner: Session, turn: Turn, beforeNodeRevision: number, receipt?: SelectionReceipt): void {
+  function beginSelectionCheck(owner: Session, turn: Turn, beforeNodeRevision: number, receipt?: SelectionReceipt,
+    displayReceipt = true): void {
     // Called only after actual dispatch and a response eligible for read-only
     // reconciliation. The already verified chosen row is not the completion.
     const source = turnSourceOf(owner, turn);
@@ -620,7 +621,7 @@ export function createRoleplay(transport: Transport, context: PhoneContractConte
     const { id, revision, status, professionalContentVersion } = receipt?.session ?? owner;
     selectionCheck = { session: { id, revision, status, professionalContentVersion },
       source, beforeNodeRevision, received: receipt !== undefined };
-    selectionReceipt = receipt;
+    selectionReceipt = displayReceipt ? receipt : undefined;
     session = undefined; turns = []; held = undefined; startVersion = undefined;
   }
   // This is always read-only recovery of the single earlier selection.
@@ -663,6 +664,9 @@ export function createRoleplay(transport: Transport, context: PhoneContractConte
       && turn.provenance === 'SIMULATION' && turn.modelRef === chosen.modelRef && turn.promptVersionRef === chosen.promptVersionRef
       && turn.createdAt === chosen.createdAt;
   }
+  function validRating(rating: number | null): rating is number {
+    return rating !== null && Number.isInteger(rating) && rating >= 1 && rating <= 5;
+  }
   async function act(action: Action, retry = false): Promise<string | undefined> {
     if (busy || signal.cancelled || blockedAfterUncertainCommand) return;
     if (!writable()) { unavailable(); return; }
@@ -672,8 +676,8 @@ export function createRoleplay(transport: Transport, context: PhoneContractConte
     const version = active?.professionalContentVersion ?? startVersion;
     if (!version || (action.kind === 'start' ? !!active : !active)) return;
     const chosen = action.kind === 'rate' || action.kind === 'select' ? turns.find(turn => turn.id === action.turnId) : undefined;
-    if (action.kind === 'rate' && (!chosen || !Number.isInteger(action.rating) || action.rating < 1 || action.rating > 5)) return;
-    if (action.kind === 'select' && (!chosen?.userRating || turns.length < 2)) return;
+    if (action.kind === 'rate' && (!chosen || !validRating(action.rating))) return;
+    if (action.kind === 'select' && (!chosen || !validRating(chosen.userRating) || turns.length < 2)) return;
     if (action.kind === 'turn' && (!action.text.trim() || action.text.length > 8000)) return;
     busy = true; held = undefined;
     show({ kind: 'loading' });
@@ -755,8 +759,15 @@ export function createRoleplay(transport: Transport, context: PhoneContractConte
             || completed.selectedTurnId !== action.turnId || completed.revision !== active.revision + 1 || !completed.completedAt
             || completed.createdAt !== active.createdAt || completed.adapterRef !== active.adapterRef
             || completed.compliancePolicyRef !== active.compliancePolicyRef || !chosen || !ownTurn(selectedTurn, chosen)
-            || selectedTurn.userRating !== chosen.userRating) { await uncertain(active); return; }
-          beginSelectionCheck(active, chosen, entry.nodeRevision, { session: completed, turn: selectedTurn });
+            || !validRating(selectedTurn.userRating)) { await uncertain(active); return; }
+          // RATE is the only mutable field of an existing turn (migration 017).
+          // SELECT binds the turn, session and node revisions, not an earlier
+          // numerical rating. A same-owner RATE can legitimately occur after
+          // our preflight. Keep the checked completed pointer for HISTORY,
+          // but do not retain/display a changed-score transcript receipt:
+          // the independently stored artifact does not attest a score.
+          beginSelectionCheck(active, chosen, entry.nodeRevision, { session: completed, turn: selectedTurn },
+            selectedTurn.userRating === chosen.userRating);
           await checkSelection(true);
           return;
         }

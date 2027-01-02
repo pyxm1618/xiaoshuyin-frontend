@@ -834,7 +834,7 @@ it.each([
  ['wrong receipt version',p=>({...p,session:{...p.session,professionalContentVersion:'authorized-synthetic-v2'}})],
  ['wrong receipt revision',p=>({...p,session:{...p.session,revision:p.session.revision+1}})],
  ['wrong receipt actor',p=>({...p,session:{...p.session,actorPersonId:family}})],
- ['wrong receipt score',p=>({...p,selectedTurn:{...p.selectedTurn,userRating:2}})],
+ ['missing selected rating',p=>({...p,selectedTurn:{...p.selectedTurn,userRating:null}})],
  ['wrong receipt adapter',p=>({...p,session:{...p.session,adapterRef:'other-adapter'}})],
 ])('F01 %s is not disregarded even when an independently readable history exists',async(_label,wrong)=>{
   try{
@@ -1266,9 +1266,8 @@ const immutableTurnChanges=[
  ['simulatedChildInput',p=>({...p,simulatedChildInput:p.simulatedChildInput+'x'})],['simulatedParentOutput',p=>({...p,simulatedParentOutput:p.simulatedParentOutput+'x'})],
  ['modelRef',p=>({...p,modelRef:'other-synthetic-model'})],['promptVersionRef',p=>({...p,promptVersionRef:'other-synthetic-prompt'})],
  ['createdAt',p=>({...p,createdAt:new Date(Date.parse(p.createdAt)+86400000).toISOString()})],
- ['rating itself',p=>({...p,userRating:3})]
 ];
-it.each(immutableTurnChanges)('F05 RATE rejects changed owned %s instead of authorizing a subsequent SELECT',async(_name,change)=>{
+it.each([...immutableTurnChanges,['rating itself',p=>({...p,userRating:3})]])('F05 RATE rejects changed owned %s instead of authorizing a subsequent SELECT',async(_name,change)=>{
   try{
     const actual=fixture({afterBusiness:o=>o.path==='rate'?f03Response(200,change(o.payload)):undefined});
     const panel=await auditFirstRound(actual);panel.updatePracticeInput({detail:{value:'合成第二轮'}});await panel.submitPracticeTurn();
@@ -1773,7 +1772,7 @@ it.each(['received','drop'])('F09 %s pending selection distinguishes authentic l
 it.each(['trusted-contradiction','undispatched-invalid'])('F09 %s stays nonrecoverable after an inconsistent first post-command read',async(outcome)=>{
   try{
     let bad=true;
-    const actual=fixture({...(outcome==='trusted-contradiction'?{selectReceiptOverride:p=>({...p,selectedTurn:{...p.selectedTurn,userRating:2}})}:
+    const actual=fixture({...(outcome==='trusted-contradiction'?{selectReceiptOverride:p=>({...p,selectedTurn:{...p.selectedTurn,simulatedParentOutput:p.selectedTurn.simulatedParentOutput+'x'}})}:
       {localSelectFailure:'invalid',independentHistoryAfterLocalReject:true}),
       entryOverride:o=>bad&&o.payload.kind==='HISTORY'?{...o,payload:{...o.payload,nodeRevision:o.payload.nodeRevision+1}}:o});
     const panel=await f02SecondRated(actual);f02Select(panel);
@@ -2051,5 +2050,102 @@ it.each(['view','send'])('F11 actual independent completed selection during %s e
     await p.openRoleplay();expect(actual.entryReads.at(-1).sessionId).toBe(sessionId);
     expect(p.data.practice).toEqual({kind:'saved-reference',version:professionalContentVersion,round:2});
     expect(p.data.practiceInput).toBe('');expect(actual.calls.length).toBe(n+1);
+  }finally{vi.unstubAllGlobals();}
+});
+
+
+// F12: SELECT binds a rated turn, not a stale numerical score. RATE alone
+// requires an exact echo of the requested value. Preserve old F01/F05/F09
+// synthetic inputs; a legitimate changed 1..5 may establish only an
+// independently verified reference, never a guessed score or transcript.
+it.each([
+  ['F01',1,2],['F05',2,3],['F09',2,2],['lower edge',2,1],['upper edge',1,5],
+])('F12 %s valid alternate rating on the same SELECT may only display exact current reference',async(_name,round,rating)=>{
+  try {
+    const actual=fixture({selectReceiptOverride:p=>({...p,selectedTurn:{...p.selectedTurn,userRating:rating}})});
+    const panel=round===1?await f01Rated(actual):await f02SecondRated(actual);
+    if(round===1)f01Select(panel);else f02Select(panel);
+    await vi.waitFor(()=>expect(panel.data.practice).toEqual({kind:'saved-reference',version:professionalContentVersion,round}));
+    expect(actual.selections[0]).toMatchObject({handoff:1,native:1,kind:'data',status:200});
+    expect(actual.entryReads.at(-1).sessionId).toBe(sessionId);
+    await panel.openRoleplay();expect(panel.data.practice).toEqual({kind:'saved-reference',version:professionalContentVersion,round});
+    expect(actual.calls).toHaveLength(5);
+  }finally{vi.unstubAllGlobals();}
+});
+it.each([0,6,1.5])('F12 out-of-schema rating %s is not accepted as a selection receipt',async(rating)=>{
+  try {
+    const actual=fixture({selectReceiptOverride:p=>({...p,selectedTurn:{...p.selectedTurn,userRating:rating}})});
+    const panel=await f02SecondRated(actual);f02Select(panel);
+    // Existing F02: actual dispatch + invalid decoder may independently
+    // establish its exact reference, not the malformed selected turn.
+    await vi.waitFor(()=>expect(panel.data.practice).toEqual({kind:'saved-reference',version:professionalContentVersion,round:2}));
+    expect(actual.selections[0]).toMatchObject({handoff:1,native:1,kind:'invalid'});
+    expect(panel.data.practice.selected).toBeUndefined();expect(actual.calls).toHaveLength(5);
+  }finally{vi.unstubAllGlobals();}
+});
+it.each([
+  ['before',1],['before',3],['presend',2],['presend',4],['presend',5],
+  ['drop',3],['temporary',3],['split',3],['wrong-source',3],['wrong-turn',3],['wrong-revision',3],
+  ['denied',3],['immutable-conflict',3],['null',3],
+])('F12 same adult public RATE -> SELECT %s (%s) preserves independently verified identity',async(mode,score)=>{
+  try {
+    let phase=mode, peerSent=false, peerReceipt, selectionReceipt;
+    const actual=fixture({
+      initialRevision:8,
+      ...(mode==='drop'?{selectOutcome:'drop'}:{}),
+      ...(mode==='immutable-conflict'?{selectReceiptOverride:p=>({...p,selectedTurn:{...p.selectedTurn,
+        createdAt:new Date(Date.parse(p.selectedTurn.createdAt)+86400000).toISOString()}})}:
+        mode==='null'?{selectReceiptOverride:p=>({...p,selectedTurn:{...p.selectedTurn,userRating:null}})}:{}),
+      entryOverride:o=>o.payload.kind!=='HISTORY'?o:
+        phase==='temporary'?readFailure500:phase==='denied'?{statusCode:403,payload:{code:'FORBIDDEN',message:'synthetic denial'}}:
+        phase==='split'?{...o,payload:{...o.payload,nodeRevision:o.payload.nodeRevision+1}}:o,
+      nodeOverride:p=>!p.artifacts.length?p:{...p,artifacts:p.artifacts.map(a=>({...a,data:{...a.data,
+        modelRef:phase==='wrong-source'?'other-synthetic-model':'synthetic-model',promptVersionRef:'synthetic-prompt',
+        ...(phase==='wrong-turn'?{selectedTurnId:firstTurnId}:{}),
+        }})).map(a=>phase==='wrong-revision'?{...a,revision:a.revision+1}:a)},
+    });
+    const panel=await f02SecondRated(actual);const send=actual.transport.request.bind(actual.transport);
+    const peerRate=async()=>{
+      peerSent=true;peerReceipt=await send('/api/v1/cases/{id}/digital-use/roleplays/{sessionId}/rate','post',{
+        bearerToken:ordinaryContext.bearerToken,pathParams:{id:caseId,sessionId},
+        header:{'Idempotency-Key':crypto.randomUUID()},body:{expectedCaseVersion:locator.version,turnId:secondTurnId,rating:score}});
+      expect(peerReceipt).toMatchObject({kind:'data',status:200,data:{id:secondTurnId,sessionId,userRating:score}});
+    };
+    actual.transport.request=async(path,method,options)=>{
+      const choosing=method==='post'&&path.endsWith('/select');
+      if(choosing&&!peerSent)await peerRate();
+      const result=await send(path,method,options);
+      if(choosing)selectionReceipt=result;
+      return result;
+    };
+    if(mode==='before')await peerRate();
+    f02Select(panel);
+    await vi.waitFor(()=>expect(selectionReceipt).toBeDefined());
+    await vi.waitFor(()=>expect(panel.data.practice.kind).not.toBe('loading'));
+    expect(actual.calls).toHaveLength(6);
+    expect(actual.calls.at(-1)[1]).toMatchObject({turnId:secondTurnId,expectedNodeRevision:8,expectedSessionRevision:1});
+    expect(actual.selections[0]).toMatchObject({native:1,handoff:1});
+    if(['immutable-conflict','null'].includes(mode)){
+      expect(panel.data.practice).toEqual({kind:'unconfirmed'});const n=actual.entryReads.length;
+      await panel.openRoleplay();expect(panel.data.practice).toEqual({kind:'unconfirmed'});expect(actual.entryReads.length).toBe(n);
+    }else if(mode==='denied'){
+      expect(panel.data.practice).toEqual({kind:'unavailable'});
+      phase='healthy';await panel.openRoleplay();expect(panel.data.practice).toEqual({kind:'saved-reference',version:professionalContentVersion,round:2});
+      expect(actual.entryReads.at(-1).sessionId).toBeNull(); // separately authorized current read, not earlier receipt
+    }else{
+      if(['temporary','split','wrong-source','wrong-turn','wrong-revision'].includes(mode)){
+        expect(['unconfirmed','unavailable','read-pending']).toContain(panel.data.practice.kind);
+        phase='healthy';await panel.openRoleplay();
+      }
+      const expected=score===5?'saved':'saved-reference';
+      expect(panel.data.practice.kind).toBe(expected);
+      if(expected==='saved-reference')expect(panel.data.practice).toEqual({kind:expected,version:professionalContentVersion,round:2});
+      else expect(panel.data.practice.selected.userRating).toBe(5);
+      expect(actual.entryReads.at(-1).sessionId).toBe(sessionId);
+    }
+    expect(actual.calls).toHaveLength(6);
+    panel.closePreparation();await panel.openRoleplay();
+    expect(panel.data.practice).toEqual({kind:'saved-reference',version:professionalContentVersion,round:2});
+    expect(actual.calls).toHaveLength(6);
   }finally{vi.unstubAllGlobals();}
 });
