@@ -470,3 +470,119 @@ describe('response status contract', () => {
     await expect(transport.request('/api/v1/me', 'get')).resolves.toEqual({ kind: 'invalid' });
   });
 });
+
+// The two official #531 reads carry the same private/no-store response contract
+// on every declared status. Verify the real platform adapter and generated body
+// decoder together, not a locally defined surrogate response parser.
+const adultEntryPath = '/api/v1/cases/{id}/digital-use/roleplays/entry';
+const reviewEntryPath = '/api/v1/cases/{id}/digital-use/review-entry/{nodeCode}';
+const privateEntryCase = '00000000-0000-4000-8000-000000000031';
+const privateEntryActor = '00000000-0000-4000-8000-000000000032';
+const privateEntryObject = '00000000-0000-4000-8000-000000000033';
+const adultEntryCommon = { caseId: privateEntryCase, caseVersion: 2, nodeCode: 'A4003', scenePackageVersion: 'v1', nodeRevision: 1 };
+const entryVersion = 'synthetic-technical-v1';
+const reviewEntryCommon = { kind: 'READY', caseId: privateEntryCase, expectedCaseVersion: 2, expectedScenePackageVersion: 'v1',
+  expectedNodeRevision: 1, targetPersonId: privateEntryObject, actorPersonId: privateEntryActor,
+  professionalPackage: { packageId: 'synthetic-test', packageVersion: entryVersion, contentHash: 'sha256:' + 'a'.repeat(64) },
+  fields: [{ key: 'testChoice', label: 'Synthetic technical fixture', required: true, kind: 'SINGLE_CHOICE', options: [{ value: 'one', label: 'One' }] },
+    { key: 'testText', label: 'Synthetic technical text', required: false, kind: 'TEXT', maxLength: 80 }] };
+const adultEntry = { path: adultEntryPath, pathParams: { id: privateEntryCase } };
+const allianceEntry = { path: reviewEntryPath, pathParams: { id: privateEntryCase, nodeCode: 'A5001' } };
+const contractEntry = { path: reviewEntryPath, pathParams: { id: privateEntryCase, nodeCode: 'A5002' } };
+const entrySuccesses = [
+  ['adult START', adultEntry, { ...adultEntryCommon, kind: 'READY', mode: 'START', professionalContentVersion: entryVersion }],
+  ['adult known-session RESUME', { ...adultEntry, query: { sessionId: privateEntryObject } }, { ...adultEntryCommon, kind: 'READY', mode: 'RESUME', professionalContentVersion: entryVersion, session: { id: privateEntryObject, revision: 1 } }],
+  ['adult HOLD', adultEntry, { ...adultEntryCommon, kind: 'HOLD', reasonCode: 'DOWNSTREAM_AI_UNAVAILABLE' }],
+  ['adult HISTORY', adultEntry, { ...adultEntryCommon, kind: 'HISTORY', reference: { artifactId: privateEntryObject, revision: 1, roundNumber: 1, professionalContentVersion: entryVersion } }],
+  ['A5001 review', allianceEntry, { ...reviewEntryCommon, nodeCode: 'A5001', stream: 'FAMILY_ALLIANCE_REVIEW', expectedSelectionRevision: 1, subject: { selectionRevision: 1, selectedTargets: [{ targetId: privateEntryObject, targetCode: 'SLEEP', targetRevision: 1 }] } }],
+  ['A5002 review', contractEntry, { ...reviewEntryCommon, nodeCode: 'A5002', stream: 'PHONE_USE_CONTRACT_REVIEW', subject: { contractId: privateEntryObject, contractVersion: 1, contractRevision: 1, contractStatus: 'ACTIVE' } }],
+];
+const entryErrors = [
+  ...[[401, 'UNAUTHENTICATED'], [403, 'FORBIDDEN'], [404, 'CASE_NOT_FOUND'], [409, 'STALE_CASE_VERSION'], [422, 'VALIDATION_ERROR'], [500, 'INTERNAL_ERROR']]
+    .map(([status, code]) => [`adult HTTP ${status}`, adultEntry, status, code]),
+  ...[allianceEntry, contractEntry].flatMap(endpoint => [[401, 'UNAUTHENTICATED'], [404, 'CASE_NOT_FOUND'], [409, 'STALE_NODE_REVISION'], [422, 'VALIDATION_ERROR'], [500, 'INTERNAL_ERROR'], [503, 'DEPENDENCY_UNAVAILABLE']]
+    .map(([status, code]) => [`${endpoint.pathParams.nodeCode} HTTP ${status}`, endpoint, status, code])),
+];
+const entryJson = { 'Content-Type': 'application/json; charset=utf-8' };
+const validPrivateHeaders = [
+  { 'Cache-Control': 'private, no-store' }, { 'cache-control': 'no-store, private' },
+  { 'CACHE-CONTROL': 'PRIVATE,NO-STORE' }, { 'cAcHe-CoNtRoL': '\tNo-StOrE \t,\t PrIvAtE\t' },
+];
+const invalidPrivateHeaders = [
+  {}, { 'Cache-Control': 'private' }, { 'Cache-Control': 'no-store' }, { 'Cache-Control': 'public, no-store' },
+  { 'Cache-Control': 'private, no-store', 'cache-control': 'private, no-store' },
+  { 'Cache-Control': 'private, no-store, public' }, { 'Cache-Control': 'private, no-store, no-store' },
+  { 'Cache-Control': 'private="Set-Cookie", no-store' }, { 'Cache-Control': 'private, no-store=' },
+  { 'Cache-Control': 'private,,no-store' }, { 'Cache-Control': 'private,\u00a0no-store' },
+  { 'Cache-Control': 'private,\nno-store' }, { 'Cache-Control': 'private, no-store, private, no-store' },
+  { 'Cache-Control': ['private, no-store'] },
+];
+async function requestPrivateEntry(endpoint, status, body, header, classifyReadFailure = false) {
+  const { path, ...options } = endpoint;
+  const native = platform([{ kind: 'success', status, body, header }]);
+  const transport = createTransport({ baseUrl: 'https://api.test.invalid', platform: native });
+  const result = await transport.request(path, 'get', { ...options, bearerToken: 'synthetic-test-session', ...(classifyReadFailure ? { classifyReadFailure: true } : {}) });
+  expect(native.calls).toHaveLength(1);
+  const sent = native.calls[0].options;
+  expect(sent.method).toBe('GET'); expect(sent.data).toBeUndefined();
+  expect(sent.header.Authorization).toBe('Bearer synthetic-test-session');
+  const url = new URL(sent.url);
+  expect(url.pathname).toBe(path.replace('{id}', privateEntryCase).replace('{nodeCode}', options.pathParams.nodeCode ?? ''));
+  expect(url.searchParams.get('sessionId')).toBe(options.query?.sessionId ?? null);
+  return result;
+}
+
+describe('official private A4003 / A5001 / A5002 entries', () => {
+  test('exact protected operation/status inventory has private, no-store on every formal response', () => {
+    const contract = readJson(join(root, 'packages/generated/openapi.json'));
+    for (const [path, statuses] of [[adultEntryPath, [200,401,403,404,409,422,500]], [reviewEntryPath, [200,401,404,409,422,500,503]]]) {
+      const responses = contract.paths[path].get.responses;
+      expect(Object.keys(responses).map(Number)).toEqual(statuses);
+      for (const status of statuses) expect(responses[status].headers['Cache-Control'].schema).toEqual({ type: 'string', const: 'private, no-store' });
+    }
+  });
+  test.each(entrySuccesses)('%s accepts the existing directive syntax and rejects absent or ambiguous protection', async (_name, endpoint, body) => {
+    for (const header of validPrivateHeaders) expect(await requestPrivateEntry(endpoint, 200, body, { ...entryJson, ...header })).toEqual({ kind: 'data', status: 200, data: body, error: undefined });
+    for (const header of invalidPrivateHeaders) expect(await requestPrivateEntry(endpoint, 200, body, { ...entryJson, ...header })).toEqual({ kind: 'invalid' });
+  });
+  test.each(entryErrors)('%s keeps declared error body only with valid protection', async (_name, endpoint, status, code) => {
+    const body = { code, message: 'Synthetic service error' };
+    for (const header of validPrivateHeaders) {
+      expect(await requestPrivateEntry(endpoint, status, body, { ...entryJson, ...header }, true)).toEqual({ kind: 'http', status, error: body, data: undefined });
+    }
+    for (const header of invalidPrivateHeaders) {
+      expect(await requestPrivateEntry(endpoint, status, body, { ...entryJson, ...header })).toEqual({ kind: 'invalid' });
+      expect(await requestPrivateEntry(endpoint, status, body, { ...entryJson, ...header }, true)).toEqual({ kind: 'invalid', readFailureStatus: status });
+    }
+  });
+  test.each([adultEntry, allianceEntry, contractEntry])('unknown status, invalid body/media and network failure keep their original meaning', async endpoint => {
+    const body = { code: 'INTERNAL_ERROR', message: 'Synthetic service error' };
+    const header = { ...entryJson, ...validPrivateHeaders[0] };
+    expect(await requestPrivateEntry(endpoint, 418, body, header)).toEqual({ kind: 'invalid' });
+    expect(await requestPrivateEntry(endpoint, 200, {}, header)).toEqual({ kind: 'invalid' });
+    expect(await requestPrivateEntry(endpoint, 500, {}, header)).toEqual({ kind: 'invalid' });
+    expect(await requestPrivateEntry(endpoint, 500, body, { ...header, 'Content-Type': 'text/plain' })).toEqual({ kind: 'invalid' });
+    const { path, ...options } = endpoint;
+    const fake = platform([{ kind:'failure',errMsg:'request:fail synthetic disconnect' }, { kind:'failure',errMsg:'request:fail timeout' }]);
+    const transport = createTransport({ baseUrl:'https://api.test.invalid',platform:fake });
+    await expect(transport.request(path,'get',options)).resolves.toEqual({kind:'network'});
+    await expect(transport.request(path,'get',options)).resolves.toEqual({kind:'timeout'});
+  });
+  test('adjacent existing template GET and roleplay POST retain their original declared response requirements', async () => {
+    const template = { meta: { contentVersion: entryVersion, sourceBlob: 'a'.repeat(40), approved: true }, sections: ['Synthetic'], sourceText: 'Synthetic technical fixture' };
+    const hold = { kind: 'HOLD', nodeCode: 'A4003', status: 'IN_PROGRESS', nodeRevision: 2, reasonCode: 'DOWNSTREAM_AI_UNAVAILABLE' };
+    const error = { code: 'PHONE_USE_CONTRACT_CONTENT_STALE', message: 'Synthetic service error' };
+    const fake = platform([{ kind: 'success', status: 200, body: template, header: entryJson },
+      { kind: 'success', status: 409, body: error, header: entryJson }, { kind: 'success', status: 200, body: hold, header: entryJson },
+      { kind: 'success', status: 409, body: error, header: entryJson }]);
+    const transport = createTransport({ baseUrl: 'https://api.test.invalid', platform: fake });
+    const pathParams = { id: privateEntryCase };
+    const templatePath = '/api/v1/cases/{id}/digital-use/contract/template';
+    const createPath = '/api/v1/cases/{id}/digital-use/roleplays';
+    const command = { pathParams, header: { 'Idempotency-Key': 'synthetic-command-key' }, body: { expectedCaseVersion: 2, professionalContentVersion: entryVersion } };
+    await expect(transport.request(templatePath,'get',{ pathParams })).resolves.toEqual({ kind:'data',status:200,data:template,error:undefined });
+    await expect(transport.request(templatePath,'get',{ pathParams })).resolves.toEqual({ kind:'http',status:409,error,data:undefined });
+    await expect(transport.request(createPath,'post',command)).resolves.toEqual({ kind:'data',status:200,data:hold,error:undefined });
+    await expect(transport.request(createPath,'post',command)).resolves.toEqual({ kind:'http',status:409,error,data:undefined });
+  });
+});
