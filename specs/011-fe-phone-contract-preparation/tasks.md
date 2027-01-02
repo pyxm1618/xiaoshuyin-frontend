@@ -9,4 +9,4 @@
 
 ## T105 / M2
 
-- [ ] T105 从本人普通首页的原 A4003 面板以真实现势资格读取区分可开始、可续本会话、仅看历史与暂不可用；本人明确动作后沿原双轮、评分、选参考及确切回读，验证暂停保真实进展、失权/结果不明零越权写及模拟不作孩子事实。 [REQ:V1-C40] [VERIFY:test:tests/phone-contract-preparation/roleplay.test.mjs]
+- [x] T105 从本人普通首页的原 A4003 面板以真实现势资格读取区分可开始、可续本会话、仅看历史与暂不可用；本人明确动作后沿原双轮、评分、选参考及确切回读，验证暂停保真实进展、失权/结果不明零越权写及模拟不作孩子事实。 [REQ:V1-C40] [VERIFY:test:tests/phone-contract-preparation/roleplay.test.mjs]

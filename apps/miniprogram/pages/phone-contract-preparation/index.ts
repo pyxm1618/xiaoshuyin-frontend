@@ -197,18 +197,40 @@ Component({
     async openRoleplay(): Promise<void> {
       const binding = bindings.get(this);
       if (!binding) return;
+      // The preparation menu remains available on the same mounted panel.
+      // Re-opening this very practice is a read, not permission to create it again.
+      if (this.data.view.kind === 'roleplay' && binding.owner?.active && binding.roleplay) {
+        await binding.roleplay.open();
+        return;
+      }
       binding.owner?.cancel();
       const owner = createRequestOwner();
       binding.owner = owner;
       const practice = createRoleplay(binding.transport, binding.context, binding.locator, state => {
-        if (owner.active) this.setData({ practice: state });
+        if (owner.active) this.setData({ practice: state, ...(['unavailable', 'saved', 'saved-reference'].includes(state.kind) ? { practiceInput: '' } : {}) });
       }, createKey, owner.signal);
       binding.roleplay = practice;
       this.setData({ view: { kind: 'roleplay' }, ...emptyQuiz, ...emptyRoleplay, ...emptyTools, ...emptyFirstDraft });
       await practice.open();
     },
 
-    startPractice(): void { void bindings.get(this)?.roleplay?.act({ kind: 'start' }); },
+    startPractice(): void {
+      if (this.data.view.kind === 'roleplay' && this.data.practice.kind === 'ready') void bindings.get(this)?.roleplay?.act({ kind: 'start' });
+    },
+
+    async refreshPractice(): Promise<void> {
+      const binding = bindings.get(this);
+      if (this.data.view.kind !== 'roleplay' || !binding?.owner?.active
+        || (!['hold', 'open', 'read-pending'].includes(this.data.practice.kind)
+          && !(this.data.practice.kind === 'unconfirmed' && this.data.practice.canCheckSelection))) return;
+      await binding.roleplay?.open();
+    },
+
+    async resumePractice(): Promise<void> {
+      const binding = bindings.get(this);
+      if (this.data.view.kind !== 'roleplay' || this.data.practice.kind !== 'resume' || !binding?.owner?.active) return;
+      await binding.roleplay?.resume();
+    },
 
     async retryPractice(): Promise<void> {
       const binding = bindings.get(this);
