@@ -320,6 +320,9 @@ Page({
     if (this.data.chapter === 'goal' && value !== 'goal') {
       this.connectedComponent<UnderstandingGoalComponent>('#understanding-goal')?.leaveGoalChapter?.();
     }
+    if (this.data.chapter === 'review' && value !== 'review') {
+      this.connectedComponent<FamilyReviewComponent & { returnToReviewChoices(): void }>('#family-review')?.returnToReviewChoices();
+    }
     this.closeSavedSummary();
     const scrollToTop = () => {
       if (typeof wx !== 'undefined') wx.pageScrollTo?.({ scrollTop: 0, duration: 0 });

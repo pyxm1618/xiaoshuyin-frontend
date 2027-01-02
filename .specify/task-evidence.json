@@ -1,16 +1,23 @@
 {
   "repository": "pyxm1618/xiaoshuyin-frontend",
-  "feature": "006-fe-goal-solution-direction",
-  "base": "bace7b9c57be85c6c8423ed3742fffd77a481248",
-  "binding": "df7f583eb6f96960122c187a97524f88d1a0595e8f8d63262623f5c5d00c17a9",
+  "feature": "013-fe-digital-use-independent-review",
+  "base": "61926c44fe8432815e323f13402cf3963fbba082",
+  "binding": "a4eb948108f6154265ad7e1c678ef3b0c0ca2260aca17b81cc8340cdcc07ebd0",
   "tasks": {
-    "T113": {
-      "taskDigest": "0cee887b89ea669d1e3f1ffd261ecd8954b9de3b6badb0e77a1f3ed3563f847a",
+    "T117": {
+      "taskDigest": "9471a14e80ef0bb9209a2ce2299c22e4a0258c6eeb9c08e0d0b5df52dcf627d9",
       "files": [
-        "apps/miniprogram/pages/understanding-goal/goal.ts",
-        "apps/miniprogram/pages/understanding-goal/index.ts",
-        "apps/miniprogram/pages/understanding-goal/index.wxml",
-        "tests/fe-006/first-goal.test.mjs"
+        "apps/miniprogram/pages/family-review/index.ts",
+        "apps/miniprogram/pages/family-review/index.wxml",
+        "apps/miniprogram/pages/family-review/reader.ts",
+        "tests/family-review/history.test.mjs"
+      ]
+    },
+    "T118": {
+      "taskDigest": "676ad848031f214bdc02d6da27f8f6aaf7cda8d3ae5ae7236e669cc92512f36e",
+      "files": [
+        "apps/miniprogram/pages/family-entry/index.ts",
+        "tests/action-feedback/plan-review.test.mjs"
       ]
     }
   }
