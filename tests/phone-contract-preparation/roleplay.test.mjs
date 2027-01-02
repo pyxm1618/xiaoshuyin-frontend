@@ -18,11 +18,15 @@ const session = { id: sessionId, caseId, familyId: family, actorPersonId: person
   compliancePolicyRef: 'synthetic', adapterRef: 'synthetic', selectedTurnId: null, revision: 1,
   createdAt: date, completedAt: null };
 
-function fixture({ approved = true, hold = false, turnResults = [], roleplayContext, entryOverride, actorOverrides = {}, readFault, selectOutcome, nodeOverride, selectReceiptOverride, writeFault } = {}) {
+function fixture({ approved = true, hold = false, turnResults = [], roleplayContext, entryOverride, actorOverrides = {}, readFault, selectOutcome, nodeOverride, selectReceiptOverride, writeFault, selectWire, selectNativeFailure, selectPending, selectNativeThrow, localSelectFailure, independentHistoryAfterLocalReject, selectNoCommit, otherWriteWire } = {}) {
   const { transport: actor } = scenario({ '/api/v1/cases': [200, { items: [{ ...overview, status: 'OPEN' }] }], ...actorOverrides });
   let nodeStatus = 'IN_PROGRESS';
   let nodeRevision = 1;
   const calls = [];
+  const selections = [];
+  let selected;
+  let releaseSelect;
+  let selectAborts = 0;
   const entryReads = [];
   const turns = [];
   const views = [];
@@ -40,7 +44,7 @@ function fixture({ approved = true, hold = false, turnResults = [], roleplayCont
           const knownSession = url.searchParams.get('sessionId');
           entryReads.push({ sessionId: knownSession, method: options.method, body: options.data, authorization: options.header.Authorization });
           const common = { caseId, caseVersion: locator.version, nodeCode: 'A4003', scenePackageVersion: 'v1', nodeRevision };
-          if (completed) payload = { ...common, kind: 'HISTORY', reference: { artifactId: referenceId, revision: 1, roundNumber: 1, professionalContentVersion } };
+          if (completed) payload = { ...common, kind: 'HISTORY', reference: { artifactId: referenceId, revision: 1, roundNumber: selected.roundNumber, professionalContentVersion } };
           else if (roleplayContext && !roleplayContext.phoneContractRoleplay) { statusCode = 409; payload = { code: 'PHONE_USE_CONTRACT_PACKAGE_DRIFT', message: 'synthetic authority changed' }; }
           else if (!approved) payload = { ...common, kind: 'HOLD', reasonCode: 'PROFESSIONAL_CONTENT_UNAVAILABLE' };
           else payload = knownSession ? { ...common, kind: 'READY', mode: 'RESUME', professionalContentVersion, session: { id: knownSession, revision: 1 } }
@@ -57,13 +61,15 @@ function fixture({ approved = true, hold = false, turnResults = [], roleplayCont
           status: nodeStatus, revision: nodeRevision, outputRefs: completed ? [{ type: 'SCENE_ARTIFACT', id: referenceId }] : [] }, artifacts: completed ? [{
           id: referenceId, type: 'PHONE_USE_ROLEPLAY_SELECTION', schemaVersion: 'v1', sourceNodeCode: 'A4003',
           revision: 1, data: { actorPersonId: person, provenance: 'SIMULATION', professionalContentVersion,
-            roleplaySessionId: sessionId, selectedTurnId: firstTurnId, roundNumber: 1 },
+            roleplaySessionId: sessionId, selectedTurnId: selected.id, roundNumber: selected.roundNumber },
           sourceRefs: [], createdAt: date,
         }] : [] };
         if (path !== basePath + '/entry' && nodeOverride) payload = nodeOverride(payload);
       } else {
         const body = JSON.parse(options.data);
         calls.push([path, body, options.header['Idempotency-Key']]);
+        const wire = otherWriteWire?.(path, body);
+        if(wire){queueMicrotask(()=>options.success(wire));return{abort(){}};}
         const fault = writeFault?.(path, body);
         if (fault) {
           queueMicrotask(() => options.fail({ errMsg: fault }));
@@ -93,8 +99,9 @@ function fixture({ approved = true, hold = false, turnResults = [], roleplayCont
             turns.push(payload);
           }
         } else if (path.endsWith('/rate')) {
-          turns[0] = { ...turns[0], userRating: body.rating };
-          payload = turns[0];
+          const i = turns.findIndex(turn=>turn.id===body.turnId);
+          turns[i] = { ...turns[i], userRating: body.rating };
+          payload = turns[i];
         } else {
           if (selectOutcome === 'drop-uncommitted') {
             queueMicrotask(() => options.fail({ errMsg: 'request:fail synthetic response drop' }));
@@ -105,9 +112,12 @@ function fixture({ approved = true, hold = false, turnResults = [], roleplayCont
             queueMicrotask(() => options.success({statusCode:200,data:JSON.stringify(payload),header:{'content-type':'application/json'}}));
             return {abort(){}};
           }
-          nodeStatus = 'COMPLETED'; nodeRevision++;
-          payload = { session: { ...session, status: 'COMPLETED', completedAt: date, selectedTurnId: firstTurnId,
-            revision: 2 }, selectedTurn: turns[0] };
+          if (!selectNoCommit) {
+            selected = turns.find(turn=>turn.id===body.turnId);
+            nodeStatus = 'COMPLETED'; nodeRevision++;
+          }
+          payload = { session: { ...session, status: 'COMPLETED', completedAt: date, selectedTurnId: body.turnId,
+            revision: 2 }, selectedTurn: turns.find(turn=>turn.id===body.turnId) };
           if (selectReceiptOverride) payload = selectReceiptOverride(payload);
           if (selectOutcome === 'server-error') {
             statusCode=500;payload={code:'INTERNAL_ERROR',message:'synthetic response error'};
@@ -115,6 +125,17 @@ function fixture({ approved = true, hold = false, turnResults = [], roleplayCont
           if (selectOutcome === 'drop') {
             queueMicrotask(() => options.fail({ errMsg: 'request:fail synthetic response drop' }));
             return { abort() {} };
+          }
+          if (selectNativeThrow) throw new Error('synthetic platform handoff exception');
+          if (selectNativeFailure) {
+            queueMicrotask(()=>options.fail({errMsg:selectNativeFailure}));
+            return {abort(){}};
+          }
+          if (selectWire || selectPending) {
+            const wire=selectWire?.(payload) ?? {statusCode,data:JSON.stringify(payload),header:{'content-type':'application/json'}};
+            if (selectPending) releaseSelect=()=>options.success(wire);
+            else queueMicrotask(()=>options.success(wire));
+            return {abort(){selectAborts++;}};
           }
         }
       }
@@ -133,6 +154,29 @@ function fixture({ approved = true, hold = false, turnResults = [], roleplayCont
         return {abort(){}};
       }}}).request(path, method, options);
     }
+    if (method==='post' && path.endsWith('/select')) {
+      // This is a test observer of the real public Transport boundary; never
+      // inject a TransportResult. Preserve/forward the controller's callback.
+      const callback=options.onWriteDispatch, before=calls.filter(c=>c[0].endsWith('/select')).length;
+      const observed={controllerObserver:typeof callback==='function',handoff:0,native:0};
+      const params=localSelectFailure==='invalid'?{id:caseId}:options.pathParams;
+      const cancelled=localSelectFailure==='cancelled'?createRequestOwner():undefined;
+      cancelled?.cancel();
+      return roleplay.request(path,method,{...options,pathParams:params,
+        ...(cancelled?{signal:cancelled.signal}:{}),
+        ...(selectPending==='timeout'?{timeoutMs:8}:{}),
+        onWriteDispatch:()=>{observed.handoff++;callback?.();}
+      }).then(result=>{
+        observed.kind=result.kind;observed.status=result.status;
+        observed.native=calls.filter(c=>c[0].endsWith('/select')).length-before;selections.push(observed);
+        // A separate current authorized reference can become visible even
+        // though the attempted local SELECT never reached the platform.
+        if (localSelectFailure && independentHistoryAfterLocalReject) {
+          selected=turns.find(turn=>turn.id===options.body.turnId);nodeStatus='COMPLETED';nodeRevision++;
+        }
+        return result;
+      });
+    }
     return (path.includes('/scene/nodes/') || path.includes('/digital-use/roleplays') ? roleplay : actor)
       .request(path, method, options);
   } };
@@ -140,7 +184,7 @@ function fixture({ approved = true, hold = false, turnResults = [], roleplayCont
   const current = roleplayContext ?? (approved ? context : { ...testReadContext, phoneContractRead: true });
   const build = requestOwner => createRoleplay(transport, current, locator, view => views.push(view),
     async () => 'synthetic-key-' + calls.length, requestOwner.signal);
-  return { actions: build(owner), reopen: () => build(createRequestOwner()).open(), calls, views, owner, transport, entryReads, readRequests };
+  return { actions: build(owner), reopen: () => build(createRequestOwner()).open(), calls, views, owner, transport, entryReads, readRequests, selections, releaseSelect:()=>releaseSelect?.(), selectAborts:()=>selectAborts };
 }
 
 it('starts, sends two simulated turns, rates a server reply and saves the selected simulation', async () => {
@@ -885,5 +929,195 @@ it('F01 actual explicit SELECT HOLD stays ordinarily recoverable, never conflate
     expect(actual.calls).toHaveLength(5);await panel.openRoleplay();
     expect(panel.data.practice).toMatchObject({kind:'resume',canRetry:true,pendingLabel:'待重试：保存第 1 轮作为模拟参考。'});expect(actual.calls).toHaveLength(5);
     await panel.retryPractice();expect(panel.data.practice.kind).toBe('saved');expect(actual.calls).toHaveLength(6);
+  }finally{vi.unstubAllGlobals();}
+});
+
+// F02: the client must classify results by actual handoff and trustworthiness,
+// not by one particular gateway status or by assuming every invalid was sent.
+const f02Json={'content-type':'application/json'};
+const f02Media={'content-type':'text/plain'};
+const f02Wire=(statusCode,data,header=f02Json)=>()=>({statusCode,data,header});
+async function f02SecondRated(actual,panelContext=ordinaryContext){
+  const panel=await auditFirstRound(actual,panelContext);
+  panel.updatePracticeInput({detail:{value:'F02本人第二轮'}});await panel.submitPracticeTurn();
+  panel.ratePractice({currentTarget:{dataset:{turnId:secondTurnId,rating:5}}});
+  await vi.waitFor(()=>expect(panel.data.practice.turns[1].userRating).toBe(5));
+  return panel;
+}
+function f02Select(panel){panel.selectPractice({currentTarget:{dataset:{turnId:secondTurnId}}});}
+it.each([
+ ['gateway HTML',f02Wire(502,'<html>Bad Gateway</html>',{'content-type':'text/html'})],
+ ['empty 200',f02Wire(200,'')],
+ ['truncated JSON',f02Wire(200,'{"session":')],
+ ['invalid formal schema',f02Wire(200,JSON.stringify({session:'synthetic-incomplete'}))],
+ ['untrusted media despite original body',payload=>({statusCode:200,data:JSON.stringify(payload),header:f02Media})],
+ ['unregistered server response',f02Wire(503,JSON.stringify({code:'INTERNAL_ERROR',message:'synthetic unavailable'}))],
+])('F02 actual dispatched %s can only confirm current independently authorized exact reference',async(_name,selectWire)=>{
+  try{
+    const actual=fixture({selectWire}),panel=await f02SecondRated(actual);
+    f02Select(panel);await vi.waitFor(()=>expect(panel.data.practice).toEqual({kind:'saved-reference',version:professionalContentVersion,round:2}));
+    expect(actual.selections).toEqual([{controllerObserver:true,handoff:1,native:1,kind:'invalid',status:undefined}]);
+    expect(actual.entryReads.at(-1).sessionId).toBe(sessionId);expect(panel.data.practice.selected).toBeUndefined();
+    expect(actual.calls).toHaveLength(5);await panel.openRoleplay();expect(panel.data.practice.kind).toBe('saved-reference');expect(actual.calls).toHaveLength(5);
+  }finally{vi.unstubAllGlobals();}
+});
+
+it.each([
+ ['network',{selectOutcome:'drop'},'network',undefined],
+ ['native timeout callback',{selectNativeFailure:'request:fail timeout'},'timeout',undefined],
+ ['owned deadline after actual handoff',{selectPending:'timeout'},'timeout',undefined],
+ ['native handoff synchronous failure',{selectNativeThrow:true},'network',undefined],
+ ['typed server error',{selectOutcome:'server-error'},'http',500],
+])('F02 %s is the same missing-receipt class after a real handoff',async(_name,options,kind,status)=>{
+  try{
+    const actual=fixture(options),panel=await f02SecondRated(actual);f02Select(panel);
+    await vi.waitFor(()=>expect(panel.data.practice).toEqual({kind:'saved-reference',version:professionalContentVersion,round:2}));
+    expect(actual.selections).toEqual([{controllerObserver:true,handoff:1,native:1,kind,status}]);expect(actual.calls).toHaveLength(5);
+    if(options.selectPending){expect(actual.selectAborts()).toBeGreaterThan(0);actual.releaseSelect();await Promise.resolve();expect(panel.data.practice.kind).toBe('saved-reference');}
+  }finally{vi.unstubAllGlobals();}
+});
+it.each([false,true])('F02 local invalid with independent history %s never obtains prior selection recovery',async(external)=>{
+  try{
+    const actual=fixture({localSelectFailure:'invalid',independentHistoryAfterLocalReject:external}),panel=await f02SecondRated(actual);
+    f02Select(panel);await vi.waitFor(()=>expect(panel.data.practice).toEqual({kind:'unconfirmed'}));
+    expect(actual.selections).toEqual([{controllerObserver:true,handoff:0,native:0,kind:'invalid',status:undefined}]);expect(actual.calls).toHaveLength(4);
+    const n=actual.entryReads.length;await panel.refreshPractice();await panel.openRoleplay();await panel.retryPractice();
+    expect(actual.entryReads.length).toBe(n);expect(panel.data.practice).toEqual({kind:'unconfirmed'});expect(actual.calls).toHaveLength(4);
+    if(external){panel.closePreparation();await panel.openRoleplay();expect(panel.data.practice).toEqual({kind:'saved-reference',version:professionalContentVersion,round:2});}
+  }finally{vi.unstubAllGlobals();}
+});
+it.each([
+ ['pre-handoff cancellation',{localSelectFailure:'cancelled',independentHistoryAfterLocalReject:true},0],
+ ['native cancellation after handoff',{selectNativeFailure:'request:fail abort'},1],
+])('F02 %s cannot reconcile cancelled selection to a current reference',async(_name,options,native)=>{
+  try{
+    const actual=fixture(options),panel=await f02SecondRated(actual);f02Select(panel);
+    await vi.waitFor(()=>expect(panel.data.practice.kind).toBe('unavailable'));
+    expect(actual.selections).toEqual([{controllerObserver:true,handoff:native,native,kind:'cancelled',status:undefined}]);
+    expect(actual.calls).toHaveLength(4+native);await panel.retryPractice();expect(actual.calls).toHaveLength(4+native);
+  }finally{vi.unstubAllGlobals();}
+});
+it.each([
+ [401,'UNAUTHENTICATED'],[403,'FORBIDDEN'],[404,'PHONE_USE_CONTRACT_NOT_FOUND'],
+ [409,'PHONE_USE_CONTRACT_STALE_REVISION'],[422,'VALIDATION_ERROR']
+])('F02 trustworthy %s rejection must not be recovered even when independent current history exists',async(status,code)=>{
+  try{
+    // Deliberately place an independent exact synthetic current artifact behind
+    // a trusted rejection; it cannot become the previous command's outcome.
+    const actual=fixture({selectWire:f02Wire(status,JSON.stringify({code,message:'synthetic rejection'}))}),panel=await f02SecondRated(actual);
+    const n=actual.entryReads.length;f02Select(panel);await vi.waitFor(()=>expect(panel.data.practice.kind).toBe('unavailable'));
+    expect(actual.selections).toEqual([{controllerObserver:true,handoff:1,native:1,kind:'http',status}]);
+    expect(actual.entryReads.length).toBe(n+1);expect(actual.calls).toHaveLength(5);
+    await panel.retryPractice();expect(actual.calls).toHaveLength(5);
+  }finally{vi.unstubAllGlobals();}
+});
+it.each([
+ ['wrong selected turn',p=>({...p,session:{...p.session,selectedTurnId:firstTurnId}})],
+ ['wrong received revision',p=>({...p,session:{...p.session,revision:3}})],
+ ['wrong HOLD revision',()=>({kind:'HOLD',nodeCode:'A4003',status:'IN_PROGRESS',nodeRevision:7,reasonCode:'DOWNSTREAM_AI_UNAVAILABLE'})],
+])('F02 trustworthy structurally valid but contradictory %s is not missing evidence',async(_name,selectReceiptOverride)=>{
+  try{
+    const actual=fixture({selectReceiptOverride}),panel=await f02SecondRated(actual);f02Select(panel);
+    await vi.waitFor(()=>expect(panel.data.practice).toEqual({kind:'unconfirmed'}));
+    expect(actual.selections).toEqual([{controllerObserver:true,handoff:1,native:1,kind:'data',status:200}]);
+    const n=actual.entryReads.length;await panel.openRoleplay();await panel.refreshPractice();await panel.retryPractice();
+    expect(actual.entryReads.length).toBe(n);expect(actual.calls).toHaveLength(5);
+  }finally{vi.unstubAllGlobals();}
+});
+it('F02 normal exact received data remains saved, and actual 200 HOLD still requires the same explicit retry',async()=>{
+  try{
+    const actual=fixture({selectOutcome:'hold'}),panel=await f02SecondRated(actual);f02Select(panel);
+    await vi.waitFor(()=>expect(panel.data.practice).toMatchObject({kind:'hold',canResume:true,pendingLabel:'待重试：保存第 2 轮作为模拟参考。'}));
+    expect(actual.selections).toEqual([{controllerObserver:true,handoff:1,native:1,kind:'data',status:200}]);
+    await panel.openRoleplay();expect(actual.calls).toHaveLength(5);await panel.retryPractice();
+    expect(panel.data.practice).toMatchObject({kind:'saved',selected:{id:secondTurnId,roundNumber:2,userRating:5}});
+    expect(actual.selections).toHaveLength(2);expect(actual.selections.every(x=>x.controllerObserver&&x.handoff===1&&x.native===1&&x.kind==='data')).toBe(true);expect(actual.calls).toHaveLength(6);
+  }finally{vi.unstubAllGlobals();}
+});
+it('F02 uncommitted gateway response and still READY permit only actual read-only recheck, never reselect',async()=>{
+  try{
+    const actual=fixture({selectNoCommit:true,selectWire:f02Wire(502,'Bad Gateway',f02Media)}),panel=await f02SecondRated(actual);
+    f02Select(panel);await vi.waitFor(()=>expect(panel.data.practice).toEqual({kind:'unconfirmed',canCheckSelection:true}));
+    expect(actual.selections).toEqual([{controllerObserver:true,handoff:1,native:1,kind:'invalid',status:undefined}]);
+    const n=actual.entryReads.length;await panel.refreshPractice();await panel.openRoleplay();expect(actual.entryReads.length).toBe(n+2);
+    expect(panel.data.practice).toEqual({kind:'unconfirmed',canCheckSelection:true});f02Select(panel);await panel.retryPractice();expect(actual.calls).toHaveLength(5);
+  }finally{vi.unstubAllGlobals();}
+});
+it('F02 mixed invalid write / repeated invalid and 500 reads can recover only after exact current lawful read',async()=>{
+  try{
+    let fault='bad-header';
+    const actual=fixture({selectWire:f02Wire(200,''),entryOverride:o=>o.payload.kind!=='HISTORY'?o:
+      fault==='bad-header'?{...o,header:{'content-type':'application/json','Cache-Control':'public'}}:
+      fault==='500'?readFailure500:o});
+    const panel=await f02SecondRated(actual);panel.updatePracticeInput({detail:{value:'旧私有草稿'}});
+    f02Select(panel);await vi.waitFor(()=>expect(panel.data.practice).toEqual({kind:'unconfirmed',canCheckSelection:true}));
+    expect(actual.selections).toEqual([{controllerObserver:true,handoff:1,native:1,kind:'invalid',status:undefined}]);
+    fault='500';await panel.refreshPractice();expect(panel.data.practice).toEqual({kind:'unconfirmed',canCheckSelection:true});expect(actual.calls).toHaveLength(5);
+    fault='clear';await panel.refreshPractice();expect(panel.data.practice).toEqual({kind:'saved-reference',version:professionalContentVersion,round:2});expect(actual.calls).toHaveLength(5);expect(panel.data.practiceInput).toBe('');
+  }finally{vi.unstubAllGlobals();}
+});
+it.each([
+ ['session',a=>({...a,data:{...a.data,roleplaySessionId:referenceId}})],
+ ['turn',a=>({...a,data:{...a.data,selectedTurnId:firstTurnId}})],
+ ['person',a=>({...a,data:{...a.data,actorPersonId:family}})],
+ ['version',a=>({...a,data:{...a.data,professionalContentVersion:'wrong-synthetic'}})],
+ ['revision',a=>({...a,revision:a.revision+1})],
+])('F02 untrusted dispatched response cannot claim a %s-mismatched current artifact',async(_name,change)=>{
+  try{
+    const actual=fixture({selectWire:f02Wire(200,''),nodeOverride:p=>p.artifacts.length?{...p,artifacts:p.artifacts.map(change)}:p}),panel=await f02SecondRated(actual);
+    f02Select(panel);await vi.waitFor(()=>expect(panel.data.practice).toEqual({kind:'unconfirmed',canCheckSelection:true}));
+    await panel.openRoleplay();expect(panel.data.practice).toEqual({kind:'unconfirmed',canCheckSelection:true});expect(actual.calls).toHaveLength(5);
+  }finally{vi.unstubAllGlobals();}
+});
+it('F02 dispatched bad response whose current read has changed node revision cannot take ownership of later correction',async()=>{
+  try{
+    const actual=fixture({selectWire:f02Wire(502,'other',f02Media),nodeOverride:p=>p.artifacts.length?{...p,node:{...p.node,revision:p.node.revision+1}}:p,
+    entryOverride:o=>o.payload.kind==='HISTORY'?{...o,payload:{...o.payload,nodeRevision:o.payload.nodeRevision+1}}:o});
+    const panel=await f02SecondRated(actual);f02Select(panel);await vi.waitFor(()=>expect(panel.data.practice.kind).toBe('unconfirmed'));
+    await panel.refreshPractice();expect(panel.data.practice.kind).toBe('unconfirmed');expect(actual.calls).toHaveLength(5);
+  }finally{vi.unstubAllGlobals();}
+});
+it('F02 after missing receipt, actual owner exit before callback blocks late data from restoring the panel',async()=>{
+  try{
+    const actual=fixture({selectPending:'manual'}),panel=await f02SecondRated(actual);
+    f02Select(panel);await vi.waitFor(()=>expect(actual.calls).toHaveLength(5));panel.closePreparation();actual.releaseSelect();
+    await vi.waitFor(()=>expect(actual.selections).toHaveLength(1));
+    expect(actual.selections[0]).toMatchObject({controllerObserver:true,handoff:1,native:1,kind:'cancelled'});
+    expect(panel.data.view.kind).not.toBe('roleplay');expect(panel.data.practice.kind).toBe('unavailable');expect(actual.calls).toHaveLength(5);
+  }finally{vi.unstubAllGlobals();}
+});
+it.each(['start','turn','rate'])('F02 untrusted native %s result does not get the selector recovery behavior',async(which)=>{
+  try{
+    let fail=false;
+    const actual=fixture({otherWriteWire:path=>fail&&(which==='start'?path===basePath:path.endsWith('/'+(which==='turn'?'turns':'rate')))?{statusCode:200,data:'',header:f02Json}:undefined});
+    const panel=which==='start'?await mountPanel(actual.transport,ordinaryContext):await auditFirstRound(actual);
+    if(which==='start')await panel.openRoleplay();
+    fail=true;
+    if(which==='start')panel.startPractice();
+    else if(which==='turn'){panel.updatePracticeInput({detail:{value:'合成不确定'} });await panel.submitPracticeTurn();}
+    else panel.ratePractice({currentTarget:{dataset:{turnId:firstTurnId,rating:5}}});
+    await vi.waitFor(()=>expect(panel.data.practice).toEqual({kind:'unconfirmed'}));
+    const writes=actual.calls.length,n=actual.entryReads.length;await panel.openRoleplay();await panel.refreshPractice();await panel.retryPractice();
+    expect(actual.calls).toHaveLength(writes);expect(actual.entryReads.length).toBe(n);expect(actual.selections).toHaveLength(0);
+  }finally{vi.unstubAllGlobals();}
+});
+it('F02 actual handed-off invalid receipt with authoritative current denial clears the old private selection',async()=>{
+  try{
+    const actual=fixture({selectWire:f02Wire(200,''),entryOverride:o=>o.payload.kind==='HISTORY'?{statusCode:403,payload:{code:'FORBIDDEN',message:'synthetic scope revoked'}}:o});
+    const panel=await f02SecondRated(actual);panel.updatePracticeInput({detail:{value:'旧私有草稿'}});
+    f02Select(panel);await vi.waitFor(()=>expect(panel.data.practice.kind).toBe('unavailable'));
+    expect(actual.selections).toEqual([{controllerObserver:true,handoff:1,native:1,kind:'invalid',status:undefined}]);
+    expect(panel.data.practiceInput).toBe('');await panel.retryPractice();expect(actual.calls).toHaveLength(5);
+  }finally{vi.unstubAllGlobals();}
+});
+it('F02 lost authority while actual selection response is pending prevents recovery or disclosure',async()=>{
+  try{
+    const mutable={...ordinaryContext};
+    const actual=fixture({selectPending:'manual',selectWire:f02Wire(502,'other',f02Media)}),panel=await f02SecondRated(actual,mutable);
+    panel.updatePracticeInput({detail:{value:'旧私有草稿'}});
+    f02Select(panel);await vi.waitFor(()=>expect(actual.calls).toHaveLength(5));
+    mutable.accountId=family;actual.releaseSelect();await vi.waitFor(()=>expect(panel.data.practice.kind).toBe('unavailable'));
+    expect(actual.selections).toEqual([{controllerObserver:true,handoff:1,native:1,kind:'invalid',status:undefined}]);
+    expect(panel.data.practiceInput).toBe('');expect(actual.calls).toHaveLength(5);
   }finally{vi.unstubAllGlobals();}
 });

@@ -319,24 +319,36 @@ export function createRoleplay(transport: Transport, context: PhoneContractConte
           }
           turns = turns.map(turn => turn.id === action.turnId ? result.data : turn);
         } else {
+          let dispatched = false;
           const result = await transport.request('/api/v1/cases/{id}/digital-use/roleplays/{sessionId}/select', 'post', {
-            ...options, pathParams, body: { expectedCaseVersion, expectedSessionRevision: active.revision,
+            ...options, pathParams, onWriteDispatch: () => { dispatched = true; },
+            body: { expectedCaseVersion, expectedSessionRevision: active.revision,
               expectedNodeRevision: entry.nodeRevision, turnId: action.turnId },
           });
-          if (!writable() || denied(result)) { unavailable(); return; }
-          if (result.kind !== 'data' || result.status !== 200) {
-            // Transport cannot prove the disposition of this dispatched request.
-            // Only a subsequently exact authorized HISTORY can tell us that the
-            // chosen reference is saved. A contradictory receipt is not ignored.
-            if (chosen && (result.kind === 'network' || result.kind === 'timeout'
-              || (result.kind === 'http' && result.status >= 500))) {
+          // The already existing Transport observer runs only at the platform
+          // handoff attempt: it is neither an HTTP receipt nor proof of a write.
+          // Cancellation or a trusted client-error response cannot be recovered
+          // as this selection, even if another authorized reference now exists.
+          if (!writable() || result.kind === 'cancelled'
+            || (result.kind === 'http' && result.status < 500)) { unavailable(); return; }
+          if (!dispatched) { await uncertain(active); return; }
+          if (result.kind !== 'data') {
+            // After a real handoff, every unavailable/untrusted response
+            // (network, timeout, invalid decoder result or server error) is
+            // missing evidence, not a contradictory authoritative receipt.
+            // Only the exact independent HISTORY may settle the reference.
+            if (chosen) {
               selectionCheck = { session: active, turn: chosen, beforeNodeRevision: entry.nodeRevision, received: false };
               await checkSelection();
             } else await uncertain(active);
             return;
           }
+          if (result.status !== 200) { await uncertain(active); return; }
           const receipt = result.data;
-          if ('kind' in receipt) { waiting(receipt.reasonCode, action); return; }
+          if ('kind' in receipt) {
+            if (receipt.nodeRevision !== entry.nodeRevision + 1) { await uncertain(active); return; }
+            waiting(receipt.reasonCode, action); return;
+          }
           const { session: completed, selectedTurn } = receipt;
           if (!matchesSession(completed, version) || completed.id !== active.id || completed.status !== 'COMPLETED'
             || completed.selectedTurnId !== action.turnId || completed.revision !== active.revision + 1 || !completed.completedAt
