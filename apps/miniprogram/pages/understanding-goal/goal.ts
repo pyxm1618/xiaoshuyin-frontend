@@ -673,6 +673,18 @@ export function attemptGoalAdoption<D extends V3PanelDraft>(panel:object,draft:D
    fields:draft.fields.map(f=>f.key==='targetDescription'&&v.trim()?{...f,value:v}:f)};
  const body=collectGoalDraft(candidate.fields,candidate.answers,candidate.conditionRows,candidate.actionRows);
  if(!body||!localFormalGoalReady(body))return {draft:retireGoalAdoptionSelection(panel,{...draft,answers:unadopt(draft.answers)}),notice:'尚有目标要求待补充。可以继续填写，或由你选择仅保存未确认草稿。'};
+ // Adoption can align the displayed target with the selected change, but
+ // a still-quoted value remains owned by that source until formal SAVE.
+ // Its independent original field and any copied default expectation must
+ // retire separately if the source is subsequently withdrawn.
+ const memo=formSources.get(panel);
+ if(memo&&memo.targetCopy&&target.value===memo.targetCopy.copied&&draft.answers.originalExpectation===undefined){
+   memo.fieldBefore??={};memo.fieldBefore.originalExpectation??=ownDraft(draft);
+ }
+ if(memo&&v.trim()&&target.value!==v){
+   if(memo.fieldBefore?.desiredChange) memo.targetCopy={before:memo.targetCopy?.before??target.value,copied:v};
+   else if(memo.targetCopy){delete memo.targetCopy;memo.targetAuthored=true;}
+ }
  return {draft:candidate,notice:'已核对本版填写内容；还未保存或正式确认。'};
 }
 export function describeClarification(c:Value|undefined,conditions:string[],confirmation:'unconfirmed'|'current'|'previous'='unconfirmed'):string {
@@ -795,7 +807,7 @@ export function signedSourceSlice(raw:string,first:number,last:number,role?:stri
   return {span:{start:first,end:last+1},text};
 }
 export type EditorSource={content:string;recordedAt:string;page:number;glyphs:{position:number;letter:string}[];canNext:boolean;
-  kind:'FIRST'|'ORIGINAL'|'PENDING'|'ADOPTED';writable:boolean;role?:PickKey|undefined;anchor?:number|undefined;selected?:string|undefined;selectedSpan?:Span;action?:SelectionAction};
+  kind:'FIRST'|'ORIGINAL'|'PENDING'|'ADOPTED';writable:boolean;role?:PickKey|undefined;anchor?:number|undefined;selected?:string|undefined;selectedSpan?:Span;action?:SelectionAction;selectionNotice?:string|undefined};
 export const sourceView=(s:SourceText,kind:EditorSource['kind'],writable:boolean,page=0):EditorSource=>{
   const cp=Array.from(s.content),offset=Math.max(0,Math.min(Math.floor((cp.length-1)/80),page))*80;
   return {content:s.content,recordedAt:s.recordedAt,page:offset/80,kind,writable,canNext:offset+80<cp.length,
@@ -822,10 +834,10 @@ function describeReality(r:Reality|undefined):string[]{
     ...(m?.clockOriginMinute!==undefined?['一天的界点：'+clock(m.clockOriginMinute)]:[]),
     '之后希望：'+(c?.direction==='TARGET'?'达到 '+quantity(c.threshold):label(measureChoices.direction,c?.direction))];
 }
-export type V3PanelDraft=GoalFormDraft&{stage:'editing'|'considering'|'deferred';sourceUI?:EditorSource|null;actualValueText?:string;thresholdText?:string;clockOriginText?:string;boolValue?:string;currentNote?:string;replacement?:boolean;observationPending?:boolean;observationCorrection?:'RECORD'|'REPLACE'|null;sourceReading?:boolean;manualBaselineValue?:boolean;manualBaselineSpans?:{context?:boolean;event?:boolean}};
+export type V3PanelDraft=GoalFormDraft&{stage:'editing'|'considering'|'deferred';sourceUI?:EditorSource|null;actualValueText?:string;thresholdText?:string;clockOriginText?:string;boolValue?:string;currentNote?:string;replacement?:boolean;observationPending?:boolean;observationCorrection?:'RECORD'|'REPLACE'|null;sourceReading?:boolean;manualBaselineValue?:boolean;actualValueAuthored?:boolean;manualBaselineSpans?:{context?:boolean;event?:boolean}};
 type SourceDraft=V3PanelDraft&{original?:OriginalBaseline|null;acceptedOriginal?:boolean};
 type SourceRead={ui:EditorSource|null;original:OriginalBaseline|null;acceptedOriginal:boolean;authorSignature:string;measureSignature:string;adoption:ClarificationEdit['adoption'];authoredVersion:number;measurementVersion:number};
-type SourceMemo={source?:SourceText;row?:CurrentObservation;selection?:SelectedObservation;picked?:GoalFormDraft;fieldBefore?:Partial<Record<PickKey,GoalFormDraft>>;baselineBefore?:GoalFormDraft;switchedBefore?:GoalFormDraft;authoredFields?:string[];goalQuote?:string;targetAuthored?:boolean;quotedActions?:ProtectionRow[];authoredVersion?:number;measurementVersion?:number;reading?:SourceRead};
+type SourceMemo={source?:SourceText;row?:CurrentObservation;selection?:SelectedObservation;picked?:GoalFormDraft;fieldBefore?:Partial<Record<PickKey,GoalFormDraft>>;baselineBefore?:GoalFormDraft;switchedBefore?:GoalFormDraft;authoredFields?:string[];targetCopy?:{before:string;copied:string};targetAuthored?:boolean;autoCount?:{reportClause:Span;valueSpan:Span;value:number};quotedActions?:ProtectionRow[];authoredVersion?:number;measurementVersion?:number;reading?:SourceRead};
 export const formSources=new WeakMap<object,SourceMemo>();
 export function clearGoalSources(panel:object){formSources.delete(panel);}
 export function installSource(panel:object,source:SourceText,kind:EditorSource['kind'],row?:CurrentObservation):EditorSource{
@@ -842,12 +854,12 @@ const authorSignature=(d:SourceDraft)=>stableJson([d.fields,d.answers,d.conditio
 export function markGoalSourceAuthored(panel:object,field?:string,rowId?:number):void{
  const memo=formSources.get(panel);if(!memo)return;
  memo.authoredVersion=(memo.authoredVersion??0)+1;
- if(field==='measurement'||field==='context'||field==='event'||field==='recognizer')memo.measurementVersion=(memo.measurementVersion??0)+1;
- if(field==='targetDescription')memo.targetAuthored=true;
+ if(field==='measurement'||field==='actualValue'||field==='measurementShape'||field==='context'||field==='event'||field==='recognizer')memo.measurementVersion=(memo.measurementVersion??0)+1;
+ if(field==='targetDescription'){memo.targetAuthored=true;delete memo.targetCopy;}
+ if(field==='actualValue'||field==='measurementShape')delete memo.autoCount;
  const key=field==='observableChange'?'desiredChange':field;
  if(key&&!memo.authoredFields?.includes(key))memo.authoredFields=[...(memo.authoredFields??[]),key];
  if(key&&memo.fieldBefore)delete memo.fieldBefore[key as PickKey];
- if(key==='desiredChange')delete memo.goalQuote;
  if(rowId!==undefined&&memo.quotedActions)memo.quotedActions=memo.quotedActions.filter(r=>r.id!==rowId);
 }
 const adoptingAction=(action:SelectionAction|undefined)=>action==='ADOPT_PENDING'||action==='CARRY_ADOPTED';
@@ -907,25 +919,112 @@ export function finishFirstSourceRead<D extends SourceDraft>(panel:object,stamp:
 const prior=(span:Span)=>({kind:'PRIOR_OWN_SOURCE' as const,span});
 const typed={kind:'THIS_SAVE'} as const;
 function asV3(a:ClarificationEdit,r:Reality):ClarificationEdit{return {...unadopt(a),realityChange:r};}
+const sameSpan=(a:Span|undefined,b:Span|undefined)=>!!a&&!!b&&a.start===b.start&&a.end===b.end;
+const withinSpan=(part:Span,whole:Span)=>whole.start<=part.start&&part.end<=whole.end;
+function simpleFirstCount(raw:string,clause:Span|undefined,span:Span|undefined,measurement:Reality['measurement']):number|undefined{
+  if(measurement?.kind!=='EVENT_COUNT'||measurement.countUnit!=='TIMES'||!clause||!span||clause.end!==span.end||clause.start>=span.start)return;
+  // This is the existing narrowly mechanical copy of one complete, explicit
+  // count; everything else remains the existing editor/server validation.
+  const chars=Array.from(raw),text=chars.slice(span.start,span.end).join('');
+  const match=/^([0-9]{1,9}|[零一二三四五六七八九两])次$/u.exec(text);
+  const before=chars.slice(clause.start,span.start).join('').trimEnd(),after=chars.slice(span.end).join('').trimStart();
+  if(!match||/[0-9零一二三四五六七八九十百千万亿两半.,:~～至到、/／点+－-]$/u.test(before)||
+     /(约|大概|左右|近|不到|超过|至少|不足|接近|不是|并非|是不是|是否)$/u.test(before)||
+     /^(多|余|左右|上下|以上|以下|以内|之间|出头|吗|[~～至到-])/u.test(after))return;
+  const token=match[1]!;
+  return /^[0-9]+$/u.test(token)?Number(token):token==='两'?2:'零一二三四五六七八九'.indexOf(token);
+}
 export function pickSource<D extends V3PanelDraft>(panel:object,d:D,pos:number):D|undefined{
   const ui=d.sourceUI,src=formSources.get(panel)?.source;
   if(!ui||!src||src.content!==ui.content||!ui.writable||!ui.role||!ui.glyphs.some(g=>g.position===pos))return;
-  if(ui.anchor==null)return {...d,sourceUI:{...ui,anchor:pos,selected:undefined}};
+  if(ui.anchor==null)return {...d,sourceUI:{...ui,anchor:pos,selected:undefined,selectionNotice:undefined}};
   const q=signedSourceSlice(src.content,ui.anchor,pos,ui.role);
-  if(!q)return {...d,sourceUI:{...ui,anchor:undefined,selected:'未选中完整片段，请重新点选起止。'}};
   const memo=formSources.get(panel)!;
   const r:Reality={...d.answers.realityChange};
-  const switched=!!r.baseline?.ref&&(r.baseline.ref.id!==src.id||r.baseline.recordedAt!==src.recordedAt);
-  const previousValue=r.baseline?.value;const b:Baseline=switched?(d.manualBaselineValue&&previousValue!==undefined?{value:previousValue}:{}):{...r.baseline},prov={...r.provenance};
-  if(switched){r.baseline=b;for(const key of Object.keys(prov) as (keyof Provenance)[])if(prov[key]?.kind==='PRIOR_OWN_SOURCE')delete prov[key];}let fields=d.fields,actionRows=d.actionRows,answers=d.answers;
-  const k=ui.role;
+  const first=ui.kind==='FIRST',k=ui.role;
+  const previous=r.baseline;
+  const auto=memo.autoCount;
+  const autoOwned=!!(first&&auto&&!d.actualValueAuthored&&previous?.ref?.id===src.id&&previous.recordedAt===src.recordedAt&&
+    sameSpan(previous.reportClause,auto.reportClause)&&sameSpan(previous.valueSpan,auto.valueSpan)&&previous.value===auto.value);
+  // Failed selection never leaves the previously inferred value vouching
+  // for the new incomplete selection. A person's own input stays editable.
+  if(!q){
+    const {selectedSpan:_,...rest}=ui;
+    const sourceUI={...rest,anchor:undefined,selected:'未选中完整片段，请重新点选起止。',selectionNotice:undefined};
+    if(first&&(k==='reportClause'||k==='valueSpan')&&previous?.valueSpan){
+      const baseline={...previous};delete baseline.valueSpan;
+      if(autoOwned)delete baseline.value;
+      delete memo.autoCount;
+      return retireGoalAdoptionSelection(panel,{...d,answers:asV3(d.answers,{...r,baseline}),...(autoOwned?{actualValueText:'',boolValue:'',manualBaselineValue:false}:{}),sourceUI});
+    }
+    return {...d,sourceUI};
+  }
+  const switched=!!previous?.ref&&(previous.ref.id!==src.id||previous.recordedAt!==src.recordedAt);
+  const previousValue=previous?.value;const b:Baseline=switched?(d.manualBaselineValue&&previousValue!==undefined?{value:previousValue}:{}):{...previous},prov={...r.provenance};
+  if(switched){r.baseline=b;for(const key of Object.keys(prov) as (keyof Provenance)[])if(prov[key]?.kind==='PRIOR_OWN_SOURCE')delete prov[key];}
+  let fields=d.fields,actionRows=d.actionRows,answers=d.answers;
+  let copiedCount:number|undefined,clearedAuto=switched&&autoOwned,selectionNotice:string|undefined;
+  const clearCountBinding=()=>{
+    delete b.valueSpan;delete memo.autoCount;
+    if(autoOwned){delete b.value;clearedAuto=true;}
+  };
   if(['reportClause','windowSpan','contextSpan','eventSpan','valueSpan'].includes(k)){
     const bk=k as 'reportClause'|'windowSpan'|'contextSpan'|'eventSpan'|'valueSpan';
+    const reportChanged=first&&bk==='reportClause'&&!!b.reportClause&&!sameSpan(b.reportClause,q.span);
+    if(reportChanged){
+      clearCountBinding();
+      // Source-backed children of the former observation sentence cannot
+      // silently describe a newly selected sentence. Independent authored
+      // definition fields remain; stale old source positions retire.
+      for(const [spanKey,field] of [['windowSpan','reportWindow'],['contextSpan','context'],['eventSpan','event']] as const){
+        const part=b[spanKey];
+        if(!part||withinSpan(part,q.span))continue;
+        delete b[spanKey];
+        const owned=prov[field];
+        if(owned?.kind!=='PRIOR_OWN_SOURCE'||!sameSpan(owned.span,part))continue;
+        delete prov[field];
+        if(field==='reportWindow')delete b.reportWindow;
+        else{
+          const definition={...r.definition};delete definition[field];
+          const priorReality=memo.fieldBefore?.[field]?.answers.realityChange;
+          const priorValue=priorReality?.definition?.[field],priorProof=priorReality?.provenance?.[field];
+          if(priorValue!==undefined&&priorProof?.kind!=='PRIOR_OWN_SOURCE'){
+            definition[field]=priorValue;
+            if(priorProof)prov[field]=priorProof;
+          }
+          r.definition=definition;
+        }
+      }
+      selectionNotice='已改选观察原句，请核对新原句中的实际值。';
+    }
     b[bk]=q.span;b.ref={type:'DIALOGUE_MESSAGE',id:src.id};b.recordedAt=src.recordedAt;
     if(bk==='windowSpan'){b.reportWindow=q.text;prov.reportWindow=prior(q.span);}
     if(bk==='contextSpan'||bk==='eventSpan'){const name=bk==='contextSpan'?'context':'event';r.definition={...r.definition,[name]:q.text};prov[name]=prior(q.span);}
+    if(bk==='valueSpan'&&first&&r.measurement?.kind==='EVENT_COUNT'&&r.measurement.countUnit==='TIMES'){
+      const value=simpleFirstCount(src.content,b.reportClause,q.span,r.measurement);
+      const canCopy=!d.actualValueAuthored&&(autoOwned||b.value===undefined&&(!d.actualValueText||clearedAuto));
+      if(value!==undefined&&canCopy&&b.reportClause){
+        copiedCount=value;b.value=value;memo.autoCount={reportClause:b.reportClause,valueSpan:q.span,value};
+      }else if(autoOwned){
+        clearCountBinding();selectionNotice='本次圈选无法核实完整实际值，请重新圈选或由你填写。';
+      }else if(d.actualValueAuthored&&(b.value===undefined||value!==undefined&&b.value!==value)||value!==undefined&&b.value!==undefined&&b.value!==value){
+        // A person's independently authored value (including an unfinished
+        // or cleared value) is not converted into proof of a different quote.
+        delete b.valueSpan;delete memo.autoCount;
+        selectionNotice='你填写的实际值与本次圈选尚未核对，请确认并重新选取原句。';
+      }
+    }
     r.baseline=b;
-  }else if(k==='desiredChange'){answers={...answers,observableChange:q.text};}
+  }else if(k==='desiredChange'){
+    answers={...answers,observableChange:q.text};
+    if(first&&!memo.targetAuthored){
+      const target=fields.find(field=>field.key==='targetDescription');
+      if(target&&(!target.value.trim()||memo.targetCopy&&target.value===memo.targetCopy.copied)){
+        fields=fields.map(field=>field.key==='targetDescription'?{...field,value:q.text}:field);
+        memo.targetCopy={before:memo.targetCopy?.before??target.value,copied:q.text};
+      }
+    }
+  }
   else{
     const pk=k as keyof Provenance;prov[pk]=prior(q.span);
     if(pk==='recognizer')r.definition={...r.definition,recognizer:q.text};
@@ -936,7 +1035,7 @@ export function pickSource<D extends V3PanelDraft>(panel:object,d:D,pos:number):
     else fields=fields.map(f=>f.key===pk?{...f,value:q.text}:f);
   }
   if(Object.keys(prov).length||r.provenance)r.provenance=prov;
-  const sourceUI={...ui,anchor:undefined,selected:q.text,selectedSpan:q.span};
+  const sourceUI={...ui,anchor:undefined,selected:q.text,selectedSpan:q.span,selectionNotice};
   // Rechecking the very same signed occurrence on the same source is not an edit.
   const realityChanged=stableJson(r)!==stableJson(d.answers.realityChange);
   if(!realityChanged && stableJson(answers)===stableJson(d.answers)&&stableJson(fields)===stableJson(d.fields)&&stableJson(actionRows)===stableJson(d.actionRows))
@@ -947,14 +1046,13 @@ export function pickSource<D extends V3PanelDraft>(panel:object,d:D,pos:number):
   if(switched)memo.switchedBefore??=before;
   const ownerKey=k==='contextSpan'?'context':k==='eventSpan'?'event':k==='windowSpan'?'reportWindow':k;
   if(!['reportClause','valueSpan'].includes(ownerKey)){memo.fieldBefore??={};memo.fieldBefore[ownerKey as PickKey]??=before;}
-  if(k==='desiredChange')memo.goalQuote=q.text;
-  return retireGoalAdoptionSelection(panel,{...d,fields,actionRows,answers:asV3(answers,r),...(switched&&!d.manualBaselineValue?{actualValueText:'',boolValue:''}:{}),sourceUI});
+  return retireGoalAdoptionSelection(panel,{...d,fields,actionRows,answers:asV3(answers,r),...(switched&&!d.manualBaselineValue||clearedAuto?{actualValueText:'',boolValue:''}:{}),...(copiedCount!==undefined?{actualValueText:String(copiedCount),boolValue:String(copiedCount),manualBaselineValue:false,actualValueAuthored:false}:{}),sourceUI});
 }
 type Measurement=NonNullable<Reality['measurement']>;
 export function changeReality<D extends V3PanelDraft>(d:D,key:string,value:string):D|undefined{
   const r:Reality={...d.answers.realityChange},m={...r.measurement};const prev=stableJson(r);
-  let display:Partial<Pick<GoalFormDraft,'actualValueText'|'boolValue'|'thresholdText'|'clockOriginText'>>={};
-  const clearMeasureValue=()=>{const {value:_,...b}=r.baseline??{};r.baseline=b;r.comparison={};display={...display,actualValueText:'',boolValue:'',thresholdText:''};};
+  let display:Partial<Pick<V3PanelDraft,'actualValueText'|'boolValue'|'thresholdText'|'clockOriginText'|'actualValueAuthored'>>={};
+  const clearMeasureValue=()=>{const {value:_,...b}=r.baseline??{};r.baseline=b;r.comparison={};display={...display,actualValueText:'',boolValue:'',thresholdText:'',actualValueAuthored:false};};
   if(key==='who'&&measureChoices.who.some(x=>x[0]===value))r.definition={...r.definition,who:value as NonNullable<NonNullable<Reality['definition']>['who']>};
   else if(key==='kind'&&measureChoices.kind.some(x=>x[0]===value)){if(value===m.kind)return d;r.measurement={kind:value as NonNullable<Measurement['kind']>};clearMeasureValue();display.clockOriginText='';}
   else if(key==='recognizer'||key==='context'||key==='event'){if((r.definition?.[key]??'')===value)return d;r.definition={...r.definition,[key]:value};r.provenance={...r.provenance,[key]:typed};}
@@ -1126,10 +1224,10 @@ export function observationMethods(get:(host:object)=>EditorBinding|undefined,ke
       state.selection={item:row,action:a};this.setData({draft:{...d,sourceUI:{...d.sourceUI,action:a},
         answers},notice:'已选择本次保存方式；现在还没有提交。'});},
     sourceRole(this:EditorHost,e:Gesture){const d=editable(this),r=e.currentTarget.dataset.role;
-      if(d?.sourceUI?.writable&&quoteChoices.some(c=>c.value===r))this.setData({draft:{...d,sourceUI:{...d.sourceUI,role:r,anchor:null,selected:'',selectedSpan:null}}});},
+      if(d?.sourceUI?.writable&&quoteChoices.some(c=>c.value===r))this.setData({draft:{...d,sourceUI:{...d.sourceUI,role:r,anchor:null,selected:'',selectedSpan:null,selectionNotice:undefined}}});},
     sourcePage(this:EditorHost,e:Gesture){const d=editable(this),src=formSources.get(this)?.source;if(!d?.sourceUI||!src)return;
       const ui=d.sourceUI,off=Number(e.currentTarget.dataset.step);if(off===1||off===-1)this.setData({draft:{...d,sourceUI:{...ui,...sourceView(src,ui.kind,ui.writable,ui.page+off)}}});},
-    sourcePoint(this:EditorHost,e:Gesture){const d=editable(this);if(!d)return;const next=pickSource(this,d,Number(e.currentTarget.dataset.position));if(next)this.setData({draft:next,notice:''});},
+    sourcePoint(this:EditorHost,e:Gesture){const d=editable(this);if(!d)return;const next=pickSource(this,d,Number(e.currentTarget.dataset.position));if(next)this.setData({draft:next,notice:next.sourceUI?.selectionNotice??''});},
     realityInput(this:EditorHost,e:Gesture){const d=editable(this),v=e.currentTarget.dataset.choice??e.detail?.value;if(!d||typeof v!=='string')return;
       const field=e.currentTarget.dataset.field;const extra=field==='value'?{actualValueText:v,boolValue:v}:field==='clockOriginMinute'?{clockOriginText:v}:field==='threshold'?{thresholdText:v}:{};
       const parsed=changeReality(d,field,v),numeric=Object.keys(extra).length>0;
@@ -1140,8 +1238,16 @@ export function observationMethods(get:(host:object)=>EditorBinding|undefined,ke
       const shownChanged=numeric&&Object.entries(extra).some(([k,value])=>d[k as keyof typeof extra]!==value);
       const authored=!!(parsed&&parsed!==d)||numeric&&(shownChanged||v===''||!parsed);
       const next=parsed??changeReality(d,field,'')??d;
-      const updated={...next,...extra,...(authored?{answers:unadopt(next.answers),...(field==='value'?{manualBaselineValue:true}:{})}:{})};
-      this.setData({draft:authored?applyAuthoredGoalEdit(this,updated,['recognizer','context','event','originalExpectation'].includes(field)?field:'measurement'):updated,
+      let updated={...next,...extra,...(authored?{answers:unadopt(next.answers),...(field==='value'?{manualBaselineValue:true,actualValueAuthored:true}:{})}:{})};
+      const memo=formSources.get(this),shape=['kind','countUnit','unit'].includes(field),first=d.sourceUI?.kind==='FIRST'||memo?.reading?.ui?.kind==='FIRST';
+      if(authored&&first&&(field==='value'||shape)&&updated.answers.realityChange?.baseline?.valueSpan){
+        const r=updated.answers.realityChange,b={...r.baseline};
+        const quoted=memo?.source&&simpleFirstCount(memo.source.content,b.reportClause,b.valueSpan,r.measurement);
+        if(shape&&!!memo?.autoCount||field==='value'&&(b.value===undefined||quoted!==undefined&&quoted!==b.value)){
+          delete b.valueSpan;updated={...updated,answers:asV3(updated.answers,{...r,baseline:b})};
+        }
+      }
+      this.setData({draft:authored?applyAuthoredGoalEdit(this,updated,['recognizer','context','event','originalExpectation'].includes(field)?field:field==='value'?'actualValue':shape?'measurementShape':'measurement'):updated,
         notice:parsed?'':'请核对填写的数值或当地时刻。'});},
   };
 }
@@ -1211,11 +1317,13 @@ export function leaveSourceEditor<D extends SourceDraft>(panel:object,d:D,transi
   // Only rows still owned by this source can be removed. A valid edit of a
   // physical row disowns it permanently, including an edit back to equal text.
   if(memo.quotedActions?.length)actionRows=actionRows.filter(row=>!memo.quotedActions?.some(q=>q.id===row.id));
+  // The title's copy is independent of the selected observable change.
+  // Editing either field retires only that field's own source ownership.
+  if(memo.targetCopy)fields=fields.map(f=>f.key==='targetDescription'&&f.value===memo.targetCopy!.copied?{...f,value:memo.targetCopy!.before}:f);
   for(const [raw,before] of Object.entries(memo.fieldBefore??{})){
     const k=raw as PickKey,old=before.answers.realityChange;
     if(k==='desiredChange'){
       answers.observableChange=before.answers.observableChange;
-      if(!memo.targetAuthored&&memo.goalQuote)fields=fields.map(f=>f.key==='targetDescription'&&f.value===memo.goalQuote?{...f,value:before.fields.find(p=>p.key==='targetDescription')?.value??''}:f);
       continue;
     }
     if(k==='context'||k==='event'||k==='recognizer'){
