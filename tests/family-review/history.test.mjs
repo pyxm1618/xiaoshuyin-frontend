@@ -587,6 +587,47 @@ it('T117 bounded host diagnostic: ordinary top Back during preflight must cancel
  }finally{vi.unstubAllGlobals();}
 });
 
+it.each(['exit','exit-reenter','stay','after-dispatch'])('T117/T118 real ordinary host and real review component: %s',async how=>{
+ const {panel}=await createPanel(); withRandomKey();
+ try{
+  let registration;vi.stubGlobal('Page',o=>{registration=o;});
+  vi.resetModules();
+  await import('../../apps/miniprogram/pages/family-entry/index');
+  let seen,release,delay=false;const requested=new Promise(ok=>{seen=ok;});
+  const path='A5001';
+  const fixture=writeFixture();
+  const {transport,calls}=await currentScenario((url,options)=>{
+    const response=fixture.handler(url,options);
+    if(delay&&url===(how==='after-dispatch'?endpoint(path)+'/responses':entryUrl(path))){
+      delay=false;seen();return new Promise(ok=>{release=()=>ok(response);});
+    }
+    return response;
+  });
+  const page={...registration,data:{...registration.data,chapter:'review',entry:{kind:'detail'},reviewVisible:true},closeSavedSummary(){},
+    selectComponent:id=>id==='#family-review'?panel:null,setData(patch,done){this.data={...this.data,...patch};done?.();}};
+  panel.configure(transport,context,locator);await panel.loadHistory(path);tapField(panel,'choice','UNCERTAIN','SINGLE_CHOICE');
+  tapField(panel,'note','old-private-draft','TEXT');
+  delay=true;const pending=confirm(panel);await requested;
+  const go=chapter=>page.showChapter({currentTarget:{dataset:{chapter}}});
+  go(how==='stay'?'review':'');
+  expect(page.data.chapter).toBe(how==='stay'?'review':'');
+  if(how!=='stay')expect(panel.data).toMatchObject({path:'',view:{kind:'ready'}});
+  if(how==='exit-reenter'||how==='after-dispatch'){
+    go('review');await panel.loadHistory(path);
+    const newView=structuredClone(panel.data);
+    release();await pending;expect(panel.data).toEqual(newView);
+    expect(panel.data.view.form).toMatchObject({state:'editing',canSubmit:false});
+    expect(JSON.stringify(panel.data)).not.toMatch(/old-private-draft|合成私密答复/);
+    if(how==='after-dispatch')expect(panel.data.view.records[0]).toMatchObject({
+      id:fixture.saved.get(path).artifacts[0].id, revision:fixture.saved.get(path).artifacts[0].revision,
+    });
+  }else { release();await pending; }
+  expect(calls.filter(c=>c.method==='POST')).toHaveLength(['stay','after-dispatch'].includes(how)?1:0);
+  expect(fixture.saved.has('A5002')).toBe(false);
+  if(how==='stay')expect(panel.data.view.form.state).toBe('confirmed');
+ }finally{vi.unstubAllGlobals();}
+});
+
 it.each(['before-dispatch','after-dispatch'])('T117 panel Back %s: fresh choices, no late repaint, no repeat, only actual saved history on re-entry',async when=>{
   const {panel}=await createPanel();withRandomKey();
   try {
