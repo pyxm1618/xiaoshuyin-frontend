@@ -2,22 +2,48 @@
   "feature": "011-fe-phone-contract-preparation",
   "role": "Plan AI 2",
   "decision": "PASS",
-  "evidence": "2026-12-11，独立 Plan AI 2 复核 Plan AI 1 的前端冻结提交 df5dda9d3409821587a1d853dd21224c32bd7dbc、tree 027b4a684eb4711bbd8e40555ecdf179c2a6031b 和直接父 2707d50f386cf2869757a03cfaaf0fae5127eea4。核对四份 Authority、适用的冻结体验、完整五工件、任务和路径、已发布操作与跨组件依赖。#370 正式源 0feb3d9cccf6197bcc3fa90ab3e6a4ef2db91c43 的 JSON（bf5dd15d3751d37910b9b2aba84e8b15c6ff4ef8）和类型（fd2008be7e466c1b5b503e7d4f5cb9e22ae4b402）分别从 GitHub 原始字节核对一致。同一父下独立运行三个 Spec Kit prerequisites 和认证远端治理，10 Slice 通过。三个任务组共 50 条互斥登记、33 个不同正式操作、10 项未完成任务。另在整合头 8699f97a3bf1b4cab697d0c086974456d9a57b92 以锁定 Node 26.13.0、Vitest 3.2.7 独立复跑 12 个既有邀请、绑定、参与、手机约定和普通宿主根测试文件，152 项通过。该组为合成服务和原生组件复用证据。Owner 开发与路径登记生效、当前实施候选、正式全门、独立 Audit 2、获准 HTTPS 和真实微信验收分别取证。本组 T101–T103；11 条精确路径、14 项已发布依赖。首稿写入及并列版本读为 FE-012 明确接口，真实入口和同案定位由 FE-003 接回。2026-12-16，独立 Plan AI 2 已核对本轮 T104 增补后的五件：spec 逐字保留指定 T104 标题与两段冻结内容；tasks 仅新增单条未勾 T104（尾部 [REQ:V1-C40] [VERIFY:test:tests/phone-contract-preparation/roleplay.test.mjs]），既有 T101–T103 未变；plan 仅在原含 T102 的 [ADMISSION] 任务表追加 T104，原路径、操作、缺口及 11 路径范围不变；checklist 仅追加 CHK105；analyze 仅追加 T104 局部证据。T104 限 A4003 发送一轮后服务明确返回可恢复 HOLD 的人工续交，保留待重试表达、已核实轮次与模拟/AI 回复标识，仅本人重试并重核当前授权与节点后续交同一轮，再次等待不增轮次不自动重发，不把等待当完成或安全暂停；核实成功只展示一次并清空已发送输入、下一轮空白；未核实不显成功、网络未明不作可重发 HOLD；退出、切换身份或个案清旧输入、结果与迟到回执；缺专业批准仍零练习写，不改原开场、评分、选择与家庭联盟入口，不增存储、模型、外发或上线范围。实施限 apps/miniprogram/pages/phone-contract-preparation/{index.ts,index.wxml,roleplay.ts} 必要子集与 tests/phone-contract-preparation/roleplay.test.mjs，沿用原服务合同、action owner 与合成替身环境。本次为规划复核，未实施代码、未运行新测试、未取得专业批准或真实服务/设备验收，合成与真实证据保持分开。",
-  "artifacts": {
-    "spec.md": "fa3f3a1df722e3b8dc5e797413699ab1afaca553f1c599824607b979ff544c66",
-    "plan.md": "78c2386d425cc44e1fce0be37332623471fef131f3f7664ef131268753522bb3",
-    "checklist.md": "9a983cfbd734dbfe29132e7eb220d3e82de81bc49ee90b87b0543f7ea01b6fab",
-    "tasks.md": "aedff9a677d02873a8a906572f4ae0a347e5af508d0c4c434143dd71149c5946",
-    "analyze.md": "ef151e00d1800f67a946886787262bfd93c13a360c6f5d3ee427d4d88b4b0ee7"
+  "reviewer": "m2_fe_planning2_prefreeze",
+  "scope": "T105 / A4003 limited formal planning renewal, not implementation or product acceptance",
+  "checkedAt": "2027-01-02T10:14:25.078215+00:00",
+  "frontendBase": "79d6356815edd4ca6126e7b2b97cfaf8e46b00e5",
+  "frontendBaseTree": "aabd3d9893cf3b49e3710879cb680550f584eabf",
+  "specFreeze": "51761fa230861f42cd22b2f5fb358285dff48c75",
+  "specFreezeTree": "a291d100de004ec360f1793d4fb32ae569a31416",
+  "frozenSpecBlob": "8ed94d4d89a874b4615f2f282b472ce7190ba072",
+  "planningHead": "213cb71aba3abaf6a5e3aea422328a9c889e0118",
+  "planningTree": "83c6d0d8ae782ce8399741df8c758456ab2b5b44",
+  "contractSource": "52048dca9ad02862c74eb9e8adcacb504b0b4930",
+  "backendHead": "52048dca9ad02862c74eb9e8adcacb504b0b4930",
+  "backendTree": "1ecb97db3341a4ee01a1298d78e120b7f3cae32a",
+  "contractBlobs": {
+    "openapi.json": "b16d223ce81ec9d00a73dd36b3aacb528243eb72",
+    "openapi.d.ts": "d3fdb1cf42c52c5fa3eeff6a8f389c6f5fb70230"
   },
+  "previousAudit": {
+    "preservedAt": "79d6356815edd4ca6126e7b2b97cfaf8e46b00e5:specs/011-fe-phone-contract-preparation/audit1.json",
+    "sha256": "6258ffd000a113078d2b8bcedd659d43e9b67cc1a8d7be6ff9dd4479295cc085",
+    "scope": "All previous review records and their original evidence remain bound to their original commits; no historical result claimed as new."
+  },
+  "planningChecks": {
+    "initial-governance.log": "a0f3b7cc3899ce0bd5bfc53e095d34d4fc355dd33b53bfaef469da30ff12488b",
+    "static-scope-facts.json": "bc301c171f2b6f8940c111e952d41f46f2db58312de6fb1bcdb47016eade8577"
+  },
+  "formalBackendReadSourceSha256": {
+    "digital-use-phone-use-contract-schemas.ts": "d78868023d52598d7fccfc4cb54daa6f80e43003088604b3fde640fc7a58b23e",
+    "digital-use-roleplay.ts": "139ad52468c86682c7ca5d056e1c60a92972dfd6f1f3c82ea58a9e72ae064a3c"
+  },
+  "frontendSyncPostmergeRun": "53282041241: six jobs SUCCESS at 79d6356815edd4ca6126e7b2b97cfaf8e46b00e5",
   "semanticAssessment": {
     "businessSemantics": "CHANGED",
-    "rationale": "U12/U14、V1-C40、V1-D15/D17/D19/D20/D42 与技术 Phase 2 约束手机约定准备。服务端当前节点和权限决定可操作内容；A4001 本人五题和复答、A4002 模板与发布示例、A4004–A4009 的已发布本人记录可实施。A4006 仅生成监督工具记录，同版返回另读实际生效槽。首稿由准备事实、当前模板和有权目标驱动。A4003 只向获准成人提供标明 Simulation 的沟通演练，暂缺真实可披露专业版本与运行条件时，仅保留合法读取和可恢复 HOLD；正向上线验证继续待正式批准和真实运行。T104 仅补 A4003 发送一轮后服务明确返回可恢复 HOLD 的同轮人工续交：展示待重试表达、已核实轮次与模拟/AI 回复标识，仅本人重试并重核当前授权与节点后续交同一轮，再次等待不增轮次不自动重发，不将练习等待当作完成或个案安全暂停；同一轮核实成功只展示一次并清空已发送输入、下一轮从空白开始；未核实不显成功，网络未明不作可重发 HOLD；退出、切换身份或个案不沿用旧输入、结果或迟到回执；缺专业批准仍零练习写，不变更原开场、评分、选择与家庭联盟入口，不增加存储、模型、外发或上线范围。",
-    "evidence": "审核了已发布 roleplays / turns / rate / select 的请求链，核到宿主无普通可用 professionalContentVersion 生产者。正式服务逐项核专业版本、成人资格、模型及 Prompt。有限范围内可验证零演练写、HOLD、同案工具和回返，不以测试夹具点亮正式 A4003。后端守门 https://github.com/pyxm1618/xiaoshuyin/blob/0feb3d9cccf6197bcc3fa90ab3e6a4ef2db91c43/apps/server/api/src/services/digital-use-roleplay.ts#L325-L384 。T104 依据 V1-D17、V1-C40、V1 产品 §19A.3–4、V1 技术 §12.3B.7、体验 §13.9；局部证据为现有 index.ts:211–222 在恢复 open 时无条件清空输入、HOLD 经 retryPractice 成功发送后仍保留已发送文本，roleplay.ts 已持有 held action 而 index.wxml 在 view.kind=hold 时隐去前轮与待提交内容，既有 roleplay.test.mjs 仅覆盖开场 HOLD 与普通两轮。T104 沿用既有服务合同与 action owner，实施与验证限 apps/miniprogram/pages/phone-contract-preparation/{index.ts,index.wxml,roleplay.ts} 必要子集及 tests/phone-contract-preparation/roleplay.test.mjs 合成替身环境；真实模型、运行、发布和外发尚无批准，不启用正式模型或专业发布。既有合成证据与真实证据保持分开。"
+    "rationale": "V1-C40/D17, U12/U14 and technical Phase 2 require an authorized adult communication simulation. The ordinary parent page must independently real-read eligibility rather than relying on injected version; no new professional judgment/authorization and no alteration of the previous T104 boundary.",
+    "evidence": "Source at exact 52048dca, getPhoneUseRoleplayEntry DTO, code roleplay.ts:723–826 in backend and frontend original roleplay.ts:27/51, original templates/roleplay tests. READY START vs verified own-session RESUME, HOLD/HISTORY are distinct. No cold full-round history; no simulated child fact, fake permission or release."
   },
-  "checkedAt": "2026-12-16T18:37:15Z",
-  "frontendBase": "e370e0d4380e384841689cc2bbed9b9edaf2a3b9",
-  "planningHead": "fc50b04834ef6bf43acd57ec7e0fd68577003bab",
-  "planningTree": "8960d29fc6e74d435b3dc72333b6a25257a7d471",
-  "contractSource": "db4c6570f97744f6470b7c321443456fa28fd14e"
+  "evidence": "Independent Plan AI 2 read the approved four authority and frozen UX/engineering documents, exact AI1 Spec, 5 artifacts, both repositories rules and exact protected contract. GitHub get commit verified the backend source/tree and actual FE six green postmerge jobs. Read formal route DTO and domain source, old ordinary mounted page and test paths. T105 appends one operation to original 11-path / 15-operation group; prior 4 tasks verified byte-preserved and existing paths unchanged; shared UI registration FE018 checked. Both feature prerequisites and planning files passed, actual Node 26.13.0/Bun 1.4.4 local governance 18 slices PASS and real remote integrity/freshness against actual integration/dot-v1 CURRENT (10 authority,2 contract) with same protected tree; no fake Actions context. No implementation, application tests, PG, model or real-family/device work. Historical test injection is not a proof of ordinary user entry; T105 remained incomplete. Scope only supports authorized bounded same-session and actual history, not unknown cross-device restore. Audit 1 PASS for these five artifacts and this limited scope; implementation requires merged planning, Owner grant and independent audits; full product/target evidence remains not verified.",
+  "artifacts": {
+    "spec.md": "0ed331c7621d15a44b984e92604f1f806008ec1ea66e45a56db5f9b44c68c336",
+    "plan.md": "6b05719534cf1f1e78681f7dcbe103c0a8658b7134b9745e52697a2e3aa3a604",
+    "checklist.md": "ca636a3a840edf19468fb3298ad57cf19b39b0a452cc77108ebad82d5ce441e6",
+    "tasks.md": "5621c88cd3e76c16bbadecad15921e438709278f3947811750ead19f203f439a",
+    "analyze.md": "5e008209bba5f6b739a0b24f4168fa771bfcb441c7cb2b0c4be90562c02c40b9"
+  }
 }
