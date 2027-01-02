@@ -1,16 +1,16 @@
 {
   "repository": "pyxm1618/xiaoshuyin-frontend",
-  "feature": "006-fe-goal-solution-direction",
-  "base": "bace7b9c57be85c6c8423ed3742fffd77a481248",
-  "binding": "df7f583eb6f96960122c187a97524f88d1a0595e8f8d63262623f5c5d00c17a9",
+  "feature": "011-fe-phone-contract-preparation",
+  "base": "61926c44fe8432815e323f13402cf3963fbba082",
+  "binding": "8a38eec4b73a5fbedea4dfc33df74ccacfcdbb62bed99600fbd80476e332136e",
   "tasks": {
-    "T113": {
-      "taskDigest": "0cee887b89ea669d1e3f1ffd261ecd8954b9de3b6badb0e77a1f3ed3563f847a",
+    "T105": {
+      "taskDigest": "5ed1595bc86fa576f655721e0684cc8e3b5e67b179b67458050bc569f7126c32",
       "files": [
-        "apps/miniprogram/pages/understanding-goal/goal.ts",
-        "apps/miniprogram/pages/understanding-goal/index.ts",
-        "apps/miniprogram/pages/understanding-goal/index.wxml",
-        "tests/fe-006/first-goal.test.mjs"
+        "apps/miniprogram/pages/phone-contract-preparation/index.ts",
+        "apps/miniprogram/pages/phone-contract-preparation/index.wxml",
+        "apps/miniprogram/pages/phone-contract-preparation/roleplay.ts",
+        "tests/phone-contract-preparation/roleplay.test.mjs"
       ]
     }
   }
