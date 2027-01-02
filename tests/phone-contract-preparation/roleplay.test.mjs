@@ -18,7 +18,7 @@ const session = { id: sessionId, caseId, familyId: family, actorPersonId: person
   compliancePolicyRef: 'synthetic', adapterRef: 'synthetic', selectedTurnId: null, revision: 1,
   createdAt: date, completedAt: null };
 
-function fixture({ approved = true, hold = false, turnResults = [], roleplayContext, entryOverride, actorOverrides = {}, readFault, selectOutcome, nodeOverride, selectReceiptOverride, writeFault, selectWire, selectNativeFailure, selectPending, selectNativeThrow, localSelectFailure, independentHistoryAfterLocalReject, selectNoCommit, otherWriteWire, afterBusiness, commits=[], initialRevision=1, concurrentProgress } = {}) {
+function fixture({ approved = true, hold = false, turnResults = [], roleplayContext, entryOverride, actorOverrides = {}, readFault, selectOutcome, nodeOverride, selectReceiptOverride, writeFault, selectWire, selectNativeFailure, selectPending, selectNativeThrow, localSelectFailure, independentHistoryAfterLocalReject, selectNoCommit, otherWriteWire, afterBusiness, commits=[], initialRevision=1, concurrentProgress, preReadProgress, commandHoldReason, turnSource } = {}) {
   const { transport: actor } = scenario({ '/api/v1/cases': [200, { items: [{ ...overview, status: 'OPEN' }] }], ...actorOverrides });
   let nodeStatus = 'IN_PROGRESS';
   let nodeRevision = initialRevision;
@@ -38,6 +38,7 @@ function fixture({ approved = true, hold = false, turnResults = [], roleplayCont
       let payload;
       let responseHeaders;
       if (options.method === 'GET') {
+        if(preReadProgress?.(path,nodeRevision))nodeRevision++;
         const completed = nodeStatus === 'COMPLETED';
         if (path === basePath + '/entry') {
           const url = new URL(options.url);
@@ -95,6 +96,7 @@ function fixture({ approved = true, hold = false, turnResults = [], roleplayCont
               id: turns.length ? secondTurnId : firstTurnId, sessionId, roundNumber: turns.length + 1,
               simulatedChildInput: body.simulatedChildInput, simulatedParentOutput: '合成服务端回复 ' + (turns.length + 1),
               provenance: 'SIMULATION', modelRef: 'synthetic-model', promptVersionRef: 'synthetic-prompt',
+              ...turnSource?.(turns.length+1),
               userRating: null, createdAt: date,
             };
             turns.push(payload);
@@ -109,7 +111,7 @@ function fixture({ approved = true, hold = false, turnResults = [], roleplayCont
             return { abort() {} };
           }
           if (selectOutcome === 'hold' && calls.filter(call=>call[0].endsWith('/select')).length===1) {
-            payload = {kind:'HOLD',nodeCode:'A4003',status:'IN_PROGRESS',nodeRevision:++nodeRevision,reasonCode:'DOWNSTREAM_AI_UNAVAILABLE'};
+            payload = {kind:'HOLD',nodeCode:'A4003',status:'IN_PROGRESS',nodeRevision:++nodeRevision,reasonCode:commandHoldReason??'DOWNSTREAM_AI_UNAVAILABLE'};
             queueMicrotask(() => options.success({statusCode:200,data:JSON.stringify(payload),header:{'content-type':'application/json'}}));
             return {abort(){}};
           }
@@ -1338,5 +1340,243 @@ it('F03-05 impossible persisted returned input is not reclassified as a new fron
     const actual=fixture(),panel=await mountPanel(actual.transport,ordinaryContext);await panel.openRoleplay();panel.startPractice();await vi.waitFor(()=>expect(panel.data.practice.kind).toBe('open'));
     panel.updatePracticeInput({detail:{value:'合成\u0000表达'}});await panel.submitPracticeTurn();
     expect(actual.calls).toHaveLength(2);expect(actual.calls[1][1].simulatedChildInput).toBe('合成\u0000表达');expect(panel.data.practice).toEqual({kind:'unconfirmed'});
+  }finally{vi.unstubAllGlobals();}
+});
+
+// F06–08: real current paired reads, current write receipt, and exact own
+// selected row's declared provenance. All outcomes go through real Transport.
+const f06Hold=(rev,reason='DOWNSTREAM_AI_UNAVAILABLE')=>f03Response(200,{kind:'HOLD',nodeCode:'A4003',status:'IN_PROGRESS',nodeRevision:rev,reasonCode:reason});
+function f06Fixture(op,options={}) {
+  return fixture({initialRevision:7,...(op==='roleplays'?{hold:true}:op==='turns'?{turnResults:['hold','ok']}:{selectOutcome:'hold'}),...options});
+}
+async function f06FirstCommand(actual,op){
+  if(op==='select'){const panel=await f02SecondRated(actual);f02Select(panel);return panel;}
+  const panel=await mountPanel(actual.transport,ordinaryContext);await panel.openRoleplay();panel.startPractice();
+  if(op==='turns'){await vi.waitFor(()=>expect(panel.data.practice.kind).toBe('open'));panel.updatePracticeInput({detail:{value:'本人原未确定表达'}});await panel.submitPracticeTurn();}
+  return panel;
+}
+it.each(['roleplays','turns'])('F06 %s credible HOLD 8 then both GET 7 must never dispatch a second key',async(op)=>{
+  try {
+    let once=true;const commits=[];
+    const actual=fixture({initialRevision:7,commits,afterBusiness:o=>once&&o.path===op?(once=false,f06Hold(8)):undefined});
+    const panel=await f06FirstCommand(actual,op);await vi.waitFor(()=>expect(panel.data.practice.kind).toBe('hold'));
+    const n=actual.calls.length;await panel.retryPractice();
+    expect(panel.data.practice).toEqual({kind:'read-pending'});expect(actual.calls).toHaveLength(n);
+    expect(commits.filter(x=>x.path===op)).toHaveLength(1);
+  }finally{vi.unstubAllGlobals();}
+});
+it.each(['roleplays','turns','select'])('F06 actual %s HOLD 8 then stale paired 7 is read-only blocked',async(op)=>{
+  try {
+    let stale=false;
+    const actual=f06Fixture(op,{nodeOverride:p=>stale?{...p,node:{...p.node,revision:7}}:p,entryOverride:o=>stale?{...o,payload:{...o.payload,nodeRevision:7}}:o});
+    const panel=await f06FirstCommand(actual,op);await vi.waitFor(()=>expect(panel.data.practice.kind).toBe('hold'));stale=true;
+    const n=actual.calls.length;await panel.retryPractice();expect(panel.data.practice).toEqual({kind:'read-pending'});expect(actual.calls).toHaveLength(n);
+    await panel.openRoleplay();expect(panel.data.practice).toEqual({kind:'read-pending'});expect(actual.calls).toHaveLength(n);
+    stale=false;await panel.refreshPractice();expect(panel.data.practice.kind).toBe(op==='roleplays'?'ready':'resume');expect(actual.calls).toHaveLength(n);
+    if(op==='roleplays'){panel.startPractice();await vi.waitFor(()=>expect(panel.data.practice.kind).toBe('open'));}
+    else{await panel.retryPractice();expect(panel.data.practice.kind).toBe(op==='select'?'saved':'open');}
+    expect(actual.calls).toHaveLength(n+1);
+  }finally{vi.unstubAllGlobals();}
+});
+it.each([['received','modelRef'],['received','promptVersionRef'],['drop','modelRef'],['drop','promptVersionRef']])('F07 %s SELECT with explicit wrong current %s cannot display confirmed reference',async(outcome,field)=>{
+  try{
+    const actual=fixture({initialRevision:7,selectOutcome:outcome,nodeOverride:p=>p.artifacts.length?{...p,artifacts:p.artifacts.map(a=>({...a,data:{...a.data,modelRef:'synthetic-model',promptVersionRef:'synthetic-prompt',[field]:'other-authority'}}))}:p});
+    const panel=await f02SecondRated(actual);f02Select(panel);
+    await vi.waitFor(()=>expect(panel.data.practice).toEqual({kind:'unconfirmed',canCheckSelection:true}));
+    await panel.refreshPractice();expect(panel.data.practice.kind).toBe('unconfirmed');expect(actual.calls).toHaveLength(5);
+  }finally{vi.unstubAllGlobals();}
+});
+it.each(['turns','select'])('F08 %s impossible professional-content write HOLD cannot become an explicit new write',async(op)=>{
+  try{
+    const actual=f06Fixture(op,{commandHoldReason:'PROFESSIONAL_CONTENT_UNAVAILABLE',
+      afterBusiness:o=>op==='turns'&&o.path==='turns'&&o.payload.kind==='HOLD'?f06Hold(8,'PROFESSIONAL_CONTENT_UNAVAILABLE'):undefined});
+    const panel=await f06FirstCommand(actual,op);await vi.waitFor(()=>expect(panel.data.practice).toEqual({kind:'unconfirmed'}));
+    const n=actual.calls.length;await panel.openRoleplay();await panel.retryPractice();expect(actual.calls).toHaveLength(n);
+  }finally{vi.unstubAllGlobals();}
+});
+it('F08 impossible TURN professional write HOLD even with actual consistent current 8 cannot resend prior expression',async()=>{
+  try {
+    let once=true,first=true;const commits=[];
+    const actual=fixture({initialRevision:7,commits,concurrentProgress:path=>first&&path.endsWith('/turns')?(first=false,true):false,
+      afterBusiness:o=>once&&o.path==='turns'?(once=false,f06Hold(8,'PROFESSIONAL_CONTENT_UNAVAILABLE')):undefined});
+    const panel=await f06FirstCommand(actual,'turns');await vi.waitFor(()=>expect(panel.data.practice).toEqual({kind:'unconfirmed'}));
+    const n=actual.calls.length;await panel.retryPractice();expect(actual.calls).toHaveLength(n);expect(commits.filter(x=>x.path==='turns')).toHaveLength(1);
+  }finally{vi.unstubAllGlobals();}
+});
+it('F06 a plain paired START read is monotonic even before the first command',async()=>{
+  try{
+    let stale=false;const actual=fixture({initialRevision:7,nodeOverride:p=>stale?{...p,node:{...p.node,revision:6}}:p,entryOverride:o=>stale?{...o,payload:{...o.payload,nodeRevision:6}}:o});
+    const panel=await mountPanel(actual.transport,ordinaryContext);await panel.openRoleplay();expect(panel.data.practice.kind).toBe('ready');
+    stale=true;panel.startPractice();await vi.waitFor(()=>expect(panel.data.practice).toEqual({kind:'read-pending'}));expect(actual.calls).toHaveLength(0);
+    stale=false;await panel.refreshPractice();expect(panel.data.practice.kind).toBe('ready');expect(actual.calls).toHaveLength(0);
+    panel.startPractice();await vi.waitFor(()=>expect(panel.data.practice.kind).toBe('open'));expect(actual.calls).toHaveLength(1);
+  }finally{vi.unstubAllGlobals();}
+});
+it('F06 a genuine newer paired hot RESUME read raises the floor before any further write',async()=>{
+  try{
+    let advance=false,stale=false;
+    const actual=fixture({initialRevision:7,preReadProgress:(path,rev)=>advance&&rev===7&&path.includes('/scene/nodes/')?(advance=false,true):false,
+      nodeOverride:p=>stale?{...p,node:{...p.node,revision:7}}:p,entryOverride:o=>stale?{...o,payload:{...o.payload,nodeRevision:7}}:o});
+    const panel=await auditFirstRound(actual);advance=true;await panel.refreshPractice();expect(panel.data.practice.kind).toBe('resume');await panel.resumePractice();
+    panel.updatePracticeInput({detail:{value:'保留本人第二轮'}});stale=true;await panel.submitPracticeTurn();expect(panel.data.practice).toEqual({kind:'read-pending'});
+    expect(panel.data.practiceInput).toBe('保留本人第二轮');expect(actual.calls).toHaveLength(2);
+    stale=false;await panel.refreshPractice();expect(panel.data.practice).toMatchObject({kind:'resume',canRetry:true,pending:'保留本人第二轮'});
+    expect(actual.calls).toHaveLength(2);await panel.retryPractice();expect(panel.data.practice.kind).toBe('open');expect(actual.calls).toHaveLength(3);
+  }finally{vi.unstubAllGlobals();}
+});
+it('F06 paired read-only HOLD may keep the same revision but never restore an older snapshot',async()=>{
+  try{
+    let stale=false;const actual=fixture({approved:false,initialRevision:7,nodeOverride:p=>stale?{...p,node:{...p.node,revision:6}}:p,entryOverride:o=>stale?{...o,payload:{...o.payload,nodeRevision:6}}:o});
+    const panel=await mountPanel(actual.transport,ordinaryContext);await panel.openRoleplay();expect(panel.data.practice).toMatchObject({kind:'hold',canResume:false});
+    await panel.refreshPractice();expect(panel.data.practice).toMatchObject({kind:'hold',canResume:false});
+    stale=true;await panel.openRoleplay();expect(panel.data.practice.kind).not.toBe('hold');expect(actual.calls).toHaveLength(0);
+    stale=false;await panel.openRoleplay();expect(panel.data.practice).toMatchObject({kind:'hold',canResume:false});expect(actual.calls).toHaveLength(0);
+  }finally{vi.unstubAllGlobals();}
+});
+it.each(['case','package','professional','different-node','wrong-session'])('F06 a higher %s-mismatched current read must not poison a real lower valid paired revision',async(which)=>{
+  try{
+    let corrupt=false;
+    const actual=fixture({initialRevision:7,nodeOverride:p=>corrupt?{...p,node:{...p.node,revision:90,...(which==='different-node'?{sourceNodeCode:'A4004'}:{})}}:p,
+      entryOverride:o=>corrupt?{...o,payload:{...o.payload,nodeRevision:90,
+        ...(which==='case'?{caseId:family}:which==='package'?{scenePackageVersion:'v2'}:which==='professional'?{professionalContentVersion:'other-version'}:which==='wrong-session'?{mode:'RESUME',session:{id:referenceId,revision:1}}:{})}}:o});
+    const panel=await mountPanel(actual.transport,ordinaryContext);await panel.openRoleplay();expect(panel.data.practice.kind).toBe('ready');
+    corrupt=true;await panel.openRoleplay();expect(panel.data.practice.kind).not.toBe('ready');expect(actual.calls).toHaveLength(0);
+    corrupt=false;await panel.openRoleplay();expect(panel.data.practice.kind).toBe('ready');panel.startPractice();await vi.waitFor(()=>expect(panel.data.practice.kind).toBe('open'));
+    expect(actual.calls).toHaveLength(1);
+  }finally{vi.unstubAllGlobals();}
+});
+it('F06 same already-known stored revision cannot present two conflicting node statuses',async()=>{
+  try{
+    let contradiction=false;const actual=fixture({initialRevision:7,nodeOverride:p=>contradiction?{...p,node:{...p.node,status:'AVAILABLE'}}:p});
+    const panel=await auditFirstRound(actual);panel.updatePracticeInput({detail:{value:'旧本人草稿'}});contradiction=true;
+    await panel.submitPracticeTurn();expect(panel.data.practice).toEqual({kind:'read-pending'});expect(actual.calls).toHaveLength(2);expect(panel.data.practiceInput).toBe('旧本人草稿');
+    contradiction=false;await panel.refreshPractice();expect(panel.data.practice).toMatchObject({kind:'resume',canRetry:true});await panel.retryPractice();expect(actual.calls).toHaveLength(3);
+  }finally{vi.unstubAllGlobals();}
+});
+it('F06 real concurrent write HOLD 7 to 9 raises floor to 9, not merely previous+1',async()=>{
+  try{
+    let once=true,stale=false;const actual=fixture({initialRevision:7,hold:true,concurrentProgress:path=>once&&path===basePath?(once=false,true):false,
+      nodeOverride:p=>stale?{...p,node:{...p.node,revision:8}}:p,entryOverride:o=>stale?{...o,payload:{...o.payload,nodeRevision:8}}:o});
+    const panel=await f06FirstCommand(actual,'roleplays');await vi.waitFor(()=>expect(panel.data.practice.kind).toBe('hold'));stale=true;
+    await panel.retryPractice();expect(panel.data.practice).toEqual({kind:'read-pending'});expect(actual.calls).toHaveLength(1);
+    stale=false;await panel.refreshPractice();expect(panel.data.practice.kind).toBe('ready');panel.startPractice();await vi.waitFor(()=>expect(panel.data.practice.kind).toBe('open'));
+    expect(actual.calls).toHaveLength(2);
+  }finally{vi.unstubAllGlobals();}
+});
+it.each(['lower','higher-wrong-ready'])('F06 verified completed receipt cannot be superseded by a %s inappropriate READY pair before exact history',async(which)=>{
+  try{
+    let bad=true;const fake=which==='lower'?7:99;
+    const actual=fixture({initialRevision:7,nodeOverride:p=>bad&&p.artifacts.length?{...p,node:{...p.node,status:'IN_PROGRESS',revision:fake,outputRefs:[]},artifacts:[]}:p,
+      entryOverride:o=>bad&&o.payload.kind==='HISTORY'?{...o,payload:{caseId,caseVersion:locator.version,nodeCode:'A4003',scenePackageVersion:'v1',nodeRevision:fake,kind:'READY',mode:'RESUME',professionalContentVersion,session:{id:sessionId,revision:1}}}:o});
+    const panel=await f02SecondRated(actual);f02Select(panel);await vi.waitFor(()=>expect(panel.data.practice).toEqual({kind:'unconfirmed',canCheckSelection:true}));
+    expect(actual.calls).toHaveLength(5);bad=false;await panel.refreshPractice();expect(panel.data.practice).toMatchObject({kind:'saved',selected:{id:secondTurnId}});expect(actual.calls).toHaveLength(5);
+  }finally{vi.unstubAllGlobals();}
+});
+it.each([['received','modelRef'],['received','promptVersionRef'],['drop','modelRef'],['drop','promptVersionRef']])('F07 %s authoritative correct same-turn source after explicit %s contradiction can settle only the reference',async(outcome,field)=>{
+  try{
+    let bad=true;
+    const actual=fixture({initialRevision:7,selectOutcome:outcome,nodeOverride:p=>p.artifacts.length?{...p,artifacts:p.artifacts.map(a=>({...a,data:{...a.data,modelRef:'synthetic-model',promptVersionRef:'synthetic-prompt',...(bad?{[field]:'wrong-version'}:{})}}))}:p});
+    const panel=await f02SecondRated(actual);f02Select(panel);await vi.waitFor(()=>expect(panel.data.practice).toEqual({kind:'unconfirmed',canCheckSelection:true}));
+    const n=actual.calls.length;bad=false;await panel.refreshPractice();expect(panel.data.practice.kind).toBe(outcome==='drop'?'saved-reference':'saved');expect(actual.calls).toHaveLength(n);
+  }finally{vi.unstubAllGlobals();}
+});
+it.each(['received','drop'])('F07 already verified %s hot reference retains minimal selected-source proof for later explicitly conflicting history',async(outcome)=>{
+  try{
+    let bad=false;
+    const actual=fixture({selectOutcome:outcome,nodeOverride:p=>p.artifacts.length?{...p,artifacts:p.artifacts.map(a=>({...a,data:{...a.data,modelRef:bad?'other-model':'synthetic-model',promptVersionRef:'synthetic-prompt'}}))}:p});
+    const panel=await f02SecondRated(actual);f02Select(panel);await vi.waitFor(()=>expect(panel.data.practice.kind).toBe(outcome==='drop'?'saved-reference':'saved'));
+    bad=true;await panel.openRoleplay();expect(panel.data.practice).toEqual({kind:'read-pending'});await panel.refreshPractice();expect(panel.data.practice).toEqual({kind:'read-pending'});expect(actual.calls).toHaveLength(5);
+    bad=false;await panel.refreshPractice();expect(panel.data.practice).toEqual({kind:'saved-reference',version:professionalContentVersion,round:2});expect(actual.calls).toHaveLength(5);
+  }finally{vi.unstubAllGlobals();}
+});
+it.each([
+ [undefined,undefined],[null,null],['synthetic-model',null],[undefined,'synthetic-prompt']
+])('F07 missing/null current disclosed source %s/%s is not a contradiction to known selection',async(modelRef,promptVersionRef)=>{
+  try{
+    const actual=fixture({nodeOverride:p=>p.artifacts.length?{...p,artifacts:p.artifacts.map(a=>({...a,data:{...a.data,...(modelRef===undefined?{}:{modelRef}),...(promptVersionRef===undefined?{}:{promptVersionRef})}}))}:p});
+    const panel=await f02SecondRated(actual);f02Select(panel);await vi.waitFor(()=>expect(panel.data.practice.kind).toBe('saved'));
+    await panel.openRoleplay();expect(panel.data.practice.kind).toBe('saved-reference');expect(actual.calls).toHaveLength(5);
+  }finally{vi.unstubAllGlobals();}
+});
+it.each(['received','drop'])('F06/F07 incorrect artificial higher HISTORY during %s reconciliation cannot raise verified floor over the correct history',async(outcome)=>{
+  try{
+    let corrupt=true;
+    const actual=fixture({initialRevision:7,selectOutcome:outcome,
+      nodeOverride:p=>corrupt&&p.artifacts.length?{...p,node:{...p.node,revision:99},artifacts:p.artifacts.map(a=>({...a,data:{...a.data,modelRef:'wrong-model'}}))}:p,
+      entryOverride:o=>corrupt&&o.payload.kind==='HISTORY'?{...o,payload:{...o.payload,nodeRevision:99}}:o});
+    const panel=await f02SecondRated(actual);f02Select(panel);await vi.waitFor(()=>expect(panel.data.practice.kind).toBe('unconfirmed'));corrupt=false;
+    await panel.refreshPractice();expect(panel.data.practice.kind).toBe(outcome==='drop'?'saved-reference':'saved');expect(actual.calls).toHaveLength(5);
+  }finally{vi.unstubAllGlobals();}
+});
+it('F07 authorized different rounds may use different known model/prompt, only selected second matches its artifact',async()=>{
+  try{
+    const actual=fixture({turnSource:round=>({modelRef:'synthetic-model-'+round,promptVersionRef:'synthetic-prompt-'+round}),
+      nodeOverride:p=>({...p,artifacts:p.artifacts.map(a=>({...a,data:{...a.data,modelRef:'synthetic-model-2',promptVersionRef:'synthetic-prompt-2'}}))})});
+    const panel=await f02SecondRated(actual);f02Select(panel);await vi.waitFor(()=>expect(panel.data.practice.kind).toBe('saved'));expect(panel.data.practice.selected.modelRef).toBe('synthetic-model-2');expect(actual.calls).toHaveLength(5);
+  }finally{vi.unstubAllGlobals();}
+});
+it('F08 legitimate read-only professional HOLD for known OPEN session has no write until genuine READY and explicit retry',async()=>{
+  try{
+    let waiting=false;const actual=fixture({initialRevision:7,entryOverride:o=>waiting&&o.knownSession?{...o,payload:{caseId,caseVersion:locator.version,nodeCode:'A4003',scenePackageVersion:'v1',nodeRevision:o.payload.nodeRevision,kind:'HOLD',reasonCode:'PROFESSIONAL_CONTENT_UNAVAILABLE'}}:o});
+    const panel=await auditFirstRound(actual);panel.updatePracticeInput({detail:{value:'仍待本人表达'}});waiting=true;await panel.submitPracticeTurn();
+    expect(panel.data.practice).toMatchObject({kind:'hold',reason:'PROFESSIONAL_CONTENT_UNAVAILABLE',canResume:true,pending:'仍待本人表达'});expect(actual.calls).toHaveLength(2);
+    await panel.retryPractice();expect(actual.calls).toHaveLength(2);waiting=false;await panel.openRoleplay();expect(actual.calls).toHaveLength(2);
+    await panel.retryPractice();expect(panel.data.practice.kind).toBe('open');expect(actual.calls).toHaveLength(3);
+  }finally{vi.unstubAllGlobals();}
+});
+it('F08 RATE does not have any command HOLD output; raw impossible response cannot authorize repeat or select',async()=>{
+  try{
+    const actual=fixture({initialRevision:7,afterBusiness:o=>o.path==='rate'?f06Hold(8,'DOWNSTREAM_AI_UNAVAILABLE'):undefined});
+    const panel=await auditFirstRound(actual);panel.ratePractice({currentTarget:{dataset:{turnId:firstTurnId,rating:4}}});await vi.waitFor(()=>expect(panel.data.practice).toEqual({kind:'unconfirmed'}));
+    await panel.retryPractice();expect(actual.calls).toHaveLength(3);expect(actual.selections).toHaveLength(0);
+  }finally{vi.unstubAllGlobals();}
+});
+it.each(['   ','synthetic\u0000version','synthetic\ud800version'])('F06 untrustworthy current START version %s must not grant new creation or poison floor',async(version)=>{
+  try{
+    let bad=true;const actual=fixture({initialRevision:7,nodeOverride:p=>bad?{...p,node:{...p.node,revision:99}}:p,
+      entryOverride:o=>bad?{...o,payload:{...o.payload,nodeRevision:99,professionalContentVersion:version}}:o});
+    const panel=await mountPanel(actual.transport,ordinaryContext);await panel.openRoleplay();expect(panel.data.practice.kind).not.toBe('ready');
+    panel.startPractice();expect(actual.calls).toHaveLength(0);bad=false;await panel.openRoleplay();expect(panel.data.practice.kind).toBe('ready');
+  }finally{vi.unstubAllGlobals();}
+});
+it.each(['round','professional'])('F07 a later hot history with the same known session and turn cannot claim changed %s identity',async(field)=>{
+  try{
+    let bad=false;
+    const actual=fixture({nodeOverride:p=>bad&&p.artifacts.length?{...p,artifacts:p.artifacts.map(a=>({...a,data:{...a.data,...(field==='round'?{roundNumber:1}:{professionalContentVersion:'other-professional'})}}))}:p,
+      entryOverride:o=>bad&&o.payload.kind==='HISTORY'?{...o,payload:{...o.payload,reference:{...o.payload.reference,...(field==='round'?{roundNumber:1}:{professionalContentVersion:'other-professional'})}}}:o});
+    const panel=await f02SecondRated(actual);f02Select(panel);await vi.waitFor(()=>expect(panel.data.practice.kind).toBe('saved'));
+    await panel.openRoleplay();expect(panel.data.practice.kind).toBe('saved-reference');
+    bad=true;await panel.openRoleplay();expect(panel.data.practice).toEqual({kind:'read-pending'});await panel.refreshPractice();expect(panel.data.practice.kind).toBe('read-pending');
+    bad=false;await panel.refreshPractice();expect(panel.data.practice).toEqual({kind:'saved-reference',round:2,version:professionalContentVersion});expect(actual.calls).toHaveLength(5);
+  }finally{vi.unstubAllGlobals();}
+});
+it.each(['roleplaySessionId','selectedTurnId'])('F07 cold legal reference still needs its existing well-formed persisted %s identity',async(field)=>{
+  try{
+    let cold=false;const actual=fixture({nodeOverride:p=>cold&&p.artifacts.length?{...p,artifacts:p.artifacts.map(a=>({...a,data:{...a.data,[field]:'not-a-persisted-uuid'}}))}:p});
+    const panel=await f02SecondRated(actual);f02Select(panel);await vi.waitFor(()=>expect(panel.data.practice.kind).toBe('saved'));panel.closePreparation();cold=true;
+    await panel.openRoleplay();expect(panel.data.practice.kind).toBe('unavailable');expect(actual.calls).toHaveLength(5);
+  }finally{vi.unstubAllGlobals();}
+});
+it('F06/F07 an established completed node revision cannot present a different current artifact at the same revision',async()=>{
+  try{
+    let changed=false;const replacement='f0000000-0000-4000-8000-000000000099';
+    const actual=fixture({initialRevision:7,
+      nodeOverride:p=>changed&&p.artifacts.length?{...p,node:{...p.node,outputRefs:[{type:'SCENE_ARTIFACT',id:replacement}]},artifacts:p.artifacts.map(a=>({...a,id:replacement,revision:a.revision+1}))}:p,
+      entryOverride:o=>changed&&o.payload.kind==='HISTORY'?{...o,payload:{...o.payload,reference:{...o.payload.reference,artifactId:replacement,revision:o.payload.reference.revision+1}}}:o});
+    const panel=await f02SecondRated(actual);f02Select(panel);await vi.waitFor(()=>expect(panel.data.practice.kind).toBe('saved'));await panel.openRoleplay();expect(panel.data.practice.kind).toBe('saved-reference');
+    changed=true;await panel.openRoleplay();expect(panel.data.practice).toEqual({kind:'read-pending'});await panel.refreshPractice();expect(panel.data.practice.kind).toBe('read-pending');
+    changed=false;await panel.refreshPractice();expect(panel.data.practice).toEqual({kind:'saved-reference',round:2,version:professionalContentVersion});expect(actual.calls).toHaveLength(5);
+  }finally{vi.unstubAllGlobals();}
+});
+it('F06/F07 a genuinely higher consistent current corrected reference remains read-only, and the earlier selected ref then becomes stale',async()=>{
+  try{
+    let corrected=false;const replacement='f0000000-0000-4000-8000-000000000099';
+    const actual=fixture({initialRevision:7,
+      nodeOverride:p=>corrected&&p.artifacts.length?{...p,node:{...p.node,revision:p.node.revision+1,outputRefs:[{type:'SCENE_ARTIFACT',id:replacement}]},artifacts:p.artifacts.map(a=>({...a,id:replacement,revision:a.revision+1,data:{...a.data,selectedTurnId:firstTurnId,roundNumber:1,modelRef:'older-turn-actual-model',promptVersionRef:'older-turn-actual-prompt'}}))}:p,
+      entryOverride:o=>corrected&&o.payload.kind==='HISTORY'?{...o,payload:{...o.payload,nodeRevision:o.payload.nodeRevision+1,reference:{...o.payload.reference,artifactId:replacement,revision:o.payload.reference.revision+1,roundNumber:1}}}:o});
+    const panel=await f02SecondRated(actual);f02Select(panel);await vi.waitFor(()=>expect(panel.data.practice.kind).toBe('saved'));
+    corrected=true;await panel.openRoleplay();expect(panel.data.practice).toEqual({kind:'saved-reference',round:1,version:professionalContentVersion});
+    corrected=false;await panel.openRoleplay();expect(panel.data.practice).toEqual({kind:'read-pending'});expect(actual.calls).toHaveLength(5);
+    corrected=true;await panel.refreshPractice();expect(panel.data.practice).toEqual({kind:'saved-reference',round:1,version:professionalContentVersion});expect(actual.calls).toHaveLength(5);
   }finally{vi.unstubAllGlobals();}
 });

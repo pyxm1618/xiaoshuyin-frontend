@@ -15,6 +15,8 @@ type Hold = CommandHold['reasonCode'];
 // A known turn and a current artifact can confirm the reference, not invent a
 // missing command receipt or give permission to repeat that command.
 type SelectionCheck = { session: Session; turn: Turn; beforeNodeRevision: number; received: boolean };
+type TurnSource = Pick<Turn, 'id' | 'sessionId' | 'roundNumber' | 'modelRef' | 'promptVersionRef'>
+  & { professionalContentVersion: string };
 type Action = { kind: 'start' } | { kind: 'turn'; text: string }
   | { kind: 'rate'; turnId: string; rating: number } | { kind: 'select'; turnId: string };
 export type RoleplayState =
@@ -40,6 +42,12 @@ export function createRoleplay(transport: Transport, context: PhoneContractConte
   let state: RoleplayState['kind'] = 'unavailable';
   let readDenied = false;
   let selectionCheck: SelectionCheck | undefined;
+  // This evidence belongs only to this controller's authenticated binding.
+  // NODE and ENTRY agreeing with each other are insufficient if both lag a
+  // previously established node. The node status itself is CAS-versioned;
+  // readiness and HOLD reason can change without a node write.
+  let verifiedNode: { revision: number; status: string; historyKey?: string } | undefined;
+  let selectionSource: TurnSource | undefined;
   // A mounted practice is scoped to the original ordinary authority, never an injected content version.
   const binding = { accountId: context.accountId, personId: context.personId, familyId: context.familyId,
     bearerToken: context.bearerToken, caseId: locator.caseId, version: locator.version };
@@ -52,15 +60,18 @@ export function createRoleplay(transport: Transport, context: PhoneContractConte
   function show(view: RoleplayState): void {
     if (!signal.cancelled) { state = view.kind; render(view); }
   }
-  function unavailable(): void {
-    session = undefined; turns = []; held = undefined; startVersion = undefined; selectionCheck = undefined;
+  function unavailable(forgetReference = false): void {
+    // Technical revision evidence can remain within its mounting. On an
+    // explicitly ended/denied authority discard the reference identity too.
+    if ((forgetReference || readDenied || !sameBinding()) && verifiedNode) delete verifiedNode.historyKey;
+    session = undefined; turns = []; held = undefined; startVersion = undefined; selectionCheck = undefined; selectionSource = undefined;
     show({ kind: 'unavailable' });
   }
   // A read that returned no authoritative result is not a changed authority.
   // Never expose retained private progress while this binding is unverified.
   // A real changed/denied scope, on the other hand, discards it immediately.
   function readPending(action = held): void {
-    if (readDenied || !sameBinding() || !writable() || (!session && !startVersion && !action)) { unavailable(); return; }
+    if (readDenied || !sameBinding() || !writable() || (!session && !startVersion && !action && !selectionSource && !verifiedNode?.historyKey)) { unavailable(); return; }
     held = action;
     show({ kind: 'read-pending' });
   }
@@ -94,6 +105,20 @@ export function createRoleplay(transport: Transport, context: PhoneContractConte
   type Node = NonNullable<Awaited<ReturnType<typeof recheckNode>>>;
   const isAvailable = (node: Node) => node.node.status === 'AVAILABLE' || node.node.status === 'IN_PROGRESS';
 
+  function credibleNodeRevision(revision: number, status: string, historyKey?: string): boolean {
+    return Number.isSafeInteger(revision) && revision > 0 && (!verifiedNode
+      || revision > verifiedNode.revision
+      || (revision === verifiedNode.revision && status === verifiedNode.status
+        && (historyKey === undefined || verifiedNode.historyKey === undefined || historyKey === verifiedNode.historyKey)));
+  }
+  function rememberNode(revision: number, status: string, historyKey?: string): void {
+    if (!credibleNodeRevision(revision, status, historyKey)) return;
+    if (!verifiedNode || revision !== verifiedNode.revision) verifiedNode = { revision, status };
+    // The chosen artifact is an output reference of the same versioned
+    // stored node. A different reference at that same revision is not another
+    // valid current result. Higher revisions can have a legitimate correction.
+    if (historyKey !== undefined) verifiedNode.historyKey = historyKey;
+  }
   async function currentEntry(active = session): Promise<{ entry: Entry; node: Node } | undefined> {
     // This boundary is read-only, even if the platform unexpectedly rejects
     // rather than returning its ordinary typed failure. No command was sent here.
@@ -114,21 +139,88 @@ export function createRoleplay(transport: Transport, context: PhoneContractConte
       || entry.scenePackageVersion !== 'v1' || entry.nodeRevision !== node.node.revision
       || !Number.isSafeInteger(entry.nodeRevision) || entry.nodeRevision < 1
       || (entry.kind === 'HISTORY' ? node.node.status !== 'COMPLETED' : !isAvailable(node))) { readDenied = true; return undefined; }
+    // A stale or contradictory snapshot is not a revoked binding. Keep any
+    // retained intent/progress private while the user checks again, and do not
+    // send a command or raise the floor from this read.
+    if (!credibleNodeRevision(entry.nodeRevision, node.node.status)) return undefined;
+    if (active?.status === 'COMPLETED' && entry.kind !== 'HISTORY') return undefined;
+    if (selectionCheck?.received && (entry.nodeRevision < selectionCheck.beforeNodeRevision + 1
+      || (entry.nodeRevision === selectionCheck.beforeNodeRevision + 1 && entry.kind !== 'HISTORY'))) return undefined;
+
+    // Advance only from a genuinely usable pair for this known session or
+    // authorized history; a mismatched ID, version, artifact or incomplete
+    // read is never new monotonic evidence. A completed receipt waiting for
+    // its independent HISTORY is not permission to open a new practice.
+    if (entry.kind === 'HISTORY') {
+      const proof = history(node, entry.reference, selectionCheck);
+      if (proof.kind === 'verified') {
+        if (!credibleNodeRevision(entry.nodeRevision, node.node.status, proof.historyKey)) return undefined;
+        if (!selectionCheck || entry.nodeRevision === selectionCheck.beforeNodeRevision + 1)
+          rememberNode(entry.nodeRevision, node.node.status, proof.historyKey);
+      }
+    } else if (entry.kind === 'HOLD' || (active ? matchesResume(entry, active) : matchesStart(entry))) {
+      rememberNode(entry.nodeRevision, node.node.status);
+    }
     return { entry, node };
   }
-  function history(node: Node, ref: Reference, exact?: { session: Session; turn: Turn }) {
-    if (!Number.isSafeInteger(ref.revision) || ref.revision < 1) return false;
+  type Artifact = Node['artifacts'][number];
+  type HistoryProof = { kind: 'verified'; historyKey: string; known?: TurnSource } | { kind: 'source-conflict' | 'mismatch' };
+  function turnSourceOf(owner: Session, turn: Turn): TurnSource {
+    return { id: turn.id, sessionId: turn.sessionId, roundNumber: turn.roundNumber,
+      modelRef: turn.modelRef, promptVersionRef: turn.promptVersionRef, professionalContentVersion: owner.professionalContentVersion };
+  }
+  function sourceFor(data: Artifact['data'], exact?: { session: Session; turn: Turn }): TurnSource | undefined {
+    if (exact) return turnSourceOf(exact.session, exact.turn);
+    const sameTurn = (source: Pick<Turn, 'sessionId' | 'id'>) => source.sessionId === data.roleplaySessionId && source.id === data.selectedTurnId;
+    const local = turns.find(sameTurn);
+    return local && session?.id === local.sessionId ? turnSourceOf(session, local)
+      : selectionSource && sameTurn(selectionSource) ? selectionSource : undefined;
+  }
+  function rememberSelectionSource(known?: TurnSource): void {
+    // Retain only the verified selected row's source identity, not its private
+    // text. An unrelated turn or a truly cold binding has no local comparator.
+    if (known) selectionSource = known;
+  }
+  function compatibleStatedSource(stated: unknown, known: string | null): boolean {
+    // A disclosed explicit contradiction is distinct from historical absence.
+    // Null/missing is not a claim of another model or prompt version.
+    return stated === undefined || stated === null || known === null || stated === known;
+  }
+  function storedArtifactId(value: unknown): value is string {
+    // These two public data identifiers refer to the existing UUID session
+    // and turn columns. No guessed identity or additional lookup on cold read.
+    return typeof value === 'string' && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value);
+  }
+  function history(node: Node, ref: Reference, exact?: { session: Session; turn: Turn }): HistoryProof {
+    if (!Number.isSafeInteger(ref.revision) || ref.revision < 1 || !ref.professionalContentVersion.trim()) return { kind: 'mismatch' };
     const matching = node.artifacts.filter(artifact => artifact.id === ref.artifactId && artifact.revision === ref.revision
       && artifact.type === 'PHONE_USE_ROLEPLAY_SELECTION' && artifact.sourceNodeCode === 'A4003' && artifact.schemaVersion === 'v1'
       && node.node.outputRefs.some(output => output.type === 'SCENE_ARTIFACT' && output.id === artifact.id)
       && artifact.data.provenance === 'SIMULATION' && artifact.data.actorPersonId === binding.personId
       && artifact.data.professionalContentVersion === ref.professionalContentVersion
       && artifact.data.roundNumber === ref.roundNumber && Number.isSafeInteger(ref.roundNumber) && ref.roundNumber > 0
-      && typeof artifact.data.roleplaySessionId === 'string' && typeof artifact.data.selectedTurnId === 'string'
+      && storedArtifactId(artifact.data.roleplaySessionId) && storedArtifactId(artifact.data.selectedTurnId)
       && (!session || artifact.data.roleplaySessionId === session.id)
       && (!exact || (artifact.data.roleplaySessionId === exact.session.id && artifact.data.selectedTurnId === exact.turn.id
         && ref.roundNumber === exact.turn.roundNumber && ref.professionalContentVersion === exact.session.professionalContentVersion)));
-    return matching.length === 1;
+    const artifact = matching.length === 1 ? matching[0] : undefined;
+    if (!artifact) return { kind: 'mismatch' };
+    const known = sourceFor(artifact.data, exact);
+    const knownVersion = exact?.session.professionalContentVersion
+      ?? (session && session.id === artifact.data.roleplaySessionId ? session.professionalContentVersion
+        : selectionSource && selectionSource.sessionId === artifact.data.roleplaySessionId ? selectionSource.professionalContentVersion : undefined);
+    if ((knownVersion !== undefined && ref.professionalContentVersion !== knownVersion)
+      || (known && (ref.roundNumber !== known.roundNumber
+        || !compatibleStatedSource(artifact.data.modelRef, known.modelRef)
+        || !compatibleStatedSource(artifact.data.promptVersionRef, known.promptVersionRef)))) return { kind: 'source-conflict' };
+    const historyKey = JSON.stringify([ref.artifactId, ref.revision, ref.roundNumber, ref.professionalContentVersion,
+      artifact.data.roleplaySessionId, artifact.data.selectedTurnId]);
+    return { kind: 'verified', historyKey, ...(known ? { known } : {}) };
+  }
+  function matchesStart(entry: Entry): entry is Extract<Entry, {kind: 'READY'; mode: 'START'}> {
+    return entry.kind === 'READY' && entry.mode === 'START' && !!entry.professionalContentVersion.trim()
+      && entry.professionalContentVersion.length <= 128 && storedReceiptText(entry.professionalContentVersion)
+      && (!startVersion || entry.professionalContentVersion === startVersion);
   }
   function matchesResume(entry: Entry, active: Session): boolean {
     return entry.kind === 'READY' && entry.mode === 'RESUME' && entry.session.id === active.id
@@ -204,10 +296,15 @@ export function createRoleplay(transport: Transport, context: PhoneContractConte
     // TURN do not send expectedNodeRevision: concurrent legitimate progress
     // may have advanced the node before this transaction. SELECT binds that
     // exact revision, so only it requires precisely one increment.
-    if (!Number.isSafeInteger(receipt.nodeRevision) || receipt.nodeRevision <= before
+    // An already-bound TURN/SELECT must pass assertRoleplaySessionCurrent;
+    // missing professional authority is a refusal, not their write HOLD.
+    // CREATE and the read-only GET can still report either formal reason.
+    if (!credibleNodeRevision(receipt.nodeRevision, receipt.status) || receipt.nodeRevision <= before
+      || (action.kind !== 'start' && receipt.reasonCode !== 'DOWNSTREAM_AI_UNAVAILABLE')
       || (action.kind === 'select' && receipt.nodeRevision !== before + 1)) {
       await uncertain(active); return;
     }
+    rememberNode(receipt.nodeRevision, receipt.status);
     waiting(receipt.reasonCode, action);
   }
   async function open(): Promise<void> {
@@ -229,7 +326,10 @@ export function createRoleplay(transport: Transport, context: PhoneContractConte
       if ((session || startVersion || held) && !writable()) { unavailable(); return; }
       const { entry, node } = current;
       if (entry.kind === 'HISTORY') {
-        if (!history(node, entry.reference)) { unavailable(); return; }
+        const proof = history(node, entry.reference);
+        if (proof.kind === 'source-conflict') { readPending(); return; }
+        if (proof.kind !== 'verified') { unavailable(); return; }
+        rememberSelectionSource(proof.known);
         const { professionalContentVersion, roundNumber } = entry.reference;
         session = undefined; turns = []; startVersion = undefined; held = undefined;
         show({ kind: 'saved-reference', version: professionalContentVersion, round: roundNumber });
@@ -241,7 +341,7 @@ export function createRoleplay(transport: Transport, context: PhoneContractConte
           ...(held ? { canRetry: true } : {}), ...(held?.kind === 'turn' ? { pending: held.text.trim() } : {}),
           ...(label ? { pendingLabel: label } : {}) });
       }
-      else if (!session && entry.mode === 'START' && (!startVersion || entry.professionalContentVersion === startVersion)) {
+      else if (!session && matchesStart(entry)) {
         startVersion = entry.professionalContentVersion; held = undefined; show({ kind: 'ready' });
       }
       else unavailable();
@@ -284,8 +384,9 @@ export function createRoleplay(transport: Transport, context: PhoneContractConte
     if (!sameBinding() || !writable() || readDenied) { unavailable(); return; }
     if (current?.entry.kind === 'READY' && !matchesResume(current.entry, check.session)) { unavailable(); return; }
     if (current?.entry.kind === 'HISTORY' && current.entry.nodeRevision === check.beforeNodeRevision + 1
-      && history(current.node, current.entry.reference, { session: check.session, turn: check.turn })) {
+      && history(current.node, current.entry.reference, check).kind === 'verified') {
       const { professionalContentVersion: version, roundNumber: round } = current.entry.reference;
+      rememberSelectionSource(turnSourceOf(check.session, check.turn));
       selectionCheck = undefined; held = undefined; startVersion = undefined; turns = [];
       if (check.received) {
         session = check.session;
@@ -329,7 +430,7 @@ export function createRoleplay(transport: Transport, context: PhoneContractConte
       if (!writable()) { unavailable(); return; }
       const { entry } = current;
       if (entry.kind === 'HOLD') { waiting(entry.reasonCode, action); return; }
-      if (action.kind === 'start' ? entry.kind !== 'READY' || entry.mode !== 'START' || entry.professionalContentVersion !== version
+      if (action.kind === 'start' ? !matchesStart(entry) || entry.professionalContentVersion !== version
         : !active || !matchesResume(entry, active)) { unavailable(); return; }
       let key: string | undefined;
       try { key = await makeKey(); } catch { /* This action has not reached the transport. */ }
@@ -342,7 +443,7 @@ export function createRoleplay(transport: Transport, context: PhoneContractConte
         const result = await transport.request('/api/v1/cases/{id}/digital-use/roleplays', 'post', {
           ...options, pathParams: { id: binding.caseId }, body: { expectedCaseVersion, professionalContentVersion: version },
         });
-        if (!writable() || denied(result)) { unavailable(); return; }
+        if (!writable() || denied(result)) { unavailable(true); return; }
         if (result.kind === 'data' && result.status === 200) { await acceptCommandHold(result.data, action, entry.nodeRevision, active); return; }
         if (result.kind !== 'data' || result.status !== 201 || !matchesNewSession(result.data, version)) { await uncertain(active); return; }
         session = result.data;
@@ -353,7 +454,7 @@ export function createRoleplay(transport: Transport, context: PhoneContractConte
             ...options, pathParams, body: { expectedCaseVersion, expectedSessionRevision: active.revision,
               simulatedChildInput: action.text.trim() },
           });
-          if (!writable() || denied(result)) { unavailable(); return; }
+          if (!writable() || denied(result)) { unavailable(true); return; }
           if (result.kind === 'data' && result.status === 200) { await acceptCommandHold(result.data, action, entry.nodeRevision, active); return; }
           if (result.kind !== 'data' || result.status !== 201 || !matchesNewTurn(result.data, active, action.text)) { await uncertain(active); return; }
           turns = [...turns, result.data];
@@ -362,7 +463,7 @@ export function createRoleplay(transport: Transport, context: PhoneContractConte
           const result = await transport.request('/api/v1/cases/{id}/digital-use/roleplays/{sessionId}/rate', 'post', {
             ...options, pathParams, body: { expectedCaseVersion, turnId: action.turnId, rating: action.rating },
           });
-          if (!writable() || denied(result)) { unavailable(); return; }
+          if (!writable() || denied(result)) { unavailable(true); return; }
           if (result.kind !== 'data' || result.status !== 200 || !chosen || !ownTurn(result.data, chosen) || result.data.userRating !== action.rating) {
             await uncertain(active); return;
           }
@@ -379,7 +480,7 @@ export function createRoleplay(transport: Transport, context: PhoneContractConte
           // Cancellation or a trusted client-error response cannot be recovered
           // as this selection, even if another authorized reference now exists.
           if (!writable() || result.kind === 'cancelled'
-            || (result.kind === 'http' && result.status < 500)) { unavailable(); return; }
+            || (result.kind === 'http' && result.status < 500)) { unavailable(true); return; }
           if (!dispatched) { await uncertain(active); return; }
           if (result.kind !== 'data') {
             // After a real handoff, every unavailable/untrusted response
