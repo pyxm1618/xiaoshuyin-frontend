@@ -18,7 +18,7 @@
   <view wx:if="{{path}}" class="family-review-heading x-heading">{{path === 'A5001' ? '家庭联盟复盘' : '手机使用约定复盘'}}</view>
   <view wx:if="{{view.kind === 'loading'}}" class="x-note x-space">正在读取这条路径的复盘记录…</view>
   <view wx:elif="{{view.kind === 'unavailable'}}" class="x-inset">暂时无法查看这条路径的复盘记录。</view>
-  <view wx:elif="{{view.kind === 'unreachable'}}" class="x-inset">这条路径尚未到可打开复盘的步骤。</view>
+  <view wx:elif="{{view.kind === 'unreachable'}}" class="x-inset">这条路径还没有可查看的复盘记录。</view>
   <view wx:elif="{{view.kind === 'stale'}}" class="x-error x-space">当前记录的版本已变化，请返回当前问题重新打开。</view>
   <view wx:elif="{{view.kind === 'safety'}}" class="x-error x-space">普通复盘已暂停，请返回当前问题查看支持信息。</view>
   <block wx:elif="{{view.kind === 'history'}}">
@@ -39,6 +39,28 @@
       <view class="x-strong">这里还没有可查看的复盘记录。</view>
     </view>
   </block>
+  <view wx:if="{{view.form.state === 'editing'}}" class="x-card x-space">
+    <view class="x-strong">填写本次复盘</view>
+    <view class="x-note">{{view.form.subjectLabel}}</view>
+    <view wx:for="{{view.form.fields}}" wx:for-item="field" wx:key="key" class="x-space">
+      <view class="x-body">{{field.label}}</view>
+      <view class="x-note">{{field.required ? '必填' : '选填'}}</view>
+      <radio-group wx:if="{{field.kind === 'SINGLE_CHOICE'}}" data-form-id="{{view.form.formId}}" data-key="{{field.key}}" data-kind="{{field.kind}}" bindchange="editAnswer">
+        <label wx:for="{{field.options}}" wx:for-item="option" wx:key="value" class="x-row x-tight">
+          <radio value="{{option.value}}" checked="{{field.value === option.value}}"/><text>{{option.label}}</text>
+        </label>
+      </radio-group>
+      <textarea wx:else class="x-area x-space" auto-height maxlength="{{field.maxLength}}" value="{{field.value}}"
+        data-form-id="{{view.form.formId}}" data-key="{{field.key}}" data-kind="{{field.kind}}" bindinput="editAnswer" />
+    </view>
+    <button class="x-primary x-space" disabled="{{!view.form.canSubmit}}" data-form-id="{{view.form.formId}}" bindtap="confirmReview">确认提交本次复盘</button>
+  </view>
+  <view wx:elif="{{view.form.state === 'submitting'}}" class="x-note">正在核对并提交，请稍候。</view>
+  <view wx:elif="{{view.form.state === 'confirmed'}}" class="x-note">已确认：本次复盘已记入你的记录。</view>
+  <view wx:elif="{{view.form.state === 'changed'}}" class="x-note">未提交。请重新点选这条路径，核对当前复盘对象与题目。</view>
+  <view wx:elif="{{view.form.state === 'unconfirmed'}}" class="x-note">尚未核实这次提交的结果。可重新点选路径查看记录，不会自动重交。</view>
+  <view wx:elif="{{view.form.state === 'read-only'}}" class="x-note">当前仅可查看获准的复盘记录。</view>
+  <view wx:elif="{{view.form.state === 'unavailable' && view.kind !== 'safety' && view.kind !== 'stale'}}" class="x-note">当前不能填写这项复盘，可重新点选路径再查看。</view>
   <block wx:if="{{view.targets.length}}">
     <view class="x-title x-section">当前已选的家庭联盟目标</view>
     <view wx:for="{{view.targets}}" wx:for-item="target" wx:key="id" class="review-subject">

@@ -318,3 +318,271 @@ it('returns toward the current effective agreement when A5002 is unreached and d
   expect(calls.every(([, method]) => method === 'GET')).toBe(true);
   expect(calls.filter(([path]) => path.includes('/scene/nodes/')).map(([path]) => path)).toEqual([endpoint('A5002')]);
 });
+
+const entryUrl = path => '/api/v1/cases/' + caseId + '/digital-use/review-entry/' + path;
+const formFields = [
+  { key: 'choice', label: '合成 < 选择 →', required: true, kind: 'SINGLE_CHOICE', options: [
+    { value: 'UNCERTAIN', label: '不知道' }, { value: 'NO_ANSWER', label: '不愿回答' },
+  ] },
+  { key: 'note', label: '合成 备注', required: false, kind: 'TEXT', maxLength: 40 },
+];
+function currentEntry(path) {
+  return { kind: 'READY', caseId, expectedCaseVersion: locator.version, expectedNodeRevision: 0,
+    expectedScenePackageVersion: 'v1', actorPersonId: person, targetPersonId: uuid(6),
+    professionalPackage: { packageId: 'synthetic:' + path, packageVersion: 'controlled-v1', contentHash: 'sha256:' + 'a'.repeat(64) },
+    fields: structuredClone(formFields), nodeCode: path,
+    ...(path === 'A5001' ? { stream: 'FAMILY_ALLIANCE_REVIEW', expectedSelectionRevision: 2, subject: {
+      selectionRevision: 2, selectedTargets: [{ targetId: uuid(30), targetCode: 'SLEEP', targetRevision: 4 }],
+    } } : { stream: 'PHONE_USE_CONTRACT_REVIEW', subject: {
+      contractId: uuid(20), contractVersion: 1, contractRevision: 3, contractStatus: 'ACTIVE',
+    } }) };
+}
+async function currentScenario(handler) {
+  const { createTransport } = await import('../../apps/miniprogram/transport/index');
+  const common = {
+    '/api/v1/me': { account: { id: account, createdAt: date, status: 'ACTIVE' },
+      person: { id: person, createdAt: date, profile: { ageBand: 'ADULT', minorMode: false, verifiedSource: 'SELF_STATEMENT' } } },
+    '/api/v1/families/current': { id: family, createdAt: date, isManager: true },
+    '/api/v1/cases': { items: [overview] }, ['/api/v1/cases/' + caseId]: overview,
+  };
+  const calls = [];
+  const transport = createTransport({ baseUrl: 'https://fixture.invalid', platform: {
+    request(options) {
+      const url = new URL(options.url).pathname;
+      calls.push({ url, method: options.method, data: options.data, headers: options.header });
+      const answer = handler(url, options) ?? (common[url] ? [200, common[url]] : [409, { code: 'SCENE_NODE_UNREACHABLE', message: 'isolated' }]);
+      Promise.resolve(answer).then(([statusCode, data]) => {
+        if (statusCode === 0) return options.fail({errMsg:'request:fail timeout'});
+        options.success({ statusCode, data: JSON.stringify(data), header: { 'content-type': 'application/json',
+          ...(url.includes('/review-entry/') ? { 'Cache-Control': 'private, no-store' } : {}) } });
+      });
+      return { abort() {} };
+    },
+  } });
+  return { calls, transport };
+}
+describe('T117 current independent review from the ordinary family panel', () => {
+  it.each(['A5001','A5002'])('%s: first-time current questions survive no previous review, without preselected answers', async path => {
+    const { panel } = await createPanel();
+    try {
+      const { transport, calls } = await currentScenario(url => url === entryUrl(path) ? [200, currentEntry(path)] : undefined);
+      panel.configure(transport, context, locator);
+      await panel.loadHistory(path);
+      expect(panel.data.view.kind).toBe('unreachable'); // Old 409 is not current eligibility.
+      expect(panel.data.view.form).toMatchObject({ state:'editing', fields:formFields.map(f=>({key:f.key,label:f.label,value:''})), canSubmit:false });
+      expect(calls.filter(c=>c.url===entryUrl(path))).toHaveLength(1);
+      expect(calls.some(c=>c.method==='POST')).toBe(false);
+    } finally { vi.unstubAllGlobals(); }
+  });
+  it('preserves legitimate history but not a current question when its package is unavailable', async () => {
+    const { panel } = await createPanel();
+    try {
+      const path='A5002';
+      const { transport }=await currentScenario(url=>url===entryUrl(path)?[503,{code:'DEPENDENCY_UNAVAILABLE',message:'isolated'}]:
+        url===endpoint(path)?reply(path,[artifact(path,contract,1)]):undefined);
+      panel.configure(transport,context,locator); await panel.loadHistory(path);
+      expect(panel.data.view).toMatchObject({kind:'history',records:[{id:uuid(51)}],form:{state:'unavailable'}});
+      expect(JSON.stringify(panel.data)).not.toMatch(/合成私密答复|合成 < 选择/);
+    } finally {vi.unstubAllGlobals();}
+  });
+});
+
+function writeFixture(override = () => undefined) {
+  const entries = Object.fromEntries(['A5001','A5002'].map(p=>[p,currentEntry(p)]));
+  const saved = new Map();
+  const handler=(url,options)=>{
+    const replacement=override(url,options,entries,saved);
+    if(replacement) return replacement;
+    for (const path of ['A5001','A5002']) {
+      if(url===entryUrl(path)) return [200,entries[path]];
+      if(url===endpoint(path) && saved.has(path)) return [200,saved.get(path)];
+      if(url!==endpoint(path)+'/responses') continue;
+      const index=path==='A5001'?1:2;
+      const rec=artifact(path,path==='A5001'?alliance:contract,index,{professionalPackage:{...entries[path].professionalPackage, approvalProofRef:'synthetic:private'}});
+      const detail=scene(path,[rec]); detail.node.outputRefs=[{type:'SCENE_ARTIFACT',id:rec.id}];
+      const {node,targetCatalog,content,...common}=detail;
+      saved.set(path,detail);
+      entries[path]={...entries[path],expectedNodeRevision:node.revision};
+      return [200,{...common,currentNode:node,nodes:[node]}];
+    }
+  };
+  return {handler,entries,saved};
+}
+const tapField=(panel,key,value,kind)=>panel.editAnswer({currentTarget:{dataset:{key,kind,formId:panel.data.view.form?.formId}},detail:{value}});
+const confirm=panel=>panel.confirmReview({currentTarget:{dataset:{formId:panel.data.view.form?.formId}}});
+function withRandomKey(){
+  let sequence=1; vi.stubGlobal('wx',{getRandomValues:({success})=>success({randomValues:new Uint8Array(16).fill(sequence++).buffer})});
+}
+it.each([['A5001','A5002'],['A5002','A5001']])('T117 full %s then %s: exact user-authored bodies, no neighbour writes, read back the linked artifact',async(first,second)=>{
+  const {panel}=await createPanel(); withRandomKey();
+  try {
+    const fixture=writeFixture();
+    const {transport,calls}=await currentScenario(fixture.handler);
+    panel.configure(transport,context,locator);
+    for (const [i,path] of [first,second].entries()){
+      const before=calls.length;
+      const choice=i===0?'UNCERTAIN':'NO_ANSWER';
+      await panel.loadHistory(path);
+      await confirm(panel);
+      expect(calls.slice(before).some(c=>c.method==='POST')).toBe(false);
+      tapField(panel,'choice',choice,'SINGLE_CHOICE');
+      if(i)tapField(panel,'note',' 我自己的记录 ','TEXT');
+      const a=confirm(panel),b=confirm(panel);
+      await Promise.all([a,b]);
+      const actual=calls.slice(before).filter(c=>c.method==='POST');
+      expect(actual).toHaveLength(1); expect(actual[0].url).toBe(endpoint(path)+'/responses');
+      const expected=currentEntry(path);
+      const body=typeof actual[0].data==='string'?JSON.parse(actual[0].data):actual[0].data;
+      expect(body).toEqual({targetPersonId:expected.targetPersonId,expectedCaseVersion:locator.version,
+        expectedScenePackageVersion:'v1',expectedNodeRevision:0,...(path==='A5001'?{expectedSelectionRevision:2}:{}),
+        response:{kind:expected.stream,subject:expected.subject,professionalPackage:expected.professionalPackage,
+          packageResponse:{choice,...(i?{note:' 我自己的记录 '}:{})},evidenceRefs:[],provenance:[]}});
+      expect(actual[0].headers['Idempotency-Key']).toMatch(/^[a-f\d]{32}$/);
+      expect(panel.data.view.form.state).toBe('confirmed');
+      expect(panel.data.view.records[0]).toMatchObject({id:fixture.saved.get(path).artifacts[0].id});
+      expect(JSON.stringify(panel.data)).not.toMatch(/合成私密答复|synthetic:private/);
+      if(!i) expect(fixture.saved.has(second)).toBe(false);
+    }
+  } finally {vi.unstubAllGlobals();}
+});
+
+it.each(['A5001','A5002'])('T117 %s: shows the current subject, not the historic subject, before answering', async path => {
+  const {panel}=await createPanel();
+  try {
+    const {transport}=await currentScenario(writeFixture().handler);
+    panel.configure(transport,context,locator); await panel.loadHistory(path);
+    expect(panel.data.view.form.subjectLabel).toBe(path==='A5001'?'本次复盘：睡眠（选择修订 2）':'本次复盘：第 1 版手机使用约定（修订 3）');
+  } finally {vi.unstubAllGlobals();}
+});
+it.each(['actor','target','case','node-version','source-hash','package-id','option-order','selection','field-text','contract-version','rights','safety'])(
+  'T117 %s changes between typing and confirmation: nothing submitted and no stale answers/new questions shown',async which=>{
+  const path=which==='contract-version'?'A5002':'A5001', {panel}=await createPanel(); withRandomKey();
+  try {
+    let change=false;
+    const fixture=writeFixture((url,_,entries)=>{
+      if (!change || url!==entryUrl(path))return;
+      const e=structuredClone(entries[path]);
+      if(which==='rights')return [401,{code:'UNAUTHENTICATED',message:'isolated'}];
+      if(which==='safety')return [409,{code:'SAFETY_HOLD_BLOCKED',message:'isolated'}];
+      if(which==='actor') e.actorPersonId=uuid(901);
+      if(which==='target')e.targetPersonId=uuid(902);
+      if(which==='case') e.caseId=uuid(903);
+      if(which==='node-version')e.expectedNodeRevision++;
+      if(which==='source-hash')e.professionalPackage.contentHash='sha256:'+'9'.repeat(64);
+      if(which==='package-id')e.professionalPackage.packageId+='-different';
+      if(which==='option-order')e.fields[0].options.reverse();
+      if(which==='field-text')e.fields[0].label='new-private-question';
+      if(which==='selection')e.subject.selectedTargets[0].targetRevision++;
+      if(which==='contract-version')e.subject.contractVersion++;
+      return [200,e];
+    });
+    const {transport,calls}=await currentScenario(fixture.handler);
+    panel.configure(transport,context,locator); await panel.loadHistory(path);
+    tapField(panel,'choice','UNCERTAIN','SINGLE_CHOICE'); tapField(panel,'note','private-draft','TEXT');
+    change=true; await confirm(panel);
+    expect(calls.filter(c=>c.method==='POST')).toHaveLength(0);
+    expect(JSON.stringify(panel.data)).not.toMatch(/private-draft|new-private-question|合成 < 选择|合成私密答复/);
+    expect(panel.data.view.form.state).not.toBe('confirmed');
+  } finally {vi.unstubAllGlobals();}
+});
+it.each(['timeout','other-id','different-package','other-actor','wrong-revision','wrong-output','other-subject'])(
+  'T117 %s: no success claimed and no automatic resend when exact receipt cannot be recovered',async mode=>{
+  const path='A5002', {panel}=await createPanel(); withRandomKey();
+  try {
+    const fixture=writeFixture((url,_,entries,saved)=>{
+      if(mode==='timeout' && url.endsWith('/responses')) return [0];
+      if(url!==endpoint(path)||!saved.has(path))return;
+      const s=structuredClone(saved.get(path)), a=s.artifacts[0];
+      if(mode==='other-id') a.id=uuid(74);
+      if(mode==='different-package')a.data.professionalPackage.contentHash='sha256:'+'9'.repeat(64);
+      if(mode==='other-actor')a.data.submittedBy.personId=uuid(75);
+      if(mode==='wrong-revision')a.revision++;
+      if(mode==='wrong-output')s.node.outputRefs=[];
+      if(mode==='other-subject')a.data.subject.contractVersion++;
+      return [200,s];
+    });
+    const {transport,calls}=await currentScenario(fixture.handler);
+    panel.configure(transport,context,locator); await panel.loadHistory(path);
+    tapField(panel,'choice','UNCERTAIN','SINGLE_CHOICE'); await confirm(panel); await confirm(panel);
+    expect(panel.data.view.form.state).toBe('unconfirmed');
+    await panel.loadHistory(path); expect(calls.filter(c=>c.method==='POST')).toHaveLength(1);
+  } finally {vi.unstubAllGlobals();}
+});
+it('T117 restricted reader: permitted old record cannot fetch the current package or submit',async()=>{
+  const {panel}=await createPanel();
+  try {
+    const path='A5002';
+    const {transport,calls}=await currentScenario(url=>url===endpoint(path)?reply(path,[artifact(path,contract,1)]):undefined);
+    panel.configure(transport,{...context,readOnly:true,familyReviewRead:true},locator); await panel.loadHistory(path);
+    expect(panel.data.view).toMatchObject({kind:'history',records:[{id:uuid(51)}],form:{state:'read-only'}});
+    await confirm(panel); expect(calls.some(c=>c.method==='POST'||c.url===entryUrl(path))).toBe(false);
+  } finally {vi.unstubAllGlobals();}
+});
+it('T117 removing rights before a current read withholds old private receipts and the current questions',async()=>{
+  const {panel}=await createPanel();
+  try {
+    const path='A5002';
+    const {transport}=await currentScenario(url=>url===endpoint(path)?reply(path,[artifact(path,contract,1)]):
+      url===entryUrl(path)?[409,{code:'CONSENT_BLOCKED',message:'isolated'}]:undefined);
+    panel.configure(transport,context,locator); await panel.loadHistory(path);
+    expect(panel.data.view.kind).toBe('unavailable');expect(panel.data.view.records).toBeUndefined();
+    expect(panel.data.view.form.fields).toBeUndefined();
+  }finally{vi.unstubAllGlobals();}
+});
+it.each(['leave','switch','replace-person'])('T117 %s during preflight never dispatches the old answers or renders a late response',async how=>{
+  const {panel,registration}=await createPanel(); withRandomKey();
+  try{
+    let seen,release,delay=false;const requested=new Promise(ok=>{seen=ok;});
+    const first='A5001',second='A5002';
+    const fixture=writeFixture((url,_,entries)=>{
+      if(delay&&url===entryUrl(first)){seen();return new Promise(ok=>{release=()=>ok([200,entries[first]]);});}
+    });
+    const {transport,calls}=await currentScenario(fixture.handler);
+    panel.configure(transport,context,locator);await panel.loadHistory(first);
+    tapField(panel,'choice','UNCERTAIN','SINGLE_CHOICE');tapField(panel,'note','private-draft','TEXT');
+    delay=true;const pending=confirm(panel);await requested;
+    if(how==='leave')registration.pageLifetimes.hide.call(panel);
+    if(how==='replace-person')panel.configure(transport,{...context,personId:uuid(702)},locator);
+    if(how==='switch')await panel.loadHistory(second);
+    release();await pending;
+    expect(calls.some(c=>c.method==='POST')).toBe(false);
+    expect(JSON.stringify(panel.data)).not.toContain('private-draft');
+    expect(panel.data.path).toBe(how==='switch'?second:'');
+  }finally{vi.unstubAllGlobals();}
+});
+
+it('T117 ignores queued input and confirmation events from a previous card even when both field definitions match',async()=>{
+  const {panel}=await createPanel();withRandomKey();
+  try{
+    const {transport,calls}=await currentScenario(writeFixture().handler);
+    panel.configure(transport,context,locator);await panel.loadHistory('A5001');
+    const obsolete=panel.data.view.form.formId;
+    await panel.loadHistory('A5002');
+    panel.editAnswer({currentTarget:{dataset:{key:'note',kind:'TEXT',formId:obsolete}},detail:{value:'stale private answer'}});
+    expect(JSON.stringify(panel.data.view)).not.toContain('stale private answer');
+    tapField(panel,'choice','UNCERTAIN','SINGLE_CHOICE');
+    await panel.confirmReview({currentTarget:{dataset:{formId:obsolete}}});
+    expect(calls.some(c=>c.method==='POST')).toBe(false);
+    expect(panel.data.view.form.state).toBe('editing');
+  }finally{vi.unstubAllGlobals();}
+});
+
+it('T117 bounded host diagnostic: ordinary top Back during preflight must cancel as surely as the panel Back',async()=>{
+ const {panel}=await createPanel(); withRandomKey();
+ try{
+  let registration;vi.stubGlobal('Page',o=>{registration=o;});
+  await import('../../apps/miniprogram/pages/family-entry/index');
+  let seen,release,delay=false;const requested=new Promise(ok=>{seen=ok;});
+  const path='A5001';
+  const fixture=writeFixture((url,_,entries)=>{if(delay&&url===entryUrl(path)) {seen();return new Promise(ok=>{release=()=>{delay=false;ok([200,entries[path]]);};});}});
+  const {transport,calls}=await currentScenario(fixture.handler);
+  const page={...registration,data:{...registration.data,chapter:'review',entry:{kind:'detail'},reviewVisible:true},closeSavedSummary(){},
+    selectComponent:id=>id==='#family-review'?panel:null,setData(patch,done){this.data={...this.data,...patch};done?.();}};
+  panel.configure(transport,context,locator);await panel.loadHistory(path);tapField(panel,'choice','UNCERTAIN','SINGLE_CHOICE');
+  delay=true;const pending=confirm(panel);await requested;
+  page.showChapter({currentTarget:{dataset:{chapter:''}}});
+  expect(page.data.chapter).toBe('');
+  release();await pending;
+  expect(calls.filter(c=>c.method==='POST')).toHaveLength(0);
+ }finally{vi.unstubAllGlobals();}
+});
