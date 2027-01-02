@@ -4,6 +4,7 @@ import { createJourney, currentReadIssue } from '../family-entry/journey';
 import type { CaseLocator } from '../family-entry/journey';
 import { canReadPhoneContracts } from '../phone-contract/reader';
 import type { PhoneContractContext } from '../phone-contract/reader';
+import { noticeHash as artifactFingerprint } from '../guardian-consent/notice-hash';
 
 type Session = components['schemas']['PhoneUseRoleplaySessionDto'];
 type Turn = components['schemas']['PhoneUseRoleplayTurnDto'];
@@ -21,6 +22,12 @@ type SelectionCheck = { session: SessionPointer; source: TurnSource; beforeNodeR
 // The actual trusted receipt may be shown only after reference reconciliation.
 // Unlike minimal evidence, this private display material is lost on clear.
 type SelectionReceipt = { session: Session; turn: Turn };
+// Confirmed C records the existing INSERT-only row, separately from the
+// node CAS and from the known selected turn. Only ephemeral digests are
+// retained, never the displayed artifact body or a private transcript.
+type ArtifactEvidence = { id: string; revision: number; fingerprint: string;
+  sessionId: string; turnId: string; round: number; professionalFingerprint: string;
+  modelFingerprint: string | undefined; promptFingerprint: string | undefined };
 type Action = { kind: 'start' } | { kind: 'turn'; text: string }
   | { kind: 'rate'; turnId: string; rating: number } | { kind: 'select'; turnId: string };
 export type RoleplayState =
@@ -56,6 +63,9 @@ export function createRoleplay(transport: Transport, context: PhoneContractConte
   // previously established node. The node status itself is CAS-versioned;
   // readiness and HOLD reason can change without a node write.
   let verifiedNode: { revision: number; status: string; historyKey?: string } | undefined;
+  let verifiedArtifact: ArtifactEvidence | undefined;
+  const observedArtifacts = new Map<string, ArtifactEvidence>();
+  const observedArtifactVersions = new Map<number, string>();
   let selectionSource: TurnSource | undefined;
   // A mounted practice is scoped to the original ordinary authority, never an injected content version.
   const binding = { accountId: context.accountId, personId: context.personId, familyId: context.familyId,
@@ -76,6 +86,7 @@ export function createRoleplay(transport: Transport, context: PhoneContractConte
     // not the current display. Forget both only when that scope actually ends.
     if (forgetReference || readScopeLost || !sameBinding()) {
       if (verifiedNode) delete verifiedNode.historyKey;
+      verifiedArtifact = undefined; observedArtifacts.clear(); observedArtifactVersions.clear();
       selectionSource = undefined;
       selectionCheck = undefined;
       blockedAfterUncertainCommand = false;
@@ -91,7 +102,7 @@ export function createRoleplay(transport: Transport, context: PhoneContractConte
   // Never expose retained private progress while this binding is unverified.
   // A real changed/denied scope, on the other hand, discards it immediately.
   function readPending(action = held): void {
-    if (readDenied || !sameBinding() || !writable() || (!session && !startVersion && !action && !selectionSource && !verifiedNode?.historyKey)) { unavailable(); return; }
+    if (readDenied || !sameBinding() || !writable() || (!session && !startVersion && !action && !selectionSource && !verifiedArtifact)) { unavailable(); return; }
     held = action;
     show({ kind: 'read-pending' });
   }
@@ -148,13 +159,14 @@ export function createRoleplay(transport: Transport, context: PhoneContractConte
     // valid current result. Higher revisions can have a legitimate correction.
     if (historyKey !== undefined) verifiedNode.historyKey = historyKey;
   }
-  async function currentEntry(active: SessionPointer | undefined = session): Promise<{ entry: Entry; node: Node } | undefined> {
+  type CurrentRead = { entry: Entry; history?: CurrentHistoryProof | undefined };
+  async function currentEntry(active: SessionPointer | undefined = session): Promise<CurrentRead | undefined> {
     // This boundary is read-only, even if the platform unexpectedly rejects
     // rather than returning its ordinary typed failure. No command was sent here.
     try { return await readEntry(active); }
     catch { if (!sameBinding()) denyReadScope(); return undefined; }
   }
-  async function readEntry(active: SessionPointer | undefined): Promise<{ entry: Entry; node: Node } | undefined> {
+  async function readEntry(active: SessionPointer | undefined): Promise<CurrentRead | undefined> {
     const node = await recheckNode();
     if (!node || !sameBinding()) return undefined;
     const result = await transport.request(entryPath, 'get', { bearerToken: binding.bearerToken, signal, classifyReadFailure: true,
@@ -180,7 +192,7 @@ export function createRoleplay(transport: Transport, context: PhoneContractConte
     // retained intent/progress private while the user checks again, and do not
     // send a command or raise the floor from this read.
     if (!credibleNodeRevision(entry.nodeRevision, node.node.status)) return undefined;
-    if (active?.status === 'COMPLETED' && entry.kind !== 'HISTORY') return undefined;
+    if ((active?.status === 'COMPLETED' || verifiedArtifact) && entry.kind !== 'HISTORY') return undefined;
     if (selectionCheck?.received && (entry.nodeRevision < selectionCheck.beforeNodeRevision + 1
       || (entry.nodeRevision === selectionCheck.beforeNodeRevision + 1 && entry.kind !== 'HISTORY'))) return undefined;
 
@@ -192,15 +204,128 @@ export function createRoleplay(transport: Transport, context: PhoneContractConte
       const candidate = currentHistory(node, entry);
       if (candidate?.proof.kind === 'verified') {
         if (!credibleNodeRevision(entry.nodeRevision, node.node.status, candidate.proof.historyKey)) return undefined;
-        rememberNode(entry.nodeRevision, node.node.status, candidate.proof.historyKey);
+        if (candidate.advanceNode) {
+          rememberArtifact(candidate.proof.artifact);
+          rememberNode(entry.nodeRevision, node.node.status, candidate.proof.historyKey);
+        }
       }
-    } else if (entry.kind === 'HOLD' || (active ? matchesResume(entry, active) : matchesStart(entry))) {
+      // Use the exact proof just checked against the *prior* C in the
+      // presentation/reconciliation path, not a second weaker validator.
+      return { entry, history: candidate };
+    }
+    if (entry.kind === 'HOLD' || (active ? matchesResume(entry, active) : matchesStart(entry))) {
       rememberNode(entry.nodeRevision, node.node.status);
     }
-    return { entry, node };
+    return { entry };
   }
   type Artifact = Node['artifacts'][number];
-  type HistoryProof = { kind: 'verified'; historyKey: string; known?: TurnSource } | { kind: 'source-conflict' | 'mismatch' };
+  type HistoryProof = { kind: 'verified'; historyKey: string; artifact: ArtifactEvidence; known?: TurnSource }
+    | { kind: 'source-conflict' | 'mismatch' };
+  type CurrentHistoryProof = { kind: 'selected' | 'current'; proof: HistoryProof; advanceNode: boolean };
+  // The transport supplies JSON, not object insertion order. Keep arrays
+  // ordered (as PostgreSQL JSONB does), distinguish types and absent keys,
+  // and reuse the existing mini-program runtime SHA-256 implementation.
+  function canonicalJson(value: unknown): string | undefined {
+    if (value === null || typeof value === 'string' || typeof value === 'boolean') return JSON.stringify(value);
+    if (typeof value === 'number') return Number.isFinite(value) ? JSON.stringify(value) : undefined;
+    if (typeof value !== 'object') return undefined;
+    const parts: string[] = [];
+    if (Array.isArray(value)) {
+      for (const element of value) {
+        const encoded = canonicalJson(element);
+        if (encoded === undefined) return undefined;
+        parts.push(encoded);
+      }
+      return '[' + parts.join(',') + ']';
+    }
+    const row = value as Record<string, unknown>;
+    for (const key of Object.keys(row).sort()) {
+      const encoded = canonicalJson(row[key]);
+      if (encoded === undefined) return undefined;
+      parts.push(JSON.stringify(key) + ':' + encoded);
+    }
+    return '{' + parts.join(',') + '}';
+  }
+  function sourceFingerprint(value: unknown): { fingerprint?: string } | undefined {
+    // Existing historical model/Prompt absence makes no explicit claim.
+    // Do not force a missing/null source to a particular current value.
+    if (value === undefined || value === null) return {};
+    if (typeof value !== 'string') return undefined;
+    const fingerprint = artifactFingerprint(JSON.stringify(value));
+    return fingerprint === undefined ? undefined : { fingerprint };
+  }
+  function artifactEvidence(artifact: Artifact): ArtifactEvidence | undefined {
+    const { modelRef, promptVersionRef, ...data } = artifact.data;
+    const { roleplaySessionId: sessionId, selectedTurnId: turnId, roundNumber: round, professionalContentVersion: version } = data;
+    if (!storedArtifactId(sessionId) || !storedArtifactId(turnId) || typeof round !== 'number'
+      || !Number.isSafeInteger(round) || round < 1 || typeof version !== 'string') return undefined;
+    const canonical = canonicalJson({ ...artifact, data });
+    const fingerprint = canonical === undefined ? undefined : artifactFingerprint(canonical);
+    const professionalFingerprint = artifactFingerprint(JSON.stringify(version));
+    const model = sourceFingerprint(modelRef), prompt = sourceFingerprint(promptVersionRef);
+    if (fingerprint === undefined || professionalFingerprint === undefined || !model || !prompt) return undefined;
+    return { id: artifact.id, revision: artifact.revision, fingerprint, sessionId, turnId, round, professionalFingerprint,
+      modelFingerprint: model.fingerprint, promptFingerprint: prompt.fingerprint };
+  }
+  function compatibleSources(old: ArtifactEvidence, next: ArtifactEvidence): boolean {
+    const compatible = (before: string | undefined, after: string | undefined) =>
+      before === undefined || after === undefined || before === after;
+    return compatible(old.modelFingerprint, next.modelFingerprint) && compatible(old.promptFingerprint, next.promptFingerprint);
+  }
+  function compatibleArtifact(old: ArtifactEvidence, next: ArtifactEvidence): boolean {
+    return old.id === next.id && old.revision === next.revision && old.fingerprint === next.fingerprint
+      && compatibleSources(old, next);
+  }
+  function consistentObservedTurn(next: ArtifactEvidence): boolean {
+    // A new artifact can select another legitimate turn. It cannot recast
+    // the same stored turn's previously observed immutable origin or slot.
+    // Even a cold reader gains this minimal evidence after confirming C;
+    // unknown source values remain unknown, not fabricated local answers.
+    for (const old of observedArtifacts.values()) {
+      if (old.sessionId !== next.sessionId) {
+        if (old.turnId === next.turnId) return false;
+        continue;
+      }
+      if (old.professionalFingerprint !== next.professionalFingerprint
+        || (old.turnId === next.turnId) !== (old.round === next.round)
+        || (old.turnId === next.turnId && !compatibleSources(old, next))) return false;
+    }
+    return true;
+  }
+  function consistentArtifactRows(node: Node, ref: Reference): boolean {
+    // Migration 015's primary key and selection scope/version uniqueness
+    // apply to the current row and any already observed rows present again.
+    // Do not require omitted older rows, inspect undisclosed fields or learn
+    // immutable evidence from unrelated/unconfirmed artifacts in this list.
+    const ids = new Set<string>(), revisions = new Set<number>();
+    for (const row of node.artifacts) {
+      const old = observedArtifacts.get(row.id);
+      const selection = row.type === 'PHONE_USE_ROLEPLAY_SELECTION' && row.sourceNodeCode === 'A4003';
+      if (selection || old !== undefined || row.id === ref.artifactId) {
+        if (ids.has(row.id)) return false;
+        ids.add(row.id);
+      }
+      if (selection) {
+        const knownId = observedArtifactVersions.get(row.revision);
+        if (revisions.has(row.revision) || (knownId !== undefined && knownId !== row.id)) return false;
+        revisions.add(row.revision);
+      }
+      if (old) {
+        const current = artifactEvidence(row);
+        if (!current || !compatibleArtifact(old, current)) return false;
+      }
+    }
+    return true;
+  }
+  function rememberArtifact(artifact: ArtifactEvidence): void {
+    const old = observedArtifacts.get(artifact.id);
+    const merged = { ...artifact,
+      modelFingerprint: artifact.modelFingerprint ?? old?.modelFingerprint,
+      promptFingerprint: artifact.promptFingerprint ?? old?.promptFingerprint };
+    observedArtifacts.set(artifact.id, merged);
+    observedArtifactVersions.set(artifact.revision, artifact.id);
+    verifiedArtifact = merged;
+  }
   function turnSourceOf(owner: Session, turn: Turn): TurnSource {
     return { id: turn.id, sessionId: turn.sessionId, roundNumber: turn.roundNumber,
       modelRef: turn.modelRef, promptVersionRef: turn.promptVersionRef, professionalContentVersion: owner.professionalContentVersion };
@@ -255,28 +380,45 @@ export function createRoleplay(transport: Transport, context: PhoneContractConte
       || (known && (ref.roundNumber !== known.roundNumber
         || !compatibleStatedSource(artifact.data.modelRef, known.modelRef)
         || !compatibleStatedSource(artifact.data.promptVersionRef, known.promptVersionRef)))) return { kind: 'source-conflict' };
+    const evidence = artifactEvidence(artifact);
+    if (!evidence || !consistentArtifactRows(node, ref) || !consistentObservedTurn(evidence)) return { kind: 'source-conflict' };
     const historyKey = JSON.stringify([ref.artifactId, ref.revision, ref.roundNumber, ref.professionalContentVersion,
       artifact.data.roleplaySessionId, artifact.data.selectedTurnId]);
-    return { kind: 'verified', historyKey, ...(known ? { known } : {}) };
+    return { kind: 'verified', historyKey, artifact: evidence, ...(known ? { known } : {}) };
   }
-  function currentHistory(node: Node, entry: Extract<Entry, {kind: 'HISTORY'}>):
-    { kind: 'selected' | 'current'; proof: HistoryProof } | undefined {
+  function currentHistory(node: Node, entry: Extract<Entry, {kind: 'HISTORY'}>): CurrentHistoryProof | undefined {
     const check = selectionCheck;
-    if (!check) return { kind: 'current', proof: history(node, entry.reference) };
-    // Exactly this SELECT owns only the expected +1 transition. A bare
-    // higher revision is not evidence of either it or an independent correction.
-    const expected = check.beforeNodeRevision + 1;
-    if (entry.nodeRevision === expected) {
-      return { kind: 'selected', proof: history(node, entry.reference, check.source, check.session) };
+    const correction = node.node.branchReasonCodes.includes('SIMULATION_SELECTION_CORRECTED');
+    let kind: CurrentHistoryProof['kind'] = 'current';
+    let proof: HistoryProof;
+    if (!check) proof = history(node, entry.reference);
+    else if (entry.nodeRevision === check.beforeNodeRevision + 1) {
+      // Exactly this dispatched SELECT owns only its expected +1 transition.
+      kind = 'selected';
+      proof = history(node, entry.reference, check.source, check.session);
+    } else if (entry.nodeRevision > check.beforeNodeRevision + 1 && entry.reference.revision > 1 && correction) {
+      // A genuine later correction is independent current history, not
+      // this earlier command's receipt.
+      proof = history(node, entry.reference, undefined, check.session);
+    } else return undefined;
+    if (proof.kind !== 'verified' || !verifiedArtifact) return { kind, proof, advanceNode: true };
+    const before = verifiedArtifact, next = proof.artifact;
+    const previousNode = verifiedNode?.revision;
+    if (next.id === before.id && next.revision === before.revision) {
+      // A still-valid unchanged reference is readable. A naked higher node
+      // number with no new artifact is not new completed-node evidence.
+      return { kind, proof, advanceNode: entry.nodeRevision === previousNode };
     }
-    // A genuine later selection correction has a new persisted artifact
-    // revision and the existing recompletion branch. It is independently
-    // current history, never the receipt for this earlier SELECT.
-    if (entry.nodeRevision > expected && entry.reference.revision > 1
-      && node.node.branchReasonCodes.includes('SIMULATION_SELECTION_CORRECTED')) {
-      return { kind: 'current', proof: history(node, entry.reference, undefined, check.session) };
+    // 015 INSERT-only rows/version chain and the existing actual SELECT
+    // correction: a new row, higher artifact version, genuine node CAS.
+    // Observed versions may jump; never allow more artifact increments than
+    // the accompanying node CAS increments, or a reuse of an observed ID.
+    if (!correction || previousNode === undefined || next.revision <= before.revision
+      || observedArtifacts.has(next.id) || entry.nodeRevision <= previousNode
+      || next.revision - before.revision > entry.nodeRevision - previousNode) {
+      return { kind, proof: { kind: 'source-conflict' }, advanceNode: false };
     }
-    return undefined;
+    return { kind, proof, advanceNode: true };
   }
   function matchesStart(entry: Entry): entry is Extract<Entry, {kind: 'READY'; mode: 'START'}> {
     return entry.kind === 'READY' && entry.mode === 'START' && !!entry.professionalContentVersion.trim()
@@ -386,11 +528,11 @@ export function createRoleplay(transport: Transport, context: PhoneContractConte
       const current = await currentEntry();
       if (!current) { readPending(); return; }
       if ((session || startVersion || held) && !writable()) { unavailable(); return; }
-      const { entry, node } = current;
+      const { entry } = current;
       if (entry.kind === 'HISTORY') {
-        const proof = history(node, entry.reference);
-        if (proof.kind === 'source-conflict') { readPending(); return; }
-        if (proof.kind !== 'verified') { unavailable(); return; }
+        const proof = current.history?.proof;
+        if (proof?.kind === 'source-conflict') { readPending(); return; }
+        if (proof?.kind !== 'verified') { unavailable(); return; }
         rememberSelectionSource(proof.known);
         const { professionalContentVersion, roundNumber } = entry.reference;
         session = undefined; turns = []; startVersion = undefined; held = undefined;
@@ -458,7 +600,7 @@ export function createRoleplay(transport: Transport, context: PhoneContractConte
     if (!sameBinding() || !writable() || readDenied) { unavailable(); return; }
     if (current?.entry.kind === 'READY' && !matchesResume(current.entry, check.session)) { unavailable(); return; }
     if (current?.entry.kind === 'HISTORY') {
-      const candidate = currentHistory(current.node, current.entry);
+      const candidate = current.history;
       if (candidate?.proof.kind === 'verified') {
         const { professionalContentVersion: version, roundNumber: round } = current.entry.reference;
         rememberSelectionSource(candidate.proof.known);
