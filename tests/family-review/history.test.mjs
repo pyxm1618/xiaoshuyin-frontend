@@ -661,3 +661,73 @@ it.each(['before-dispatch','after-dispatch'])('T117 panel Back %s: fresh choices
     expect(calls.filter(r=>r.method==='POST')).toHaveLength(when==='before-dispatch'?0:1);
   }finally{vi.unstubAllGlobals();}
 });
+
+// Owner #531's required TEXT presence uses ECMAScript whitespace UNION Unicode
+// White_Space. Enumerate the finite set independently of the implementation.
+// These are presence checks only; neither optional answers nor actual text
+// should be changed to make the client agree with the owner's grammar.
+const declaredBlankCodePoints = [
+  0x0009,0x000a,0x000b,0x000c,0x000d,0x0020,0x0085,0x00a0,0x1680,
+  0x2000,0x2001,0x2002,0x2003,0x2004,0x2005,0x2006,0x2007,0x2008,0x2009,0x200a,
+  0x2028,0x2029,0x202f,0x205f,0x3000,0xfeff,
+];
+const declaredBlankSamples = [
+  ...declaredBlankCodePoints.map(cp=>['U+'+cp.toString(16).toUpperCase().padStart(4,'0'),String.fromCodePoint(cp)]),
+  ['empty',''],['ordinary mixture',' \t\u3000'],['owner NEL+BOM','\u0085\ufeff'],
+  ['full whitespace union',String.fromCodePoint(...declaredBlankCodePoints)],
+];
+const reviewTopics=['A5001','A5002'];
+const blankControls=reviewTopics.flatMap(topic=>declaredBlankSamples.map(([title,raw])=>[topic,title,raw]));
+it.each(blankControls)('T117 required TEXT %s %s cannot confirm or dispatch; editing persists',async(topic,_title,raw)=>{
+  const {panel}=await createPanel();withRandomKey();
+  try{
+    const fixture=writeFixture();fixture.entries[topic].fields.find(f=>f.key==='note').required=true;
+    const {transport,calls}=await currentScenario(fixture.handler);
+    panel.configure(transport,context,locator);await panel.loadHistory(topic);
+    tapField(panel,'choice','UNCERTAIN','SINGLE_CHOICE');tapField(panel,'note','我本人的原话','TEXT');
+    expect(panel.data.view.form.canSubmit).toBe(true);
+    tapField(panel,'note',raw,'TEXT');const view=structuredClone(panel.data.view);
+    await confirm(panel);
+    expect(calls.filter(c=>c.method==='POST')).toHaveLength(0);
+    expect(view.form).toMatchObject({state:'editing',canSubmit:false});
+    expect(view.form.fields.find(f=>f.key==='note').value).toBe(raw);
+    expect(panel.data.view).toEqual(view);expect(fixture.saved.has(topic)).toBe(false);
+  }finally{vi.unstubAllGlobals();}
+});
+const authoredControls=reviewTopics.flatMap(topic=>[
+  ...declaredBlankCodePoints.map(cp=>[topic,'wrapped U+'+cp.toString(16).toUpperCase(),String.fromCodePoint(cp)+'不知道'+String.fromCodePoint(cp)]),
+  [topic,'actual words with NEL/BOM',' 我不知道 \u0085\ufeff '],
+  [topic,'not owner whitespace U+200B','\u200b'],
+]);
+it.each(authoredControls)('T117 required TEXT %s %s reaches service unchanged',async(topic,_title,raw)=>{
+  const {panel}=await createPanel();withRandomKey();
+  try{
+    const fixture=writeFixture();fixture.entries[topic].fields.find(f=>f.key==='note').required=true;
+    const {transport,calls}=await currentScenario(fixture.handler);
+    panel.configure(transport,context,locator);await panel.loadHistory(topic);
+    tapField(panel,'choice','UNCERTAIN','SINGLE_CHOICE');tapField(panel,'note',raw,'TEXT');
+    expect(panel.data.view.form.canSubmit).toBe(true);
+    await confirm(panel);
+    const sent=calls.filter(c=>c.method==='POST');expect(sent).toHaveLength(1);
+    const data=typeof sent[0].data==='string'?JSON.parse(sent[0].data):sent[0].data;
+    expect(data.response.packageResponse).toEqual({choice:'UNCERTAIN',note:raw});
+    expect(panel.data.view.form.state).toBe('confirmed');
+    expect(panel.data.view.records[0].id).toBe(fixture.saved.get(topic).artifacts[0].id);
+  }finally{vi.unstubAllGlobals();}
+});
+it.each(reviewTopics)('T117 optional TEXT %s preserves a supplied blank without inventing a required answer',async topic=>{
+  const {panel}=await createPanel();withRandomKey();
+  try{
+    const fixture=writeFixture();
+    const {transport,calls}=await currentScenario(fixture.handler);
+    panel.configure(transport,context,locator);await panel.loadHistory(topic);
+    tapField(panel,'choice','NO_ANSWER','SINGLE_CHOICE');
+    expect(panel.data.view.form.canSubmit).toBe(true);
+    const raw='\u0085\ufeff';tapField(panel,'note',raw,'TEXT');
+    expect(panel.data.view.form.canSubmit).toBe(true);await confirm(panel);
+    const sent=calls.filter(c=>c.method==='POST');expect(sent).toHaveLength(1);
+    const data=typeof sent[0].data==='string'?JSON.parse(sent[0].data):sent[0].data;
+    expect(data.response.packageResponse).toEqual({choice:'NO_ANSWER',note:raw});
+    expect(panel.data.view.form.state).toBe('confirmed');
+  }finally{vi.unstubAllGlobals();}
+});

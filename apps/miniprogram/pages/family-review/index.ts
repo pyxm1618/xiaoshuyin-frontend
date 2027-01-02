@@ -15,7 +15,7 @@ type Draft = {id:number; entry:ReviewEntry; answers:Map<string,string>};
 
 function formFor(draft:Draft):Form {
   const fields = draft.entry.fields.map(f => ({...f,value:draft.answers.get(f.key) ?? ''}));
-  return {state:'editing',formId:draft.id,subjectLabel:reviewSubjectLabel(draft.entry),fields,canSubmit:fields.every(f => !f.required || (f.kind === 'TEXT' ? f.value.trim().length > 0 : draft.answers.has(f.key)))};
+  return {state:'editing',formId:draft.id,subjectLabel:reviewSubjectLabel(draft.entry),fields,canSubmit:fields.every(f => !f.required || (f.kind === 'TEXT' ? !/^[\s\p{White_Space}]*$/u.test(f.value) : draft.answers.has(f.key)))};
 }
 type Binding = { transport: Transport; context: FamilyReviewContext; locator: CaseLocator; owner?: RequestOwner; draft?: Draft };
 
