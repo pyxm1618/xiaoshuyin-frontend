@@ -1,10 +1,13 @@
 {
   "repository": "pyxm1618/xiaoshuyin-frontend",
-  "kind": "transport-maintenance",
-  "feature": "001-fe-wechat-runtime-transport",
-  "rationale": "M2 #531 两个已同步的正式 A4003 / A5001–A5002 当前准入 GET 的所有已登记响应均要求 Cache-Control: private, no-store。修复通用生成体解码原来忽略这两路必需响应头的实际差额；仅复用现有 exactPrivateNoStore，不改变原约定的合法语法、任何生成合同、其它操作、业务资格或原任务。扩充现有真实 decoder 测试的逐状态、合法语法、拒绝响应头和旧相邻操作对照，原全部测试、计数和 AST 保持。开发另实跑相同四行实现的实际原生 platform/Transport 29项（含网络、超时、分类状态）及红绿；不为扩充测试修改治理。",
+  "kind": "implementation",
+  "feature": "013-fe-digital-use-independent-review",
   "files": {
-    "apps/miniprogram/transport/response-contract.ts": "28723fa77b9007818688c25cac833a01884e6a020ea507765cc1d093dafc6e7d",
-    "tests/fe-001/transport-contract.test.mjs": "dc934471eecf13e93f44d93a6e2421404d108873a30282e9c634bbb518be2bce"
+    "apps/miniprogram/pages/family-entry/index.ts": "858a4838a201ebede83c084d878760ab63dcb43dd390e0936c037ac5b0330bf4",
+    "apps/miniprogram/pages/family-review/index.ts": "312eefe218513b5f4b18ccc145e5f6ad712613d3b1102cbf505ff5ea042821d2",
+    "apps/miniprogram/pages/family-review/index.wxml": "c5f42a26b79f4413e77231de867ba5676c77ba6d5796b598ecde4898b60a8cf1",
+    "apps/miniprogram/pages/family-review/reader.ts": "1a85aac05ead41e0d584c56ead388d8bc907e33d3c1c8a8407cb4469087ff85b",
+    "tests/action-feedback/plan-review.test.mjs": "26f563a6a9fb46eb99256a49fbdf6f3e22a39739e57a3711081f15ff76f9415b",
+    "tests/family-review/history.test.mjs": "d61da10076c737416699f896ce15dcfa7b20e31308584839490457528e7b81c3"
   }
 }
