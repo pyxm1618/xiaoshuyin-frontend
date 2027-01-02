@@ -2,13 +2,13 @@
   "repository": "pyxm1618/xiaoshuyin-frontend",
   "snapshots": {
     "contract": {
-      "previous": "fb6f8b08b6a924d1ee0dcb32dacca0d26676d9f5",
-      "next": "f0e4c771dbd9624b0e57ed3f3a4de2961771ad3e",
+      "previous": "f0e4c771dbd9624b0e57ed3f3a4de2961771ad3e",
+      "next": "52048dca9ad02862c74eb9e8adcacb504b0b4930",
       "files": [
         "packages/generated/openapi.json",
         "packages/generated/openapi.d.ts"
       ],
-      "rationale": "Actual authorized BE #529 integration merge with exact matching independently reviewed tree and formal required CI. Only official generated contract synchronization and generator-derived index, old-pin compatibility prerequisites already actually merged, no page/transport behavior, governance or authority modification. FE001 T025 and FE002/004/005/006 require distinct later scope freeze and actual true product validation. Source withdrawal B remains NOT VERIFIED per Owner. No M2 or deployment.",
+      "rationale": "Owner-approved M2 backend #531 actual protected integration merge 52048dca, exact independently reviewed tree 1ecb97db3341a4ee01a1298d78e120b7f3cae32a, post-merge CI 53274974181 and Spec 53274974116 both SUCCESS. The official exact GitHub source adds only GET /api/v1/cases/{id}/digital-use/roleplays/entry (adult A4003) and GET /api/v1/cases/{id}/digital-use/review-entry/{nodeCode} (independent A5001 and A5002), and their two response DTOs; all 96 old paths, 102 operations, 210 schema components and other root metadata unchanged. FE-001 whole-surface generator-derived index and strictly calculated fixed counts only (102 to 104 operations, 609 to 623 JSON responses, 2 contentless unchanged). Existing generator and all previous executable assertions/types remain intact; no transport maintenance, new behavior, page, authority, governance, ownership, planning or evidence changes. FE-011 and FE-013 consuming the new reads remain separate limited planning/admission and actual business implementation after this independent sync has protected-branch approval and post-merge checks, not a claim that the new family experience is connected or approved for production. No real families, professional content release, second adult authorization, M3 or deployment.",
       "changedSpecArtifacts": []
     }
   }
