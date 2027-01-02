@@ -2149,3 +2149,126 @@ it.each([
     expect(actual.calls).toHaveLength(6);
   }finally{vi.unstubAllGlobals();}
 });
+
+// F13: A has not issued the newly requested command. Another authorized
+// context for the same adult may have completed its real session first. A
+// valid current HISTORY is a read-only reference, never A's command receipt.
+async function f13PeerCommand(actual,operation,body){
+  const result=await actual.transport.request('/api/v1/cases/{id}/digital-use/roleplays/{sessionId}/'+operation,'post',{
+    bearerToken:ordinaryContext.bearerToken,pathParams:{id:caseId,sessionId},
+    header:{'Idempotency-Key':crypto.randomUUID()},body:{expectedCaseVersion:locator.version,...body}});
+  expect(result).toMatchObject({kind:'data',status:operation==='turns'?201:200});return result;
+}
+async function f13PeerPractice(actual){
+  const result=await actual.transport.request('/api/v1/cases/{id}/digital-use/roleplays','post',{
+    bearerToken:ordinaryContext.bearerToken,pathParams:{id:caseId},header:{'Idempotency-Key':crypto.randomUUID()},
+    body:{expectedCaseVersion:locator.version,professionalContentVersion}});
+  expect(result).toMatchObject({kind:'data',status:201,data:{id:sessionId,revision:1}});
+  for(const text of ['先商量','再讨论'])await f13PeerCommand(actual,'turns',{expectedSessionRevision:1,simulatedChildInput:text});
+  await f13PeerCommand(actual,'rate',{turnId:secondTurnId,rating:5});
+}
+async function f13ChoosePeer(actual,turnId=secondTurnId,expectedNodeRevision=8){
+  const r=await f13PeerCommand(actual,'select',{turnId,expectedSessionRevision:1,expectedNodeRevision});
+  expect(r.data.session).toMatchObject({id:sessionId,status:'COMPLETED',revision:2,selectedTurnId:turnId});
+}
+async function f13Invoke(panel,intent){
+  if(intent==='view')await panel.refreshPractice();
+  else if(intent==='resume')await panel.resumePractice();
+  else if(intent==='start')panel.startPractice();
+  else if(intent==='turn')await panel.submitPracticeTurn();
+  else if(intent==='rate')panel.ratePractice({currentTarget:{dataset:{turnId:secondTurnId,rating:2}}});
+  else if(intent==='select')f02Select(panel);
+  else await panel.retryPractice();
+  await vi.waitFor(()=>expect(panel.data.practice.kind).not.toBe('loading'));
+}
+it.each(['view','resume','start','turn','rate','select','retry-start','retry-turn','retry-rate','retry-select'])
+('F13 unissued %s ends only the old intention when a directly verified current HISTORY is already available',async(intent)=>{
+  try{
+    let hold=false;
+    const actual=fixture({initialRevision:8,entryOverride:o=>{
+      if(!hold||o.payload.kind!=='READY')return o;
+      const {mode,professionalContentVersion,session,...entry}=o.payload;
+      return {...o,payload:{...entry,kind:'HOLD',reasonCode:'DOWNSTREAM_AI_UNAVAILABLE'}};
+    }});
+    const cold=['start','retry-start'].includes(intent);
+    const panel=cold?await mountPanel(actual.transport,ordinaryContext):await f02SecondRated(actual);
+    if(cold)await panel.openRoleplay();
+    else panel.updatePracticeInput({detail:{value:'本人尚未发送的草稿'}});
+    if(intent==='resume')await panel.refreshPractice();
+    if(intent.startsWith('retry-')){
+      hold=true;const n=actual.calls.length;
+      await f13Invoke(panel,intent.slice(6));expect(panel.data.practice.kind).toBe('hold');expect(actual.calls.length).toBe(n);hold=false;
+    }
+    if(cold)await f13PeerPractice(actual);
+    await f13ChoosePeer(actual);
+    const before=actual.calls.length;
+    await f13Invoke(panel,intent);
+    expect(panel.data.practice).toEqual({kind:'saved-reference',version:professionalContentVersion,round:2});
+    expect(panel.data.practiceInput).toBe('');expect(actual.calls.length).toBe(before);
+    expect(actual.entryReads.at(-1).sessionId).toBe(cold?null:sessionId);
+    await panel.openRoleplay();expect(panel.data.practice).toEqual({kind:'saved-reference',version:professionalContentVersion,round:2});
+    expect(actual.calls.length).toBe(before);
+  }finally{vi.unstubAllGlobals();}
+});
+it.each(['scope-denied','wrong-actor','wrong-session','wrong-source','wrong-professional','no-output-ref','no-artifact','wrong-version','stale-paired','split','timeout'])
+('F13 unissued TURN %s cannot present an unverified HISTORY or dispatch the draft',async(reason)=>{
+  try{
+    let fault=false;
+    const actual=fixture({initialRevision:8,
+      entryOverride:o=>{
+        if(!fault||o.payload.kind!=='HISTORY')return o;
+        if(reason==='scope-denied')return {statusCode:403,payload:{code:'FORBIDDEN',message:'synthetic denial'}};
+        if(reason==='timeout')return {...o,failure:'request:fail timeout'};
+        return {...o,payload:{...o.payload,...(reason==='stale-paired'?{nodeRevision:7}:reason==='split'?{nodeRevision:10}:{})}};
+      },
+      nodeOverride:p=>{
+        if(!fault||!p.artifacts.length)return p;
+        if(reason==='no-artifact')return {...p,artifacts:[]};
+        if(reason==='no-output-ref')return {...p,node:{...p.node,outputRefs:[]}};
+        if(reason==='stale-paired')return {...p,node:{...p.node,revision:7}};
+        const change= a=>({...a,
+          ...(reason==='wrong-version'?{revision:a.revision+1}:{}),
+          data:{...a.data,...(reason==='wrong-actor'?{actorPersonId:family}:reason==='wrong-session'?{roleplaySessionId:referenceId}:
+            reason==='wrong-source'?{modelRef:'other-synthetic-model'}:reason==='wrong-professional'?{professionalContentVersion:'other-synthetic-version'}:{})}});
+        return {...p,artifacts:p.artifacts.map(change)};
+      }});
+    const panel=await f02SecondRated(actual);panel.updatePracticeInput({detail:{value:'不能误发的草稿'}});
+    await f13ChoosePeer(actual);
+    fault=true;const before=actual.calls.length;
+    await panel.submitPracticeTurn();
+    expect(['unavailable','read-pending']).toContain(panel.data.practice.kind);
+    expect(panel.data.practice.selected).toBeUndefined();expect(panel.data.practice.turns).toBeUndefined();
+    expect(actual.calls.length).toBe(before);
+    fault=false;await panel.openRoleplay();
+    expect(panel.data.practice).toEqual({kind:'saved-reference',version:professionalContentVersion,round:2});
+    expect(panel.data.practiceInput).toBe('');expect(actual.calls.length).toBe(before);
+  }finally{vi.unstubAllGlobals();}
+});
+it.each(['turn','select'])('F13 already-issued unknown %s must not use the unissued-current-read shortcut',async(intent)=>{
+  try{
+    let lost=false,armed=false;
+    const actual=fixture({initialRevision:8,writeFault:path=>{
+      if(armed&&!lost&&path.endsWith(intent==='turn'?'/turns':'/select')){lost=true;return 'request:fail synthetic unknown';}
+    }});
+    const panel=await f02SecondRated(actual);
+    panel.ratePractice({currentTarget:{dataset:{turnId:firstTurnId,rating:3}}});
+    await vi.waitFor(()=>expect(panel.data.practice.turns[0].userRating).toBe(3));
+    panel.updatePracticeInput({detail:{value:'已派但未核本人原话'}});
+    const raw=actual.transport.request.bind(actual.transport);
+    actual.transport.request=async(path,method,options)=>{
+      const peerAfterIssue=armed&&!lost&&method==='post'&&path.endsWith(intent==='turn'?'/turns':'/select');
+      const result=await raw(path,method,options);
+      if(peerAfterIssue)await f13ChoosePeer(actual,firstTurnId);
+      return result;
+    };
+    armed=true;const before=actual.calls.length;await f13Invoke(panel,intent);
+    expect(['unconfirmed','unavailable']).toContain(panel.data.practice.kind);
+    expect(panel.data.practice.selected).toBeUndefined();expect(actual.calls.length).toBe(before+2);
+    const n=actual.calls.length;
+    await panel.openRoleplay();expect(['unconfirmed','unavailable']).toContain(panel.data.practice.kind);
+    expect(actual.calls.length).toBe(n);
+    panel.closePreparation();await panel.openRoleplay();
+    expect(panel.data.practice).toEqual({kind:'saved-reference',version:professionalContentVersion,round:1});
+    expect(actual.calls.length).toBe(n);
+  }finally{vi.unstubAllGlobals();}
+});

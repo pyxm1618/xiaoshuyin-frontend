@@ -545,6 +545,21 @@ export function createRoleplay(transport: Transport, context: PhoneContractConte
     rememberNode(receipt.nodeRevision, receipt.status);
     waiting(receipt.reasonCode, action);
   }
+  // The same verified, independent current reference is available from a
+  // simple read and from an operation's read-only preflight. An external
+  // completion ends an unissued intention; it is not the receipt for that
+  // intention. Already-dispatched selection/uncertain-command paths keep
+  // their separate exact reconciliation rules.
+  function showCurrentReference(current: CurrentRead): boolean {
+    const { entry, history } = current;
+    if (!sameBinding() || selectionCheck || blockedAfterUncertainCommand || entry.kind !== 'HISTORY'
+      || history?.kind !== 'current' || history.proof.kind !== 'verified') return false;
+    rememberSelectionSource(history.proof.known);
+    const { professionalContentVersion, roundNumber } = entry.reference;
+    session = undefined; turns = []; startVersion = undefined; held = undefined;
+    show({ kind: 'saved-reference', version: professionalContentVersion, round: roundNumber });
+    return true;
+  }
   async function open(): Promise<void> {
     if (busy || signal.cancelled) return;
     if (!sameBinding() || ((session || startVersion || held) && !writable())) { unavailable(); return; }
@@ -563,15 +578,12 @@ export function createRoleplay(transport: Transport, context: PhoneContractConte
       const current = await currentEntry();
       if (!current) { readPending(); return; }
       if ((session || startVersion || held) && !writable()) { unavailable(); return; }
+      if (showCurrentReference(current)) return;
       const { entry } = current;
       if (entry.kind === 'HISTORY') {
         const proof = current.history?.proof;
         if (proof?.kind === 'source-conflict') { readPending(); return; }
-        if (proof?.kind !== 'verified') { unavailable(); return; }
-        rememberSelectionSource(proof.known);
-        const { professionalContentVersion, roundNumber } = entry.reference;
-        session = undefined; turns = []; startVersion = undefined; held = undefined;
-        show({ kind: 'saved-reference', version: professionalContentVersion, round: roundNumber });
+        unavailable();
       } else if (entry.kind === 'HOLD') waiting(entry.reasonCode, held);
       else if (!writable()) unavailable();
       else if (session && matchesResume(entry, session)) {
@@ -597,6 +609,7 @@ export function createRoleplay(transport: Transport, context: PhoneContractConte
       const current = await currentEntry(active);
       if (!current) { readPending(); return; }
       if (!writable()) { unavailable(); return; }
+      if (showCurrentReference(current)) return;
       if (current.entry.kind === 'HOLD') waiting(current.entry.reasonCode);
       else if (matchesResume(current.entry, active)) show({ kind: 'open', version: active.professionalContentVersion, turns: [...turns] });
       else unavailable();
@@ -686,6 +699,7 @@ export function createRoleplay(transport: Transport, context: PhoneContractConte
       const current = await currentEntry(active);
       if (!current) { readPending(action); return; }
       if (!writable()) { unavailable(); return; }
+      if (showCurrentReference(current)) return;
       const { entry } = current;
       if (entry.kind === 'HOLD') { waiting(entry.reasonCode, action); return; }
       if (action.kind === 'start' ? !matchesStart(entry) || entry.professionalContentVersion !== version
