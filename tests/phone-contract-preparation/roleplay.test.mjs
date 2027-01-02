@@ -1770,3 +1770,45 @@ it.each(['received','drop'])('F09 %s pending selection distinguishes authentic l
     expect(actual.calls).toHaveLength(n);
   }finally{vi.unstubAllGlobals();}
 });
+it.each(['trusted-contradiction','undispatched-invalid'])('F09 %s stays nonrecoverable after an inconsistent first post-command read',async(outcome)=>{
+  try{
+    let bad=true;
+    const actual=fixture({...(outcome==='trusted-contradiction'?{selectReceiptOverride:p=>({...p,selectedTurn:{...p.selectedTurn,userRating:2}})}:
+      {localSelectFailure:'invalid',independentHistoryAfterLocalReject:true}),
+      entryOverride:o=>bad&&o.payload.kind==='HISTORY'?{...o,payload:{...o.payload,nodeRevision:o.payload.nodeRevision+1}}:o});
+    const panel=await f02SecondRated(actual);f02Select(panel);
+    await vi.waitFor(()=>expect(panel.data.practice.kind).toBe('unavailable'));
+    expect(actual.selections[0]).toMatchObject(outcome==='trusted-contradiction'?{handoff:1,native:1,kind:'data'}:{handoff:0,native:0,kind:'invalid'});
+    const n=actual.calls.length,reads=actual.entryReads.length;bad=false;
+    await panel.openRoleplay();await panel.refreshPractice();await panel.retryPractice();f02Select(panel);
+    expect(panel.data.practice).toEqual({kind:'unconfirmed'});
+    expect(actual.entryReads.length).toBe(reads);expect(actual.calls).toHaveLength(n);
+    panel.closePreparation();await panel.openRoleplay();
+    // Only a deliberate new mounting can view the independently authorized
+    // current reference, never a receipt for the earlier unsafe command.
+    expect(panel.data.practice).toEqual({kind:'saved-reference',version:professionalContentVersion,round:2});
+    expect(actual.calls).toHaveLength(n);
+  }finally{vi.unstubAllGlobals();}
+});
+it.each(['start','turn','rate'])('F09 nonrecoverable %s outcome cannot become an actionable cold START after a malformed post-command read',async(action)=>{
+  try{
+    let armed=false,fail=true,bad=true;
+    const actual=fixture({writeFault:path=>{
+      if(!armed||!fail)return;
+      if((action==='start'&&path===basePath)||path.endsWith('/'+(action==='turn'?'turns':'rate'))){fail=false;return 'request:fail synthetic unknown';}
+    },entryOverride:o=>armed&&!fail&&bad?{...o,payload:{...o.payload,nodeRevision:o.payload.nodeRevision+1}}:o});
+    const panel=action==='start'?await mountPanel(actual.transport,ordinaryContext):await auditFirstRound(actual);
+    if(action==='start')await panel.openRoleplay();
+    armed=true;if(action==='start')panel.startPractice();
+    else if(action==='turn'){panel.updatePracticeInput({detail:{value:'未核实合成表达'}});await panel.submitPracticeTurn();}
+    else panel.ratePractice({currentTarget:{dataset:{turnId:firstTurnId,rating:4}}});
+    await vi.waitFor(()=>expect(panel.data.practice.kind).toBe('unavailable'));
+    const n=actual.calls.length,reads=actual.entryReads.length;bad=false;
+    await panel.openRoleplay();panel.startPractice();await panel.retryPractice();await panel.resumePractice();
+    expect(panel.data.practice).toEqual({kind:'unconfirmed'});expect(actual.entryReads.length).toBe(reads);expect(actual.calls).toHaveLength(n);
+    panel.closePreparation();await panel.openRoleplay();
+    // The actual new mount is assessed from ordinary current authority.
+    expect(panel.data.practice).toEqual({kind:'ready'});
+    expect(actual.calls).toHaveLength(n);
+  }finally{vi.unstubAllGlobals();}
+});

@@ -2,7 +2,7 @@
   "repository": "pyxm1618/xiaoshuyin-frontend",
   "feature": "011-fe-phone-contract-preparation",
   "base": "41979edc548a42f5c2864f0ebf4f08485b1ed1d7",
-  "binding": "66ef4fb37fe9a5df40d727beb9bcf32be6b0404f9aff5854a16a810ef5b62c3b",
+  "binding": "55df47e5e6443effdcbfb7eaf189f1340bdccdfe809f4b94a53660c457c429c6",
   "tasks": {
     "T105": {
       "taskDigest": "5ed1595bc86fa576f655721e0684cc8e3b5e67b179b67458050bc569f7126c32",

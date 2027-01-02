@@ -48,6 +48,9 @@ export function createRoleplay(transport: Transport, context: PhoneContractConte
   let readScopeLost = false;
   let selectionCheck: SelectionCheck | undefined;
   let selectionReceipt: SelectionReceipt | undefined;
+  // Nonrecoverable command uncertainty cannot be promoted into a fresh
+  // practice or an inferred selection merely by clearing the visible panel.
+  let blockedAfterUncertainCommand = false;
   // This evidence belongs only to this controller's authenticated binding.
   // NODE and ENTRY agreeing with each other are insufficient if both lag a
   // previously established node. The node status itself is CAS-versioned;
@@ -75,10 +78,11 @@ export function createRoleplay(transport: Transport, context: PhoneContractConte
       if (verifiedNode) delete verifiedNode.historyKey;
       selectionSource = undefined;
       selectionCheck = undefined;
+      blockedAfterUncertainCommand = false;
     }
     // Losing write authority also ends pending command reconciliation. A
     // separately still-authorized reader can retain only its source fact.
-    if (!writable()) selectionCheck = undefined;
+    if (!writable()) { selectionCheck = undefined; blockedAfterUncertainCommand = false; }
     selectionReceipt = undefined;
     session = undefined; turns = []; held = undefined; startVersion = undefined;
     show({ kind: 'unavailable' });
@@ -367,6 +371,7 @@ export function createRoleplay(transport: Transport, context: PhoneContractConte
   async function open(): Promise<void> {
     if (busy || signal.cancelled) return;
     if (!sameBinding() || ((session || startVersion || held) && !writable())) { unavailable(); return; }
+    if (blockedAfterUncertainCommand) { show({ kind: 'unconfirmed' }); return; }
     if (state === 'unconfirmed' && !selectionCheck) return;
     if (selectionCheck) {
       busy = true; show({ kind: 'loading' });
@@ -422,6 +427,7 @@ export function createRoleplay(transport: Transport, context: PhoneContractConte
   }
   async function uncertain(active?: Session): Promise<void> {
     held = undefined; selectionCheck = undefined; selectionReceipt = undefined;
+    blockedAfterUncertainCommand = true;
     // No result or subsequent READY pointer is a receipt for a missing write.
     // Re-check the authority, never dispatch another command from this state.
     const current = await currentEntry(active);
@@ -481,7 +487,7 @@ export function createRoleplay(transport: Transport, context: PhoneContractConte
       && turn.createdAt === chosen.createdAt;
   }
   async function act(action: Action, retry = false): Promise<string | undefined> {
-    if (busy || signal.cancelled) return;
+    if (busy || signal.cancelled || blockedAfterUncertainCommand) return;
     if (!writable()) { unavailable(); return; }
     if (retry ? (state !== 'hold' && state !== 'resume') || held !== action
       : action.kind === 'start' ? state !== 'ready' : state !== 'open') return;
