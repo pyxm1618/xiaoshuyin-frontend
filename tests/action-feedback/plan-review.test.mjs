@@ -1986,3 +1986,71 @@ describe('T111 review feedback selection and expandable snapshot basis', () => {
     }
   });
 });
+
+describe('T118 ordinary progress host: only a lawful review exit notifies the mounted review component',()=>{
+  async function host(chapter, options={}){
+    let pageDefinition;
+    vi.stubGlobal('Page',p=>{pageDefinition=p;});
+    await import('../../apps/miniprogram/pages/family-entry/index');
+    const events=[];
+    const mounted={configure(){},clear(){},returnToReviewChoices:vi.fn(()=>events.push('review-exit'))};
+    const goal={configure(){},clear(){},leaveGoalChapter:vi.fn(()=>events.push('goal-exit')),
+      takeConfirmedReturn:vi.fn(()=>options.goalTarget)};
+    const view={...pageDefinition,data:{...pageDefinition.data,chapter,entry:options.entry??{kind:'detail'},
+      reviewVisible:options.reviewVisible!==false,contractVisible:options.contractVisible!==false},
+      focusedStory:options.focusedStory,lastConfirmedCase:caseId,
+      screen:{select:vi.fn(()=>events.push('focus-progress')),open:vi.fn(()=>events.push('goal-return'))},
+      selectComponent:vi.fn(id=>id==='#family-review'?options.unmounted?undefined:mounted:
+        id==='#understanding-goal'?goal:undefined),
+      closeSavedSummary(){events.push('close-summary');},
+      setData(patch,done){events.push('navigate:'+patch.chapter);this.data={...this.data,...patch};done?.();}
+    };
+    const go=value=>view.showChapter({currentTarget:{dataset:{chapter:value}}});
+    return {view,events,mounted,goal,go};
+  }
+  it.each(['','story','goal','plan','alliance','contract'])('review to %j: notify exactly once before navigation',async next=>{
+    const f=await host('review');f.go(next);
+    expect(f.events).toEqual(['review-exit','close-summary','navigate:'+next]);
+    expect(f.mounted.returnToReviewChoices).toHaveBeenCalledTimes(1);
+    expect(f.view.data.chapter).toBe(next);
+  });
+  it('notifies before existing focusedStory early navigation',async()=>{
+    const f=await host('review',{focusedStory:true});f.go('');
+    expect(f.events).toEqual(['review-exit','close-summary','focus-progress']);
+    expect(f.mounted.returnToReviewChoices).toHaveBeenCalledTimes(1);
+    expect(f.view.screen.select).toHaveBeenCalledWith('progress');
+  });
+  it.each(['review','__proto__','toString','forbidden',undefined,3])('staying or invalid target %j does not withdraw review',async next=>{
+    const f=await host('review');f.go(next);
+    expect(f.mounted.returnToReviewChoices).not.toHaveBeenCalled();
+    expect(f.events).toEqual(next==='review'?['close-summary','navigate:review']:[]);
+    expect(f.view.data.chapter).toBe('review');
+  });
+  it.each([
+    {next:'contract',options:{contractVisible:false}},
+    {next:'review',options:{reviewVisible:false}},
+    {next:'',options:{entry:{kind:'current'}}},
+    {next:'',options:{entry:{kind:'detail',focusUnderstanding:true}}},
+  ])('does not notify or navigate for original invalid/hidden/non-detail target %#',async({next,options})=>{
+    const f=await host('review',options);f.go(next);
+    expect(f.mounted.returnToReviewChoices).not.toHaveBeenCalled();
+    expect(f.view.selectComponent).not.toHaveBeenCalled();expect(f.events).toEqual([]);
+    expect(f.view.data.chapter).toBe('review');
+  });
+  it.each(['story','alliance','contract','plan',''])('normal exit of different chapter %j does not notify review',async current=>{
+    const f=await host(current);f.go('review');
+    expect(f.mounted.returnToReviewChoices).not.toHaveBeenCalled();
+    expect(f.events).toEqual(['close-summary','navigate:review']);
+  });
+  it('preserves old goal notification, confirmed return, and missing review mount navigation',async()=>{
+    const target={caseId,version:locator.version};
+    const f=await host('goal',{goalTarget:target});f.go('');
+    expect(f.events).toEqual(['goal-exit','close-summary','goal-return']);
+    expect(f.goal.leaveGoalChapter).toHaveBeenCalledTimes(1);expect(f.goal.takeConfirmedReturn).toHaveBeenCalledTimes(1);
+    expect(f.view.screen.open).toHaveBeenCalledWith(target);expect(f.mounted.returnToReviewChoices).not.toHaveBeenCalled();
+    vi.resetModules();
+    const missing=await host('review',{unmounted:true});missing.go('');
+    expect(missing.events).toEqual(['close-summary','navigate:']);
+    expect(missing.view.data.chapter).toBe('');expect(missing.mounted.returnToReviewChoices).not.toHaveBeenCalled();
+  });
+});
