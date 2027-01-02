@@ -18,10 +18,12 @@ const session = { id: sessionId, caseId, familyId: family, actorPersonId: person
   compliancePolicyRef: 'synthetic', adapterRef: 'synthetic', selectedTurnId: null, revision: 1,
   createdAt: date, completedAt: null };
 
-function fixture({ approved = true, hold = false, turnResults = [], roleplayContext } = {}) {
-  const { transport: actor } = scenario({ '/api/v1/cases': [200, { items: [{ ...overview, status: 'OPEN' }] }] });
+function fixture({ approved = true, hold = false, turnResults = [], roleplayContext, entryOverride, actorOverrides = {} } = {}) {
+  const { transport: actor } = scenario({ '/api/v1/cases': [200, { items: [{ ...overview, status: 'OPEN' }] }], ...actorOverrides });
   let nodeStatus = 'IN_PROGRESS';
+  let nodeRevision = 1;
   const calls = [];
+  const entryReads = [];
   const turns = [];
   const views = [];
   let turnRequest = 0;
@@ -32,8 +34,19 @@ function fixture({ approved = true, hold = false, turnResults = [], roleplayCont
       let payload;
       if (options.method === 'GET') {
         const completed = nodeStatus === 'COMPLETED';
-        payload = { ...assessmentNode, node: { ...assessmentNode.node, nodeCode: 'A4003', sourceNodeCode: 'A4003',
-          status: nodeStatus, outputRefs: completed ? [{ type: 'SCENE_ARTIFACT', id: referenceId }] : [] }, artifacts: completed ? [{
+        if (path === basePath + '/entry') {
+          const url = new URL(options.url);
+          const knownSession = url.searchParams.get('sessionId');
+          entryReads.push({ sessionId: knownSession, method: options.method, body: options.data, authorization: options.header.Authorization });
+          const common = { caseId, caseVersion: locator.version, nodeCode: 'A4003', scenePackageVersion: 'v1', nodeRevision };
+          if (completed) payload = { ...common, kind: 'HISTORY', reference: { artifactId: referenceId, revision: 1, roundNumber: 1, professionalContentVersion } };
+          else if (roleplayContext && !roleplayContext.phoneContractRoleplay) { statusCode = 409; payload = { code: 'PHONE_USE_CONTRACT_PACKAGE_DRIFT', message: 'synthetic authority changed' }; }
+          else if (!approved) payload = { ...common, kind: 'HOLD', reasonCode: 'PROFESSIONAL_CONTENT_UNAVAILABLE' };
+          else payload = knownSession ? { ...common, kind: 'READY', mode: 'RESUME', professionalContentVersion, session: { id: knownSession, revision: 1 } }
+            : { ...common, kind: 'READY', mode: 'START', professionalContentVersion };
+          if (entryOverride) ({ statusCode, payload } = entryOverride({ statusCode, payload, knownSession, reads: entryReads.length, writes: calls.length }));
+        } else payload = { ...assessmentNode, node: { ...assessmentNode.node, nodeCode: 'A4003', sourceNodeCode: 'A4003',
+          status: nodeStatus, revision: nodeRevision, outputRefs: completed ? [{ type: 'SCENE_ARTIFACT', id: referenceId }] : [] }, artifacts: completed ? [{
           id: referenceId, type: 'PHONE_USE_ROLEPLAY_SELECTION', schemaVersion: 'v1', sourceNodeCode: 'A4003',
           revision: 1, data: { actorPersonId: person, provenance: 'SIMULATION', professionalContentVersion,
             roleplaySessionId: sessionId, selectedTurnId: firstTurnId, roundNumber: 1 },
@@ -43,7 +56,7 @@ function fixture({ approved = true, hold = false, turnResults = [], roleplayCont
         const body = JSON.parse(options.data);
         calls.push([path, body, options.header['Idempotency-Key']]);
         if (path === basePath && hold && calls.length === 1) {
-          payload = { kind: 'HOLD', nodeCode: 'A4003', status: 'IN_PROGRESS', nodeRevision: 2, reasonCode: 'DOWNSTREAM_AI_UNAVAILABLE' };
+          payload = { kind: 'HOLD', nodeCode: 'A4003', status: 'IN_PROGRESS', nodeRevision: ++nodeRevision, reasonCode: 'DOWNSTREAM_AI_UNAVAILABLE' };
         } else if (path === basePath) {
           statusCode = 201;
           payload = session;
@@ -54,7 +67,7 @@ function fixture({ approved = true, hold = false, turnResults = [], roleplayCont
             return { abort() {} };
           }
           if (outcome === 'hold') {
-            payload = { kind: 'HOLD', nodeCode: 'A4003', status: 'IN_PROGRESS', nodeRevision: 2, reasonCode: 'DOWNSTREAM_AI_UNAVAILABLE' };
+            payload = { kind: 'HOLD', nodeCode: 'A4003', status: 'IN_PROGRESS', nodeRevision: ++nodeRevision, reasonCode: 'DOWNSTREAM_AI_UNAVAILABLE' };
           } else {
             statusCode = 201;
             payload = {
@@ -69,13 +82,13 @@ function fixture({ approved = true, hold = false, turnResults = [], roleplayCont
           turns[0] = { ...turns[0], userRating: body.rating };
           payload = turns[0];
         } else {
-          nodeStatus = 'COMPLETED';
+          nodeStatus = 'COMPLETED'; nodeRevision++;
           payload = { session: { ...session, status: 'COMPLETED', completedAt: date, selectedTurnId: firstTurnId,
             revision: 2 }, selectedTurn: turns[0] };
         }
       }
       queueMicrotask(() => options.success({ statusCode, data: JSON.stringify(payload),
-        header: { 'content-type': 'application/json' } }));
+        header: { 'content-type': 'application/json', ...(path === basePath + '/entry' ? { 'Cache-Control': 'private, no-store' } : {}) } }));
       return { abort() {} };
     },
   } });
@@ -87,7 +100,7 @@ function fixture({ approved = true, hold = false, turnResults = [], roleplayCont
   const current = roleplayContext ?? (approved ? context : { ...testReadContext, phoneContractRead: true });
   const build = requestOwner => createRoleplay(transport, current, locator, view => views.push(view),
     async () => 'synthetic-key-' + calls.length, requestOwner.signal);
-  return { actions: build(owner), reopen: () => build(createRequestOwner()).open(), calls, views, owner, transport };
+  return { actions: build(owner), reopen: () => build(createRequestOwner()).open(), calls, views, owner, transport, entryReads };
 }
 
 it('starts, sends two simulated turns, rates a server reply and saves the selected simulation', async () => {
@@ -123,11 +136,11 @@ it('shows a recoverable service HOLD and does not create sessions of its own wit
   await unavailable.actions.open();
   await unavailable.actions.act({ kind: 'start' });
   await unavailable.actions.retry();
-  expect(unavailable.views.at(-1)).toEqual({ kind: 'hold', reason: 'PROFESSIONAL_CONTENT_NOT_VERIFIED', canResume: false });
+  expect(unavailable.views.at(-1)).toEqual({ kind: 'hold', reason: 'PROFESSIONAL_CONTENT_UNAVAILABLE', canResume: false });
   expect(unavailable.calls).toEqual([]);
 });
 
-async function mountPanel(transport) {
+async function mountPanel(transport, panelContext = context) {
   vi.resetModules();
   let registration;
   vi.stubGlobal('Component', options => { registration = options; });
@@ -138,7 +151,7 @@ async function mountPanel(transport) {
     data: structuredClone(registration.data),
     setData(update) { Object.assign(this.data, update); },
   };
-  panel.configure(transport, context, locator);
+  panel.configure(transport, panelContext, locator);
   return panel;
 }
 
@@ -299,4 +312,192 @@ it('does not let a late old-practice receipt clear a new practice draft or repla
   } finally {
     vi.unstubAllGlobals();
   }
+});
+
+// T105: the ordinary host passes no approved version or session. An explicit
+// server START must be used, and entering the panel itself writes nothing.
+it('T105 ordinary parent opens the registered A4003 panel without an injected version, then explicitly starts', async () => {
+  try {
+    const { transport, calls, entryReads } = fixture();
+    const panel = await mountPanel(transport, { ...testReadContext });
+    await panel.openRoleplay();
+    expect(panel.data.practice).toEqual({ kind: 'ready' });
+    expect(calls).toEqual([]);
+    expect(entryReads).toEqual([{ sessionId: null, method: 'GET', body: undefined, authorization: 'Bearer ' + testReadContext.bearerToken }]);
+    panel.startPractice();
+    await vi.waitFor(() => expect(panel.data.practice.kind).toBe('open'));
+    expect(entryReads).toHaveLength(2);
+    expect(calls).toHaveLength(1);
+    expect(calls[0][1]).toEqual({ expectedCaseVersion: locator.version, professionalContentVersion });
+    expect(calls[0][2]).toBeTruthy();
+  } finally { vi.unstubAllGlobals(); }
+});
+
+const ordinaryContext = { ...testReadContext };
+function changedEntry(change) { return ({ statusCode, payload }) => ({ statusCode, payload: change(payload) }); }
+
+it.each(['PROFESSIONAL_CONTENT_UNAVAILABLE','DOWNSTREAM_AI_UNAVAILABLE'])('T105 initial %s is read-only HOLD; checking again never starts a session', async reasonCode => {
+  try {
+    let ready = false;
+    const actual = fixture({ entryOverride: ({ statusCode, payload }) => ({ statusCode, payload: ready ? payload : {
+      caseId, caseVersion: locator.version, nodeCode: 'A4003', scenePackageVersion: 'v1', nodeRevision: payload.nodeRevision, kind: 'HOLD', reasonCode,
+    } }) });
+    const panel = await mountPanel(actual.transport, ordinaryContext);
+    await panel.openRoleplay();
+    expect(panel.data.practice).toEqual({ kind: 'hold', reason: reasonCode, canResume: false });
+    panel.startPractice(); await panel.retryPractice(); await panel.refreshPractice();
+    expect(actual.calls).toHaveLength(0);
+    ready = true;
+    await panel.refreshPractice();
+    expect(panel.data.practice).toEqual({ kind: 'ready' });
+    expect(actual.calls).toHaveLength(0);
+  } finally { vi.unstubAllGlobals(); }
+});
+
+it.each([
+  ['different Case', p => ({ ...p, caseId: 'f0000000-0000-4000-8000-000000000099' })],
+  ['different case version', p => ({ ...p, caseVersion: p.caseVersion + 1 })],
+  ['different node revision', p => ({ ...p, nodeRevision: p.nodeRevision + 1 })],
+  ['wrong package', p => ({ ...p, scenePackageVersion: 'other' })],
+  ['unknown open session pointer', p => ({ ...p, mode: 'RESUME', session: { id: sessionId, revision: 1 } })],
+])('T105 initial %s refuses all practice writes', async (_name, change) => {
+  try {
+    const actual = fixture({ entryOverride: changedEntry(change) });
+    const panel = await mountPanel(actual.transport, ordinaryContext);
+    await panel.openRoleplay();
+    expect(panel.data.practice).toEqual({ kind: 'unavailable' });
+    panel.startPractice(); await panel.retryPractice(); await panel.resumePractice();
+    expect(actual.calls).toHaveLength(0);
+  } finally { vi.unstubAllGlobals(); }
+});
+
+it.each([401,403,404,409,422,500])('T105 actual declared HTTP %i does not expose a start or convert error to HOLD', async statusCode => {
+  try {
+    const actual = fixture({ entryOverride: () => ({ statusCode, payload: { code: ({401:'UNAUTHENTICATED',403:'FORBIDDEN',404:'CASE_NOT_FOUND',409:'STALE_CASE_VERSION',422:'VALIDATION_ERROR',500:'INTERNAL_ERROR'})[statusCode], message: 'synthetic service response' } }) });
+    const panel = await mountPanel(actual.transport, ordinaryContext);
+    await panel.openRoleplay();
+    expect(panel.data.practice).toEqual({ kind: 'unavailable' });
+    panel.startPractice(); await panel.retryPractice();
+    expect(actual.calls).toHaveLength(0);
+  } finally { vi.unstubAllGlobals(); }
+});
+
+it('T105 minor or a different signed-in person never queries adult capability', async () => {
+  try {
+    for (const profile of [{ ageBand:'MINOR', minorMode:true },{ ageBand:'ADULT', minorMode:false }]) {
+      const actual = fixture({ actorOverrides: { '/api/v1/me': [200, { account: { id: testReadContext.accountId, createdAt: date, status:'ACTIVE' }, person: {
+        id: profile.minorMode ? person : 'f0000000-0000-4000-8000-000000000099', createdAt: date,
+        profile: { ...profile, verifiedSource:'SELF_STATEMENT' },
+      } }] } });
+      const panel = await mountPanel(actual.transport, ordinaryContext);
+      await panel.openRoleplay();
+      expect(panel.data.practice).toEqual({kind:'unavailable'});
+      panel.startPractice(); await panel.retryPractice();
+      expect(actual.entryReads).toHaveLength(0); expect(actual.calls).toHaveLength(0);
+      panel.clear();
+    }
+  } finally { vi.unstubAllGlobals(); }
+});
+
+it('T105 a published version change between reading START and clicking it cannot dispatch the previous version', async () => {
+  try {
+    const actual = fixture({ entryOverride: ({ statusCode, payload, reads }) => ({ statusCode, payload: reads === 1 ? payload : { ...payload, professionalContentVersion:'authorized-synthetic-v2' } }) });
+    const panel = await mountPanel(actual.transport, ordinaryContext);
+    await panel.openRoleplay(); expect(panel.data.practice.kind).toBe('ready');
+    panel.startPractice(); await vi.waitFor(() => expect(panel.data.practice.kind).toBe('unavailable'));
+    expect(actual.calls).toHaveLength(0); expect(actual.entryReads).toHaveLength(2);
+  } finally { vi.unstubAllGlobals(); }
+});
+
+it('T105 ordinary parent uses the same verified session on hot continue; cold completed HISTORY is a read-only reference', async () => {
+  try {
+    const actual = fixture();
+    const panel = await mountPanel(actual.transport, ordinaryContext);
+    await panel.openRoleplay(); panel.startPractice(); await vi.waitFor(() => expect(panel.data.practice.kind).toBe('open'));
+    panel.updatePracticeInput({ detail:{value:'合成第一轮'} }); await panel.submitPracticeTurn();
+    panel.updatePracticeInput({ detail:{value:'合成未发送第二轮'} });
+    const before = actual.calls.length;
+    await panel.openRoleplay(); // visible same-panel menu must not create or discard the current session
+    expect(panel.data.practice).toMatchObject({kind:'resume',turns:[{id:firstTurnId,roundNumber:1}]});
+    await panel.resumePractice();
+    await panel.refreshPractice();
+    expect(panel.data.practice).toMatchObject({kind:'resume',turns:[{id:firstTurnId,roundNumber:1}]});
+    expect(panel.data.practiceInput).toBe('合成未发送第二轮');
+    await panel.resumePractice();
+    expect(panel.data.practice).toMatchObject({kind:'open',turns:[{id:firstTurnId,roundNumber:1}]});
+    expect(actual.calls).toHaveLength(before);
+    await panel.submitPracticeTurn();
+    expect(panel.data.practiceInput).toBe('');
+    panel.ratePractice({currentTarget:{dataset:{turnId:firstTurnId,rating:4}}});
+    await vi.waitFor(() => expect(panel.data.practice.turns[0].userRating).toBe(4));
+    panel.selectPractice({currentTarget:{dataset:{turnId:firstTurnId}}});
+    await vi.waitFor(() => expect(panel.data.practice.kind).toBe('saved'));
+    expect(actual.calls.map(([path])=>path.split('/').at(-1))).toEqual(['roleplays','turns','turns','rate','select']);
+    expect(actual.entryReads.slice(0,2).every(read=>read.sessionId===null)).toBe(true);
+    expect(actual.entryReads.slice(2).every(read=>read.sessionId===sessionId)).toBe(true);
+    panel.clear();
+    const cold = await mountPanel(actual.transport, ordinaryContext);
+    await cold.openRoleplay();
+    expect(cold.data.practice).toEqual({kind:'saved-reference',version:professionalContentVersion,round:1});
+    cold.startPractice(); await cold.resumePractice(); await cold.retryPractice();
+    expect(actual.calls).toHaveLength(5); expect(actual.entryReads.at(-1).sessionId).toBe(null);
+  } finally { vi.unstubAllGlobals(); }
+});
+
+it.each([
+  ['wrong session', p=>({...p,session:{...p.session,id:'f0000000-0000-4000-8000-000000000099'}})],
+  ['wrong revision', p=>({...p,session:{...p.session,revision:p.session.revision+1}})],
+  ['wrong version', p=>({...p,professionalContentVersion:'authorized-synthetic-v2'})],
+  ['returned START to known-session query', p=>{const {session,...rest}=p;return {...rest,mode:'START'};}],
+])('T105 known session with %s cannot send or reopen; old private draft disappears',async (_name,change)=>{
+  try {
+    let changed=false;
+    const actual=fixture({entryOverride:({statusCode,payload,knownSession})=>({statusCode,payload:changed&&knownSession?change(payload):payload})});
+    const panel=await mountPanel(actual.transport,ordinaryContext);
+    await panel.openRoleplay();panel.startPractice();await vi.waitFor(()=>expect(panel.data.practice.kind).toBe('open'));
+    panel.updatePracticeInput({detail:{value:'合成第一轮'}});await panel.submitPracticeTurn();
+    panel.updatePracticeInput({detail:{value:'不应继续发送的本人旧草稿'}});changed=true;
+    await panel.submitPracticeTurn();
+    expect(panel.data.practice).toEqual({kind:'unavailable'});expect(panel.data.practiceInput).toBe('');
+    expect(actual.calls).toHaveLength(2);
+  } finally {vi.unstubAllGlobals();}
+});
+
+it('T105 preflight HOLD retains the exact round and expression without dispatch; repeat HOLD remains read-only until explicit recovery',async()=>{
+  try {
+    let hold=false;
+    const actual=fixture({entryOverride:({statusCode,payload,knownSession})=>{
+      if(!hold||!knownSession)return {statusCode,payload};
+      const {kind,mode,session,professionalContentVersion,...common}=payload;
+      return {statusCode,payload:{...common,kind:'HOLD',reasonCode:'DOWNSTREAM_AI_UNAVAILABLE'}};
+    }});
+    const panel=await mountPanel(actual.transport,ordinaryContext);
+    await panel.openRoleplay();panel.startPractice();await vi.waitFor(()=>expect(panel.data.practice.kind).toBe('open'));
+    panel.updatePracticeInput({detail:{value:'合成第一轮'}});await panel.submitPracticeTurn();
+    panel.updatePracticeInput({detail:{value:'合成第二轮'}});hold=true;await panel.submitPracticeTurn();
+    expect(panel.data.practice).toMatchObject({kind:'hold',canResume:true,pending:'合成第二轮',turns:[{id:firstTurnId}]});
+    expect(actual.calls).toHaveLength(2);
+    await panel.retryPractice();expect(actual.calls).toHaveLength(2);expect(panel.data.practice.turns).toHaveLength(1);
+    hold=false;await panel.retryPractice();expect(actual.calls).toHaveLength(3);
+    expect(panel.data.practice.turns.map(t=>t.roundNumber)).toEqual([1,2]);expect(panel.data.practiceInput).toBe('');
+  } finally{vi.unstubAllGlobals();}
+});
+
+it.each([
+  ['artifact mismatch',r=>({...r,artifactId:'f0000000-0000-4000-8000-000000000099'})],
+  ['artifact revision mismatch',r=>({...r,revision:r.revision+1})],
+  ['round mismatch',r=>({...r,roundNumber:r.roundNumber+1})],
+  ['professional version mismatch',r=>({...r,professionalContentVersion:'authorized-synthetic-v2'})],
+])('T105 %s cannot convert selection or cold reentry into saved history',async(_name,change)=>{
+  try {
+    const actual=fixture({entryOverride:({statusCode,payload})=>({statusCode,payload:payload.kind==='HISTORY'?{...payload,reference:change(payload.reference)}:payload})});
+    const panel=await mountPanel(actual.transport,ordinaryContext);
+    await panel.openRoleplay();panel.startPractice();await vi.waitFor(()=>expect(panel.data.practice.kind).toBe('open'));
+    for(const text of ['合成第一轮','合成第二轮']){panel.updatePracticeInput({detail:{value:text}});await panel.submitPracticeTurn();}
+    panel.ratePractice({currentTarget:{dataset:{turnId:firstTurnId,rating:4}}});await vi.waitFor(()=>expect(panel.data.practice.turns[0].userRating).toBe(4));
+    panel.selectPractice({currentTarget:{dataset:{turnId:firstTurnId}}});await vi.waitFor(()=>expect(panel.data.practice.kind).toBe('unconfirmed'));
+    expect(actual.calls).toHaveLength(5); panel.clear();
+    const cold=await mountPanel(actual.transport,ordinaryContext);await cold.openRoleplay();
+    expect(cold.data.practice.kind).toBe('unavailable');cold.startPractice();await cold.retryPractice();expect(actual.calls).toHaveLength(5);
+  } finally{vi.unstubAllGlobals();}
 });
