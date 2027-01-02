@@ -18,7 +18,7 @@ const session = { id: sessionId, caseId, familyId: family, actorPersonId: person
   compliancePolicyRef: 'synthetic', adapterRef: 'synthetic', selectedTurnId: null, revision: 1,
   createdAt: date, completedAt: null };
 
-function fixture({ approved = true, hold = false, turnResults = [], roleplayContext, entryOverride, actorOverrides = {}, readFault, selectOutcome, nodeOverride, selectReceiptOverride, writeFault, selectWire, selectNativeFailure, selectPending, selectNativeThrow, localSelectFailure, independentHistoryAfterLocalReject, selectNoCommit, otherWriteWire, afterBusiness, commits=[], initialRevision=1, concurrentProgress, preReadProgress, commandHoldReason, turnSource } = {}) {
+function fixture({ approved = true, hold = false, turnResults = [], roleplayContext, entryOverride, actorOverrides = {}, readFault, selectOutcome, nodeOverride, selectReceiptOverride, writeFault, selectWire, selectNativeFailure, selectPending, selectNativeThrow, localSelectFailure, independentHistoryAfterLocalReject, selectNoCommit, otherWriteWire, afterBusiness, commits=[], initialRevision=1, concurrentProgress, preReadProgress, commandHoldReason, turnSource, turnIdForRound } = {}) {
   const { transport: actor } = scenario({ '/api/v1/cases': [200, { items: [{ ...overview, status: 'OPEN' }] }], ...actorOverrides });
   let nodeStatus = 'IN_PROGRESS';
   let nodeRevision = initialRevision;
@@ -93,7 +93,7 @@ function fixture({ approved = true, hold = false, turnResults = [], roleplayCont
           } else {
             statusCode = 201;
             payload = {
-              id: turns.length ? secondTurnId : firstTurnId, sessionId, roundNumber: turns.length + 1,
+              id: turnIdForRound?.(turns.length+1) ?? (turns.length ? secondTurnId : firstTurnId), sessionId, roundNumber: turns.length + 1,
               simulatedChildInput: body.simulatedChildInput, simulatedParentOutput: '合成服务端回复 ' + (turns.length + 1),
               provenance: 'SIMULATION', modelRef: 'synthetic-model', promptVersionRef: 'synthetic-prompt',
               ...turnSource?.(turns.length+1),
@@ -2356,5 +2356,44 @@ it.each(['omitted','null','scope-denial','exit'])
     await p.openRoleplay();expect(p.data.practice).toEqual({kind:'saved-reference',version:professionalContentVersion,round:2});
     expect(actual.calls.length).toBe(n);expect(p.data.practiceInput).toBe('');
     if(kind==='scope-denial'||kind==='exit')expect(actual.entryReads.at(-1).sessionId).toBeNull();
+  }finally{vi.unstubAllGlobals();}
+});
+
+// F13-R2: the persisted UUID is global. A bad artifact's claimed session
+// cannot hide an already verified turn's immutable origin after display loss.
+it.each([
+ ['first','missing'],['second','missing'],['second','direct'],['second','scope'],['first','split'],
+ ['second','equivalent-uuid'],['second','same-slot'],['second','same-id-other-round'],['third','unknown'],
+])('F13-R2 observed identity %s with %s is reconciled only with real current authority',async(which,fault)=>{
+  try{
+    let phase='normal';
+    const third='f0000000-0000-4000-8000-000000000098',other='a0000000-0000-4000-8000-000000000097';
+    const actual=fixture({initialRevision:8,turnIdForRound:n=>n===1?firstTurnId:n===2?secondTurnId:third,
+      entryOverride:o=>o.payload.kind!=='HISTORY'?o:
+        phase==='scope'?{...o,payload:{...o.payload,caseId:referenceId}}:
+        phase==='split'?{...o,payload:{...o.payload,nodeRevision:o.payload.nodeRevision+1}}:
+        phase==='bad'&&fault==='same-id-other-round'?{...o,payload:{...o.payload,reference:{...o.payload.reference,roundNumber:3}}}:o,
+      nodeOverride:p=>{
+        if(!p.artifacts.length)return p;
+        if(phase==='missing')return {...p,artifacts:[]};
+        return {...p,artifacts:p.artifacts.map(a=>({...a,data:{...a.data,
+          modelRef:'synthetic-model',promptVersionRef:'synthetic-prompt',
+          ...(phase==='bad'?fault==='same-slot'?{selectedTurnId:other}:fault==='same-id-other-round'?{roundNumber:3}:
+            {roleplaySessionId:other,...(fault==='equivalent-uuid'?{selectedTurnId:a.data.selectedTurnId.toUpperCase()}:{} )}:{})}}))};
+      }});
+    const p=await f02SecondRated(actual);p.updatePracticeInput({detail:{value:'尚未派的本人草稿'}});
+    const selected=which==='first'?firstTurnId:which==='third'?third:secondTurnId;
+    if(which==='third')await f13PeerCommand(actual,'turns',{expectedSessionRevision:1,simulatedChildInput:'A从未观察的第三轮'});
+    await f13PeerCommand(actual,'rate',{turnId:selected,rating:3});await f13ChoosePeer(actual,selected);
+    const n=actual.calls.length;
+    phase=fault==='direct'?'bad':fault==='scope'?'scope':fault==='split'?'split':'missing';
+    await p.submitPracticeTurn();expect(['unavailable','read-pending']).toContain(p.data.practice.kind);expect(actual.calls.length).toBe(n);
+    if(which!=='third'){
+      phase='bad';await p.openRoleplay();expect(['unavailable','read-pending']).toContain(p.data.practice.kind);
+      await p.openRoleplay();expect(['unavailable','read-pending']).toContain(p.data.practice.kind);
+    }
+    phase='normal';await p.openRoleplay();
+    expect(p.data.practice).toEqual({kind:'saved-reference',version:professionalContentVersion,round:which==='first'?1:which==='third'?3:2});
+    expect(p.data.practiceInput).toBe('');expect(actual.calls.length).toBe(n);
   }finally{vi.unstubAllGlobals();}
 });

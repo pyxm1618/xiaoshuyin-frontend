@@ -28,6 +28,8 @@ type SelectionReceipt = { session: Session; turn: Turn };
 type ArtifactEvidence = { id: string; revision: number; fingerprint: string;
   sessionId: string; turnId: string; round: number; professionalFingerprint: string;
   modelFingerprint: string | undefined; promptFingerprint: string | undefined };
+type TurnSlot = Pick<ArtifactEvidence, 'turnId' | 'sessionId' | 'round'>;
+type TurnIdentity = TurnSlot & Pick<ArtifactEvidence, 'professionalFingerprint' | 'modelFingerprint' | 'promptFingerprint'>;
 type Action = { kind: 'start' } | { kind: 'turn'; text: string }
   | { kind: 'rate'; turnId: string; rating: number } | { kind: 'select'; turnId: string };
 export type RoleplayState =
@@ -70,7 +72,7 @@ export function createRoleplay(transport: Transport, context: PhoneContractConte
   // Source identity of an already verified TURN is not proof that it was
   // selected. It must survive clearing the private display on an untrusted
   // read within the same binding, without retaining the original text/rating.
-  const knownPracticeSources = new Map<string, Map<string, TurnSource>>();
+  const knownPracticeSources = new Map<string, TurnSource>();
   // A mounted practice is scoped to the original ordinary authority, never an injected content version.
   const binding = { accountId: context.accountId, personId: context.personId, familyId: context.familyId,
     bearerToken: context.bearerToken, caseId: locator.caseId, version: locator.version };
@@ -306,7 +308,7 @@ export function createRoleplay(transport: Transport, context: PhoneContractConte
     return { id: artifact.id, revision: artifact.revision, fingerprint, sessionId, turnId, round, professionalFingerprint,
       modelFingerprint: model.fingerprint, promptFingerprint: prompt.fingerprint };
   }
-  function compatibleSources(old: ArtifactEvidence, next: ArtifactEvidence): boolean {
+  function compatibleSources(old: TurnIdentity, next: TurnIdentity): boolean {
     const compatible = (before: string | undefined, after: string | undefined) =>
       before === undefined || after === undefined || before === after;
     return compatible(old.modelFingerprint, next.modelFingerprint) && compatible(old.promptFingerprint, next.promptFingerprint);
@@ -315,21 +317,53 @@ export function createRoleplay(transport: Transport, context: PhoneContractConte
     return old.id === next.id && old.revision === next.revision && old.fingerprint === next.fingerprint
       && compatibleSources(old, next);
   }
-  function consistentObservedTurn(next: ArtifactEvidence): boolean {
-    // A new artifact can select another legitimate turn. It cannot recast
-    // the same stored turn's previously observed immutable origin or slot.
-    // Even a cold reader gains this minimal evidence after confirming C;
-    // unknown source values remain unknown, not fabricated local answers.
+  // PostgreSQL UUID equality is independent of textual hexadecimal case.
+  // Migration 017 makes turn.id global and (session_id, round_number)
+  // unique. An observed ID and its slot can never be reassigned.
+  const sameStoredUuid = (left: string, right: string) => left.toLowerCase() === right.toLowerCase();
+  const sameTurnSlot = (left: TurnSlot, right: TurnSlot) =>
+    sameStoredUuid(left.sessionId, right.sessionId) && left.round === right.round;
+  const sourceSlot = (source: TurnSource): TurnSlot =>
+    ({ sessionId: source.sessionId, turnId: source.id, round: source.roundNumber });
+  function identityFromSource(source: TurnSource): TurnIdentity | undefined {
+    const professionalFingerprint = artifactFingerprint(JSON.stringify(source.professionalContentVersion));
+    const model = sourceFingerprint(source.modelRef), prompt = sourceFingerprint(source.promptVersionRef);
+    if (professionalFingerprint === undefined || !model || !prompt) return undefined;
+    return { ...sourceSlot(source), professionalFingerprint,
+      modelFingerprint: model.fingerprint, promptFingerprint: prompt.fingerprint };
+  }
+  function consistentTurnIdentity(old: TurnIdentity, next: TurnIdentity): boolean {
+    const sameId = sameStoredUuid(old.turnId, next.turnId);
+    return sameId === sameTurnSlot(old, next)
+      && (!sameStoredUuid(old.sessionId, next.sessionId) || old.professionalFingerprint === next.professionalFingerprint)
+      && (!sameId || compatibleSources(old, next));
+  }
+  function consistentObservedTurn(next: ArtifactEvidence, exact?: TurnSource): boolean {
+    // Use the same identity relation for actually accepted TURN rows (A),
+    // an exact known selection (B), and independently confirmed artifacts
+    // (C). A genuinely unknown row or cold reader still has no prior claim.
     for (const old of observedArtifacts.values()) {
-      if (old.sessionId !== next.sessionId) {
-        if (old.turnId === next.turnId) return false;
-        continue;
-      }
-      if (old.professionalFingerprint !== next.professionalFingerprint
-        || (old.turnId === next.turnId) !== (old.round === next.round)
-        || (old.turnId === next.turnId && !compatibleSources(old, next))) return false;
+      if (!consistentTurnIdentity(old, next)) return false;
+    }
+    for (const source of knownPracticeSources.values()) {
+      const old = identityFromSource(source);
+      if (!old || !consistentTurnIdentity(old, next)) return false;
+    }
+    for (const source of [selectionSource, exact]) {
+      if (!source) continue;
+      const old = identityFromSource(source);
+      if (!old || !consistentTurnIdentity(old, next)) return false;
     }
     return true;
+  }
+  function unusedTurnSlot(next: TurnSlot): boolean {
+    // A newly issued successful TURN must be a fresh INSERT. Neither the
+    // global ID nor the session/round slot of an already verified row is
+    // available for a new receipt, even after the private display was lost.
+    const unused = (old: TurnSlot) => !sameStoredUuid(old.turnId, next.turnId) && !sameTurnSlot(old, next);
+    return [...knownPracticeSources.values()].every(source => unused(sourceSlot(source)))
+      && [...observedArtifacts.values()].every(unused)
+      && (!selectionSource || unused(sourceSlot(selectionSource)));
   }
   function consistentArtifactRows(node: Node, ref: Reference): boolean {
     // Migration 015's primary key and selection scope/version uniqueness
@@ -370,14 +404,14 @@ export function createRoleplay(transport: Transport, context: PhoneContractConte
       modelRef: turn.modelRef, promptVersionRef: turn.promptVersionRef, professionalContentVersion: owner.professionalContentVersion };
   }
   function rememberPracticeSource(owner: Session, turn: Turn): void {
-    const known = knownPracticeSources.get(owner.id) ?? new Map<string, TurnSource>();
-    if (!known.has(turn.id)) known.set(turn.id, turnSourceOf(owner, turn));
-    knownPracticeSources.set(owner.id, known);
+    // Called only for a verified fresh persisted turn. Key by its global
+    // identity, not by the session a later response happens to claim.
+    knownPracticeSources.set(turn.id.toLowerCase(), turnSourceOf(owner, turn));
   }
   function sourceFor(data: Artifact['data'], exact?: TurnSource): TurnSource | undefined {
     if (exact) return exact;
-    const retained = typeof data.roleplaySessionId === 'string' && typeof data.selectedTurnId === 'string'
-      ? knownPracticeSources.get(data.roleplaySessionId)?.get(data.selectedTurnId) : undefined;
+    const retained = typeof data.selectedTurnId === 'string'
+      ? knownPracticeSources.get(data.selectedTurnId.toLowerCase()) : undefined;
     if (retained) return retained;
     const sameTurn = (source: Pick<Turn, 'sessionId' | 'id'>) => source.sessionId === data.roleplaySessionId && source.id === data.selectedTurnId;
     const local = turns.find(sameTurn);
@@ -388,11 +422,6 @@ export function createRoleplay(transport: Transport, context: PhoneContractConte
     // Retain only the verified selected row's source identity, not its private
     // text. An unrelated turn or a truly cold binding has no local comparator.
     if (known) selectionSource = known;
-  }
-  function compatibleStatedSource(stated: unknown, known: string | null): boolean {
-    // A disclosed explicit contradiction is distinct from historical absence.
-    // Null/missing is not a claim of another model or prompt version.
-    return stated === undefined || stated === null || known === null || stated === known;
   }
   function storedArtifactId(value: unknown): value is string {
     // These two public data identifiers refer to the existing UUID session
@@ -413,34 +442,12 @@ export function createRoleplay(transport: Transport, context: PhoneContractConte
         && ref.roundNumber === exact.roundNumber && ref.professionalContentVersion === exact.professionalContentVersion)));
     const artifact = matching.length === 1 ? matching[0] : undefined;
     if (!artifact) return { kind: 'mismatch' };
-    // Migration 017's unique (session_id, round_number) also makes the
-    // *reverse* identity claim checkable: this known round cannot be another
-    // turn in the same session, even in a later correction.
-    if (selectionSource && selectionSource.sessionId === artifact.data.roleplaySessionId
-      && (ref.roundNumber === selectionSource.roundNumber) !== (artifact.data.selectedTurnId === selectionSource.id))
-      return { kind: 'source-conflict' };
-    // Apply the same existing unique (session, round) and exact stored
-    // session-version facts from an actually verified TURN even if an
-    // intervening malformed read forced us to discard its private display.
-    // A genuinely unknown round or cold reader has no such comparator.
-    let retainedVersion: string | undefined;
-    const retained = typeof artifact.data.roleplaySessionId === 'string'
-      ? knownPracticeSources.get(artifact.data.roleplaySessionId) : undefined;
-    for (const previous of retained?.values() ?? []) {
-      if ((ref.roundNumber === previous.roundNumber) !== (artifact.data.selectedTurnId === previous.id))
-        return { kind: 'source-conflict' };
-      retainedVersion = previous.professionalContentVersion;
-    }
     const known = sourceFor(artifact.data, exact);
-    const knownVersion = exact?.professionalContentVersion
-      ?? (requiredSession && requiredSession.id === artifact.data.roleplaySessionId ? requiredSession.professionalContentVersion
-        : selectionSource && selectionSource.sessionId === artifact.data.roleplaySessionId ? selectionSource.professionalContentVersion : retainedVersion);
-    if ((knownVersion !== undefined && ref.professionalContentVersion !== knownVersion)
-      || (known && (ref.roundNumber !== known.roundNumber
-        || !compatibleStatedSource(artifact.data.modelRef, known.modelRef)
-        || !compatibleStatedSource(artifact.data.promptVersionRef, known.promptVersionRef)))) return { kind: 'source-conflict' };
+    if (requiredSession && ref.professionalContentVersion !== requiredSession.professionalContentVersion)
+      return { kind: 'source-conflict' };
     const evidence = artifactEvidence(artifact);
-    if (!evidence || !consistentArtifactRows(node, ref) || !consistentObservedTurn(evidence)) return { kind: 'source-conflict' };
+    if (!evidence || !consistentArtifactRows(node, ref) || !consistentObservedTurn(evidence, known))
+      return { kind: 'source-conflict' };
     const historyKey = JSON.stringify([ref.artifactId, ref.revision, ref.roundNumber, ref.professionalContentVersion,
       artifact.data.roleplaySessionId, artifact.data.selectedTurnId]);
     return { kind: 'verified', historyKey, artifact: evidence, ...(known ? { known } : {}) };
@@ -531,7 +538,9 @@ export function createRoleplay(transport: Transport, context: PhoneContractConte
     return turn.sessionId === active.id && turn.simulatedChildInput === text.trim()
       && storedTurnText(turn.simulatedChildInput, 8000) && storedTurnText(turn.simulatedParentOutput, 16000)
       && !!turn.simulatedParentOutput.trim() && turn.roundNumber === turns.length + 1
-      && !turns.some(previous => previous.id === turn.id) && turn.provenance === 'SIMULATION'
+      && !turns.some(previous => previous.id === turn.id)
+      && unusedTurnSlot({ sessionId: turn.sessionId, turnId: turn.id, round: turn.roundNumber })
+      && turn.provenance === 'SIMULATION'
       && turn.userRating === null && currentTurnSource(turn.modelRef) && currentTurnSource(turn.promptVersionRef);
   }
   // An explicit retry for a rating or selection also names the retained
