@@ -1375,3 +1375,89 @@ test('write-dispatch observer fires at actual local platform handoff only, never
  expect(JSON.parse(sent.data)).toEqual(options.body);expect(sent.onWriteDispatch).toBeUndefined();
  expect(sent.header.onWriteDispatch).toBeUndefined();
 });
+
+// Only the two official #531 reads have this new response-head requirement.
+// Exercise their actual shared decoder directly; the existing adapter tests
+// still verify its native request dispatch and typed outcome delivery.
+describe('official private A4003 / A5001 / A5002 entries', () => {
+  const good = [
+    { 'Cache-Control': 'private, no-store' }, { 'cache-control': 'no-store, private' },
+    { 'CACHE-CONTROL': 'PRIVATE,NO-STORE' }, { 'cAcHe-CoNtRoL': '\tNo-StOrE \t,\t PrIvAtE\t' },
+  ];
+  const bad = [
+    {}, { 'Cache-Control': 'private' }, { 'Cache-Control': 'no-store' }, { 'Cache-Control': 'public, no-store' },
+    { 'Cache-Control': 'private, no-store', 'cache-control': 'private, no-store' },
+    { 'Cache-Control': 'private, no-store, public' }, { 'Cache-Control': 'private, no-store, no-store' },
+    { 'Cache-Control': 'private="Set-Cookie", no-store' }, { 'Cache-Control': 'private, no-store=' },
+    { 'Cache-Control': 'private,,no-store' }, { 'Cache-Control': 'private,\u00a0no-store' },
+    { 'Cache-Control': 'private,\nno-store' }, { 'Cache-Control': 'private, no-store, private, no-store' },
+    { 'Cache-Control': ['private, no-store'] },
+  ];
+  const adultPath = '/api/v1/cases/{id}/digital-use/roleplays/entry';
+  const reviewPath = '/api/v1/cases/{id}/digital-use/review-entry/{nodeCode}';
+  const caseId = '00000000-0000-4000-8000-000000000031';
+  const actorId = '00000000-0000-4000-8000-000000000032';
+  const objectId = '00000000-0000-4000-8000-000000000033';
+  const version = 'synthetic-technical-v1';
+  const json = { 'Content-Type': 'application/json; charset=utf-8' };
+  test('the two exact protected operation/status inventories require private, no-store on every formal response', () => {
+    const roleResponses = document.paths['/api/v1/cases/{id}/digital-use/roleplays/entry'].get.responses;
+    const reviewResponses = document.paths['/api/v1/cases/{id}/digital-use/review-entry/{nodeCode}'].get.responses;
+    expect(Object.keys(roleResponses)).toEqual(['200','401','403','404','409','422','500']);
+    expect(Object.keys(reviewResponses)).toEqual(['200','401','404','409','422','500','503']);
+    for (const status of ['200','401','403','404','409','422','500']) expect(roleResponses[status].headers['Cache-Control'].schema).toEqual({ type: 'string', const: 'private, no-store' });
+    for (const status of ['200','401','404','409','422','500','503']) expect(reviewResponses[status].headers['Cache-Control'].schema).toEqual({ type: 'string', const: 'private, no-store' });
+  });
+  test.each(['START','RESUME','HOLD','HISTORY','A5001','A5002'])('%s accepts the existing directive syntax and rejects absent or ambiguous protection', branch => {
+    const path = branch === 'A5001' || branch === 'A5002' ? reviewPath : adultPath;
+    const adult = { caseId, caseVersion: 2, nodeCode: 'A4003', scenePackageVersion: 'v1', nodeRevision: 1 };
+    const review = { kind: 'READY', caseId, expectedCaseVersion: 2, expectedScenePackageVersion: 'v1', expectedNodeRevision: 1,
+      targetPersonId: objectId, actorPersonId: actorId, professionalPackage: { packageId: 'synthetic-test', packageVersion: version,
+        contentHash: 'sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' },
+      fields: [{ key: 'testChoice', label: 'Synthetic technical fixture', required: true, kind: 'SINGLE_CHOICE', options: [{ value: 'one', label: 'One' }] },
+        { key: 'testText', label: 'Synthetic technical text', required: false, kind: 'TEXT', maxLength: 80 }] };
+    const body = branch === 'START' ? { ...adult, kind: 'READY', mode: 'START', professionalContentVersion: version }
+      : branch === 'RESUME' ? { ...adult, kind: 'READY', mode: 'RESUME', professionalContentVersion: version, session: { id: objectId, revision: 1 } }
+      : branch === 'HOLD' ? { ...adult, kind: 'HOLD', reasonCode: 'DOWNSTREAM_AI_UNAVAILABLE' }
+      : branch === 'HISTORY' ? { ...adult, kind: 'HISTORY', reference: { artifactId: objectId, revision: 1, roundNumber: 1, professionalContentVersion: version } }
+      : branch === 'A5001' ? { ...review, nodeCode: 'A5001', stream: 'FAMILY_ALLIANCE_REVIEW', expectedSelectionRevision: 1,
+        subject: { selectionRevision: 1, selectedTargets: [{ targetId: objectId, targetCode: 'SLEEP', targetRevision: 1 }] } }
+      : { ...review, nodeCode: 'A5002', stream: 'PHONE_USE_CONTRACT_REVIEW', subject: { contractId: objectId, contractVersion: 1, contractRevision: 1, contractStatus: 'ACTIVE' } };
+    const requested = 'https://api.test.invalid/api/v1/cases/' + caseId + '/digital-use/'
+      + (path === adultPath ? 'roleplays/entry' + (branch === 'RESUME' ? '?sessionId=' + objectId : '') : 'review-entry/' + branch);
+    for (const headers of good) expect(decodeResponse(path, 'get', 200, body, { ...json, ...headers }, requested)).toEqual({ kind: 'data', status: 200, data: body, error: undefined });
+    for (const headers of bad) expect(decodeResponse(path, 'get', 200, body, { ...json, ...headers }, requested)).toEqual({ kind: 'invalid' });
+  });
+  test.each([
+    ['A4003',401,'UNAUTHENTICATED'],['A4003',403,'FORBIDDEN'],['A4003',404,'CASE_NOT_FOUND'],['A4003',409,'STALE_CASE_VERSION'],['A4003',422,'VALIDATION_ERROR'],['A4003',500,'INTERNAL_ERROR'],
+    ['A5001',401,'UNAUTHENTICATED'],['A5001',404,'CASE_NOT_FOUND'],['A5001',409,'STALE_NODE_REVISION'],['A5001',422,'VALIDATION_ERROR'],['A5001',500,'INTERNAL_ERROR'],['A5001',503,'DEPENDENCY_UNAVAILABLE'],
+    ['A5002',401,'UNAUTHENTICATED'],['A5002',404,'CASE_NOT_FOUND'],['A5002',409,'STALE_NODE_REVISION'],['A5002',422,'VALIDATION_ERROR'],['A5002',500,'INTERNAL_ERROR'],['A5002',503,'DEPENDENCY_UNAVAILABLE'],
+  ])('%s HTTP %i keeps its declared error body only with valid protection', (node, status, code) => {
+    const path = node === 'A4003' ? adultPath : reviewPath;
+    const body = { code, message: 'Synthetic service error' };
+    const requested = 'https://api.test.invalid/api/v1/cases/' + caseId + '/digital-use/' + (node === 'A4003' ? 'roleplays/entry' : 'review-entry/' + node);
+    for (const headers of good) expect(decodeResponse(path, 'get', status, body, { ...json, ...headers }, requested)).toEqual({ kind: 'http', status, data: undefined, error: body });
+    for (const headers of bad) expect(decodeResponse(path, 'get', status, body, { ...json, ...headers }, requested)).toEqual({ kind: 'invalid' });
+  });
+  test.each(['A4003','A5001','A5002'])('%s still rejects unknown status, malformed body or wrong media even with exact protection', node => {
+    const path = node === 'A4003' ? adultPath : reviewPath;
+    const requested = 'https://api.test.invalid/api/v1/cases/' + caseId + '/digital-use/' + (node === 'A4003' ? 'roleplays/entry' : 'review-entry/' + node);
+    const header = { ...json, 'Cache-Control': 'private, no-store' };
+    const body = { code: 'INTERNAL_ERROR', message: 'Synthetic service error' };
+    expect(decodeResponse(path, 'get', 418, body, header, requested)).toEqual({ kind: 'invalid' });
+    expect(decodeResponse(path, 'get', 200, {}, header, requested)).toEqual({ kind: 'invalid' });
+    expect(decodeResponse(path, 'get', 500, {}, header, requested)).toEqual({ kind: 'invalid' });
+    expect(decodeResponse(path, 'get', 500, body, { ...header, 'Content-Type': 'text/plain' }, requested)).toEqual({ kind: 'invalid' });
+  });
+  test('adjacent existing template GET and roleplay POST retain their original declared response requirements', () => {
+    const template = { meta: { contentVersion: version, sourceBlob: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', approved: true }, sections: ['Synthetic'], sourceText: 'Synthetic technical fixture' };
+    const hold = { kind: 'HOLD', nodeCode: 'A4003', status: 'IN_PROGRESS', nodeRevision: 2, reasonCode: 'DOWNSTREAM_AI_UNAVAILABLE' };
+    const error = { code: 'PHONE_USE_CONTRACT_CONTENT_STALE', message: 'Synthetic service error' };
+    const templatePath = '/api/v1/cases/{id}/digital-use/contract/template';
+    const createPath = '/api/v1/cases/{id}/digital-use/roleplays';
+    expect(decodeResponse(templatePath, 'get', 200, template, json, 'https://api.test.invalid/api/v1/cases/00000000-0000-4000-8000-000000000031/digital-use/contract/template')).toEqual({ kind:'data',status:200,data:template,error:undefined });
+    expect(decodeResponse(templatePath, 'get', 409, error, json, 'https://api.test.invalid/api/v1/cases/00000000-0000-4000-8000-000000000031/digital-use/contract/template')).toEqual({ kind:'http',status:409,error,data:undefined });
+    expect(decodeResponse(createPath, 'post', 200, hold, json, 'https://api.test.invalid/api/v1/cases/00000000-0000-4000-8000-000000000031/digital-use/roleplays')).toEqual({ kind:'data',status:200,data:hold,error:undefined });
+    expect(decodeResponse(createPath, 'post', 409, error, json, 'https://api.test.invalid/api/v1/cases/00000000-0000-4000-8000-000000000031/digital-use/roleplays')).toEqual({ kind:'http',status:409,error,data:undefined });
+  });
+});

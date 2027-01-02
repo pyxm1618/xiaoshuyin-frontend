@@ -3,15 +3,15 @@
   "role": "Plan AI 2",
   "decision": "PASS",
   "reviewer": "m2_fe_planning2_prefreeze",
-  "scope": "T117 / A5001/A5002 limited formal planning renewal, not implementation or product acceptance",
-  "checkedAt": "2027-01-02T10:14:25.078215+00:00",
-  "frontendBase": "79d6356815edd4ca6126e7b2b97cfaf8e46b00e5",
-  "frontendBaseTree": "aabd3d9893cf3b49e3710879cb680550f584eabf",
-  "specFreeze": "51761fa230861f42cd22b2f5fb358285dff48c75",
-  "specFreezeTree": "a291d100de004ec360f1793d4fb32ae569a31416",
-  "frozenSpecBlob": "08b0b80f68013673f6f81191056616f311525063",
-  "planningHead": "213cb71aba3abaf6a5e3aea422328a9c889e0118",
-  "planningTree": "83c6d0d8ae782ce8399741df8c758456ab2b5b44",
+  "scope": "T118 exact FE013 host review chapter exit renewal; prior T117 and all older planning retained; no implementation or product acceptance",
+  "checkedAt": "2027-01-02T10:44:55.498219+00:00",
+  "frontendBase": "d3682cf67e30867ecbc4beb4ed4f50214bb3914c",
+  "frontendBaseTree": "4b9f61b2e9a3418eeae7b6f27e3f0fffa1037027",
+  "specFreeze": "531e6d06a3ffc17bfac84422280c42c65022401c",
+  "specFreezeTree": "b4313b32ff44e0f5e59ab78bb6c81efe0fc02faa",
+  "frozenSpecBlob": "d85461790c0ed691d03fb536926414eb259bc636",
+  "planningHead": "619fd8e912f2ff5a9600b5b985eb19b7b795edea",
+  "planningTree": "9d069fc8ed609f393cdf1fc1289ca4c8b4921860",
   "contractSource": "52048dca9ad02862c74eb9e8adcacb504b0b4930",
   "backendHead": "52048dca9ad02862c74eb9e8adcacb504b0b4930",
   "backendTree": "1ecb97db3341a4ee01a1298d78e120b7f3cae32a",
@@ -20,35 +20,38 @@
     "openapi.d.ts": "d3fdb1cf42c52c5fa3eeff6a8f389c6f5fb70230"
   },
   "previousAudit": {
-    "preservedAt": "79d6356815edd4ca6126e7b2b97cfaf8e46b00e5:specs/013-fe-digital-use-independent-review/audit1.json",
-    "sha256": "fa80e870b1ff78b0e4f655d3d6f8f6df33594bf13b696cf0f29b47e70a1280e4",
-    "scope": "All previous review records and their original evidence remain bound to their original commits; no historical result claimed as new."
+    "preservedAt": "d3682cf67e30867ecbc4beb4ed4f50214bb3914c:specs/013-fe-digital-use-independent-review/audit1.json",
+    "sha256": "5669e95846888049ed13a37f55aff42bf725b72577e024f8ff7af623add0cfd4",
+    "scope": "T117 / A5001/A5002 limited formal planning renewal, not implementation or product acceptance",
+    "planningHead": "213cb71aba3abaf6a5e3aea422328a9c889e0118",
+    "planningTree": "83c6d0d8ae782ce8399741df8c758456ab2b5b44"
   },
+  "ownerCaseFDecision": "2027-01-02 16:54:06 CST: own parent voluntary action, other nonparticipant view only relayed/pending their own confirmation; no duties or signatures on behalf of other parent or child; existing permissions unchanged.",
+  "predecessorPostmergeRun": "53284492342: all six SUCCESS at exact protected d3682cf67e30867ecbc4beb4ed4f50214bb3914c",
   "planningChecks": {
-    "initial-governance.log": "a0f3b7cc3899ce0bd5bfc53e095d34d4fc355dd33b53bfaef469da30ff12488b",
-    "static-scope-facts.json": "bc301c171f2b6f8940c111e952d41f46f2db58312de6fb1bcdb47016eade8577"
+    "initial-governance.log": "5f6c8354cfa5512f69fba95866fd73aefc24d5dbe52cb27b98f65a5ad6b28a69",
+    "static-scope-facts.json": "e1cbee8187ba1e2d101c5720dbc9cb00b247f0ac74b19f36cfb9eb409dcc548c"
   },
-  "formalBackendReadSourceSha256": {
-    "digital-use-assessment-schemas.ts": "c42bddeec8673762d4ab000f015b81f5ced3593eb4680c353f8c86cada7d346a",
-    "digital-use-family-alliance-review.ts": "8088283a5163e21effbbac9896396ce1838bdb9c0ccb30fc8dd2fcde9762386e",
-    "digital-use-node-response.ts": "40e416d5d93145d79a36af2043834f7e99888026e68b9b1320803c275173699e",
-    "digital-use-phone-contract-review.ts": "011c8ef45596d4397903e4f2a8fb18efa5ca13afc2dc7717fd83c7803be98b04",
-    "digital-use-phone-use-contract-schemas.ts": "d78868023d52598d7fccfc4cb54daa6f80e43003088604b3fde640fc7a58b23e",
-    "digital-use-review-schemas.ts": "f83af6fd00b6fa4f8fc305f32e2d6ee9005a0694a684bb610ba9d919e0eba878"
+  "observedPreDispatchDiagnostic": {
+    "originalTest": "T117 bounded host diagnostic: ordinary top Back during preflight must cancel as surely as the panel Back",
+    "file": "T117-ordinary-top-back.log",
+    "sha256": "0ac6a6a7e9b3937b3f53aa4e2c7bd30f2c47634a4d91d6bdcb387147e76498ec",
+    "expectedPOST": 0,
+    "observedPOST": 1,
+    "testSnippetSha256": "33c4c51d472ba59c3a68087f41cd74120b257b10d15dee382deb562a60e6205a",
+    "type": "original FE developer real Page/Component/transport with isolated synthetic responses; not physical device or backend DB"
   },
-  "frontendSyncPostmergeRun": "53282041241: six jobs SUCCESS at 79d6356815edd4ca6126e7b2b97cfaf8e46b00e5",
   "semanticAssessment": {
     "businessSemantics": "CHANGED",
-    "rationale": "U15/V1-D27–29 and Phase 2 require independent current eligibility and self-report for A5001/A5002; actual old FE page is history-only. Distinct current subject, approval and actual same-person submission/readback do not alter CASE_OVERALL or confer any new role.",
-    "evidence": "Formal DigitalUseReviewEntryResponse and node-response.ts:2194–2247, strict digital-use-review-schemas.ts:61–106, family-alliance-review.ts:232–241, phone-contract-review.ts:498; old family-review reader/history filter >0 versus entry expectedNodeRevision=0. GET package/fields map only the real POST fields; A5001 uses selectionRevision, A5002 omits it. Prior history and fresh READY/503 treated distinctly. Owner Case F permits own action, unconfirmed hearsay not another party consent/duty; separate actual joint acceptance remains required."
+    "rationale": "V1-D29, U15 and Phase 2 retain each review as the actual parent-controlled action. Frozen experience recovery and original T117 explicit confirmation require an un-dispatched intent to end when leaving the review chapter. Already dispatched server facts are not cancelled by view exit. Other authority, navigation, current rights, valid recovery, case-overall semantics remain intact.",
+    "evidence": "Exact protected shell family-entry/index.wxml:288 hidden plus showChapter:315–339. Formal previous plan owns child returnToReviewChoices, original index.ts:56. Actual original T117 diagnostic one FAIL expected POST0 actual1 after top back. Only one notification on valid transition from review to a different chapter prior to navigation. Original test existing Page registrations plan-review.test.mjs:1054/1140. No extra API, no new ownership, no new professional or release decision."
   },
-  "evidence": "Independent Plan AI 2 reviewed this exact Spec/Plan/Checklist/Tasks/Analyze renewal after #231 protected merge, actual formal contract and real strict BE submission schemas, original front-end source/ownership, frozen UX/engineering and product authority. T117 adds two actual operations to original T103/T112 six-path/nine-operation group; prior task lines byte-preserved, other group and path permissions unchanged. FE018 shared index UI files explicitly accounted. Both feature prerequisites and checklist/analyze checks passed; Node 26.13.0/Bun 1.4.4 local governance 18 slices PASS, authenticated remote manifest integrity/freshness for actual integration/dot-v1 CURRENT at exact BE tree (10 authority,2 contract). No fake Actions context; signed planning only, no application tests/PG/implementation or device. First node revision 0 never relaxes existing positive history filter, actual fields remain plain text and source-bound; no invented responses/provenance or other party obligations. Case F owner boundary and original old evidence retained; true same-case/contra-case actual M2 UI/HTTP/DB, applicable devices and fresh full audit separately required. No real-world professional content publication, new approval or production authority. Audit 1 PASS limited to these exact five artifact hashes, not implementation.",
-  "ownerCaseFDecision": "2027-01-02 16:54:06 CST: own parent voluntary action, other nonparticipant view only relayed/pending their own confirmation; no duties or signatures on behalf of other parent or child; existing permissions unchanged.",
+  "evidence": "Independent Plan AI 2 reviewed original frozen authority, exact AI1 Spec, original T117 admitted plan, source and real diagnostic log, previous exact protected tree and actual six postmerge job results. The original host hides rather than detaches the review component; same old returnToReviewChoices is the adequate cancellation seam. The new T118 task is appended to original 22-path /14-operation CASE_OVERALL-owned group ONLY for previously registered family-entry/index.ts and tests/action-feedback/plan-review.test.mjs. Existing tasks byte-preserved, ALLOW/FORBID/group path+operation+gap sets unchanged, T117 independent group exact. No new operation; actual T117 user POST continues in T117 group. Shared host owners and original goal/other navigation/permissions preserved; original T117 joint red case to be rerun. Actual locked Node26.13/Bun1.4.4 prerequisite and planning checks, local Spec Governance 18 slices PASS, authenticated actual integration/dot-v1 authority and contract source integrity/freshness CURRENT (10 + 2) and full remote governance 18 PASS; no simulated Actions context. Previous approved T117 exact evidence remains at protected origin, no result recertified as implementation. Limited Audit1 PASS for these five exact hashes. No implementation, application tests, PG, professional release, real families, physical devices or PR. Fresh full reviewer, planning PR exact verification and Owner merge remain required before any T118 implementation.",
   "artifacts": {
-    "spec.md": "e14776b32877c9f410ed52e4d2ca246b9a0bb1a5c977677918f90dde227b21b3",
-    "plan.md": "9825ad89c1fc36161605db82be2c5872dd7c042068857fe9ce035819904ecd4c",
-    "checklist.md": "a25ef6264fcf72547330181adc9d3ddcbeb5ba2876f84172b986003cfedede2c",
-    "tasks.md": "07e0a998e1469ae05eda376def574d77f12eef3ff3a9538553ce0823122e4b54",
-    "analyze.md": "33684bc2ea18708bcf89a23fe5a8688a6e26813ad26b0a08e15d0338126c4282"
+    "spec.md": "ded581641fa544fdfa4959515cb14963fdfa36b0dcbb62d9202c7aeac3f3c828",
+    "plan.md": "ce2309339dee3b0ea0f30e6f9767a95eaa8826cdbc9a70feda9fd889cf1a7834",
+    "checklist.md": "23d91ed6b46e148671e6e5c2240d57dc4b8f82cbefbf5bde4dc05012a5b364c3",
+    "tasks.md": "62356abb0b65d18fcdb0ce35177e22aafc9852386095eeda949039552fea6be8",
+    "analyze.md": "b724605a0b1f3b9799bd1ec5073cfd8db517634ccab47bea743c0a048065aaec"
   }
 }

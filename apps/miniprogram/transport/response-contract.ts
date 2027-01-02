@@ -1129,6 +1129,10 @@ export function decodeResponse(
 ): ParsedResponse {
   const schema = operationResponses[path]?.[method]?.[status];
   if (schema === undefined) return { kind: 'invalid' };
+  // Both official current-entry reads require the existing exact private/no-store
+  // semantics on success and on every declared error, before releasing any body.
+  if (method === 'get' && (path === '/api/v1/cases/{id}/digital-use/roleplays/entry'
+    || path === '/api/v1/cases/{id}/digital-use/review-entry/{nodeCode}') && !exactPrivateNoStore(headers)) return { kind: 'invalid' };
 
   let payload: unknown;
   let requiresCaseTag = false;

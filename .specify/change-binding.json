@@ -1,11 +1,10 @@
 {
   "repository": "pyxm1618/xiaoshuyin-frontend",
-  "kind": "implementation",
-  "feature": "006-fe-goal-solution-direction",
+  "kind": "transport-maintenance",
+  "feature": "001-fe-wechat-runtime-transport",
+  "rationale": "M2 #531 两个已同步的正式 A4003 / A5001–A5002 当前准入 GET 的所有已登记响应均要求 Cache-Control: private, no-store。修复通用生成体解码原来忽略这两路必需响应头的实际差额；仅复用现有 exactPrivateNoStore，不改变原约定的合法语法、任何生成合同、其它操作、业务资格或原任务。扩充现有真实 decoder 测试的逐状态、合法语法、拒绝响应头和旧相邻操作对照，原全部测试、计数和 AST 保持。开发另实跑相同四行实现的实际原生 platform/Transport 29项（含网络、超时、分类状态）及红绿；不为扩充测试修改治理。",
   "files": {
-    "apps/miniprogram/pages/understanding-goal/goal.ts": "fc79d10573a81247d0d9ea9cc819cfdea95eabb4a69ef2010e1b6786463ff4cc",
-    "apps/miniprogram/pages/understanding-goal/index.ts": "bf9334020be69f2bbff139494c3f2bd9aebd2873716385f06238f7080c6dadca",
-    "apps/miniprogram/pages/understanding-goal/index.wxml": "43245543baf14bd5d78d00a72d90fe6b049b1476a6d16b096885965e44357c9b",
-    "tests/fe-006/first-goal.test.mjs": "f1025fbf96c602a67983e3bc705ae71a53ed5aaa7c03a6a88f67b2b8d3bbef67"
+    "apps/miniprogram/transport/response-contract.ts": "28723fa77b9007818688c25cac833a01884e6a020ea507765cc1d093dafc6e7d",
+    "tests/fe-001/transport-contract.test.mjs": "dc934471eecf13e93f44d93a6e2421404d108873a30282e9c634bbb518be2bce"
   }
 }
