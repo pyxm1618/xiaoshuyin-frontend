@@ -37,3 +37,5 @@
 ## T117 / M2
 
 - [ ] T117 从本人普通首页原两张复盘卡独立读取准确专题当下资格与获准题项，保留本人旧历史；分别针对当前联盟选择／确切生效约定，按实际顺序原字填写、主动确认及准确回读；验双向互不推进、首次零修订、历史与现势逆向组合、未答/错版/失权/写结果不明均无冒认。 [REQ:V1-D29] [VERIFY:test:tests/family-review/history.test.mjs]
+
+- [ ] T118 在原正常进展宿主 showChapter 合法离开 review 时仅通知已挂载专题组件的既有 returnToReviewChoices，取消未派发意图与旧视图；验退章、非退章、失效目标、原goal和导航仍正确以及已发事实不被自动重交或撤销，与T117真实组合独立联验。 [REQ:V1-D29] [VERIFY:test:tests/action-feedback/plan-review.test.mjs]
