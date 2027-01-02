@@ -84,3 +84,11 @@ Backend Main `f0b21072a33db21baa50d35cdd034a1c9d20dd04` / frontend contract cand
 ## M1 / T116 · 独立差异核查
 
 保留原暂停复盘、已确认目标与当前发布形成后继方案的原仿真断言，不扩展任何复盘/后继创建。真实固定前后端及 T025 的前像、被动诊断：本域 1 条原测试、1 次准确成功读完整 schema/案/分支成立但头数为零。后端原路径 apps/server/api/src/routes/goals.ts 实际先设 no-store 再回 200。这里是夹具与已批准合同不一致，不是为让失败消失而改业务期望。本域 1 路径现有唯一所有权；原组仅追加任务，原任务 、原 operations / paths / gaps 及冻结实现边界不变。原新增本身未实施或测试，历史验收不充当新通过。
+
+## T117 · M2 正式合同续期分析
+
+冻结 51761fa230861f42cd22b2f5fb358285dff48c75/tree a291d100de004ec360f1793d4fb32ae569a31416，spec SHA256 e14776b32877c9f410ed52e4d2ca246b9a0bb1a5c977677918f90dde227b21b3。当前 FE 79d6356815edd4ca6126e7b2b97cfaf8e46b00e5/BE 52048dca9ad02862c74eb9e8adcacb504b0b4930；四权威未改，真实 [新现势读](https://github.com/pyxm1618/xiaoshuyin/blob/52048dca9ad02862c74eb9e8adcacb504b0b4930/apps/server/api/src/services/digital-use-node-response.ts#L2194-L2247) 与 [既有严格写合同](https://github.com/pyxm1618/xiaoshuyin/blob/52048dca9ad02862c74eb9e8adcacb504b0b4930/packages/contracts/src/digital-use-review-schemas.ts#L61-L106) 对照，实际 A5001 选择修订等值校验 digital-use-family-alliance-review.ts:232–241，A5002 禁携带 digital-use-phone-contract-review.ts:498，已发布合同不等于真实专业包获批。无必要新专业素材、改公共 API 或扩权限。
+
+- family-entry/index.wxml:237/289 是正常首页和原真实两卡挂载；family-review/index.ts:25–39 单一 loadHistory、reader.ts:101 旧历史读取，模板:3–10/28–57 有历史和回返但无题/填答。R1 缺的是首次当前资格。reader.ts:47 revision>0 只过滤已形成历史；新当前 DTO expectedNodeRevision>=0，后端无节点行 current?.revision??0，必须分开。原历史 projectArtifact 限 Account/Person/subject/版本，仅投必要元数据，新增表单不扩大他人私答披露。
+- 原 history.test.mjs:55 双路径独立读与历史只读、76 私答过滤、109 权限/Safety、122 200错配拒绝、135 两技能精确回返、255 切页取消、280 当前目标与未发布区分、298 生效合同非待签稿，全部保全。仅增加实际普通用户现势入口/提交的合法合成 HTTP，原零写反例仍不得写；新增原字/顺序/必填、本人明确动作、两专题反向组合及真实原页/同案业务历史验收。不因旧合法历史或缺史推现势适用，不接受其它专题及他人记录代本次。
+- 原 T103/T112 专题组仅增加 T117、两个真实 operation，历史其它任务及 CASE_OVERALL 组逐字保留，T114 空号不回填。各自既有 UI 与 FE018 共属，前端两域业务路径不重叠，正式业务分别交付，共同根 binding/evidence 按实际新基线重绑，不为省 CI 扩为不可分离批次。原 M2 同案复核 R1/R2/R3，Case F 现已有 Owner 明确规则，但是否符合仍须核实际家庭数据及真正动作，旧合成页证据与真库/设备各分层。规划不声称用户页已实现或正式专业内容/真人试点。
