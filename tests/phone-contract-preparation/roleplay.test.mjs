@@ -1652,3 +1652,121 @@ it.each(['received','drop'].flatMap(outcome=>['denied','changed-current'].map(bo
     expect(actual.calls).toHaveLength(5);
   }finally{vi.unstubAllGlobals();}
 });
+
+// F09: the actual dispatched SELECT has a distinct pending identity before
+// any independently verified HISTORY. A bad initial read must not make it
+// an unrelated cold history or destroy its already known selected source.
+const f09FirstFailures=['pair','wrong-node-status','wrong-node-case','wrong-entry-case',
+  'ambiguous-current','missing-artifact','unlinked-artifact','wrong-artifact-revision',
+  'duplicate-artifact','entry-500','entry-timeout','entry-invalid-header','entry-invalid-body'];
+it.each(['received','drop'].flatMap(outcome=>f09FirstFailures.map(first=>[outcome,first])))(
+  'F09 %s first %s preserves exact pending selection and source through repeated untrustworthy reads',async(outcome,first)=>{
+    try{
+      let mode='first';const otherCase='f0000000-0000-4000-8000-000000000099';
+      const actual=fixture({initialRevision:7,selectOutcome:outcome,
+        readFault:path=>mode==='first'&&first==='ambiguous-current'&&path==='/api/v1/cases'
+          &&actual.calls.some(c=>c[0].endsWith('/select'))?{statusCode:200,payload:{items:[{...overview,status:'OPEN'},{...overview,id:otherCase,status:'OPEN'}]}}:undefined,
+        nodeOverride:p=>{
+          if(!p.artifacts.length)return p;
+          if(mode==='first'){
+            if(first==='wrong-node-status')return {...p,node:{...p.node,status:'IN_PROGRESS'}};
+            if(first==='wrong-node-case')return {...p,caseId:otherCase};
+            if(first==='missing-artifact')return {...p,artifacts:[]};
+            if(first==='unlinked-artifact')return {...p,node:{...p.node,outputRefs:[]}};
+            if(first==='wrong-artifact-revision')return {...p,artifacts:p.artifacts.map(a=>({...a,revision:a.revision+1}))};
+            if(first==='duplicate-artifact')return {...p,artifacts:[...p.artifacts,...p.artifacts]};
+          }
+          return {...p,artifacts:p.artifacts.map(a=>({...a,data:{...a.data,
+            ...(mode==='wrong-turn'?{selectedTurnId:firstTurnId,roundNumber:1}:{}),
+            modelRef:mode==='wrong-model'?'other-model':mode==='missing-sources'?null:'synthetic-model',
+            promptVersionRef:mode==='wrong-prompt'?'other-prompt':mode==='missing-sources'?null:'synthetic-prompt'}}))};
+        },
+        entryOverride:o=>{
+          if(o.payload.kind!=='HISTORY')return o;
+          if(mode==='first'){
+            if(first==='pair')return {...o,payload:{...o.payload,nodeRevision:o.payload.nodeRevision+1}};
+            if(first==='wrong-entry-case')return {...o,payload:{...o.payload,caseId:otherCase}};
+            if(first==='entry-500')return readFailure500;
+            if(first==='entry-timeout')return {...o,failure:'request:fail timeout'};
+            if(first==='entry-invalid-header')return {...o,header:{'content-type':'application/json'}};
+            if(first==='entry-invalid-body')return {...o,payload:{}};
+          }
+          if(mode==='wrong-turn')return {...o,payload:{...o.payload,reference:{...o.payload.reference,roundNumber:1}}};
+          return o;
+        }});
+      const panel=await f02SecondRated(actual);f02Select(panel);
+      await vi.waitFor(()=>expect(['unavailable','unconfirmed']).toContain(panel.data.practice.kind));
+      const initial=panel.data.practice.kind,n=actual.calls.length;
+      expect(n).toBe(5);expect(actual.selections[0]).toMatchObject({handoff:1,native:1});
+      for(const next of ['first','wrong-model','wrong-prompt','wrong-turn','first','wrong-turn']){
+        mode=next;await panel.openRoleplay();
+        expect(['unavailable','unconfirmed','read-pending']).toContain(panel.data.practice.kind);
+        expect(panel.data.practice.selected).toBeUndefined();expect(panel.data.practice.turns).toBeUndefined();
+        await panel.retryPractice();await panel.resumePractice();f02Select(panel);expect(actual.calls).toHaveLength(n);
+      }
+      mode='missing-sources';await panel.openRoleplay();
+      expect(panel.data.practice.kind).toBe(initial==='unavailable'||outcome==='drop'?'saved-reference':'saved');
+      expect(panel.data.practice.kind==='saved'?panel.data.practice.selected.roundNumber:panel.data.practice.round).toBe(2);
+      mode='wrong-model';await panel.openRoleplay();expect(panel.data.practice.kind).toBe('read-pending');
+      mode='normal';await panel.openRoleplay();expect(panel.data.practice).toEqual({kind:'saved-reference',version:professionalContentVersion,round:2});
+      expect(actual.calls).toHaveLength(n);
+    }finally{vi.unstubAllGlobals();}
+  });
+it.each(['received','drop'].flatMap(outcome=>['denial','changed-current','exit','reconfigure'].map(boundary=>[outcome,boundary])))(
+  'F09 %s pending exact choice cannot carry source or target into a real %s boundary',async(outcome,boundary)=>{
+    try{
+      let mode='first';const nextCase='f0000000-0000-4000-8000-000000000099';
+      const actual=fixture({initialRevision:7,selectOutcome:outcome,
+        readFault:path=>mode==='boundary'&&boundary==='changed-current'&&path==='/api/v1/cases'?{statusCode:200,payload:{items:[{...overview,id:nextCase,status:'OPEN'}]}}:undefined,
+        entryOverride:o=>o.payload.kind!=='HISTORY'?o:mode==='first'?{...o,payload:{...o.payload,nodeRevision:o.payload.nodeRevision+1}}
+          :mode==='boundary'&&boundary==='denial'?{statusCode:403,payload:{code:'FORBIDDEN',message:'synthetic denial'}}
+          :mode==='cold'?{...o,payload:{...o.payload,reference:{...o.payload.reference,roundNumber:1}}}:o,
+        nodeOverride:p=>({...p,artifacts:p.artifacts.map(a=>({...a,data:{...a.data,
+          ...(mode==='cold'?{selectedTurnId:firstTurnId,roundNumber:1,modelRef:null,promptVersionRef:null}:{modelRef:'synthetic-model',promptVersionRef:'synthetic-prompt'})}}))})});
+      const panel=await f02SecondRated(actual);f02Select(panel);
+      await vi.waitFor(()=>expect(panel.data.practice.kind).toBe('unavailable'));
+      const n=actual.calls.length;
+      mode='boundary';
+      if(boundary==='exit')panel.closePreparation();
+      else if(boundary==='reconfigure')panel.configure(actual.transport,ordinaryContext,locator);
+      else {await panel.openRoleplay();expect(panel.data.practice.kind).toBe('unavailable');}
+      mode='cold';await panel.openRoleplay();
+      expect(panel.data.practice).toEqual({kind:'saved-reference',version:professionalContentVersion,round:1});
+      expect(actual.calls).toHaveLength(n);expect(panel.data.practiceInput).toBe('');
+    }finally{vi.unstubAllGlobals();}
+  });
+it.each(['received','drop'])('F09 %s pending selection distinguishes authentic later correction from a naked higher revision or wrong known slot',async(outcome)=>{
+  try{
+    let mode='first';const replacement='f0000000-0000-4000-8000-000000000099';
+    const changed=()=>['high-unexplained','higher-wrong-session','higher-wrong-slot','higher-wrong-source','corrected'].includes(mode);
+    const actual=fixture({initialRevision:7,selectOutcome:outcome,nodeOverride:p=>{
+      if(!p.artifacts.length)return p;
+      if(!changed())return {...p,artifacts:p.artifacts.map(a=>({...a,data:{...a.data,modelRef:'synthetic-model',promptVersionRef:'synthetic-prompt'}}))};
+      const correction=mode!=='high-unexplained';
+      return {...p,node:{...p.node,revision:p.node.revision+1,branchReasonCodes:correction?['SIMULATION_SELECTION_CORRECTED']:[],
+        outputRefs:[{type:'SCENE_ARTIFACT',id:replacement}]},artifacts:p.artifacts.map(a=>({...a,id:replacement,revision:a.revision+1,data:{...a.data,
+        ...(mode==='higher-wrong-session'?{roleplaySessionId:replacement}:{}),
+        selectedTurnId:mode==='higher-wrong-source'?secondTurnId:firstTurnId,
+        roundNumber:['higher-wrong-slot','higher-wrong-source'].includes(mode)?2:1,
+        modelRef:mode==='higher-wrong-source'?'contradictory-known-source':null,promptVersionRef:null}}))};
+    },entryOverride:o=>{
+      if(o.payload.kind!=='HISTORY')return o;
+      if(mode==='first')return {...o,payload:{...o.payload,nodeRevision:o.payload.nodeRevision+1}};
+      if(changed())return {...o,payload:{...o.payload,nodeRevision:o.payload.nodeRevision+1,
+        reference:{...o.payload.reference,artifactId:replacement,revision:o.payload.reference.revision+1,
+          roundNumber:['higher-wrong-slot','higher-wrong-source'].includes(mode)?2:1}}};
+      return o;
+    }});
+    const panel=await f02SecondRated(actual);f02Select(panel);
+    await vi.waitFor(()=>expect(panel.data.practice.kind).toBe('unavailable'));
+    const n=actual.calls.length;
+    for(const next of ['high-unexplained','higher-wrong-session','higher-wrong-slot','higher-wrong-source']){
+      mode=next;await panel.openRoleplay();expect(['unavailable','unconfirmed','read-pending']).toContain(panel.data.practice.kind);expect(actual.calls).toHaveLength(n);
+    }
+    mode='corrected';await panel.openRoleplay();
+    expect(panel.data.practice).toEqual({kind:'saved-reference',version:professionalContentVersion,round:1});
+    mode='normal';await panel.openRoleplay();expect(panel.data.practice).toEqual({kind:'read-pending'});
+    mode='corrected';await panel.refreshPractice();expect(panel.data.practice).toEqual({kind:'saved-reference',version:professionalContentVersion,round:1});
+    expect(actual.calls).toHaveLength(n);
+  }finally{vi.unstubAllGlobals();}
+});
