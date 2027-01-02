@@ -1570,7 +1570,7 @@ it('F06/F07 an established completed node revision cannot present a different cu
 it('F06/F07 a genuinely higher consistent current corrected reference remains read-only, and the earlier selected ref then becomes stale',async()=>{
   try{
     let corrected=false;const replacement='f0000000-0000-4000-8000-000000000099';
-    const actual=fixture({initialRevision:7,
+    const actual=fixture({initialRevision:7,turnSource:round=>round===1?{modelRef:'older-turn-actual-model',promptVersionRef:'older-turn-actual-prompt'}:{},
       nodeOverride:p=>corrected&&p.artifacts.length?{...p,node:{...p.node,revision:p.node.revision+1,branchReasonCodes:['SIMULATION_SELECTION_CORRECTED'],outputRefs:[{type:'SCENE_ARTIFACT',id:replacement}]},artifacts:p.artifacts.map(a=>({...a,id:replacement,revision:a.revision+1,data:{...a.data,selectedTurnId:firstTurnId,roundNumber:1,modelRef:'older-turn-actual-model',promptVersionRef:'older-turn-actual-prompt'}}))}:p,
       entryOverride:o=>corrected&&o.payload.kind==='HISTORY'?{...o,payload:{...o.payload,nodeRevision:o.payload.nodeRevision+1,reference:{...o.payload.reference,artifactId:replacement,revision:o.payload.reference.revision+1,roundNumber:1}}}:o});
     const panel=await f02SecondRated(actual);f02Select(panel);await vi.waitFor(()=>expect(panel.data.practice.kind).toBe('saved'));
@@ -1878,7 +1878,7 @@ it.each(['received','drop'].flatMap(outcome=>f10ChainCases.map(which=>[outcome,w
           'corrected-prompt':{rev:11,id:f10B,ar:2,round:1},'old-row-rewritten':{rev:10,id:f10C,ar:3,round:2},
           'high-ready':{rev:10,id:referenceId,ar:1,round:2},'high-hold':{rev:10,id:referenceId,ar:1,round:2} }[which]),...(!(which==='no-correction')?{branch:'SIMULATION_SELECTION_CORRECTED'}:{})};
       };
-      const actual=fixture({initialRevision:7,selectOutcome:outcome,nodeOverride:n=>{
+      const actual=fixture({initialRevision:7,selectOutcome:outcome,turnSource:round=>round===1?{modelRef:'first-round-model',promptVersionRef:'first-round-prompt'}:{},nodeOverride:n=>{
         if(!n.artifacts.length)return n;
         const a=f10Original(n.artifacts[0]),q=shape();
         if(phase==='bad'&&['high-ready','high-hold'].includes(which))return {...n,node:{...n.node,revision:q.rev,status:'IN_PROGRESS',outputRefs:[]},artifacts:[]};
@@ -1913,7 +1913,7 @@ it.each(['received','drop','cold'].flatMap(origin=>['model','prompt','same-round
   'F10 %s observed immutable turn in a new artifact still rejects conflicting %s',async(origin,wrong)=>{
     try{
       let mode='initial';const cold=origin==='cold',other='a0000000-0000-4000-8000-000000000096';
-      const actual=fixture({initialRevision:7,selectOutcome:cold?'drop':origin,nodeOverride:n=>{
+      const actual=fixture({initialRevision:7,selectOutcome:cold?'drop':origin,turnSource:round=>round===1?{modelRef:'other-legitimate-first-model',promptVersionRef:'other-legitimate-first-prompt'}:{},nodeOverride:n=>{
         if(!n.artifacts.length)return n;
         const a=n.artifacts[0],base={...a,data:{...a.data,modelRef:'synthetic-model',promptVersionRef:'synthetic-prompt'}};
         if(mode==='initial')return {...n,artifacts:[base]};
@@ -2270,5 +2270,91 @@ it.each(['turn','select'])('F13 already-issued unknown %s must not use the uniss
     panel.closePreparation();await panel.openRoleplay();
     expect(panel.data.practice).toEqual({kind:'saved-reference',version:professionalContentVersion,round:1});
     expect(actual.calls.length).toBe(n);
+  }finally{vi.unstubAllGlobals();}
+});
+
+// F13-R1: a same-binding result that explicitly contradicts an already
+// verified TURN cannot become a cold, unknown-source read after display
+// clearing. Keep its technical identity only, never another transcript.
+it.each(['view','resume','turn','rate','select','retry-turn','retry-rate','retry-select'].flatMap(
+ intent=>['modelRef','promptVersionRef'].map(field=>[intent,field])))
+('F13-R1 %s with conflicting known %s stays private through repeated reads and structural clearing',async(intent,field)=>{
+  try{
+    let phase='normal',hold=false;
+    const actual=fixture({initialRevision:8,entryOverride:o=>{
+      if(hold&&o.payload.kind==='READY'){
+        const {mode,professionalContentVersion,session,...p}=o.payload;
+        return {...o,payload:{...p,kind:'HOLD',reasonCode:'DOWNSTREAM_AI_UNAVAILABLE'}};
+      }
+      return o;
+    },nodeOverride:p=>{
+      if(!p.artifacts.length)return p;
+      if(phase==='missing')return {...p,artifacts:[]};
+      return {...p,artifacts:p.artifacts.map(a=>({...a,data:{...a.data,
+        modelRef:'synthetic-model',promptVersionRef:'synthetic-prompt',
+        ...(phase==='bad'?{[field]:'other-synthetic-source'}:{})}}))};
+    }});
+    const p=await f02SecondRated(actual);p.updatePracticeInput({detail:{value:'隐藏的合成草稿'}});
+    if(intent==='resume')await p.refreshPractice();
+    if(intent.startsWith('retry-')){hold=true;await f13Invoke(p,intent.slice(6));expect(p.data.practice.kind).toBe('hold');hold=false;}
+    await f13ChoosePeer(actual);
+    const n=actual.calls.length;
+    const notSaved=()=>{expect(['read-pending','unavailable']).toContain(p.data.practice.kind);expect(p.data.practice.turns).toBeUndefined();expect(p.data.practice.selected).toBeUndefined();expect(actual.calls.length).toBe(n);};
+    phase='bad';await f13Invoke(p,intent);notSaved();
+    await p.openRoleplay();notSaved();
+    expect(actual.entryReads.at(-1).sessionId).toBe(sessionId); // same genuine unissued scope
+    phase='missing';await p.openRoleplay();notSaved(); // private display may be cleared
+    phase='bad';await p.openRoleplay();notSaved(); // must not have erased known provenance
+    phase='normal';await p.openRoleplay();
+    expect(p.data.practice).toEqual({kind:'saved-reference',version:professionalContentVersion,round:2});
+    expect(p.data.practiceInput).toBe('');expect(actual.calls.length).toBe(n);
+  }finally{vi.unstubAllGlobals();}
+});
+it.each(['missing-artifact','missing-output','wrong-scope','repeated-shape'])
+('F13-R1 same scope with %s first must keep known technical provenance even without visible hot session',async(failure)=>{
+  try{
+    let phase='normal';
+    const actual=fixture({initialRevision:8,
+      entryOverride:o=>phase==='shape'&&failure==='wrong-scope'&&o.payload.kind==='HISTORY'?{...o,payload:{...o.payload,caseId:referenceId}}:o,
+      nodeOverride:p=>{
+        if(!p.artifacts.length)return p;
+        if(phase==='shape'&&failure==='missing-artifact')return {...p,artifacts:[]};
+        if(phase==='shape'&&failure==='missing-output')return {...p,node:{...p.node,outputRefs:[]}};
+        if(phase==='shape'&&failure==='repeated-shape')return {...p,artifacts:p.artifacts.map(a=>({...a,revision:a.revision+1}))};
+        return {...p,artifacts:p.artifacts.map(a=>({...a,data:{...a.data,modelRef:phase==='bad'?'other-synthetic-model':'synthetic-model',promptVersionRef:'synthetic-prompt'}}))};
+      }});
+    const p=await f02SecondRated(actual);await f13ChoosePeer(actual);
+    const n=actual.calls.length;
+    phase='shape';await f13Invoke(p,'rate');
+    expect(['unavailable','read-pending']).toContain(p.data.practice.kind);
+    if(failure==='repeated-shape')await p.openRoleplay();
+    phase='bad';await p.openRoleplay();expect(['unavailable','read-pending']).toContain(p.data.practice.kind);
+    expect(p.data.practice.selected).toBeUndefined();expect(p.data.practice.turns).toBeUndefined();
+    phase='normal';await p.openRoleplay();expect(p.data.practice).toEqual({kind:'saved-reference',version:professionalContentVersion,round:2});
+    expect(actual.calls.length).toBe(n);
+  }finally{vi.unstubAllGlobals();}
+});
+it.each(['omitted','null','scope-denial','exit'])
+('F13-R1 retained known source does not invent authority for %s',async(kind)=>{
+  try{
+    let phase='normal';
+    const actual=fixture({initialRevision:8,
+      entryOverride:o=>phase==='denied'&&o.payload.kind==='HISTORY'?{statusCode:403,payload:{code:'FORBIDDEN',message:'synthetic refusal'}}:o,
+      nodeOverride:p=>!p.artifacts.length?p:{...p,artifacts:p.artifacts.map(a=>{
+        const data={...a.data,modelRef:'synthetic-model',promptVersionRef:'synthetic-prompt'};
+        if(phase==='missing')return {...a,revision:a.revision+1,data};
+        if(phase==='bad')data.modelRef='other-synthetic-model';
+        if(phase==='omitted')delete data.modelRef;
+        if(phase==='null')data.modelRef=null;
+        return {...a,data};
+      })}});
+    const p=await f02SecondRated(actual);await f13ChoosePeer(actual);const n=actual.calls.length;
+    phase='bad';await p.refreshPractice();expect(['read-pending','unavailable']).toContain(p.data.practice.kind);
+    if(kind==='scope-denial'){phase='denied';await p.openRoleplay();expect(p.data.practice.kind).toBe('unavailable');phase='normal';}
+    else if(kind==='exit'){p.closePreparation();phase='normal';}
+    else{phase='missing';await p.openRoleplay();expect(['read-pending','unavailable']).toContain(p.data.practice.kind);phase=kind;}
+    await p.openRoleplay();expect(p.data.practice).toEqual({kind:'saved-reference',version:professionalContentVersion,round:2});
+    expect(actual.calls.length).toBe(n);expect(p.data.practiceInput).toBe('');
+    if(kind==='scope-denial'||kind==='exit')expect(actual.entryReads.at(-1).sessionId).toBeNull();
   }finally{vi.unstubAllGlobals();}
 });

@@ -67,6 +67,10 @@ export function createRoleplay(transport: Transport, context: PhoneContractConte
   const observedArtifacts = new Map<string, ArtifactEvidence>();
   const observedArtifactVersions = new Map<number, string>();
   let selectionSource: TurnSource | undefined;
+  // Source identity of an already verified TURN is not proof that it was
+  // selected. It must survive clearing the private display on an untrusted
+  // read within the same binding, without retaining the original text/rating.
+  const knownPracticeSources = new Map<string, Map<string, TurnSource>>();
   // A mounted practice is scoped to the original ordinary authority, never an injected content version.
   const binding = { accountId: context.accountId, personId: context.personId, familyId: context.familyId,
     bearerToken: context.bearerToken, caseId: locator.caseId, version: locator.version };
@@ -87,7 +91,7 @@ export function createRoleplay(transport: Transport, context: PhoneContractConte
     if (forgetReference || readScopeLost || !sameBinding()) {
       if (verifiedNode) delete verifiedNode.historyKey;
       verifiedArtifact = undefined; observedArtifacts.clear(); observedArtifactVersions.clear();
-      selectionSource = undefined;
+      selectionSource = undefined; knownPracticeSources.clear();
       selectionCheck = undefined;
       blockedAfterUncertainCommand = false;
     }
@@ -365,8 +369,16 @@ export function createRoleplay(transport: Transport, context: PhoneContractConte
     return { id: turn.id, sessionId: turn.sessionId, roundNumber: turn.roundNumber,
       modelRef: turn.modelRef, promptVersionRef: turn.promptVersionRef, professionalContentVersion: owner.professionalContentVersion };
   }
+  function rememberPracticeSource(owner: Session, turn: Turn): void {
+    const known = knownPracticeSources.get(owner.id) ?? new Map<string, TurnSource>();
+    if (!known.has(turn.id)) known.set(turn.id, turnSourceOf(owner, turn));
+    knownPracticeSources.set(owner.id, known);
+  }
   function sourceFor(data: Artifact['data'], exact?: TurnSource): TurnSource | undefined {
     if (exact) return exact;
+    const retained = typeof data.roleplaySessionId === 'string' && typeof data.selectedTurnId === 'string'
+      ? knownPracticeSources.get(data.roleplaySessionId)?.get(data.selectedTurnId) : undefined;
+    if (retained) return retained;
     const sameTurn = (source: Pick<Turn, 'sessionId' | 'id'>) => source.sessionId === data.roleplaySessionId && source.id === data.selectedTurnId;
     const local = turns.find(sameTurn);
     return local && session?.id === local.sessionId ? turnSourceOf(session, local)
@@ -407,10 +419,22 @@ export function createRoleplay(transport: Transport, context: PhoneContractConte
     if (selectionSource && selectionSource.sessionId === artifact.data.roleplaySessionId
       && (ref.roundNumber === selectionSource.roundNumber) !== (artifact.data.selectedTurnId === selectionSource.id))
       return { kind: 'source-conflict' };
+    // Apply the same existing unique (session, round) and exact stored
+    // session-version facts from an actually verified TURN even if an
+    // intervening malformed read forced us to discard its private display.
+    // A genuinely unknown round or cold reader has no such comparator.
+    let retainedVersion: string | undefined;
+    const retained = typeof artifact.data.roleplaySessionId === 'string'
+      ? knownPracticeSources.get(artifact.data.roleplaySessionId) : undefined;
+    for (const previous of retained?.values() ?? []) {
+      if ((ref.roundNumber === previous.roundNumber) !== (artifact.data.selectedTurnId === previous.id))
+        return { kind: 'source-conflict' };
+      retainedVersion = previous.professionalContentVersion;
+    }
     const known = sourceFor(artifact.data, exact);
     const knownVersion = exact?.professionalContentVersion
       ?? (requiredSession && requiredSession.id === artifact.data.roleplaySessionId ? requiredSession.professionalContentVersion
-        : selectionSource && selectionSource.sessionId === artifact.data.roleplaySessionId ? selectionSource.professionalContentVersion : undefined);
+        : selectionSource && selectionSource.sessionId === artifact.data.roleplaySessionId ? selectionSource.professionalContentVersion : retainedVersion);
     if ((knownVersion !== undefined && ref.professionalContentVersion !== knownVersion)
       || (known && (ref.roundNumber !== known.roundNumber
         || !compatibleStatedSource(artifact.data.modelRef, known.modelRef)
@@ -550,10 +574,17 @@ export function createRoleplay(transport: Transport, context: PhoneContractConte
   // completion ends an unissued intention; it is not the receipt for that
   // intention. Already-dispatched selection/uncertain-command paths keep
   // their separate exact reconciliation rules.
-  function showCurrentReference(current: CurrentRead): boolean {
+  function consumeCurrentHistory(current: CurrentRead): boolean {
     const { entry, history } = current;
-    if (!sameBinding() || selectionCheck || blockedAfterUncertainCommand || entry.kind !== 'HISTORY'
-      || history?.kind !== 'current' || history.proof.kind !== 'verified') return false;
+    if (entry.kind !== 'HISTORY') return false;
+    if (!sameBinding() || selectionCheck || blockedAfterUncertainCommand || history?.kind !== 'current') {
+      unavailable(); return true;
+    }
+    // All read-only/preflight callers consume the same proof, including its
+    // negative result. Do not display private progress or discard evidence
+    // just because the same known stored source is temporarily contradicted.
+    if (history.proof.kind === 'source-conflict') { readPending(); return true; }
+    if (history.proof.kind !== 'verified') { unavailable(); return true; }
     rememberSelectionSource(history.proof.known);
     const { professionalContentVersion, roundNumber } = entry.reference;
     session = undefined; turns = []; startVersion = undefined; held = undefined;
@@ -578,13 +609,9 @@ export function createRoleplay(transport: Transport, context: PhoneContractConte
       const current = await currentEntry();
       if (!current) { readPending(); return; }
       if ((session || startVersion || held) && !writable()) { unavailable(); return; }
-      if (showCurrentReference(current)) return;
+      if (consumeCurrentHistory(current)) return;
       const { entry } = current;
-      if (entry.kind === 'HISTORY') {
-        const proof = current.history?.proof;
-        if (proof?.kind === 'source-conflict') { readPending(); return; }
-        unavailable();
-      } else if (entry.kind === 'HOLD') waiting(entry.reasonCode, held);
+      if (entry.kind === 'HOLD') waiting(entry.reasonCode, held);
       else if (!writable()) unavailable();
       else if (session && matchesResume(entry, session)) {
         const label = pendingLabel(held);
@@ -609,7 +636,7 @@ export function createRoleplay(transport: Transport, context: PhoneContractConte
       const current = await currentEntry(active);
       if (!current) { readPending(); return; }
       if (!writable()) { unavailable(); return; }
-      if (showCurrentReference(current)) return;
+      if (consumeCurrentHistory(current)) return;
       if (current.entry.kind === 'HOLD') waiting(current.entry.reasonCode);
       else if (matchesResume(current.entry, active)) show({ kind: 'open', version: active.professionalContentVersion, turns: [...turns] });
       else unavailable();
@@ -699,7 +726,7 @@ export function createRoleplay(transport: Transport, context: PhoneContractConte
       const current = await currentEntry(active);
       if (!current) { readPending(action); return; }
       if (!writable()) { unavailable(); return; }
-      if (showCurrentReference(current)) return;
+      if (consumeCurrentHistory(current)) return;
       const { entry } = current;
       if (entry.kind === 'HOLD') { waiting(entry.reasonCode, action); return; }
       if (action.kind === 'start' ? !matchesStart(entry) || entry.professionalContentVersion !== version
@@ -729,6 +756,7 @@ export function createRoleplay(transport: Transport, context: PhoneContractConte
           if (!writable() || denied(result)) { unavailable(true); return; }
           if (result.kind === 'data' && result.status === 200) { await acceptCommandHold(result.data, action, entry.nodeRevision, active); return; }
           if (result.kind !== 'data' || result.status !== 201 || !matchesNewTurn(result.data, active, action.text)) { await uncertain(active); return; }
+          rememberPracticeSource(active, result.data);
           turns = [...turns, result.data];
           verifiedTurnText = result.data.simulatedChildInput;
         } else if (action.kind === 'rate') {
