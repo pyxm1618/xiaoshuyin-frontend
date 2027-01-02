@@ -2397,3 +2397,100 @@ it.each([
     expect(p.data.practiceInput).toBe('');expect(actual.calls.length).toBe(n);
   }finally{vi.unstubAllGlobals();}
 });
+
+// C-UUID-01: the generated UUID contract admits either hexadecimal case.
+// Only declared UUID identity fields are equivalent; all opaque data stays exact.
+const cUuidShape=p=>({
+  ...p,id:p.id.toUpperCase(),
+  data:{...p.data,actorPersonId:p.data.actorPersonId.toUpperCase(),
+    roleplaySessionId:p.data.roleplaySessionId.toUpperCase(),selectedTurnId:p.data.selectedTurnId.toUpperCase()},
+});
+const cUuidRef='a0000000-0000-4000-8000-000000000097';
+it.each(['row-only','output-only','entry-only','all-identities','typed-source-refs','higher-same-id','cold'])(
+  'C-UUID-01 same stored UUID is continuous for %s',async(mode)=>{
+    try{
+      let upper=false;
+      const refs=[{type:'SCENE_ARTIFACT',id:cUuidRef},{type:'RECORD_MARKER',markerCode:'A200401',evidenceRefs:[{type:'ASSERTION',id:cUuidRef}]}];
+      const actual=fixture({initialRevision:8,nodeOverride:n=>{
+        if(!n.artifacts.length)return n;
+        const artifacts=n.artifacts.map(a=>{
+          let row={...a,data:{...a.data,modelRef:'synthetic-model',promptVersionRef:'synthetic-prompt'},sourceRefs:refs};
+          if(!upper)return row;
+          if(['row-only','higher-same-id','cold'].includes(mode))row={...row,id:row.id.toUpperCase()};
+          if(mode==='all-identities')row=cUuidShape(row);
+          if(mode==='typed-source-refs')row={...row,sourceRefs:refs.map(r=>r.type==='RECORD_MARKER'?{...r,evidenceRefs:r.evidenceRefs.map(q=>({...q,id:q.id.toUpperCase()}))}:{...r,id:r.id.toUpperCase()})};
+          return row;
+        });
+        const node={...n.node,revision:upper&&mode==='higher-same-id'?n.node.revision+2:n.node.revision,
+          outputRefs:upper&&['output-only','all-identities'].includes(mode)?n.node.outputRefs.map(r=>({...r,id:r.id.toUpperCase()})):n.node.outputRefs};
+        return {...n,caseId:upper&&mode==='all-identities'?n.caseId.toUpperCase():n.caseId,node,artifacts};
+      },entryOverride:o=>o.payload.kind==='HISTORY'&&upper?{...o,payload:{...o.payload,
+        caseId:mode==='all-identities'?o.payload.caseId.toUpperCase():o.payload.caseId,
+        nodeRevision:mode==='higher-same-id'?o.payload.nodeRevision+2:o.payload.nodeRevision,
+        reference:{...o.payload.reference,artifactId:['entry-only','all-identities','cold'].includes(mode)?o.payload.reference.artifactId.toUpperCase():o.payload.reference.artifactId}}}:o});
+      const p=await f02SecondRated(actual);f02Select(p);await vi.waitFor(()=>expect(p.data.practice.kind).toBe('saved'));
+      const n=actual.calls.length;await p.openRoleplay();expect(p.data.practice.kind).toBe('saved-reference');
+      if(mode==='cold')p.closePreparation();
+      upper=true;await p.openRoleplay();expect(p.data.practice).toEqual({kind:'saved-reference',version:professionalContentVersion,round:2});
+      upper=false;await p.openRoleplay();expect(p.data.practice).toEqual({kind:'saved-reference',version:professionalContentVersion,round:2});
+      expect(actual.calls.length).toBe(n);
+    }finally{vi.unstubAllGlobals();}
+});
+it.each(['opaque','model','prompt','professional','duplicate-uuid','new-id-same-revision','old-id-new-revision','different-session','different-actor','malformed','ref-type','ref-order'])(
+  'C-UUID-01 %s is not a representation-only change',async(mode)=>{
+    try{
+      let corrupt=false;
+      const actual=fixture({initialRevision:8,turnSource:()=>({modelRef:cUuidRef,promptVersionRef:cUuidRef}),
+        nodeOverride:n=>{
+          if(!n.artifacts.length)return n;
+          const a=n.artifacts[0],base={...a,data:{...a.data,modelRef:cUuidRef,promptVersionRef:cUuidRef,opaqueUuid:cUuidRef},
+            sourceRefs:[{type:'SCENE_ARTIFACT',id:cUuidRef},{type:'ASSERTION',id:referenceId}]};
+          if(!corrupt)return {...n,artifacts:[base]};
+          if(mode==='duplicate-uuid')return {...n,artifacts:[base,{...base,id:base.id.toUpperCase(),revision:base.revision+1}]};
+          if(mode==='new-id-same-revision')return {...n,node:{...n.node,outputRefs:[{type:'SCENE_ARTIFACT',id:cUuidRef}]},artifacts:[{...base,id:cUuidRef}]};
+          if(mode==='old-id-new-revision')return {...n,node:{...n.node,revision:n.node.revision+1,branchReasonCodes:['SIMULATION_SELECTION_CORRECTED'],outputRefs:[{type:'SCENE_ARTIFACT',id:base.id.toUpperCase()}]},artifacts:[{...base,id:base.id.toUpperCase(),revision:base.revision+1}]};
+          const row=cUuidShape(base);
+          if(mode==='opaque')row.data.opaqueUuid=cUuidRef.toUpperCase();
+          if(mode==='model')row.data.modelRef=cUuidRef.toUpperCase();
+          if(mode==='prompt')row.data.promptVersionRef=cUuidRef.toUpperCase();
+          if(mode==='professional')row.data.professionalContentVersion=professionalContentVersion.toUpperCase();
+          if(mode==='different-session')row.data.roleplaySessionId=cUuidRef;
+          if(mode==='different-actor')row.data.actorPersonId=family;
+          if(mode==='malformed')row.data.roleplaySessionId='not-a-uuid';
+          if(mode==='ref-type')row.sourceRefs=[{...base.sourceRefs[0],type:'ASSERTION'},base.sourceRefs[1]];
+          if(mode==='ref-order')row.sourceRefs=[...base.sourceRefs].reverse();
+          return {...n,artifacts:[row]};
+        },entryOverride:o=>!corrupt||o.payload.kind!=='HISTORY'?o:{...o,payload:{...o.payload,
+          nodeRevision:mode==='old-id-new-revision'?o.payload.nodeRevision+1:o.payload.nodeRevision,
+          reference:{...o.payload.reference,
+            artifactId:mode==='new-id-same-revision'?cUuidRef:mode==='old-id-new-revision'?o.payload.reference.artifactId.toUpperCase():o.payload.reference.artifactId,
+            revision:mode==='old-id-new-revision'?o.payload.reference.revision+1:o.payload.reference.revision,
+            professionalContentVersion:mode==='professional'?professionalContentVersion.toUpperCase():professionalContentVersion}}}});
+      const p=await f02SecondRated(actual);f02Select(p);await vi.waitFor(()=>expect(p.data.practice.kind).toBe('saved'));
+      const n=actual.calls.length;await p.openRoleplay();expect(p.data.practice.kind).toBe('saved-reference');
+      corrupt=true;await p.openRoleplay();expect(['unavailable','read-pending']).toContain(p.data.practice.kind);
+      corrupt=false;await p.openRoleplay();expect(p.data.practice).toEqual({kind:'saved-reference',version:professionalContentVersion,round:2});
+      expect(actual.calls.length).toBe(n);
+    }finally{vi.unstubAllGlobals();}
+});
+it('C-UUID-01 actual CREATE/TURN/RATE/SELECT typed response identity is equal without changing opaque text',async()=>{
+  try{
+    const actual=fixture({initialRevision:8,afterBusiness:o=>{
+      const p=o.payload;
+      if(o.path==='roleplays')return f03Response(o.statusCode,{...p,id:p.id.toUpperCase(),actorPersonId:p.actorPersonId.toUpperCase(),caseId:p.caseId.toUpperCase(),familyId:p.familyId.toUpperCase()});
+      if(o.path==='turns'||o.path==='rate')return f03Response(o.statusCode,{...p,id:p.id.toUpperCase(),sessionId:p.sessionId.toUpperCase()});
+    },entryOverride:o=>({...o,payload:{...o.payload,caseId:o.payload.caseId.toUpperCase(),
+      ...(o.payload.kind==='READY'&&o.payload.mode==='RESUME'?{session:{...o.payload.session,id:o.payload.session.id.toLowerCase()}}:{})}}),
+    nodeOverride:n=>({...n,caseId:n.caseId.toUpperCase()}),selectReceiptOverride:p=>({...p,session:{...p.session,id:p.session.id.toLowerCase(),selectedTurnId:p.session.selectedTurnId.toUpperCase()},
+      selectedTurn:{...p.selectedTurn,id:p.selectedTurn.id.toLowerCase(),sessionId:p.selectedTurn.sessionId.toLowerCase()}})});
+    const p=await mountPanel(actual.transport,ordinaryContext);
+    await p.openRoleplay();p.startPractice();await vi.waitFor(()=>expect(p.data.practice.kind).toBe('open'));
+    for(const text of ['第一轮合成','第二轮合成']){p.updatePracticeInput({detail:{value:text}});await p.submitPracticeTurn();expect(p.data.practice.kind).toBe('open');}
+    expect(p.data.practice.turns.map(t=>t.id)).toEqual([firstTurnId.toUpperCase(),secondTurnId.toUpperCase()]);
+    p.ratePractice({currentTarget:{dataset:{turnId:secondTurnId,rating:5}}});await vi.waitFor(()=>expect(p.data.practice.turns[1].userRating).toBe(5));
+    f02Select(p);await vi.waitFor(()=>expect(p.data.practice.kind).toBe('saved'));
+    expect(p.data.practice.selected.id).toBe(secondTurnId);
+    await p.openRoleplay();expect(p.data.practice).toEqual({kind:'saved-reference',version:professionalContentVersion,round:2});
+    expect(actual.calls.length).toBe(5);
+  }finally{vi.unstubAllGlobals();}
+});

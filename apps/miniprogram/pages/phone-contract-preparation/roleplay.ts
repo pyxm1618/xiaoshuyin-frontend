@@ -76,9 +76,9 @@ export function createRoleplay(transport: Transport, context: PhoneContractConte
   // A mounted practice is scoped to the original ordinary authority, never an injected content version.
   const binding = { accountId: context.accountId, personId: context.personId, familyId: context.familyId,
     bearerToken: context.bearerToken, caseId: locator.caseId, version: locator.version };
-  const sameBinding = () => !signal.cancelled && context.accountId === binding.accountId
-    && context.personId === binding.personId && context.familyId === binding.familyId
-    && context.bearerToken === binding.bearerToken && locator.caseId === binding.caseId && locator.version === binding.version
+  const sameBinding = () => !signal.cancelled && sameStoredUuid(context.accountId, binding.accountId)
+    && sameStoredUuid(context.personId, binding.personId) && sameStoredUuid(context.familyId, binding.familyId)
+    && context.bearerToken === binding.bearerToken && sameStoredUuid(locator.caseId, binding.caseId) && locator.version === binding.version
     && canReadPhoneContracts(context, locator);
   const writable = () => sameBinding() && !context.readOnly;
 
@@ -132,7 +132,7 @@ export function createRoleplay(transport: Transport, context: PhoneContractConte
       sawReadFailure = true;
       if (issue === 'denied' || issue === 'conflict') denyReadScope();
     });
-    if (!sameBinding() || current.kind !== 'current' || current.status !== 'OPEN' || current.caseId !== binding.caseId
+    if (!sameBinding() || current.kind !== 'current' || current.status !== 'OPEN' || !sameStoredUuid(current.caseId, binding.caseId)
       || current.version !== binding.version) {
       if (!sameBinding() || current.kind !== 'unknown') denyReadScope();
       else if (!sawReadFailure) readDenied = true;
@@ -141,7 +141,7 @@ export function createRoleplay(transport: Transport, context: PhoneContractConte
     const response = await transport.request(nodePath, 'get', {
       bearerToken: binding.bearerToken, signal, classifyReadFailure: true, pathParams: { id: binding.caseId, nodeCode: 'A4003' },
     });
-    if (sameBinding() && response.kind === 'data' && response.status === 200 && response.data.caseId === binding.caseId
+    if (sameBinding() && response.kind === 'data' && response.status === 200 && sameStoredUuid(response.data.caseId, binding.caseId)
       && response.data.caseVersion === binding.version && response.data.scenePackageVersion === 'v1'
       && response.data.node.nodeCode === 'A4003' && response.data.node.sourceNodeCode === 'A4003') return response.data;
     if (!sameBinding() || deniedRead(response)) denyReadScope();
@@ -167,7 +167,7 @@ export function createRoleplay(transport: Transport, context: PhoneContractConte
     // do not treat even a plausible ordering as a verified paired result.
     if (nodeCompleted !== entryCompleted && (nodeCompleted ? first <= second : second <= first)) return false;
     if (session) {
-      if (!active || session.status !== 'OPEN' || active.status !== 'OPEN' || active.id !== session.id
+      if (!active || session.status !== 'OPEN' || active.status !== 'OPEN' || !sameStoredUuid(active.id, session.id)
         || active.revision !== session.revision || active.professionalContentVersion !== session.professionalContentVersion) return false;
       if (entry.kind === 'READY') return matchesResume(entry, active);
       // Read-only HOLD is scoped by the exact sessionId query. A completion
@@ -213,7 +213,7 @@ export function createRoleplay(transport: Transport, context: PhoneContractConte
       return undefined;
     }
     const entry = result.data;
-    if (entry.caseId !== binding.caseId || entry.caseVersion !== binding.version || entry.nodeCode !== 'A4003'
+    if (!sameStoredUuid(entry.caseId, binding.caseId) || entry.caseVersion !== binding.version || entry.nodeCode !== 'A4003'
       || entry.scenePackageVersion !== 'v1'
       || !Number.isSafeInteger(entry.nodeRevision) || entry.nodeRevision < 1) {
       // A contradictory scope claim must never release old private practice
@@ -295,17 +295,30 @@ export function createRoleplay(transport: Transport, context: PhoneContractConte
     const fingerprint = artifactFingerprint(JSON.stringify(value));
     return fingerprint === undefined ? undefined : { fingerprint };
   }
+  function comparableSourceRef(ref: Artifact['sourceRefs'][number]) {
+    // The generated union assigns UUIDs to the six ordinary reference
+    // types and the RECORD_MARKER evidence entries. Keep type, order,
+    // markerCode and all other fields exact; never normalize arbitrary JSON.
+    return ref.type === 'RECORD_MARKER'
+      ? { ...ref, evidenceRefs: ref.evidenceRefs.map(evidence => ({ ...evidence, id: uuidKey(evidence.id) })) }
+      : { ...ref, id: uuidKey(ref.id) };
+  }
   function artifactEvidence(artifact: Artifact): ArtifactEvidence | undefined {
     const { modelRef, promptVersionRef, ...data } = artifact.data;
-    const { roleplaySessionId: sessionId, selectedTurnId: turnId, roundNumber: round, professionalContentVersion: version } = data;
-    if (!storedArtifactId(sessionId) || !storedArtifactId(turnId) || typeof round !== 'number'
+    const { roleplaySessionId: sessionId, selectedTurnId: turnId, actorPersonId, roundNumber: round, professionalContentVersion: version } = data;
+    if (!storedArtifactId(sessionId) || !storedArtifactId(turnId) || !storedArtifactId(actorPersonId) || typeof round !== 'number'
       || !Number.isSafeInteger(round) || round < 1 || typeof version !== 'string') return undefined;
-    const canonical = canonicalJson({ ...artifact, data });
+    // The SELECT artifact explicitly stores these three UUID identities.
+    // Normalize only that immutable comparison projection, not mutable UI
+    // data, opaque model/Prompt/version, arbitrary strings or outbound IDs.
+    const canonical = canonicalJson({ ...artifact, id: uuidKey(artifact.id),
+      sourceRefs: artifact.sourceRefs.map(comparableSourceRef),
+      data: { ...data, roleplaySessionId: uuidKey(sessionId), selectedTurnId: uuidKey(turnId), actorPersonId: uuidKey(actorPersonId) } });
     const fingerprint = canonical === undefined ? undefined : artifactFingerprint(canonical);
     const professionalFingerprint = artifactFingerprint(JSON.stringify(version));
     const model = sourceFingerprint(modelRef), prompt = sourceFingerprint(promptVersionRef);
     if (fingerprint === undefined || professionalFingerprint === undefined || !model || !prompt) return undefined;
-    return { id: artifact.id, revision: artifact.revision, fingerprint, sessionId, turnId, round, professionalFingerprint,
+    return { id: uuidKey(artifact.id), revision: artifact.revision, fingerprint, sessionId: uuidKey(sessionId), turnId: uuidKey(turnId), round, professionalFingerprint,
       modelFingerprint: model.fingerprint, promptFingerprint: prompt.fingerprint };
   }
   function compatibleSources(old: TurnIdentity, next: TurnIdentity): boolean {
@@ -320,7 +333,10 @@ export function createRoleplay(transport: Transport, context: PhoneContractConte
   // PostgreSQL UUID equality is independent of textual hexadecimal case.
   // Migration 017 makes turn.id global and (session_id, round_number)
   // unique. An observed ID and its slot can never be reassigned.
-  const sameStoredUuid = (left: string, right: string) => left.toLowerCase() === right.toLowerCase();
+  function uuidKey(value: string): string { return value.toLowerCase(); }
+  function sameStoredUuid(left: unknown, right: unknown): boolean {
+    return storedArtifactId(left) && storedArtifactId(right) && uuidKey(left) === uuidKey(right);
+  }
   const sameTurnSlot = (left: TurnSlot, right: TurnSlot) =>
     sameStoredUuid(left.sessionId, right.sessionId) && left.round === right.round;
   const sourceSlot = (source: TurnSource): TurnSlot =>
@@ -372,15 +388,16 @@ export function createRoleplay(transport: Transport, context: PhoneContractConte
     // immutable evidence from unrelated/unconfirmed artifacts in this list.
     const ids = new Set<string>(), revisions = new Set<number>();
     for (const row of node.artifacts) {
-      const old = observedArtifacts.get(row.id);
+      const id = uuidKey(row.id);
+      const old = observedArtifacts.get(id);
       const selection = row.type === 'PHONE_USE_ROLEPLAY_SELECTION' && row.sourceNodeCode === 'A4003';
-      if (selection || old !== undefined || row.id === ref.artifactId) {
-        if (ids.has(row.id)) return false;
-        ids.add(row.id);
+      if (selection || old !== undefined || sameStoredUuid(row.id, ref.artifactId)) {
+        if (ids.has(id)) return false;
+        ids.add(id);
       }
       if (selection) {
         const knownId = observedArtifactVersions.get(row.revision);
-        if (revisions.has(row.revision) || (knownId !== undefined && knownId !== row.id)) return false;
+        if (revisions.has(row.revision) || (knownId !== undefined && knownId !== id)) return false;
         revisions.add(row.revision);
       }
       if (old) {
@@ -406,16 +423,17 @@ export function createRoleplay(transport: Transport, context: PhoneContractConte
   function rememberPracticeSource(owner: Session, turn: Turn): void {
     // Called only for a verified fresh persisted turn. Key by its global
     // identity, not by the session a later response happens to claim.
-    knownPracticeSources.set(turn.id.toLowerCase(), turnSourceOf(owner, turn));
+    knownPracticeSources.set(uuidKey(turn.id), turnSourceOf(owner, turn));
   }
   function sourceFor(data: Artifact['data'], exact?: TurnSource): TurnSource | undefined {
     if (exact) return exact;
-    const retained = typeof data.selectedTurnId === 'string'
-      ? knownPracticeSources.get(data.selectedTurnId.toLowerCase()) : undefined;
+    const retained = storedArtifactId(data.selectedTurnId)
+      ? knownPracticeSources.get(uuidKey(data.selectedTurnId)) : undefined;
     if (retained) return retained;
-    const sameTurn = (source: Pick<Turn, 'sessionId' | 'id'>) => source.sessionId === data.roleplaySessionId && source.id === data.selectedTurnId;
+    const sameTurn = (source: Pick<Turn, 'sessionId' | 'id'>) =>
+      sameStoredUuid(source.sessionId, data.roleplaySessionId) && sameStoredUuid(source.id, data.selectedTurnId);
     const local = turns.find(sameTurn);
-    return local && session?.id === local.sessionId ? turnSourceOf(session, local)
+    return local && session && sameStoredUuid(session.id, local.sessionId) ? turnSourceOf(session, local)
       : selectionSource && sameTurn(selectionSource) ? selectionSource : undefined;
   }
   function rememberSelectionSource(known?: TurnSource): void {
@@ -424,21 +442,22 @@ export function createRoleplay(transport: Transport, context: PhoneContractConte
     if (known) selectionSource = known;
   }
   function storedArtifactId(value: unknown): value is string {
-    // These two public data identifiers refer to the existing UUID session
-    // and turn columns. No guessed identity or additional lookup on cold read.
+    // Typed UUIDs and the selection artifact's known storage identifiers
+    // use the same hyphenated hexadecimal representation. Do not treat
+    // malformed generic data or arbitrary opaque strings as UUID identity.
     return typeof value === 'string' && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value);
   }
   function history(node: Node, ref: Reference, exact?: TurnSource, requiredSession: SessionPointer | undefined = session): HistoryProof {
     if (!Number.isSafeInteger(ref.revision) || ref.revision < 1 || !ref.professionalContentVersion.trim()) return { kind: 'mismatch' };
-    const matching = node.artifacts.filter(artifact => artifact.id === ref.artifactId && artifact.revision === ref.revision
+    const matching = node.artifacts.filter(artifact => sameStoredUuid(artifact.id, ref.artifactId) && artifact.revision === ref.revision
       && artifact.type === 'PHONE_USE_ROLEPLAY_SELECTION' && artifact.sourceNodeCode === 'A4003' && artifact.schemaVersion === 'v1'
-      && node.node.outputRefs.some(output => output.type === 'SCENE_ARTIFACT' && output.id === artifact.id)
-      && artifact.data.provenance === 'SIMULATION' && artifact.data.actorPersonId === binding.personId
+      && node.node.outputRefs.some(output => output.type === 'SCENE_ARTIFACT' && sameStoredUuid(output.id, artifact.id))
+      && artifact.data.provenance === 'SIMULATION' && sameStoredUuid(artifact.data.actorPersonId, binding.personId)
       && artifact.data.professionalContentVersion === ref.professionalContentVersion
       && artifact.data.roundNumber === ref.roundNumber && Number.isSafeInteger(ref.roundNumber) && ref.roundNumber > 0
       && storedArtifactId(artifact.data.roleplaySessionId) && storedArtifactId(artifact.data.selectedTurnId)
-      && (!requiredSession || artifact.data.roleplaySessionId === requiredSession.id)
-      && (!exact || (artifact.data.roleplaySessionId === exact.sessionId && artifact.data.selectedTurnId === exact.id
+      && (!requiredSession || sameStoredUuid(artifact.data.roleplaySessionId, requiredSession.id))
+      && (!exact || (sameStoredUuid(artifact.data.roleplaySessionId, exact.sessionId) && sameStoredUuid(artifact.data.selectedTurnId, exact.id)
         && ref.roundNumber === exact.roundNumber && ref.professionalContentVersion === exact.professionalContentVersion)));
     const artifact = matching.length === 1 ? matching[0] : undefined;
     if (!artifact) return { kind: 'mismatch' };
@@ -448,8 +467,8 @@ export function createRoleplay(transport: Transport, context: PhoneContractConte
     const evidence = artifactEvidence(artifact);
     if (!evidence || !consistentArtifactRows(node, ref) || !consistentObservedTurn(evidence, known))
       return { kind: 'source-conflict' };
-    const historyKey = JSON.stringify([ref.artifactId, ref.revision, ref.roundNumber, ref.professionalContentVersion,
-      artifact.data.roleplaySessionId, artifact.data.selectedTurnId]);
+    const historyKey = JSON.stringify([uuidKey(ref.artifactId), ref.revision, ref.roundNumber, ref.professionalContentVersion,
+      evidence.sessionId, evidence.turnId]);
     return { kind: 'verified', historyKey, artifact: evidence, ...(known ? { known } : {}) };
   }
   function currentHistory(node: Node, entry: Extract<Entry, {kind: 'HISTORY'}>): CurrentHistoryProof | undefined {
@@ -492,12 +511,12 @@ export function createRoleplay(transport: Transport, context: PhoneContractConte
       && (!startVersion || entry.professionalContentVersion === startVersion);
   }
   function matchesResume(entry: Entry, active: SessionPointer): boolean {
-    return entry.kind === 'READY' && entry.mode === 'RESUME' && entry.session.id === active.id
+    return entry.kind === 'READY' && entry.mode === 'RESUME' && sameStoredUuid(entry.session.id, active.id)
       && entry.session.revision === active.revision && entry.professionalContentVersion === active.professionalContentVersion
       && active.status === 'OPEN' && writable();
   }
   function matchesSession(data: Session, version: string): boolean {
-    return data.actorPersonId === binding.personId && data.familyId === binding.familyId && data.caseId === binding.caseId
+    return sameStoredUuid(data.actorPersonId, binding.personId) && sameStoredUuid(data.familyId, binding.familyId) && sameStoredUuid(data.caseId, binding.caseId)
       && data.scenePackageVersion === 'v1' && data.professionalContentVersion === version
       && data.simulationRole === 'ADULT_PLAYS_CHILD_AI_SIMULATES_PARENT'
       && Number.isSafeInteger(data.revision) && data.revision > 0;
@@ -535,10 +554,10 @@ export function createRoleplay(transport: Transport, context: PhoneContractConte
     // The fresh TURN command uses approved model/prompt identity and inserts
     // that exact provenance. A nullable historical DTO does not make missing
     // provenance a valid new generated-turn receipt. Do not guess its values.
-    return turn.sessionId === active.id && turn.simulatedChildInput === text.trim()
+    return sameStoredUuid(turn.sessionId, active.id) && turn.simulatedChildInput === text.trim()
       && storedTurnText(turn.simulatedChildInput, 8000) && storedTurnText(turn.simulatedParentOutput, 16000)
       && !!turn.simulatedParentOutput.trim() && turn.roundNumber === turns.length + 1
-      && !turns.some(previous => previous.id === turn.id)
+      && !turns.some(previous => sameStoredUuid(previous.id, turn.id))
       && unusedTurnSlot({ sessionId: turn.sessionId, turnId: turn.id, round: turn.roundNumber })
       && turn.provenance === 'SIMULATION'
       && turn.userRating === null && currentTurnSource(turn.modelRef) && currentTurnSource(turn.promptVersionRef);
@@ -548,7 +567,7 @@ export function createRoleplay(transport: Transport, context: PhoneContractConte
   function pendingLabel(action?: Action): string | undefined {
     if (!action || action.kind === 'turn') return undefined;
     if (action.kind === 'start') return '待重试：开始本次模拟练习。';
-    const round = turns.find(turn => turn.id === action.turnId)?.roundNumber;
+    const round = turns.find(turn => sameStoredUuid(turn.id, action.turnId))?.roundNumber;
     if (!round) return undefined;
     return action.kind === 'rate' ? `待重试：第 ${round} 轮评分 ${action.rating} 分。` : `待重试：保存第 ${round} 轮作为模拟参考。`;
   }
@@ -708,7 +727,7 @@ export function createRoleplay(transport: Transport, context: PhoneContractConte
     show({ kind: 'unconfirmed', canCheckSelection: true });
   }
   function ownTurn(turn: Turn, chosen: Turn): boolean {
-    return turn.id === chosen.id && turn.sessionId === chosen.sessionId && turn.roundNumber === chosen.roundNumber
+    return sameStoredUuid(turn.id, chosen.id) && sameStoredUuid(turn.sessionId, chosen.sessionId) && turn.roundNumber === chosen.roundNumber
       && turn.simulatedChildInput === chosen.simulatedChildInput && turn.simulatedParentOutput === chosen.simulatedParentOutput
       && turn.provenance === 'SIMULATION' && turn.modelRef === chosen.modelRef && turn.promptVersionRef === chosen.promptVersionRef
       && turn.createdAt === chosen.createdAt;
@@ -724,7 +743,7 @@ export function createRoleplay(transport: Transport, context: PhoneContractConte
     const active = session;
     const version = active?.professionalContentVersion ?? startVersion;
     if (!version || (action.kind === 'start' ? !!active : !active)) return;
-    const chosen = action.kind === 'rate' || action.kind === 'select' ? turns.find(turn => turn.id === action.turnId) : undefined;
+    const chosen = action.kind === 'rate' || action.kind === 'select' ? turns.find(turn => sameStoredUuid(turn.id, action.turnId)) : undefined;
     if (action.kind === 'rate' && (!chosen || !validRating(action.rating))) return;
     if (action.kind === 'select' && (!chosen || !validRating(chosen.userRating) || turns.length < 2)) return;
     if (action.kind === 'turn' && (!action.text.trim() || action.text.length > 8000)) return;
@@ -776,7 +795,7 @@ export function createRoleplay(transport: Transport, context: PhoneContractConte
           if (result.kind !== 'data' || result.status !== 200 || !chosen || !ownTurn(result.data, chosen) || result.data.userRating !== action.rating) {
             await uncertain(active); return;
           }
-          turns = turns.map(turn => turn.id === action.turnId ? result.data : turn);
+          turns = turns.map(turn => sameStoredUuid(turn.id, action.turnId) ? result.data : turn);
         } else {
           let dispatched = false;
           const result = await transport.request('/api/v1/cases/{id}/digital-use/roleplays/{sessionId}/select', 'post', {
@@ -806,8 +825,8 @@ export function createRoleplay(transport: Transport, context: PhoneContractConte
           const receipt = result.data;
           if ('kind' in receipt) { await acceptCommandHold(receipt, action, entry.nodeRevision, active); return; }
           const { session: completed, selectedTurn } = receipt;
-          if (!matchesSession(completed, version) || completed.id !== active.id || completed.status !== 'COMPLETED'
-            || completed.selectedTurnId !== action.turnId || completed.revision !== active.revision + 1 || !completed.completedAt
+          if (!matchesSession(completed, version) || !sameStoredUuid(completed.id, active.id) || completed.status !== 'COMPLETED'
+            || !sameStoredUuid(completed.selectedTurnId, action.turnId) || completed.revision !== active.revision + 1 || !completed.completedAt
             || completed.createdAt !== active.createdAt || completed.adapterRef !== active.adapterRef
             || completed.compliancePolicyRef !== active.compliancePolicyRef || !chosen || !ownTurn(selectedTurn, chosen)
             || !validRating(selectedTurn.userRating)) { await uncertain(active); return; }
